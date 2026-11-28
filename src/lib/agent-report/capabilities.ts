@@ -48,6 +48,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Njohuritë ruajnë formën (lista, tabela) dhe burimin nga erdhën"],
       ["po", "Profili i biznesit: orari, adresa, kontakti"],
       ["po", "“Nuk e di, po të lidh me stafin”: kalim automatik te stafi"],
+      ["pjes", "Zgjedhja e njohurive nuk humbet më kur modeli citon evidencën me copa (“…” ose rresht i ri); para 28 nëntorit kjo e rrëzonte gjithë leximin dhe Agjenti mbetej pa njohuri për atë mesazh (14–21% e leximeve në provat sintetike). Pa provë live"],
     ],
   },
   {
@@ -56,7 +57,8 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Përgjigje nga dokumentet"],
       ["po", "Jep lidhjen e dokumentit"],
       ["pjes", "Lidh faqen e katalogut me produktin"],
-      ["pjes", "Gjen seksionin e duhur me kuptim dhe me kod modeli (kërkim i kombinuar, kontekst për seksion, renditje nga modeli): kalon vlerësimin sintetik, pa provë live; katalogët e analizuar më parë marrin kontekstin vetëm pasi ri-analizohen"],
+      ["pjes", "Gjen seksionin e duhur me kuptim dhe me kod modeli (kërkim i kombinuar, disa seksione për katalog, kontekst për seksion, renditje nga modeli): në vlerësimin sintetik me 20 pyetje në 4 gjuhë, seksioni i saktë del i pari 100% (80–90% pa renditjen). Pa provë live; katalogët e analizuar më parë marrin kontekstin vetëm pasi ri-analizohen"],
+      ["pjes", "Ndan katalogun një seksion për produkt dhe temë, pa përzier produktet (verifikuar vetëm me katalog sintetik)"],
     ],
   },
   {
@@ -320,6 +322,7 @@ export const currentState = [
   "Te Lende Drusore Destani, Instagram-i është i lidhur por Meta nuk aktivizoi mesazhet (subscribed_apps): Agjenti nuk merr DM derisa llogaria të rilidhet si profesionale me të gjitha lejet.",
   "Pagesat e paketës funksionojnë me faqen e POK (mjedis prove): një pagesë prove Enterprise u regjistrua dhe paketa u aktivizua deri më 20 dhjetor. Rinovimi është me dorë; rinovimi automatik pret dokumentimin e Subscriptions të POK.",
   "Mesazhet zanore, videot dhe kalimi te stafi kur klienti është i pakënaqur janë live, por ende pa u provuar me klientë të vërtetë.",
+  "Kërkimi i ri në katalogë është live (migrimi u aplikua më 28 nëntor): kërkim i kombinuar, disa seksione për katalog dhe renditje nga modeli. Ende pa provë me klientë të vërtetë; katalogët ekzistues marrin kontekstin për seksion vetëm pasi ri-analizohen (dhe pronari i konfirmon sërish). Çdo përgjigje nga katalogu zgjat rreth 1–3 sekonda më shumë.",
   "Përgjigjet e Agjentit (1–27 nëntor, live): 85 të dërguara; 495 mesazhe pa përgjigje sepse pronari i kishte fikur përgjigjet automatike; 4 dështime (3 radhë të dështuara më 23 nëntor, 1 token i refuzuar më 22 nëntor).",
 ];
 
