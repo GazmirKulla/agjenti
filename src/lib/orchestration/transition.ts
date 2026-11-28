@@ -132,18 +132,20 @@ function applyFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
   if (rest.length) writeFacts(state, instance, rest, event, env);
   env.bindDependencies?.(instance, event.id);
 }
-// Which stored contact a field asks for: an order's customer fields, or a booking's name and one way to reach them.
-type ContactKey = "name" | "phone" | "email" | "contact";
+// Which stored contact a field asks for: an order's customer fields (name, phone, email, city, address), or a
+// booking's name and one way to reach them. Reused values are always shown in the review before any effect.
+type ContactKey = "name" | "phone" | "email" | "city" | "address" | "contact";
+const orderContactKeys = new Set<string>(["name", "phone", "email", "city", "address"]);
 function contactKey(field: Field): ContactKey | undefined {
   if (field.id.startsWith("customer_")) {
     const name = field.id.slice(9);
-    return name === "name" || name === "phone" || name === "email" ? name : undefined;
+    return orderContactKeys.has(name) ? name as ContactKey : undefined;
   }
   if (!field.subject.startsWith("booking_") || !field.id.startsWith(`${field.subject}_`)) return undefined;
   const name = field.id.slice(field.subject.length + 1);
   return name === "name" ? "name" : name === "contact" ? "contact" : undefined;
 }
-/** The name and contact this customer already gave in this conversation, in another order or booking (latest wins). */
+/** The contact details this customer already gave in this conversation, in another order or booking (latest wins). */
 function conversationContact(state: Snapshot, current: Instance, env: Environment) {
   const known: Partial<Record<ContactKey, { value: string; revision: number }>> = {};
   for (const instance of Object.values(state.instances)) {

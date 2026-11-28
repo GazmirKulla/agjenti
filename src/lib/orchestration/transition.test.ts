@@ -351,3 +351,27 @@ describe("agreeing to a review that expired", () => {
     expect(approved.actions[0]).toMatchObject({ tool: "business.provision" });
   });
 });
+
+describe("delivery details the customer already gave", () => {
+  // Synthetic order-like form: the customer fields an order asks for, then a product note.
+  const order: ProcessDefinition = { id: "order", versionId: "v1", businessId: "business-1", name: "Order", purpose: "Take an order", offerPolicy: "on_request", entry: "name",
+    fields: ["name", "phone", "city", "address"].map(name => ({ id: `customer_${name}`, subject: "customer", label: name, type: "text" as const, required: true }))
+      .concat([{ id: "item", subject: "order", label: "Item", type: "text", required: true }]),
+    steps: [...["name", "phone", "city", "address"].map((name, i, all) => ({ id: name, kind: "collect" as const, fieldId: `customer_${name}`, next: all[i + 1] ?? "item" })),
+      { id: "item", kind: "collect", fieldId: "item", next: "done" }, { id: "done", kind: "end", label: "Saved" }] };
+  const details = { name: "Arta Testi", phone: "0691234567", city: "Tiranë", address: "Rruga Test 10" };
+  it("reuses the city and address of an earlier order in the conversation, and the stored ones in a new conversation", () => {
+    const h = harness({ definitions: [order] });
+    const message = Object.values(details).join(", ") + ", libri A";
+    const first = h.turn(h.initial, message, [{ kind: "start", definitionId: "order", versionId: "v1", evidence: message,
+      initialFacts: [...Object.entries(details).map(([k, v]) => ({ fieldId: `customer_${k}`, value: v, evidence: v })), { fieldId: "item", value: "libri A", evidence: "libri A" }] }]).state;
+    const again = h.turn(first, "edhe libri B", [{ kind: "start", definitionId: "order", versionId: "v1", evidence: "edhe libri B", initialFacts: [] }]);
+    const next = again.state.instances[again.state.focusId!];
+    expect(next.facts.customer_city).toMatchObject({ value: "Tiranë", evidence: "conversation_memory" });
+    expect(next.facts.customer_address).toMatchObject({ value: "Rruga Test 10", evidence: "conversation_memory" });
+    expect(next.wait?.fieldId).toBe("item");
+    const stored = { ...h.initial, profileMemory: { city: { value: "Durrës", type: "text" as const }, address: { value: "Lagja 1", type: "text" as const } } };
+    const fresh = h.turn(stored, "dua libri C", [{ kind: "start", definitionId: "order", versionId: "v1", evidence: "dua libri C", initialFacts: [] }]);
+    expect(fresh.state.instances[fresh.state.focusId!].facts.customer_address).toMatchObject({ value: "Lagja 1", evidence: "profile_memory" });
+  });
+});
