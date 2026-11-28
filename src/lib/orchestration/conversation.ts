@@ -343,6 +343,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     params.message.trim() ? retrieveBusinessSources(params.businessId, params.message, state.retrieval, trace, undefined,
       { semanticRouting: true, deadline: deadline - 8000, history }) : null,
   ]);
+  // A reading the server refused (an identifier it did not issue, an expired or unpresented review, a quote
+  // not in the message) is kept with its code, so a live refusal can be diagnosed without the trace.
+  for (const notice of notices) if (notice.kind === "clarify" && notice.reason)
+    capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "refused", reason: notice.reason });
   if (training.examplesUnavailable) {
     trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
     capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });
