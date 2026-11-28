@@ -48,7 +48,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Njohuritë ruajnë formën (lista, tabela) dhe burimin nga erdhën"],
       ["po", "Profili i biznesit: orari, adresa, kontakti"],
       ["po", "“Nuk e di, po të lidh me stafin”: kalim automatik te stafi"],
-      ["pjes", "Zgjedhja e njohurive nuk humbet më kur modeli citon evidencën me copa (“…” ose rresht i ri); para 28 nëntorit kjo e rrëzonte gjithë leximin dhe Agjenti mbetej pa njohuri për atë mesazh (14–21% e leximeve në provat sintetike). Pa provë live"],
+      ["po", "Zgjedh njohuritë e duhura: provuar live më 28 nëntor te Filiz Store me 4 pyetje (me fjalë të tjera, me dy pjesë, në anglisht, dhe një pa përgjigje në njohuri, ku nuk shpiku dhe ofroi stafin). Para 28 nëntorit leximi rrëzohej kur modeli citonte evidencën me copa (14–21% në provat sintetike)"],
     ],
   },
   {
