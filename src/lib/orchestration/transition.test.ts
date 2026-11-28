@@ -147,12 +147,12 @@ describe("generic process transitions", () => {
     expect(state.instances[id].facts.registration_email.value).toBe("demo@example.test");
   });
 
-  it.each(["unpresented", "expired", "wrong-target"])("rejects %s confirmation", reason => {
+  // An expired review is not approved either: it is shown again ("agreeing to a review that expired").
+  it.each(["unpresented", "wrong-target"])("rejects %s confirmation", reason => {
     const h = harness();
     const state = h.reviewed();
     const id = state.focusId!;
     if (reason === "unpresented") delete state.instances[id].wait!.presentedAt;
-    if (reason === "expired") h.env.now += 60001;
     expect(() => h.turn(state, "Yes", [{ kind: "approve", instanceId: id, waitId: reason === "wrong-target" ? "other" : state.instances[id].wait!.id, evidence: "Yes" }])).toThrow("invalid_approval_target");
   });
 
@@ -331,5 +331,23 @@ describe("facts quoting the customer's earlier messages of the same request", ()
     const reviewed = { ...h.reviewed(), history: [{ role: "user" as const, content: "Go ahead", at: 900 }] };
     expect(() => h.turn(reviewed, "hmm", [{ kind: "approve", instanceId: reviewed.focusId!, waitId: reviewed.instances[reviewed.focusId!].wait!.id, evidence: "Go ahead" }]))
       .toThrow("invalid_evidence");
+  });
+});
+
+describe("agreeing to a review that expired", () => {
+  it("shows the current review again without acting, then accepts agreement to the new one", () => {
+    const h = harness();
+    const state = h.reviewed();
+    const id = state.focusId!, expired = state.instances[id].wait!.id;
+    h.env.now = state.instances[id].wait!.expiresAt + 1;
+    const again = h.turn(state, "Po, konfirmoj", [{ kind: "approve", instanceId: id, waitId: expired, evidence: "Po, konfirmoj" }]);
+    const fresh = again.state.instances[id].wait!;
+    expect(again.state.instances[id].status).toBe("waiting_approval");
+    expect(fresh.id).not.toBe(expired);
+    expect(again.actions).toEqual([]);
+    expect(again.notices).toContainEqual(expect.objectContaining({ kind: "approval", targetId: fresh.id }));
+    const presented = recordPresentation(again.state, [fresh.id], h.env.now);
+    const approved = h.turn(presented, "Po", [{ kind: "approve", instanceId: id, waitId: fresh.id, evidence: "Po" }]);
+    expect(approved.actions[0]).toMatchObject({ tool: "business.provision" });
   });
 });

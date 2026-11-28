@@ -203,7 +203,8 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
       })) } : null;
       return { id: instanceName(i.id), definitionId: i.definitionId, versionId: versionName(i.versionId), status: i.status, fields: definition.fields, facts: i.facts, skippedFields: i.skippedFields ?? {},
         pending: i.wait ? { ...i.wait, id: handles.short("wait", i.wait.id), instanceId: instanceName(i.wait.instanceId), review,
-          canRespond: i.wait.presentedAt !== undefined && i.wait.presentedAt <= env.now && i.wait.expiresAt > env.now } : null };
+          canRespond: i.wait.presentedAt !== undefined && i.wait.presentedAt <= env.now && i.wait.expiresAt > env.now,
+          expired: i.wait.expiresAt <= env.now } : null };
     }),
     offers: Object.values(state.offers).filter(o => o.expiresAt > env.now).map(o => ({ ...o, id: handles.short("offer", o.id), versionId: versionName(o.versionId),
       canRespond: o.presentedAt !== undefined && o.presentedAt <= env.now })),

@@ -402,6 +402,13 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (command.kind === "approve" || command.kind === "decline") {
       const wait = instance.wait;
       const step = definition.steps.find(s => s.id === instance.stepId);
+      // Agreeing to a review that expired is not approval: the confirm step shows the current review again
+      // (a new wait), and only an answer to that one can approve.
+      if (command.kind === "approve" && instance.status === "waiting_approval" && wait?.kind === "approval" && wait.id === command.waitId
+        && wait.presentedAt !== undefined && wait.presentedAt <= env.now && wait.expiresAt <= env.now && step?.kind === "confirm") {
+        touched.add(instance.id);
+        continue;
+      }
       if (instance.status !== "waiting_approval" || !wait || wait.id !== command.waitId || wait.kind !== "approval"
         || wait.presentedAt === undefined || wait.presentedAt > env.now || wait.expiresAt <= env.now
         || step?.kind !== "confirm" || wait.factDigest !== factDigest(instance, step.fieldIds)) fail("invalid_approval_target");
