@@ -140,7 +140,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["pjes", "Oraret e ditës ose ditëve në vijim. Në Chat Lab prova përdor vetëm orarin e konfiguruar"],
       ["po", "Statusi i rezervimit të vet (rezervimet e bëra në bisedë)"],
       ["po", "Anulimi nga klienti, pas konfirmimit të tij (provuar live më 27 nëntor: u anulua dhe orari u lirua). Ajo provë kërkoi tre konfirmime dhe tregoi ID-të e brendshme; korrigjimi (një konfirmim, pa fusha teknike) pret provën e radhës"],
-      ["pjes", "Zhvendosja në një orë tjetër të lirë, pas konfirmimit të tij: live më 27 nëntor ngeci dy herë dhe në fund ia kaloi stafit. Shkaku: korrigjimi i orës pas leximit të rezervimeve refuzohej (correction_requires_new_instance), ndaj asnjë datë a orë e re nuk ruhej. Korrigjuar në kod; pret provën live"],
+      ["pjes", "Zhvendosja në një orë tjetër të lirë, pas konfirmimit të tij. Live më 27 dhe 28 nëntor ngeci: një kërkesë e papërfunduar zhvendosjeje për një rezervim të kaluar mbetej pezull dhe modeli e rifillonte atë në vend të rezervimit të ri, dhe kur klienti jepte vetëm orën pyetej sërish për datën. Korrigjuar më 28 nëntor: serveri mbyll kërkesat për rezervime që s’mund të ndryshojnë më (vetëm pas leximit të verifikuar të rezervimeve), dhe ora e vetme mban datën e rezervimit; riprodhimi me gjendjen reale shkon te përmbledhja për konfirmim. Pret provën live"],
       ["pjes", "Kujtesa në mëngjes të ditës së rezervimit: vetëm kur klienti ka shkruar në 24 orët e fundit (provuar live më 27 nëntor: mbërriti në Instagram në 07:30)"],
       ["pjes", "Klienti mëson kur stafi e konfirmon, anulon ose zhvendos rezervimin: vetëm brenda 24 orëve"],
     ],

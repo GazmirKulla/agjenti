@@ -157,3 +157,32 @@ describe("the customer's own booking: status, cancellation and a move", () => {
     expect(processCapabilityEvents(asked.state, done.state, done.notices, () => env.definitions.find(d => d.id === "auto_booking_manage"))).toEqual([expect.objectContaining({ point: "no_booking" })]);
   });
 });
+
+describe("unfinished requests about a booking that can no longer change", () => {
+  const past: OwnBooking = { ...mine, id: "44444444-4444-4444-8444-444444444444", date: "2026-11-01", changeable: false };
+  function waitingMove(bookings: OwnBooking[]) {
+    const { env } = setup(bookings);
+    const message = "Ma shty në 11:30";
+    let state = turn(initialSnapshot(business, "c1", "live"), env, message, [start(message, "reschedule", [{ fieldId: key("time"), value: "11:30" }])]).state;
+    state = effect(state, env, { bookings: "[]", count: 1 }).state;
+    const id = Object.keys(state.instances)[0];
+    expect(state.instances[id].facts[key("bookingId")]?.value).toBe(mine.id);
+    return { state, id };
+  }
+  it("ends a suspended move of a booking that has passed, so a new request starts fresh", () => {
+    const { state, id } = waitingMove([mine]);
+    state.instances[id] = { ...state.instances[id], status: "suspended", suspendedStatus: "waiting_input" };
+    setup([past, { ...mine, id: "55555555-5555-4555-8555-555555555555" }]);
+    expect(manage.retireStale(state)).toEqual([id]);
+    expect(state.instances[id]).toMatchObject({ status: "cancelled", lastError: "booking_no_longer_changeable" });
+    expect(state.focusId === null || state.focusId !== id).toBe(true);
+  });
+  it("keeps the request while its booking can still change, and when the bookings could not be read", () => {
+    const { state, id } = waitingMove([mine]);
+    setup([mine]);
+    expect(manage.retireStale(state)).toEqual([]);
+    manage = bookingManageContext([version], null);
+    expect(manage.retireStale(state)).toEqual([]);
+    expect(state.instances[id].status).not.toBe("cancelled");
+  });
+});

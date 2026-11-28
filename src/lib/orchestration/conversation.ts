@@ -79,7 +79,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The customer's own bookings, read by the verified channel identity: the only ones a process can show or change.
   const hasManage = [...versions.values()].some(v => v.graph.nodes.some(n => n.kind === "booking_manage"));
   const ownIdentity = params.customerIdentity && (!params.processTransport || params.customerIdentity.conversationId === params.processTransport.conversationId) ? params.customerIdentity : undefined;
-  const manage = bookingManageContext([...versions.values()], hasManage ? await readOwnBookings(params.businessId, ownIdentity) : []);
+  const manage = bookingManageContext([...versions.values()], hasManage ? await readOwnBookings(params.businessId, ownIdentity) : null);
   const definitions = manage.definitions([...versions.values()].flatMap(compileProcessVersion));
   const editorStep = (version: ProcessVersion, stepId: string) => {
     if (version.linear) return stepId;
@@ -199,6 +199,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       traversed.push(editorNodeId);
       trace?.({ stage: "workflow", label: "Process step evaluated", data: { ...step, editorNodeId, businessId: params.businessId, executionMode: mode } });
     } };
+  // An unfinished request about a booking that can no longer change ends before the message is read.
+  const retired = state.pendingTurn ? [] : manage.retireStale(state);
+  if (retired.length) trace?.({ stage: "workflow", label: "Stale booking requests ended", data: { instanceIds: retired, reason: "booking_no_longer_changeable" } });
   if (hasBookings) await booking.prepare(state, definitions);
   if (hasOrders) await orders.prepare(state, definitions);
   await services.prepare(state, definitions);

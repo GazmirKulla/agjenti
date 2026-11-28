@@ -6,7 +6,7 @@ import { localInstant, validDate, validTime } from "@/lib/calendar/model";
 import { ownBookings, type OwnBooking } from "@/lib/calendar/own-bookings";
 import type { OrderCustomerIdentity } from "@/lib/orders/own-orders";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
-import type { CustomerCommand, FactInput, Instance, Observation, ProcessDefinition, Value } from "./contracts";
+import type { CustomerCommand, FactInput, Instance, Observation, ProcessDefinition, Snapshot, Value } from "./contracts";
 import type { EffectResult, ToolAdapter } from "./execute";
 import type { ProcessLease } from "./persistence";
 import { bookingManageFields, noOwnBooking } from "./booking-manage-definition";
@@ -15,10 +15,36 @@ import { notifyOwnerOfBooking } from "@/lib/calendar/notices";
 const summary = (bookings: OwnBooking[]) => JSON.stringify(bookings.map(b => ({ id: b.id, service: b.serviceName, date: b.date, time: b.time, status: b.status })));
 
 /** The customer's own bookings for this turn: the only IDs the model may pick and the source of the reviewed facts. */
-export function bookingManageContext(versions: VisualVersion[], bookings: OwnBooking[]) {
+export function bookingManageContext(versions: VisualVersion[], read: OwnBooking[] | null) {
   const nodeIds = versions.flatMap(v => v.graph.nodes.filter(n => n.kind === "booking_manage").map(n => n.id));
+  const bookings = read ?? [];
   const changeable = bookings.filter(b => b.changeable);
   return {
+    /**
+     * Ends unfinished requests about a booking the customer can no longer change (it is past, cancelled or no
+     * longer theirs), so a new request is not read as a continuation of one about another booking. Only after
+     * a verified read of their bookings: without it (no channel identity, read failure) nothing is ended.
+     */
+    retireStale(state: Snapshot): string[] {
+      if (read === null || !nodeIds.length) return [];
+      const open = new Set<Instance["status"]>(["running", "waiting_input", "waiting_approval", "suspended"]);
+      const keys = nodeIds.map(id => bookingManageFields(id).key("bookingId"));
+      const ids = new Set(changeable.map(b => b.id));
+      const retired: string[] = [];
+      for (const instance of Object.values(state.instances)) {
+        if (!open.has(instance.status) || instance.action && instance.action.status !== "succeeded") continue;
+        const booking = keys.map(key => instance.facts[key]?.value).find(value => typeof value === "string");
+        if (typeof booking !== "string" || booking === noOwnBooking || ids.has(booking)) continue;
+        instance.status = "cancelled";
+        instance.lastError = "booking_no_longer_changeable";
+        delete instance.wait;
+        delete instance.approval;
+        delete instance.suspendedStatus;
+        if (state.focusId === instance.id) state.focusId = null;
+        retired.push(instance.id);
+      }
+      return retired;
+    },
     /** The definitions with the booking choice limited to this customer's own bookings. */
     definitions(definitions: ProcessDefinition[]): ProcessDefinition[] {
       if (!nodeIds.length) return definitions;
@@ -66,10 +92,11 @@ export function bookingManageContext(versions: VisualVersion[], bookings: OwnBoo
   };
 }
 
-/** Reads the customer's bookings for this turn; empty without a verified channel identity (e.g. Chat Lab). */
-export async function readOwnBookings(businessId: string, identity?: OrderCustomerIdentity): Promise<OwnBooking[]> {
-  if (!identity || isIsolatedExecution()) return [];
-  try { return await ownBookings(businessId, identity) ?? []; } catch { return []; }
+/** Reads the customer's bookings for this turn: null when they could not be verified (no channel identity,
+ * e.g. Chat Lab, or a failed read), so callers never mistake an unknown list for an empty one. */
+export async function readOwnBookings(businessId: string, identity?: OrderCustomerIdentity): Promise<OwnBooking[] | null> {
+  if (!identity || isIsolatedExecution()) return null;
+  try { return await ownBookings(businessId, identity) ?? null; } catch { return null; }
 }
 
 type Scope = { businessId: string; conversationId: string; identity?: OrderCustomerIdentity; lease?: ProcessLease };
