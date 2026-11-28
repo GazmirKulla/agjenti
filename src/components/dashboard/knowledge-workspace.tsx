@@ -4,8 +4,7 @@ import { KnowledgeText, knowledgePreview } from "@/components/knowledge/knowledg
 import { ActionForm } from "@/components/dashboard/action-form";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { PageHeading } from "@/components/dashboard/ui";
-import { KnowledgeSources } from "@/components/dashboard/knowledge-sources";
-import { TrainingEntry } from "@/components/training/training-entry";
+import { LearnEntry } from "@/components/learn/learn-entry";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -80,8 +79,7 @@ export async function KnowledgeWorkspace({
         }
       />
       <TopicSpace show={!services} test={<TopicTest slug={slug} businessId={access.business.id} businessName={access.business.name} userId={user.id} />}>
-      {!services && <KnowledgeSources slug={slug} />}
-      {!services && <TrainingEntry slug={slug} />}
+      {!services && <LearnEntry slug={slug} businessId={access.business.id} />}
       <RecordBrowser
         listTitle={services ? "Shërbimet" : "Njohuritë"}
         facets={[{ key: "status", label: "Përdoret nga Agjenti", options: [{ value: "active", label: "Ndezur" }, { value: "inactive", label: "Fikur" }] }]}

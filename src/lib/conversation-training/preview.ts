@@ -14,6 +14,8 @@ export type TrainingPreview = {
   services: GroundedService[];
   /** New prices of existing products and services, by id. */
   prices: Record<string, { price_amount: number; price_max: number | null; price_mode: "fixed" | "from" | "range"; currency: string }>;
+  /** Knowledge the change would switch off, left out of the test turn. */
+  hiddenKnowledge?: string[];
 };
 
 export type PreviewRow = {
@@ -81,6 +83,7 @@ export function buildPreview(businessId: string, agent: Agent | null, rows: Prev
 /** Adds the preview to what the test turn reads from the business, replacing entries it updates. */
 export function applyTrainingPreview(grounding: BusinessGrounding, preview: TrainingPreview) {
   const knowledge = new Map(grounding.knowledge.records.map((r) => [r.id, r]));
+  for (const id of preview.hiddenKnowledge ?? []) knowledge.delete(id);
   for (const entry of preview.knowledge) knowledge.set(entry.id, entry);
   grounding.knowledge.records = [...knowledge.values()];
   grounding.services.records = [...grounding.services.records, ...preview.services];

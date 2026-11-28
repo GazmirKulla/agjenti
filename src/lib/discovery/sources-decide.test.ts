@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ rpc: vi.fn(), save: vi.fn(), reviews: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: () => {
   const chain = { select: () => chain, eq: () => chain, then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: m.reviews.map(review => ({ checkpoint: { review } })), error: null }).then(ok) };
@@ -35,4 +35,30 @@ it("needs the reviewed version and reports a refused change as a conflict, never
   m.save.mockRejectedValue(new ConfigurationError("Një element ndryshoi ndërkohë.", "stale"));
   await expect(decideSourceEntry("b", "u", { id, decision: "accept", expected: reviewed })).rejects.toMatchObject({ status: 409 });
   expect(m.rpc).not.toHaveBeenCalled();
+});
+
+describe("parseSwitchOff", () => {
+  it("accepts each replaced entry once with the version that was compared, never the proposal itself", async () => {
+    const { parseSwitchOff, SourcesError } = await import("./sources-step");
+    const id = "11111111-1111-4111-8111-111111111111", other = "22222222-2222-4222-8222-222222222222";
+    expect(parseSwitchOff(undefined, id)).toEqual([]);
+    expect(parseSwitchOff([{ id: other, expected: "2026-11-28T10:00:00Z" }], id)).toEqual([{ id: other, expected: "2026-11-28T10:00:00Z" }]);
+    expect(() => parseSwitchOff([{ id, expected: "2026-11-28T10:00:00Z" }], id)).toThrow(SourcesError);
+    expect(() => parseSwitchOff([{ id: other, expected: "2026-11-28T10:00:00Z" }, { id: other, expected: "2026-11-28T10:00:00Z" }], id)).toThrow(SourcesError);
+    expect(() => parseSwitchOff([{ id: other }], id)).toThrow(SourcesError);
+    expect(() => parseSwitchOff("x", id)).toThrow(SourcesError);
+  });
+});
+
+it("publishes a proposal and switches off what it replaces as one configuration change", async () => {
+  const other = "22222222-2222-4222-8222-222222222222";
+  await decideSourceEntry("biz", "user", { id, decision: "accept", expected: reviewed, switchOff: [{ id: other, expected: reviewed }] });
+  expect(m.save).toHaveBeenCalledTimes(1);
+  expect(m.save.mock.calls[0][2]).toEqual([
+    { type: "proposal.decide", id, decision: "accept", expected: reviewed },
+    { type: "knowledge.active", id: other, is_active: false, expected: reviewed },
+  ]);
+  // Refusing never switches anything off.
+  await decideSourceEntry("biz", "user", { id, decision: "reject", expected: reviewed, switchOff: [{ id: other, expected: reviewed }] });
+  expect(m.save.mock.calls[1][2]).toHaveLength(1);
 });

@@ -28,16 +28,17 @@ it("groups workflow and its deep links under the agent while keeping the origina
 it("organizes the agent by the owner's topics, with inner pages kept in their topic", () => {
   expect(navigation.agent.map(item => [item.path, item.label])).toEqual([
     ["agents/business", "Biznesi"], ["knowledge", "Oferta"], ["agents/orders", "Kur klienti porosit"], ["agents/bookings", "Kur klienti rezervon"], ["agents", "Si flet dhe kur thërret stafin"],
-    ["agents/test", "Prova dhe kontrolli"], ["workflows", moduleRegistry.workflows.label]]);
+    ["agents/learn", "Mëso Agjentin"], ["agents/test", "Prova dhe kontrolli"], ["workflows", moduleRegistry.workflows.label]]);
   // Only the topics the business uses.
   const servicesOnly = organizeWorkspace(allItems.filter(item => ["agents", "knowledge", "services"].includes(item.id)));
-  expect(servicesOnly.agent.map(item => item.label)).toEqual(["Biznesi", "Oferta", "Kur klienti rezervon", "Si flet dhe kur thërret stafin", "Prova dhe kontrolli"]);
+  expect(servicesOnly.agent.map(item => item.label)).toEqual(["Biznesi", "Oferta", "Kur klienti rezervon", "Si flet dhe kur thërret stafin", "Mëso Agjentin", "Prova dhe kontrolli"]);
   const neither = organizeWorkspace(allItems.filter(item => ["agents", "knowledge"].includes(item.id)));
-  expect(neither.agent.map(item => item.label)).toEqual(["Biznesi", "Oferta", "Si flet dhe kur thërret stafin", "Prova dhe kontrolli"]);
+  expect(neither.agent.map(item => item.label)).toEqual(["Biznesi", "Oferta", "Si flet dhe kur thërret stafin", "Mëso Agjentin", "Prova dhe kontrolli"]);
   expect(activeWorkspaceLink("/b/shop/agents/process", "/b/shop", neither.agent)).toBe("agents");
   expect(activeWorkspaceLink("/b/shop/agents/bookings", "/b/shop", navigation.agent)).toBe("agents/bookings");
-  expect(activeWorkspaceLink("/b/shop/agents/training", "/b/shop", navigation.agent)).toBe("knowledge");
-  expect(activeWorkspaceLink("/b/shop/sources", "/b/shop", navigation.agent)).toBe("knowledge");
+  expect(activeWorkspaceLink("/b/shop/agents/training", "/b/shop", navigation.agent)).toBe("agents/learn");
+  expect(activeWorkspaceLink("/b/shop/sources", "/b/shop", navigation.agent)).toBe("agents/learn");
+  expect(activeWorkspaceLink("/b/shop/agents/learn", "/b/shop", navigation.agent)).toBe("agents/learn");
   expect(workspaceSection("/b/shop/sources", "/b/shop", navigation)).toBe("agent");
   expect(activeWorkspaceLink("/b/shop/agents/process", "/b/shop", navigation.agent)).toBe("agents");
   expect(activeWorkspaceLink("/b/shop/agents/business", "/b/shop", navigation.agent)).toBe("agents/business");
@@ -61,7 +62,7 @@ it("does not expose optional modules omitted by the business profile", () => {
   expect(limited.primary.map(item => item.id)).toContain("services");
   expect(limited.business.map(item => item.id)).toEqual([]);
   expect(limited.search.some(item => item.path === "products" || item.path === "workflows")).toBe(false);
-  expect(limited.agent.map(item => item.path)).toEqual(["agents/business", "agents/bookings", "agents", "agents/test"]);
+  expect(limited.agent.map(item => item.path)).toEqual(["agents/business", "agents/bookings", "agents", "agents/learn", "agents/test"]);
 });
 
 it("leaves administrator navigation independent of the business grouping", () => {

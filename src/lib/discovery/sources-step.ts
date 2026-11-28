@@ -292,13 +292,30 @@ export async function reviewSources(businessId: string, userId: string, keep: un
  * kept on the proposal, so an entry accepted and later switched off never shows as a proposal again. When no
  * entry is left and the proposal changes nothing else, the proposal closes.
  */
-export async function decideSourceEntry(businessId: string, userId: string, input: { id?: unknown; decision?: unknown; edit?: unknown; expected?: unknown; requestId?: unknown }) {
+/** The entries an accepted proposal replaces, each against the version the owner compared: switched off (kept), never deleted. */
+export function parseSwitchOff(raw: unknown, proposalId: string): { id: string; expected: string }[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > 20) throw new SourcesError("Zgjedhja nuk është e vlefshme.");
+  const seen = new Set<string>();
+  return raw.map((item) => {
+    const { id, expected } = (item ?? {}) as { id?: unknown; expected?: unknown };
+    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id) || id === proposalId || seen.has(id)) throw new SourcesError("Zgjedhja nuk është e vlefshme.");
+    if (typeof expected !== "string" || !Number.isFinite(Date.parse(expected))) throw new SourcesError("Rifresko faqen: njohuria nuk ka versionin e krahasuar.", 409);
+    seen.add(id);
+    return { id, expected };
+  });
+}
+
+export async function decideSourceEntry(businessId: string, userId: string, input: { id?: unknown; decision?: unknown; edit?: unknown; expected?: unknown; requestId?: unknown; switchOff?: unknown }) {
   const id = typeof input.id === "string" && /^[0-9a-f-]{36}$/i.test(input.id) ? input.id : null;
   if (!id || (input.decision !== "accept" && input.decision !== "reject")) throw new SourcesError("Zgjedhja nuk është e vlefshme.");
   if (typeof input.expected !== "string" || !Number.isFinite(Date.parse(input.expected))) throw new SourcesError("Rifresko faqen: propozimi nuk ka versionin e shqyrtuar.", 409);
   const [edit] = input.decision === "accept" && input.edit ? parseEdits([{ id, ...(input.edit as object) }]) : [];
+  // Accepting may replace current entries: all of it is one change, applied whole or not at all.
+  const switchOff = input.decision === "accept" ? parseSwitchOff(input.switchOff, id) : [];
   try {
-    await saveConfiguration(businessId, userId, [{ type: "proposal.decide", id, decision: input.decision, expected: input.expected, ...(edit ? { title: edit.title, body: edit.body } : {}) }],
+    await saveConfiguration(businessId, userId, [{ type: "proposal.decide", id, decision: input.decision, expected: input.expected, ...(edit ? { title: edit.title, body: edit.body } : {}) },
+      ...switchOff.map((entry) => ({ type: "knowledge.active" as const, id: entry.id, is_active: false, expected: entry.expected }))],
       "sources", typeof input.requestId === "string" && /^[0-9a-f-]{36}$/i.test(input.requestId) ? input.requestId : undefined);
   } catch (error) {
     if (error instanceof ConfigurationError) throw new SourcesError(error.message, error.code === "unavailable" ? 503 : 409);

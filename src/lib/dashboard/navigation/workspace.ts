@@ -20,7 +20,7 @@ const ownEntryIds = new Set(["activity", "reports"]);
 
 /** Presentation only: keep module permissions, URLs and page implementations intact. */
 export function organizeWorkspace(allItems: NavItem[]) {
-  // Sources live inside Knowledge ("Nga ku mëson Agjenti"); the page stays reachable from there.
+  // Sources live inside Mëso Agjentin → Burimet; the page stays reachable from there.
   // The calendar is a tab of Rezervimet (its old URL redirects there), never an entry of its own.
   const items = allItems.filter(item => item.id !== "sources" && item.id !== "calendar");
   const hasAgent = items.some(item => item.id === "agents");
@@ -30,11 +30,13 @@ export function organizeWorkspace(allItems: NavItem[]) {
   const sells = has("orders"), books = has("bookings") || has("services");
   const agent: WorkspaceLink[] = [
     ...(hasAgent ? [{ id: "agent-business", path: "agents/business", label: "Biznesi", icon: "briefcase" }] : []),
-    ...items.filter(item => item.id === "knowledge").map(item => ({ ...item, label: "Oferta", also: ["sources", ...(hasAgent ? ["agents/training"] : [])] })),
+    ...items.filter(item => item.id === "knowledge").map(item => ({ ...item, label: "Oferta" })),
     ...(hasAgent && sells ? [{ id: "agent-orders", path: "agents/orders", label: "Kur klienti porosit", icon: "orders" }] : []),
     ...(hasAgent && books ? [{ id: "agent-bookings", path: "agents/bookings", label: "Kur klienti rezervon", icon: "calendar" }] : []),
     // "Çfarë bën Agjenti" (every capability on one page) stays for older links, inside this topic.
     ...items.filter(item => item.id === "agents").map(item => ({ ...item, label: "Si flet dhe kur thërret stafin", also: ["agents/memory", "agents/process"] })),
+    // What the agent uses, where it learns from (sources, conversations) and what waits for the owner's review.
+    ...(hasAgent ? [{ id: "agent-learn", path: "agents/learn", label: "Mëso Agjentin", icon: "knowledge", also: ["sources", "agents/training"] }] : []),
     ...(hasAgent ? [{ id: "agent-test", path: "agents/test", label: "Prova dhe kontrolli", icon: "spark" }] : []),
     // The workflow editor stays under "Avancuar".
     ...items.filter(item => item.id === "workflows"),
@@ -87,7 +89,7 @@ export function organizeWorkspace(allItems: NavItem[]) {
 export function businessWorkspaceGroups(navigation: ReturnType<typeof organizeWorkspace>) {
   const definitions = [
     { id: "offer", label: "Produkte dhe shërbime", description: "Oferta që u prezanton klientëve.", paths: ["products", "services", "catalogs"] },
-    { id: "knowledge", label: "Biznesi dhe oferta", description: "Profili publik i biznesit, oferta dhe informacioni që përdor Agjenti.", paths: ["agents/business", "knowledge", "sources"] },
+    { id: "knowledge", label: "Biznesi dhe oferta", description: "Profili publik i biznesit, oferta dhe informacioni që përdor Agjenti.", paths: ["agents/business", "knowledge", "agents/learn"] },
     { id: "channels", label: "Kanalet", description: "Lidhjet me Instagram dhe WhatsApp.", paths: ["integrations"] },
     { id: "behavior", label: "Agjenti me klientët", description: "Porositë, rezervimet, si komunikon Agjenti dhe ku e provon.", paths: ["agents/orders", "agents/bookings", "agents", "agents/test"] },
     { id: "operations", label: "Porosi dhe rezervime", description: "Puna e përditshme dhe kërkesat e klientëve.", paths: ["orders", "bookings", "leads"] },
@@ -104,7 +106,7 @@ export function activeWorkspaceLink(pathname: string, base: string, links: Works
     const href = `${base}${path ? `/${path}` : ""}`;
     return pathname === href || !!path && pathname.startsWith(`${href}/`);
   };
-  // The most specific matching path wins, so agents/training belongs to Knowledge, not to agents.
+  // The most specific matching path wins, so agents/training belongs to Mëso Agjentin, not to agents.
   return links.flatMap(item => [item.path, ...item.also ?? []].filter(under).map(path => ({ item, length: path.length })))
     .sort((a, b) => b.length - a.length)[0]?.item.path;
 }

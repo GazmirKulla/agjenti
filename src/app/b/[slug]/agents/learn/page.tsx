@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
+import { PageHeading } from "@/components/dashboard/ui";
+import { Icon } from "@/components/dashboard/icon";
+import { createServiceSupabase } from "@/lib/supabase/service";
+import { sourcesState } from "@/lib/discovery/sources-step";
+import { businessSources } from "@/lib/knowledge/source-refresh";
+import type { PendingProposal, ProposalSource } from "@/lib/knowledge/proposal-compare";
+import { AgentKnows } from "@/components/learn/agent-knows";
+import { ProposalList } from "@/components/learn/proposal-review";
+import { KnowledgeSources } from "@/components/dashboard/knowledge-sources";
+import { TrainingEntry } from "@/components/training/training-entry";
+import { ConfigurationHistory } from "@/components/agents/configuration-history";
+import "@/components/learn/learn.css";
+
+export const metadata = { title: "Mëso Agjentin | Agjenti.app" };
+const tabs = [
+  { id: "di", label: "Çfarë di Agjenti", icon: "knowledge" },
+  { id: "burimet", label: "Burimet", icon: "globe" },
+  { id: "shqyrtim", label: "Për shqyrtim", icon: "check" },
+] as const;
+type Tab = typeof tabs[number]["id"];
+
+/** Agjenti → Mëso Agjentin: what the agent reads, where it learns from, and what waits for the owner before it is used. */
+export default async function LearnAgentPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string; propozim?: string }> }) {
+  const { slug } = await params;
+  const { tab: rawTab, propozim } = await searchParams;
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  const access = await requireBusinessAccess(user.id, slug);
+  if (!access) redirect("/auth/continue");
+  const businessId = access.business.id;
+  const state = await sourcesState(businessId).catch(() => null);
+  const pendingIds = state?.review?.knowledge.map(item => item.id) ?? [];
+  const tab: Tab = tabs.some(item => item.id === rawTab) ? rawTab as Tab : "di";
+  const base = `/b/${encodeURIComponent(slug)}`;
+  let proposals: PendingProposal[] = [];
+  let website: string | null = null;
+  if (tab === "shqyrtim" && pendingIds.length) {
+    const { data } = await createServiceSupabase().from("knowledge_entries").select("id,title,body,updated_at,source").eq("business_id", businessId)
+      .eq("is_active", false).in("id", pendingIds).order("created_at");
+    website = await businessSources(businessId).then(sources => sources.website).catch(() => null);
+    proposals = (data ?? []).map(row => ({ id: row.id, title: row.title, body: row.body, updatedAt: row.updated_at, source: (row.source as ProposalSource | null) ?? null }));
+  }
+  return <>
+    <PageHeading title="Mëso Agjentin" description="Shiko çfarë përdor Agjenti, jepi burime për të lexuar dhe shqyrto çfarë gjeti para se ta përdorë." />
+    <nav className="learn-tabs" aria-label="Mëso Agjentin">
+      {tabs.map(item => <Link key={item.id} href={`${base}/agents/learn${item.id === "di" ? "" : `?tab=${item.id}`}`} aria-current={tab === item.id ? "page" : undefined}>
+        <Icon name={item.icon} size={16} />{item.label}{item.id === "shqyrtim" && pendingIds.length > 0 && <span className="learn-count">{pendingIds.length}</span>}
+      </Link>)}
+    </nav>
+    {tab === "di" && <AgentKnows slug={slug} businessId={businessId} pending={pendingIds} />}
+    {tab === "burimet" && <div className="grid gap-4">
+      <KnowledgeSources slug={slug} reviewHref={`${base}/agents/learn?tab=shqyrtim`} />
+      <TrainingEntry slug={slug} />
+    </div>}
+    {tab === "shqyrtim" && <div className="grid gap-4">
+      {!state && <p className="muted-copy" role="alert">Propozimet nuk u lexuan. Rifresko faqen.</p>}
+      {state && !proposals.length && <section className="panel section-pad learn-empty">
+        <h2>Asgjë për shqyrtim</h2>
+        <p className="muted-copy">Kur Agjenti lexon një burim dhe gjen diçka të re ose ndryshe, propozimi pret këtu. Agjenti nuk e përdor pa vendimin tënd.</p>
+        <Link className="btn btn-ghost" href={`${base}/agents/learn?tab=burimet`}>Shto ose rifresko një burim</Link>
+      </section>}
+      {proposals.length > 0 && <ProposalList slug={slug} proposals={proposals} focus={propozim} sourceUrl={website} />}
+      <ConfigurationHistory slug={slug} businessId={businessId} />
+    </div>}
+  </>;
+}
