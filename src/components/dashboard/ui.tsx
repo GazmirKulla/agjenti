@@ -14,17 +14,20 @@ export function PageHeading({
   title,
   description,
   children,
+  level = 1,
 }: {
   eyebrow?: string;
   title: string;
   description: string;
   children?: React.ReactNode;
+  level?: 1 | 2;
 }) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <div className="page-heading">
       <div>
         {eyebrow && <p className="page-eyebrow">{eyebrow}</p>}
-        <h1>{title}</h1>
+        <Heading>{title}</Heading>
         <p className="page-description">{description}</p>
       </div>
       {children}
@@ -34,12 +37,14 @@ export function PageHeading({
 export function StatCard({
   label,
   value,
+  valueTitle,
   hint,
   icon,
   tone = "accent",
 }: {
   label: string;
   value: string | number;
+  valueTitle?: string;
   hint: string;
   icon: string;
   tone?: string;
@@ -50,7 +55,7 @@ export function StatCard({
         <span className={`icon-tile tone-${tone}`}>
           <Icon name={icon} size={25} />
         </span>
-        <strong>{value}</strong>
+        <strong title={valueTitle}>{value}</strong>
       </div>
       <h2>{label}</h2>
       <p>{hint}</p>

@@ -78,14 +78,18 @@ function NavigationGroup({ id, label, icon, href, links, base, pathname, iconsOn
 
 export function WorkspaceNavigation({ navigation, section, base, pathname, onNavigate, iconsOnly = false, channelsAttention }: Props) {
   const t = useDashboardTranslator();
+  const renderLink = (item: Props["navigation"]["primary"][number]) => {
+    const label = t(item.label);
+    const href = `${base}${item.path ? `/${item.path}` : ""}`;
+    const active = section === item.section;
+    const current = item.section === "settings" ? pathname === href : active;
+    return <Link key={item.id} href={href} className={`dashboard-nav ${active ? "active" : ""}`}
+      aria-current={current ? "page" : undefined} data-tip={iconsOnly ? label : undefined} onClick={onNavigate}>
+      <Icon name={item.icon}/><span className="nav-label">{label}</span>
+    </Link>;
+  };
   return <>
-    {navigation.main.map(item => {
-      const label = t(item.label);
-      return <Link key={item.id} href={`${base}${item.path ? `/${item.path}` : ""}`} className={`dashboard-nav ${section === item.section ? "active" : ""}`}
-        aria-current={section === item.section ? "page" : undefined} data-tip={iconsOnly ? label : undefined} onClick={onNavigate}>
-        <Icon name={item.icon}/><span className="nav-label">{label}</span>
-      </Link>;
-    })}
+    {navigation.main.map(renderLink)}
     <hr className={s.divider}/>
     <NavigationGroup id="management" label="Menaxhimi" icon="briefcase" href={`${base}/business`} links={navigation.management}
       base={base} pathname={pathname} iconsOnly={iconsOnly} onNavigate={onNavigate}/>
@@ -93,10 +97,7 @@ export function WorkspaceNavigation({ navigation, section, base, pathname, onNav
       links={navigation.agent} base={base} pathname={pathname} iconsOnly={iconsOnly} onNavigate={onNavigate}/>}
     {navigation.integrations.length > 0 && <ChannelsGroup base={base} pathname={pathname} section={section} iconsOnly={iconsOnly}
       onNavigate={onNavigate} attention={channelsAttention} />}
-    <Link href={`${base}/settings`} className={`dashboard-nav ${section === "settings" ? "active" : ""}`}
-      aria-current={pathname === `${base}/settings` ? "page" : undefined} data-tip={iconsOnly ? t("Cilësimet") : undefined} onClick={onNavigate}>
-      <Icon name="settings"/><span className="nav-label">{t("Cilësimet")}</span>
-    </Link>
+    {navigation.bottom.map(renderLink)}
   </>;
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import { formatTokens } from "@/lib/ai/format-tokens";
 import { useDashboardLanguage, useDashboardTranslator } from "./language";
 import { ProfilePopover } from "./profile-popover";
 import s from "./app-shell.module.css";
@@ -385,7 +386,7 @@ export function AppShell({
               title={`${groupDigits(aiUsage.calls, language)} ${t("thirrje te OpenAI për këtë biznes që nga fillimi i muajit")}`}
             >
               <Icon name="spark" size={16} />
-              <strong>{groupDigits(aiUsage.tokens, language)}</strong>
+              <strong title={groupDigits(aiUsage.tokens, language)}>{formatTokens(aiUsage.tokens)}</strong>
               <span>{t("tokena këtë muaj")}</span>
             </p>
           )}

@@ -1,4 +1,5 @@
 import type { NavItem } from "./builder";
+import { agentBehaviorTabs } from "./behavior";
 
 /** `also`: pages reached from inside this space that keep it highlighted (e.g. sources inside Knowledge). */
 export type WorkspaceLink = { id: string; path: string; label: string; icon: string; also?: string[] };
@@ -18,13 +19,11 @@ const channelPaths = ["integrations", "instagram", "whatsapp"];
 /** Modules shown as their own top-level entry, never inside a group. */
 const ownEntryIds = new Set(["activity", "reports"]);
 
+const behaviorIds = { communication: "agents", orders: "agent-orders", bookings: "agent-bookings", workflows: "workflows" } as const;
+const behaviorIcons = { communication: "agents", orders: "orders", bookings: "calendar", workflows: "workflows" } as const;
+/** The Sjellja tabs as links (search, highlighting, the mobile app): one list, from agentBehaviorTabs. */
 export function agentBehaviorLinks(ids: readonly string[]): WorkspaceLink[] {
-  return [
-    { id: "agents", path: "agents", label: "Komunikimi dhe stafi", icon: "agents" },
-    ...(ids.includes("orders") ? [{ id: "agent-orders", path: "agents/orders", label: "Porositë", icon: "orders" }] : []),
-    ...(ids.includes("bookings") || ids.includes("services") ? [{ id: "agent-bookings", path: "agents/bookings", label: "Rezervimet", icon: "calendar" }] : []),
-    ...(ids.includes("workflows") ? [{ id: "workflows", path: "workflows", label: "Proceset e avancuara", icon: "workflows" }] : []),
-  ];
+  return agentBehaviorTabs(ids).map(tab => ({ id: behaviorIds[tab.id], path: tab.path, label: tab.label, icon: behaviorIcons[tab.id] }));
 }
 
 export function agentWorkspaceLinks(ids: readonly string[]): WorkspaceLink[] {
@@ -71,9 +70,9 @@ export function organizeWorkspace(allItems: NavItem[]) {
       return item ? [{ ...item, section: id }] : [];
     }),
     ...(agent.length ? [{ id: "agent", section: "agent" as const, path: agent[0].path, label: "Agjenti i klientëve", icon: "agents" }] : []),
+    ...(integrations.length ? [{ id: "integrations", section: "integrations" as const, path: "integrations", label: "Kanalet", icon: "integrations" }] : []),
     ...(items.some(item => item.id === "activity") ? [{ id: "activity", section: "activity" as const, path: "activity", label: "Aktiviteti", icon: "history" }] : []),
     ...(items.some(item => item.id === "reports") ? [{ id: "reports", section: "reports" as const, path: "reports", label: "Raportet", icon: "reports" }] : []),
-    ...(integrations.length ? [{ id: "integrations", section: "integrations" as const, path: "integrations", label: "Kanalet", icon: "integrations" }] : []),
     { id: "settings", section: "settings", path: "settings", label: "Cilësimet", icon: "settings" },
   ];
   // Pages inside the agent spaces stay findable by name.
@@ -84,15 +83,13 @@ export function organizeWorkspace(allItems: NavItem[]) {
     { id: "agent-memory", path: "agents/memory", label: "Preferencat dhe shembujt", icon: "history" },
   ] : [];
   const search: WorkspaceLink[] = [...primary, ...items, ...agent, ...business, ...inner, ...settings, ...integrations].filter((item, index, all) => all.findIndex(other => other.path === item.path && other.label === item.label) === index);
-  const main = ["home", "conversations", "activity", "reports", "customers"].flatMap(id => {
-    const item = primary.find(item => item.id === id);
-    // Home is the business summary; the assistant opens from the header.
-    return item ? [item] : [];
-  });
+  // Home, conversations and customers at the top; activity, reports and settings after the groups.
+  const main = primary.filter(item => ["home", "conversations", "customers"].includes(item.section));
+  const bottom = primary.filter(item => ["activity", "reports", "settings"].includes(item.section));
   const management: WorkspaceLink[] = items.filter(item => !agentIds.has(item.id) && !settingsIds.has(item.id) && !integrationIds.has(item.id) && !ownEntryIds.has(item.id) && !["dashboard", "inbox", "customers"].includes(item.id));
   if (hasAgent) management.unshift(agentBusinessLink);
   search.push({ id: "management", path: "business", label: "Menaxhimi", icon: "briefcase" });
-  return { primary, main, agent, settings, integrations, business, groups, search, management };
+  return { primary, main, bottom, agent, settings, integrations, business, groups, search, management };
 }
 
 /** Manual destinations, grouped by the owner's task; never changes module access. */

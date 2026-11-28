@@ -552,7 +552,7 @@ export function CalendarWorkspace({
                 </label>
                 <p className="muted-copy">
                   {data.settings.agent_booking_enabled ? "Agjenti rezervon vetë sipas këtij orari." : "Agjenti nuk rezervon vetë."}{" "}
-                  <Link className="inline-link" href={`/b/${slug}/agents/process`}>Ndrysho te Çfarë bën Agjenti →</Link>
+                  <Link className="inline-link" href={`/b/${slug}/agents/process?tab=bookings`}>Ndrysho te Sjellja →</Link>
                 </p>
                 <button className="btn btn-primary">Ruaj orarin</button>
               </ActionForm>

@@ -1,3 +1,4 @@
+import { formatTokens } from "@/lib/ai/format-tokens";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeading, StatusBadge, formatDate } from "@/components/dashboard/ui";
@@ -57,7 +58,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
       createLabel="Krijo përdorues" createAsModal createForm={<UserForm action="create" businesses={options.data ?? []} />}
       records={users.map(u => ({ id: u.id, title: u.name, subtitle: u.email ?? "Pa email", cells: [
         u.admin ? "Administrator platforme" : u.businesses.map(b => b.name).join(", ") || "Pa biznes",
-        usageByUser.get(u.id) ? `${num(usageByUser.get(u.id)!.messages)} / ${num(usageByUser.get(u.id)!.limit)} · ${num(usageByUser.get(u.id)!.tokens)} tokena` : usage ? "—" : "Nuk u ngarkua",
+        usageByUser.get(u.id) ? `${num(usageByUser.get(u.id)!.messages)} / ${num(usageByUser.get(u.id)!.limit)} · ${formatTokens(usageByUser.get(u.id)!.tokens)} tokena` : usage ? "—" : "Nuk u ngarkua",
         formatDate(u.last_sign_in_at),
       ], detail: <>
         <div className="detail-header"><div><h2>{u.name}</h2><p>{u.email}</p></div></div>
@@ -65,7 +66,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         <div className="detail-block"><h3>Konsumi këtë muaj</h3>{usageByUser.get(u.id) ? <dl className="detail-fields">
           <div><dt>Paketa</dt><dd>{plans[usageByUser.get(u.id)!.plan].name} · {num(usageByUser.get(u.id)!.limit)} mesazhe/muaj</dd></div>
           <div><dt>Mesazhe AI</dt><dd>{num(usageByUser.get(u.id)!.messages)} nga {num(usageByUser.get(u.id)!.limit)}</dd></div>
-          <div><dt>Tokena</dt><dd>{num(usageByUser.get(u.id)!.tokens)} · {num(usageByUser.get(u.id)!.calls)} thirrje</dd></div>
+          <div><dt>Tokena</dt><dd title={num(usageByUser.get(u.id)!.tokens)}>{formatTokens(usageByUser.get(u.id)!.tokens)} · {num(usageByUser.get(u.id)!.calls)} thirrje</dd></div>
           <div><dt>Biznese që paguan</dt><dd>{num(usageByUser.get(u.id)!.businesses)}</dd></div>
         </dl> : <p className="muted-copy">{usage ? "Ky përdorues nuk paguan për asnjë biznes." : "Statistikat nuk u ngarkuan."}</p>}<Link className="soft-link" href="/admin/usage">Të gjitha statistikat →</Link></div>
         <div className="detail-block"><h3>Bizneset dhe rolet</h3>{u.businesses.length ? u.businesses.map(b => <p key={b.id}><Link className="soft-link" href={`/b/${b.slug}`}>{b.name}</Link> · {b.role === "owner" ? "Pronar" : "Staf"}</p>) : <p className="muted-copy">Ky përdorues nuk është anëtar i asnjë biznesi.</p>}</div>

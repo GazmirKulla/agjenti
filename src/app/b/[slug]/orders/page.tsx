@@ -95,7 +95,7 @@ export default async function OrdersPage({
       />
       {localOrders !== null && <p className="muted-copy mb-3">
         {localOrders ? "Agjenti e regjistron porosinë sapo klienti konfirmon përmbledhjen." : "Agjenti vetëm mbledh kërkesën: stafi e shqyrton te biseda dhe e regjistron."}{" "}
-        <Link className="inline-link" href={`/b/${slug}/agents/process`}>Ndrysho te Çfarë bën Agjenti →</Link>
+        <Link className="inline-link" href={`/b/${slug}/agents/process?tab=orders`}>Ndrysho te Sjellja →</Link>
       </p>}
       <RecordBrowser
         listTitle="Të gjitha porositë"

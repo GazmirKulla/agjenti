@@ -27,7 +27,7 @@ export function buildNavigationItems(
       ...(labels[id] ? { custom: true as const } : {}),
     };
   });
-  if (variant === "desktop") items.splice(Math.max(0, items.findIndex(item => item.id === "inbox") + 1), 0, { id: "campaigns", path: "campaigns", label: "Fushatat", icon: "spark" });
+  if (variant === "desktop") items.push({ id: "campaigns", path: "campaigns", label: "Fushatat", icon: "spark" });
   return items;
 }
 

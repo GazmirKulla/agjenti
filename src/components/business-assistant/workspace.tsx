@@ -96,6 +96,7 @@ export function AssistantWorkspaceProvider({
   const context: AssistantUIContext = {
     ...baseContext,
     ...selectionContext,
+    ...(selectionContext.workflowSelection ? { page: "workflows" as const } : {}),
     ...(baseContext.page === "products" &&
     !baseContext.entityId &&
     data?.selectedEntityIds?.length === 1

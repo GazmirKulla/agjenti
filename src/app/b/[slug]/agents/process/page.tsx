@@ -1,27 +1,42 @@
-import Link from "next/link";
-import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
-import { agentBehaviorLinks } from "@/lib/dashboard/navigation/workspace";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
+import { BehaviorCommunication } from "@/components/agents/behavior-communication";
+import { BehaviorOrders } from "@/components/agents/behavior-orders";
+import { BehaviorBookings } from "@/components/agents/behavior-bookings";
+import { BehaviorTabs } from "@/components/agents/behavior-tabs";
 import { PageHeading } from "@/components/dashboard/ui";
-import { AgentCapabilities } from "@/components/agents/capabilities";
+import { WorkflowSettings, type WorkflowQuery } from "@/components/workflows/workflow-settings";
+import { agentBehaviorTabs } from "@/lib/dashboard/navigation/behavior";
+import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
+import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 
 export const metadata = { title: "Sjellja | Agjenti.app" };
 
-export default async function AgentProcessPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function AgentProcessPage({ params, searchParams }: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<WorkflowQuery>;
+}) {
   const { slug } = await params;
   const user = await getSessionUser();
   if (!user) redirect("/login");
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) redirect("/auth/continue");
-  const profile = await loadNavigationProfile(access.business.id);
-  const links = agentBehaviorLinks(profile.navigationItems);
-  const base = `/b/${encodeURIComponent(slug)}`;
+  const { business } = access;
+  const [profile, query] = await Promise.all([loadNavigationProfile(business.id), searchParams]);
+  const panelProps = { business, userId: user.id, embedded: true };
+  const panels = {
+    communication: <BehaviorCommunication slug={slug} {...panelProps} />,
+    orders: <BehaviorOrders {...panelProps} />,
+    bookings: <BehaviorBookings {...panelProps} />,
+    workflows: <WorkflowSettings slug={slug} businessId={business.id} query={query} embedded />,
+  };
+  const tabs = agentBehaviorTabs(profile.navigationItems).map(tab => ({
+    ...tab,
+    panel: <Suspense fallback={<p role="status" className="muted-copy">Po ngarkohet…</p>}>{panels[tab.id]}</Suspense>,
+  }));
+
   return <>
     <PageHeading title="Sjellja" description="Cakto si komunikon Agjenti, kur përfshin stafin dhe çfarë mund të bëjë për klientët." />
-    <nav className="mb-5 flex flex-wrap gap-2" aria-label="Cilësimet e sjelljes">
-      {links.map(item => <Link key={item.id} className="btn btn-ghost" href={`${base}/${item.path}`}>{item.label}</Link>)}
-    </nav>
-    <AgentCapabilities slug={slug} businessId={access.business.id} sections={["orders", "orderStatus", "bookings", "bookingChanges", "handoff", "voice", "notes"]} />
+    <BehaviorTabs tabs={tabs} />
   </>;
 }

@@ -1,3 +1,4 @@
+import { formatTokens } from "@/lib/ai/format-tokens";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { BusinessNameField } from "@/components/dashboard/business-name-field";
 import { DeleteBusinessPanel } from "@/components/dashboard/delete-business";
@@ -288,7 +289,7 @@ export default async function AdminBusinessesPage() {
                 status={b.auto_reply ? "connected" : "paused"}
               />,
               usage
-                ? `${num(usageByBusiness.get(b.id)?.messages ?? 0)} · ${num(usageByBusiness.get(b.id)?.tokens ?? 0)} tokena`
+                ? `${num(usageByBusiness.get(b.id)?.messages ?? 0)} · ${formatTokens(usageByBusiness.get(b.id)?.tokens ?? 0)} tokena`
                 : "Nuk u ngarkua",
             ],
             detail: (
@@ -327,7 +328,7 @@ export default async function AdminBusinessesPage() {
                     </div>
                     <div>
                       <dt>Tokena këtë muaj</dt>
-                      <dd>{num(usageByBusiness.get(b.id)?.tokens ?? 0)} · {num(usageByBusiness.get(b.id)?.calls ?? 0)} thirrje</dd>
+                      <dd title={num(usageByBusiness.get(b.id)?.tokens ?? 0)}>{formatTokens(usageByBusiness.get(b.id)?.tokens ?? 0)} · {num(usageByBusiness.get(b.id)?.calls ?? 0)} thirrje</dd>
                     </div>
                   </dl>
                   <div className="flex flex-wrap gap-2 mt-3">

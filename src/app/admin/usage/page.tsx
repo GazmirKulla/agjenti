@@ -1,3 +1,4 @@
+import { formatTokens } from "@/lib/ai/format-tokens";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeading, StatCard } from "@/components/dashboard/ui";
@@ -26,8 +27,8 @@ export default async function AdminUsagePage() {
     />
     <div className="stats-grid">
       <StatCard label="Mesazhe AI" value={num(totals.messages)} hint="Përgjigje te klientët dhe te pronarët, këtë muaj" icon="inbox" />
-      <StatCard label="Tokena" value={num(totals.tokens)} hint={`${num(totals.calls)} thirrje te OpenAI`} icon="spark" />
-      <StatCard label="Tokena për mesazh" value={num(perMessage)} hint="Mesatarja e këtij muaji" icon="billing" />
+      <StatCard label="Tokena" value={formatTokens(totals.tokens)} valueTitle={num(totals.tokens)} hint={`${num(totals.calls)} thirrje te OpenAI`} icon="spark" />
+      <StatCard label="Tokena për mesazh" value={formatTokens(perMessage)} valueTitle={num(perMessage)} hint="Mesatarja e këtij muaji" icon="billing" />
       <StatCard label="Përdorues aktivë" value={num(totals.activeUsers)} hint="Me mesazhe ose tokena këtë muaj" icon="customers" />
     </div>
 
@@ -45,7 +46,7 @@ export default async function AdminUsagePage() {
                 <td>{plans[u.plan].name}</td>
                 <td>{num(u.businesses)}</td>
                 <td>{num(u.messages)} / {num(u.limit)} <small className="muted-copy">· {share}%</small></td>
-                <td>{num(u.tokens)}</td>
+                <td title={num(u.tokens)}>{formatTokens(u.tokens)}</td>
                 <td>{num(u.calls)}</td>
               </tr>;
             })}
@@ -66,7 +67,7 @@ export default async function AdminUsagePage() {
                 <td><Link className="soft-link" href={`/b/${b.slug}`}>{b.name}</Link></td>
                 <td>{b.billingUserId ? usage.users.find((u) => u.userId === b.billingUserId)?.email ?? "Pronari" : "Biznesi (pa pronar)"}</td>
                 <td>{num(b.messages)}</td>
-                <td>{num(b.tokens)}</td>
+                <td title={num(b.tokens)}>{formatTokens(b.tokens)}</td>
                 <td>{num(b.calls)}</td>
               </tr>
             ))}
@@ -83,7 +84,7 @@ export default async function AdminUsagePage() {
           <table className="data-table">
             <thead><tr><th>Dita</th><th>Tokena</th><th>Thirrje</th></tr></thead>
             <tbody>
-              {[...usage.days].reverse().map((d) => <tr key={d.day}><td>{dayLabel(d.day)}</td><td>{num(d.tokens)}</td><td>{num(d.calls)}</td></tr>)}
+              {[...usage.days].reverse().map((d) => <tr key={d.day}><td>{dayLabel(d.day)}</td><td title={num(d.tokens)}>{formatTokens(d.tokens)}</td><td>{num(d.calls)}</td></tr>)}
               {!usage.days.length && <tr><td colSpan={3} className="muted-copy">Asnjë thirrje këtë muaj.</td></tr>}
             </tbody>
           </table>
@@ -95,7 +96,7 @@ export default async function AdminUsagePage() {
           <table className="data-table">
             <thead><tr><th>Modeli</th><th>Tokena</th><th>Thirrje</th></tr></thead>
             <tbody>
-              {usage.models.map((m) => <tr key={m.model}><td>{m.model}</td><td>{num(m.tokens)}</td><td>{num(m.calls)}</td></tr>)}
+              {usage.models.map((m) => <tr key={m.model}><td>{m.model}</td><td title={num(m.tokens)}>{formatTokens(m.tokens)}</td><td>{num(m.calls)}</td></tr>)}
               {!usage.models.length && <tr><td colSpan={3} className="muted-copy">Asnjë thirrje këtë muaj.</td></tr>}
             </tbody>
           </table>

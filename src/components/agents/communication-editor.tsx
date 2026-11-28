@@ -54,7 +54,7 @@ export function CommunicationEditor({ agent, slug, action }: {
           <label className="form-label">Fotot e produkteve<select name="productPhotos" className="field" defaultValue={policy.productPhotos}><option value="send">Dërgo foton kur sugjeron një produkt</option><option value="off">Vetëm emri dhe çmimi</option></select></label>
           <label className="form-label">Informacioni për produktin<select name="productDetails" className="field" defaultValue={policy.productDetails}><option value="helpful">Detajet që e ndihmojnë klientin të vendosë</option><option value="essentials">Vetëm çfarë pyet klienti</option></select></label>
         </div>
-        <p className="muted-copy">Kur ia kalon bisedën stafit: {policy.handoffMessage ? `“${policy.handoffMessage}”` : "mesazhi i zakonshëm"}. <Link className="inline-link" href={`/b/${slug}/agents/process`}>Ndrysho te Çfarë bën Agjenti →</Link></p>
+        <p className="muted-copy">Kur ia kalon bisedën stafit: {policy.handoffMessage ? `“${policy.handoffMessage}”` : "mesazhi i zakonshëm"}. <a className="inline-link" href="#capability-handoff">Ndrysho mesazhin për kalimin te stafi →</a></p>
       </fieldset>
       <div className="agent-editor-footer">
         <button className="btn btn-primary" type="submit">Ruaj</button>

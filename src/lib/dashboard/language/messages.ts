@@ -1,5 +1,6 @@
 export const english: Record<string, string> = {
   "Sjellja": "Behavior",
+  "Cilësimet e sjelljes": "Behavior settings",
   "Komunikimi dhe stafi": "Communication and staff",
   "Provo Agjentin": "Test the Agent",
   "Sjellja dhe veprimet": "Behavior and actions",

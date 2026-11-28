@@ -45,7 +45,8 @@ export const customerCapabilities: CapabilityModule[] = [
     name: "Njohuritë",
     items: [
       ["po", "Përgjigje nga njohuritë"],
-      ["po", "Njohuritë ruajnë formën (lista, tabela) dhe burimin nga erdhën"],
+      ["po", "Njohuritë ruajnë formën (lista, tabela)"],
+      ["pjes", "Njohuritë shfaqin origjinën; bashkimi i propozimeve nga burimet humbet referencat dhe citimet origjinale"],
       ["po", "Profili i biznesit: orari, adresa, kontakti"],
       ["po", "“Nuk e di, po të lidh me stafin”: kalim automatik te stafi"],
       ["po", "Zgjedh njohuritë e duhura: provuar live më 28 nëntor te Filiz Store me 4 pyetje (me fjalë të tjera, me dy pjesë, në anglisht, dhe një pa përgjigje në njohuri, ku nuk shpiku dhe ofroi stafin). Para 28 nëntorit leximi rrëzohej kur modeli citonte evidencën me copa (14–21% në provat sintetike)"],
@@ -345,6 +346,7 @@ export const mainProblems: { title: string; detail: string }[] = [
   { title: "Agjenti nuk i sheh fotot.", detail: "Në Instagram dhe WhatsApp, kur klienti dërgon foto, Agjenti e di vetëm që u dërgua; mesazhet zanore dhe zërin e videove i kthen në tekst, por figurën e videos nuk e sheh. Në prova (Chat Lab) fotot i sheh, ndaj prova duket më mirë se realiteti." },
   { title: "Agjenti nuk rikthehet te klienti.", detail: "Kur klienti e lë porosinë ose rezervimin në mes, askush nuk e kujton. Njoftimet i shkojnë vetëm pronarit, për lead-et pa përgjigje." },
   { title: "Burimet rilexohen, por pa krahasim të plotë.", detail: "Rifreskimi (me dorë, nga Asistenti ose çdo javë) sjell propozime për çfarë është e re ose ndryshe dhe shënon njohuritë që faqja nuk i thotë më, por Instagram-i lexohet vetëm nga postimet e fundit dhe një profil publik lexohet vetëm një herë." },
+  { title: "Bashkimi i propozimeve nga burimet humbet evidencën origjinale.", detail: "Riorganizimi i propozimeve nga website-i dhe Instagram-i ruan tekstin e rishkruar si evidencë me referencë të përgjithshme. Kur modeli identifikon të dy burimet, elementi ruhet me etiketën e website-it. Kjo e kufizon kontrollin e faktit kundrejt burimit ku është gjetur." },
   { title: "Varësia nga OpenAI pa sinjal.", detail: "Kur mbarojnë kreditë, ndalet gjithçka dhe pronari nuk paralajmërohet." },
   { title: "Njoftimet në celular nuk dërgohen.", detail: "Nga 1 deri më 27 nëntor, 292 përpjekje dërgimi te Expo dështuan të gjitha (send:unexpected) dhe asnjë njoftim nuk doli: 121 presin, 58 u hoqën. Pajisja ka token të vlefshëm Expo. Njoftimi dërgohet menjëherë vetëm kur pronari i shkruan Asistentit nga aplikacioni celular; përndryshe e merr puna e planifikuar një herë në ditë (06:00 UTC), 20 për herë. Kodi tani ruan kodin e Expo-s për çdo refuzim (p.sh. expo_unauthorized, expo_invalid_credentials) dhe heq njoftimet më të vjetra se 6 orë para se të marrë radhën; shkaku pret dërgimin e parë nga aplikacioni pas publikimit." },
   { title: "Lidhja e Instagram-it dështon shpesh te webhook-u.", detail: "Nga 6 lidhje (18–23 nëntor), 4 dështuan me meta_100 kur aktivizohej webhook-u (subscribed_apps); llogaria duket e lidhur, por Agjenti nuk merr DM derisa pronari ta rilidhë si llogari profesionale me të gjitha lejet." },

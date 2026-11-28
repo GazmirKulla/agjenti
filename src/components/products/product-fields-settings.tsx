@@ -8,7 +8,7 @@ import { missingTemplateFields } from "@/lib/items/field-templates";
 type Row = { key?: string; label: string; type: BusinessField["type"]; unit: string; options: string; variant: boolean; ask: boolean };
 const toRow = (f: BusinessField): Row => ({ key: f.key, label: f.label, type: f.type, unit: f.unit ?? "", options: (f.options ?? []).join(", "), variant: !!f.variant, ask: !!f.ask });
 // Who fills the field: the owner on the product, the customer choosing a variant, or the customer answering when ordering.
-// The customer's questions when ordering are set under Agjenti → Çfarë bën Agjenti; the server keeps them when this saves.
+// The customer's questions when ordering are set under Agjenti → Sjellja; the server keeps them when this saves.
 const roles = { data: "Pronari, te produkti", variant: "Klienti zgjedh (variant)" } as const;
 const roleOf = (row: Row): keyof typeof roles => row.variant ? "variant" : "data";
 const typeLabels: Record<BusinessField["type"], string> = { text: "Tekst", number: "Numër", select: "Listë vlerash", boolean: "Po / Jo", photo: "Foto nga klienti" };
@@ -65,7 +65,7 @@ export function ProductFieldsSettings({ slug, fields, fixed, suggested, discover
         Çdo fushë është një e dhënë që e plotëson te forma e produktit, p.sh. <strong>Druri</strong> ose <strong>Ngjyra</strong>, dhe Agjenti ua tregon klientëve.
         Zgjidh <strong>Klienti zgjedh</strong> kur klienti zgjedh një vlerë para porosisë (p.sh. Gjatësia 80 / 100 / 120 cm):
         çdo vlerë mund të ketë kodin dhe çmimin e vet te variantet e produktit. Pyetjet që Agjenti i bën klientit kur porosit
-        (p.sh. <strong>Teksti në bluzë</strong> ose një foto) i vendos te <a className="inline-link" href={`/b/${slug}/agents/process`}>Çfarë bën Agjenti</a>.
+        (p.sh. <strong>Teksti në bluzë</strong> ose një foto) i vendos te <a className="inline-link" href={`/b/${slug}/agents/process?tab=orders`}>Sjellja</a>.
       </p>
       {fixed.fields.length > 0 && (
         <div className="grid gap-2">

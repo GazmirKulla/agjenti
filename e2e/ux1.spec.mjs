@@ -169,7 +169,7 @@ test('service editor and selected service remain intact when opening Asistenti A
   await expect(page.getByRole('textbox', { name: 'Emri', exact: true })).toHaveValue('Draft i paruajtur i shërbimit');
 });
 
-test('Advanced retains the workflow editor, dirty draft and request selection', async ({ page }) => {
+test('Sjellja switches tabs in place and retains the workflow editor and assistant selection', async ({ page }) => {
   const requests = [];
   await page.route('**/api/business-assistant?*', route => {
     requests.push(route.request().postDataJSON());
@@ -177,10 +177,20 @@ test('Advanced retains the workflow editor, dirty draft and request selection', 
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
-  await navigate(page, 'agents');
-  await expect(page.getByRole('heading', { name: 'Agjenti i klientëve', exact: true })).toBeVisible();
-  await page.getByText('Avancuar', { exact: true }).click();
-  await page.getByRole('link', { name: 'Workflow Designer', exact: true }).click();
+  const behavior = `/b/${retail.slug}/agents/process`;
+  await page.goto(behavior);
+  const tabs = page.getByRole('navigation', { name: 'Cilësimet e sjelljes', exact: true });
+  await expect(tabs.getByRole('link', { name: 'Komunikimi dhe stafi' })).toHaveAttribute('aria-current', 'page');
+  await tabs.getByRole('link', { name: 'Porositë' }).click();
+  await expect(page).toHaveURL(`${behavior}?tab=orders`);
+  await expect(page.getByRole('heading', { name: 'Porositë', exact: true })).toBeVisible();
+  await tabs.getByRole('link', { name: 'Proceset e avancuara' }).click();
+  await expect(page).toHaveURL(`${behavior}?tab=workflows`);
+  await page.goBack();
+  await expect(tabs.getByRole('link', { name: 'Porositë' })).toHaveAttribute('aria-current', 'page');
+  await page.goForward();
+  await page.reload();
+  await expect(tabs.getByRole('link', { name: 'Proceset e avancuara' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('region', { name: 'Editor i rrjedhës' })).toBeVisible();
   await page.getByRole('button', { name: 'Të gjithë hapat', exact: true }).click();
   // The synthetic graph has coincident coordinates. Exercise real keyboard selection.
@@ -191,6 +201,7 @@ test('Advanced retains the workflow editor, dirty draft and request selection', 
   await expect(chat(page)).toContainText('Ka ndryshime të paruajtura në editor');
   await send(page, 'Pyetje, pa ruajtur draftin');
   await expect(chat(page)).toContainText('Sqarim sintetik për nyjën.');
+  expect(requests[0].context.page).toBe('workflows');
   expect(requests[0].context.workflowSelection.dirty).toBe(true);
   expect(requests[0].context.workflowSelection.nodeId).toBe('size');
   expect(requests[0].context.workflowSelection.flowId).toBe('retail');

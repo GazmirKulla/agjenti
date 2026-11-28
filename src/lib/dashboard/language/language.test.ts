@@ -48,6 +48,9 @@ describe("Scoped dashboard language", () => {
     const navigation = organizeWorkspace([
       { id: "services", path: "services", label: "Shërbimet", icon: "products" },
       { id: "catalogs", path: "catalogs", label: "Katalogët", icon: "catalogs" },
+      { id: "channels", path: "integrations", label: "Kanalet", icon: "integrations" },
+      { id: "activity", path: "activity", label: "Aktiviteti", icon: "history" },
+      { id: "reports", path: "reports", label: "Raportet", icon: "reports" },
     ] as Parameters<typeof organizeWorkspace>[0]);
     const html = render("en", h(WorkspaceNavigation, { navigation, base: "/b/shop", pathname: "/b/shop/inbox", section: "conversations", onNavigate: () => {} }));
     expect(html).toContain("Conversations");
@@ -61,6 +64,8 @@ describe("Scoped dashboard language", () => {
       expect.objectContaining({ path: "catalogs", label: "Katalogët" }),
     ]));
     expect(html).toContain("/b/shop/inbox");
+    expect(Array.from(html.matchAll(/href="\/b\/shop\/([^"]+)"/g), match => match[1]).slice(-4))
+      .toEqual(["whatsapp", "activity", "reports", "settings"]);
   });
   it("exposes both language choices and identifies the selected language", () => {
     const html = render("en", h(DashboardLanguageSwitch));
