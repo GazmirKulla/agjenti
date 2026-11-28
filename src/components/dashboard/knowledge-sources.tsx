@@ -143,7 +143,7 @@ export function KnowledgeSources({ slug, reviewHref }: { slug: string; reviewHre
         <article className="knowledge-source">
           <span className="knowledge-source-icon"><Icon name="globe" size={20} /></span>
           <div className="knowledge-source-body">
-            <h3>Website</h3>
+            <h3>Website i biznesit</h3>
             <p>{websiteJob?.website ?? "Shto faqen e biznesit që Agjenti të lexojë ofertën dhe kontaktet."}</p>
             {websiteJob && <p className="knowledge-source-status">{status(websiteJob)}</p>}
             <form className="knowledge-source-form" onSubmit={(e) => { e.preventDefault(); void post({ action: "start", source: "website", website: /^https?:\/\//i.test(website.trim()) ? website.trim() : `https://${website.trim()}`, force: true, review: true }, "Analiza e website-it nisi. Kur të mbarojë, të tregojmë çfarë gjeti për ta konfirmuar."); }}>

@@ -24,7 +24,7 @@ export default async function AgentTestPage({
   return (
     <>
       <PageHeading
-        title="Prova dhe kontrolli"
+        title="Provo Agjentin"
         description={`Bisedo me agjentin e ${access.business.name} si një klient, shiko çfarë informacioni lexoi dhe korrigjoje aty ku mbahet.`}
       >
         {focus && <BackLink href={`/b/${slug}/knowledge?entry=${encodeURIComponent(focus)}`}>Njohuria</BackLink>}

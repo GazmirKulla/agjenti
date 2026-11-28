@@ -6,7 +6,7 @@ import {
   agentUseLabels,
   type Catalog,
 } from "@/lib/catalogs/model";
-import { saveCatalog } from "@/lib/catalogs/actions";
+import { deleteCatalog, saveCatalog } from "@/lib/catalogs/actions";
 import { IndexCatalog } from "./create";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { PageHeading } from "@/components/dashboard/ui";
@@ -125,18 +125,24 @@ export function CatalogDetail({
               />
               Kam kontrolluar indeksin dhe rregullat e përdorimit.
             </label>
-            <label>
+            <label id="catalog-agent-use">
               <input name="active" type="checkbox" defaultChecked={c.active} />
-              Aktiv për Agjentin
+              Përdoret nga Agjenti
             </label>
             <p>
-              Aktivizimi lejon Agjentin të ndajë dokumentin me klientët përmes
-              një linku publik. Çaktivizimi e mbyll këtë link.
+              Hiqe shenjën dhe ruaj për ta hequr katalogun nga përdorimi.
             </p>
             <button className="btn btn-primary">Ruaj ndryshimet</button>
           </div>
         </ActionForm>
         <aside className="catalog-stack">
+          {c.index_status !== "indexing" && <details className="panel section-pad">
+            <summary>Fshi katalogun</summary>
+            <ActionForm action={deleteCatalog.bind(null, slug, id, c.revision)} className="mt-3">
+              <p className="muted-copy">Katalogu dhe përmbajtja e indeksuar do të fshihen përgjithmonë.</p>
+              <button className="btn btn-ghost" type="submit">Po, fshije katalogun</button>
+            </ActionForm>
+          </details>}
           <section className="panel catalog-stack">
             <h2>Burimi · {c.source_type.toUpperCase()}</h2>
             {source && (

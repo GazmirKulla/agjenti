@@ -33,15 +33,14 @@ export function ReorganizeReviewPanel({ slug }: { slug: string }) {
     setBusy(null);
     if ("error" in result) { setMessage({ text: result.error ?? "", error: true }); return; }
     setReview(result.review);
-    // Merges and moves to a profile that holds the fact are pre-selected; conflicts wait for the owner's pick.
-    setChosen(Object.fromEntries(result.review.items.map(item => [item.key, item.kind === "merge" || (item.kind === "profile" && item.stated)])));
+    setChosen({});
     setKeepIn({}); setEdits({});
   }
 
-  const actionable = (item: ReorganizeItem) => item.kind === "merge" || (item.kind === "profile" && item.stated) || (item.kind === "conflict" && Boolean(keepIn[item.key]) && item.entries.length > 1);
+  const actionable = (item: ReorganizeItem) => item.kind === "merge" || (item.kind === "profile" && item.stated) || (item.kind === "conflict" && Boolean(keepIn[item.key]) && item.entries.length > 1 && !item.instructions && !item.lesson);
   // A conflict between entries is settled here (one stays or is put back in use, the others are switched off);
   // a conflict with the instructions or a lesson is corrected where they are kept.
-  const choosable = (item: ReorganizeItem) => item.kind === "conflict" && item.entries.length > 1;
+  const choosable = (item: ReorganizeItem) => item.kind === "conflict" && item.entries.length > 1 && !item.instructions && !item.lesson;
   const selected = (review?.items ?? []).filter(item => chosen[item.key] && actionable(item));
 
   async function apply() {
@@ -65,7 +64,7 @@ export function ReorganizeReviewPanel({ slug }: { slug: string }) {
     router.refresh();
   }
 
-  return <section className="panel section-pad learn-reorganize" aria-labelledby="learn-reorganize-title">
+  return <section id="riorganizo" className="panel section-pad learn-reorganize" aria-labelledby="learn-reorganize-title">
     <header className="learn-source-head">
       <span className="profile-group-icon" aria-hidden="true"><Icon name="refresh" size={20} /></span>
       <div>
@@ -74,7 +73,12 @@ export function ReorganizeReviewPanel({ slug }: { slug: string }) {
       </div>
     </header>
     {!review && <button type="button" className="btn btn-ghost justify-self-start" disabled={busy !== null} onClick={() => void run()}>{busy === "review" ? "Po rishikohet…" : "Rishiko tani"}</button>}
-    {review && !review.items.length && <p className="muted-copy" role="status"><Icon name="check" size={14} /> Çdo fakt ka një vend të qartë. Nuk ka asgjë për të riorganizuar.</p>}
+    {review && !review.items.length && <p className="muted-copy" role="status"><Icon name="check" size={14} /> Kontrolli nuk gjeti ndryshime për të propozuar në materialin e lexuar.</p>}
+    {review && <p className="muted-copy" role="status">
+      Kontrolluar: {review.coverage.knowledge} nga {review.coverage.knowledgeTotal} njohuri dhe {review.coverage.lessons} nga {review.coverage.lessonsTotal} mësime aktive.
+      {review.coverage.instructions ? " Udhëzimet u përfshinë." : " Nuk ka udhëzime të shkruara."}
+      {review.coverage.textLimited && " Disa tekste u lexuan pjesërisht."}
+    </p>}
     {review && review.items.length > 0 && <ul className="learn-reorganize-list">
       {review.items.map(item => {
         const head = heads[item.kind];
@@ -93,6 +97,7 @@ export function ReorganizeReviewPanel({ slug }: { slug: string }) {
               <div>
                 <b>{entry.title}</b> <span className={`status-badge ${entry.status === "active" ? "status-connected" : "status-paused"}`}>{statusNames[entry.status]}</span>
                 <blockquote className="learn-quote">{entry.evidence}</blockquote>
+                <details><summary>Shiko gjithë njohurinë</summary><p className="learn-text">{entry.body}</p></details>
                 <Link className="inline-link" href={`${base}/knowledge?entry=${entry.id}`}>Hap njohurinë</Link>
               </div>
             </li>)}
@@ -105,7 +110,7 @@ export function ReorganizeReviewPanel({ slug }: { slug: string }) {
             <textarea className="field" rows={5} value={(edits[item.key] ?? item).body} maxLength={8000} onChange={event => setEdits({ ...edits, [item.key]: { ...(edits[item.key] ?? { title: item.title, body: item.body }), body: event.target.value } })} aria-label="Teksti i bashkuar" />
           </div>}
           {item.kind === "profile" && (item.stated
-            ? <p className="muted-copy">Profili e thotë tashmë {sectionNames[item.section]}. Njohuria fiket dhe Agjenti lexon profilin.</p>
+            ? <p className="muted-copy">Kontrollo {sectionNames[item.section]} te <Link className="inline-link" href={`${base}/agents/business#profile-${item.section}`}>Biznesi</Link>. Kur e zgjedh, çaktivizohet e gjithë njohuria.</p>
             : <p className="muted-copy">Profili nuk e thotë ende {sectionNames[item.section]}. <Link className="inline-link" href={`${base}/agents/business#profile-${item.section}`}>Plotësoje te Biznesi</Link>, pastaj rishiko.</p>)}
           {item.kind === "conflict" && choosable(item) && <p className="muted-copy">Zgjidh cilën përdor Agjenti; tjetra fiket dhe mbetet në listë si e fikur.</p>}
           {item.kind === "conflict" && (item.instructions || item.lesson) && <p className="muted-copy">Korrigjoje aty ku mbahet:{" "}

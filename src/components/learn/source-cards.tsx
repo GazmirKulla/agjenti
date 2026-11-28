@@ -64,7 +64,7 @@ export async function LinkSources({ slug, businessId, enabled }: { slug: string;
     <header className="learn-source-head">
       <span className="profile-group-icon" aria-hidden="true"><Icon name="link" size={20} /></span>
       <div>
-        <h2 id="learn-links-title">Shto website, faqe ose link</h2>
+        <h2 id="learn-links-title">Linket dhe dokumentet</h2>
         <p className="muted-copy">Një faqe e politikave, një listë çmimesh, një katalog. Zgjidh nëse Agjenti e lexon, ia dërgon klientit kur lidhet me pyetjen, apo të dyja. E kontrollon para se të përdoret.</p>
       </div>
     </header>

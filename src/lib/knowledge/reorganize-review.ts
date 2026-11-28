@@ -18,7 +18,11 @@ export type ReorganizeItem =
   | { kind: "profile"; key: string; entries: ReviewedEntry[]; section: "contacts" | "location" | "hours"; stated: boolean; explanation: string }
   | { kind: "conflict"; key: string; entries: ReviewedEntry[]; instructions: string | null; lesson: string | null; explanation: string }
   | { kind: "instructions"; key: string; instructions: string; explanation: string };
-export type ReorganizeReview = { items: ReorganizeItem[]; checkedAt: string };
+export type ReorganizeReview = {
+  items: ReorganizeItem[];
+  checkedAt: string;
+  coverage: { knowledge: number; knowledgeTotal: number; lessons: number; lessonsTotal: number; instructions: boolean; textLimited: boolean };
+};
 
 const schema = { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: {
   type: "object", additionalProperties: false,
@@ -88,27 +92,37 @@ export function validReview(raw: unknown, entries: ReviewEntry[], context: { ins
 async function gather(businessId: string, pendingIds: string[]) {
   const db = createServiceSupabase();
   const [knowledge, business, agent, lessons] = await Promise.all([
-    db.from("knowledge_entries").select("id,title,body,intent_key,is_active,updated_at").eq("business_id", businessId).order("sort_order").limit(150),
+    db.from("knowledge_entries").select("id,title,body,intent_key,is_active,updated_at", { count: "exact" }).eq("business_id", businessId).or("intent_key.is.null,intent_key.neq.service").order("sort_order").order("id").limit(150),
     db.from("businesses").select("name,timezone,public_profile").eq("id", businessId).maybeSingle(),
     db.from("ai_agents").select("instructions").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
-    db.from("agent_training_memories").select("instruction,customer_message,desired_response").eq("business_id", businessId).eq("is_active", true).limit(40),
+    db.from("agent_training_memories").select("instruction,customer_message,desired_response", { count: "exact" }).eq("business_id", businessId).eq("is_active", true).order("updated_at", { ascending: false }).order("id").limit(40),
   ]);
-  if (knowledge.error || business.error) throw new Error("Informacioni i Agjentit nuk u lexua. Provo përsëri.");
-  const entries: ReviewEntry[] = (knowledge.data ?? []).filter(row => row.intent_key !== "service").map(row => ({
+  if (knowledge.error || business.error || agent.error || lessons.error) throw new Error("Informacioni i Agjentit nuk u lexua. Provo përsëri.");
+  const entries: ReviewEntry[] = (knowledge.data ?? []).map(row => ({
     id: row.id, title: row.title, body: row.body, updatedAt: row.updated_at,
     status: row.is_active ? "active" : pendingIds.includes(row.id) ? "pending" : "off" }));
   const profile = readProfile(business.data?.public_profile);
+  const instructions = agent.data?.instructions?.trim() ?? "";
+  const lessonTexts = (lessons.data ?? []).map(lesson =>
+    [lesson.instruction, lesson.customer_message && `Klienti: ${lesson.customer_message}`, lesson.desired_response && `Përgjigjja: ${lesson.desired_response}`].filter(Boolean).join(" · "));
   return {
-    entries, profile, instructions: (agent.data?.instructions ?? "").slice(0, 6000),
-    lessons: (lessons.data ?? []).map(lesson => [lesson.instruction, lesson.customer_message && `Klienti: ${lesson.customer_message}`, lesson.desired_response && `Përgjigjja: ${lesson.desired_response}`].filter(Boolean).join(" · ").slice(0, 600)),
+    entries, profile, instructions: instructions.slice(0, 6000),
+    lessons: lessonTexts.map(lesson => lesson.slice(0, 600)),
     profileText: agentProfileContext(profile, business.data?.name ?? "", business.data?.timezone ?? null) ?? "", stated: statedSections(profile) as string[],
+    coverage: {
+      knowledge: entries.length, knowledgeTotal: knowledge.count ?? entries.length,
+      lessons: lessonTexts.length, lessonsTotal: lessons.count ?? lessonTexts.length,
+      instructions: Boolean(instructions),
+      textLimited: instructions.length > 6000 || lessonTexts.some(lesson => lesson.length > 600)
+        || entries.some(entry => entry.title.length > 300 || entry.body.length > 2000),
+    },
   };
 }
 
 /** Mëso Agjentin → Rishiko dhe riorganizo: a reviewed plan; nothing changes until the owner applies what they choose. */
 export async function reviewAgentKnowledge(businessId: string, pendingIds: string[]): Promise<ReorganizeReview> {
   const data = await gather(businessId, pendingIds);
-  if (!data.entries.length) return { items: [], checkedAt: new Date().toISOString() };
+  if (!data.entries.length && !data.instructions && !data.lessons.length) return { items: [], checkedAt: new Date().toISOString(), coverage: data.coverage };
   if (!process.env.OPENAI_API_KEY?.trim()) throw new ReviewUnavailable();
   let raw: unknown;
   try {
@@ -123,7 +137,7 @@ export async function reviewAgentKnowledge(businessId: string, pendingIds: strin
     if (response.status !== "completed") throw new ReviewUnavailable();
     raw = JSON.parse(response.output_text);
   } catch { throw new ReviewUnavailable(); }
-  return { items: validReview(raw, data.entries, data), checkedAt: new Date().toISOString() };
+  return { items: validReview(raw, data.entries, data), checkedAt: new Date().toISOString(), coverage: data.coverage };
 }
 
 /** The owner's choice for one item, sent back with the versions they reviewed. */

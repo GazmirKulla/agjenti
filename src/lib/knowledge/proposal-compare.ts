@@ -56,8 +56,8 @@ export function validMatches(raw: unknown, entries: { id: string; title: string;
  * Mëso Agjentin → Për shqyrtim: the active knowledge about the same topic as one proposal, found by meaning, with where
  * they disagree, and a customer question to try. Nothing changes; the owner decides what stays in use.
  */
-export async function compareProposal(businessId: string, id: string): Promise<ProposalComparison> {
-  const proposal = await readProposal(businessId, id);
+export async function compareProposal(businessId: string, id: string, edit?: { title?: unknown; body?: unknown }): Promise<ProposalComparison> {
+  const proposal = applyProposalEdit(await readProposal(businessId, id), edit);
   const { data, error } = await createServiceSupabase().from("knowledge_entries").select("id,title,body,intent_key,updated_at")
     .eq("business_id", businessId).eq("is_active", true).limit(200);
   if (error) throw new Error("Njohuritë nuk u lexuan. Provo përsëri.");
@@ -97,13 +97,20 @@ async function isolatedReply(businessId: string, userId: string, message: string
 export async function testProposal(businessId: string, userId: string, id: string, replaces: string[], rawMessage: unknown, edit?: { title?: unknown; body?: unknown }) {
   const message = typeof rawMessage === "string" ? rawMessage.trim() : "";
   if (!message || message.length > 1000) throw new TestMessageInvalid("Shkruaj një mesazh klienti deri në 1,000 shkronja.");
-  const stored = await readProposal(businessId, id);
-  // The owner's edit, when they changed the text before publishing, is what the test reads.
-  const text = (value: unknown, max: number) => typeof value === "string" && value.trim().length >= 2 && value.length <= max ? value.trim() : null;
-  const proposal = { ...stored, title: text(edit?.title, 500) ?? stored.title, body: text(edit?.body, 8000) ?? stored.body };
+  const proposal = applyProposalEdit(await readProposal(businessId, id), edit);
   const [current, proposed] = await Promise.all([
     isolatedReply(businessId, userId, message),
     isolatedReply(businessId, userId, message, proposalPreview(businessId, proposal, replaces)),
   ]);
   return { message, current, proposed };
+}
+
+
+function applyProposalEdit(proposal: PendingProposal, edit?: { title?: unknown; body?: unknown }): PendingProposal {
+  if (!edit) return proposal;
+  const title = typeof edit.title === "string" ? edit.title.trim() : "";
+  const body = typeof edit.body === "string" ? edit.body.trim() : "";
+  if (title.length < 2 || title.length > 500 || body.length < 2 || body.length > 8000)
+    throw new TestMessageInvalid("Shkruaj një titull dhe tekst të vlefshëm për propozimin.");
+  return { ...proposal, title, body };
 }

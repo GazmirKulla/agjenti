@@ -13,6 +13,7 @@ import { KnowledgeSources } from "@/components/dashboard/knowledge-sources";
 import { ConversationReach, LinkSources } from "@/components/learn/source-cards";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ConfigurationHistory } from "@/components/agents/configuration-history";
+import { ReviewQueue } from "@/components/learn/review-queue";
 import { ReorganizeReviewPanel } from "@/components/learn/reorganize-review";
 import "@/components/learn/learn.css";
 
@@ -40,9 +41,10 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
   let proposals: PendingProposal[] = [];
   let website: string | null = null;
   if (tab === "shqyrtim" && pendingIds.length) {
-    const { data } = await createServiceSupabase().from("knowledge_entries").select("id,title,body,updated_at,source").eq("business_id", businessId)
+    const { data, error } = await createServiceSupabase().from("knowledge_entries").select("id,title,body,updated_at,source").eq("business_id", businessId)
       .eq("is_active", false).in("id", pendingIds).order("created_at");
     website = await businessSources(businessId).then(sources => sources.website).catch(() => null);
+    if (error) throw new Error("Propozimet nuk u lexuan.");
     proposals = (data ?? []).map(row => ({ id: row.id, title: row.title, body: row.body, updatedAt: row.updated_at, source: (row.source as ProposalSource | null) ?? null }));
   }
   return <>
@@ -52,7 +54,12 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
         <Icon name={item.icon} size={16} />{item.label}{item.id === "shqyrtim" && pendingIds.length > 0 && <span className="learn-count">{pendingIds.length}</span>}
       </Link>)}
     </nav>
-    {tab === "di" && <AgentKnows slug={slug} businessId={businessId} pending={pendingIds} open={njohuri} />}
+    {tab === "di" && <>
+      <div className="mb-4">
+        <Link className="btn btn-ghost" href={`${base}/agents/learn?tab=shqyrtim#riorganizo`}>Rishiko dhe riorganizo</Link>
+      </div>
+      <AgentKnows slug={slug} businessId={businessId} pending={pendingIds} open={njohuri} />
+    </>}
     {tab === "burimet" && <div className="grid gap-4">
       <ConversationReach slug={slug} businessId={businessId} />
       <KnowledgeSources slug={slug} reviewHref={`${base}/agents/learn?tab=shqyrtim`} />
@@ -60,11 +67,7 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
     </div>}
     {tab === "shqyrtim" && <div className="grid gap-4">
       {!state && <p className="muted-copy" role="alert">Propozimet nuk u lexuan. Rifresko faqen.</p>}
-      {state && !proposals.length && <section className="panel section-pad learn-empty">
-        <h2>Asgjë për shqyrtim</h2>
-        <p className="muted-copy">Kur Agjenti lexon një burim dhe gjen diçka të re ose ndryshe, propozimi pret këtu. Agjenti nuk e përdor pa vendimin tënd.</p>
-        <Link className="btn btn-ghost" href={`${base}/agents/learn?tab=burimet`}>Shto ose rifresko një burim</Link>
-      </section>}
+      <ReviewQueue base={base} businessId={businessId} scans={state?.scans ?? []} knowledgeCount={state ? proposals.length : null} />
       {proposals.length > 0 && <ProposalList slug={slug} proposals={proposals} focus={propozim} sourceUrl={website} />}
       <ReorganizeReviewPanel slug={slug} />
       <ConfigurationHistory slug={slug} businessId={businessId} />

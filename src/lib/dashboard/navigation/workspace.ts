@@ -18,36 +18,45 @@ const channelPaths = ["integrations", "instagram", "whatsapp"];
 /** Modules shown as their own top-level entry, never inside a group. */
 const ownEntryIds = new Set(["activity", "reports"]);
 
-/** Presentation only: keep module permissions, URLs and page implementations intact. */
-export function organizeWorkspace(allItems: NavItem[]) {
-  // Sources live inside Mëso Agjentin → Burimet; the page stays reachable from there.
-  // The calendar is a tab of Rezervimet (its old URL redirects there), never an entry of its own.
-  const items = allItems.filter(item => item.id !== "sources" && item.id !== "calendar");
-  const hasAgent = items.some(item => item.id === "agents");
-  // Topics the owner thinks in, shown only when the business uses them: its own profile, what it offers, orders and
-  // bookings, how the agent talks; then the test. Knowledge, sources, memory and history live inside these topics.
-  const has = (id: string) => items.some(item => item.id === id);
-  const sells = has("orders"), books = has("bookings") || has("services");
-  const agent: WorkspaceLink[] = [
-    ...(hasAgent ? [{ id: "agent-business", path: "agents/business", label: "Biznesi", icon: "briefcase" }] : []),
-    ...(hasAgent && sells ? [{ id: "agent-orders", path: "agents/orders", label: "Kur klienti porosit", icon: "orders" }] : []),
-    ...(hasAgent && books ? [{ id: "agent-bookings", path: "agents/bookings", label: "Kur klienti rezervon", icon: "calendar" }] : []),
-    // "Çfarë bën Agjenti" (every capability on one page) stays for older links, inside this topic.
-    ...items.filter(item => item.id === "agents").map(item => ({ ...item, label: "Si flet dhe kur thërret stafin", also: ["agents/memory", "agents/process"] })),
-    // What the agent uses, where it learns from (sources, conversations) and what waits for the owner's review.
-    // Knowledge opens here (each entry in a modal); the old Njohuri page redirects to it.
-    ...(hasAgent || items.some(item => item.id === "knowledge") ? [{ id: "agent-learn", path: "agents/learn", label: "Mëso Agjentin", icon: "knowledge", also: ["sources", "agents/training", "knowledge"] }] : []),
-    ...(hasAgent ? [{ id: "agent-test", path: "agents/test", label: "Prova dhe kontrolli", icon: "spark" }] : []),
-    // The workflow editor stays under "Avancuar".
-    ...items.filter(item => item.id === "workflows"),
+export function agentBehaviorLinks(ids: readonly string[]): WorkspaceLink[] {
+  return [
+    { id: "agents", path: "agents", label: "Komunikimi dhe stafi", icon: "agents" },
+    ...(ids.includes("orders") ? [{ id: "agent-orders", path: "agents/orders", label: "Porositë", icon: "orders" }] : []),
+    ...(ids.includes("bookings") || ids.includes("services") ? [{ id: "agent-bookings", path: "agents/bookings", label: "Rezervimet", icon: "calendar" }] : []),
+    ...(ids.includes("workflows") ? [{ id: "workflows", path: "workflows", label: "Proceset e avancuara", icon: "workflows" }] : []),
   ];
+}
+
+export function agentWorkspaceLinks(ids: readonly string[]): WorkspaceLink[] {
+  const hasAgent = ids.includes("agents");
+  return [
+    ...(hasAgent || ids.includes("knowledge") ? [{
+      id: "agent-learn", path: "agents/learn", label: "Mëso Agjentin", icon: "knowledge",
+      also: ["sources", "agents/training", "agents/memory", "knowledge"],
+    }] : []),
+    ...(hasAgent ? [
+      { id: "agent-behavior", path: "agents/process", label: "Sjellja", icon: "agents", also: agentBehaviorLinks(ids).map(item => item.path) },
+      { id: "agent-test", path: "agents/test", label: "Provo Agjentin", icon: "spark" },
+    ] : agentBehaviorLinks(ids).filter(item => item.id === "workflows")),
+  ];
+}
+
+export const agentBusinessLink: WorkspaceLink = { id: "agent-business", path: "agents/business", label: "Biznesi", icon: "briefcase" };
+
+/** Presentation only: keep module permissions and existing URLs. */
+export function organizeWorkspace(allItems: NavItem[]) {
+  const items = allItems.filter(item => item.id !== "sources" && item.id !== "calendar");
+  const ids = items.map(item => item.id);
+  const hasAgent = ids.includes("agents");
+  const agent = agentWorkspaceLinks(ids);
   const settings: WorkspaceLink[] = items.filter(item => settingsIds.has(item.id)).sort((a, b) => Number(b.id === "settings") - Number(a.id === "settings")).map(item => ({ ...item, label: item.id === "settings" ? "Biznesi dhe modulet" : item.label }));
   settings.push(
     { id: "setup", path: "setup", label: "Onboarding", icon: "spark" },
     { id: "billing", path: "billing", label: "Paketa dhe pagesat", icon: "billing" },
   );
   const integrations: WorkspaceLink[] = items.filter(item => integrationIds.has(item.id));
-  const business = items.filter(item => !agentIds.has(item.id) && !settingsIds.has(item.id) && !integrationIds.has(item.id) && !ownEntryIds.has(item.id) && !["dashboard", "inbox", ...standaloneIds].includes(item.id));
+  const business: WorkspaceLink[] = items.filter(item => !agentIds.has(item.id) && !settingsIds.has(item.id) && !integrationIds.has(item.id) && !ownEntryIds.has(item.id) && !["dashboard", "inbox", ...standaloneIds].includes(item.id));
+  if (hasAgent) business.unshift(agentBusinessLink);
   const groups = [
     { label: "Oferta", items: business.filter(item => ["products", "services", "catalogs"].includes(item.id)) },
     { label: "Operacionet", items: business.filter(item => ["orders", "bookings"].includes(item.id)) },
@@ -61,7 +70,7 @@ export function organizeWorkspace(allItems: NavItem[]) {
       const item = items.find(item => item.id === id);
       return item ? [{ ...item, section: id }] : [];
     }),
-    ...(agent.some(item => item.id === "agents") ? [{ id: "agent", section: "agent" as const, path: "agents", label: "Agjenti i klientëve", icon: "agents" }] : []),
+    ...(agent.length ? [{ id: "agent", section: "agent" as const, path: agent[0].path, label: "Agjenti i klientëve", icon: "agents" }] : []),
     ...(items.some(item => item.id === "activity") ? [{ id: "activity", section: "activity" as const, path: "activity", label: "Aktiviteti", icon: "history" }] : []),
     ...(items.some(item => item.id === "reports") ? [{ id: "reports", section: "reports" as const, path: "reports", label: "Raportet", icon: "reports" }] : []),
     ...(integrations.length ? [{ id: "integrations", section: "integrations" as const, path: "integrations", label: "Kanalet", icon: "integrations" }] : []),
@@ -70,17 +79,18 @@ export function organizeWorkspace(allItems: NavItem[]) {
   // Pages inside the agent spaces stay findable by name.
   const inner: WorkspaceLink[] = hasAgent ? [
     { id: "agent-training", path: "agents/training", label: "Mëso nga bisedat", icon: "chat" },
-    { id: "agent-process-search", path: "agents/process", label: "Çfarë bën Agjenti", icon: "workflows" },
+    ...agentBehaviorLinks(ids),
     { id: "agent-knowledge", path: "agents/learn", label: "Njohuritë", icon: "knowledge" },
     { id: "agent-memory", path: "agents/memory", label: "Preferencat dhe shembujt", icon: "history" },
   ] : [];
-  const search: WorkspaceLink[] = [...primary, ...items, ...agent, ...inner, ...settings, ...integrations].filter((item, index, all) => all.findIndex(other => other.path === item.path && other.label === item.label) === index);
+  const search: WorkspaceLink[] = [...primary, ...items, ...agent, ...business, ...inner, ...settings, ...integrations].filter((item, index, all) => all.findIndex(other => other.path === item.path && other.label === item.label) === index);
   const main = ["home", "conversations", "activity", "reports", "customers"].flatMap(id => {
     const item = primary.find(item => item.id === id);
     // Home is the business summary; the assistant opens from the header.
     return item ? [item] : [];
   });
-  const management = items.filter(item => !agentIds.has(item.id) && !settingsIds.has(item.id) && !integrationIds.has(item.id) && !ownEntryIds.has(item.id) && !["dashboard", "inbox", "customers"].includes(item.id));
+  const management: WorkspaceLink[] = items.filter(item => !agentIds.has(item.id) && !settingsIds.has(item.id) && !integrationIds.has(item.id) && !ownEntryIds.has(item.id) && !["dashboard", "inbox", "customers"].includes(item.id));
+  if (hasAgent) management.unshift(agentBusinessLink);
   search.push({ id: "management", path: "business", label: "Menaxhimi", icon: "briefcase" });
   return { primary, main, agent, settings, integrations, business, groups, search, management };
 }
@@ -91,7 +101,7 @@ export function businessWorkspaceGroups(navigation: ReturnType<typeof organizeWo
     { id: "offer", label: "Produkte dhe shërbime", description: "Oferta që u prezanton klientëve.", paths: ["products", "services", "catalogs"] },
     { id: "knowledge", label: "Biznesi dhe oferta", description: "Profili publik i biznesit, oferta dhe informacioni që përdor Agjenti.", paths: ["agents/business", "agents/learn"] },
     { id: "channels", label: "Kanalet", description: "Lidhjet me Instagram dhe WhatsApp.", paths: ["integrations"] },
-    { id: "behavior", label: "Agjenti me klientët", description: "Porositë, rezervimet, si komunikon Agjenti dhe ku e provon.", paths: ["agents/orders", "agents/bookings", "agents", "agents/test"] },
+    { id: "behavior", label: "Agjenti me klientët", description: "Porositë, rezervimet, si komunikon Agjenti dhe ku e provon.", paths: ["agents/process", "agents/test"] },
     { id: "operations", label: "Porosi dhe rezervime", description: "Puna e përditshme dhe kërkesat e klientëve.", paths: ["orders", "bookings", "leads"] },
   ];
   const links = [...navigation.agent, ...navigation.search];
@@ -104,7 +114,7 @@ export function businessWorkspaceGroups(navigation: ReturnType<typeof organizeWo
 export function activeWorkspaceLink(pathname: string, base: string, links: WorkspaceLink[]) {
   const under = (path: string) => {
     const href = `${base}${path ? `/${path}` : ""}`;
-    return pathname === href || !!path && pathname.startsWith(`${href}/`);
+    return pathname === href || !!path && path !== "agents" && pathname.startsWith(`${href}/`);
   };
   // The most specific matching path wins, so agents/training belongs to Mëso Agjentin, not to agents.
   return links.flatMap(item => [item.path, ...item.also ?? []].filter(under).map(path => ({ item, length: path.length })))

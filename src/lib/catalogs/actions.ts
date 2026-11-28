@@ -77,3 +77,18 @@ export async function saveCatalog(slug: string, id: string, form: FormData) {
   revalidatePath(`/b/${slug}/catalogs`);
   return { success: "Katalogu u ruajt." };
 }
+
+
+export async function deleteCatalog(slug: string, id: string, revision: number) {
+  const { business } = await catalogAccess(slug);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !Number.isSafeInteger(revision) || revision < 0)
+    return { error: "Katalogu nuk ka një version të vlefshëm." };
+  const db = createServiceSupabase();
+  const { data, error } = await db.from("catalogs").delete()
+    .eq("business_id", business.id).eq("id", id).eq("revision", revision).neq("index_status", "indexing")
+    .select("storage_path").maybeSingle();
+  if (error || !data) return { error: "Katalogu ndryshoi ose po analizohet. Rifresko faqen." };
+  const cleanup = data.storage_path ? await db.storage.from("business-catalogs").remove([data.storage_path]) : null;
+  revalidatePath(`/b/${business.slug}`, "layout");
+  return { success: cleanup?.error ? "Katalogu u hoq. Skedari nuk u pastrua nga hapësira e ruajtjes." : "Katalogu u fshi." };
+}

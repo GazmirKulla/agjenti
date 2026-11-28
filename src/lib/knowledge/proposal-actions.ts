@@ -9,10 +9,10 @@ import { compareProposal, CompareUnavailable, ProposalMissing, TestMessageInvali
 const missing = "Ky propozim nuk pret më shqyrtim (u vendos ose ndryshoi). Rifresko faqen.";
 
 /** Mëso Agjentin → Për shqyrtim → Krahaso: the active knowledge on the same topic. Changes nothing. */
-export async function compareSourceProposal(slug: string, id: string) {
+export async function compareSourceProposal(slug: string, id: string, edit?: { title: string; body: string }) {
   let actor;
   try { actor = await manualCommandActor(slug); } catch (error) { return { error: (error as Error).message }; }
-  try { return { comparison: await compareProposal(actor.business.id, id) }; }
+  try { return { comparison: await compareProposal(actor.business.id, id, edit) }; }
   catch (error) {
     if (error instanceof ProposalMissing) return { error: missing };
     return { error: error instanceof CompareUnavailable ? "Krahasimi nuk u krye (AI nuk u përgjigj). Asgjë nuk ndryshoi; provo përsëri." : (error as Error).message };
@@ -37,7 +37,7 @@ export async function reviewKnowledgeAction(slug: string) {
   let actor;
   try { actor = await manualCommandActor(slug); } catch (error) { return { error: (error as Error).message }; }
   try {
-    const pending = await sourcesState(actor.business.id).then(state => state.review?.knowledge.map(item => item.id) ?? []).catch(() => []);
+    const pending = await sourcesState(actor.business.id).then(state => state.review?.knowledge.map(item => item.id) ?? []);
     return { review: await reviewAgentKnowledge(actor.business.id, pending) };
   } catch (error) {
     return { error: error instanceof ReviewUnavailable ? "Rishikimi nuk u krye (AI nuk u përgjigj). Asgjë nuk ndryshoi; provo përsëri." : (error as Error).message };

@@ -211,11 +211,12 @@ export function scanProgress(job: ScanRow): { progress: number; step: string } {
 
 export async function sourcesState(businessId: string): Promise<SourcesState> {
   const db = createServiceSupabase();
-  const [{ data: saved }, { data: jobs }] = await Promise.all([
+  const [{ data: saved, error: previewError }, { data: jobs, error: jobsError }] = await Promise.all([
     db.from("business_source_previews").select("instagram,website").eq("business_id", businessId).maybeSingle(),
     db.from("business_discovery_jobs").select("id,source,status,stage,error,input,checkpoint,created_at").eq("business_id", businessId)
       .order("created_at", { ascending: false }).limit(12),
   ]);
+  if (previewError || jobsError) throw new SourcesError("Gjendja e burimeve nuk u lexua.", 503);
   const ig = saved?.instagram as Partial<StoredInstagram> | null;
   const site = saved?.website as { url: string; title?: string; description?: string } | null;
   const reviewJobs = (jobs ?? []).filter((job) => job.input?.review);
@@ -235,7 +236,8 @@ export async function sourcesState(businessId: string): Promise<SourcesState> {
   const ids = [...new Set(pending.flatMap((job) => (job.checkpoint.review as ReviewCheckpoint).knowledgeIds ?? []))];
   let knowledge: ProposedKnowledge[] = [];
   if (ids.length) {
-    const { data } = await db.from("knowledge_entries").select("id,title,body,updated_at").eq("business_id", businessId).eq("is_active", false).in("id", ids).order("created_at");
+    const { data, error } = await db.from("knowledge_entries").select("id,title,body,updated_at").eq("business_id", businessId).eq("is_active", false).in("id", ids).order("created_at");
+    if (error) throw new SourcesError("Propozimet nuk u lexuan.", 503);
     knowledge = (data ?? []).map((row) => ({ id: row.id, title: row.title, body: row.body, updated_at: row.updated_at }));
   }
   const reviews = pending.map((job) => job.checkpoint.review as ReviewCheckpoint);

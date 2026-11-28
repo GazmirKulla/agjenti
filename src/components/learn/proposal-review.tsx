@@ -28,6 +28,7 @@ export function ProposalReview({ slug, proposal, open: initiallyOpen, sourceUrl 
   const [editing, setEditing] = useState(false);
   const [current, setCurrent] = useState<CurrentMatch[] | null>(null);
   const [replace, setReplace] = useState<Set<string>>(new Set());
+  const [comparedDraft, setComparedDraft] = useState<typeof draft | null>(null);
   const [comparing, setComparing] = useState(false);
   const [question, setQuestion] = useState("");
   const [test, setTest] = useState<Test | null>(null);
@@ -36,20 +37,22 @@ export function ProposalReview({ slug, proposal, open: initiallyOpen, sourceUrl 
   const [error, setError] = useState("");
   const [done, setDone] = useState<"accept" | "reject" | null>(null);
   const edited = draft.title !== proposal.title || draft.body !== proposal.body;
+  const comparisonReady = current !== null && comparedDraft?.title === draft.title && comparedDraft.body === draft.body;
+  const unresolved = comparisonReady && current.some(match => match.differs && !replace.has(match.id));
 
   async function compare() {
     setComparing(true); setError("");
-    const result = await compareSourceProposal(slug, proposal.id).catch(() => ({ error: "Krahasimi nuk u krye. Provo përsëri." }));
+    const result = await compareSourceProposal(slug, proposal.id, edited ? draft : undefined).catch(() => ({ error: "Krahasimi nuk u krye. Provo përsëri." }));
     setComparing(false);
     if ("error" in result) { setError(result.error ?? ""); return; }
     setCurrent(result.comparison.current);
-    // Entries on the same topic are switched off by default, so one question has one answer; the owner can keep any.
-    setReplace(new Set(result.comparison.current.map(match => match.id)));
+    setComparedDraft(draft);
+    setReplace(new Set());
     setQuestion(value => value || result.comparison.question);
   }
-  useEffect(() => { if (open && current === null && !comparing && !error) void compare(); });
+  useEffect(() => { if (open && current === null && !comparing && !error && !edited) void compare(); });
   // A test belongs to the text and the choices it ran with.
-  useEffect(() => { setTest(null); }, [draft.title, draft.body, replace]);
+  useEffect(() => { setTest(null); }, [draft.title, draft.body, replace, question]);
 
   async function runTest() {
     setTesting(true); setError("");
@@ -59,6 +62,7 @@ export function ProposalReview({ slug, proposal, open: initiallyOpen, sourceUrl 
   }
 
   async function decide(decision: "accept" | "reject") {
+    if (decision === "accept" && (!comparisonReady || unresolved)) return;
     setBusy(true); setError("");
     try {
       const response = await fetch(`/api/business-sources?slug=${encodeURIComponent(slug)}`, {
@@ -100,8 +104,8 @@ export function ProposalReview({ slug, proposal, open: initiallyOpen, sourceUrl 
       <section className="learn-block" aria-label="Propozimi">
         <h3>Çfarë thotë burimi</h3>
         {editing ? <div className="grid gap-2">
-          <label className="form-label">Titulli<input className="field" value={draft.title} maxLength={500} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
-          <label className="form-label">Teksti që do të lexojë Agjenti<textarea className="field" rows={6} value={draft.body} maxLength={8000} onChange={event => setDraft({ ...draft, body: event.target.value })} /></label>
+          <label className="form-label">Titulli<input className="field" disabled={comparing || testing || busy} value={draft.title} maxLength={500} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
+          <label className="form-label">Teksti që do të lexojë Agjenti<textarea className="field" rows={6} disabled={comparing || testing || busy} value={draft.body} maxLength={8000} onChange={event => setDraft({ ...draft, body: event.target.value })} /></label>
           <button type="button" className="btn btn-ghost justify-self-start" onClick={() => setEditing(false)}>Mbyll redaktimin</button>
         </div> : <>
           <p className="learn-text">{draft.body}</p>
@@ -116,30 +120,33 @@ export function ProposalReview({ slug, proposal, open: initiallyOpen, sourceUrl 
       <section className="learn-block" aria-label="Krahasimi" aria-busy={comparing}>
         <h3>Çfarë përdor Agjenti tani për këtë temë</h3>
         {comparing && <p className="muted-copy" role="status"><span className="discovery-spinner" aria-hidden="true" /> Po krahasohet me njohuritë aktuale…</p>}
-        {current && !current.length && <p className="muted-copy">Asnjë njohuri aktuale nuk flet për këtë temë. Pas publikimit, kjo bëhet burimi i vetëm.</p>}
-        {current && current.length > 0 && <ul className="learn-matches">
+        {!comparing && (!comparisonReady || error) && <button type="button" className="btn btn-ghost justify-self-start"
+          disabled={busy || testing || draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={() => void compare()}>Krahaso tekstin aktual</button>}
+        {comparisonReady && !current.length && <p className="muted-copy">Krahasimi nuk gjeti njohuri të ngjashme në materialin e kontrolluar.</p>}
+        {comparisonReady && current.length > 0 && <ul className="learn-matches">
           {current.map(match => <li key={match.id} className={match.differs ? "differs" : ""}>
             <div>
               <b>{match.title}</b>
               {match.differs ? <p className="learn-difference"><Icon name="info" size={14} /> {match.difference || "Thotë diçka ndryshe nga propozimi."}</p> : <p className="muted-copy">Thotë të njëjtën gjë.</p>}
               <blockquote className="learn-quote">{match.evidence}</blockquote>
+              <details><summary>Shiko gjithë njohurinë</summary><p className="learn-text">{match.body}</p></details>
               <Link className="inline-link" href={`/b/${slug}/knowledge?entry=${match.id}`}>Hap njohurinë</Link>
             </div>
             <label className="toggle-label">
-              <span>Fike kur publikohet<small>{replace.has(match.id) ? "Agjenti do të lexojë vetëm propozimin." : "Agjenti do t’i lexojë të dyja."}</small></span>
-              <input type="checkbox" className="switch-input" checked={replace.has(match.id)} onChange={() => setReplace(set => { const next = new Set(set); if (next.has(match.id)) next.delete(match.id); else next.add(match.id); return next; })} />
+              <span>Zëvendëso gjithë njohurinë<small>{replace.has(match.id) ? "Kjo hyrje çaktivizohet e plotë. Kontrollo që propozimi përmban detajet që do të mbash." : "Kjo hyrje mbetet në përdorim."}</small></span>
+              <input type="checkbox" className="switch-input" disabled={comparing || testing || busy} checked={replace.has(match.id)} onChange={() => setReplace(set => { const next = new Set(set); if (next.has(match.id)) next.delete(match.id); else next.add(match.id); return next; })} />
             </label>
           </li>)}
         </ul>}
-        {current && current.some(match => match.differs && !replace.has(match.id)) && <p className="learn-warning" role="status">Do të mbeten në përdorim dy versione që nuk përputhen. Agjenti mund të japë njërën ose tjetrën.</p>}
+        {unresolved && <p className="learn-warning" role="status">Zgjidh cilën njohuri të zëvendësosh ose ndrysho propozimin që të përputhet me informacionin aktual.</p>}
       </section>
 
       <section className="learn-block" aria-label="Prova">
         <h3>Provo para publikimit</h3>
         <p className="muted-copy">E njëjta pyetje merr dy përgjigje: si sot dhe me propozimin. Asgjë nuk ruhet dhe asnjë klient nuk merr mesazh.</p>
         <form className="learn-test-form" onSubmit={event => { event.preventDefault(); void runTest(); }}>
-          <input className="field" value={question} maxLength={1000} placeholder="Shkruaj një pyetje si klient…" onChange={event => setQuestion(event.target.value)} aria-label="Pyetja e klientit" />
-          <button className="btn btn-ghost" type="submit" disabled={testing || !question.trim() || !current}>{testing ? "Po provohet…" : "Provo"}</button>
+          <input className="field" disabled={testing || busy} value={question} maxLength={1000} placeholder="Shkruaj një pyetje si klient…" onChange={event => setQuestion(event.target.value)} aria-label="Pyetja e klientit" />
+          <button className="btn btn-ghost" type="submit" disabled={testing || comparing || busy || !question.trim() || !comparisonReady}>{testing ? "Po provohet…" : "Provo"}</button>
         </form>
         {test && <div className="learn-compare">
           <article><small>Tani</small><p>{test.current.reply}</p>{test.current.knowledge.length > 0 && <small className="muted-copy">Lexoi: {test.current.knowledge.join(" · ")}</small>}</article>
@@ -148,9 +155,9 @@ export function ProposalReview({ slug, proposal, open: initiallyOpen, sourceUrl 
       </section>
 
       <footer className="learn-actions">
-        <button type="button" className="btn btn-primary" disabled={busy || !current} onClick={() => void decide("accept")}>Publiko</button>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void decide("reject")}>Refuzo</button>
-        <small className="muted-copy">{!current ? "Publikimi hapet pas krahasimit." : test ? "Publikimi ruhet si version; Rikthe e kthen siç ishte." : "Mund ta publikosh pa provë, por prova tregon ndryshimin."}</small>
+        <button type="button" className="btn btn-primary" disabled={busy || comparing || testing || !comparisonReady || unresolved} onClick={() => void decide("accept")}>Publiko</button>
+        <button type="button" className="btn btn-ghost" disabled={busy || comparing || testing} onClick={() => void decide("reject")}>Refuzo</button>
+        <small className="muted-copy">{!comparisonReady ? "Publikimi hapet pas krahasimit." : unresolved ? "Zgjidh si ta zgjidhësh mospërputhjen përpara publikimit." : test ? "Publikimi ruhet si version; Rikthe e kthen siç ishte." : "Mund ta publikosh pa provë, por prova tregon ndryshimin."}</small>
       </footer>
       {error && <p className="learn-error" role="alert">{error}</p>}
     </div>}

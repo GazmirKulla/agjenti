@@ -29,7 +29,7 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
   const base = `/b/${encodeURIComponent(slug)}`;
   const db = createServiceSupabase();
   const [business, knowledge, products, services, agent, catalogs, lessons, calendar, google] = await Promise.all([
-    db.from("businesses").select("public_profile,public_profile_updated_at,agent_behavior").eq("id", businessId).maybeSingle(),
+    db.from("businesses").select("public_profile,agent_behavior").eq("id", businessId).maybeSingle(),
     db.from("knowledge_entries").select("id,title,body,format,intent_key,is_active,source,owner_edited_at,updated_at").eq("business_id", businessId).order("sort_order").limit(500),
     db.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true).is("archived_at", null),
     db.from("booking_services").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true),
@@ -42,7 +42,6 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
   if (business.error || knowledge.error) return <p className="muted-copy" role="alert">Informacioni i Agjentit nuk u lexua. Rifresko faqen.</p>;
   const profile = readProfile(business.data?.public_profile);
   const behavior = readAgentBehavior(business.data?.agent_behavior);
-  const profileStamp = business.data?.public_profile_updated_at ?? null;
   // The proposals still waiting are under Për shqyrtim, not here: the agent does not read them.
   // Services' own entries are shown under Shërbimet; an entry without a kind (NULL) is ordinary knowledge.
   const entries = (knowledge.data ?? []).filter(entry => entry.intent_key !== "service" && !pending.includes(entry.id));
@@ -50,7 +49,7 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
   const rows: KnowsRow[] = [
     ...sections.map(section => ({ key: `profile:${section}`, icon: section === "hours" ? "clock" : section === "location" ? "pin" : "store", type: "business" as const, kind: "Biznesi",
       title: sectionLabels[section], source: "Profili i biznesit", text: sectionLines(profile, section).join(" "), used: true,
-      detail: { kind: "profile" as const, section, lines: sectionLines(profile, section), stamp: profileStamp, href: `${base}/agents/business#profile-${section}` } })),
+      detail: { kind: "profile" as const, lines: sectionLines(profile, section), href: `${base}/agents/business#profile-${section}` } })),
     ...!sections.length ? [{ key: "profile", icon: "store", type: "business" as const, kind: "Biznesi", title: "Profili publik", source: "Profili i biznesit nuk thotë ende kontakte, adresë apo orar", text: "", used: false,
       detail: { kind: "link" as const, href: `${base}/agents/business`, label: "Plotëso profilin", note: "Kontaktet, adresa dhe orari që u jep Agjenti klientëve." } }] : [],
     ...(products.count ?? 0) > 0 ? [{ key: "products", icon: "products", type: "catalog" as const, kind: "Produktet", title: `${products.count} ${products.count === 1 ? "produkt publik" : "produkte publike"}`,
@@ -65,7 +64,7 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
     ...(catalogs.data ?? []).map(catalog => ({ key: `catalog:${catalog.id}`, icon: catalog.source_type === "url" || catalog.source_type === "website" ? "link" : "file", type: "catalog" as const,
       kind: catalogKinds[catalog.source_type] ?? "Katalog", title: catalog.title, source: catalog.source_url ? String(catalog.source_url).replace(/^https?:\/\//i, "") : "Ngarkuar nga ti",
       text: clip(catalog.description), used: Boolean(catalog.active), note: !catalog.active && catalog.index_status !== "ready" ? "Ende po përgatitet" : undefined,
-      detail: { kind: "catalog" as const, id: catalog.id, url: catalog.source_url ?? null, description: catalog.description ?? "", use: (agentUseLabels[(catalog.agent_use ?? "both") as AgentUse] ?? agentUseLabels.both).label, href: `${base}/catalogs/${catalog.id}?nga=agents/learn` } })),
+      detail: { kind: "catalog" as const, id: catalog.id, url: catalog.source_url ?? null, description: catalog.description ?? "", use: (agentUseLabels[(catalog.agent_use ?? "both") as AgentUse] ?? agentUseLabels.both).label, href: `${base}/catalogs/${catalog.id}?nga=agents/learn#catalog-agent-use` } })),
     { key: "rules", icon: "agents", type: "rule", kind: "Rregullat", title: "Si flet dhe udhëzimet e shkruara", source: agent.data?.instructions?.trim() ? "Udhëzimet e Agjentit" : "Pa udhëzime të shkruara",
       text: clip(agent.data?.instructions, 1000), used: Boolean(agent.data),
       detail: { kind: "instructions" as const, text: agent.data?.instructions ?? "", href: `${base}/agents` } },
@@ -83,7 +82,7 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
   return <section className="panel section-pad learn-knows" aria-labelledby="learn-knows-title">
     <header>
       <h2 id="learn-knows-title">Çfarë lexon Agjenti kur u përgjigjet klientëve</h2>
-      <p className="muted-copy">Kliko një rresht për ta parë, ndryshuar ose fshirë. Çmimet, kalendarët dhe të dhënat e biznesit lexohen nga vendi i tyre në çastin e pyetjes.</p>
+      <p className="muted-copy">Hap një rresht për ta parë ose për të kaluar te cilësimi përkatës. Çmimet, kalendarët dhe të dhënat e biznesit lexohen nga vendi i tyre në çastin e pyetjes.</p>
     </header>
     <KnowsSearch slug={slug} rows={rows} open={open} />
   </section>;

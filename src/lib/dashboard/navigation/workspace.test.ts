@@ -12,39 +12,37 @@ it("retains a reachable destination and search result for every existing module"
   // Sources and knowledge are reached from Mëso Agjentin (the old knowledge page redirects there), not from the menu.
   expect(destinations.some(destination => destination.path === "agents/learn")).toBe(true);
   for (const item of allItems.filter(item => item.id !== "sources")) {
-    if (item.id !== "knowledge") expect(destinations.some(destination => destination.path === item.path), item.id).toBe(true);
+    if (item.id !== "knowledge") expect(destinations.some(destination => destination.path === item.path || destination.also?.includes(item.path)), item.id).toBe(true);
     expect(navigation.search.some(destination => destination.path === item.path && destination.label === item.label), item.id).toBe(true);
   }
   expect(navigation.primary.map(item => item.label)).toEqual(["Kreu", "Bisedat", "Produkte", "Shërbime", "Porosi", "Leads", "Klientë", "Agjenti i klientëve", "Aktiviteti", "Raportet", "Kanalet", "Cilësimet"]);
 });
 
 it("groups workflow and its deep links under the agent while keeping the original URL", () => {
-  expect(navigation.agent.find(item => item.id === "workflows")?.path).toBe("workflows");
+  expect(navigation.agent.find(item => item.id === "agent-behavior")?.also).toContain("workflows");
   expect(workspaceSection("/b/shop/workflows", "/b/shop", navigation)).toBe("agent");
   expect(workspaceSection("/b/shop/agents/memory", "/b/shop", navigation)).toBe("agent");
-  expect(activeWorkspaceLink("/b/shop/agents/memory", "/b/shop", navigation.agent)).toBe("agents");
+  expect(activeWorkspaceLink("/b/shop/agents/memory", "/b/shop", navigation.agent)).toBe("agents/learn");
   expect(activeWorkspaceLink("/b/shop/agents/test", "/b/shop", navigation.agent)).toBe("agents/test");
 });
 
-it("organizes the agent by the owner's topics, with inner pages kept in their topic", () => {
+it("gives the Agent three stable destinations and keeps the old routes reachable", () => {
   expect(navigation.agent.map(item => [item.path, item.label])).toEqual([
-    ["agents/business", "Biznesi"], ["agents/orders", "Kur klienti porosit"], ["agents/bookings", "Kur klienti rezervon"], ["agents", "Si flet dhe kur thërret stafin"],
-    ["agents/learn", "Mëso Agjentin"], ["agents/test", "Prova dhe kontrolli"], ["workflows", moduleRegistry.workflows.label]]);
-  // Only the topics the business uses.
+    ["agents/learn", "Mëso Agjentin"], ["agents/process", "Sjellja"], ["agents/test", "Provo Agjentin"],
+  ]);
+  expect(navigation.primary.find(item => item.id === "agent")?.path).toBe("agents/learn");
   const servicesOnly = organizeWorkspace(allItems.filter(item => ["agents", "knowledge", "services"].includes(item.id)));
-  expect(servicesOnly.agent.map(item => item.label)).toEqual(["Biznesi", "Kur klienti rezervon", "Si flet dhe kur thërret stafin", "Mëso Agjentin", "Prova dhe kontrolli"]);
+  expect(servicesOnly.agent.find(item => item.id === "agent-behavior")?.also).toEqual(["agents", "agents/bookings"]);
   const neither = organizeWorkspace(allItems.filter(item => ["agents", "knowledge"].includes(item.id)));
-  expect(neither.agent.map(item => item.label)).toEqual(["Biznesi", "Si flet dhe kur thërret stafin", "Mëso Agjentin", "Prova dhe kontrolli"]);
-  expect(activeWorkspaceLink("/b/shop/agents/process", "/b/shop", neither.agent)).toBe("agents");
-  expect(activeWorkspaceLink("/b/shop/agents/bookings", "/b/shop", navigation.agent)).toBe("agents/bookings");
+  expect(neither.agent.find(item => item.id === "agent-behavior")?.also).toEqual(["agents"]);
+  expect(activeWorkspaceLink("/b/shop/agents/bookings", "/b/shop", navigation.agent)).toBe("agents/process");
   expect(activeWorkspaceLink("/b/shop/agents/training", "/b/shop", navigation.agent)).toBe("agents/learn");
   expect(activeWorkspaceLink("/b/shop/sources", "/b/shop", navigation.agent)).toBe("agents/learn");
-  expect(activeWorkspaceLink("/b/shop/agents/learn", "/b/shop", navigation.agent)).toBe("agents/learn");
   expect(activeWorkspaceLink("/b/shop/knowledge", "/b/shop", navigation.agent)).toBe("agents/learn");
-  expect(workspaceSection("/b/shop/sources", "/b/shop", navigation)).toBe("agent");
-  expect(activeWorkspaceLink("/b/shop/agents/process", "/b/shop", navigation.agent)).toBe("agents");
-  expect(activeWorkspaceLink("/b/shop/agents/business", "/b/shop", navigation.agent)).toBe("agents/business");
-  for (const path of ["agents/training", "agents/memory", "agents/process"]) expect(navigation.search.some(item => item.path === path), path).toBe(true);
+  expect(workspaceSection("/b/shop/agents/business", "/b/shop", navigation)).toBe("business");
+  expect(navigation.management.some(item => item.path === "agents/business")).toBe(true);
+  for (const path of ["agents/training", "agents/memory", "agents/process", "agents/orders", "agents/bookings", "workflows"])
+    expect(navigation.search.some(item => item.path === path), path).toBe(true);
 });
 
 it("keeps operational details, channel settings, onboarding and accounts reachable", () => {
@@ -62,9 +60,9 @@ it("keeps operational details, channel settings, onboarding and accounts reachab
 it("does not expose optional modules omitted by the business profile", () => {
   const limited = organizeWorkspace(buildNavigationItems({ ...legacyDashboardProfile, navigationItems: ["dashboard", "inbox", "agents", "services", "settings"] }));
   expect(limited.primary.map(item => item.id)).toContain("services");
-  expect(limited.business.map(item => item.id)).toEqual([]);
+  expect(limited.business.map(item => item.id)).toEqual(["agent-business", "campaigns"]);
   expect(limited.search.some(item => item.path === "products" || item.path === "workflows")).toBe(false);
-  expect(limited.agent.map(item => item.path)).toEqual(["agents/business", "agents/bookings", "agents", "agents/learn", "agents/test"]);
+  expect(limited.agent.map(item => item.path)).toEqual(["agents/learn", "agents/process", "agents/test"]);
 });
 
 it("leaves administrator navigation independent of the business grouping", () => {
@@ -76,7 +74,7 @@ it("keeps manual offers, knowledge, channels, behavior and operations in task gr
   expect(groups.map(group => group.id)).toEqual(["offer", "knowledge", "channels", "behavior", "operations"]);
   const paths = groups.flatMap(group => group.items.map(item => item.path));
   expect(new Set(paths).size).toBe(paths.length);
-  for (const path of ["products", "services", "catalogs", "agents/learn", "integrations", "agents", "agents/test", "orders", "bookings", "leads"])
+  for (const path of ["products", "services", "catalogs", "agents/learn", "integrations", "agents/process", "agents/test", "orders", "bookings", "leads"])
     expect(paths).toContain(path);
   expect(paths).not.toContain("calendar"); // A tab of Rezervimet; /calendar redirects there.
   expect(paths).not.toContain("workflows"); // Still reachable in Advanced, never removed.

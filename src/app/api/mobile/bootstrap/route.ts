@@ -1,3 +1,4 @@
+import { agentBusinessLink, agentWorkspaceLinks } from "@/lib/dashboard/navigation/workspace";
 import { getRequestUser } from "@/lib/auth/request";
 import { listMemberships } from "@/lib/tenant/access";
 import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
@@ -10,29 +11,26 @@ import { aiUsageSummary, loadAiUsage } from "@/lib/ai/usage-report";
 import { loadBillingUsage, plans } from "@/lib/billing/service";
 import { publicBusinessCategories } from "@/lib/onboarding/starter";
 import { loadReadiness, readinessSummary } from "@/lib/setup/readiness";
-/** The Agent's spaces, as on the web: knowledge (sources live inside it), behavior and actions, test and check, then advanced processes. */
-const agentSpaces: Record<string, { label: string; description: string }> = {
-  knowledge: { label: "Oferta", description: "Çfarë ofron biznesi dhe informacioni që përdor Agjenti" },
-  agents: { label: "Si flet dhe kur thërret stafin", description: "Si flet Agjenti me klientët dhe kur ia kalon bisedën stafit" },
-  workflows: { label: "Proceset e avancuara", description: "Workflow-t e publikuara të biznesit" },
+const agentDescriptions: Record<string, string> = {
+  "agent-learn": "Informacioni i biznesit, burimet dhe propozimet për përditësim",
+  "agent-behavior": "Si komunikon dhe çfarë bën Agjenti",
+  "agent-test": "Provo një përgjigje dhe shiko çfarë informacioni u lexua",
+  workflows: "Workflow-t e publikuara të biznesit",
 };
 function mobileNavigation(slug: string, enabled: string[], t: (text: string) => string) {
   const base = `/b/${encodeURIComponent(slug)}`;
-  const topic = (id: string, label: string, description: string, path: string) => ({ id, label: t(label), description: t(description), path: `${base}/${path}`, group: "agent" as const });
-  const items = navigationOrder.filter((id) => enabled.includes(id) && id !== "sources").flatMap((id) => {
-    const space = agentSpaces[id];
-    const item = { id, label: t(space?.label ?? moduleRegistry[id].label), description: t(space?.description ?? moduleRegistry[id].description),
-      path: `${base}${moduleRegistry[id].path ? `/${moduleRegistry[id].path}` : ""}`, ...(space ? { group: "agent" as const } : {}) };
-    return id === "agents" ? [topic("agent-business", "Biznesi", "Kontaktet, adresa dhe orari që u jep Agjenti klientëve", "agents/business"),
-      ...(enabled.includes("orders") ? [topic("agent-orders", "Kur klienti porosit", "Si e merr Agjenti porosinë dhe çfarë e pyet klientin", "agents/orders")] : []),
-      ...(enabled.includes("bookings") || enabled.includes("services") ? [topic("agent-bookings", "Kur klienti rezervon", "Nëse Agjenti rezervon vetë dhe për cilat shërbime", "agents/bookings")] : []),
-      item, topic("agent-test", "Prova dhe kontrolli", "Provo një përgjigje dhe shiko çfarë informacioni u lexua", "agents/test")] : [item];
-  });
-  // The agent spaces keep their own order, whatever the module order is.
-  const order = ["agent-business", "knowledge", "agent-orders", "agent-bookings", "agents", "agent-test", "workflows"];
-  const agent = items.filter((item) => "group" in item).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const items = navigationOrder.filter(id => enabled.includes(id) && !["agents", "knowledge", "sources", "workflows"].includes(id)).map(id => ({
+    id: String(id), label: t(moduleRegistry[id].label), description: t(moduleRegistry[id].description),
+    path: `${base}${moduleRegistry[id].path ? `/${moduleRegistry[id].path}` : ""}`,
+  }));
+  const agent = agentWorkspaceLinks(enabled).map(item => ({
+    id: item.id, label: t(item.label), description: t(agentDescriptions[item.id]), path: `${base}/${item.path}`, group: "agent" as const,
+  }));
   return [{ id: "campaigns", label: t("Fushatat"), description: t("Oferta për kontaktet që kanë pranuar marketingun"), path: `${base}/campaigns` },
-    ...items.filter((item) => !("group" in item)), ...agent];
+    ...items, ...(enabled.includes("agents") ? [{
+      id: agentBusinessLink.id, label: t(agentBusinessLink.label), description: t("Kontaktet, adresa dhe orari që u jep Agjenti klientëve"),
+      path: `${base}/${agentBusinessLink.path}`,
+    }] : []), ...agent];
 }
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store", Vary: "X-Agjenti-Language" };

@@ -13,7 +13,7 @@ export type KnowsType = "business" | "knowledge" | "catalog" | "calendar" | "rul
 export type KnowsDetail =
   | { kind: "knowledge"; id: string; title: string; body: string; format: string | null; active: boolean; updatedAt: string; evidence: string | null }
   | { kind: "lesson"; id: string; revision: number; instruction: string; customer: string; reply: string; href: string }
-  | { kind: "profile"; section: "identity" | "contacts" | "location" | "hours"; lines: string[]; stamp: string | null; href: string }
+  | { kind: "profile"; lines: string[]; href: string }
   | { kind: "catalog"; id: string; url: string | null; description: string; use: string; href: string }
   | { kind: "instructions"; text: string; href: string }
   | { kind: "escalation"; on: boolean; href: string }
@@ -32,9 +32,6 @@ function removal(detail: KnowsDetail): { item: KnownItem; confirm: string } | nu
   switch (detail.kind) {
     case "knowledge": return { item: { kind: "knowledge", id: detail.id, stamp: detail.updatedAt }, confirm: "Agjenti nuk do ta dijë më. Mund ta kthesh te Historiku i ndryshimeve." };
     case "lesson": return { item: { kind: "lesson", id: detail.id, stamp: detail.revision }, confirm: "Agjenti nuk do ta përdorë më këtë mësim. Mund ta kthesh te Historiku i ndryshimeve." };
-    case "profile": return { item: { kind: "profile", section: detail.section, stamp: detail.stamp }, confirm: "Kjo pjesë e profilit zbrazet; Agjenti thotë se nuk e di. Mund ta kthesh te Historiku i ndryshimeve." };
-    case "catalog": return { item: { kind: "catalog", id: detail.id }, confirm: "Linku ose dokumenti fshihet bashkë me leximin e tij. Kjo nuk kthehet." };
-    case "escalation": return detail.on ? { item: { kind: "escalation" }, confirm: "Agjenti nuk do ta thërrasë më stafin kur klienti është i pakënaqur." } : null;
     default: return null;
   }
 }
@@ -79,7 +76,7 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
       <Link className="btn btn-ghost" href={`/b/${encodeURIComponent(slug)}/agents/test?knowledge=${detail.id}`}>Provo me Agjentin</Link>
       <button type="button" className="btn btn-primary" disabled={busy || !draft || draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={save}>{busy ? "Po ruhet…" : "Ruaj"}</button>
     </>}
-    {!confirming && detail.kind !== "knowledge" && "href" in detail && <Link className="btn btn-primary" href={detail.href}>{detail.kind === "link" ? detail.label : detail.kind === "catalog" ? "Hap" : "Ndrysho"}</Link>}
+    {!confirming && detail.kind !== "knowledge" && "href" in detail && <Link className="btn btn-primary" href={detail.href}>{detail.kind === "link" ? detail.label : detail.kind === "catalog" ? "Menaxho përdorimin" : detail.kind === "profile" ? "Ndrysho te Biznesi" : detail.kind === "escalation" ? "Ndrysho rregullin" : "Ndrysho"}</Link>}
   </div>;
 
   return <>
@@ -109,7 +106,7 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
       </div>}
       {detail.kind === "instructions" && (detail.text.trim() ? <p className="learn-text">{detail.text}</p> : <p className="muted-copy">Nuk ka udhëzime të shkruara.</p>)}
       {detail.kind === "instructions" && <p className="muted-copy">Udhëzimet janë një tekst i vetëm; ndrysho ose hiq pjesë prej tij te Si flet dhe kur thërret stafin.</p>}
-      {detail.kind === "escalation" && <p className="muted-copy">{detail.on ? "Fshi e ndal: Agjenti nuk e kalon më bisedën te stafi." : "Agjenti nuk e thërret stafin. E ndez te Si flet dhe kur thërret stafin."}</p>}
+      {detail.kind === "escalation" && <p className="muted-copy">{detail.on ? "Aktiv. Mund ta ndryshosh te Komunikimi dhe stafi." : "Agjenti nuk e thërret stafin. E ndez te Komunikimi dhe stafi."}</p>}
       {detail.kind === "link" && <p className="muted-copy">{detail.note}</p>}
       {error && <p className="learn-error" role="alert">{error}</p>}
     </div>
