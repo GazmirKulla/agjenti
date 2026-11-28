@@ -55,6 +55,7 @@ beforeEach(() => {
       sections: [
         {
           heading: "Pumps",
+          context: "Industrial pump range, capacity table.",
           text: "Capacity: 400 L/min.",
           page: null,
           keywords: ["pumps"],
@@ -78,6 +79,7 @@ it("indexes only grounded excerpts with embeddings in one tenant-scoped revision
       p_sections: [
         expect.objectContaining({
           text: "Capacity: 400 L/min.",
+          context: "Industrial pump range, capacity table.",
           page: null,
           embedding: Array(256).fill(0.1),
         }),
@@ -85,6 +87,8 @@ it("indexes only grounded excerpts with embeddings in one tenant-scoped revision
     }),
   );
   expect(m.response.mock.calls[0][0]).toMatchObject({ store: false });
+  // The catalog title and the section context situate the excerpt in the embedded text only.
+  expect(m.embedding.mock.calls[0][0].input).toEqual(["Pumps\nIndustrial pump range, capacity table.\nPumps\nCapacity: 400 L/min."]);
 });
 it("rejects hallucinated text excerpts before persistence", async () => {
   m.response.mockResolvedValue({

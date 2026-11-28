@@ -44,11 +44,19 @@ export type Catalog = {
 };
 export type Section = {
   heading: string;
+  /** Where the section sits in its document, for finding it; never shown as evidence. */
+  context: string;
   text: string;
   page: number | null;
   keywords: string[];
   embedding?: number[];
 };
+
+/** Text embedded for a section: the document title and the section's context situate an excerpt that
+ * alone would not say which catalog, brand or product it belongs to (contextual retrieval). */
+export function sectionSearchText(title: string, section: Pick<Section, "context" | "heading" | "text">) {
+  return [title, section.context, section.heading, section.text].map((part) => part.trim()).filter(Boolean).join("\n");
+}
 export const emptyMetadata: CatalogMetadata = {
   categories: [],
   brands: [],
@@ -135,6 +143,7 @@ export function validateIndex(raw: unknown) {
       throw new Error("invalid_section");
     return {
       heading: s.heading.slice(0, 180),
+      context: typeof s.context === "string" ? s.context.trim().slice(0, 600) : "",
       text: s.text,
       page: s.page,
       keywords: Array.isArray(s.keywords)

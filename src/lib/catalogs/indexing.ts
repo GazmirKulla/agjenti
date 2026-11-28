@@ -8,6 +8,7 @@ import {
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODEL,
   emptyMetadata,
+  sectionSearchText,
   validateIndex,
   type Catalog,
 } from "./model";
@@ -36,9 +37,10 @@ const schema = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["heading", "text", "page", "keywords"],
+        required: ["heading", "context", "text", "page", "keywords"],
         properties: {
           heading: { type: "string" },
+          context: { type: "string" },
           text: { type: "string" },
           page: { type: ["integer", "null"] },
           keywords: strings,
@@ -127,7 +129,7 @@ export async function indexCatalog(catalog: Catalog) {
   const embeddings = await client.embeddings.create({
     model: EMBEDDING_MODEL,
     dimensions: EMBEDDING_DIMENSIONS,
-    input: index.sections.map((s) => `${s.heading}\n${s.text}`),
+    input: index.sections.map((s) => sectionSearchText(catalog.title, s)),
   });
   for (const [i, s] of index.sections.entries()) {
     const v = embeddings.data.find((e) => e.index === i)?.embedding;

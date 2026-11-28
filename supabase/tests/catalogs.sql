@@ -40,6 +40,25 @@ begin
  update catalogs set active=false where id=c;
  if exists(select 1 from search_catalog_sections(b,'{}','pumps')) then raise exception 'Disabled document searchable';end if;
 end $$;
+-- Contextual hybrid retrieval: contexts persist, full text brings exact codes forward, several sections per catalog.
+do $$
+declare b uuid;c uuid;r catalogs;ok boolean;q double precision[]:=array_fill(0.0::double precision,array[256]);near double precision[]:=array_fill(0.0::double precision,array[256]);far double precision[]:=array_fill(0.0::double precision,array[256]);hit record;
+begin
+ select business_id into b from business_users where user_id='00000000-0000-4000-8000-000000000071';
+ q[1]:=1;near[1]:=1;near[2]:=1;far[2]:=1;
+ insert into catalogs(business_id,title,source_type,source_url) values(b,'Klima','url','https://example.test/klima.pdf') returning id into c;
+ select * into r from claim_catalog_index(c,b);
+ select finish_catalog_index(c,b,r.revision,'{}','Klima','Seksione',jsonb_build_array(jsonb_build_object('heading','Garancia','context','Nordwind AR12-TX, kondicioner 12000 BTU','text','Garancia: 5 vjet për kompresorin.','page',4,'keywords','[]'::jsonb,'embedding',to_jsonb(far)))) into ok;
+ if not ok or not exists(select 1 from catalog_sections where catalog_id=c and context='Nordwind AR12-TX, kondicioner 12000 BTU') then raise exception 'Section context not stored';end if;
+ insert into catalog_sections(catalog_id,business_id,heading,body,page,embedding,position)
+  select c,b,'Specifikime '||g,'Fuqia ftohëse '||g||' kW.',g,near,g from generate_series(1,45) g;
+ update catalogs set active=true,index_status='ready',confirmed_at=now() where id=c;
+ select * into hit from search_catalog_sections(b,q,'garancia AR12-TX') where heading='Garancia';
+ if hit is null then raise exception 'Exact code not brought forward by full text';end if;
+ if hit.semantic<>0 then raise exception 'Full text changed the semantic score';end if;
+ if (select count(*) from search_catalog_sections(b,q,'garancia AR12-TX') s where s.catalog_id=c)<2 then raise exception 'Only one section per catalog';end if;
+ if exists(select 1 from search_catalog_sections(b,q,'') where heading='Garancia') then raise exception 'Low-similarity section returned without a full-text match';end if;
+end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000072',true);
 do $$ begin if exists(select 1 from catalogs) or exists(select 1 from catalog_sections) then raise exception 'RLS cross tenant';end if;end $$;

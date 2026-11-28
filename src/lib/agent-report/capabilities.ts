@@ -12,7 +12,7 @@
 export type CapabilityStatus = "po" | "pjes" | "jo";
 export type CapabilityModule = { name: string; items: [CapabilityStatus, string][] };
 
-export const capabilityReportUpdated = "2026-11-27";
+export const capabilityReportUpdated = "2026-11-28";
 
 export const customerCapabilities: CapabilityModule[] = [
   {
@@ -56,6 +56,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Përgjigje nga dokumentet"],
       ["po", "Jep lidhjen e dokumentit"],
       ["pjes", "Lidh faqen e katalogut me produktin"],
+      ["pjes", "Gjen seksionin e duhur me kuptim dhe me kod modeli (kërkim i kombinuar, kontekst për seksion, renditje nga modeli): kalon vlerësimin sintetik, pa provë live; katalogët e analizuar më parë marrin kontekstin vetëm pasi ri-analizohen"],
     ],
   },
   {

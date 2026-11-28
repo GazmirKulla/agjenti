@@ -286,5 +286,8 @@
   "8dfe90e2a5ee4b74e120ca74b3c6b6993fc6726663a2bd85ce37cac81e385900": {"input":["identity",[{"title":"AB123456"},{"title":"Puma"}],"AB123457 Pumo"],"matches":[]},
   "a88e5f79e5bb86b4ceb464c59df79882a87ac56cf92e5738089c4f577f3ab093": {"input":["identity",[{"title":"Paketa"},{"title":"Paketa Plus"}],"Paketën"],"matches":[{"index":0,"score":1,"evidence":"Paketën"},{"index":1,"score":1,"evidence":"Paketën"}]},
   "9fa53483ed15688aa8878d0cfe1ca9fbc1560050342d5efa800d68da8f2f5d71": {"input":["identity",[{"title":"Konsulta"},{"title":"Konsultim tjetër"}],"Sa zgjat Konsultën?"],"matches":[{"index":0,"score":1,"evidence":"Sa zgjat Konsultën?"}]},
-  "c44143d4bdb83ed73dbdc27e37b809b74a6ec3fbbf580cdbfb81d9eb56f79bdd": {"input":["identity",[{"title":"Konsultë"}],"libri"],"matches":[]}
+  "c44143d4bdb83ed73dbdc27e37b809b74a6ec3fbbf580cdbfb81d9eb56f79bdd": {"input":["identity",[{"title":"Konsultë"}],"libri"],"matches":[]},
+  "aa59a441db2c6ceb1e0b0c58ce862ec36e0114bc714dd61df54ea62adbe5d84d": {"input":["relevance",[{"title":"Industrial pumps","body":"Documented specification: 400 L/min."}],"Manualin e pompave Gjermani Germany"],"matches":[{"index":0,"score":0.8,"evidence":"Documented specification: 400 L/min."}]},
+  "d0357365bd6dd1780eec5522052db4bed4153aa1eaaf43f0afbb659b884857c0": {"input":["relevance",[{"title":"Industrial pumps","body":"Documented specification: 400 L/min."}],"industrial pumps catalog Germany"],"matches":[{"index":0,"score":0.8,"evidence":"Documented specification: 400 L/min."}]},
+  "0704111a3da6261e2faaaada55b4edf36bcf4a5ce5b40e0ba8e9edf3081cada8": {"input":["relevance",[{"title":"Warranty — Pump P-400 in the industrial pumps catalog","body":"Warranty: 5 years."},{"title":"Industrial pumps","body":"Documented specification: 400 L/min."}],"industrial pumps catalog Germany"],"matches":[{"index":0,"score":0.9,"evidence":"Warranty: 5 years."}]}
 }

@@ -25,7 +25,12 @@ export type Hit = {
   heading: string;
   body: string;
   page: number | null;
+  /** Embedding similarity: the only score that judges relevance without the reranker. */
   semantic: number;
+  /** Where the section sits in its document (empty for sections indexed before contexts existed). */
+  context?: string;
+  /** Rank fusion of embedding and full-text candidates; orders candidates, never qualifies them. */
+  fused?: number;
 };
 export function routeIntent(message: string) {
   return messageUnderstanding(message).retrievalDomain;

@@ -6,6 +6,7 @@ import { modelFor } from "@/lib/agents/generate";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { EMBEDDING_MODEL, EMBEDDING_DIMENSIONS, type Catalog } from "./model";
 import type { BusinessGrounding } from "@/lib/agents/business-grounding";
+import { selectSemanticCandidates } from "@/lib/conversations/understanding/selection";
 import {
   rankCatalogs,
   readContext,
@@ -20,6 +21,31 @@ export const CATALOG_ROUTING_PROMPT = () => prompt("katalogu/kerkesa-per-katalog
 
 /** Prompt text: prompts/katalogu/kerkesa-per-katalog.md */
 export const CATALOG_REQUIREMENTS_PROMPT = (supported: unknown) => prompt("katalogu/kerkesa-per-katalog", { etiketat: JSON.stringify(supported) });
+
+/** How many fused candidates of the chosen catalog the reranker reads. */
+const RERANK_CANDIDATES = 20;
+
+/** Sections that answer the request, most relevant first. The model reads the strongest fused candidates by
+ * meaning (reranking); full-text similarity only brought candidates forward. If the reranker is unavailable,
+ * embedding similarity alone qualifies sections, as before; lexical overlap never does. */
+async function qualifySections(hits: Hit[], request: string, deadline: number | undefined, onTrace?: TraceObserver) {
+  const bySemantic = () => hits.filter(s => s.semantic >= 0.55).sort((a, b) => b.semantic - a.semantic);
+  const candidates = [...hits].sort((a, b) => (b.fused ?? 0) - (a.fused ?? 0) || b.semantic - a.semantic).slice(0, RERANK_CANDIDATES);
+  if (!candidates.length) return [];
+  const started = Date.now();
+  try {
+    const selected = await selectSemanticCandidates("relevance", candidates.map(s => ({
+      title: [s.heading, s.context].filter(Boolean).join(" — "), body: s.body.slice(0, 1800),
+    })), request, deadline);
+    onTrace?.({ stage: "ai", label: "Catalog sections reranked", status: "success", data: {
+      input: { candidates: candidates.length }, output: { selected: selected.map(({ index, score }) => ({ index, score })) }, durationMs: Date.now() - started,
+    } });
+    return selected.map(({ index }) => candidates[index]);
+  } catch {
+    onTrace?.({ stage: "ai", label: "Catalog reranking unavailable; embedding similarity used", status: "error", data: { durationMs: Date.now() - started } });
+    return bySemantic();
+  }
+}
 
 /** Read-only retrieval; the caller owns conversation persistence. No catalog creates products. */
 export async function retrieveBusinessSources(
@@ -314,8 +340,7 @@ export async function retrieveBusinessSources(
       url: `${origin}/api/catalogs/share/${best.catalog.share_token}`,
     },
   ];
-  // Only embedding evidence qualifies sections; lexical overlap is not meaning.
-  const sections = best.sections.filter(s => s.semantic >= 0.55);
+  const sections = await qualifySections(best.sections, query, execution?.deadline, onTrace);
   const evidence = sections
     .slice(0, 4)
     .map((s) => `${s.heading}${s.page ? ` (faqe ${s.page})` : ""}\n${s.body.slice(0, 1800)}`)

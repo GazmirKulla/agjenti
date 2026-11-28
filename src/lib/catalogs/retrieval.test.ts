@@ -148,3 +148,22 @@ it("does not use full-text search when embedding or requirement interpretation f
   expect(result?.documents).toEqual([]);
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
+
+const warrantyHit = { catalog_id: "doc", heading: "Warranty", context: "Pump P-400 in the industrial pumps catalog", body: "Warranty: 5 years.", page: 7, semantic: 0.3, fused: 0.032 };
+const pumpsHit = { catalog_id: "doc", heading: "Industrial pumps", body: "Documented specification: 400 L/min.", page: 3, semantic: 0.85, fused: 0.016 };
+it("the reranker qualifies a section by meaning that embedding similarity alone would have dropped", async () => {
+  mocks.rpc.mockResolvedValue({ data: [pumpsHit, warrantyHit] });
+  const first = await retrieveBusinessSources("tenant", "industrial pumps catalog", null);
+  const second = await retrieveBusinessSources("tenant", "Germany", first?.context);
+  expect(second?.evidence).toContain("Warranty: 5 years.");
+  expect(second?.evidence).not.toContain("400 L/min");
+});
+it("without the reranker only embedding similarity qualifies sections, never full-text rank", async () => {
+  const { selectSemanticCandidates, SelectionUnavailable } = await import("@/lib/conversations/understanding/selection");
+  vi.mocked(selectSemanticCandidates).mockRejectedValueOnce(new SelectionUnavailable());
+  mocks.rpc.mockResolvedValue({ data: [pumpsHit, warrantyHit] });
+  const first = await retrieveBusinessSources("tenant", "industrial pumps catalog", null);
+  const second = await retrieveBusinessSources("tenant", "Germany", first?.context);
+  expect(second?.evidence).toContain("400 L/min");
+  expect(second?.evidence).not.toContain("5 years");
+});

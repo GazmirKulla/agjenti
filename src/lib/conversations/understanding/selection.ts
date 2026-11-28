@@ -18,9 +18,14 @@ const schema = { type: "object", additionalProperties: false, required: ["matche
 } };
 
 /** Evidence must be verbatim server-known text: from the message, or from the candidate it selects (models quote
- * either). Text found in neither, or only in another candidate, is invented and fails the whole read. */
+ * either). Models quote a longer passage as fragments joined by an ellipsis or a line break (a heading and its text);
+ * every fragment must then be verbatim. Text found in neither, or only in another candidate, is invented and fails
+ * the whole read. */
 function quoted(evidence: string, message: string, candidate: SemanticCandidate) {
-  return message.includes(evidence) || candidate.title.includes(evidence) || (candidate.body ?? "").includes(evidence);
+  const known = (text: string) => message.includes(text) || candidate.title.includes(text) || (candidate.body ?? "").includes(text);
+  if (known(evidence)) return true;
+  const fragments = evidence.split(/\u2026|\.\.\.|\n/).map(fragment => fragment.trim()).filter(Boolean);
+  return fragments.length > 1 && fragments.every(known);
 }
 
 /** Candidate positions refer only to this server-provided read. Selection never
@@ -38,7 +43,8 @@ async function executeSelection(kind: "identity" | "relevance", entries: readonl
       const response = await client.responses.create({
         model: modelFor("customer"), store: false, max_output_tokens: 4000,
         instructions: SEMANTIC_SELECTION_PROMPT(kind),
-        input: JSON.stringify({ message, candidates: batch.map((entry, index) => ({ index, title: entry.title.slice(0, 1000), ...(entry.body === undefined ? {} : { body: entry.body.slice(0, 3000) }) })) }),
+        // Candidates before the message: the same business data forms a stable prefix the provider can cache.
+        input: JSON.stringify({ candidates: batch.map((entry, index) => ({ index, title: entry.title.slice(0, 1000), ...(entry.body === undefined ? {} : { body: entry.body.slice(0, 3000) }) })), message }),
         text: { format: { type: "json_schema", name: "semantic_selection", strict: true, schema } },
       }, deadline === undefined ? undefined : { timeout: Math.max(1, deadline - Date.now()) });
       if (response.status !== "completed") throw new SelectionUnavailable();

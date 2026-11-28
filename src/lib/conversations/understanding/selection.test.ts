@@ -32,6 +32,17 @@ it("accepts evidence quoted verbatim from the selected candidate, never from ano
   provider.create.mockResolvedValue(response([{ index: 0, score: 0.9, evidence: "Paguani me kartë." }]));
   await expect(selectSemanticCandidates("relevance", entries, "Kur vjen porosia?")).rejects.toBeInstanceOf(SelectionUnavailable);
 });
+it("accepts a passage quoted as verbatim fragments of the same candidate, never fragments of another one", async () => {
+  const entries = [{ title: "Garancia — AR12", body: "5 vjet për kompresorin.\nFiltrat pastrohen çdo 2 javë." }, { title: "Pagesat", body: "Paguani me kartë." }];
+  for (const evidence of ["Garancia — AR12\n5 vjet për kompresorin.", "AR12 … Filtrat pastrohen çdo 2 javë.", "5 vjet ... çdo 2 javë"]) {
+    provider.create.mockResolvedValue(response([{ index: 0, score: 0.9, evidence }]));
+    expect(await selectSemanticCandidates("relevance", entries, "Sa garanci ka?")).toEqual([{ index: 0, score: 0.9, evidence }]);
+  }
+  for (const evidence of ["Garancia — AR12 … Paguani me kartë.", "5 vjet për kompresorin.\n10 vjet për pjesët"]) {
+    provider.create.mockResolvedValue(response([{ index: 0, score: 0.9, evidence }]));
+    await expect(selectSemanticCandidates("relevance", entries, "Sa garanci ka?")).rejects.toBeInstanceOf(SelectionUnavailable);
+  }
+});
 it("never matches a familiar name when the provider fails or the key is absent", async () => {
   provider.create.mockRejectedValue(new Error("offline"));
   await expect(matchingCatalogNames([{ name: "Book" }], "Book")).rejects.toBeInstanceOf(SelectionUnavailable);
