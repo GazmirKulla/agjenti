@@ -3,46 +3,13 @@ import type { ReactNode } from "react";
 import { PageHeading } from "@/components/dashboard/ui";
 import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
 import { HealthTabs } from "../tabs";
+import { Lanes, Note, Phases, Section, Status, Table, type Phase, type PlanStatus } from "../plan-ui";
 import s from "../health.module.css";
 import m from "./learning.module.css";
 
 export const metadata = { title: "Agjenti që mëson vetë | Agjenti.app" };
 
-type Status = "po" | "pjes" | "jo";
-const statusLabel: Record<Status, string> = { po: "Po", pjes: "Pjesërisht", jo: "Jo" };
-const Status = ({ status, label }: { status: Status; label?: string }) =>
-  <span className={`${s.status} ${s[status]}`}>{label ?? statusLabel[status]}</span>;
-
-function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children?: ReactNode }) {
-  return <section className={`panel section-pad ${m.section}`} aria-labelledby={id}>
-    <h2 id={id}>{title}</h2>
-    {intro && <p className="muted-copy">{intro}</p>}
-    {children}
-  </section>;
-}
-
-function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
-  return <div className="table-scroll">
-    <table className={`data-table ${m.table}`}>
-      <thead><tr>{head.map(h => <th key={h}>{h}</th>)}</tr></thead>
-      <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
-    </table>
-  </div>;
-}
-
-function Lanes({ lanes }: { lanes: { title: ReactNode; tone: "success" | "warning" | "accent"; items: ReactNode[] }[] }) {
-  return <div className={m.lanes}>
-    {lanes.map((lane, i) => <div key={i} className={`${m.lane} ${m[lane.tone]}`}>
-      <h3>{lane.title}</h3>
-      <ul>{lane.items.map((item, j) => <li key={j}>{item}</li>)}</ul>
-    </div>)}
-  </div>;
-}
-
-const Note = ({ title, tone = "accent", children }: { title: string; tone?: "accent" | "warning"; children: ReactNode }) =>
-  <div className={`${m.note} ${m[tone]}`} role="note"><strong>{title}</strong><p>{children}</p></div>;
-
-const today: [string, ReactNode, Status, ReactNode][] = [
+const today: [string, ReactNode, PlanStatus, ReactNode][] = [
   ["Asistenti shkruan", <><code>knowledge.save</code>, <code>agent.communication</code> (draft → publikim, me versione), <code>training.save</code>; para/pas, leje, konfirmim (<code>actions/operations</code>)</>, "po", "Një rregull i qartë se ku shkon ajo që thotë pronari"],
   ["Ndarja fakt / udhëzim", <>Faktet nxirren nga udhëzimet dhe kalojnë te Njohuritë (<code>agents/instruction-facts.ts</code>)</>, "pjes", "E njëjta ndarje për mesazhin e pronarit te Asistenti"],
   ["Burimi i njohurisë", <><code>knowledge_entries.source</code> me llojin, citimin dhe datën; lloji <code>assistant</code> ekziston (<code>knowledge/context.ts</code>)</>, "po", "—"],
@@ -82,7 +49,7 @@ const risks: [string, ReactNode, ReactNode][] = [
   ["Asistenti e vendos gabim tekstin e pronarit", "Sot modeli zgjedh operacionin pa rregull të qartë", "Para/pas me citimin; pyetje kur është e paqartë; teste me tekste njerëzore, gjuhë të ndryshme, mohime, kërkesa të përziera"],
 ];
 
-const phases: { label: string; title: string; area: string; changes: ReactNode[]; accept?: ReactNode[] }[] = [
+const phases: Phase[] = [
   { label: "Faza 0", title: "Mbrojtjet", area: "motori", changes: [
     "Kthim mbrapsht për njohuritë dhe mësimet (rreziku 3).",
     "Mbrojtja e tekstit të pronarit në çdo rrugë shkrimi, jo vetëm te burimet (rreziku 2).",
@@ -217,15 +184,7 @@ export default async function LearningPlanPage() {
     </Section>
 
     <Section id="fazat" title="Fazat" intro="Faza 0 vjen para çdo automatizimi. Secila fazë del më vete dhe provohet para se të nisë tjetra.">
-      <div className={m.phases}>
-        {phases.map((phase, i) => <details key={phase.label} className={m.phase} open={i === 0}>
-          <summary><span className={m.phaseLabel}>{phase.label}</span><strong>{phase.title}</strong><small>{phase.area}</small></summary>
-          <div className={m.phaseBody}>
-            <div><h4>Çfarë ndryshon</h4><ul>{phase.changes.map((c, j) => <li key={j}>{c}</li>)}</ul></div>
-            {phase.accept && <div><h4>Kriteret e pranimit</h4><ul>{phase.accept.map((c, j) => <li key={j}>{c}</li>)}</ul></div>}
-          </div>
-        </details>)}
-      </div>
+      <Phases phases={phases} />
     </Section>
 
     <Section id="kufijte" title="Çfarë ruhet dhe çfarë nuk bëjmë">
