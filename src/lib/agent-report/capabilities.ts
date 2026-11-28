@@ -64,7 +64,7 @@ export const customerCapabilities: CapabilityModule[] = [
   {
     name: "Klientët",
     items: [
-      ["pjes", "Mban mend emrin, telefonin dhe adresën: provuar live më 28 nëntor (agjenti.test te Filiz Store): te porosia e dytë nuk i kërkoi emrin dhe telefonin, por i kërkoi sërish qytetin dhe adresën, sepse vetëm emri, telefoni dhe email-i ripërdoreshin. Korrigjuar në kod po atë ditë (qyteti dhe adresa nga porosia e mëparshme ose nga profili, të shfaqura te përmbledhja); pret provën live"],
+      ["po", "Mban mend emrin, telefonin, qytetin dhe adresën: provuar live më 28 nëntor (agjenti.test te Filiz Store): porosia e dytë shkoi direkt te përmbledhja me të dhënat e porosisë së parë dhe u krijua (#1003) me një konfirmim. Të dhënat e ripërdorura shfaqen gjithmonë te përmbledhja"],
       ["po", "Njeh klientin që kthehet: nga klienti i ruajtur dhe porosia e fundit e tij. Provuar live më 28 nëntor: “Ku është porosia ime?” tregoi #1002 dhe statusin pa i kërkuar asgjë klientit"],
       ["pjes", "Përditëson të dhënat kur klienti i ndryshon"],
     ],
