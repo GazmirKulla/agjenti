@@ -38,3 +38,20 @@ it("merges entries with the same title so none is left outside the proposal", ()
   expect(value(merged[0], "body")).toBe("Pambuk 100%.\n\nPrintim që i reziston larjes.");
   expect(value(entities[0], "body")).toBe("Pambuk 100%.");
 });
+
+it("keeps the page link and the original quotes of the entries a merged entry was made from", async () => {
+  const { itemsToEntities } = await import("./reorganize");
+  const origins = [
+    { ref: "onboarding:organized", evidence: "Dërgesë me postë" },
+    { ref: "https://dyqani.al/dergesat", evidence: "Kostoja sipas destinacionit" },
+    { ref: "https://dyqani.al/rreth", evidence: "Rreth nesh" },
+  ];
+  const [entity] = itemsToEntities([{ title: "Dërgesa", body: "Me postë; kostoja sipas destinacionit.", source: "website", from: [0, 1, 1, 9] }], "2026-11-28T10:00:00Z", origins);
+  const body = entity.facts.find((fact) => fact.field === "body")!;
+  expect(body.sourceRef).toBe("https://dyqani.al/dergesat");
+  expect(body.evidence).toBe("Dërgesë me postë\n\nKostoja sipas destinacionit");
+  // Without origins the merged text stands as its own evidence, as before.
+  const [plain] = itemsToEntities([{ title: "Pagesa", body: "Me kartë.", source: "website" }]);
+  expect(plain.facts[0].sourceRef).toBe("onboarding:organized");
+  expect(plain.facts[0].evidence).toBe("Me kartë.");
+});

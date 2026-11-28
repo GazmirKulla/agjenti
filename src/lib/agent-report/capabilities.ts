@@ -59,6 +59,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["pjes", "Lidh faqen e katalogut me produktin"],
       ["pjes", "Gjen seksionin e duhur me kuptim dhe me kod modeli (kërkim i kombinuar, disa seksione për katalog, kontekst për seksion, renditje nga modeli): në vlerësimin sintetik me 20 pyetje në 4 gjuhë, seksioni i saktë del i pari 100% (80–90% pa renditjen). Pa provë live; katalogët e analizuar më parë marrin kontekstin vetëm pasi ri-analizohen"],
       ["pjes", "Ndan katalogun një seksion për produkt dhe temë, pa përzier produktet (verifikuar vetëm me katalog sintetik)"],
+      ["pjes", "Pronari zgjedh për çdo link ose dokument: vetëm e lexon, vetëm ia dërgon klientit linkun, ose të dyja (Mëso Agjentin → Burimet); me teste, ende pa provë live, kërkon migrimin catalogs.agent_use"],
     ],
   },
   {
@@ -221,6 +222,9 @@ export const businessCapabilities: CapabilityModule[] = [
       ["po", "Shto dhe ndrysho"],
       ["pjes", "Përgatit njohuri, udhëzime dhe memorie nga konteksti i pronarit, me kontroll të pavarur dhe miratim të versionit përfundimtar; ende pa provë live me AI"],
       ["po", "Fshi"],
+      ["po", "Mëso Agjentin: propozimi nga website krahasohet sipas kuptimit me njohurinë aktuale, provohet si tani dhe me propozimin, publikohet si një version që fik atë që zëvendëson, dhe kthehet me Rikthe (provuar live më 28 nëntor te Test Biz me zana-store.com)"],
+      ["po", "Rishiko dhe riorganizo: gjen bashkime, fakte që i takojnë profilit dhe kundërshti me citime të verifikuara, dhe zbaton zgjedhjet si një version (provuar live më 28 nëntor te Test Biz)"],
+      ["pjes", "Kërkim i përbashkët në çfarë di Agjenti (njohuri, katalogë, kalendar, rregulla, mësime, profil); kërkon brenda tekstit që shfaqet, jo sipas kuptimit"],
     ],
   },
   {

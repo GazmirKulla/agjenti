@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 /** The Agjenti topics an editor can be opened from; anything else in ?nga= is ignored. */
 const topics: Record<string, string> = {
   "agents/business": "Biznesi", knowledge: "Oferta", "agents/orders": "Kur klienti porosit", "agents/bookings": "Kur klienti rezervon", agents: "Si flet dhe kur thërret stafin", "agents/test": "Prova dhe kontrolli",
+  "agents/learn": "Mëso Agjentin",
 };
 /**
  * Opened from a topic (?nga=agents/bookings), an editor shows the way back to it. The editor stays the one

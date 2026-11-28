@@ -4,6 +4,21 @@ import { continueDiscovery } from "@/lib/discovery/continue";
 import { enqueueDiscovery, enqueuePublicInstagram, enqueueWebsiteReview } from "@/lib/discovery/queue";
 
 export type SourceRefresh = { website: string | null; instagram: string | null };
+/** One line per source for the owner: read again, not set up, or not read (with why). */
+export type SourceRefreshLine = { source: "website" | "instagram" | "links"; status: "queued" | "missing" | "failed" | "manual"; text: string };
+
+export function refreshReport(sources: { website: string | null; instagram: string | null }, queued: SourceRefresh, links: number): SourceRefreshLine[] {
+  const site = (url: string) => url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  return [
+    !sources.website ? { source: "website", status: "missing", text: "Website: nuk është shtuar." }
+      : queued.website ? { source: "website", status: "queued", text: `Website (${site(sources.website)}): po rilexohet.` }
+      : { source: "website", status: "failed", text: `Website (${site(sources.website)}): nuk u nis; provo përsëri pas pak.` },
+    !sources.instagram ? { source: "instagram", status: "missing", text: "Instagram: nuk është shtuar." }
+      : queued.instagram ? { source: "instagram", status: "queued", text: `Instagram (@${sources.instagram}): po rilexohet.` }
+      : { source: "instagram", status: "failed", text: `Instagram (@${sources.instagram}): nuk u rilexua; profili publik lexohet vetëm një herë, lidhe llogarinë te Kanalet.` },
+    ...(links ? [{ source: "links" as const, status: "manual" as const, text: `${links === 1 ? "1 link" : `${links} linke`}: rilexohen nga faqja e secilit, që ta kontrollosh para se të përdoret.` }] : []),
+  ];
+}
 
 /** The sources the business confirmed: its website and its Instagram (connected, or the public username). */
 export async function businessSources(businessId: string): Promise<SourceRefresh & { connectedInstagram: boolean }> {

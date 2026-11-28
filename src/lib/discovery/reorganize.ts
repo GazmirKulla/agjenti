@@ -8,16 +8,27 @@ import { value, type Entity } from "@/lib/business-intelligence/model";
  * website is merged into one clean list for the owner to accept, reject or
  * edit. The earlier source's separate proposal is replaced by it. */
 
-type Item = { title: string; body: string; source: "instagram" | "website" | "both" };
+type Item = { title: string; body: string; source: "instagram" | "website" | "both"; from?: number[] };
+/** Where each input entry came from: its page link and the original text quoted there. */
+export type InputOrigin = { ref?: string | null; evidence?: string | null };
 
-export function itemsToEntities(items: Item[], now = new Date().toISOString()): Entity[] {
+/** The merged entry keeps the link of the page it came from and the original quotes of the entries it merges. */
+export function mergedOrigin(item: Item, origins: InputOrigin[]) {
+  const merged = [...new Set(item.from ?? [])].filter((index) => Number.isInteger(index) && index >= 0 && index < origins.length).map((index) => origins[index]);
+  const ref = merged.map((origin) => origin.ref ?? "").find((value) => /^https?:\/\//i.test(value)) ?? null;
+  const quotes = [...new Set(merged.map((origin) => origin.evidence?.trim() ?? "").filter(Boolean))];
+  return { ref, evidence: quotes.length ? quotes.join("\n\n").slice(0, 8000) : null };
+}
+
+export function itemsToEntities(items: Item[], now = new Date().toISOString(), origins: InputOrigin[] = []): Entity[] {
   return items.flatMap((item) => {
     const title = item.title.trim().slice(0, 200), body = item.body.trim().slice(0, 8000);
     if (title.length < 2 || body.length < 2) return [];
     // Knowledge from the scan is routed only when it carries a website/Instagram source and evidence.
     const source = item.source === "instagram" ? "instagram" as const : "website" as const;
-    const fact = (field: "title" | "body", text: string) => ({ field, value: text, source, sourceRef: "onboarding:organized", confidence: 0.9,
-      evidence: body, evidenceKind: "text" as const, confirmedByUser: false, createdAt: now, updatedAt: now });
+    const origin = mergedOrigin(item, origins);
+    const fact = (field: "title" | "body", text: string) => ({ field, value: text, source, sourceRef: origin.ref ?? "onboarding:organized", confidence: 0.9,
+      evidence: origin.evidence ?? body, evidenceKind: "text" as const, confirmedByUser: false, createdAt: now, updatedAt: now });
     return [{ id: crypto.randomUUID(), target: "knowledge" as const, facts: [fact("title", title), fact("body", body)] }];
   });
 }
@@ -44,7 +55,8 @@ export function parseItems(raw: unknown): Item[] {
   return entries.flatMap((entry) => {
     const row = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
     const source: Item["source"] = row.source === "instagram" || row.source === "website" ? row.source : "both";
-    return typeof row.title === "string" && typeof row.body === "string" ? [{ title: row.title, body: row.body, source }] : [];
+    const from = Array.isArray(row.from) ? row.from.filter((index): index is number => Number.isInteger(index)) : undefined;
+    return typeof row.title === "string" && typeof row.body === "string" ? [{ title: row.title, body: row.body, source, ...(from ? { from } : {}) }] : [];
   }).slice(0, 12);
 }
 
@@ -55,8 +67,9 @@ async function earlierProposals(businessId: string, jobId: string) {
     .eq("business_id", businessId).eq("status", "completed").neq("id", jobId).not("input->>review", "is", null);
   const pending = (jobs ?? []).filter((job) => job.checkpoint?.review?.status === "pending");
   const ids = pending.flatMap((job) => (job.checkpoint.review.knowledgeIds ?? []) as string[]);
-  const { data: entries } = ids.length ? await db.from("knowledge_entries").select("id,title,body").eq("business_id", businessId).eq("is_active", false).in("id", ids) : { data: [] };
-  return { pending, ids, entries: (entries ?? []).map((entry) => ({ ...entry, source: pending.find((job) => (job.checkpoint.review.knowledgeIds ?? []).includes(entry.id))?.source ?? "website" })) };
+  const { data: entries } = ids.length ? await db.from("knowledge_entries").select("id,title,body,source").eq("business_id", businessId).eq("is_active", false).in("id", ids) : { data: [] };
+  return { pending, ids, entries: (entries ?? []).map((entry) => ({ ...entry, origin: (entry.source ?? null) as InputOrigin | null,
+    source: pending.find((job) => (job.checkpoint.review.knowledgeIds ?? []).includes(entry.id))?.source ?? "website" })) };
 }
 
 /** The merged list, or null when there is nothing to merge or the model failed
@@ -66,10 +79,13 @@ export async function reorganizeKnowledge(businessId: string, jobId: string, job
   if (!process.env.OPENAI_API_KEY) return null;
   const earlier = await earlierProposals(businessId, jobId);
   const { data: preview } = await createServiceSupabase().from("business_source_previews").select("instagram,website").eq("business_id", businessId).maybeSingle();
-  const input = [
-    ...earlier.entries.map((entry) => ({ title: entry.title, body: entry.body, source: entry.source })),
-    ...current.map((entity) => ({ title: value(entity, "title"), body: value(entity, "body"), source: jobSource })),
+  const factOf = (entity: Entity) => entity.facts.find((fact) => fact.field === "body") ?? entity.facts[0];
+  const rows = [
+    ...earlier.entries.map((entry) => ({ title: entry.title, body: entry.body, source: entry.source, origin: { ref: entry.origin?.ref, evidence: entry.origin?.evidence } })),
+    ...current.map((entity) => ({ title: value(entity, "title"), body: value(entity, "body"), source: jobSource, origin: { ref: factOf(entity)?.sourceRef, evidence: factOf(entity)?.evidence } })),
   ].filter((item) => item.title || item.body);
+  const input = rows.map((row, index) => ({ index, title: row.title, body: row.body, source: row.source }));
+  const origins: InputOrigin[] = rows.map((row) => row.origin);
   const bio = typeof preview?.instagram?.profile?.biography === "string" ? preview.instagram.profile.biography : "";
   const description = typeof preview?.website?.description === "string" ? preview.website.description : "";
   if (!input.length && !bio && !description) return null;
@@ -81,11 +97,11 @@ export async function reorganizeKnowledge(businessId: string, jobId: string, job
       input: JSON.stringify({ instagramBio: bio, websiteDescription: description, entries: input }),
       text: { format: { type: "json_schema", name: "organized_knowledge", strict: true, schema: {
         type: "object", additionalProperties: false, required: ["entries"],
-        properties: { entries: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "body", "source"],
-          properties: { title: { type: "string" }, body: { type: "string" }, source: { type: "string", enum: ["instagram", "website", "both"] } } } } },
+        properties: { entries: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "body", "source", "from"],
+          properties: { title: { type: "string" }, body: { type: "string" }, source: { type: "string", enum: ["instagram", "website", "both"] }, from: { type: "array", items: { type: "integer" } } } } } },
       } } },
     });
-    const entities = itemsToEntities(parseItems(JSON.parse(result.output_text)));
+    const entities = itemsToEntities(parseItems(JSON.parse(result.output_text)), undefined, origins);
     if (!entities.length) return null;
     // The earlier proposal is replaced by the merged list.
     const db = createServiceSupabase();

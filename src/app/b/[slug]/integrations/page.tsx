@@ -1,3 +1,5 @@
+import { Icon } from "@/components/dashboard/icon";
+import Link from "next/link";
 import { getDashboardTranslator } from "@/lib/dashboard/language/server";
 import { Suspense } from "react";
 import InstagramAccountDetails from "@/components/instagram/account-details";
@@ -60,6 +62,11 @@ export default async function IntegrationsPage({ params, searchParams }: { param
         activity={worded(waActivity)} health={channelHealth("whatsapp", waConnection, waActivity)}
         whatsapp={{ appId: process.env.META_APP_ID ?? "", configId: process.env.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID ?? "", version: whatsappGraphVersion() }} />
     </div>
+    {!instagram.error && igStatus === "connected" && <Link className="settings-agent-link" href={`/b/${encodeURIComponent(access.business.slug)}/agents/learn?tab=burimet`}>
+      <Icon name="knowledge" size={18} />
+      <span><b>{t("Mëso Agjentin nga Instagram-i")}</b><small>{t("Lexo bisedat, profilin dhe postimet; çfarë gjen pret shqyrtimin tënd.")}</small></span>
+      <span aria-hidden="true">→</span>
+    </Link>}
     {(detail === "instagram" || detail === "whatsapp") && <IntegrationDetailsDialog slug={slug} name={detail === "instagram" ? "Instagram" : "WhatsApp"}>
       <Suspense fallback={<p role="status">{t("Duke ngarkuar detajet…")}</p>}>
         {detail === "instagram" ? <InstagramAccountDetails params={params} searchParams={Promise.resolve({})} /> : <WhatsAppAccountDetails params={params} />}

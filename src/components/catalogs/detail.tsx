@@ -3,6 +3,7 @@ import {
   metadataLabels,
   ruleLabels,
   qualificationLabels,
+  agentUseLabels,
   type Catalog,
 } from "@/lib/catalogs/model";
 import { saveCatalog } from "@/lib/catalogs/actions";
@@ -10,6 +11,7 @@ import { IndexCatalog } from "./create";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { PageHeading } from "@/components/dashboard/ui";
 import { BackLink } from "@/components/dashboard/ui";
+import { TopicReturn } from "@/components/agents/topic-return";
 export function CatalogDetail({
   c,
   slug,
@@ -29,6 +31,7 @@ export function CatalogDetail({
   const id = c.id;
   return (
     <>
+      <TopicReturn base={`/b/${slug}`} />
       <BackLink href={`/b/${slug}/catalogs`}>Katalogët</BackLink>
       <PageHeading
         eyebrow="Detajet e katalogut"
@@ -77,6 +80,15 @@ export function CatalogDetail({
                       key as keyof typeof c.metadata
                     ].join(", ")}
                   />
+                </label>
+              ))}
+            </div>
+            <h2>Si e përdor Agjenti?</h2>
+            <div className="catalog-use" role="radiogroup" aria-label="Si e përdor Agjenti">
+              {Object.entries(agentUseLabels).map(([key, item]) => (
+                <label key={key} className="catalog-use-option">
+                  <input type="radio" name="agent_use" value={key} defaultChecked={(c.agent_use ?? "both") === key} />
+                  <span><b>{item.label}</b><small>{item.note}</small></span>
                 </label>
               ))}
             </div>

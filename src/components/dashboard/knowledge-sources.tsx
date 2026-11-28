@@ -33,7 +33,7 @@ export function KnowledgeSources({ slug, reviewHref }: { slug: string; reviewHre
   const [username, setUsername] = useState("");
   const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean; lines?: { status: string; text: string }[] } | null>(null);
 
   const [review, setReview] = useState<SourcesState["review"]>(null);
   const router = useRouter();
@@ -66,8 +66,8 @@ export function KnowledgeSources({ slug, reviewHref }: { slug: string; reviewHre
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Veprimi nuk u krye. Provo përsëri.");
-      setMessage({ text: typeof result.waiting === "boolean" && result.waiting
+      if (!response.ok) { setMessage({ text: result.error || "Veprimi nuk u krye. Provo përsëri.", error: true, lines: result.report }); return; }
+      setMessage({ lines: result.report, text: typeof result.waiting === "boolean" && result.waiting
         ? "Username u ruajt. Leximi me username po aktivizohet; Instagram-i do të analizohet vetë sapo të jetë gati."
         : success });
       if (body.action === "instagram_username") setUsername("");
@@ -154,7 +154,10 @@ export function KnowledgeSources({ slug, reviewHref }: { slug: string; reviewHre
           </div>
         </article>
       </div>
-      {message && <p role={message.error ? "alert" : "status"} className={message.error ? "knowledge-source-error" : "knowledge-source-message"}>{message.text}</p>}
+      {message && <div role={message.error ? "alert" : "status"} className={message.error ? "knowledge-source-error" : "knowledge-source-message"}>
+        <p>{message.text}</p>
+        {message.lines?.length ? <ul className="knowledge-source-report">{message.lines.map(line => <li key={line.text} data-status={line.status}>{line.text}</li>)}</ul> : null}
+      </div>}
       <Link className="soft-link knowledge-source-more" href={`/b/${slug}/sources`}>Shiko analizën e plotë →</Link>
     </section>
   );

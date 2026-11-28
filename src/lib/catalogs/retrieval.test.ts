@@ -43,7 +43,9 @@ it("native routing leaves a pending document inquiry untouched during an unrelat
   expect(old).toEqual(before);
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
+let agentUse: string | undefined;
 beforeEach(() => {
+  agentUse = undefined;
   vi.stubEnv("OPENAI_API_KEY", "synthetic-key");
   mocks.create.mockImplementation(async ({ input }: { input: string }) => {
     const { message } = JSON.parse(input);
@@ -75,6 +77,7 @@ beforeEach(() => {
           use_when: ["full_range"],
           qualification_fields: ["market"],
           share_token: "f".repeat(64),
+          ...(agentUse ? { agent_use: agentUse } : {}),
         },
       ],
     }),
@@ -112,6 +115,16 @@ it("qualifies before sharing, then remembers the response without Meta or writes
     "search_catalog_sections",
     expect.objectContaining({ p_business: "tenant" }),
   );
+});
+it("uses an approved document only as the owner allows: read it, or send its link", async () => {
+  agentUse = "read";
+  const read = await retrieveBusinessSources("tenant", "Germany", { query: "industrial pumps catalog", requirements: {}, pending: "market", turns: 1 });
+  expect(read?.documents).toEqual([]);
+  expect(read?.evidence).toContain("400 L/min");
+  agentUse = "send";
+  const send = await retrieveBusinessSources("tenant", "Germany", { query: "industrial pumps catalog", requirements: {}, pending: "market", turns: 1 });
+  expect(send?.documents[0].url).toContain("/api/catalogs/share/");
+  expect(send?.evidence).toBe("");
 });
 it("does not send a mismatched market document", async () => {
   const first = await retrieveBusinessSources(

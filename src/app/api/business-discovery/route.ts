@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { refreshBusinessSources } from "@/lib/knowledge/source-refresh";
+import { businessSources, refreshBusinessSources, refreshReport } from "@/lib/knowledge/source-refresh";
 import { revalidatePath } from "next/cache";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -89,9 +89,12 @@ async function handlePOST(request: Request) {
     const body = await readBody(request);
     if (body.action === "resume") { wake(business.id, request); return json({ success: "Analiza vazhdon në background." }); }
     if (body.action === "refresh_sources") {
+      const sources = await businessSources(business.id);
       const queued = await refreshBusinessSources(business.id, user.id, workerOrigin(requestOrigin(request)));
-      if (!queued.website && !queued.instagram) return json({ error: "Nuk ka burime për të rifreskuar. Shto Instagram-in ose website-in." }, 400);
-      return json({ success: "Rifreskimi nisi. Çfarë është e re ose ndryshe të shfaqet si propozim për ta shqyrtuar; njohuritë e tua nuk mbishkruhen.", queued });
+      const { count: links } = await createServiceSupabase().from("catalogs").select("id", { count: "exact", head: true }).eq("business_id", business.id).not("source_url", "is", null);
+      const report = refreshReport(sources, queued, links ?? 0);
+      if (!queued.website && !queued.instagram) return json({ error: "Asnjë burim nuk u rilexua.", report }, 400);
+      return json({ success: "Rifreskimi nisi. Çfarë është e re ose ndryshe vjen te Për shqyrtim; njohuritë e tua nuk mbishkruhen.", queued, report });
     }
     if (body.action === "instagram_username") {
       const result = await saveInstagramUsername(business.id, user.id, body.username);

@@ -41,7 +41,16 @@ export type Catalog = {
   revision: number;
   index_error: string | null;
   coverage: string;
+  /** read: the agent reads it; send: it sends the link when it fits the question; both. Absent before the migration: both. */
+  agent_use?: AgentUse;
 };
+export type AgentUse = "read" | "send" | "both";
+export const agentUseLabels: Record<AgentUse, { label: string; note: string }> = {
+  read: { label: "E lexon për t’u përgjigjur", note: "Klienti merr përgjigjen, jo linkun." },
+  send: { label: "Ia dërgon klientit linkun", note: "Kur lidhet me pyetjen; nuk e përdor si informacion." },
+  both: { label: "Të dyja", note: "E lexon dhe ia dërgon linkun kur lidhet me pyetjen." },
+};
+export const parseAgentUse = (value: unknown): AgentUse | null => value === "read" || value === "send" || value === "both" ? value : null;
 export type Section = {
   heading: string;
   /** Where the section sits in its document, for finding it; never shown as evidence. */

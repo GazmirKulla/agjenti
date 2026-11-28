@@ -18,3 +18,7 @@
 .knowledge-source-message { margin: 0; color: var(--ink); font-size: 13px; }
 .knowledge-source-error { margin: 0; color: #b42318; font-size: 13px; }
 .knowledge-source-more { justify-self: start; font-size: 13px; }
+.knowledge-source-message p, .knowledge-source-error p { margin: 0; }
+.knowledge-source-report { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--ink); }
+.knowledge-source-report li[data-status="failed"] { color: #b42318; }
+.knowledge-source-report li[data-status="missing"], .knowledge-source-report li[data-status="manual"] { color: var(--ink-muted); }

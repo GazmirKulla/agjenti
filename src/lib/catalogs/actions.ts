@@ -8,6 +8,7 @@ import {
   qualificationLabels,
 } from "./model";
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { parseAgentUse } from "@/lib/catalogs/model";
 export async function saveCatalog(slug: string, id: string, form: FormData) {
   const { business } = await catalogAccess(slug);
   const db = createServiceSupabase();
@@ -57,6 +58,7 @@ export async function saveCatalog(slug: string, id: string, form: FormData) {
         .map(String)
         .filter((s) => Object.hasOwn(qualificationLabels, s)),
       active,
+      ...(parseAgentUse(form.get("agent_use")) ? { agent_use: parseAgentUse(form.get("agent_use")) } : {}),
       index_status:
         confirmed && ["review", "ready"].includes(row.data.index_status)
           ? "ready"

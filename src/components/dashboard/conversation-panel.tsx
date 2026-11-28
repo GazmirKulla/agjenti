@@ -1,3 +1,4 @@
+import { Icon } from "@/components/dashboard/icon";
 import Link from "next/link";
 import type { ConversationContext } from "@/lib/conversations/context";
 import { getDashboardTranslator } from "@/lib/dashboard/language/server";
@@ -151,6 +152,12 @@ export async function ConversationPanel({ context, businessId, slug }: { context
         {context.lead?.interest && <p className="muted-copy mb-3">{context.lead.interest}</p>}
         <LeadStatusControl businessId={businessId} conversationId={conversation.id} status={context.lead?.status ?? null} />
       </section>
+
+      <Link className="settings-agent-link" href={`/b/${encodeURIComponent(slug)}/agents/learn?tab=burimet`}>
+        <Icon name="knowledge" size={18} />
+        <span><b>{t("Mëso Agjentin nga bisedat")}</b><small>{t("Agjenti propozon mësime nga bisedat e tua; ti i shqyrton para se t’i përdorë.")}</small></span>
+        <span aria-hidden="true">→</span>
+      </Link>
 
       {(context.invitation || context.prospectScans.length > 0) && (
         <section className="panel section-pad">

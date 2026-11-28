@@ -5632,10 +5632,6 @@ button.order-photo-image:hover:not(:disabled) {
 .offer-summary-list small { color: var(--ink-muted); font-size: 12px; }
 .offer-summary-list .offer-summary-missing { color: var(--warning, #b7791f); }
 
-.profile-overlaps { display: grid; gap: 10px; justify-items: start; }
-.profile-overlaps h2 { margin: 0; font-size: 17px; }
-.profile-overlaps .offer-summary-list { width: 100%; }
-.profile-overlap-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
 
 /* Profile photos open independently from the surrounding record. */
 .participant-avatar-trigger { cursor: zoom-in; padding: 0; border: 0; }
@@ -5721,3 +5717,10 @@ button.order-photo-image:hover:not(:disabled) {
 .chat-message.is-focused { animation: chat-focus 2.4s ease-out 1; }
 @keyframes chat-focus { 0%, 40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 14%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .chat-message.is-focused { animation: none; } }
+
+/* Katalogët → Si e përdor Agjenti */
+.catalog-use { display: grid; gap: 8px; }
+.catalog-use-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.catalog-use-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.catalog-use-option span { display: grid; gap: 2px; }
+.catalog-use-option small { color: var(--ink-muted); font-size: 12px; }

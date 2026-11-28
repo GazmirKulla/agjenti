@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { catalogAccess } from "@/lib/catalogs/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { requestOrigin } from "@/lib/http/request-origin";
+import { parseAgentUse } from "@/lib/catalogs/model";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   let path: string | null = null;
@@ -84,6 +85,8 @@ export async function POST(request: Request) {
         source_type: sourceType,
         source_url: sourceUrl,
         storage_path: path,
+        // Only when the owner chose it (Mëso Agjentin → Burimet); otherwise the column default (both).
+        ...(parseAgentUse(form.get("agent_use")) ? { agent_use: parseAgentUse(form.get("agent_use")) } : {}),
       })
       .select("id")
       .single();

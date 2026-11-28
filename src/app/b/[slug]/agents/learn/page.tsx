@@ -10,8 +10,10 @@ import type { PendingProposal, ProposalSource } from "@/lib/knowledge/proposal-c
 import { AgentKnows } from "@/components/learn/agent-knows";
 import { ProposalList } from "@/components/learn/proposal-review";
 import { KnowledgeSources } from "@/components/dashboard/knowledge-sources";
-import { TrainingEntry } from "@/components/training/training-entry";
+import { ConversationReach, LinkSources } from "@/components/learn/source-cards";
+import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ConfigurationHistory } from "@/components/agents/configuration-history";
+import { ReorganizeReviewPanel } from "@/components/learn/reorganize-review";
 import "@/components/learn/learn.css";
 
 export const metadata = { title: "Mëso Agjentin | Agjenti.app" };
@@ -52,8 +54,9 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
     </nav>
     {tab === "di" && <AgentKnows slug={slug} businessId={businessId} pending={pendingIds} />}
     {tab === "burimet" && <div className="grid gap-4">
+      <ConversationReach slug={slug} businessId={businessId} />
       <KnowledgeSources slug={slug} reviewHref={`${base}/agents/learn?tab=shqyrtim`} />
-      <TrainingEntry slug={slug} />
+      <LinkSources slug={slug} businessId={businessId} enabled={await runtimeModules(businessId).then(modules => !modules || modules.includes("catalogs")).catch(() => false)} />
     </div>}
     {tab === "shqyrtim" && <div className="grid gap-4">
       {!state && <p className="muted-copy" role="alert">Propozimet nuk u lexuan. Rifresko faqen.</p>}
@@ -63,6 +66,7 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
         <Link className="btn btn-ghost" href={`${base}/agents/learn?tab=burimet`}>Shto ose rifresko një burim</Link>
       </section>}
       {proposals.length > 0 && <ProposalList slug={slug} proposals={proposals} focus={propozim} sourceUrl={website} />}
+      <ReorganizeReviewPanel slug={slug} />
       <ConfigurationHistory slug={slug} businessId={businessId} />
     </div>}
   </>;

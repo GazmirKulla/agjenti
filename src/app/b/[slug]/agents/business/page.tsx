@@ -6,7 +6,6 @@ import { AgentSpace } from "@/components/agents/agent-space";
 import { TopicTest } from "@/components/agents/topic-test";
 import { ProfileEditor } from "@/components/agents/profile-editor";
 import { ConfigurationHistory } from "@/components/agents/configuration-history";
-import { ProfileOverlaps } from "@/components/agents/profile-overlaps";
 import { loadBusinessProfile } from "@/lib/business-profile/service";
 import { saveBusinessProfile } from "@/lib/business-profile/actions";
 
@@ -26,7 +25,6 @@ export default async function AgentBusinessPage({ params }: { params: Promise<{ 
     <AgentSpace test={<TopicTest slug={access.business.slug} businessId={businessId} businessName={access.business.name} userId={user.id} profileHref="" />}>
       <ProfileEditor initial={loaded.profile} updatedAt={loaded.updatedAt} requestId={randomUUID()} timezone={loaded.timezone} suggestions={loaded.suggestions}
         settingsHref={`${base}/settings/business`} action={saveBusinessProfile.bind(null, access.business.slug)} />
-      <ProfileOverlaps slug={access.business.slug} />
       <ConfigurationHistory slug={access.business.slug} businessId={businessId} />
     </AgentSpace>
   </>;

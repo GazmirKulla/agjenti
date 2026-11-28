@@ -321,9 +321,11 @@ export async function retrieveBusinessSources(
       evidence: "",
     };
   }
+  // How the owner lets the agent use this material: read it, send its link, or both (the default).
+  const use = best.catalog.agent_use ?? "both";
   const origin = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
   // A configured canonical origin prevents producing attacker-controlled document links.
-  if (!/^https?:\/\//.test(origin)) {
+  if (use !== "read" && !/^https?:\/\//.test(origin)) {
     report("unavailable", "canonical_origin_missing");
     return {
       context,
@@ -333,19 +335,21 @@ export async function retrieveBusinessSources(
       evidence: "",
     };
   }
-  const documents = [
+  const documents = use === "read" ? [] : [
     {
       id: best.catalog.id,
       title: best.catalog.title,
       url: `${origin}/api/catalogs/share/${best.catalog.share_token}`,
     },
   ];
-  const sections = await qualifySections(best.sections, query, execution?.deadline, onTrace);
+  const sections = use === "send" ? [] : await qualifySections(best.sections, query, execution?.deadline, onTrace);
   const evidence = sections
     .slice(0, 4)
     .map((s) => `${s.heading}${s.page ? ` (faqe ${s.page})` : ""}\n${s.body.slice(0, 1800)}`)
     .join("\n\n");
-  report(evidence ? "partial" : "no_match", evidence ? "ranked_excerpts_not_complete_policy" : "no_relevant_sections",
+  // A link the owner allows only to be sent is not read as information: the reply offers the link.
+  if (use === "send") report("partial", "link_only_by_owner", documents.map(d => ({ ...d, excerpt: "" })));
+  else report(evidence ? "partial" : "no_match", evidence ? "ranked_excerpts_not_complete_policy" : "no_relevant_sections",
     documents.map(d => ({ ...d, excerpt: evidence })));
   return {
     context: { ...context, pending: undefined },
