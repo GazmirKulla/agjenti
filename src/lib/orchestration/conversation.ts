@@ -343,6 +343,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     params.message.trim() ? retrieveBusinessSources(params.businessId, params.message, state.retrieval, trace, undefined,
       { semanticRouting: true, deadline: deadline - 8000, history }) : null,
   ]);
+  if (training.examplesUnavailable) {
+    trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
+    capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });
+  }
   const composed = await composeProcessReply({ message: params.message, history, state, env, notices,
     context: { ...context, availability, training, profileMemory: state.profileMemory,
       documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline });

@@ -48,3 +48,14 @@ it("keeps visual lessons scoped to their flow and node instead of leaking to all
   expect(() => validateTrainingInput({ kind: "style", instruction: "Help", visualFlowId: "sales" })).toThrow();
   expect(() => validateTrainingInput({ kind: "workflow", instruction: "Help", visualFlowId: "sales", workflowId: "11111111-1111-4111-8111-111111111111" })).toThrow();
 });
+
+describe("approved examples that cannot be matched this turn", () => {
+  it("keeps the rules, uses no example and says so, instead of failing the reply", async () => {
+    const { selectSemanticCandidates, SelectionUnavailable } = await import("@/lib/conversations/understanding/selection");
+    const { vi } = await import("vitest");
+    vi.mocked(selectSemanticCandidates).mockRejectedValueOnce(new SelectionUnavailable());
+    const memories = [memory("style"), memory("shipping", { kind: "example", customer_message: "Sa kushton transporti?", desired_response: "Kushton 100 lekë" })];
+    const context = await selectTrainingContext(memories, null, null, "Sa kushton transporti?");
+    expect(context).toEqual({ examplesUnavailable: true, rules: [expect.objectContaining({ id: "style" })] });
+  });
+});

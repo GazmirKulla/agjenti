@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { initialSnapshot, type ProcessDefinition } from "./contracts";
-import { observationContext, parseObservation } from "./observation";
-import { transitionCustomer, type Environment } from "./transition";
+import { observationContext, observationHandles, parseObservation, resolveObservation } from "./observation";
+import { recordPresentation, transitionCustomer, type Environment } from "./transition";
 
 describe("semantic observation boundary", () => {
   it.each([
@@ -54,5 +54,51 @@ describe("buying interest reading", () => {
   it("rejects malformed or extra interest fields", () => {
     expect(() => parseObservation({ ...base, interest: { shown: true, kind: "discount", summary: "x", evidence: "x" } })).toThrow();
     expect(() => parseObservation({ ...base, interest: { shown: true, kind: "price", summary: "x", evidence: "x", leadStatus: "won" } })).toThrow();
+  });
+});
+
+describe("short names for process handles", () => {
+  // Synthetic configuration: a contact form with a final review, as in an order or booking confirmation.
+  const definition: ProcessDefinition = { id: "inquiry", versionId: "0d3fdff5-160a-5001-a7d5-4e1a14ce263b", businessId: "b", name: "Inquiry", purpose: "Collect a contact", offerPolicy: "when_relevant",
+    entry: "email", fields: [{ id: "email", subject: "customer", label: "Email", type: "email", required: true }],
+    steps: [{ id: "email", kind: "collect", fieldId: "email", next: "review" }, { id: "review", kind: "confirm", fieldIds: ["email"], label: "Review", yes: "done", no: "done" }, { id: "done", kind: "end", label: "Saved" }] };
+  let serial = 0;
+  const env: Environment = { mode: "test", now: 1000, definitions: [definition], startableVersionIds: new Set([definition.versionId]), tools: [], promptTtlMs: 60000,
+    id: () => `00000000-0000-4000-8000-00000000000${++serial}` };
+  const event = (message: string) => ({ id: `e${++serial}`, businessId: "b", conversationId: "c", actor: "customer" as const, message });
+  function reviewing() {
+    const started = transitionCustomer(initialSnapshot("b", "c", "test"), event("me@example.test"), { revision: 0, needsClarification: false, commands: [
+      { kind: "start", definitionId: "inquiry", versionId: definition.versionId, evidence: "me@example.test", initialFacts: [{ fieldId: "email", value: "me@example.test", evidence: "me@example.test" }] }] }, env).state;
+    const instance = Object.values(started.instances)[0];
+    return recordPresentation(started, [instance.wait!.id], env.now);
+  }
+
+  it("shows the model short names and maps its approval back to the delivered review", () => {
+    const state = reviewing();
+    const handles = observationHandles(state, env);
+    const context = observationContext(state, env, undefined, handles);
+    expect(context.processes[0].versionId).toBe("v1");
+    expect(context.instances[0]).toMatchObject({ id: "p1", versionId: "v1", pending: { id: "w1", instanceId: "p1", kind: "approval" } });
+    const observation = resolveObservation(parseObservation({ revision: state.revision, needsClarification: false,
+      commands: [{ kind: "approve", instanceId: "p1", waitId: "w1", evidence: "yes" }] }), handles);
+    const instance = Object.values(state.instances)[0];
+    expect(observation.commands[0]).toMatchObject({ instanceId: instance.id, waitId: instance.wait!.id });
+    expect(transitionCustomer(state, event("yes"), observation, env).state.instances[instance.id].status).toBe("completed");
+  });
+
+  it("refuses a name it did not issue, like any unknown identifier", () => {
+    const state = reviewing();
+    const handles = observationHandles(state, env);
+    const observation = resolveObservation(parseObservation({ revision: state.revision, needsClarification: false,
+      commands: [{ kind: "approve", instanceId: "p1", waitId: "w2", evidence: "yes" }] }), handles);
+    expect(() => transitionCustomer(state, event("yes"), observation, env)).toThrow("invalid_approval_target");
+  });
+
+  it("shows an ended process only by its name and outcome", () => {
+    const state = reviewing();
+    const handles = observationHandles(state, env);
+    const done = transitionCustomer(state, event("yes"), resolveObservation(parseObservation({ revision: state.revision, needsClarification: false,
+      commands: [{ kind: "approve", instanceId: "p1", waitId: "w1", evidence: "yes" }] }), handles), env).state;
+    expect(observationContext(done, env, undefined, observationHandles(done, env)).instances).toEqual([{ id: "p1", definitionId: "inquiry", status: "completed" }]);
   });
 });

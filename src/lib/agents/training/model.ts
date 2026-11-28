@@ -1,4 +1,5 @@
 import { rankKnowledge } from "@/lib/catalogs/source-ranking";
+import { SelectionUnavailable } from "@/lib/conversations/understanding/selection";
 
 export type TrainingTarget = { slug: string } | { businessId: string };
 export type TrainingKind = "style" | "example" | "workflow";
@@ -16,7 +17,8 @@ export type TrainingInput = {
   visualFlowId?: string | null; visualNodeId?: string | null;
   id?: string; revision?: number;
 };
-export type TrainingContext = { rules: { id: string; kind: TrainingKind; instruction: string; question: string; response: string; scope: string }[] };
+/** examplesUnavailable: the approved examples could not be matched to the message this turn, so none are used. */
+export type TrainingContext = { rules: { id: string; kind: TrainingKind; instruction: string; question: string; response: string; scope: string }[]; examplesUnavailable?: true };
 export const MEMORY_LIMIT = 200;
 export const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
@@ -47,9 +49,17 @@ export async function selectTrainingContext(memories: TrainingMemory[], workflow
   const specificity = (m: TrainingMemory) => m.step_key || m.visual_node_id ? 2 : m.workflow_id || m.visual_flow_id ? 1 : 0;
   const rules = latest.filter(m => m.kind !== "example").sort((a, b) => specificity(b) - specificity(a)).slice(0, 16);
   const candidates = latest.filter(m => m.kind === "example");
-  const examples = (await rankKnowledge(candidates.map(m => ({ title: m.customer_message, body: m.instruction, memory: m })), message))
-    .slice(0, 6).map(item => item.entry.memory);
-  return { rules: [...rules, ...examples].map(m => ({ id: m.id, kind: m.kind, instruction: m.instruction, question: m.customer_message, response: m.desired_response, scope: m.visual_flow_id ? `visual flow ${m.visual_flow_id}${m.visual_node_id ? `, node ${m.visual_node_id}` : ""}` : m.step_key ? `workflow ${m.workflow_id}, step ${m.step_key}` : m.workflow_id ? `workflow ${m.workflow_id}` : "business" })) };
+  // Examples only shape the wording of a reply the process already decided. When they cannot be matched by
+  // meaning this turn, the reply goes out without them rather than not at all; the caller records it.
+  let examples: TrainingMemory[] = [], examplesUnavailable = false;
+  try {
+    examples = (await rankKnowledge(candidates.map(m => ({ title: m.customer_message, body: m.instruction, memory: m })), message))
+      .slice(0, 6).map(item => item.entry.memory);
+  } catch (error) {
+    if (!(error instanceof SelectionUnavailable)) throw error;
+    examplesUnavailable = true;
+  }
+  return { ...(examplesUnavailable ? { examplesUnavailable: true as const } : {}), rules: [...rules, ...examples].map(m => ({ id: m.id, kind: m.kind, instruction: m.instruction, question: m.customer_message, response: m.desired_response, scope: m.visual_flow_id ? `visual flow ${m.visual_flow_id}${m.visual_node_id ? `, node ${m.visual_node_id}` : ""}` : m.step_key ? `workflow ${m.workflow_id}, step ${m.step_key}` : m.workflow_id ? `workflow ${m.workflow_id}` : "business" })) };
 }
 
 export function trainingPrompt(context?: TrainingContext) {

@@ -45,6 +45,8 @@ export const customerCapabilities = {
   "customer.order_status": { agent: "customer", module: "orders", label: "Tregon statusin dhe numrin e porosisë", entry: "started",
     exits: { answered: "success", closed: "neutral", blocked: "failure", failed: "failure", handed_off: "handoff", ...abandoned },
     emittedBy: [processEvents] },
+  "customer.training": { agent: "customer", module: "inbox", label: "Shembujt e trajnimit për përgjigjen", entry: null,
+    exits: { unavailable: "failure" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.availability": { agent: "customer", module: "bookings", label: "Kontrollon oraret e lira", entry: "started",
     exits: { available: "success", no_slots: "neutral", unverified: "failure", ...abandoned }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.booking": { agent: "customer", module: "bookings", label: "Rezervon", entry: "started",

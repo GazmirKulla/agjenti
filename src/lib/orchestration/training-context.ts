@@ -19,7 +19,8 @@ export async function processTrainingContext(state: Snapshot, versions: Readonly
       selectTrainingContext(memories, null, null, message, { flowId: instance!.definitionId, nodeId: productStep.nodeId }),
       selectTrainingContext(memories, dependency.linear.workflowId, productStep.stepKey, message),
     ]);
-    return { rules: [...new Map([...child.rules, ...parent.rules].map(rule => [rule.id, rule])).values()] };
+    return { ...(parent.examplesUnavailable || child.examplesUnavailable ? { examplesUnavailable: true as const } : {}),
+      rules: [...new Map([...child.rules, ...parent.rules].map(rule => [rule.id, rule])).values()] };
   }
   if (version?.linear) {
     const step = version.linear.steps.find(s => {
