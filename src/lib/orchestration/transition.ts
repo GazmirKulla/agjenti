@@ -41,6 +41,23 @@ function evidence(text: string, event: CustomerEvent) {
   // Literal provenance validation, not interpretation of the customer's language.
   if (typeof text !== "string" || !text.trim() || !event.message.includes(text)) fail("invalid_evidence");
 }
+/** How far back a fact may quote the customer: earlier turns of the same request, stored by the server. */
+const REQUEST_MESSAGES = 6;
+const REQUEST_WINDOW_MS = 24 * 3600000;
+/** The customer's own earlier messages in the request still in progress: stored turns after the last turn in
+ * which a process ended, within a day, at most six. Assistant text and older requests never qualify. */
+export function requestMessages(state: Snapshot, now: number): string[] {
+  const history = state.history ?? [];
+  const closed = history.findLastIndex(entry => entry.closed === true);
+  return history.slice(closed + 1)
+    .filter(entry => entry.role === "user" && typeof entry.at === "number" && entry.at <= now && now - entry.at <= REQUEST_WINDOW_MS)
+    .map(entry => entry.content).slice(-REQUEST_MESSAGES);
+}
+/** A fact may quote the current message or the customer's earlier messages of the same request (a service named
+ * when asking for times, then the time picked, then "yes"). Commands and approvals still quote the current message. */
+function factEvidence(text: string, event: CustomerEvent, earlier: readonly string[]) {
+  if (typeof text !== "string" || !text.trim() || !(event.message.includes(text) || earlier.some(message => message.includes(text)))) fail("invalid_evidence");
+}
 function validateEnvironment(state: Snapshot, env: Environment) {
   if (state.mode !== env.mode) fail("execution_mode_mismatch");
   if (!Number.isFinite(env.now) || !Number.isFinite(env.promptTtlMs) || env.promptTtlMs < 1 || env.promptTtlMs > 30 * 86400000) fail("invalid_environment");
@@ -76,8 +93,9 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
   assertPolicy(instance, definition);
   const keys = new Set<string>();
   if (values.length > 64) fail("fact_budget_exceeded");
+  const earlier = requestMessages(state, env.now);
   for (const item of values) {
-    evidence(item.evidence, event);
+    factEvidence(item.evidence, event, earlier);
     const field = definition.fields.find(f => f.id === item.fieldId);
     if (!field || field.source === "server" || field.type === "photo" || keys.has(item.fieldId) || !validFieldValue(field, item.value)) fail("invalid_fact");
     keys.add(item.fieldId);
@@ -339,7 +357,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     }
   }
   for (const command of observation.commands) {
-    if (command.kind === "facts") command.values.forEach(v => evidence(v.evidence, event));
+    if (command.kind === "facts") command.values.forEach(v => factEvidence(v.evidence, event, requestMessages(snapshot, env.now)));
     else evidence(command.evidence, event);
     if (command.kind === "start") {
       const instance = start(state, command.definitionId, command.versionId, env);

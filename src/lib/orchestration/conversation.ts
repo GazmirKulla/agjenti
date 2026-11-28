@@ -12,7 +12,7 @@ import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction, snapshotExternalActions } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/agents/model";
-import { initialSnapshot, TransitionError, type Snapshot, type ToolPolicy } from "./contracts";
+import { initialSnapshot, TransitionError, type InstanceStatus, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
 import { businessTime } from "./observation";
@@ -353,7 +353,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   state.handoffRequested = handoff;
   if (mode === "test") state = recordPresentation(state, composed.targetIds, Date.now());
   else state.revision++;
-  state.history = [...history, { role: "user" as const, content: params.message }, { role: "assistant" as const, content: composed.reply }].slice(-16);
+  // A turn in which a process ended (or the customer was handed to staff) closes the request: later facts
+  // cannot quote the customer's messages from before it.
+  const ended = new Set<InstanceStatus>(["completed", "cancelled", "failed", "handoff"]);
+  const closed = handoff || Object.values(state.instances).some(instance => ended.has(instance.status)
+    && !(Object.hasOwn(startState.instances, instance.id) && ended.has(startState.instances[instance.id].status)));
+  const storedAt = Date.now();
+  state.history = [...history, { role: "user" as const, content: params.message, at: storedAt },
+    { role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }].slice(-16);
   trace?.({ stage: "workflow", label: "Process checkpoint prepared", data: { eventId: event.id, previousRevision: beforeRevision, revision: state.revision,
     instances: Object.values(state.instances).map(i => ({ id: i.id, definitionId: i.definitionId, versionId: i.versionId, stepId: i.stepId, status: i.status, waitId: i.wait?.id })),
     presentedTargetIds: composed.targetIds, mode } });

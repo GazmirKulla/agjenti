@@ -133,3 +133,44 @@ it("keeps customer details when a slot is busy and saves only the corrected, del
   expect(persist).toHaveBeenCalledWith("business", expect.objectContaining({ start: "2026-12-01T15:00:00.000Z", name: "Arta", status: "pending" }), expect.objectContaining({ conversationId: "conversation" }));
   expect(state.runtime!.instances[instanceId].action?.status).toBe("succeeded");
 });
+
+it("books from a service, day and time given over several messages, and never reuses them after the booking ended", async () => {
+  fixture.enabled = true;
+  const { automaticGraph, automaticReadiness } = await import("./automatic-process");
+  const { bookingFields } = await import("./booking-definition");
+  const { recordPresentation } = await import("./transition");
+  const graph = automaticGraph(automaticReadiness({ modules: ["services", "workflows", "bookings"], orderableProducts: false, bookingCalendar: true, bookableServices: true }));
+  load.mockResolvedValue({ id: "v", businessId: "business", graph });
+  const { key } = bookingFields("auto_booking");
+  slots.mockResolvedValue([{ start: "2026-12-01T10:00:00Z" }]);
+  persist.mockResolvedValue({ booking: { id: "saved", status: "pending", starts_at: "2026-12-01T10:00:00Z", service_name: "Konsultë", sync_status: "local" } });
+  let state = emptyState(), jobId = 1;
+  async function turn(message: string, commands: unknown[]) {
+    const revision = state.runtime?.revision ?? 0;
+    interpret.mockResolvedValue({ observation: { revision, needsClarification: false, commands } });
+    const answer = await processConversation({ ...params(), state, message, mode: "production", processTransport: { jobId: jobId++, conversationId: "conversation", leaseToken: "lease", revision } });
+    state = answer.nextState;
+    return compose.mock.lastCall![0].notices as import("./contracts").RuntimeNotice[];
+  }
+  const fromEarlier = [
+    { fieldId: key("serviceId"), value: fixture.serviceId, evidence: "Konsultë" },
+    { fieldId: key("date"), value: "2026-12-01", evidence: "të martën" },
+    { fieldId: key("time"), value: "10:00", evidence: "10:00" },
+    { fieldId: key("name"), value: "Arta", evidence: "Arta" },
+    { fieldId: key("contact"), value: "0690000000", evidence: "0690000000" },
+  ];
+  await turn("A keni vend të martën për Konsultë?", []);
+  await turn("Ora 10:00 më përshtatet, jam Arta 0690000000", []);
+  let notices = await turn("Po, rezervoje", [{ kind: "start", definitionId: "auto_booking", versionId: "v", evidence: "Po, rezervoje", initialFacts: fromEarlier }]);
+  const instanceId = state.runtime!.focusId!;
+  const waitId = notices.find(n => n.kind === "approval")?.targetId;
+  expect(waitId).toBeTruthy();
+  expect(state.runtime!.instances[instanceId].facts[key("time")]?.value).toBe("10:00");
+  state.runtime = recordPresentation(state.runtime!, [waitId!], Date.now());
+  await turn("Po", [{ kind: "approve", instanceId, waitId, evidence: "Po" }]);
+  expect(persist).toHaveBeenCalledOnce();
+  expect(state.runtime!.history!.at(-1)).toMatchObject({ role: "assistant", closed: true });
+  // A new request cannot quote the finished booking's day and time.
+  notices = await turn("Edhe një tjetër", [{ kind: "start", definitionId: "auto_booking", versionId: "v", evidence: "Edhe një tjetër", initialFacts: fromEarlier.slice(1, 3) }]);
+  expect(notices).toContainEqual(expect.objectContaining({ kind: "clarify", reason: "invalid_evidence" }));
+});

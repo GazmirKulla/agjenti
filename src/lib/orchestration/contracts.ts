@@ -95,12 +95,15 @@ export type CatalogPresentation = {
   replyDigest: string;
   entities: { id: string; displayOrder: number }[];
 };
+export type HistoryEntry = { role: "user" | "assistant"; content: string; at?: number; closed?: true };
 export type Snapshot = {
   retrieval?: import("@/lib/catalogs/ranking").CatalogContext;
   catalogPresentation?: CatalogPresentation;
   profileMemory?: ProfileMemory;
   handoffRequested?: boolean;
-  history?: { role: "user" | "assistant"; content: string }[];
+  /** Recent turns. `at` (ms) is when the server stored the turn; `closed` marks the reply of a turn in which a
+   * process ended, so earlier customer messages no longer belong to the request in progress. */
+  history?: HistoryEntry[];
   pendingTurn?: { eventId: string; messageDigest: string; availabilityQuery?: AvailabilityQuery; notices: RuntimeNotice[] };
   schemaVersion: 4;
   mode: "live" | "test";

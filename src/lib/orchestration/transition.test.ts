@@ -294,3 +294,42 @@ describe("generic process transitions", () => {
     expect(result.state.instances[id].wait?.fieldId).toBe("note");
   });
 });
+
+describe("facts quoting the customer's earlier messages of the same request", () => {
+  const start = (initialFacts: { fieldId: string; value: string; evidence: string }[]): CustomerCommand =>
+    ({ kind: "start", definitionId: "registration", versionId: "v1", evidence: "yes, set it up", initialFacts });
+  const withHistory = (h: ReturnType<typeof harness>, history: Snapshot["history"]): Snapshot => ({ ...h.initial, history });
+
+  it("starts with a value the customer gave two turns earlier, then accepts a later answer from the current message", () => {
+    const h = harness();
+    const state = withHistory(h, [
+      { role: "user", content: "Can you register Cosmetics Demo for me?", at: 900 },
+      { role: "assistant", content: "Sure, shall I set it up?", at: 900 },
+    ]);
+    const result = h.turn(state, "yes, set it up", [start([{ fieldId: "organization_name", value: "Cosmetics Demo", evidence: "Cosmetics Demo" }])]);
+    const instance = result.state.instances[result.state.focusId!];
+    expect(instance.facts.organization_name?.value).toBe("Cosmetics Demo");
+    expect(result.notices[0].field?.id).toBe("registration_email");
+  });
+
+  it.each([
+    ["the assistant's words", [{ role: "user" as const, content: "Register me", at: 900 }, { role: "assistant" as const, content: "Is it Cosmetics Demo?", at: 900 }]],
+    ["a request that already ended", [{ role: "user" as const, content: "Cosmetics Demo", at: 800 }, { role: "assistant" as const, content: "Done.", at: 800, closed: true as const }]],
+    ["a message older than a day", [{ role: "user" as const, content: "Cosmetics Demo", at: 1000 - 25 * 3600000 }]],
+    ["a stored turn without a server time", [{ role: "user" as const, content: "Cosmetics Demo" }]],
+  ])("rejects a fact quoting %s", (_, history) => {
+    const h = harness();
+    expect(() => h.turn(withHistory(h, history), "yes, set it up", [start([{ fieldId: "organization_name", value: "Cosmetics Demo", evidence: "Cosmetics Demo" }])]))
+      .toThrow("invalid_evidence");
+  });
+
+  it("keeps commands and approvals bound to the current message", () => {
+    const h = harness();
+    const state = withHistory(h, [{ role: "user", content: "Register my business", at: 900 }]);
+    expect(() => h.turn(state, "ok", [{ kind: "start", initialFacts: [], definitionId: "registration", versionId: "v1", evidence: "Register my business" }]))
+      .toThrow("invalid_evidence");
+    const reviewed = { ...h.reviewed(), history: [{ role: "user" as const, content: "Go ahead", at: 900 }] };
+    expect(() => h.turn(reviewed, "hmm", [{ kind: "approve", instanceId: reviewed.focusId!, waitId: reviewed.instances[reviewed.focusId!].wait!.id, evidence: "Go ahead" }]))
+      .toThrow("invalid_evidence");
+  });
+});

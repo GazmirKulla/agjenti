@@ -136,7 +136,7 @@ export const customerCapabilities: CapabilityModule[] = [
     name: "Rezervimet",
     items: [
       ["po", "Konfirmimi para rezervimit"],
-      ["pjes", "Krijimi nga oraret e lira, pasi pronari ndez “Agjenti rezervon vetë” dhe shërbimet, të dyja te Çfarë bën Agjenti (provuar live nga Instagram më 27 nëntor: kontrolloi orarin dhe rezervoi)"],
+      ["pjes", "Krijimi nga oraret e lira, pasi pronari ndez “Agjenti rezervon vetë” dhe shërbimet, të dyja te Çfarë bën Agjenti (provuar live nga Instagram më 27 nëntor: kontrolloi orarin dhe rezervoi). Më 28 nëntor, kur klienti pyeti për orarin, zgjodhi orën dhe tha “po”, rezervimi u nis bosh dhe kërkoi konfirmim tri herë pa u krijuar: të dhënat lejoheshin vetëm nga mesazhi aktual. Korrigjuar në kod (të dhënat citojnë edhe mesazhet e mëparshme të klientit në të njëjtën kërkesë); pret provën live"],
       ["pjes", "Oraret e ditës ose ditëve në vijim. Në Chat Lab prova përdor vetëm orarin e konfiguruar"],
       ["po", "Statusi i rezervimit të vet (rezervimet e bëra në bisedë)"],
       ["po", "Anulimi nga klienti, pas konfirmimit të tij (provuar live më 27 nëntor: u anulua dhe orari u lirua). Ajo provë kërkoi tre konfirmime dhe tregoi ID-të e brendshme; korrigjimi (një konfirmim, pa fusha teknike) pret provën e radhës"],
