@@ -224,6 +224,7 @@ export const businessCapabilities: CapabilityModule[] = [
       ["po", "Fshi"],
       ["po", "Mëso Agjentin: propozimi nga website krahasohet sipas kuptimit me njohurinë aktuale, provohet si tani dhe me propozimin, publikohet si një version që fik atë që zëvendëson, dhe kthehet me Rikthe (provuar live më 28 nëntor te Test Biz me zana-store.com)"],
       ["po", "Rishiko dhe riorganizo: gjen bashkime, fakte që i takojnë profilit dhe kundërshti me citime të verifikuara, dhe zbaton zgjedhjet si një version (provuar live më 28 nëntor te Test Biz)"],
+      ["pjes", "Rishikimi lejon korrigjimin e njohurive, udhëzimeve dhe mësimeve nga modalet dhe ruan zgjedhjet si një version. Grupet shqyrtohen veçmas. Rrjedha e zgjeruar pret provën live."],
       ["pjes", "Kërkim i përbashkët në çfarë di Agjenti (njohuri, katalogë, kalendar, rregulla, mësime, profil); kërkon brenda tekstit që shfaqet, jo sipas kuptimit"],
     ],
   },

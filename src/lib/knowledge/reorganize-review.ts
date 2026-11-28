@@ -5,37 +5,51 @@ import { modelFor } from "@/lib/agents/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { agentProfileContext, readProfile, statedSections } from "@/lib/business-profile/model";
 import type { ConfigurationRequest } from "@/lib/agent-configuration/service";
+import { isUuid, type TrainingMemory } from "@/lib/agents/training/model";
+import { knowledgeSource } from "./context";
 
 /** Prompt text: prompts/burimet/rishikimi-i-njohurive.md */
 export const REORGANIZE_REVIEW_PROMPT = () => prompt("burimet/rishikimi-i-njohurive");
 export class ReviewUnavailable extends Error {}
+export class ReviewStale extends Error {}
 
 type Status = "active" | "off" | "pending";
 export type ReviewEntry = { id: string; title: string; body: string; status: Status; updatedAt: string };
 export type ReviewedEntry = ReviewEntry & { evidence: string };
+export type ReviewAgent = { id: string; updatedAt: string; instructions: string };
+export type ReviewLesson = Pick<TrainingMemory, "id" | "revision" | "kind" | "instruction" | "customer_message" | "desired_response">;
+const KNOWLEDGE_BATCH = 60;
+const LESSON_BATCH = 25;
+const KNOWLEDGE_EXCERPT = 3000;
+const LESSON_FIELD_EXCERPT = 1000;
+const LESSON_COLUMNS = "id,revision,kind,instruction,customer_message,desired_response";
 export type ReorganizeItem =
   | { kind: "merge"; key: string; entries: ReviewedEntry[]; keep: string; title: string; body: string; explanation: string }
   | { kind: "profile"; key: string; entries: ReviewedEntry[]; section: "contacts" | "location" | "hours"; stated: boolean; explanation: string }
-  | { kind: "conflict"; key: string; entries: ReviewedEntry[]; instructions: string | null; lesson: string | null; explanation: string }
+  | { kind: "conflict"; key: string; entries: ReviewedEntry[]; instructions: string | null; lesson: string | null; lessonIndex: number | null; explanation: string }
   | { kind: "instructions"; key: string; instructions: string; explanation: string };
 export type ReorganizeReview = {
   items: ReorganizeItem[];
   checkedAt: string;
+  page: number;
+  pages: number;
+  agent: ReviewAgent | null;
+  lessons: ReviewLesson[];
   coverage: { knowledge: number; knowledgeTotal: number; lessons: number; lessonsTotal: number; instructions: boolean; textLimited: boolean };
 };
 
 const schema = { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: {
   type: "object", additionalProperties: false,
-  required: ["kind", "entries", "evidence", "keep", "title", "body", "profileSection", "instructionsEvidence", "lessonIndex", "explanation"],
+  required: ["kind", "entries", "evidence", "keep", "title", "body", "profileSection", "instructionsEvidence", "lessonIndex", "lessonEvidence", "explanation"],
   properties: {
     kind: { type: "string", enum: ["merge", "profile", "conflict", "instructions"] },
     entries: { type: "array", items: { type: "integer" } }, evidence: { type: "array", items: { type: "string" } },
     keep: { type: "integer" }, title: { type: "string" }, body: { type: "string" },
     profileSection: { type: "string", enum: ["", "contacts", "location", "hours"] },
-    instructionsEvidence: { type: "string" }, lessonIndex: { type: "integer" }, explanation: { type: "string" },
+    instructionsEvidence: { type: "string" }, lessonIndex: { type: "integer" }, lessonEvidence: { type: "string" }, explanation: { type: "string" },
   } } } } };
 
-type Raw = { kind?: unknown; entries?: unknown; evidence?: unknown; keep?: unknown; title?: unknown; body?: unknown; profileSection?: unknown; instructionsEvidence?: unknown; lessonIndex?: unknown; explanation?: unknown };
+type Raw = { kind?: unknown; entries?: unknown; evidence?: unknown; keep?: unknown; title?: unknown; body?: unknown; profileSection?: unknown; instructionsEvidence?: unknown; lessonIndex?: unknown; lessonEvidence?: unknown; explanation?: unknown };
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 /**
@@ -77,9 +91,11 @@ export function validReview(raw: unknown, entries: ReviewEntry[], context: { ins
         return [{ kind: "profile", key, entries: picked, section, stated: context.stated.includes(section), explanation }];
       }
       case "conflict": {
-        const lesson = Number.isInteger(item.lessonIndex) && (item.lessonIndex as number) >= 0 ? context.lessons[item.lessonIndex as number] ?? null : null;
+        const lessonIndex = Number.isInteger(item.lessonIndex) && (item.lessonIndex as number) >= 0 ? item.lessonIndex as number : null;
+        const quote = typeof item.lessonEvidence === "string" ? item.lessonEvidence : "";
+        const lesson = lessonIndex !== null && quote.trim() && context.lessons[lessonIndex]?.includes(quote) ? quote : null;
         if (picked.some(entry => entry.status === "pending") || picked.length + (instructionsQuote ? 1 : 0) + (lesson ? 1 : 0) < 2) return [];
-        return [{ kind: "conflict", key, entries: picked, instructions: instructionsQuote, lesson, explanation }];
+        return [{ kind: "conflict", key, entries: picked, instructions: instructionsQuote, lesson, lessonIndex: lesson ? lessonIndex : null, explanation }];
       }
       case "instructions":
         return instructionsQuote ? [{ kind: "instructions", key, instructions: instructionsQuote, explanation }] : [];
@@ -89,47 +105,55 @@ export function validReview(raw: unknown, entries: ReviewEntry[], context: { ins
 }
 
 /** What the business's agent reads, gathered for one review; scoped to the business. */
-async function gather(businessId: string, pendingIds: string[]) {
+async function gather(businessId: string, pendingIds: string[], page: number) {
+  const knowledgeOffset = page * KNOWLEDGE_BATCH;
+  const lessonOffset = page * LESSON_BATCH;
   const db = createServiceSupabase();
   const [knowledge, business, agent, lessons] = await Promise.all([
-    db.from("knowledge_entries").select("id,title,body,intent_key,is_active,updated_at", { count: "exact" }).eq("business_id", businessId).or("intent_key.is.null,intent_key.neq.service").order("sort_order").order("id").limit(150),
+    db.from("knowledge_entries").select("id,title,body,intent_key,is_active,updated_at", { count: "exact" }).eq("business_id", businessId).or("intent_key.is.null,intent_key.neq.service").order("sort_order").order("id").range(knowledgeOffset, knowledgeOffset + KNOWLEDGE_BATCH - 1),
     db.from("businesses").select("name,timezone,public_profile").eq("id", businessId).maybeSingle(),
-    db.from("ai_agents").select("instructions").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
-    db.from("agent_training_memories").select("instruction,customer_message,desired_response", { count: "exact" }).eq("business_id", businessId).eq("is_active", true).order("updated_at", { ascending: false }).order("id").limit(40),
+    db.from("ai_agents").select("id,instructions,updated_at").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
+    db.from("agent_training_memories").select(LESSON_COLUMNS, { count: "exact" }).eq("business_id", businessId).eq("is_active", true).order("updated_at", { ascending: false }).order("id").range(lessonOffset, lessonOffset + LESSON_BATCH - 1),
   ]);
   if (knowledge.error || business.error || agent.error || lessons.error) throw new Error("Informacioni i Agjentit nuk u lexua. Provo përsëri.");
   const entries: ReviewEntry[] = (knowledge.data ?? []).map(row => ({
     id: row.id, title: row.title, body: row.body, updatedAt: row.updated_at,
     status: row.is_active ? "active" : pendingIds.includes(row.id) ? "pending" : "off" }));
   const profile = readProfile(business.data?.public_profile);
-  const instructions = agent.data?.instructions?.trim() ?? "";
-  const lessonTexts = (lessons.data ?? []).map(lesson =>
-    [lesson.instruction, lesson.customer_message && `Klienti: ${lesson.customer_message}`, lesson.desired_response && `Përgjigjja: ${lesson.desired_response}`].filter(Boolean).join(" · "));
+  const instructions = agent.data?.instructions ?? "";
+  const reviewedLessons = (lessons.data ?? []) as ReviewLesson[];
+  const lessonTexts = reviewedLessons.map(lesson =>
+    [lesson.instruction.slice(0, LESSON_FIELD_EXCERPT), lesson.customer_message && `Klienti: ${lesson.customer_message.slice(0, LESSON_FIELD_EXCERPT)}`,
+      lesson.desired_response && `Përgjigjja: ${lesson.desired_response.slice(0, LESSON_FIELD_EXCERPT)}`].filter(Boolean).join(" · "));
   return {
-    entries, profile, instructions: instructions.slice(0, 6000),
-    lessons: lessonTexts.map(lesson => lesson.slice(0, 600)),
+    entries, instructions, reviewedLessons, lessons: lessonTexts,
+    agent: agent.data ? { id: agent.data.id, updatedAt: agent.data.updated_at, instructions: agent.data.instructions ?? "" } : null,
+    pages: Math.max(1, Math.ceil((knowledge.count ?? entries.length) / KNOWLEDGE_BATCH), Math.ceil((lessons.count ?? reviewedLessons.length) / LESSON_BATCH)),
     profileText: agentProfileContext(profile, business.data?.name ?? "", business.data?.timezone ?? null) ?? "", stated: statedSections(profile) as string[],
     coverage: {
       knowledge: entries.length, knowledgeTotal: knowledge.count ?? entries.length,
       lessons: lessonTexts.length, lessonsTotal: lessons.count ?? lessonTexts.length,
       instructions: Boolean(instructions),
-      textLimited: instructions.length > 6000 || lessonTexts.some(lesson => lesson.length > 600)
-        || entries.some(entry => entry.title.length > 300 || entry.body.length > 2000),
+      textLimited: entries.some(entry => entry.body.length > KNOWLEDGE_EXCERPT)
+        || reviewedLessons.some(lesson => [lesson.instruction, lesson.customer_message, lesson.desired_response].some(field => field.length > LESSON_FIELD_EXCERPT)),
     },
   };
 }
 
 /** Mëso Agjentin → Rishiko dhe riorganizo: a reviewed plan; nothing changes until the owner applies what they choose. */
-export async function reviewAgentKnowledge(businessId: string, pendingIds: string[]): Promise<ReorganizeReview> {
-  const data = await gather(businessId, pendingIds);
-  if (!data.entries.length && !data.instructions && !data.lessons.length) return { items: [], checkedAt: new Date().toISOString(), coverage: data.coverage };
+export async function reviewAgentKnowledge(businessId: string, pendingIds: string[], page = 0): Promise<ReorganizeReview> {
+  if (!Number.isSafeInteger(page) || page < 0 || page > 10000) throw new Error("Grupi i shqyrtimit nuk është i vlefshëm.");
+  const data = await gather(businessId, pendingIds, page);
+  if (page >= data.pages) throw new Error("Ky grup nuk ekziston më. Nis nga grupi i parë.");
+  const result = { checkedAt: new Date().toISOString(), coverage: data.coverage, page, pages: data.pages, agent: data.agent, lessons: data.reviewedLessons };
+  if (!data.entries.length && !data.instructions && !data.lessons.length) return { ...result, items: [] };
   if (!process.env.OPENAI_API_KEY?.trim()) throw new ReviewUnavailable();
   let raw: unknown;
   try {
     const response = await withAiUsage(businessId, () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60000, maxRetries: 0 }).responses.create({
       model: modelFor("utility"), store: false, max_output_tokens: 8000, instructions: REORGANIZE_REVIEW_PROMPT(),
       input: JSON.stringify({
-        entries: data.entries.map((entry, index) => ({ index, status: entry.status, title: entry.title.slice(0, 300), body: entry.body.slice(0, 2000) })),
+        entries: data.entries.map((entry, index) => ({ index, status: entry.status, title: entry.title, body: entry.body.slice(0, KNOWLEDGE_EXCERPT) })),
         profile: data.profileText, instructions: data.instructions, lessons: data.lessons.map((lesson, index) => ({ index, text: lesson })),
       }),
       text: { format: { type: "json_schema", name: "reorganize_review", strict: true, schema } },
@@ -137,16 +161,19 @@ export async function reviewAgentKnowledge(businessId: string, pendingIds: strin
     if (response.status !== "completed") throw new ReviewUnavailable();
     raw = JSON.parse(response.output_text);
   } catch { throw new ReviewUnavailable(); }
-  return { items: validReview(raw, data.entries, data), checkedAt: new Date().toISOString(), coverage: data.coverage };
+  return { ...result, items: validReview(raw, data.entries, data) };
 }
 
 /** The owner's choice for one item, sent back with the versions they reviewed. */
 export type ReorganizeChoice =
   | { kind: "merge"; keep: { id: string; expected: string }; title: string; body: string; off: { id: string; expected: string }[] }
   /** A move to the profile switches entries off; a settled conflict may also switch the chosen (switched-off) side on. */
-  | { kind: "off"; off: { id: string; expected: string }[]; on?: { id: string; expected: string } };
+  | { kind: "off"; off: { id: string; expected: string }[]; on?: { id: string; expected: string } }
+  | { kind: "knowledge"; id: string; expected: string; title: string; body: string }
+  | { kind: "instructions"; id: string; expected: string; instructions: string; fact?: { id: string; title: string; body: string } }
+  | { kind: "lesson"; id: string; revision: number; instruction: string; customerMessage: string; desiredResponse: string };
 
-const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
+const isId = isUuid;
 const stamp = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
 const pair = (value: unknown) => { const { id, expected } = (value ?? {}) as { id?: unknown; expected?: unknown }; return isId(id) && stamp(expected) ? { id, expected } : null; };
 
@@ -155,12 +182,48 @@ const pair = (value: unknown) => { const { id, expected } = (value ?? {}) as { i
  * entry and switches the others off; moving to the profile or settling a conflict switches entries off. Nothing is
  * deleted (switched-off entries stay with their status), and each write is against the version the owner reviewed.
  */
-export function reorganizeRequests(raw: unknown): ConfigurationRequest[] {
+export type LessonTarget = Pick<TrainingMemory, "id" | "kind" | "is_active" | "revision" | "workflow_id" | "step_key" | "visual_flow_id" | "visual_node_id">;
+
+export function reorganizeRequests(raw: unknown, lessons: LessonTarget[] = []): ConfigurationRequest[] {
+  const requiredText = (value: unknown, max: number, min = 1) => {
+    if (typeof value !== "string" || value.length > max || value.trim().length < min) throw new Error("Plotëso tekstin brenda kufirit të lejuar.");
+    return value.trim();
+  };
   if (!Array.isArray(raw) || !raw.length || raw.length > 20) throw new Error("Zgjidh të paktën një ndryshim.");
   const requests: ConfigurationRequest[] = [];
   const touched = new Set<string>();
-  const once = (id: string) => { if (touched.has(id)) throw new Error("E njëjta njohuri është në dy ndryshime. Rishiko përsëri."); touched.add(id); };
+  const once = (id: string) => { if (touched.has(id)) throw new Error("I njëjti material është në dy ndryshime. Bashkoji korrigjimet në një zgjedhje."); touched.add(id); };
   for (const choice of raw as Record<string, unknown>[]) {
+    if (choice?.kind === "knowledge" || choice?.kind === "instructions") {
+      const target = pair(choice);
+      if (!target) throw new Error("Versioni i ndryshimit nuk është i vlefshëm.");
+      once(target.id);
+      if (choice.kind === "knowledge") {
+        requests.push({ type: "knowledge.save", ...target, title: requiredText(choice.title, 500, 2), body: requiredText(choice.body, 8000, 2) });
+      } else {
+        requests.push({ type: "agent.update", ...target, instructions: requiredText(choice.instructions, 8000) });
+        if (choice.fact !== undefined) {
+          const fact = (choice.fact ?? {}) as Record<string, unknown>;
+          if (!isId(fact.id)) throw new Error("Njohuria e re nuk ka identitet të vlefshëm.");
+          once(fact.id);
+          requests.push({ type: "knowledge.save", newId: fact.id, title: requiredText(fact.title, 500, 2), body: requiredText(fact.body, 8000, 2), source: knowledgeSource("instructions") });
+        }
+      }
+      continue;
+    }
+    if (choice?.kind === "lesson") {
+      if (!isId(choice.id) || !Number.isSafeInteger(choice.revision)) throw new Error("Versioni i mësimit nuk është i vlefshëm.");
+      const lesson = lessons.find(row => row.id === choice.id && row.is_active && row.revision === choice.revision);
+      if (!lesson) throw new ReviewStale("Mësimi ndryshoi ndërkohë. Rishiko përsëri.");
+      once(lesson.id);
+      requests.push({
+        type: "training.save", id: lesson.id, revision: lesson.revision, kind: lesson.kind,
+        instruction: requiredText(choice.instruction, 1500),
+        ...(lesson.kind === "example" ? { customerMessage: requiredText(choice.customerMessage, 2000), desiredResponse: requiredText(choice.desiredResponse, 3000) } : {}),
+        workflowId: lesson.workflow_id, stepKey: lesson.step_key, visualFlowId: lesson.visual_flow_id, visualNodeId: lesson.visual_node_id,
+      });
+      continue;
+    }
     const off = (Array.isArray(choice?.off) ? choice.off : []).map(pair);
     if (off.some(item => !item) || off.length > 8) throw new Error("Zgjedhja nuk është e vlefshme.");
     if (choice?.kind === "merge") {

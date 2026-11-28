@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: vi.fn() }));
-import { reorganizeRequests, ReviewUnavailable, validReview, type ReviewEntry } from "./reorganize-review";
+import { reorganizeRequests, ReviewStale, ReviewUnavailable, validReview, type LessonTarget, type ReviewEntry } from "./reorganize-review";
 
 const at = "2026-11-28T10:00:00Z";
 const id = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
@@ -67,4 +67,30 @@ it("settles a conflict by putting the chosen switched-off side back in use and s
     { type: "knowledge.active", id: id(1), is_active: false, expected: at },
   ]);
   expect(() => reorganizeRequests([{ kind: "off", off: [{ id: id(1), expected: at }], on: { id: id(1), expected: at } }])).toThrow();
+});
+
+
+it("only opens a lesson for editing when the evidence comes from that lesson", () => {
+  const items = validReview({ items: [
+    item({ kind: "conflict", instructionsEvidence: "dërgesa është falas", lessonIndex: 0, lessonEvidence: "dërgesa kushton 300 lekë" }),
+    item({ kind: "conflict", instructionsEvidence: "dërgesa është falas", lessonIndex: 0, lessonEvidence: "pyet për dërgesën" }),
+  ] }, entries, context);
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({ kind: "conflict", lessonIndex: 0, lesson: "pyet për dërgesën" });
+});
+
+it("prepares the instruction, new fact and corrected lesson together while preserving the lesson scope", () => {
+  const lesson: LessonTarget = { id: id(6), kind: "workflow", revision: 4, is_active: true, workflow_id: id(7), step_key: "delivery" };
+  const choices = [
+    { kind: "instructions", id: id(8), expected: at, instructions: "Përdor politikën e biznesit.", fact: { id: id(9), title: "Dërgesa", body: "Me postë, 300 lekë." } },
+    { kind: "lesson", id: lesson.id, revision: 4, instruction: "Referoju politikës së dërgesës.", workflowId: id(2), stepKey: "wrong" },
+  ];
+  expect(reorganizeRequests(choices, [lesson])).toMatchObject([
+    { type: "agent.update", id: id(8), expected: at, instructions: "Përdor politikën e biznesit." },
+    { type: "knowledge.save", newId: id(9), title: "Dërgesa", body: "Me postë, 300 lekë.", source: { kind: "instructions" } },
+    { type: "training.save", id: id(6), revision: 4, kind: "workflow", workflowId: id(7), stepKey: "delivery" },
+  ]);
+  expect(() => reorganizeRequests(choices, [{ ...lesson, revision: 5 }])).toThrow(ReviewStale);
+  expect(() => reorganizeRequests(choices, [])).toThrow(ReviewStale);
+  expect(() => reorganizeRequests([...choices, choices[0]], [lesson])).toThrow(/dy ndryshime/);
 });
