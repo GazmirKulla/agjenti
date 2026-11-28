@@ -30,13 +30,13 @@ export function organizeWorkspace(allItems: NavItem[]) {
   const sells = has("orders"), books = has("bookings") || has("services");
   const agent: WorkspaceLink[] = [
     ...(hasAgent ? [{ id: "agent-business", path: "agents/business", label: "Biznesi", icon: "briefcase" }] : []),
-    ...items.filter(item => item.id === "knowledge").map(item => ({ ...item, label: "Oferta" })),
     ...(hasAgent && sells ? [{ id: "agent-orders", path: "agents/orders", label: "Kur klienti porosit", icon: "orders" }] : []),
     ...(hasAgent && books ? [{ id: "agent-bookings", path: "agents/bookings", label: "Kur klienti rezervon", icon: "calendar" }] : []),
     // "Çfarë bën Agjenti" (every capability on one page) stays for older links, inside this topic.
     ...items.filter(item => item.id === "agents").map(item => ({ ...item, label: "Si flet dhe kur thërret stafin", also: ["agents/memory", "agents/process"] })),
     // What the agent uses, where it learns from (sources, conversations) and what waits for the owner's review.
-    ...(hasAgent ? [{ id: "agent-learn", path: "agents/learn", label: "Mëso Agjentin", icon: "knowledge", also: ["sources", "agents/training"] }] : []),
+    // Knowledge opens here (each entry in a modal); the old Njohuri page redirects to it.
+    ...(hasAgent || items.some(item => item.id === "knowledge") ? [{ id: "agent-learn", path: "agents/learn", label: "Mëso Agjentin", icon: "knowledge", also: ["sources", "agents/training", "knowledge"] }] : []),
     ...(hasAgent ? [{ id: "agent-test", path: "agents/test", label: "Prova dhe kontrolli", icon: "spark" }] : []),
     // The workflow editor stays under "Avancuar".
     ...items.filter(item => item.id === "workflows"),
@@ -71,7 +71,7 @@ export function organizeWorkspace(allItems: NavItem[]) {
   const inner: WorkspaceLink[] = hasAgent ? [
     { id: "agent-training", path: "agents/training", label: "Mëso nga bisedat", icon: "chat" },
     { id: "agent-process-search", path: "agents/process", label: "Çfarë bën Agjenti", icon: "workflows" },
-    { id: "agent-knowledge", path: "knowledge", label: "Njohuritë", icon: "knowledge" },
+    { id: "agent-knowledge", path: "agents/learn", label: "Njohuritë", icon: "knowledge" },
     { id: "agent-memory", path: "agents/memory", label: "Preferencat dhe shembujt", icon: "history" },
   ] : [];
   const search: WorkspaceLink[] = [...primary, ...items, ...agent, ...inner, ...settings, ...integrations].filter((item, index, all) => all.findIndex(other => other.path === item.path && other.label === item.label) === index);
@@ -89,7 +89,7 @@ export function organizeWorkspace(allItems: NavItem[]) {
 export function businessWorkspaceGroups(navigation: ReturnType<typeof organizeWorkspace>) {
   const definitions = [
     { id: "offer", label: "Produkte dhe shërbime", description: "Oferta që u prezanton klientëve.", paths: ["products", "services", "catalogs"] },
-    { id: "knowledge", label: "Biznesi dhe oferta", description: "Profili publik i biznesit, oferta dhe informacioni që përdor Agjenti.", paths: ["agents/business", "knowledge", "agents/learn"] },
+    { id: "knowledge", label: "Biznesi dhe oferta", description: "Profili publik i biznesit, oferta dhe informacioni që përdor Agjenti.", paths: ["agents/business", "agents/learn"] },
     { id: "channels", label: "Kanalet", description: "Lidhjet me Instagram dhe WhatsApp.", paths: ["integrations"] },
     { id: "behavior", label: "Agjenti me klientët", description: "Porositë, rezervimet, si komunikon Agjenti dhe ku e provon.", paths: ["agents/orders", "agents/bookings", "agents", "agents/test"] },
     { id: "operations", label: "Porosi dhe rezervime", description: "Puna e përditshme dhe kërkesat e klientëve.", paths: ["orders", "bookings", "leads"] },

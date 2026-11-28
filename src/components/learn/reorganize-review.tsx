@@ -100,14 +100,14 @@ export function ReorganizeReviewPanel({ slug }: { slug: string }) {
           {item.kind === "conflict" && item.instructions && <blockquote className="learn-quote"><small>Udhëzimet e Agjentit</small>{item.instructions}</blockquote>}
           {item.kind === "conflict" && item.lesson && <blockquote className="learn-quote"><small>Një mësim i Agjentit</small>{item.lesson}</blockquote>}
           {item.kind === "merge" && <div className="learn-reorganize-result">
-            <small>Ruhet te “{item.entries.find(entry => entry.id === item.keep)?.title}”; të tjerat fiken (mbeten te Oferta):</small>
+            <small>Ruhet te “{item.entries.find(entry => entry.id === item.keep)?.title}”; të tjerat fiken (mbeten në listë si të fikura):</small>
             <input className="field" value={(edits[item.key] ?? item).title} maxLength={500} onChange={event => setEdits({ ...edits, [item.key]: { ...(edits[item.key] ?? { title: item.title, body: item.body }), title: event.target.value } })} aria-label="Titulli i bashkuar" />
             <textarea className="field" rows={5} value={(edits[item.key] ?? item).body} maxLength={8000} onChange={event => setEdits({ ...edits, [item.key]: { ...(edits[item.key] ?? { title: item.title, body: item.body }), body: event.target.value } })} aria-label="Teksti i bashkuar" />
           </div>}
           {item.kind === "profile" && (item.stated
             ? <p className="muted-copy">Profili e thotë tashmë {sectionNames[item.section]}. Njohuria fiket dhe Agjenti lexon profilin.</p>
             : <p className="muted-copy">Profili nuk e thotë ende {sectionNames[item.section]}. <Link className="inline-link" href={`${base}/agents/business#profile-${item.section}`}>Plotësoje te Biznesi</Link>, pastaj rishiko.</p>)}
-          {item.kind === "conflict" && choosable(item) && <p className="muted-copy">Zgjidh cilën përdor Agjenti; tjetra fiket dhe mbetet te Oferta.</p>}
+          {item.kind === "conflict" && choosable(item) && <p className="muted-copy">Zgjidh cilën përdor Agjenti; tjetra fiket dhe mbetet në listë si e fikur.</p>}
           {item.kind === "conflict" && (item.instructions || item.lesson) && <p className="muted-copy">Korrigjoje aty ku mbahet:{" "}
             {item.instructions && <Link className="inline-link" href={`${base}/agents`}>Udhëzimet</Link>}{item.lesson && <> <Link className="inline-link" href={`${base}/agents/memory`}>Mësimet</Link></>}</p>}
           {item.kind === "instructions" && <>

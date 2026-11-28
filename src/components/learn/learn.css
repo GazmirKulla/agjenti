@@ -111,3 +111,23 @@
 .learn-reorganize-entries input { margin-top: 4px; }
 .learn-reorganize-result { display: grid; gap: 6px; }
 .learn-reorganize-result small { color: var(--ink-muted); }
+.learn-knows-list li { display: block; padding: 0; }
+.learn-knows-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 6px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; border-radius: 10px; }
+.learn-knows-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.learn-knows-copy { display: grid; gap: 2px; min-width: 0; }
+.learn-knows-copy b { overflow-wrap: anywhere; }
+.learn-knows-copy small { color: var(--ink-muted); font-size: 12px; }
+.learn-knows-chevron { color: var(--ink-muted); font-size: 20px; }
+.learn-modal-body { display: grid; gap: 12px; }
+.learn-modal-meta { margin: 0; font-size: 13px; color: var(--ink-muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.learn-modal-lines { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.learn-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); }
+.learn-modal-spacer { flex: 1; }
+.learn-modal-delete { color: var(--danger, #b42318); }
+.learn-modal-confirm { flex: 1 1 100%; font-size: 13px; color: var(--danger, #b42318); }
+@media (max-width: 720px) {
+  .learn-knows-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .learn-knows-row > .status-badge { grid-column: 2; grid-row: 2; justify-self: start; }
+  .learn-knows-chevron { grid-row: 1 / span 2; grid-column: 3; }
+}
+.learn-modal-danger { background: var(--danger, #b42318); color: #fff; border-color: transparent; }
