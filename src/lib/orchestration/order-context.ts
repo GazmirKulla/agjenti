@@ -245,6 +245,23 @@ export function composeCustomerQuestions(definition: ProcessDefinition, question
   if (composed.fields.length > 64 || composed.steps.length > 128) throw new TransitionError("product_composition_limit");
   return validateDefinition(composed);
 }
+/** What the order of one product needs, from the product's own data. */
+export type OrderProductData = { variants: ProductVariant[]; lists: ChoiceLists; attributes: unknown; priceUnit: string | null;
+  /** A product linked to the business website: what its catalog declares. */
+  spec: LinkedSpec | null;
+  /** The business's product fields (variant fields and customer questions). */
+  fields: BusinessField[] };
+/**
+ * The order definition with what this product needs, right after the product: the one rule the agent follows
+ * and the owner's preview shows. `chosen`: the customer's variant answers so far (extras follow the variant).
+ */
+export function composeOrderForProduct(definition: ProcessDefinition, data: OrderProductData, chosen: Record<string, unknown> = {}): ProcessDefinition {
+  const measured = data.priceUnit ? composeOrderQuantity(definition, data.priceUnit) : definition;
+  // A linked product: its catalog declares the variant and everything else, under the website's keys.
+  if (data.spec) return composeSpecChoices(measured, data.spec, data.variants, matchVariant(data.variants, chosen));
+  const withChoices = data.variants.length || Object.keys(data.lists).length ? composeVariantChoices(measured, data.variants, data.fields, data.lists) : measured;
+  return composeCustomerQuestions(withChoices, productAskFields(data.fields, data.attributes));
+}
 export function orderContext(versions: ProcessVersion[]) {
   const terms = new Map<string, OrderTerms>();
   // Products the owner keeps for information only, so a started order says why it cannot go on.
@@ -262,12 +279,8 @@ export function orderContext(versions: ProcessVersion[]) {
     withVariants(definition: ProcessDefinition, instance: Instance): ProcessDefinition {
       const productId = instance.facts[orderFields(definition.id).key("productId")]?.value;
       if (typeof productId !== "string") return definition;
-      const own = variants.get(productId) ?? [], listed = lists.get(productId) ?? {}, unit = units.get(productId), spec = specs.get(productId);
-      const measured = unit ? composeOrderQuantity(definition, unit) : definition;
-      // A linked product: its catalog declares the variant and everything else, under the website's keys.
-      if (spec) return composeSpecChoices(measured, spec, own, matchVariant(own, chosenOf(instance)));
-      const chosen = own.length || Object.keys(listed).length ? composeVariantChoices(measured, own, fields, listed) : measured;
-      return composeCustomerQuestions(chosen, productAskFields(fields, attributes.get(productId)));
+      return composeOrderForProduct(definition, { variants: variants.get(productId) ?? [], lists: lists.get(productId) ?? {},
+        attributes: attributes.get(productId), priceUnit: units.get(productId) ?? null, spec: specs.get(productId) ?? null, fields }, chosenOf(instance));
     },
     /** A different product never keeps the previous product's variant answers or quantity. */
     clearVariants(instance: Instance, previousProductId: string | undefined, eventId: string) {

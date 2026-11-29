@@ -1622,3 +1622,19 @@
 
 /* The one status switch, in the save column: no extra box. */
 .product-save-actions .product-publish-switch { padding: 4px 0 6px; }
+
+/* «Si do ta marrë Agjenti porosinë» */
+.order-preview { display: grid; gap: 14px; padding: 18px; }
+.order-preview h3 { font-size: 0.82rem; font-weight: 600; color: var(--ink-muted); margin: 0 0 8px; text-transform: none; }
+.order-preview-status { font-size: 0.82rem; color: var(--ink-muted); }
+.order-preview-columns { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.order-preview-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+ol.order-preview-list { counter-reset: preview; }
+ol.order-preview-list > .order-preview-item::before { counter-increment: preview; content: counter(preview); min-width: 1.4em; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.order-preview-item { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.order-preview-kind { flex: none; font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.order-preview-label { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.order-preview-label small { color: var(--ink-muted); }
+.order-preview-options { display: block; margin-top: 2px; }
+.order-preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 760px) { .order-preview-columns { grid-template-columns: minmax(0, 1fr); } }

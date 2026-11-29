@@ -14,25 +14,20 @@ import { ReadinessList } from "./readiness-list";
 import { filledFields, productReadiness } from "@/lib/products/readiness";
 import { countsStock, effectiveQuantity, stockCustomerSentence, stockDeductLabels, stockModeLabels, stockReasonLabels, type StockMovement, type StockSettings } from "@/lib/products/stock";
 import { BackLink } from "@/components/dashboard/ui";
+import { OrderPreviewPanel } from "./order-preview-panel";
+import { formatDate } from "./format-date";
+import { ProductEditor } from "./editor";
+import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
+import type { FieldUsage } from "@/lib/items/field-visibility";
 
 const STATUS_LABEL: Record<string, string> = { archived: "I arkivuar", active: "Publik", draft: "Draft", unlinked: "I palidhur" };
 type Tab = "overview" | "variants" | "stock" | "media" | "workflow";
 
-const MONTHS = ["jan", "shk", "mar", "pri", "maj", "qer", "korr", "gush", "sht", "tet", "nën", "dhj"];
-/** "14 nën 2026" in Tirana time, the same on the server and in the browser (no locale data). */
-function formatDate(value?: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "numeric", year: "numeric", timeZone: "Europe/Tirane" })
-    .formatToParts(date).map(p => [p.type, p.value]));
-  return `${parts.day} ${MONTHS[Number(parts.month) - 1]} ${parts.year}`;
-}
 
 /** The product page in view mode, in the layout of the new design: a header with name, status and
  * a menu; tabs; a summary card with three tiles; the key data as label–value rows. "Përditëso"
  * opens the existing form (`?edit=1`), so every field keeps working as before. */
-export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [] }: {
+export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage }: {
   slug: string;
   product: ProductRow;
   workflows: Option[];
@@ -42,6 +37,10 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   stock?: StockSettings;
   /** The product's latest stock changes, newest first. */
   movements?: StockMovement[];
+  /** «Si do ta marrë Agjenti porosinë», built on the server from the agent's own rules. */
+  orderPreview?: OrderPreviewState | null;
+  /** For the product editor that «Ndrysho» opens. */
+  usage?: FieldUsage;
 }) {
   usePageAssistantContext({ entityType: "product", entityId: product.id, selectionLabel: product.name });
   const [tab, setTab] = useState<Tab>("overview");
@@ -94,6 +93,11 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
     : product.stock_mode === "unique" ? (stockFor() ?? 1) > 0 ? "Copë unike · në shitje" : "Copë unike · shitur"
     : stockFor() === null ? "Sipas varianteve" : `${stockFor()}${product.price_unit ? ` ${product.price_unit}` : ""}`;
 
+  const preview = (
+    <OrderPreviewPanel slug={slug} productId={product.id} state={orderPreview} currency={product.currency}
+      process={product.visual_workflow?.name ?? special?.name ?? (businessWorkflow?.active && !businessWorkflow.automatic ? businessWorkflow.name : null)}
+      editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} stock={stock} />} />
+  );
   return (
     <div className="product-detail">
       <header className="product-detail-head">
@@ -115,6 +119,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
 
       {tab === "overview" && (
         <div className="product-detail-panel" role="tabpanel" id="product-panel-overview" aria-labelledby="product-tab-overview">
+          {/* After creating or importing, and after a change, until the owner marks it reviewed. */}
+          {orderPreview?.review?.current !== true && preview}
           <section className="panel product-detail-summary">
             <div className="product-detail-photo">
               {product.image_url ? <img src={product.image_url} alt={product.name} /> : <Icon name="products" size={40} />}
@@ -254,6 +260,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
             </dl>
             <ProductBusinessWorkflow slug={slug} workflow={businessWorkflow} product={product} />
           </section>
+          {preview}
         </div>
       )}
       {archive.dialog}

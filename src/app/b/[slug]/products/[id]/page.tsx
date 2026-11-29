@@ -4,6 +4,7 @@ import { ProductHeading } from "@/components/products/shared";
 import { ProductEditor } from "@/components/products/editor";
 import { ProductDetail } from "@/components/products/detail";
 import { loadStockMovements } from "@/lib/products/stock-history";
+import { loadOrderPreview } from "@/lib/orders/order-preview-load";
 export default async function ProductDetailPage({
   params,
   searchParams,
@@ -18,7 +19,8 @@ export default async function ProductDetailPage({
   if (!product) notFound();
   // The page opens in view mode; "Përditëso" adds ?edit=1 for the full form.
   if (!edit) {
-    const movements = await loadStockMovements(data.business.id, { productId: product.id });
+    const [movements, orderPreview] = await Promise.all([loadStockMovements(data.business.id, { productId: product.id }),
+      loadOrderPreview(data.business.id, product.id).catch(() => null)]);
     return (
       <ProductDetail
         key={product.id + (product.updated_at ?? "")}
@@ -29,6 +31,8 @@ export default async function ProductDetailPage({
         fields={data.items.fields}
         stock={data.items.stock}
         movements={movements}
+        orderPreview={orderPreview}
+        usage={data.usage}
       />
     );
   }

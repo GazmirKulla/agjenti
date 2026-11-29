@@ -98,6 +98,7 @@ export const manualSurfaces = {
   "src/lib/platform/actions.ts#saveCampaignSending": {"exception": "Platform-wide switch for campaign sending remains administrator-only."},
   "src/lib/platform/actions.ts#saveConversationLearning": {"exception": "Platform limits of learning from conversations remain administrator-only."},
   "src/lib/platform/actions.ts#saveModelTiers": {"exception": "Administrator-only model groups; platform cost policy."},
+  "src/lib/products/order-preview-actions.ts#markOrderPreviewReviewed": {"exception": "The owner marks the preview of the agent's order as reviewed; an optional note on the product that never changes what is sold or how the agent orders."},
   "src/lib/products/actions.ts#createProduct": {"operation": "product.create"},
   "src/lib/products/actions.ts#updateProduct": {"operation": "product.edit"},
   "src/lib/products/actions.ts#deleteProduct": {"operation": "product.delete"},

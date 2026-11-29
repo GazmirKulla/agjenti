@@ -19,6 +19,10 @@ import { orderFields, orderToolPolicy } from "./order-definition";
 import { orderContext } from "./order-context";
 import { automaticGraph, automaticReadiness } from "./automatic-process";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
+import { buildOrderPreview } from "@/lib/orders/order-preview";
+import { readBusinessFields } from "@/lib/items/fields";
+import { choiceLists } from "@/lib/products/variants";
+import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 
 const business = "00000000-0000-4000-8000-0000000000b1";
 const id = { standard: "00000000-0000-4000-8000-0000000000a1", variants: "00000000-0000-4000-8000-0000000000a2",
@@ -44,9 +48,10 @@ beforeEach(() => {
 
 const graph = automaticGraph(automaticReadiness({ modules: null, orderableProducts: true, localOrders: true, bookingCalendar: false, bookableServices: false } as Parameters<typeof automaticReadiness>[0]))!;
 const version: VisualVersion = { id: "automatic", businessId: business, createdAt: "today", graph };
+const customerAnswers: Record<string, string> = { customer_name: "Example Customer", customer_phone: "+355691234567", customer_city: "Tirane", customer_address: "Example address" };
 const customer = { customer_name: "Example Customer", customer_phone: "+355691234567", customer_city: "Tirane", customer_address: "Example address" };
 
-async function start(productId: string, given: Record<string, string | boolean> = {}) {
+async function start(productId: string, given: Record<string, string | boolean> = {}, withCustomer = true) {
   const definitions = compileVisualProcesses(version).filter(d => d.id === "auto_order");
   const ctx = orderContext([version]);
   const env: Environment = { mode: "test", now: 1, promptTtlMs: 60000, definitions, startableVersionIds: new Set([version.id]), tools: [orderToolPolicy()],
@@ -54,7 +59,7 @@ async function start(productId: string, given: Record<string, string | boolean> 
   const { key } = orderFields("auto_order");
   const event = { id: "start", businessId: business, conversationId: "conversation", actor: "customer" as const, message: "order" };
   const observation: Observation = { revision: 0, needsClarification: false, commands: [{ kind: "start", definitionId: "auto_order", versionId: version.id, evidence: "order",
-    initialFacts: Object.entries({ [key("productId")]: productId, ...customer, ...given }).map(([fieldId, value]) => ({ fieldId, value, evidence: "order" })) }] };
+    initialFacts: Object.entries({ [key("productId")]: productId, ...(withCustomer ? customer : {}), ...given }).map(([fieldId, value]) => ({ fieldId, value, evidence: "order" })) }] };
   const snapshot = initialSnapshot(business, "conversation", "test");
   await ctx.prepare(snapshot, definitions, observation);
   const first = transitionCustomer(snapshot, event, observation, env);
@@ -131,5 +136,34 @@ describe("an order taken from the product's own data", () => {
     expect(h.definition(h.state).fields.filter(f => f.id.startsWith("addon_")).map(f => f.id)).toEqual(["addon_frame"]);
     const [action] = h.approve(h.photo(h.state)).actions;
     expect(action.input).toMatchObject({ unitAmount: 2000 });
+  });
+  it.each(Object.entries(id))("the owner's preview asks what the agent asks, in the same order: %s", async (_name, productId) => {
+    const product = db.products.find(p => p.id === productId)!;
+    const preview = buildOrderPreview({ variants: db.variants.filter(v => v.product_id === productId) as never, lists: choiceLists(product.attributes),
+      attributes: product.attributes, priceUnit: null, spec: (product.external_spec ?? null) as LinkedSpec | null, fields: readBusinessFields(db.fields) });
+    // The real conversation: answer each question the agent waits for, until the order summary.
+    const h = await start(productId, {}, false);
+    let state = h.state; const waited: string[] = [];
+    for (let i = 0; i < 20 && h.waiting(state); i++) {
+      const fieldId = h.waiting(state)!, field = h.definition(state).fields.find(f => f.id === fieldId)!;
+      waited.push(fieldId);
+      state = field.type === "photo" ? h.photo(state)
+        : h.answer(state, [{ fieldId, value: customerAnswers[fieldId] ?? field.options?.[0] ?? "Ana", evidence: customerAnswers[fieldId] ?? field.options?.[0] ?? "Ana" }]);
+    }
+    expect(preview.asked.map(a => a.id)).toEqual(waited);
+    expect(preview.asked.filter(a => a.kind !== "customer").every(a => a.fromWebsite === Boolean(product.external_spec))).toBe(true);
+  });
+  it("the preview shows a paid extra as optional, never asked, and changes its signature when the product changes", async () => {
+    const product = db.products.find(p => p.id === id.puzzle)!;
+    const data = { variants: db.variants.filter(v => v.product_id === id.puzzle) as never, lists: {}, attributes: {}, priceUnit: null,
+      spec: product.external_spec as LinkedSpec, fields: [] };
+    const preview = buildOrderPreview(data);
+    expect(preview.optional.map(o => [o.id, o.kind])).toEqual([["addon_gift", "extra"], ["addon_frame", "extra"]]);
+    expect(preview.asked.map(a => a.kind)).toEqual(["variant", "photo", "customer", "customer", "customer", "customer"]);
+    expect(buildOrderPreview(data).signature).toBe(preview.signature);
+    expect(buildOrderPreview({ ...data, spec: { ...data.spec!, addons: [] } }).signature).not.toBe(preview.signature);
+    // A business that made the city and address optional: the agent still asks them and lets the customer skip them.
+    expect(buildOrderPreview(data, ["address", "city"]).asked.filter(a => a.kind === "customer").map(a => [a.id, a.required]))
+      .toEqual([["customer_name", true], ["customer_phone", true], ["customer_city", false], ["customer_address", false]]);
   });
 });
