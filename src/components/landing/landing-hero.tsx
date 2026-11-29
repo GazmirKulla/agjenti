@@ -36,6 +36,7 @@ const examples = [
     action: "Kontrollon stokun dhe çmimin",
     registerAction: "Regjistron porosinë",
     outcome: "Porosi te paneli", detail: "1 × Çantë bezhë · 2 500 lekë",
+    notification: { title: "Porosi e re", body: "Era H. · 1 × Çantë bezhë · 2 500 lekë" },
   },
   {
     id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
@@ -56,6 +57,7 @@ const examples = [
     action: "Kontrollon oraret e lira",
     registerAction: "Rezervon takimin",
     outcome: "Takim në kalendar", detail: "Konsultë · Nesër, 10:00",
+    notification: { title: "Rezervim i ri", body: "Ardi M. · Konsultë · Nesër, 10:00" },
   },
   {
     id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
@@ -281,6 +283,21 @@ export function LandingHero() {
               <span className="lp-phone-island" />
               <span className="lp-phone-battery" />
             </div>
+            {"notification" in example && example.notification && (
+              <div
+                className="lp-phone-notification"
+                data-visible={reached("result")}
+                data-arriving={step === "result"}
+                aria-hidden="true"
+              >
+                <span className="lp-phone-notification-icon"><BrandLogo size={20} withWordmark={false} /></span>
+                <div>
+                  <p><strong>Agjenti</strong><small>tani</small></p>
+                  <b>{example.notification.title}</b>
+                  <span>{example.notification.body}</span>
+                </div>
+              </div>
+            )}
             <header className="lp-card-heading lp-client-heading">
               <span className="lp-card-icon lp-client-avatar" aria-hidden="true">{example.participant.initials}</span>
               <div><h3>{example.participant.name}</h3><small>{channelName} · Pamja e biznesit</small></div>
