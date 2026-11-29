@@ -50,7 +50,7 @@ export default function ResetPasswordPage() {
         className="auth-content"
         style={{ width: "100%", maxWidth: 560 }}
       >
-        <Link href="/" className="auth-brand">
+        <Link href="/" className="brand-logo-heading">
           <BrandLogo size={40} />
         </Link>
         <div className="auth-card">

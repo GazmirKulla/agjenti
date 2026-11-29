@@ -27,7 +27,7 @@ export function BrandLogo({
         />
       </span>
       {withWordmark ? (
-        <span className="brand-logo-text">agjenti.app</span>
+        <span className="brand-logo-text">Agjenti.app</span>
       ) : null}
     </span>
   );

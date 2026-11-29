@@ -127,52 +127,29 @@ function LoginForm() {
     }
   }
   return (
-    <main className="auth-page">
-      <aside className="auth-story">
-        <Link href="/" className="auth-brand">
-          <BrandLogo size={40} priority />
+    <main className="auth-page auth-login">
+      <header className="auth-top">
+        <Link href="/" className="brand-logo-heading" aria-label="Agjenti.app, kryefaqja">
+          <BrandLogo size={34} priority />
         </Link>
-        <div>
-          <p className="auth-eyebrow">BIZNESI YT, GJITHMONË NË KONTAKT</p>
-          <h2>
-            Nga një bisedë,
-            <br />
-            te porosia e radhës.
-          </h2>
-          <p>
-            Bisedat, produktet dhe klientët në një hapësirë të vetme. Agjenti yt
-            AI kujdeset për hapin tjetër.
-          </p>
-          <div className="auth-preview">
-            <span>✦ Agjenti AI</span>
-            <p>Përshëndetje! Si mund t’ju ndihmoj sot?</p>
-            <small>Një panel për të gjithë ekipin tënd</small>
-          </div>
-        </div>
-        <small>Agjenti.app · Për bizneset që shesin në Instagram</small>
-      </aside>
-      <section className="auth-content">
-        <div className="auth-top">
-          <Link href="/" className="auth-back">
-            ← Kthehu te kryefaqja
-          </Link>
-          <ThemeSwitch />
-        </div>
+        <ThemeSwitch />
+      </header>
+      <section className="auth-content auth-login-content">
         <div className="auth-card">
           <h1>
             {mode === "signin"
-              ? "Mirë se u ktheve"
+              ? "Hyr në Agjenti.app"
               : mode === "signup"
                 ? "Krijo llogarinë tënde"
                 : "Harrove fjalëkalimin?"}
           </h1>
-          <p>
-            {mode === "reset"
-              ? "Vendos email-in dhe do të të dërgojmë udhëzimet për rikuperim."
-              : mode === "signup"
-                ? "Krijo llogarinë dhe përgatit hapësirën e biznesit tënd në pak hapa."
-                : "Hyr në hapësirën tënde për të menaxhuar biznesin."}
-          </p>
+          {mode !== "signin" && (
+            <p>
+              {mode === "reset"
+                ? "Vendos email-in dhe do të të dërgojmë lidhjen për ndryshimin e fjalëkalimit."
+                : "Krijo llogarinë për të përgatitur hapësirën e biznesit tënd."}
+            </p>
+          )}
           {mode !== "reset" && (
             <>
               <div className="auth-oauth">
@@ -248,10 +225,11 @@ function LoginForm() {
                 />
               </label>
               {mode !== "reset" && (
-                <label>
-                  Fjalëkalimi
+                <div className="auth-field">
+                  <label htmlFor="auth-password">Fjalëkalimi</label>
                   <div className="auth-password">
                     <input
+                      id="auth-password"
                       type={show ? "text" : "password"}
                       required
                       minLength={mode === "signup" ? 8 : undefined}
@@ -276,7 +254,7 @@ function LoginForm() {
                       {show ? "Fshih" : "Shfaq"}
                     </button>
                   </div>
-                </label>
+                </div>
               )}
               {mode === "signin" && (
                 <button
