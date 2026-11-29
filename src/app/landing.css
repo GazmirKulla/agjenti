@@ -481,9 +481,10 @@
 .lp-client[data-channel="whatsapp"] .lp-message,
 .lp-client[data-channel="whatsapp"] .lp-shared-post {
   background: var(--surface);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent),
-    0 1px 2px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.lp-client[data-channel="whatsapp"] .lp-shared-post {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .lp-client[data-channel="whatsapp"] .lp-reply {
@@ -579,14 +580,30 @@
 }
 
 .lp-message {
+  position: relative;
   justify-self: start;
   max-width: 92%;
-  margin: 0;
+  margin: 0 0 0 7px;
   padding: 7px 9px;
-  border-radius: 9px 9px 9px 2px;
+  border-radius: 0 9px 9px 9px;
   background: var(--paper);
   font-size: 13px;
   line-height: 1.35;
+  filter:
+    drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 10%, transparent))
+    drop-shadow(0 3px 8px color-mix(in srgb, var(--ink) 7%, transparent));
+}
+
+/* Bubble tail at the top corner, as in messaging apps. */
+.lp-message::before {
+  position: absolute;
+  top: 0;
+  left: -7px;
+  width: 8px;
+  height: 10px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  content: "";
 }
 
 .lp-message[data-arriving="true"] {
@@ -606,8 +623,15 @@
 
 .lp-reply {
   justify-self: end;
-  border-radius: 9px 9px 2px 9px;
+  margin: 0 7px 0 0;
+  border-radius: 9px 0 9px 9px;
   background: var(--accent-soft);
+}
+
+.lp-reply::before {
+  right: -7px;
+  left: auto;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 
 .lp-reply[data-sending="true"] {
