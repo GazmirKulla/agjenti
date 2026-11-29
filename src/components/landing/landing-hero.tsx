@@ -16,14 +16,15 @@ const sources = [
 const examples = [
   {
     id: "order", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
-    question: "A e keni çantën bezhë?",
+    participant: { name: "Era H.", initials: "EH" },
+    sharedPost: "Çantë bezhë",
+    question: "Përshëndetje! A e keni ende këtë çantë?",
     reply: "Po, është në stok dhe kushton 2 500 lekë. Ta porosis?",
     confirmation: "Po, faleminderit!",
     contact: {
       action: "Mbledh të dhënat e dërgesës",
       request: "Më dërgon emrin, numrin e telefonit dhe adresën e dërgesës?",
       customer: {
-        name: "Era H.",
         phone: "06X XXX XXXX",
         address: "Rruga e Dibrës, nr. 12, Tiranë",
       },
@@ -35,6 +36,7 @@ const examples = [
   },
   {
     id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
+    participant: { name: "Ardi M.", initials: "AM" },
     question: "A keni orar nesër për një konsultë?",
     reply: "Ora 10:00 është e lirë. Ta rezervoj?",
     confirmation: "Okay, Faleminderit :)",
@@ -42,7 +44,6 @@ const examples = [
       action: "Mbledh emrin dhe telefonin",
       request: "Patjetër! Më dërgon emrin dhe numrin e telefonit për rezervimin?",
       customer: {
-        name: "Ardi M.",
         phone: "06X XXX XXXX",
       },
     },
@@ -53,6 +54,7 @@ const examples = [
   },
   {
     id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
+    participant: { name: "Lina K.", initials: "LK" },
     question: "Deri në ç’orë jeni hapur sot?",
     reply: "Sot jemi hapur deri në orën 18:00.",
     sourceDetail: "Orari i sotëm · 09:00–18:00",
@@ -61,6 +63,7 @@ const examples = [
   },
   {
     id: "catalog", label: "Katalog", source: "catalogs", icon: "link", channel: "whatsapp",
+    participant: { name: "Dren L.", initials: "DL" },
     question: "A keni katalog për ndriçim të jashtëm?",
     reply: "Po, po të dërgoj katalogun e ndriçimit të jashtëm.",
     sourceDetail: "Ndriçim i jashtëm · Katalog PDF",
@@ -102,13 +105,14 @@ export function LandingHero() {
   }>({ index: 0, stepIndex: null, run: 0 });
   const [typed, setTyped] = useState(0);
   const example = examples[selected];
-  const channelName = example.channel === "instagram" ? "Instagram" : "WhatsApp";
+  const isWhatsApp = example.channel === "whatsapp";
+  const channelName = isWhatsApp ? "WhatsApp" : "Instagram";
   const sequence = example.contact ? withCustomerDetails : withoutConfirmation;
   const step = stepIndex === null ? null : sequence[stepIndex];
   const phase = step === null ? null : steps[step];
-  const customer: { name: string; phone: string; address?: string } | undefined = example.contact?.customer;
+  const customer: { phone: string; address?: string } | undefined = example.contact?.customer;
   const customerResponse = customer
-    ? `${customer.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}`
+    ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}`
     : undefined;
   const drafts: Partial<Record<Step, string>> = {
     typing: example.question,
@@ -116,6 +120,7 @@ export function LandingHero() {
     typeDetails: customerResponse,
   };
   const draft = step === null ? undefined : drafts[step];
+  const isComposing = draft !== undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
 
   function play(index: number) {
@@ -229,34 +234,48 @@ export function LandingHero() {
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
-          <section className="lp-client" data-focus={active("client")}>
-            <header className="lp-card-heading">
+          <section className="lp-client" data-channel={example.channel} data-focus={active("client")}>
+            <header className="lp-card-heading lp-client-heading">
+              <span className="lp-card-icon lp-client-avatar" aria-hidden="true">{example.participant.initials}</span>
+              <div><h3>{example.participant.name}</h3><small>{channelName}</small></div>
               <span className="lp-card-icon lp-channel"><Icon name={example.channel} size={18} /></span>
-              <div><h3>Klienti</h3><small>{channelName}</small></div>
             </header>
-            <div className="lp-thread">
-              <p className="lp-message">
-                <span className={!questionSent ? "lp-flow-hidden" : undefined}>{example.question}</span>
-                {!questionSent && <span className="lp-draft" aria-hidden="true">{draft?.slice(0, typed)}</span>}
-              </p>
-              <p className="lp-message lp-reply" data-visible={reached("received")}><strong>Agjenti</strong>{example.reply}</p>
-              {example.confirmation && (
-                <p className="lp-message" data-visible={confirmationSent || step === "confirm"}>
-                  <span className={!confirmationSent ? "lp-flow-hidden" : undefined}>{example.confirmation}</span>
-                  {step === "confirm" && <span className="lp-draft" aria-hidden="true">{draft?.slice(0, typed)}</span>}
-                </p>
-              )}
-              {example.contact && (
-                <>
-                  <p className="lp-message lp-reply" data-visible={reached("typeDetails")}>
-                    <strong>Agjenti</strong>{example.contact.request}
-                  </p>
-                  <p className="lp-message" data-visible={reached("typeDetails")}>
-                    <span className={!customerDetailsSent ? "lp-flow-hidden" : undefined}>{customerResponse}</span>
-                    {step === "typeDetails" && <span className="lp-draft" aria-hidden="true">{draft?.slice(0, typed)}</span>}
-                  </p>
-                </>
-              )}
+            <div className="lp-chat-body">
+              <div className="lp-thread">
+                {example.sharedPost && (
+                  <div className="lp-shared-post">
+                    <Icon name="image" size={18} />
+                    <div><small>Postim i shpërndarë</small><strong>{example.sharedPost}</strong></div>
+                  </div>
+                )}
+                <p className="lp-message" data-visible={questionSent}>{example.question}</p>
+                <p className="lp-message lp-reply" data-visible={reached("received")}><strong>Agjenti</strong>{example.reply}</p>
+                {example.confirmation && (
+                  <p className="lp-message" data-visible={confirmationSent}>{example.confirmation}</p>
+                )}
+                {example.contact && (
+                  <>
+                    <p className="lp-message lp-reply" data-visible={reached("typeDetails")}>
+                      <strong>Agjenti</strong>{example.contact.request}
+                    </p>
+                    <p className="lp-message" data-visible={customerDetailsSent}>{customerResponse}</p>
+                  </>
+                )}
+              </div>
+              <div className="lp-composer" data-writing={isComposing} aria-hidden="true">
+                <span className="lp-composer-tool">
+                  <Icon name={isWhatsApp ? "plus" : "image"} size={17} />
+                </span>
+                <div className="lp-composer-field">
+                  <span className={isComposing ? "lp-draft" : undefined}>
+                    {isComposing ? draft.slice(0, typed) : "Shkruaj një mesazh…"}
+                  </span>
+                  {isWhatsApp && !isComposing && <Icon name="paperclip" size={15} />}
+                </div>
+                <span className="lp-composer-action">
+                  <Icon name={isComposing ? "arrow" : "microphone"} size={17} />
+                </span>
+              </div>
             </div>
           </section>
 
@@ -338,7 +357,7 @@ export function LandingHero() {
               <div className="lp-result-customer">
                 <h4 id="flow-customer-title"><Icon name="customers" size={16} /> Të dhënat e klientit</h4>
                 <dl aria-labelledby="flow-customer-title">
-                  <div><dt>Klienti</dt><dd>{customer.name}</dd></div>
+                  <div><dt>Klienti</dt><dd>{example.participant.name}</dd></div>
                   <div><dt>Telefoni</dt><dd>{customer.phone}</dd></div>
                   {customer.address && <div><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>}
                 </dl>
