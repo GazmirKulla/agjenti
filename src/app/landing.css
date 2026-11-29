@@ -487,7 +487,12 @@
   box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
-.lp-client[data-channel="whatsapp"] .lp-reply {
+.lp-client[data-channel="instagram"] .lp-message,
+.lp-client[data-channel="instagram"] .lp-shared-post {
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
+}
+
+.lp-client[data-channel] .lp-reply {
   background: color-mix(in srgb, var(--accent) 24%, var(--surface));
 }
 
@@ -606,19 +611,15 @@
   content: "";
 }
 
+/* New messages slide up into the thread, like in a chat app. */
 .lp-message[data-arriving="true"] {
-  transform-origin: left center;
-  animation: lp-inbox-arrival .72s ease-out both;
+  transform-origin: left top;
+  animation: lp-message-in .45s cubic-bezier(.2, .8, .2, 1) both;
 }
 
-@keyframes lp-inbox-arrival {
-  0% { opacity: .45; transform: scale(.86); }
-  45% {
-    opacity: 1;
-    transform: scale(1.08);
-    box-shadow: 0 0 0 2px var(--lp-flow-track);
-  }
-  100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 4px transparent; }
+@keyframes lp-message-in {
+  from { opacity: 0; transform: translateY(14px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .lp-reply {
@@ -635,14 +636,8 @@
 }
 
 .lp-reply[data-sending="true"] {
-  transform-origin: right center;
-  animation: lp-outgoing-message .42s ease-out both;
-}
-
-@keyframes lp-outgoing-message {
-  from { opacity: .45; transform: scale(.94); }
-  65% { opacity: 1; transform: scale(1.03); }
-  to { opacity: 1; transform: scale(1); }
+  transform-origin: right top;
+  animation: lp-message-in .45s cubic-bezier(.2, .8, .2, 1) both;
 }
 
 .lp-reply strong {
@@ -835,7 +830,7 @@
 }
 
 .lp-flow-grid [data-focus="false"] {
-  opacity: .68;
+  opacity: .84;
 }
 
 .lp-flow-grid [data-focus="true"] {
