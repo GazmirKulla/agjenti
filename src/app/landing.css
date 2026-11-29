@@ -1076,8 +1076,9 @@
   }
 }
 
-/* Phones: the three cards sit in a swipeable row. The row follows the card
-   doing the work until the visitor swipes it themselves. */
+/* Phones: the three cards sit on a ring. The card doing the work turns to the
+   front; the other two wait behind it at the sides. A swipe or a tap on a side
+   card turns the ring by hand. */
 @media (max-width: 640px) {
   /* No wrapping card around the demo on phones. */
   .lp-flow {
@@ -1092,10 +1093,10 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage" "result";
     gap: 14px;
+    overflow-x: clip;
   }
 
-  /* Behind the row, fixed in the centre where the active card snaps:
-     two faint orbit arcs and a soft light. */
+  /* Behind the ring: two faint orbit arcs and a soft light in the centre. */
   .lp-flow-grid::before,
   .lp-flow-grid::after {
     z-index: 0;
@@ -1121,28 +1122,45 @@
   }
 
   .lp-stage {
-    position: relative;
-    z-index: 1;
-    display: flex;
+    display: grid;
     grid-area: stage;
-    align-items: center;
-    gap: 12px;
-    /* Room so the first and last cards can sit centred. */
-    padding: 6px 8%;
-    margin-inline: -16px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
+    grid-template-areas: "card";
+    touch-action: pan-y;
   }
 
-  .lp-stage::-webkit-scrollbar {
-    display: none;
+  .lp-stage > section {
+    grid-area: card;
+    align-self: center;
+    justify-self: center;
+    inline-size: min(84%, 340px);
+    transition:
+      transform .65s cubic-bezier(.2, .8, .2, 1),
+      opacity .65s ease,
+      filter .65s ease,
+      box-shadow .5s ease;
   }
 
-  /* Solid cards so the arcs and light stay behind them. */
-  .lp-flow-grid .lp-stage > [data-focus] {
+  .lp-flow-grid .lp-stage > [data-stage="front"] {
+    z-index: 2;
     opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="right"],
+  .lp-flow-grid .lp-stage > [data-stage="left"] {
+    z-index: 1;
+    opacity: .3;
+    filter: blur(1.5px);
+    cursor: pointer;
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="right"] {
+    transform: translateX(30%) scale(.72);
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="left"] {
+    transform: translateX(-30%) scale(.72);
   }
 
   /* The card doing the work lifts off the page with a deeper shadow. */
@@ -1151,13 +1169,6 @@
       0 0 0 2px var(--lp-flow-track),
       0 26px 44px -14px color-mix(in srgb, var(--ink) 38%, transparent),
       0 10px 30px color-mix(in srgb, var(--lp-signal) 20%, transparent);
-  }
-
-  .lp-stage > section {
-    flex: none;
-    align-self: center;
-    inline-size: min(84%, 340px);
-    scroll-snap-align: center;
   }
 }
 
@@ -1178,7 +1189,8 @@
   .lp-sources,
   .lp-client,
   .lp-agent,
-  .lp-result {
+  .lp-result,
+  .lp-stage > section {
     transition: none;
   }
 
