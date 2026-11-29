@@ -1183,6 +1183,10 @@
 
 /* Tablet: phone on the left, Agent and business cards stacked beside it. */
 @media (max-width: 960px) {
+  .lp-example-text small {
+    white-space: normal;
+  }
+
   .lp-flow-grid {
     --lp-chat-height: 595px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1218,12 +1222,16 @@
     background: none;
   }
 
+  /* The ring runs edge to edge; the page clips what turns off screen. */
+  .landing-page {
+    overflow-x: clip;
+  }
+
   .lp-flow-grid {
     --lp-chat-height: 600px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage" "result";
     gap: 14px;
-    overflow-x: clip;
   }
 
   /* Behind the ring: two faint orbit arcs and a soft light in the centre. */
@@ -1254,6 +1262,7 @@
   .lp-stage {
     display: grid;
     grid-area: stage;
+    margin-inline: -16px;
     grid-template-areas: "card";
     touch-action: pan-y;
   }
@@ -1310,10 +1319,6 @@
   .lp-examples button {
     gap: 6px;
     padding: 9px 8px 9px 12px;
-  }
-
-  .lp-example-text small {
-    white-space: normal;
   }
 
   .lp-example-play {
