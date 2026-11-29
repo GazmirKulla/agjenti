@@ -6,6 +6,7 @@ const tabs = [
   { id: "aftesite", href: "/admin/health/aftesite", label: "Aftësitë e Agjentit" },
   { id: "mesimi", href: "/admin/health/mesimi", label: "Agjenti që mëson" },
   { id: "raportimi", href: "/admin/health/raportimi", label: "Diçka shkoi keq" },
+  { id: "kujtesa", href: "/admin/health/kujtesa", label: "Kujtesa e Biznesit" },
 ] as const;
 
 /** Tabs across Shëndeti i Agjentit: the live figures, the capability report and the written plans. */
