@@ -1071,25 +1071,52 @@
   }
 }
 
-/* Too narrow for a side-by-side phone: centre it at phone width. */
+/* Phones: the three cards share one stage, placed on a ring. The card doing
+   the work turns to the front; the other two wait behind it at the sides. */
 @media (max-width: 640px) {
   .lp-flow-grid {
-    --lp-chat-height: 560px;
-    grid-template-areas:
-      "client client"
-      "agent sources"
-      "result result";
-    gap: 8px;
+    --lp-chat-height: 600px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage" "result";
+    gap: 14px;
+    overflow-x: clip;
   }
 
-  .lp-client {
-    justify-self: center;
-    inline-size: min(100%, 360px);
-  }
-
+  .lp-client,
   .lp-agent,
   .lp-sources {
-    align-self: start;
+    grid-area: stage;
+    align-self: center;
+    justify-self: center;
+    inline-size: min(84%, 340px);
+    transition:
+      transform .65s cubic-bezier(.2, .8, .2, 1),
+      opacity .65s ease,
+      filter .65s ease,
+      box-shadow .5s ease;
+  }
+
+  .lp-flow-grid [data-stage="front"] {
+    z-index: 2;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  .lp-flow-grid [data-stage="right"],
+  .lp-flow-grid [data-stage="left"] {
+    z-index: 1;
+    opacity: .3;
+    filter: blur(1.5px);
+    pointer-events: none;
+  }
+
+  .lp-flow-grid [data-stage="right"] {
+    transform: translateX(30%) scale(.72);
+  }
+
+  .lp-flow-grid [data-stage="left"] {
+    transform: translateX(-30%) scale(.72);
   }
 }
 
@@ -1098,11 +1125,6 @@
     display: grid;
     width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .lp-flow-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "client" "agent" "sources" "result";
   }
 }
 

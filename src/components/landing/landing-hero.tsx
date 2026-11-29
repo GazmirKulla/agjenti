@@ -115,6 +115,7 @@ const withCustomerDetails: Step[] = [
   "requestReceived", "typingDetails", "inboxDetails", "forwardDetails", "register", "result",
 ];
 const withoutConfirmation: Step[] = [...exchange, "result"];
+const stageCards: string[] = ["client", "agent", "sources"];
 // The chat shows a typing bubble on the customer's side before each customer
 // message, and on the business side while the Agent works on its answer.
 const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDetails"];
@@ -138,6 +139,11 @@ export function LandingHero() {
     ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}${closing ? ` ${closing}` : ""}`
     : undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
+  // On phones the three cards sit on a ring; the card doing the work comes to the front.
+  const stageFront = phase && stageCards.includes(phase.card) ? phase.card : "client";
+  const stage = (card: string) => ["front", "right", "left"][
+    (stageCards.indexOf(card) - stageCards.indexOf(stageFront) + stageCards.length) % stageCards.length
+  ];
 
   function play(index: number) {
     started.current = true;
@@ -237,7 +243,7 @@ export function LandingHero() {
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
-          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")}>
+          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage={stage("client")}>
             <div className="lp-phone-status" aria-hidden="true">
               <span>9:41</span>
               <span className="lp-phone-island" />
@@ -297,7 +303,7 @@ export function LandingHero() {
             </div>
           </section>
 
-          <section className="lp-agent" data-focus={active("agent")}>
+          <section className="lp-agent" data-focus={active("agent")} data-stage={stage("agent")}>
             <header className="lp-card-heading">
               <div className="lp-agent-mark" aria-hidden="true">
                 <BrandLogo size={29} withWordmark={false} />
@@ -322,7 +328,7 @@ export function LandingHero() {
             </ol>
           </section>
 
-          <section className="lp-sources" data-focus={active("sources")}>
+          <section className="lp-sources" data-focus={active("sources")} data-stage={stage("sources")}>
             <header className="lp-card-heading">
               <span className="lp-card-icon"><Icon name="businesses" size={18} /></span>
               <div><h3>{example.business.name}</h3><small>{example.business.description}</small></div>
