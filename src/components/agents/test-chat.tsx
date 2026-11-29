@@ -26,7 +26,7 @@ const reasons: Record<string, string> = {
 };
 const initialChat: TestConversation = { id: "initial", title: "Bisedë e re", entries: [], updatedAt: 0 };
 type Upload = { id: string; file: File; preview?: string };
-export function AgentTestChat({ slug, businessName, userId, configurationDraft, advanced = false, renderInspector, knowledge, knowledgeFocus, profileHref }: {
+export function AgentTestChat({ slug, businessName, userId, configurationDraft, advanced = false, renderInspector, knowledge, knowledgeFocus, profileHref, startDraft }: {
   slug: string; businessName: string; userId: string; configurationDraft?: string; advanced?: boolean;
   /** The business's knowledge by id, to show what each reply read and link back to it. */
   knowledge?: TestKnowledge;
@@ -35,6 +35,8 @@ export function AgentTestChat({ slug, businessName, userId, configurationDraft, 
   /** Where Ndrysho këtu opens the business profile ("" on the profile page itself: a link to the field). */
   profileHref?: string;
   renderInspector?: (entry: ChatEntry | undefined, chat: TestConversation) => ReactNode;
+  /** Opened from a product's «Provoje»: a new test conversation with this customer message in the composer, not sent. */
+  startDraft?: string;
 }) {
   // The topic this test sits beside: an editor opened from a reply leads back to it.
   const pathname = usePathname();
@@ -116,8 +118,17 @@ export function AgentTestChat({ slug, businessName, userId, configurationDraft, 
     } catch {
       setStorageNotice("Historiku ruhet vetëm gjatë kësaj vizite; ruajtja e shfletuesit nuk është e disponueshme.");
     }
+    // «Provoje»: a fresh test conversation, the owner's message ready to edit or send.
+    if (startDraft && !advanced) {
+      const fresh = newConversation();
+      setChats(current => [fresh, ...current.filter(c => c.entries.length || c.outbox?.length)].slice(0, 8));
+      setActiveId(fresh.id);
+      setDraft(startDraft);
+    }
     setCanSpeak("speechSynthesis" in window);
     setReady(true);
+    // startDraft is read once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey, advanced]);
   useEffect(() => {
     if (!ready) return;

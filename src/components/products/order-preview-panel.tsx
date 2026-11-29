@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Modal } from "@/components/modal/modal";
 import { markOrderPreviewReviewed } from "@/lib/products/order-preview-actions";
 import type { OrderPreview, PreviewItem } from "@/lib/orders/order-preview";
@@ -36,7 +37,8 @@ function Item({ item, currency, optional = false }: { item: PreviewItem; currenc
 /**
  * «Si do ta marrë Agjenti porosinë»: what the agent fills in, what it asks the customer and in what order,
  * and what it accepts only when the customer gives it. Built on the server by the same composition the agent
- * runs (buildOrderPreview). «Në rregull» is optional; «Ndrysho» opens the product's editor in a modal.
+ * runs (buildOrderPreview). «Në rregull» is optional; «Ndrysho» opens the product's editor in a modal;
+ * «Provoje» opens a test conversation with the real agent in test mode.
  */
 export function OrderPreviewPanel({ slug, productId, state, currency, process, editor }: {
   slug: string; productId: string; state: OrderPreviewState | null; currency: string;
@@ -95,6 +97,8 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
       <div className="order-preview-actions">
         {!reviewed && <button type="button" className="btn btn-primary" disabled={pending} onClick={confirm}>{pending ? "Duke ruajtur…" : "Në rregull"}</button>}
         <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>Ndrysho</button>
+        {/* The real agent in test mode («Provo Agjentin»): nothing is saved as an order, no customer is messaged. */}
+        <Link className="btn btn-ghost" href={`/b/${slug}/agents/test?product=${productId}`}>Provoje</Link>
         {notice && <span role="status" className={notice.error ? "form-error" : "muted-copy"}>{notice.text}</span>}
       </div>
       {editing && (
