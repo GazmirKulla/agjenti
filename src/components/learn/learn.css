@@ -76,6 +76,7 @@
 .learn-search-used { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-muted); }
 .learn-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .learn-filters button { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.learn-filters button svg { flex-shrink: 0; }
 .learn-filters button span { color: var(--ink-muted); font-size: 12px; }
 .learn-filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .learn-filters button[aria-pressed="true"] span { color: inherit; opacity: .75; }

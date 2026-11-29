@@ -2,9 +2,10 @@
 
 import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { Icon } from "@/components/dashboard/icon";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 
-type Tab = { id: string; label: string; panel: ReactNode };
+type Tab = { id: string; label: string; icon: string; panel: ReactNode };
 
 export function BehaviorTabs({ tabs }: { tabs: Tab[] }) {
   const baseId = useId();
@@ -49,7 +50,7 @@ export function BehaviorTabs({ tabs }: { tabs: Tab[] }) {
         aria-controls={`${baseId}-panel-${tab.id}`}
         tabIndex={tab.id === current.id ? 0 : -1}
         onClick={() => select(tab.id)}
-      >{t(tab.label)}</button>)}
+      ><Icon name={tab.icon} size={16} />{t(tab.label)}</button>)}
     </div>
     {tabs.map(tab => <div
       key={tab.id}

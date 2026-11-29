@@ -20,10 +20,9 @@ const channelPaths = ["integrations", "instagram", "whatsapp"];
 const ownEntryIds = new Set(["activity", "reports"]);
 
 const behaviorIds = { communication: "agents", orders: "agent-orders", bookings: "agent-bookings", workflows: "workflows" } as const;
-const behaviorIcons = { communication: "agents", orders: "orders", bookings: "calendar", workflows: "workflows" } as const;
 /** The Sjellja tabs as links (search, highlighting, the mobile app): one list, from agentBehaviorTabs. */
 export function agentBehaviorLinks(ids: readonly string[]): WorkspaceLink[] {
-  return agentBehaviorTabs(ids).map(tab => ({ id: behaviorIds[tab.id], path: tab.path, label: tab.label, icon: behaviorIcons[tab.id] }));
+  return agentBehaviorTabs(ids).map(tab => ({ id: behaviorIds[tab.id], path: tab.path, label: tab.label, icon: tab.icon }));
 }
 
 export function agentWorkspaceLinks(ids: readonly string[]): WorkspaceLink[] {

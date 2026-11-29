@@ -1,10 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { ReadonlyURLSearchParams, useSearchParams } from "next/navigation";
 import Page from "./page";
 import { legacyDashboardProfile } from "@/lib/dashboard/profile/legacy";
 import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
 
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/navigation")>(),
+  useSearchParams: vi.fn(),
+}));
 vi.mock("@/lib/tenant/access", () => ({
   getSessionUser: async () => ({ id: "owner" }),
   requireBusinessAccess: async () => ({ business: { id: "business", slug: "shop" } }),
@@ -25,6 +30,7 @@ vi.mock("@/components/workflows/workflow-settings", () => ({
 }));
 
 async function render(tab: string, modules: ("orders" | "bookings" | "workflows")[], flow?: string) {
+  vi.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams({ tab }));
   vi.mocked(loadNavigationProfile).mockResolvedValue({
     ...legacyDashboardProfile, enabledModules: modules, navigationItems: modules,
   });
@@ -35,14 +41,19 @@ async function render(tab: string, modules: ("orders" | "bookings" | "workflows"
 it.each(["communication", "orders", "bookings", "workflows"])("keeps the %s tab inside Sjellja", async (tab) => {
   const html = await render(tab, ["orders", "bookings", "workflows"], "selected-flow");
   expect(html).toContain("<h1>Sjellja</h1>");
-  expect(html.match(/href="\/b\/shop\/agents\/process\?tab=[^"]+"/g)).toHaveLength(4);
-  expect(html).toContain(`aria-current="page" href="/b/shop/agents/process?tab=${tab}"`);
-  expect(html.match(/id="[^"]+-panel"/g)).toEqual([`id="${tab}-panel"`]);
+  const buttons = html.match(/<button[^>]+role="tab"[^>]*>.*?<\/button>/g) ?? [];
+  expect(buttons).toHaveLength(4);
+  expect(buttons.every(button => /<svg[^>]*aria-hidden="true"/.test(button))).toBe(true);
+  const selected = buttons.filter(button => button.includes('aria-selected="true"'));
+  expect(selected).toHaveLength(1);
+  expect(selected[0]).toContain(`-tab-${tab}"`);
+  expect(html.match(/id="(communication|orders|bookings|workflows)-panel"/g)).toEqual([`id="${tab}-panel"`]);
   if (tab === "workflows") expect(html).toContain('data-flow="selected-flow"');
 });
 
 it.each(["workflows", "orders", "unknown"])("falls back to communication when %s is unavailable", async (tab) => {
   const html = await render(tab, []);
   expect(html).toContain('id="communication-panel"');
-  expect(html).not.toMatch(/\?tab=(workflows|orders|bookings)/);
+  expect(html.match(/role="tab"/g)).toHaveLength(1);
+  expect(html).toContain('aria-selected="true"');
 });

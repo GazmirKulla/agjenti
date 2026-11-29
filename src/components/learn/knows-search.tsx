@@ -20,9 +20,14 @@ export type KnowsDetail =
   | { kind: "link"; href: string; label: string; note: string };
 export type KnowsRow = { key: string; icon: string; type: KnowsType; kind: string; title: string; source: string; text: string; used: boolean; note?: string; detail: KnowsDetail };
 
-const filters: { id: KnowsType | "all"; label: string }[] = [
-  { id: "all", label: "Të gjitha" }, { id: "business", label: "Biznesi" }, { id: "knowledge", label: "Njohuritë" }, { id: "catalog", label: "Katalogët dhe linket" },
-  { id: "calendar", label: "Kalendari" }, { id: "rule", label: "Rregullat" }, { id: "lesson", label: "Mësimet" },
+const filters: { id: KnowsType | "all"; label: string; icon: string }[] = [
+  { id: "all", label: "Të gjitha", icon: "dashboard" },
+  { id: "business", label: "Biznesi", icon: "store" },
+  { id: "knowledge", label: "Njohuritë", icon: "knowledge" },
+  { id: "catalog", label: "Katalogët dhe linket", icon: "link" },
+  { id: "calendar", label: "Kalendari", icon: "calendar" },
+  { id: "rule", label: "Rregullat", icon: "agents" },
+  { id: "lesson", label: "Mësimet", icon: "chat" },
 ];
 // Search is a find-in-list over what the owner sees (titles, sources, text): it never interprets a customer's words.
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("sq");
@@ -170,7 +175,7 @@ export function KnowsSearch({ slug, rows, open: initial }: { slug: string; rows:
     </div>
     <div className="learn-filters" role="group" aria-label="Lloji">
       {filters.filter(filter => filter.id === "all" || counts[filter.id]).map(filter => <button key={filter.id} type="button" aria-pressed={type === filter.id} onClick={() => setType(filter.id)}>
-        {filter.label} <span>{counts[filter.id]}</span>
+        <Icon name={filter.icon} size={14} />{filter.label} <span>{counts[filter.id]}</span>
       </button>)}
     </div>
     {message && <p className="knowledge-source-message" role="status">{message}</p>}
