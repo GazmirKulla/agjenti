@@ -190,7 +190,10 @@
 
 .lp-flow-grid {
   --lp-flow-track: color-mix(in srgb, var(--lp-signal) 54%, var(--surface));
-  --lp-main-card-height: clamp(370px, 31vw, 420px);
+  /* Sized to fit the longest example (Porosi) so switching examples never moves the layout. */
+  --lp-main-card-height: 490px;
+  --lp-chat-height: var(--lp-main-card-height);
+  --lp-result-height: 180px;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.1fr);
   grid-template-areas:
@@ -462,6 +465,7 @@
   grid-area: client;
   display: flex;
   flex-direction: column;
+  block-size: var(--lp-chat-height);
   padding: 0;
 }
 
@@ -498,13 +502,19 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   border-radius: 0 0 15px 15px;
 }
 
+/* Fixed-height chat: the thread scrolls like a real conversation. */
 .lp-thread {
   display: grid;
   overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   flex: 1;
+  min-height: 0;
   align-content: start;
   gap: 6px;
   padding: 10px;
@@ -702,6 +712,7 @@
 
 .lp-result {
   grid-area: result;
+  min-block-size: var(--lp-result-height);
   border-color: var(--lp-flow-track);
 }
 
@@ -719,6 +730,7 @@
 
 .lp-result:has(> .lp-result-customer) {
   display: grid;
+  align-content: center;
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
@@ -878,6 +890,10 @@
     0 8px 26px color-mix(in srgb, var(--lp-signal) 22%, transparent);
 }
 
+.lp-thread [data-visible="false"] {
+  display: none;
+}
+
 .lp-flow-grid [data-visible="false"] {
   visibility: hidden;
 }
@@ -950,7 +966,9 @@
 
 @media (max-width: 960px) {
   .lp-flow-grid {
-    --lp-main-card-height: 340px;
+    --lp-main-card-height: 360px;
+    --lp-chat-height: 440px;
+    --lp-result-height: 215px;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     grid-template-areas:
       "client client"
@@ -973,6 +991,8 @@
 
   .lp-flow-grid {
     --lp-main-card-height: 320px;
+    --lp-chat-height: 490px;
+    --lp-result-height: 260px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "client" "agent" "sources" "result";
   }
