@@ -78,6 +78,8 @@ const transferDuration = 850;
 const inboxArrivalDuration = 1100;
 
 const steps = {
+  // Empty chat first, so the viewer sees the first message arrive.
+  waiting: { card: "client", duration: 1200, label: "Në pritje të mesazhit të klientit", icon: "inbox" },
   inboxMessage: { card: "client", duration: inboxArrivalDuration, label: "Mesazhi mbërrin në Inbox", icon: "inbox" },
   forwardMessage: { card: "client", duration: transferDuration, label: "Mesazhi kalon nga Inbox-i te Agjenti", icon: "arrow" },
   analyze: { card: "agent", duration: 2200, label: "Agjenti analizon kërkesën", icon: "spark" },
@@ -98,18 +100,19 @@ const steps = {
 } as const;
 
 type Step = keyof typeof steps;
-const exchange: Step[] = ["inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
+const exchange: Step[] = ["waiting", "inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
 const withCustomerDetails: Step[] = [
   ...exchange, "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
   "inboxDetails", "forwardDetails", "register", "result",
 ];
 const withoutConfirmation: Step[] = [...exchange, "result"];
 export function LandingHero() {
-  const figureRef = useRef<HTMLElement>(null);
+  const chatRef = useRef<HTMLElement>(null);
   const started = useRef(false);
-  const [{ index: selected, stepIndex, run }, setPlayback] = useState<{
-    index: number; stepIndex: number | null; run: number;
-  }>({ index: 0, stepIndex: null, run: 0 });
+  // Starts on the empty chat, paused until the chat scrolls into view.
+  const [{ index: selected, stepIndex, run, paused }, setPlayback] = useState<{
+    index: number; stepIndex: number | null; run: number; paused: boolean;
+  }>({ index: 0, stepIndex: 0, run: 0, paused: true });
   const example = examples[selected];
   const isWhatsApp = example.channel === "whatsapp";
   const channelName = isWhatsApp ? "WhatsApp" : "Instagram";
@@ -125,28 +128,32 @@ export function LandingHero() {
   function play(index: number) {
     started.current = true;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1 }));
+    setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1, paused: false }));
   }
 
   function finish() {
-    setPlayback((current) => ({ ...current, stepIndex: null }));
+    setPlayback((current) => ({ ...current, stepIndex: null, paused: false }));
   }
 
   useEffect(() => {
-    const figure = figureRef.current;
-    if (!figure || !("IntersectionObserver" in window)) return;
+    const chat = chatRef.current;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!chat || !("IntersectionObserver" in window) || preference.matches) {
+      started.current = true;
+      setPlayback((current) => ({ ...current, stepIndex: null, paused: false }));
+      return;
+    }
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      if (!started.current && !preference.matches) {
+      if (!started.current) {
         started.current = true;
-        setPlayback((current) => ({ ...current, stepIndex: 0 }));
+        setPlayback((current) => ({ ...current, paused: false }));
       }
-    }, { threshold: .35 });
-    observer.observe(figure);
+    }, { threshold: .6 });
+    observer.observe(chat);
     const stopForReducedMotion = (event: MediaQueryListEvent) => {
-      if (event.matches) setPlayback((current) => ({ ...current, stepIndex: null }));
+      if (event.matches) setPlayback((current) => ({ ...current, stepIndex: null, paused: false }));
     };
     preference.addEventListener("change", stopForReducedMotion);
     return () => {
@@ -156,13 +163,13 @@ export function LandingHero() {
   }, []);
 
   useEffect(() => {
-    if (stepIndex === null || !phase) return;
+    if (paused || stepIndex === null || !phase) return;
     const advance = window.setTimeout(() => {
       const next = stepIndex + 1;
       setPlayback((current) => ({ ...current, stepIndex: next < sequence.length ? next : null }));
     }, phase.duration);
     return () => window.clearTimeout(advance);
-  }, [stepIndex, phase, sequence, run]);
+  }, [paused, stepIndex, phase, sequence, run]);
 
   function reached(target: Step) {
     const position = sequence.indexOf(target);
@@ -197,7 +204,7 @@ export function LandingHero() {
         </div>
       </div>
 
-      <figure ref={figureRef} className="lp-flow" id="si-funksionon" aria-labelledby="flow-title">
+      <figure className="lp-flow" id="si-funksionon" aria-labelledby="flow-title">
         <figcaption className="lp-flow-heading">
           <div>
             <h2 id="flow-title">Si funksionon</h2>
@@ -220,7 +227,7 @@ export function LandingHero() {
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
-          <section className="lp-client" data-channel={example.channel} data-focus={active("client")}>
+          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")}>
             <header className="lp-card-heading lp-client-heading">
               <span className="lp-card-icon lp-client-avatar" aria-hidden="true">{example.participant.initials}</span>
               <div><h3>{example.participant.name}</h3><small>{channelName} · Pamja e biznesit</small></div>
