@@ -79,7 +79,10 @@ const inboxArrivalDuration = 1100;
 
 const steps = {
   // Empty chat first, so the viewer sees the first message arrive.
-  waiting: { card: "client", duration: 1200, label: "Në pritje të mesazhit të klientit", icon: "inbox" },
+  waiting: { card: "client", duration: 700, label: "Në pritje të mesazhit të klientit", icon: "inbox" },
+  typingMessage: { card: "client", duration: 1500, label: "Klienti po shkruan", icon: "edit" },
+  typingConfirmation: { card: "client", duration: 1300, label: "Klienti po shkruan", icon: "edit" },
+  typingDetails: { card: "client", duration: 1600, label: "Klienti po shkruan", icon: "edit" },
   inboxMessage: { card: "client", duration: inboxArrivalDuration, label: "Mesazhi mbërrin në Inbox", icon: "inbox" },
   forwardMessage: { card: "client", duration: transferDuration, label: "Mesazhi kalon nga Inbox-i te Agjenti", icon: "arrow" },
   analyze: { card: "agent", duration: 2200, label: "Agjenti analizon kërkesën", icon: "spark" },
@@ -100,10 +103,10 @@ const steps = {
 } as const;
 
 type Step = keyof typeof steps;
-const exchange: Step[] = ["waiting", "inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
+const exchange: Step[] = ["waiting", "typingMessage", "inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
 const withCustomerDetails: Step[] = [
-  ...exchange, "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
-  "inboxDetails", "forwardDetails", "register", "result",
+  ...exchange, "typingConfirmation", "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
+  "typingDetails", "inboxDetails", "forwardDetails", "register", "result",
 ];
 const withoutConfirmation: Step[] = [...exchange, "result"];
 export function LandingHero() {
@@ -224,6 +227,11 @@ export function LandingHero() {
 
         <div className="lp-flow-grid" id="flow-example">
           <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")}>
+            <div className="lp-phone-status" aria-hidden="true">
+              <span>9:41</span>
+              <span className="lp-phone-island" />
+              <span className="lp-phone-battery" />
+            </div>
             <header className="lp-card-heading lp-client-heading">
               <span className="lp-card-icon lp-client-avatar" aria-hidden="true">{example.participant.initials}</span>
               <div><h3>{example.participant.name}</h3><small>{channelName} · Pamja e biznesit</small></div>
@@ -251,6 +259,11 @@ export function LandingHero() {
                     </p>
                     <p className="lp-message" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>{customerResponse}</p>
                   </>
+                )}
+                {(step === "typingMessage" || step === "typingConfirmation" || step === "typingDetails") && (
+                  <div className="lp-message lp-typing" data-arriving="true" aria-hidden="true">
+                    <span /><span /><span />
+                  </div>
                 )}
               </div>
               <div className="lp-composer" aria-hidden="true">
