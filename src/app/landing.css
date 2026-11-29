@@ -259,9 +259,34 @@
 }
 
 .lp-client-avatar {
+  width: 38px;
+  height: 38px;
+  border: 2px solid transparent;
   border-radius: 50%;
-  font-size: 13px;
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)) padding-box,
+    linear-gradient(var(--lp-rule), var(--lp-rule)) border-box;
+  color: var(--lp-signal);
+  font-size: 12px;
   font-weight: 750;
+  letter-spacing: .02em;
+}
+
+/* Story-style ring on Instagram. */
+.lp-client[data-channel="instagram"] .lp-client-avatar {
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)) padding-box,
+    linear-gradient(45deg, #f9ce34, #ee2a7b 55%, #6228d7) border-box;
+}
+
+.lp-client[data-channel="instagram"] .lp-channel {
+  background: color-mix(in srgb, #d62976 10%, var(--surface));
+  color: #d62976;
+}
+
+.lp-client[data-channel="whatsapp"] .lp-channel {
+  background: color-mix(in srgb, #25d366 14%, var(--surface));
+  color: #128c4a;
 }
 
 .lp-sources {
@@ -441,8 +466,31 @@
 }
 
 .lp-client-heading {
-  padding: 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--lp-rule);
+}
+
+.lp-client-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.lp-client-heading h3 {
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.lp-client-heading small {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-client-heading .lp-channel {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
 }
 
 .lp-chat-body {
