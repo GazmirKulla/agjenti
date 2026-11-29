@@ -519,8 +519,7 @@
   color: var(--info);
 }
 
-.lp-client[data-channel="whatsapp"] .lp-composer-action,
-.lp-composer[data-writing="true"] .lp-composer-action {
+.lp-client[data-channel="whatsapp"] .lp-composer-action {
   width: 33px;
   border-radius: 50%;
   background: var(--accent-soft);
@@ -561,6 +560,21 @@
   background: var(--paper);
   font-size: 13px;
   line-height: 1.35;
+}
+
+.lp-message[data-arriving="true"] {
+  transform-origin: left center;
+  animation: lp-inbox-arrival .72s ease-out both;
+}
+
+@keyframes lp-inbox-arrival {
+  0% { opacity: .45; transform: scale(.86); }
+  45% {
+    opacity: 1;
+    transform: scale(1.08);
+    box-shadow: 0 0 0 2px var(--lp-flow-track);
+  }
+  100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 4px transparent; }
 }
 
 .lp-reply {
@@ -772,19 +786,6 @@
   visibility: hidden;
 }
 
-.lp-draft {
-  color: var(--ink);
-}
-
-.lp-draft::after {
-  display: inline-block;
-  height: .9em;
-  margin-inline-start: 2px;
-  border-inline-start: 1px solid var(--lp-signal);
-  vertical-align: -.08em;
-  content: "";
-}
-
 .lp-questions {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr);
@@ -904,6 +905,7 @@
     transition: none;
   }
 
+  .lp-message[data-arriving="true"],
   .lp-sources li[data-selecting="true"],
   .lp-source-detail[data-selecting="true"],
   .lp-agent-actions li[data-state="active"],

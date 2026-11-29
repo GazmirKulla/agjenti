@@ -73,29 +73,34 @@ const examples = [
 ];
 
 const transferDuration = 850;
+const inboxArrivalDuration = 1100;
 
 const steps = {
-  typing: { card: "client", duration: 3600, label: "Klienti po shkruan", icon: "edit" },
-  send: { card: "client", duration: transferDuration, label: "Klienti dërgon mesazhin", icon: "arrow" },
+  inboxMessage: { card: "client", duration: inboxArrivalDuration, label: "Mesazhi mbërrin në Inbox", icon: "inbox" },
+  forwardMessage: { card: "client", duration: transferDuration, label: "Mesazhi kalon nga Inbox-i te Agjenti", icon: "arrow" },
   analyze: { card: "agent", duration: 2200, label: "Agjenti analizon kërkesën", icon: "spark" },
   lookup: { card: "agent", duration: transferDuration, label: "Agjenti kërkon te të dhënat e biznesit", icon: "search" },
   source: { card: "sources", duration: 2700, label: "Gjendet informacioni përkatës", icon: "knowledge" },
   return: { card: "sources", duration: transferDuration, label: "Informacioni kalon te Agjenti", icon: "arrow" },
   compose: { card: "agent", duration: 2400, label: "Agjenti përgatit përgjigjen", icon: "edit" },
-  reply: { card: "agent", duration: transferDuration, label: "Agjenti i dërgon përgjigjen klientit", icon: "arrow" },
+  reply: { card: "agent", duration: transferDuration, label: "Agjenti dërgon përgjigjen automatikisht", icon: "arrow" },
   received: { card: "client", duration: 2200, label: "Klienti merr përgjigjen", icon: "inbox" },
-  confirm: { card: "client", duration: 2900, label: "Klienti shkruan konfirmimin", icon: "edit" },
-  confirmSend: { card: "client", duration: transferDuration, label: "Klienti dërgon konfirmimin", icon: "arrow" },
-  requestDetails: { card: "agent", duration: transferDuration, label: "Agjenti kërkon të dhënat e klientit", icon: "inbox" },
-  typeDetails: { card: "client", duration: 4100, label: "Klienti shkruan të dhënat", icon: "edit" },
-  sendDetails: { card: "client", duration: transferDuration, label: "Klienti dërgon të dhënat", icon: "arrow" },
+  inboxConfirmation: { card: "client", duration: inboxArrivalDuration, label: "Konfirmimi mbërrin në Inbox", icon: "inbox" },
+  forwardConfirmation: { card: "client", duration: transferDuration, label: "Konfirmimi kalon te Agjenti", icon: "arrow" },
+  prepareDetails: { card: "agent", duration: 2400, label: "Agjenti përgatit kërkesën për të dhënat", icon: "edit" },
+  requestDetails: { card: "agent", duration: transferDuration, label: "Agjenti dërgon kërkesën për të dhënat", icon: "inbox" },
+  inboxDetails: { card: "client", duration: inboxArrivalDuration, label: "Të dhënat mbërrijnë në Inbox", icon: "inbox" },
+  forwardDetails: { card: "client", duration: transferDuration, label: "Të dhënat kalojnë te Agjenti", icon: "arrow" },
   register: { card: "agent", duration: 1900, label: "Agjenti merr konfirmimin dhe regjistron kërkesën", icon: "check" },
   result: { card: "result", duration: 2600, label: "Rezultati", icon: "check" },
 } as const;
 
 type Step = keyof typeof steps;
-const exchange: Step[] = ["typing", "send", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
-const withCustomerDetails: Step[] = [...exchange, "confirm", "confirmSend", "requestDetails", "typeDetails", "sendDetails", "register", "result"];
+const exchange: Step[] = ["inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
+const withCustomerDetails: Step[] = [
+  ...exchange, "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
+  "inboxDetails", "forwardDetails", "register", "result",
+];
 const withoutConfirmation: Step[] = [...exchange, "result"];
 export function LandingHero() {
   const figureRef = useRef<HTMLElement>(null);
@@ -103,7 +108,6 @@ export function LandingHero() {
   const [{ index: selected, stepIndex, run }, setPlayback] = useState<{
     index: number; stepIndex: number | null; run: number;
   }>({ index: 0, stepIndex: null, run: 0 });
-  const [typed, setTyped] = useState(0);
   const example = examples[selected];
   const isWhatsApp = example.channel === "whatsapp";
   const channelName = isWhatsApp ? "WhatsApp" : "Instagram";
@@ -114,18 +118,10 @@ export function LandingHero() {
   const customerResponse = customer
     ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}`
     : undefined;
-  const drafts: Partial<Record<Step, string>> = {
-    typing: example.question,
-    confirm: example.confirmation,
-    typeDetails: customerResponse,
-  };
-  const draft = step === null ? undefined : drafts[step];
-  const isComposing = draft !== undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
 
   function play(index: number) {
     started.current = true;
-    setTyped(0);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1 }));
   }
@@ -159,30 +155,18 @@ export function LandingHero() {
 
   useEffect(() => {
     if (stepIndex === null || !phase) return;
-    const start = performance.now();
-    const typing = draft ? window.setInterval(() => {
-      const progress = Math.min(1, (performance.now() - start) / (phase.duration * .84));
-      setTyped(Math.floor(progress * draft.length));
-    }, 45) : undefined;
     const advance = window.setTimeout(() => {
-      setTyped(0);
       const next = stepIndex + 1;
       setPlayback((current) => ({ ...current, stepIndex: next < sequence.length ? next : null }));
     }, phase.duration);
-    return () => {
-      window.clearInterval(typing);
-      window.clearTimeout(advance);
-    };
-  }, [stepIndex, phase, draft, sequence, run]);
+    return () => window.clearTimeout(advance);
+  }, [stepIndex, phase, sequence, run]);
 
   function reached(target: Step) {
     const position = sequence.indexOf(target);
     return position !== -1 && (stepIndex === null || stepIndex >= position);
   }
 
-  const questionSent = step !== "typing";
-  const confirmationSent = reached("confirmSend");
-  const customerDetailsSent = reached("sendDetails");
   const sourceFound = reached("source");
   const status = step === "result" ? example.outcome : step === "register" && example.registerAction
     ? example.id === "order" ? "Agjenti krijon porosinë" : "Agjenti rezervon takimin"
@@ -194,7 +178,7 @@ export function LandingHero() {
     { from: "compose", until: "received", label: "Përgatit dhe dërgon përgjigjen", icon: "inbox" },
   ];
   if (example.contact) {
-    agentActions.push({ from: "requestDetails", until: "register", label: "Mbledh të dhënat e klientit", icon: "file" });
+    agentActions.push({ from: "prepareDetails", until: "register", label: "Mbledh të dhënat e klientit", icon: "file" });
   }
   if (example.registerAction) {
     agentActions.push({ from: "register", until: "result", label: example.registerAction, icon: example.icon });
@@ -237,43 +221,41 @@ export function LandingHero() {
           <section className="lp-client" data-channel={example.channel} data-focus={active("client")}>
             <header className="lp-card-heading lp-client-heading">
               <span className="lp-card-icon lp-client-avatar" aria-hidden="true">{example.participant.initials}</span>
-              <div><h3>{example.participant.name}</h3><small>{channelName}</small></div>
+              <div><h3>{example.participant.name}</h3><small>{channelName} · Pamja e biznesit</small></div>
               <span className="lp-card-icon lp-channel"><Icon name={example.channel} size={18} /></span>
             </header>
             <div className="lp-chat-body">
-              <div className="lp-thread">
+              <div className="lp-thread" key={run}>
                 {example.sharedPost && (
                   <div className="lp-shared-post">
                     <Icon name="image" size={18} />
                     <div><small>Postim i shpërndarë</small><strong>{example.sharedPost}</strong></div>
                   </div>
                 )}
-                <p className="lp-message" data-visible={questionSent}>{example.question}</p>
-                <p className="lp-message lp-reply" data-visible={reached("received")}><strong>Agjenti</strong>{example.reply}</p>
+                <p className="lp-message" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>{example.question}</p>
+                <p className="lp-message lp-reply" data-visible={reached("reply")}><strong>Agjenti</strong>{example.reply}</p>
                 {example.confirmation && (
-                  <p className="lp-message" data-visible={confirmationSent}>{example.confirmation}</p>
+                  <p className="lp-message" data-visible={reached("inboxConfirmation")} data-arriving={step === "inboxConfirmation"}>{example.confirmation}</p>
                 )}
                 {example.contact && (
                   <>
-                    <p className="lp-message lp-reply" data-visible={reached("typeDetails")}>
+                    <p className="lp-message lp-reply" data-visible={reached("requestDetails")}>
                       <strong>Agjenti</strong>{example.contact.request}
                     </p>
-                    <p className="lp-message" data-visible={customerDetailsSent}>{customerResponse}</p>
+                    <p className="lp-message" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>{customerResponse}</p>
                   </>
                 )}
               </div>
-              <div className="lp-composer" data-writing={isComposing} aria-hidden="true">
+              <div className="lp-composer" aria-hidden="true">
                 <span className="lp-composer-tool">
                   <Icon name={isWhatsApp ? "plus" : "image"} size={17} />
                 </span>
                 <div className="lp-composer-field">
-                  <span className={isComposing ? "lp-draft" : undefined}>
-                    {isComposing ? draft.slice(0, typed) : "Shkruaj një mesazh…"}
-                  </span>
-                  {isWhatsApp && !isComposing && <Icon name="paperclip" size={15} />}
+                  <span>Shkruaj një mesazh…</span>
+                  {isWhatsApp && <Icon name="paperclip" size={15} />}
                 </div>
                 <span className="lp-composer-action">
-                  <Icon name={isComposing ? "arrow" : "microphone"} size={17} />
+                  <Icon name="microphone" size={17} />
                 </span>
               </div>
             </div>
@@ -337,8 +319,8 @@ export function LandingHero() {
 
           <div className="lp-flow-links lp-chat-line" aria-hidden="true">
             <div className="lp-flow-link">
-              <span>{step === "confirmSend" ? "Konfirmimi" : step === "sendDetails" ? "Të dhënat" : "Mesazhi"}</span>
-              {(step === "send" || step === "confirmSend" || step === "sendDetails") && packet}
+              <span>{step === "forwardConfirmation" ? "Konfirmimi" : step === "forwardDetails" ? "Të dhënat" : "Mesazhi"}</span>
+              {(step === "forwardMessage" || step === "forwardConfirmation" || step === "forwardDetails") && packet}
             </div>
             <div className="lp-flow-link lp-flow-back">
               <span>{step === "requestDetails" ? "Kërkesa" : "Përgjigjja"}</span>
