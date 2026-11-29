@@ -236,7 +236,7 @@ export function LandingHero() {
             <div className="lp-chat-body">
               <div className="lp-thread" key={run}>
                 {example.sharedPost && (
-                  <div className="lp-shared-post">
+                  <div className="lp-shared-post" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>
                     {example.sharedPostImage
                       ? <Image src={example.sharedPostImage} alt="" width={44} height={44} />
                       : <Icon name="image" size={18} />}

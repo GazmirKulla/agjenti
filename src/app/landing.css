@@ -613,7 +613,8 @@
 }
 
 /* Customer messages slide in from the left, the Agent's from the right. */
-.lp-message[data-arriving="true"] {
+.lp-message[data-arriving="true"],
+.lp-shared-post[data-arriving="true"] {
   animation: lp-message-from-left .55s cubic-bezier(.2, .8, .2, 1) both;
 }
 
@@ -968,6 +969,7 @@
   }
 
   .lp-message[data-arriving="true"],
+  .lp-shared-post[data-arriving="true"],
   .lp-reply[data-sending="true"],
   .lp-sources li[data-selecting="true"],
   .lp-source-detail[data-selecting="true"],
