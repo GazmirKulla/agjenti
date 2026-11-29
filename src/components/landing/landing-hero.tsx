@@ -17,6 +17,7 @@ const sources = [
 const examples = [
   {
     id: "order", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
+    business: { name: "Atelier Ema", description: "Çanta dhe aksesorë të punuar me dorë" },
     participant: { name: "Era H.", initials: "EH" },
     sharedPost: "Çantë bezhë",
     sharedPostImage: "/landing/canta-bezhe.svg",
@@ -38,6 +39,7 @@ const examples = [
   },
   {
     id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
+    business: { name: "Studio Vita", description: "Konsulta dhe trajtime fizioterapie" },
     participant: { name: "Ardi M.", initials: "AM" },
     question: "A keni orar nesër për një konsultë?",
     reply: "Ora 10:00 është e lirë. Ta rezervoj?",
@@ -56,6 +58,7 @@ const examples = [
   },
   {
     id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
+    business: { name: "Kafe Lumi", description: "Kafene dhe ëmbëlsira në qendër" },
     participant: { name: "Lina K.", initials: "LK" },
     question: "Deri në ç’orë jeni hapur sot?",
     reply: "Sot jemi hapur deri në orën 18:00.",
@@ -65,6 +68,7 @@ const examples = [
   },
   {
     id: "catalog", label: "Katalog", source: "catalogs", icon: "link", channel: "whatsapp",
+    business: { name: "Drita Lux", description: "Ndriçim për shtëpi dhe ambiente të jashtme" },
     participant: { name: "Dren L.", initials: "DL" },
     question: "A keni katalog për ndriçim të jashtëm?",
     reply: "Po, po të dërgoj katalogun e ndriçimit të jashtëm.",
@@ -309,7 +313,7 @@ export function LandingHero() {
           <section className="lp-sources" data-focus={active("sources")}>
             <header className="lp-card-heading">
               <span className="lp-card-icon"><Icon name="businesses" size={18} /></span>
-              <div><h3>Biznesi yt</h3><small>Informacioni i ruajtur</small></div>
+              <div><h3>{example.business.name}</h3><small>{example.business.description}</small></div>
             </header>
             <ul>
               {sources.map(({ id, label, icon }) => (
