@@ -44,7 +44,7 @@ const examples = [
     confirmation: "Okay, Faleminderit :)",
     contact: {
       action: "Mbledh emrin dhe telefonin",
-      request: "Patjetër! Ju lutem më lini emrin dhe numrin e telefonit për rezervimin.",
+      request: "Ju lutem më lini emrin dhe numrin e telefonit për rezervimin.",
       customer: {
         phone: "06X XXX XXXX",
       },
