@@ -257,14 +257,14 @@ export function LandingHero() {
                   </div>
                 )}
                 <p className="lp-message" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>{example.question}</p>
-                <p className="lp-message lp-reply" data-visible={reached("received")} data-sending={step === "received"}><strong>Agjenti</strong>{example.reply}</p>
+                <p className="lp-message lp-reply" data-visible={reached("received")} data-sending={step === "received"}>{example.reply}</p>
                 {example.confirmation && (
                   <p className="lp-message" data-visible={reached("inboxConfirmation")} data-arriving={step === "inboxConfirmation"}>{example.confirmation}</p>
                 )}
                 {example.contact && (
                   <>
                     <p className="lp-message lp-reply" data-visible={reached("requestReceived")} data-sending={step === "requestReceived"}>
-                      <strong>Agjenti</strong>{example.contact.request}
+                      {example.contact.request}
                     </p>
                     <p className="lp-message" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>{customerResponse}</p>
                   </>
