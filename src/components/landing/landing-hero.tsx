@@ -19,7 +19,8 @@ const examples = [
     question: "A e keni çantën bezhë?",
     reply: "Po, është në stok dhe kushton 2 500 lekë. Ta porosis?",
     confirmation: "Po, faleminderit!",
-    delivery: {
+    contact: {
+      action: "Mbledh të dhënat e dërgesës",
       request: "Më dërgon emrin, numrin e telefonit dhe adresën e dërgesës?",
       customer: {
         name: "Era H.",
@@ -37,6 +38,14 @@ const examples = [
     question: "A keni orar nesër për një konsultë?",
     reply: "Ora 10:00 është e lirë. Ta rezervoj?",
     confirmation: "Okay, Faleminderit :)",
+    contact: {
+      action: "Mbledh emrin dhe telefonin",
+      request: "Patjetër! Më dërgon emrin dhe numrin e telefonit për rezervimin?",
+      customer: {
+        name: "Ardi M.",
+        phone: "06X XXX XXXX",
+      },
+    },
     sourceDetail: "Konsultë · Nesër, 10:00 i lirë",
     action: "Kontrollon oraret e lira",
     registerAction: "Rezervon takimin",
@@ -74,17 +83,16 @@ const steps = {
   received: { card: "client", duration: 2200, label: "Klienti merr përgjigjen", icon: "inbox" },
   confirm: { card: "client", duration: 2900, label: "Klienti shkruan konfirmimin", icon: "edit" },
   confirmSend: { card: "client", duration: transferDuration, label: "Klienti dërgon konfirmimin", icon: "arrow" },
-  requestDetails: { card: "agent", duration: transferDuration, label: "Agjenti kërkon të dhënat e dërgesës", icon: "inbox" },
-  typeDetails: { card: "client", duration: 4100, label: "Klienti plotëson të dhënat e dërgesës", icon: "edit" },
-  sendDetails: { card: "client", duration: transferDuration, label: "Klienti dërgon të dhënat e dërgesës", icon: "arrow" },
+  requestDetails: { card: "agent", duration: transferDuration, label: "Agjenti kërkon të dhënat e klientit", icon: "inbox" },
+  typeDetails: { card: "client", duration: 4100, label: "Klienti shkruan të dhënat", icon: "edit" },
+  sendDetails: { card: "client", duration: transferDuration, label: "Klienti dërgon të dhënat", icon: "arrow" },
   register: { card: "agent", duration: 1900, label: "Agjenti merr konfirmimin dhe regjistron kërkesën", icon: "check" },
   result: { card: "result", duration: 2600, label: "Rezultati", icon: "check" },
 } as const;
 
 type Step = keyof typeof steps;
 const exchange: Step[] = ["typing", "send", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
-const withDelivery: Step[] = [...exchange, "confirm", "confirmSend", "requestDetails", "typeDetails", "sendDetails", "register", "result"];
-const withConfirmation: Step[] = [...exchange, "confirm", "confirmSend", "register", "result"];
+const withCustomerDetails: Step[] = [...exchange, "confirm", "confirmSend", "requestDetails", "typeDetails", "sendDetails", "register", "result"];
 const withoutConfirmation: Step[] = [...exchange, "result"];
 export function LandingHero() {
   const figureRef = useRef<HTMLElement>(null);
@@ -95,15 +103,17 @@ export function LandingHero() {
   const [typed, setTyped] = useState(0);
   const example = examples[selected];
   const channelName = example.channel === "instagram" ? "Instagram" : "WhatsApp";
-  const sequence = example.delivery ? withDelivery : example.confirmation ? withConfirmation : withoutConfirmation;
+  const sequence = example.contact ? withCustomerDetails : withoutConfirmation;
   const step = stepIndex === null ? null : sequence[stepIndex];
   const phase = step === null ? null : steps[step];
-  const customer = example.delivery?.customer;
-  const deliveryResponse = customer ? `${customer.name}, ${customer.phone}. ${customer.address}.` : undefined;
+  const customer: { name: string; phone: string; address?: string } | undefined = example.contact?.customer;
+  const customerResponse = customer
+    ? `${customer.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}`
+    : undefined;
   const drafts: Partial<Record<Step, string>> = {
     typing: example.question,
     confirm: example.confirmation,
-    typeDetails: deliveryResponse,
+    typeDetails: customerResponse,
   };
   const draft = step === null ? undefined : drafts[step];
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
@@ -167,10 +177,10 @@ export function LandingHero() {
 
   const questionSent = step !== "typing";
   const confirmationSent = reached("confirmSend");
-  const deliveryDetailsSent = reached("sendDetails");
+  const customerDetailsSent = reached("sendDetails");
   const sourceFound = reached("source");
-  const status = step === "result" ? example.outcome : step === "register" && example.delivery
-    ? "Agjenti krijon porosinë"
+  const status = step === "result" ? example.outcome : step === "register" && example.registerAction
+    ? example.id === "order" ? "Agjenti krijon porosinë" : "Agjenti rezervon takimin"
     : phase?.label ?? "Demonstrimi i plotë";
   const packet = phase && <i style={{ animationDuration: `${phase.duration}ms` }} />;
   const agentActions: { from: Step; until: Step; label: string; icon: string }[] = [
@@ -178,8 +188,8 @@ export function LandingHero() {
     { from: "lookup", until: "compose", label: example.action, icon: "search" },
     { from: "compose", until: "received", label: "Përgatit dhe dërgon përgjigjen", icon: "inbox" },
   ];
-  if (example.delivery) {
-    agentActions.push({ from: "requestDetails", until: "register", label: "Mbledh të dhënat e dërgesës", icon: "file" });
+  if (example.contact) {
+    agentActions.push({ from: "requestDetails", until: "register", label: "Mbledh të dhënat e klientit", icon: "file" });
   }
   if (example.registerAction) {
     agentActions.push({ from: "register", until: "result", label: example.registerAction, icon: example.icon });
@@ -236,13 +246,13 @@ export function LandingHero() {
                   {step === "confirm" && <span className="lp-draft" aria-hidden="true">{draft?.slice(0, typed)}</span>}
                 </p>
               )}
-              {example.delivery && (
+              {example.contact && (
                 <>
                   <p className="lp-message lp-reply" data-visible={reached("typeDetails")}>
-                    <strong>Agjenti</strong>{example.delivery.request}
+                    <strong>Agjenti</strong>{example.contact.request}
                   </p>
                   <p className="lp-message" data-visible={reached("typeDetails")}>
-                    <span className={!deliveryDetailsSent ? "lp-flow-hidden" : undefined}>{deliveryResponse}</span>
+                    <span className={!customerDetailsSent ? "lp-flow-hidden" : undefined}>{customerResponse}</span>
                     {step === "typeDetails" && <span className="lp-draft" aria-hidden="true">{draft?.slice(0, typed)}</span>}
                   </p>
                 </>
@@ -325,12 +335,12 @@ export function LandingHero() {
             </div>
             <Icon name="check" size={18} />
             {customer && (
-              <div className="lp-order-customer">
+              <div className="lp-result-customer">
                 <h4 id="flow-customer-title"><Icon name="customers" size={16} /> Të dhënat e klientit</h4>
                 <dl aria-labelledby="flow-customer-title">
                   <div><dt>Klienti</dt><dd>{customer.name}</dd></div>
                   <div><dt>Telefoni</dt><dd>{customer.phone}</dd></div>
-                  <div><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>
+                  {customer.address && <div><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>}
                 </dl>
               </div>
             )}
