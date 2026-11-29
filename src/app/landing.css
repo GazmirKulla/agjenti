@@ -520,6 +520,18 @@
     var(--shadow-soft);
 }
 
+/* While the notification is up, the chat behind it softens and blurs. */
+.lp-client-heading,
+.lp-chat-body {
+  transition: filter .5s ease, opacity .5s ease;
+}
+
+.lp-client[data-notified="true"] .lp-client-heading,
+.lp-client[data-notified="true"] .lp-chat-body {
+  opacity: .75;
+  filter: blur(3px);
+}
+
 /* Push notification from the Agjenti app when an order or booking is registered. */
 .lp-phone-notification {
   position: absolute;

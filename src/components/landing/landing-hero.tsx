@@ -285,7 +285,7 @@ export function LandingHero() {
               rotate(event.deltaX > 0 ? 1 : -1);
             }}
           >
-          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage={stage("client")} onClick={() => bringToFront("client")}>
+          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage={stage("client")} data-notified={"notification" in example && reached("result")} onClick={() => bringToFront("client")}>
             <div className="lp-phone-status" aria-hidden="true">
               <span>9:41</span>
               <span className="lp-phone-island" />
