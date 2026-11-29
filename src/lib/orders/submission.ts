@@ -6,6 +6,7 @@ import type { RejectionDetail } from "./dispatch-detail";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isIsolatedExecution, refuseIsolatedEffect, assertBusinessEffectAllowed } from "@/lib/runtime/execution-context";
 import type { Snapshot } from "@/lib/orchestration/contracts";
+import { agentOrderFiles } from "./agent-photos";
 
 export type SubmissionReceipt = {
   orderId: string;
@@ -98,8 +99,15 @@ async function submitOrder(input: {businessId: string; conversationId: string; u
     const pending = actions.filter(a => a.output?.submissionStatus === "awaiting_staff");
     const eligible = input.actionId ? actions.filter(a => a.id === input.actionId) : pending.length ? pending : actions;
     if (eligible.length !== 1 || !uuid.test(eligible[0].id)) fail("confirmation_required");
+    // Without a choice of their own, staff send the photos the customer gave to the order's photo questions.
+    let files = input.files ?? null;
+    if (!files) {
+      const instance = Object.values(snapshot.instances).find(i => i.action?.id === eligible[0].id);
+      const photos = instance ? await agentOrderFiles(businessId, conversationId, instance).catch(() => null) : { files: null };
+      if (photos && "files" in photos) files = photos.files;
+    }
     const { data, error } = await db.rpc("submit_process_order", { p_business: businessId, p_conversation: conversationId, p_revision: row.revision,
-      p_action: eligible[0].id, p_user: userId, p_job: null, p_token: null, p_files: input.files ?? null });
+      p_action: eligible[0].id, p_user: userId, p_job: null, p_token: null, p_files: files });
     if (error || !isReceipt(data)) fail(error?.message ?? "write_failed");
     return settleReceipt(businessId, userId, data);
   }

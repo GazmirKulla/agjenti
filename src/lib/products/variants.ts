@@ -3,6 +3,8 @@ import type { BusinessField } from "@/lib/items/fields";
 /** One choice of a product, e.g. { gjatesia: "120 cm" }, with its own SKU and optional price. */
 export type ProductVariant = {
   id?: string;
+  /** The website's id of a linked product's variant (extras may be offered for some variants only). */
+  external_id?: string | null;
   options: Record<string, string>;
   sku: string | null;
   price_amount: number | null;

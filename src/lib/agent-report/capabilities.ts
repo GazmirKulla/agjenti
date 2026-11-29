@@ -12,7 +12,7 @@
 export type CapabilityStatus = "po" | "pjes" | "jo";
 export type CapabilityModule = { name: string; items: [CapabilityStatus, string][] };
 
-export const capabilityReportUpdated = "2026-11-29";
+export const capabilityReportUpdated = "2026-11-30";
 
 export const customerCapabilities: CapabilityModule[] = [
   {
@@ -118,7 +118,8 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Variantet, sasia dhe zgjedhjet"],
       ["po", "Çfarë pyet vjen nga vetë produkti (variantet aktive, zgjedhjet e tij, pyetjet tekst/foto të ndezura te produkti), edhe variante plus personalizim bashkë; nuk ka më shabllone globale porosie (29 nëntor, provuar me teste lokale, ende jo live)"],
       ["po", "Pyetjet e pronarit për produktin (p.sh. teksti në bluzë): Agjenti i bën pas produktit dhe përgjigja hyn te përmbledhja dhe te porosia"],
-      ["pjes", "Foto nga klienti për produktin (p.sh. dizajni): Agjenti e kërkon dhe e pret para përmbledhjes, por nuk e shikon; stafi e gjen te biseda"],
+      ["pjes", "Foto nga klienti për produktin (p.sh. dizajni): Agjenti e kërkon, e lidh me artikullin e porosisë (vetëm foto të dërguara nga klienti në atë bisedë, brenda kufirit të produktit) dhe e dërgon me porosinë; nuk e shikon përmbajtjen. 30 nëntor, provuar me teste lokale, ende jo live"],
+      ["pjes", "Shtesat me pagesë të produktit nga uebi (p.sh. kuti dhurate): përfshihen vetëm kur klienti i zgjedh, me çmimin te përmbledhja dhe te totali, njësoj si porosia manuale; Agjenti nuk i propozon vetë. 30 nëntor, provuar me teste lokale, ende jo live"],
       ["po", "Konfirmimi para porosisë, me përmbledhje të qartë në gjuhën e klientit"],
       ["pjes", "Kërkon vetëm të dhënat që i duhen porosisë: kërkon qytetin dhe adresën edhe për produkte digjitale, një nga një, përveç kur biznesi i bën opsionale"],
       ["po", "Kontrolli i stokut nga serveri"],

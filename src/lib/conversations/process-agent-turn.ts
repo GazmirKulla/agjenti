@@ -102,6 +102,8 @@ export type AgentTurnParams = {
   businessId: string;
   message: string;
   hasPhoto: boolean;
+  /** The stored customer photos of this turn (`messageId:index`), for a photo the order asks for. */
+  photoIds?: string[];
   state?: ConversationStatePayload | null;
   previousResponseId?: string | null;
 };

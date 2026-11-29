@@ -3,7 +3,7 @@ import { requireRuntimeModules } from "@/lib/capabilities/enforcement";
 import type { ProcessVersion } from "./linear-definition";
 import { TransitionError, type Field, type Instance, type Observation, type ProcessDefinition, type Snapshot, type Value } from "./contracts";
 import { orderFields, orderQuantityBounds } from "./order-definition";
-import { digest, validFieldValue, validateDefinition } from "./definition";
+import { digest, validFieldValue, validateDefinition, validKey } from "./definition";
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceLists, type ProductVariant } from "@/lib/products/variants";
 import { orderablePrice } from "@/lib/products/pricing";
@@ -17,7 +17,7 @@ export const validOrderQuantity = (value: unknown): value is number => typeof va
 const priceUnitOf = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
 /** The product's active variants (sizes, lengths…); empty when it has none. */
 export async function readProductVariants(businessId: string, productId: string): Promise<ProductVariant[]> {
-  const { data, error } = await createServiceSupabase().from("product_variants").select("id,options,sku,price_amount,is_active")
+  const { data, error } = await createServiceSupabase().from("product_variants").select("id,external_id,options,sku,price_amount,is_active")
     .eq("business_id", businessId).eq("product_id", productId).eq("is_active", true).order("position");
   if (error) throw new TransitionError("product_unavailable");
   return (data ?? []) as ProductVariant[];
@@ -46,14 +46,14 @@ async function readOrderProduct(businessId: string, productId: string, collectio
   ]);
   // Only a fixed product price is orderable; "from", ranges and on-request prices need a priced variant.
   const basePrice = data ? orderablePrice(data) : null;
-  const unitAmount = data ? variantUnitAmount(variants, basePrice, chosen) : null;
+  const spec = data?.source === "linked" ? readSpec(data.external_spec) : null;
+  const unitAmount = data ? priceWithExtras(variantUnitAmount(variants, basePrice, chosen), spec, chosen) : null;
   if (error || !data || !collectionOnly && (typeof unitAmount !== "number" || unitAmount < 0 || !/^[A-Z]{3}$/.test(data.currency ?? ""))) throw new TransitionError("product_unavailable");
   // The owner keeps this product for information only: the agent never takes an order for it.
   if (!collectionOnly && data.agent_orders === false) throw new TransitionError("product_information_only");
   const priceUnit = priceUnitOf(data.price_unit);
   if (priceUnit && requested !== undefined && !validOrderQuantity(requested)) throw new TransitionError("invalid_quantity");
   const quantity = priceUnit && validOrderQuantity(requested) ? requested : 1;
-  const spec = data.source === "linked" ? readSpec(data.external_spec) : null;
   return { basePrice, lists: choiceLists(data.attributes), attributes: data.attributes, priceUnit, spec,
     terms: { productId: data.id, productName: data.name, unitAmount: unitAmount ?? 0, currency: data.currency ?? "unpriced", quantity } };
 }
@@ -86,11 +86,25 @@ function readSpec(raw: unknown): LinkedSpec | null {
   return spec && Array.isArray(spec.options) && Array.isArray(spec.fields) ? { version: spec.version === 1 ? 1 : 2, options: spec.options, addons: Array.isArray(spec.addons) ? spec.addons : [], fields: spec.fields } : null;
 }
 const SPEC_FIELD_TYPES: Record<string, Field["type"]> = { text: "text", number: "number", boolean: "boolean", date: "date", choice: "choice", photo: "photo", file: "photo" };
-/** The facts a linked product's catalog asks for, by key: its variant choices (variant_<key>) and the rest under the catalog's own key. */
+/** A paid extra of a linked product, answered yes when the customer chooses it (addon_<website id>). */
+export const addonFieldId = (id: string) => `addon_${id}`;
+/** The extras the agent can offer: a valid key, a price, and (once the variant is chosen) offered for that variant. */
+export function offeredAddons(spec: LinkedSpec, variant?: ProductVariant) {
+  return spec.addons.filter(a => validKey(addonFieldId(a.id)) && typeof a.price === "number" && a.price >= 0
+    && (!variant || !a.appliesToVariants?.length || a.appliesToVariants.includes(variant.external_id ?? "")));
+}
+/** The unit price with the extras the customer chose; the database adds the same (order_addon_amount). */
+export function priceWithExtras(unit: number | null, spec: LinkedSpec | null, chosen?: Record<string, unknown>) {
+  if (unit === null || !spec || !chosen) return unit;
+  const extra = spec.addons.reduce((sum, a) => chosen[addonFieldId(a.id)] === true && typeof a.price === "number" ? sum + a.price : sum, 0);
+  return Math.round((unit + extra) * 100) / 100;
+}
+/** The facts a linked product's catalog asks for, by key: its variant choices (variant_<key>), the rest under the catalog's own key, and its extras. */
 export function specFieldIds(spec: LinkedSpec, variants: ProductVariant[]): string[] {
   const variantKeys = new Set(variants.filter(v => v.is_active).flatMap(v => Object.keys(v.options)));
   return [...spec.options.map(o => variantKeys.has(o.key) ? variantFieldId(o.key) : o.key),
-    ...spec.fields.filter(f => (f.appliesTo ?? "item") === "item" && f.role !== "output" && SPEC_FIELD_TYPES[f.type]).map(f => f.key)];
+    ...spec.fields.filter(f => (f.appliesTo ?? "item") === "item" && f.role !== "output" && SPEC_FIELD_TYPES[f.type]).map(f => f.key),
+    ...offeredAddons(spec).map(a => addonFieldId(a.id))];
 }
 /**
  * For a product linked to the business website: asks, right after the product, what its catalog
@@ -101,7 +115,7 @@ export function specFieldIds(spec: LinkedSpec, variants: ProductVariant[]): stri
  * workflow already asks under the same key is not asked twice. The server maps the answers to the
  * website's ids when the order is sent (process_order_selection).
  */
-export function composeSpecChoices(definition: ProcessDefinition, spec: LinkedSpec, variants: ProductVariant[]): ProcessDefinition {
+export function composeSpecChoices(definition: ProcessDefinition, spec: LinkedSpec, variants: ProductVariant[], chosenVariant?: ProductVariant): ProcessDefinition {
   const active = variants.filter(v => v.is_active);
   const variantKeys = new Set(active.flatMap(v => Object.keys(v.options)));
   const added: Field[] = [];
@@ -122,6 +136,10 @@ export function composeSpecChoices(definition: ProcessDefinition, spec: LinkedSp
       ...(values.length ? { options: values.slice(0, 100) } : {}),
       ...(type === "number" && typeof field.min === "number" ? { min: field.min } : {}), ...(type === "number" && typeof field.max === "number" ? { max: field.max } : {}) });
   }
+  // A paid extra is never asked as a step: it is part of the order only when the customer chooses it.
+  const extras: Field[] = offeredAddons(spec, chosenVariant).map(a => ({ id: addonFieldId(a.id), subject: "order_line",
+    label: `Extra: ${a.name} (+${a.price})`, type: "boolean", required: false }));
+  added.push(...extras);
   const fresh = added.filter(f => !definition.fields.some(existing => existing.id === f.id));
   if (!fresh.length) return definition;
   const composed = structuredClone(definition);
@@ -137,6 +155,10 @@ export function composeSpecChoices(definition: ProcessDefinition, spec: LinkedSp
     return ids[0];
   });
   addToReview(definition, composed, asked.map(f => f.id));
+  // Chosen extras are shown in the review with their price; not choosing one is not missing anything.
+  const shownExtras = fresh.filter(f => extras.includes(f)).map(f => f.id);
+  for (const step of composed.steps) if (step.kind === "confirm" && step.fieldIds.includes(orderFields(definition.id).key("productId")))
+    step.fieldIds = [...new Set([...step.fieldIds, ...shownExtras])];
   if (composed.fields.length > 64 || composed.steps.length > 128) throw new TransitionError("product_composition_limit");
   return validateDefinition(composed);
 }
@@ -243,7 +265,7 @@ export function orderContext(versions: ProcessVersion[]) {
       const own = variants.get(productId) ?? [], listed = lists.get(productId) ?? {}, unit = units.get(productId), spec = specs.get(productId);
       const measured = unit ? composeOrderQuantity(definition, unit) : definition;
       // A linked product: its catalog declares the variant and everything else, under the website's keys.
-      if (spec) return composeSpecChoices(measured, spec, own);
+      if (spec) return composeSpecChoices(measured, spec, own, matchVariant(own, chosenOf(instance)));
       const chosen = own.length || Object.keys(listed).length ? composeVariantChoices(measured, own, fields, listed) : measured;
       return composeCustomerQuestions(chosen, productAskFields(fields, attributes.get(productId)));
     },
@@ -303,7 +325,11 @@ export function orderContext(versions: ProcessVersion[]) {
       // A linked product's optional catalog answers have no question of their own; they go with the order too.
       const spec = specs.get(productId);
       if (spec) for (const id of specFieldIds(spec, own)) if (instance.facts[id] && !Object.hasOwn(options, id)) options[id] = instance.facts[id].value;
-      const priced: Partial<OrderTerms> = own.length ? { ...current, unitAmount: variantUnitAmount(own, bases.has(productId) ? bases.get(productId)! : current.unitAmount, chosenOf(instance)) ?? current.unitAmount } : { ...current };
+      const facts = Object.fromEntries(Object.entries(instance.facts).map(([id, fact]) => [id, fact.value]));
+      const base = own.length ? variantUnitAmount(own, bases.has(productId) ? bases.get(productId)! : current.unitAmount, chosenOf(instance)) ?? current.unitAmount
+        : bases.has(productId) && bases.get(productId) !== null ? bases.get(productId)! : current.unitAmount;
+      // The chosen paid extras are part of the unit price, as the database computes it.
+      const priced: Partial<OrderTerms> = { ...current, unitAmount: priceWithExtras(base, spec ?? null, facts) ?? current.unitAmount };
       // Priced per unit: the quantity is the customer's answer; until it is given, there is none to review.
       if (units.get(productId)) {
         const ordered = instance.facts[orderQuantityField]?.value;

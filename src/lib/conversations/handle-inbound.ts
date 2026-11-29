@@ -304,6 +304,8 @@ export async function handleInboundMessage(
   let persistenceStage: InboundPersistenceError["stage"] = "message_insert";
   // Stored customer messages with a voice message or video, transcribed before the agent reads the turn.
   const voiceMessageIds: string[] = [];
+  // Stored customer photos of this turn, as the conversation photo ids staff and orders use.
+  const photoIds: string[] = [];
   try {
     for (const original of batch.originals) {
       persistenceStage = "message_insert";
@@ -342,6 +344,7 @@ export async function handleInboundMessage(
       }
       if (reactionMessageId) storedInbound.push({ id: reactionMessageId, text: original.text ?? "" });
       if (reactionMessageId && original.attachments.some(a => a.kind === "audio" || a.kind === "video")) voiceMessageIds.push(reactionMessageId);
+      if (reactionMessageId) original.attachments.forEach((a, index) => { if (a.kind === "image") photoIds.push(`${reactionMessageId}:${index}`); });
       const preference = reactionMessageId ? await reviewMarketingPreference(businessId, reactionMessageId) : undefined;
       onlyMarketingWithdrawal = onlyMarketingWithdrawal && preference?.onlyWithdrawal === true;
     }
@@ -472,6 +475,7 @@ export async function handleInboundMessage(
     businessId,
     message: voice.length ? messageWithVoice(message.text, voice) : message.text ?? "",
     hasPhoto: message.attachments.some((a) => a.kind === "image"),
+    photoIds,
     ...(sharedMedia ? { attachmentContext: sharedMedia.attachmentContext, referencedProductIds: sharedMedia.productIds, groundingHint: sharedMedia.groundingHint } : {}),
     state: inboundState,
     persistedWorkflowId: stateRow?.workflow_id ?? null,

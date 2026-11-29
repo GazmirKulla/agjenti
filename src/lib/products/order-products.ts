@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readBusinessFields } from "@/lib/items/fields";
+import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { variantLabel } from "@/lib/products/variants";
 import { orderablePrice } from "@/lib/products/pricing";
 import type { LinkedAddon, LinkedField, LinkedOption, LinkedSpec } from "@/lib/integrations/linked-catalog";
@@ -13,13 +13,21 @@ export type OrderProduct = {
   variants?: OrderVariant[]; declared?: OrderDeclared; sendsToWebsite: boolean;
 };
 
+/** A manual product's customer question as an item field of the order form; the database requires each one (check_order_selection). */
+export function questionField(q: BusinessField): LinkedField {
+  const label = q.unit ? `${q.label} (${q.unit})` : q.label;
+  if (q.type === "select") return { key: q.key, label, type: "choice", appliesTo: "item", required: true, values: (q.options ?? []).map((o) => ({ id: o, name: o })) };
+  if (q.type === "photo") return { key: q.key, label, type: "photo", appliesTo: "item", required: true, min: 1, max: 10 };
+  return { key: q.key, label, type: q.type, appliesTo: "item", required: true, ...(q.type === "text" ? { maxLength: 500 } : {}) };
+}
+
 /**
  * Active products with an orderable price (one fixed price, or variants with their own), their variants
  * and the unit the price is for (m³…). Prices on request are left out. `query` searches by name;
  * `ids` reads those products. Null when the catalog could not be read.
  */
 export async function loadOrderProducts(db: SupabaseClient, businessId: string, filter: { query?: string; ids?: string[] }): Promise<OrderProduct[] | null> {
-  let read = db.from("products").select("id,name,price_amount,price_mode,price_unit,currency,source,external_spec,image_url").eq("business_id", businessId)
+  let read = db.from("products").select("id,name,price_amount,price_mode,price_unit,currency,source,external_spec,image_url,attributes").eq("business_id", businessId)
     .eq("is_active", true).is("archived_at", null).order("name").limit(40);
   if (filter.query) read = read.ilike("name", `%${filter.query}%`);
   if (filter.ids) read = read.in("id", filter.ids);
@@ -47,11 +55,12 @@ export async function loadOrderProducts(db: SupabaseClient, businessId: string, 
     // A product is orderable with its own fixed price or, when it has variants, a priced variant.
     if (base === null && !own.length) return [];
     const variantKeys = new Set(own.flatMap((v) => v.keys));
+    const questions = spec ? [] : productAskFields(fields, p.attributes);
     const declared = spec ? {
       options: spec.options.filter((o) => !variantKeys.has(o.key)),
       addons: spec.addons,
       fields: spec.fields.filter((f) => f.appliesTo === "item"),
-    } : null;
+    } : questions.length ? { options: [], addons: [], fields: questions.map(questionField) } : null;
     return [{ id: p.id, name: p.name, price: base ?? Math.min(...own.map((v) => v.price)), currency: p.currency, unit: p.price_unit ?? null,
       image: typeof p.image_url === "string" && p.image_url.startsWith("https://") ? p.image_url : null,
       ...(own.length ? { variants: own.map((v) => ({ id: v.id, label: v.label, price: v.price, externalId: v.externalId })) } : {}),

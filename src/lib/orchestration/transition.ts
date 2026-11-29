@@ -17,6 +17,8 @@ export type Environment = {
   id?: () => string;
   /** Verified inbound attachment presence, never a model observation. */
   photoReceived?: boolean;
+  /** The customer photos of this turn (`messageId:index`), recorded on the photo answer they complete. */
+  photoIds?: string[];
   onStep?: (step: { instanceId: string; definitionId: string; versionId: string; stepId: string; kind: string }) => void;
   serverFacts?: (definition: ProcessDefinition, instance: Instance) => Record<string, import("./contracts").Value>;
   bindDependencies?: (instance: Instance, eventId: string) => void;
@@ -465,7 +467,8 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (instance.status === "waiting_input" && instance.wait?.id === original.wait!.id) {
       const definition = definitionFor(state, instance, env); assertPolicy(instance, definition);
       const field = definition.fields.find(f => f.id === instance.wait!.fieldId)!;
-      instance.facts[field.id] = { value: true, subject: field.subject, fieldId: field.id, revision: state.revision + 1, eventId: event.id, evidence: `attachment:${event.id}` };
+      instance.facts[field.id] = { value: true, subject: field.subject, fieldId: field.id, revision: state.revision + 1, eventId: event.id, evidence: `attachment:${event.id}`,
+        ...(env.photoIds?.length ? { media: env.photoIds.slice(0, 10) } : {}) };
       touched.add(instance.id);
     }
   }

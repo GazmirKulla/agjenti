@@ -22,7 +22,7 @@ import type { VisualVersion } from "@/lib/workflows/visual/types";
 
 const business = "00000000-0000-4000-8000-0000000000b1";
 const id = { standard: "00000000-0000-4000-8000-0000000000a1", variants: "00000000-0000-4000-8000-0000000000a2",
-  migrated: "00000000-0000-4000-8000-0000000000a3", both: "00000000-0000-4000-8000-0000000000a4" };
+  migrated: "00000000-0000-4000-8000-0000000000a3", both: "00000000-0000-4000-8000-0000000000a4", puzzle: "00000000-0000-4000-8000-0000000000a6" };
 const row = (productId: string, name: string, price: number, attributes: Record<string, unknown> = {}) => ({ id: productId, business_id: business, name,
   price_amount: price, price_mode: "fixed", price_unit: null, currency: "EUR", attributes, source: "manual", external_spec: null, agent_orders: true, is_active: true });
 const variant = (productId: string, size: string, price: number) => ({ id: `${productId}-${size}`, business_id: business, product_id: productId, options: { madhesia: size }, sku: null, price_amount: price, is_active: true });
@@ -34,14 +34,19 @@ beforeEach(() => {
   db.products = [row(id.standard, "Standard", 10), row(id.variants, "Bluzë me variante", 12),
     row(id.migrated, "Puzzle personal", 20, { tema_teksti: true, foto_klienti: true }),
     row(id.both, "Bluzë me variante dhe tekst", 15, { tema_teksti: true, foto_klienti: true })];
-  db.variants = [variant(id.variants, "S", 12), variant(id.variants, "M", 13), variant(id.both, "S", 15), variant(id.both, "M", 16)];
+  // A product linked to the business website: the format is the variant, a photo is required, gift wrap is a paid extra for A3 only.
+  db.products.push({ ...row(id.puzzle, "Puzzle me foto", 0), price_mode: "from", source: "linked", external_spec: { version: 2, options: [{ key: "format", label: "Formati", required: true, affectsPrice: true, values: [{ id: "f4", name: "A4" }, { id: "f3", name: "A3" }] }],
+    addons: [{ id: "gift", name: "Kuti dhuratë", price: 300, appliesToVariants: ["ext-a3"] }, { id: "frame", name: "Kornizë", price: 900 }],
+    fields: [{ key: "photo", label: "Fotoja", type: "photo", appliesTo: "item", required: true, max: 2 }] } });
+  db.variants = [variant(id.variants, "S", 12), variant(id.variants, "M", 13), variant(id.both, "S", 15), variant(id.both, "M", 16),
+    { ...variant(id.puzzle, "A4", 2000), options: { format: "A4" }, external_id: "ext-a4" }, { ...variant(id.puzzle, "A3", 2700), options: { format: "A3" }, external_id: "ext-a3" }];
 });
 
 const graph = automaticGraph(automaticReadiness({ modules: null, orderableProducts: true, localOrders: true, bookingCalendar: false, bookableServices: false } as Parameters<typeof automaticReadiness>[0]))!;
 const version: VisualVersion = { id: "automatic", businessId: business, createdAt: "today", graph };
 const customer = { customer_name: "Example Customer", customer_phone: "+355691234567", customer_city: "Tirane", customer_address: "Example address" };
 
-async function start(productId: string, given: Record<string, string> = {}) {
+async function start(productId: string, given: Record<string, string | boolean> = {}) {
   const definitions = compileVisualProcesses(version).filter(d => d.id === "auto_order");
   const ctx = orderContext([version]);
   const env: Environment = { mode: "test", now: 1, promptTtlMs: 60000, definitions, startableVersionIds: new Set([version.id]), tools: [orderToolPolicy()],
@@ -58,7 +63,8 @@ async function start(productId: string, given: Record<string, string> = {}) {
     { revision: state.revision, needsClarification: false, commands: [{ kind: "facts", instanceId, values }] }, env).state;
   const photo = (state: Snapshot) => {
     const asked = recordPresentation(state, [state.instances[instanceId].wait!.id], 1);
-    return transitionCustomer(asked, { ...event, id: `photo-${asked.revision}`, message: "" }, { revision: asked.revision, needsClarification: false, commands: [] }, { ...env, photoReceived: true }).state;
+    return transitionCustomer(asked, { ...event, id: `photo-${asked.revision}`, message: "" }, { revision: asked.revision, needsClarification: false, commands: [] },
+      { ...env, photoReceived: true, photoIds: ["11111111-1111-4111-8111-111111111111:0"] }).state;
   };
   const approve = (state: Snapshot) => {
     const instance = state.instances[instanceId];
@@ -69,7 +75,7 @@ async function start(productId: string, given: Record<string, string> = {}) {
   };
   const waiting = (state: Snapshot) => state.instances[instanceId].wait?.fieldId;
   const definition = (state: Snapshot) => definitionFor(state, state.instances[instanceId], env);
-  return { state: first.state, answer, photo, approve, waiting, definition };
+  return { state: first.state, answer, photo, approve, waiting, definition, instanceId };
 }
 
 describe("an order taken from the product's own data", () => {
@@ -106,5 +112,24 @@ describe("an order taken from the product's own data", () => {
     expect(h.waiting(sent)).toBe("ask_tema_teksti");
     const [action] = h.approve(h.answer(sent, [{ fieldId: "ask_tema_teksti", value: "Gëzuar", evidence: "Gëzuar" }])).actions;
     expect(JSON.parse(String(action.input.options))).toEqual({ ask_foto_klienti: true, ask_tema_teksti: "Gëzuar" });
+  });
+  it("a website product: the format, the customer's photo and a paid extra only when chosen, priced like the database", async () => {
+    const h = await start(id.puzzle, { variant_format: "A3", addon_gift: true });
+    const fields = h.definition(h.state).fields;
+    // Extras are optional answers, never asked as a step; gift wrap is offered for A3.
+    expect(fields.filter(f => f.id.startsWith("addon_")).map(f => [f.id, f.required])).toEqual([["addon_gift", false], ["addon_frame", false]]);
+    expect(h.waiting(h.state)).toBe("photo");
+    const sent = h.photo(h.state);
+    // The photo answer keeps the conversation photo the customer sent, for the order line.
+    expect(sent.instances[h.instanceId].facts.photo).toMatchObject({ value: true, media: ["11111111-1111-4111-8111-111111111111:0"] });
+    const [action] = h.approve(sent).actions;
+    expect(action.input).toMatchObject({ unitAmount: 3000 });
+    expect(JSON.parse(String(action.input.options))).toEqual({ variant_format: "A3", photo: true, addon_gift: true });
+  });
+  it("a paid extra not offered for the chosen format is not offered", async () => {
+    const h = await start(id.puzzle, { variant_format: "A4" });
+    expect(h.definition(h.state).fields.filter(f => f.id.startsWith("addon_")).map(f => f.id)).toEqual(["addon_frame"]);
+    const [action] = h.approve(h.photo(h.state)).actions;
+    expect(action.input).toMatchObject({ unitAmount: 2000 });
   });
 });

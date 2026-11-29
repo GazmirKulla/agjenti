@@ -192,7 +192,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       orders.clearVariants(instance, previous, eventId);
     },
     resolveDefinition: (definition, instance) => orders.withVariants(dependencies.resolveDefinition(definition, instance), instance),
-    serverFacts: (definition, instance) => ({ ...booking.serverFacts(definition, instance), ...manage.serverFacts(definition, instance), ...orders.serverFacts(definition, instance), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto,
+    serverFacts: (definition, instance) => ({ ...booking.serverFacts(definition, instance), ...manage.serverFacts(definition, instance), ...orders.serverFacts(definition, instance), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
     onStep: step => {
       const version = versions.get(step.versionId);
       const editorNodeId = version ? editorStep(version, step.stepId) : step.stepId;

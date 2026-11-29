@@ -87,11 +87,12 @@ do $$ declare r jsonb; begin
  r:=pg_temp.submit(pg_temp.review((select puzzle from ids),'Puzzle me foto',1500,'{"variant_format":"A4","color":"Blu","character":"Elsa"}',5),5,pg_temp.photo());
  if r->>'status'<>'local_only' or r->>'reason'<>'invalid_field' or r->>'field'<>'color' then raise exception 'invalid color %',r; end if;
 end $$;
--- A photo from another conversation is refused by the catalog check; the order stays here.
+-- A photo from another conversation is never kept on the item; the order stays here.
 do $$ declare r jsonb; begin
  r:=pg_temp.submit(pg_temp.review((select puzzle from ids),'Puzzle me foto',1500,'{"variant_format":"A4","color":"E kuqe","character":"Elsa"}',6),6,
   jsonb_build_object('photo',jsonb_build_array((select business from ids)||'/'||gen_random_uuid()||'/'||gen_random_uuid()||'.jpg')));
- if r->>'status'<>'local_only' or r->>'reason'<>'invalid_selection' then raise exception 'foreign photo %',r; end if;
+ if r->>'status'<>'local_only' or r->>'reason'<>'invalid_field' or r->>'field'<>'photo' then raise exception 'foreign photo %',r; end if;
+ if (select selection->'files' from public.order_items where order_id=(r->>'orderId')::uuid)<>'{}'::jsonb then raise exception 'foreign photo kept'; end if;
 end $$;
 -- Files only for declared photo fields.
 select pg_temp.fails($$select pg_temp.submit(pg_temp.review((select puzzle from ids),'Puzzle me foto',1500,'{"variant_format":"A4","color":"E kuqe","character":"Elsa"}',7),7,'{"logo":[]}')$$,'invalid_selection');

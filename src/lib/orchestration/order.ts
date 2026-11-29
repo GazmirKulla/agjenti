@@ -8,6 +8,7 @@ import { readOrderStock, readOrderTerms } from "./order-context";
 import type { ToolAdapter, EffectResult } from "./execute";
 import type { ProcessLease } from "./persistence";
 import { composeProductCollection } from "./product-composition";
+import { agentOrderFiles } from "@/lib/orders/agent-photos";
 export function orderAdapter(scope?: { businessId: string; conversationId: string; lease: ProcessLease; instance: (id: string) => Instance | undefined }): ToolAdapter {
   return { key: "order.create", version: 1,
     async execute(action, context): Promise<EffectResult> {
@@ -42,9 +43,12 @@ export function orderAdapter(scope?: { businessId: string; conversationId: strin
         // A product the owner keeps for information only is a business decision, not an unverified configuration.
         return { status: "failed", output: { code: error instanceof TransitionError && error.code === "product_information_only" ? error.code : "order_configuration_unverified" } };
       }
+      // The photos the customer sent to the order's photo questions go with the item; one that cannot be read stops the order.
+      const photos = await agentOrderFiles(scope.businessId, scope.conversationId, instance).catch(() => ({ error: "photo_unavailable" as const }));
+      if ("error" in photos) return { status: "failed", output: { code: photos.error } };
       if (context.signal.aborted) return { status: "failed", output: { code: "dispatch_cancelled" } };
       const result = await createServiceSupabase().rpc("submit_process_order", { p_business: scope.businessId, p_conversation: scope.conversationId,
-        p_revision: context.revision, p_action: action.id, p_user: null, p_job: scope.lease.jobId, p_token: scope.lease.leaseToken });
+        p_revision: context.revision, p_action: action.id, p_user: null, p_job: scope.lease.jobId, p_token: scope.lease.leaseToken, p_files: photos.files });
       if (result.error) throw new Error(result.error.message); // An uncertain response cannot authorize another dispatch.
       const receipt = result.data;
       if (!receipt || receipt.dispatch !== false || typeof receipt.status !== "string") throw new Error("invalid_order_receipt");

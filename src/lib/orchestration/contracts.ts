@@ -37,7 +37,9 @@ export type ProcessDefinition = {
   fields: Field[];
   steps: Step[];
 };
-export type Fact = { value: Value; subject: string; fieldId: string; revision: number; eventId: string; evidence: string };
+export type Fact = { value: Value; subject: string; fieldId: string; revision: number; eventId: string; evidence: string;
+  /** For a photo answer: the conversation photos (`messageId:index`) the customer sent to that question, recorded by the server. */
+  media?: string[] };
 export type InstanceStatus = "running" | "waiting_input" | "waiting_approval" | "waiting_event" | "waiting_effect" | "suspended" | "handoff" | "completed" | "cancelled" | "failed";
 export type Wait = {
   id: string;
