@@ -17,6 +17,7 @@ const sources = [
 const examples = [
   {
     id: "order", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
+    tagline: "Porosi në Instagram",
     business: { name: "Atelier Ema", description: "Çanta dhe aksesorë të punuar me dorë" },
     participant: { name: "Era H.", initials: "EH" },
     sharedPost: "Çantë bezhë",
@@ -40,6 +41,7 @@ const examples = [
   },
   {
     id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
+    tagline: "Rezervim në WhatsApp",
     business: { name: "Studio Vita", description: "Konsulta dhe trajtime fizioterapie" },
     participant: { name: "Ardi M.", initials: "AM" },
     question: "A keni orar nesër për një konsultë?",
@@ -61,6 +63,7 @@ const examples = [
   },
   {
     id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
+    tagline: "Orari në Instagram",
     business: { name: "Kafe Lumi", description: "Kafene dhe ëmbëlsira në qendër" },
     participant: { name: "Lina K.", initials: "LK" },
     question: "Deri në ç’orë jeni hapur sot?",
@@ -71,6 +74,7 @@ const examples = [
   },
   {
     id: "catalog", label: "Katalog", source: "catalogs", icon: "link", channel: "whatsapp",
+    tagline: "Katalog në WhatsApp",
     business: { name: "Drita Lux", description: "Ndriçim për shtëpi dhe ambiente të jashtme" },
     participant: { name: "Dren L.", initials: "DL" },
     question: "A keni katalog për ndriçim të jashtëm?",
@@ -241,7 +245,11 @@ export function LandingHero() {
           <div className="lp-examples" role="group" aria-label="Shembuj ilustrues">
             {examples.map((item, index) => (
               <button key={item.id} type="button" aria-pressed={index === selected} aria-controls="flow-example" onClick={() => play(index)}>
-                <Icon name={item.icon} size={16} />{item.label}
+                <span className="lp-example-text">
+                  <strong>{item.business.name}</strong>
+                  <small>{item.tagline}</small>
+                </span>
+                <span className="lp-example-play" aria-hidden="true"><Icon name="play" size={14} /></span>
               </button>
             ))}
           </div>

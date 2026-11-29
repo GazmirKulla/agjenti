@@ -9,6 +9,7 @@ const paths: Record<string, string> = {
   close: "m6 6 12 12 M18 6 6 18",
   refresh: "M3 10a9 9 0 1 1 2 8 M3 4v6h6",
   stop: "M6 6h12v12H6z",
+  play: "M8 5.5v13l10.5-6.5z",
   up: "M12 19V5 M5 12l7-7 7 7",
   down: "M12 5v14 M5 12l7 7 7-7",
   download: "M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5",
