@@ -100,6 +100,7 @@ const steps = {
   forwardConfirmation: { card: "client", duration: transferDuration, label: "Konfirmimi kalon te Agjenti", icon: "arrow" },
   prepareDetails: { card: "agent", duration: 2400, label: "Agjenti përgatit kërkesën për të dhënat", icon: "edit" },
   requestDetails: { card: "agent", duration: transferDuration, label: "Agjenti dërgon kërkesën për të dhënat", icon: "inbox" },
+  requestReceived: { card: "client", duration: 1100, label: "Klienti merr kërkesën", icon: "inbox" },
   inboxDetails: { card: "client", duration: inboxArrivalDuration, label: "Të dhënat mbërrijnë në Inbox", icon: "inbox" },
   forwardDetails: { card: "client", duration: transferDuration, label: "Të dhënat kalojnë te Agjenti", icon: "arrow" },
   register: { card: "agent", duration: 1900, label: "Agjenti merr konfirmimin dhe regjistron kërkesën", icon: "check" },
@@ -110,9 +111,13 @@ type Step = keyof typeof steps;
 const exchange: Step[] = ["waiting", "typingMessage", "inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
 const withCustomerDetails: Step[] = [
   ...exchange, "typingConfirmation", "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
-  "typingDetails", "inboxDetails", "forwardDetails", "register", "result",
+  "requestReceived", "typingDetails", "inboxDetails", "forwardDetails", "register", "result",
 ];
 const withoutConfirmation: Step[] = [...exchange, "result"];
+// The chat shows a typing bubble on the customer's side before each customer
+// message, and on the business side while the Agent works on its answer.
+const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDetails"];
+const agentTyping: Step[] = ["analyze", "lookup", "source", "return", "compose", "reply", "prepareDetails", "requestDetails"];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
   const started = useRef(false);
@@ -252,20 +257,25 @@ export function LandingHero() {
                   </div>
                 )}
                 <p className="lp-message" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>{example.question}</p>
-                <p className="lp-message lp-reply" data-visible={reached("reply")} data-sending={step === "reply"}><strong>Agjenti</strong>{example.reply}</p>
+                <p className="lp-message lp-reply" data-visible={reached("received")} data-sending={step === "received"}><strong>Agjenti</strong>{example.reply}</p>
                 {example.confirmation && (
                   <p className="lp-message" data-visible={reached("inboxConfirmation")} data-arriving={step === "inboxConfirmation"}>{example.confirmation}</p>
                 )}
                 {example.contact && (
                   <>
-                    <p className="lp-message lp-reply" data-visible={reached("requestDetails")} data-sending={step === "requestDetails"}>
+                    <p className="lp-message lp-reply" data-visible={reached("requestReceived")} data-sending={step === "requestReceived"}>
                       <strong>Agjenti</strong>{example.contact.request}
                     </p>
                     <p className="lp-message" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>{customerResponse}</p>
                   </>
                 )}
-                {(step === "typingMessage" || step === "typingConfirmation" || step === "typingDetails") && (
-                  <div className="lp-message lp-typing" data-arriving="true" aria-hidden="true">
+                {step !== null && customerTyping.includes(step) && (
+                  <div key="customer-typing" className="lp-message lp-typing" data-arriving="true" aria-hidden="true">
+                    <span /><span /><span />
+                  </div>
+                )}
+                {step !== null && agentTyping.includes(step) && (
+                  <div key="agent-typing" className="lp-message lp-reply lp-typing" data-sending="true" aria-hidden="true">
                     <span /><span /><span />
                   </div>
                 )}
