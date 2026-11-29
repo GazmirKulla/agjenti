@@ -16,7 +16,7 @@ const Arrow = ({ id }: { id: string }) => <marker id={id} viewBox="0 0 10 10" re
 </marker>;
 
 const sources: [number, string, string][] = [
-  [64, "Udhëzimet", "tekst i plotë, 3 250 shkronja"],
+  [64, "Udhëzimet", "tekst i plotë, deri në 8 000"],
   [130, "Komunikimi", "gjuha, toni, gjatësia"],
   [196, "Njohuritë", "deri në 30 të plota, pa zgjedhje"],
   [262, "Produktet dhe shërbimet", "deri në 20 të plota"],
