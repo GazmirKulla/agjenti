@@ -190,8 +190,7 @@
 
 .lp-flow-grid {
   --lp-flow-track: color-mix(in srgb, var(--lp-signal) 54%, var(--surface));
-  /* Sized to fit the longest example (Porosi) so switching examples never moves the layout. */
-  --lp-main-card-height: 490px;
+  /* Phone sized to fit the longest example (Porosi) so switching examples never moves the layout. */
   --lp-chat-height: 560px;
   --lp-result-height: 180px;
   display: grid;
@@ -229,10 +228,10 @@
   gap: 10px;
 }
 
+/* Only the phone has a fixed height; the other cards follow their content. */
 .lp-sources,
-.lp-client,
 .lp-agent {
-  min-block-size: var(--lp-main-card-height);
+  align-self: center;
 }
 
 .lp-card-heading small {
@@ -1059,7 +1058,6 @@
 
 @media (max-width: 960px) {
   .lp-flow-grid {
-    --lp-main-card-height: 360px;
     --lp-chat-height: 490px;
     --lp-result-height: 215px;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -1083,7 +1081,6 @@
   }
 
   .lp-flow-grid {
-    --lp-main-card-height: 320px;
     --lp-chat-height: 545px;
     --lp-result-height: 260px;
     grid-template-columns: minmax(0, 1fr);
