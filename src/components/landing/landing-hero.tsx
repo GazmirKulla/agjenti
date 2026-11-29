@@ -122,6 +122,10 @@ const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDe
 const agentTyping: Step[] = ["analyze", "lookup", "source", "return", "compose", "reply", "prepareDetails", "requestDetails"];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Set once the visitor swipes the cards; auto-follow stops until the next replay.
+  const userBrowsing = useRef(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const started = useRef(false);
   // Starts on the empty chat, paused until the chat scrolls into view.
   const [{ index: selected, stepIndex, run, paused }, setPlayback] = useState<{
@@ -139,17 +143,27 @@ export function LandingHero() {
     ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}${closing ? ` ${closing}` : ""}`
     : undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
-  // On phones the three cards sit on a ring; the card doing the work comes to the front.
+  // On phones the cards form a swipeable row that follows the card doing the work.
   const stageFront = phase && stageCards.includes(phase.card) ? phase.card : "client";
-  const stage = (card: string) => ["front", "right", "left"][
-    (stageCards.indexOf(card) - stageCards.indexOf(stageFront) + stageCards.length) % stageCards.length
-  ];
 
   function play(index: number) {
     started.current = true;
+    userBrowsing.current = false;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1, paused: false }));
   }
+
+  useEffect(() => {
+    const row = stageRef.current;
+    if (!row || userBrowsing.current || row.scrollWidth <= row.clientWidth) return;
+    const card = row.querySelector<HTMLElement>(`[data-stage-card="${stageFront}"]`);
+    if (!card) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollTo({
+      left: card.offsetLeft - (row.clientWidth - card.offsetWidth) / 2,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [stageFront, run]);
 
   useEffect(() => {
     const chat = chatRef.current;
@@ -243,7 +257,25 @@ export function LandingHero() {
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
-          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage={stage("client")}>
+          <div
+            ref={stageRef}
+            className="lp-stage"
+            onTouchStart={(event) => {
+              const touch = event.touches[0];
+              touchStart.current = { x: touch.clientX, y: touch.clientY };
+            }}
+            onTouchMove={(event) => {
+              const start = touchStart.current;
+              const touch = event.touches[0];
+              if (!start) return;
+              const dx = Math.abs(touch.clientX - start.x);
+              if (dx > 8 && dx > Math.abs(touch.clientY - start.y)) userBrowsing.current = true;
+            }}
+            onWheel={(event) => {
+              if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) userBrowsing.current = true;
+            }}
+          >
+          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage-card="client">
             <div className="lp-phone-status" aria-hidden="true">
               <span>9:41</span>
               <span className="lp-phone-island" />
@@ -303,7 +335,7 @@ export function LandingHero() {
             </div>
           </section>
 
-          <section className="lp-agent" data-focus={active("agent")} data-stage={stage("agent")}>
+          <section className="lp-agent" data-focus={active("agent")} data-stage-card="agent">
             <header className="lp-card-heading">
               <div className="lp-agent-mark" aria-hidden="true">
                 <BrandLogo size={29} withWordmark={false} />
@@ -328,7 +360,7 @@ export function LandingHero() {
             </ol>
           </section>
 
-          <section className="lp-sources" data-focus={active("sources")} data-stage={stage("sources")}>
+          <section className="lp-sources" data-focus={active("sources")} data-stage-card="sources">
             <header className="lp-card-heading">
               <span className="lp-card-icon"><Icon name="businesses" size={18} /></span>
               <div><h3>{example.business.name}</h3><small>{example.business.description}</small></div>
@@ -349,6 +381,7 @@ export function LandingHero() {
               <strong>{example.sourceDetail}</strong>
             </div>
           </section>
+          </div>
 
           <div className="lp-flow-links lp-source-line" aria-hidden="true">
             <div className="lp-flow-link">

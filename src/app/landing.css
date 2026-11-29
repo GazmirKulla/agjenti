@@ -852,6 +852,11 @@
   font-weight: 650;
 }
 
+/* Desktop and tablet place the cards straight on the grid. */
+.lp-stage {
+  display: contents;
+}
+
 .lp-flow-links {
   display: grid;
   align-content: center;
@@ -1071,8 +1076,8 @@
   }
 }
 
-/* Phones: the three cards share one stage, placed on a ring. The card doing
-   the work turns to the front; the other two wait behind it at the sides. */
+/* Phones: the three cards sit in a swipeable row. The row follows the card
+   doing the work until the visitor swipes it themselves. */
 @media (max-width: 640px) {
   /* No wrapping card around the demo on phones. */
   .lp-flow {
@@ -1087,58 +1092,72 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage" "result";
     gap: 14px;
-    overflow-x: clip;
   }
 
-  .lp-client,
-  .lp-agent,
-  .lp-sources {
-    grid-area: stage;
-    align-self: center;
-    justify-self: center;
-    inline-size: min(84%, 340px);
-    transition:
-      transform .65s cubic-bezier(.2, .8, .2, 1),
-      opacity .65s ease,
-      filter .65s ease,
-      box-shadow .5s ease;
-  }
-
-  /* Two faint curved lines hint at the horizontal ring the cards travel on. */
-  .lp-flow-grid::before {
+  /* Behind the row, fixed in the centre where the active card snaps:
+     two faint orbit arcs and a soft light. */
+  .lp-flow-grid::before,
+  .lp-flow-grid::after {
     z-index: 0;
     grid-area: stage;
     place-self: center;
-    inline-size: 124%;
-    block-size: 110px;
-    border: 1.5px solid color-mix(in srgb, var(--lp-signal) 30%, transparent);
-    border-radius: 50%;
-    mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
     pointer-events: none;
     content: "";
   }
 
-  .lp-flow-grid [data-stage="front"] {
-    z-index: 2;
-    opacity: 1;
-    filter: none;
-    transform: none;
+  .lp-flow-grid::before {
+    inline-size: 124%;
+    block-size: 120px;
+    border: 1.5px solid color-mix(in srgb, var(--lp-signal) 32%, transparent);
+    border-radius: 50%;
+    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
   }
 
-  .lp-flow-grid [data-stage="right"],
-  .lp-flow-grid [data-stage="left"] {
+  .lp-flow-grid::after {
+    inline-size: 100%;
+    block-size: 100%;
+    background: radial-gradient(44% 36% at 50% 50%, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+    filter: blur(6px);
+  }
+
+  .lp-stage {
+    position: relative;
     z-index: 1;
-    opacity: .3;
-    filter: blur(1.5px);
-    pointer-events: none;
+    display: flex;
+    grid-area: stage;
+    align-items: center;
+    gap: 12px;
+    /* Room so the first and last cards can sit centred. */
+    padding: 6px 8%;
+    margin-inline: -16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
   }
 
-  .lp-flow-grid [data-stage="right"] {
-    transform: translateX(30%) scale(.72);
+  .lp-stage::-webkit-scrollbar {
+    display: none;
   }
 
-  .lp-flow-grid [data-stage="left"] {
-    transform: translateX(-30%) scale(.72);
+  /* Solid cards so the arcs and light stay behind them. */
+  .lp-flow-grid .lp-stage > [data-focus] {
+    opacity: 1;
+  }
+
+  /* The card doing the work lifts off the page with a deeper shadow. */
+  .lp-flow-grid .lp-stage > [data-focus="true"] {
+    box-shadow:
+      0 0 0 2px var(--lp-flow-track),
+      0 26px 44px -14px color-mix(in srgb, var(--ink) 38%, transparent),
+      0 10px 30px color-mix(in srgb, var(--lp-signal) 20%, transparent);
+  }
+
+  .lp-stage > section {
+    flex: none;
+    align-self: center;
+    inline-size: min(84%, 340px);
+    scroll-snap-align: center;
   }
 }
 
