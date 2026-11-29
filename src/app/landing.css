@@ -73,6 +73,7 @@
 }
 
 .lp-intro h1 span {
+  display: block;
   color: var(--lp-signal);
 }
 

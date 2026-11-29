@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Agjenti.app",
-  description: "Platformë qendrore e suportit me AI për Instagram.",
+  description: "Asistent AI që u përgjigjet klientëve, merr porosi dhe rezervon takime në Instagram dhe WhatsApp.",
   verification: {
     google: "6mP2ZNmj6uyMtBjZnqqOIEmkSQJbc0p802Gdhfdp9zs",
   },

@@ -187,8 +187,8 @@ export function LandingHero() {
   return (
     <section className="lp-hero lp-container" aria-labelledby="landing-title">
       <div className="lp-intro">
-        <h1 id="landing-title">Informacioni i biznesit tënd, <span>në çdo bisedë me klientët.</span></h1>
-        <p>Mbaji të dhënat e biznesit në një vend. Agjenti i përdor për të dhënë përgjigje, për të krijuar porosi dhe për të lënë takime në Instagram dhe WhatsApp.</p>
+        <h1 id="landing-title">Agjenti u përgjigjet klientëve <span>në Instagram dhe WhatsApp.</span></h1>
+        <p>Asistent AI që përdor produktet, shërbimet dhe informacionin e biznesit tënd për t’iu përgjigjur klientëve, për të regjistruar porosi dhe për të rezervuar takime. Ti i sheh të gjitha në panel dhe mund të ndërhysh kur të duash.</p>
         <div className="lp-actions">
           <Link className="lp-button" href="/login?mode=signup">Fillo tani <Icon name="arrow" size={17} /></Link>
           <a className="lp-button lp-secondary" href="#si-funksionon">Shiko si funksionon <Icon name="down" size={16} /></a>
