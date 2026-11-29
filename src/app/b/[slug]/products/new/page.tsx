@@ -66,7 +66,6 @@ export default async function NewProductPage({
         <div className="products-workspace">
           <ProductIntake
             slug={slug}
-            types={data.types}
             workflows={data.workflows}
             instagramStatus={instagramStatus}
             instagramUsername={instagramUsername}

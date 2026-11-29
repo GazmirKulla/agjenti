@@ -25,7 +25,7 @@ function confirmed(): Snapshot {
  return s;
 }
 let state = confirmed();
-let product: { id: string; product_type_id: string | null; price_amount: number | null; currency: string } | null;
+let product: { id: string; price_amount: number | null; currency: string } | null;
 let ledger: (SubmissionReceipt & { confirmation: unknown }) | undefined;
 let cart: unknown[];
 let revision: number;
@@ -33,7 +33,7 @@ let stateStatus: string;
 let filters: [string, string, unknown][];
 beforeEach(() => {
   vi.resetAllMocks(); state = confirmed(); ledger = undefined; cart = []; revision = 7; filters = []; stateStatus = "ready";
-  product = { id: productId, product_type_id: null, price_amount: 19.5, currency: "EUR" };
+  product = { id: productId, price_amount: 19.5, currency: "EUR" };
   m.from.mockImplementation((table: string) => {
     const q = { select: () => q, eq: (key: string, value: unknown) => { filters.push([table, key, value]); return q; },
       maybeSingle: async () => ({ data: table === "conversations" ? { id: args.conversationId }

@@ -78,7 +78,6 @@ create temp table conversations(poison text);
 create temp table conversation_states(poison text);
 create temp table businesses(poison text);
 create temp table products(poison text);
-create temp table product_types(poison text);
 create temp table customers(poison text);
 create temp table orders(poison text);
 create temp table order_items(poison text);

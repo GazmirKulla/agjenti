@@ -15,7 +15,6 @@ import { enforceOrderWorkflow } from "@/lib/capabilities/workflow";
 
 const businessId = "synthetic-bootstrap";
 const productId = "00000000-0000-4000-8000-000000000001";
-const typeId = "00000000-0000-4000-8000-000000000002";
 const graph: VisualGraphV2 = {
   version: 2, name: "Synthetic retail", nodes: [
     { id: "start", kind: "start", label: "Start", config: {}, position: { x: 0, y: 0 } },
@@ -29,14 +28,14 @@ let writes: string[];
 beforeEach(() => {
   vi.clearAllMocks(); 
   writes = [];
-  product = { id: productId, business_id: businessId, name: "Synthetic item", product_type_id: typeId, workflow_id: null, price_amount: 25, currency: "EUR", is_active: false, updated_at: "2026-10-15T10:00:00Z" };
+  product = { id: productId, business_id: businessId, name: "Synthetic item", workflow_id: null, price_amount: 25, currency: "EUR", is_active: false, updated_at: "2026-10-15T10:00:00Z" };
   m.profile.mockResolvedValue({ enabledModules: ["products", "orders", "workflows"] });
   m.user.mockResolvedValue({ id: "actor" }); m.access.mockResolvedValue({ business: { id: businessId } });
   m.from.mockImplementation((table: string) => {
     const filters: Record<string, unknown> = {};
     let changes: Record<string, unknown> | undefined;
     const result = () => {
-      let rows: Record<string, unknown>[] = table === "products" ? [product] : table === "product_types" ? [{ id: typeId, is_active: true }]
+      let rows: Record<string, unknown>[] = table === "products" ? [product]
         : table === "business_users" ? [{ user_id: "actor", business_id: businessId }] : [];
       rows = rows.filter(row => Object.entries(filters).every(([key, value]) => Array.isArray(value) ? value.includes(row[key]) : row[key] === value));
       if (changes && rows.length) { Object.assign(product, changes); writes.push(table); }

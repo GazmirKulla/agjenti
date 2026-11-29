@@ -110,7 +110,7 @@ export function linkPlanFields(plan: ImportPlan, fields: BusinessField[]): Impor
 }
 
 /** The approved plan as import options: the column links the import already understands. */
-export function planOptions(plan: ImportPlan, base: Pick<ImportOptions, "fields" | "lines" | "productTypeId" | "workflowId">): ImportOptions {
+export function planOptions(plan: ImportPlan, base: Pick<ImportOptions, "fields" | "lines" | "workflowId">): ImportOptions {
   const mapping: ImportOptions["mapping"] = {}, attributes: Record<string, number> = {}, blanks: Record<string, string[]> = {};
   for (const c of plan.columns) {
     if (importFields.includes(c.use as ImportField)) mapping[c.use as ImportField] = c.index;

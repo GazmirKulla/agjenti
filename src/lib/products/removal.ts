@@ -42,7 +42,7 @@ export async function prepareProductRemoval(businessId: string, userId: string, 
           visual_workflow: binding && bindings.versionId ? { versionId: bindings.versionId, flowId: binding.flowId, name: binding.flowLabel } : null };
       });
     }
-    ids = catalogFilter(products, input.scope === "listed" ? String(input.query ?? "") : "", input.scope === "listed" ? String(input.status ?? "all") : "all", "", "name").map(p => p.id);
+    ids = catalogFilter(products, input.scope === "listed" ? String(input.query ?? "") : "", input.scope === "listed" ? String(input.status ?? "all") : "all", "name").map(p => p.id);
     if (!ids.length) throw new OperationError("Nuk ka produkte në këtë përzgjedhje. Asgjë nuk u ndryshua.");
     if (ids.length > 100) throw new OperationError(`Përzgjedhja ka ${ids.length} produkte. Një grup mbështet deri në 100; ngushto filtrin ose zgjidh produktet. Nuk u përgatit fshirje e pjesshme.`);
   }

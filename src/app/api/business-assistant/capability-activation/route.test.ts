@@ -26,7 +26,6 @@ let queries: Query[];
 let writes: number;
 let readFailure: boolean, postReadFailure: boolean, race: boolean, writeFailure: boolean;
 const id = "00000000-0000-4000-8000-000000000001";
-const typeId = "00000000-0000-4000-8000-000000000002";
 const stamp = "2026-10-17T00:00:00.000Z";
 const product = () => tables.products[0];
 const req = (body: unknown, origin = "http://localhost") => new Request("http://localhost/api/business-assistant/capability-activation?slug=shop-a", {
@@ -50,9 +49,9 @@ beforeEach(() => {
   writes = 0; queries = []; readFailure = postReadFailure = race = writeFailure = false;
   tables = {
     business_users: [{ business_id: "tenant-a", user_id: "owner-a", role: "owner" }], platform_admins: [],
-    products: [{ id, business_id: "tenant-a", name: "Produkt sintetik", price_amount: 10, currency: "EUR", product_type_id: typeId,
+    products: [{ id, business_id: "tenant-a", name: "Produkt sintetik", price_amount: 10, currency: "EUR",
       workflow_id: null, is_active: false, updated_at: stamp, source: "manual", external_id: null, description: null, sku: null, image_url: null }],
-    product_types: [{ id: typeId, is_active: true }], workflows: [],
+    workflows: [],
   };
   m.from.mockImplementation((table: string) => {
     const query: Query = { table, filters: {} }; queries.push(query);
@@ -148,8 +147,8 @@ it("blocks missing/changed product configuration and a change racing the write",
   product().updated_at = stamp; race = true;
   expect((await confirm(token)).status).toBe(409); expect(writes).toBe(0);
 });
-it("rejects deleted products and a product type disabled after review", async () => {
-  const token = await offer(); tables.product_types[0].is_active = false;
+it("rejects deleted products and a price removed after review", async () => {
+  const token = await offer(); product().price_amount = null;
   expect((await confirm(token)).status).toBe(409); expect(writes).toBe(0);
   tables.products = []; expect((await confirm(token)).status).toBe(409); expect(writes).toBe(0);
 });
@@ -194,9 +193,8 @@ it("rejects an old approval after enable/disable in the same millisecond", async
   await updateCatalogField("canonical-a", { id, field: "is_active", value: false, updatedAt: String(product().updated_at) });
   expect((await confirm(token)).status).toBe(409); expect(writes).toBe(2); expect(product().is_active).toBe(false);
 });
-it.each(["price", "type", "external", "empty"])("offers no write for %s configuration", async kind => {
+it.each(["price", "external", "empty"])("offers no write for %s configuration", async kind => {
   if (kind === "price") product().price_amount = null;
-  if (kind === "type") tables.product_types[0].is_active = false;
   if (kind === "external") m.access.mockResolvedValue({ business: { id: "tenant-a", slug: "canonical-a", catalog_source: "external" } });
   if (kind === "empty") tables.products = [];
   const result = await (await inspect()).json(); expect(result.status).toBe("blocked");

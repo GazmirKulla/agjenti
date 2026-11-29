@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
 } }) }));
 
 const wood = "11111111-1111-4111-8111-111111111111";
-const board = { id: wood, name: "Dërrasë pishe", product_type_id: null, price_amount: 1200, price_mode: "fixed", price_unit: "m³", currency: "ALL", attributes: {} };
+const board = { id: wood, name: "Dërrasë pishe", price_amount: 1200, price_mode: "fixed", price_unit: "m³", currency: "ALL", attributes: {} };
 beforeEach(() => { catalog.product = { ...board }; catalog.variants = []; });
 const version: VisualVersion = { id: "visual", businessId: "business", createdAt: "today", graph: { version: 2, name: "Shop", flows: [
   { id: "order", label: "Order", kind: "order", entryNodeId: "product", nodeIds: ["product"] }], nodes: [

@@ -103,7 +103,7 @@ test.beforeAll(() => {
   sql(`begin;
     insert into public.businesses(id,name,slug,catalog_source,auto_reply,dashboard_profile) values(${quote(businessId)},'ZZ Synthetic Phase 2B',${quote(slug)},'internal',false,${json(profile(modules))});
     insert into public.business_users(business_id,user_id,role) values(${quote(businessId)},${quote(owner.userId)},'owner');
-    ${catalog ? `insert into public.products(id,business_id,name,price_amount,currency,product_type_id,is_active) values(${quote(productId)},${quote(businessId)},'Phase 2B Product',20,'EUR',(select id from public.product_types where is_active order by id limit 1),false);` :
+    ${catalog ? `insert into public.products(id,business_id,name,price_amount,currency,is_active) values(${quote(productId)},${quote(businessId)},'Phase 2B Product',20,'EUR',false);` :
       `insert into public.knowledge_entries(id,business_id,title,body,is_active) values(${quote(productId)},${quote(businessId)},' Phase 2B Knowledge ','  Synthetic reviewed information.  ',false);`}
     commit;`);
 });

@@ -20,7 +20,7 @@ export type GroundedRead<T> = {
   total: number | null;
   records: T[];
 };
-export type GroundedProduct = ReferenceProduct & { description?: string | null; product_type_id?: string | null; workflow_id?: string | null;
+export type GroundedProduct = ReferenceProduct & { description?: string | null; workflow_id?: string | null;
   /** The item's own fields in words, e.g. "Sipërfaqja: 120 m²; Dhomat: 2+1". */
   details?: string;
   /** The choices the customer must make, with their prices, e.g. "Gjatësia 80 cm: 500 ALL; Gjatësia 120 cm: 800 ALL". */
@@ -33,7 +33,7 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null; 
   stock?: string;
   /** Present only when the owner keeps the product for information only: the agent never takes an order for it. */
   ordering?: "information_only" };
-const baseProductColumns = "id,name,sku,description,product_type_id,workflow_id,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
+const baseProductColumns = "id,name,sku,description,workflow_id,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
 const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders`;
 type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings };
 const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings };

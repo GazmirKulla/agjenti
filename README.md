@@ -113,7 +113,7 @@ Kontrolle: `npm test`, `npm run lint`, `npm run build`. `supabase/tests/self_ser
 Hyr si anëtar i biznesit ose Platform Admin. Në panelin e biznesit hap **Agjenti AI → Provo Agjentin**, ose `/b/<slug>/agents/test` (lokalisht `http://localhost:3003/b/<slug>/agents/test`, në prodhim `https://agjenti.app/b/<slug>/agents/test`). Nuk kërkon lidhje Instagram, webhook apo Meta Live.
 
 1. Ruaj udhëzimet dhe aktivizo agjentin që dëshiron të provosh; nuk është e nevojshme të aktivizosh dërgimin automatik të biznesit.
-2. Shto produkte në katalogun e biznesit, njohuri aktive dhe, nëse duhen, lidh llojet e produkteve me workflow-t ekzistuese.
+2. Shto produkte në katalogun e biznesit me variantet dhe pyetjet e tyre për klientin, njohuri aktive dhe, nëse duhen, lidh produktet me workflow-t ekzistuese.
 3. Shkruaj si klient. Për të zgjedhur produktin, fillo me emrin e tij të saktë nga katalogu. Vazhdo me madhësinë, ngjyrën ose të dhënat që kërkon workflow. **Simulo foto** kalon vetëm sinjalin e fotos, pa ngarkim apo analizë imazhi.
 4. Shiko hapin aktual, gjendjen e mbledhur, modelin, burimin e përgjigjes, workflow-n dhe response ID te paneli i diagnostikimit. **Rifillo** pastron bisedën, gjendjen dhe kontekstin AI, përfshirë rezultatet e një kërkese ende në proces.
 
@@ -141,7 +141,7 @@ Ndryshimet zbatohen kur hapet ose rifreskohet faqja. Një pyetësor i hapur më 
 - Faqet publike dhe callback-et me verifikimin e tyre nuk bëjnë kërkesë shtesë te Supabase Auth në middleware. Faqet e mbrojtura dhe hyrja ruajnë kontrollin/rifreskimin e sesionit.
 - Apliko `supabase/migrations/20261004110000_dashboard_performance.sql` për RPC `dashboard_stats` dhe indekset. Statistikat e dashboard-it përdorin 1 kërkesë HTTP në vend të 20–21; dy listat e shkurtra ngarkohen paralelisht me statistikat. Funksioni SQL është i aksesueshëm vetëm nga service role pas authz në faqet server. Pa migrimin përdoren përkohësisht numërimet e mëparshme të sakta.
 - Klientët përdorin kërkim në server dhe 25 rreshta për faqe, pa kufirin e vjetër prej 1,000 klientësh në listën e ngarkuar. Kërkimi dërgohet me butonin Kërko/Enter.
-- Katalogu lokal, llojet e produkteve dhe katalogu i jashtëm ngarkohen paralelisht. Navigimi ka loading boundaries; checklist-i nuk bllokon statistikat. Listat e bisedave dhe zgjedhësi i bizneseve nuk bëjnë prefetch masiv.
+- Katalogu lokal dhe katalogu i jashtëm ngarkohen paralelisht. Navigimi ka loading boundaries; checklist-i nuk bllokon statistikat. Listat e bisedave dhe zgjedhësi i bizneseve nuk bëjnë prefetch masiv.
 
 Për matje përdor production build (`npm run build`, `npm run start`), jo dev mode. Krahaso Network/TTFB dhe madhësinë e RSC payload me të njëjtin përdorues e dataset; provo klientët me mbi 1,000 rreshta, kërkimin dhe kalimin midis dy bizneseve. Testet mbulojnë parametrat e tenant-it në statistika, fallback gjatë migrimit, pagination dhe ruajtjen e kontrolleve në middleware. Migrimi SQL duhet verifikuar në databazën e synuar; nuk aplikohen ndryshime automatikisht në prodhim.
 
@@ -422,7 +422,7 @@ Varësi e detyrueshme: `supabase/migrations/20261014120000_order_submission_inte
 
 `orderReview.id` krijohet nga runtime; review lidh faktet W2, produktin, versionin e workflow-t dhe `orderTerms` (çmimin/monedhën/sasinë 1). Të dhënat v1/v2/v3 lexohen ende, por konfirmimet pa ID/çmim/monedhë të shqyrtuar kërkojnë rikonfirmim. Scope-i i ekzekutueshëm është një produkt i vetëm me çmimin bazë të katalogut dhe sasi 1; cart me disa artikuj/sasi të tjera refuzohet. Çmime variantesh, taksa, transport, ulje dhe pagesa nuk llogariten nga W4. Kërkesa ekzistuese për adresë mbetet për W5.
 
-RPC-ja rikontrollon anëtarësinë, revision-in dhe snapshot-in e plotë, produktin aktiv të tenant-it, çmimin/monedhën dhe modulet aktuale nën lock. Produktet janë tenant-owned; `product_types` është katalog global. Lejet e moduleve kontrollohen për çdo biznes kundrejt politikave të serverit. Modulet e palidhura nuk bllokojnë dërgimin. Ndryshimi i moduleve pas commit-it nuk anulon një dërgim tashmë të autorizuar.
+RPC-ja rikontrollon anëtarësinë, revision-in dhe snapshot-in e plotë, produktin aktiv të tenant-it, çmimin/monedhën dhe modulet aktuale nën lock. Produktet janë tenant-owned; çfarë pyet Agjenti vjen nga të dhënat e produktit (nuk ka shabllone globale porosie që nga migrimi `20261129120000_remove_global_product_types`). Lejet e moduleve kontrollohen për çdo biznes kundrejt politikave të serverit. Modulet e palidhura nuk bllokojnë dërgimin. Ndryshimi i moduleve pas commit-it nuk anulon një dërgim tashmë të autorizuar.
 
 Porosia, artikulli, lidhja me klientin dhe `order_submissions` ruhen në një transaksion. Unique `(business_id, conversation_id, confirmation_id)` lejon vetëm një porosi për konfirmim. Vetëm fituesi merr leje për një tentativë HTTP; retry/replay nuk e merr sërish. Snapshot-et historike dhe versionet nuk ndryshohen. Ledger-i është service-only; me hardening-un W4-SEC të aplikuar, trigger-i bllokon shkrimet direkte authenticated që ndryshojnë/fshijnë porositë W4 ose artikujt e tyre, edhe kur ekziston një tabelë e përkohshme me të njëjtin emër. Porositë legacy pa ledger mbeten me RLS-në ekzistuese. Fshirja e porosive/bizneseve me ledger kërkon procedurë eksplicite ruajtjeje/fshirjeje; nuk është pjesë e W4.
 

@@ -116,6 +116,7 @@ export const customerCapabilities: CapabilityModule[] = [
     name: "Porositë",
     items: [
       ["po", "Variantet, sasia dhe zgjedhjet"],
+      ["po", "Çfarë pyet vjen nga vetë produkti (variantet aktive, zgjedhjet e tij, pyetjet tekst/foto të ndezura te produkti), edhe variante plus personalizim bashkë; nuk ka më shabllone globale porosie (29 nëntor, provuar me teste lokale, ende jo live)"],
       ["po", "Pyetjet e pronarit për produktin (p.sh. teksti në bluzë): Agjenti i bën pas produktit dhe përgjigja hyn te përmbledhja dhe te porosia"],
       ["pjes", "Foto nga klienti për produktin (p.sh. dizajni): Agjenti e kërkon dhe e pret para përmbledhjes, por nuk e shikon; stafi e gjen te biseda"],
       ["po", "Konfirmimi para porosisë, me përmbledhje të qartë në gjuhën e klientit"],

@@ -110,6 +110,7 @@ const label = (labels: Record<string, string>, key: string) => labels[key] ?? ke
 const systemFields: Record<string, { label: string | null; missing?: string }> = {
   productId: { label: null, missing: "Produkti" },
   productName: { label: "Produkti" },
+  // Kept hidden in conversations reviewed before global order templates were removed.
   productTypeId: { label: null },
   unitAmount: { label: "Çmimi për njësi" },
   currency: { label: null },

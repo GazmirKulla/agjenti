@@ -35,18 +35,10 @@ export async function WorkflowSettings({ slug, businessId, query, embedded = fal
   // Without a published workflow of the owner's, the agent runs the automatic process.
   const automatic = visual.publishedVersionId ? null : await automaticStatus(businessId);
   const bookingEnabled = profile.enabledModules.includes("bookings") && !calendar.error && !services.error && !!calendar.data?.agent_booking_enabled && !!services.data?.length;
-  const [{ data: workflows, error: loadError }, { data: types }] =
-    await Promise.all([
-      db
-        .from("workflows")
-        .select("id,name,workflow_steps(key,position,kind,config)")
-        .eq("business_id", businessId),
-      db
-        .from("product_types")
-        .select("id,name,external_key")
-        .eq("is_active", true)
-        .order("sort_order"),
-    ]);
+  const { data: workflows, error: loadError } = await db
+    .from("workflows")
+    .select("id,name,workflow_steps(key,position,kind,config)")
+    .eq("business_id", businessId);
   if (loadError) throw new Error("Nuk u ngarkuan të dhënat.");
 
   async function addSimple(formData: FormData) {
@@ -146,7 +138,7 @@ export async function WorkflowSettings({ slug, businessId, query, embedded = fal
             <section className="panel">
               <EmptyState
                 title="Ende nuk ka workflow"
-                description="Krijo një workflow të thjeshtë, ose aplikó sugjerimin e një lloji nga Produktet."
+                description="Agjenti i merr porositë nga të dhënat e produktit. Krijo një workflow vetëm kur të duhet një proces i posaçëm."
               />
             </section>
           )}
@@ -174,26 +166,6 @@ export async function WorkflowSettings({ slug, businessId, query, embedded = fal
               Krijo workflow
             </button>
           </ActionForm>
-          {(types ?? []).length > 0 && (
-            <div className="panel section-pad">
-              <h2 className="text-lg">Sugjerime nga llojet</h2>
-              <p className="muted-copy mb-3">
-                Llojet globale ofrojnë template. Aplikimi bëhet nga faqja e
-                produktit.
-              </p>
-              <ul className="space-y-2">
-                {(types ?? []).map((t) => (
-                  <li key={t.id} className="muted-copy">
-                    {t.name}
-                    {t.external_key ? ` (${t.external_key})` : ""}
-                  </li>
-                ))}
-              </ul>
-              <Link className="soft-link mt-4" href={`/b/${slug}/products`}>
-                Hap produktet →
-              </Link>
-            </div>
-          )}
         </aside>
       </div>
       </details>

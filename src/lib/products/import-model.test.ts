@@ -41,11 +41,11 @@ it("rejects ambiguous money and conflicting currency instead of coercing arbitra
   expect(review('emri,cmimi\nI ri,790 Leke')[0].patch).toMatchObject({price_amount:790,currency:"ALL"});
   expect(review('emri,cmimi\nI ri,12 EUR')[0].patch).toMatchObject({price_amount:12,currency:"EUR"});
 });
-it("preserves type/workflow unless explicitly selected and includes the selection in preview", () => {
+it("preserves the workflow unless explicitly selected and includes the selection in preview", () => {
   const csv = 'sku,cmimi\nLIB-1,790';
   const options = {mapping:readImportCsv(csv).mapping,fields:["price_amount"] as const};
-  const row = buildImportPreview(csv,{...options,fields:[...options.fields],productTypeId:"type",workflowId:"flow"},[existing])[0];
-  expect(row.patch).toEqual({price_amount:790,product_type_id:"type",workflow_id:"flow"});
+  const row = buildImportPreview(csv,{...options,fields:[...options.fields],workflowId:"flow"},[existing])[0];
+  expect(row.patch).toEqual({price_amount:790,workflow_id:"flow"});
 });
 it("retains headerless CSV support using the established positional columns", async () => {
   const {withCsvHeaders} = await import('./import-model');

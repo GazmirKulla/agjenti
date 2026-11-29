@@ -8,7 +8,6 @@ import { withAiUsage } from "@/lib/ai/usage";
 import { requireModuleAllowed } from "@/lib/dashboard/modules/entitlements";
 
 import { completeText } from "@/lib/ai/complete";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 
 
@@ -28,25 +27,12 @@ async function generateProductDescriptionUnmetered(slug: string, form: FormData)
   if (name.length < 2)
     return { error: "Vendos emrin e produktit përpara se të gjenerosh." };
 
-  const typeId = String(form.get("product_type_id") ?? "").trim();
-  let typeName: string | null = null;
-  if (typeId) {
-    const { data: type } = await createServiceSupabase()
-      .from("product_types")
-      .select("name")
-      .eq("id", typeId)
-      .eq("is_active", true)
-      .maybeSingle();
-    typeName = type?.name ?? null;
-  }
-
   const result = await completeText({
     maxChars: 220,
     instructions: PRODUCT_DESCRIPTION_PROMPT(),
     input: [
       `Biznesi: ${access.business.name}`,
       `Emri i produktit: ${name}`,
-      typeName ? `Lloji: ${typeName}` : "Lloji: i papërcaktuar",
     ].join("\n"),
   });
 

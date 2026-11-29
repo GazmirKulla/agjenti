@@ -48,7 +48,7 @@ describe("the review a customer approves", () => {
   const fact = (fieldId: string, value: Value) => ({ fieldId, value, subject: "s", revision: 1, eventId: "e", evidence: "" });
   const orderFacts = (quantity = 1) => Object.fromEntries([
     [order.key("productId"), "de77ae2d-3bad-4635-8866-fc3fb200ee69"], [order.key("productName"), "Paketa Parashkollore"],
-    [order.key("productTypeId"), "0f0e7a52-1111-4222-8333-444455556666"], [order.key("unitAmount"), 990], [order.key("currency"), "ALL"],
+    [order.key("unitAmount"), 990], [order.key("currency"), "ALL"],
     [order.key("quantity"), quantity], [order.key("options"), "{}"], ["customer_name", "Arta"], ["customer_phone", "+355690000000"], ["customer_city", "Tiranë"],
   ].map(([id, value]) => [id, fact(id as string, value as Value)]));
   const ids = order.fields.map(f => f.id);

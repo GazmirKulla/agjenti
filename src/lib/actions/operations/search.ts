@@ -8,7 +8,6 @@ const sources = {
   customer: { table: "customers", columns: "id,display_name,phone,username,created_at", name: "display_name", module: "customers" },
   conversation: { table: "conversations", columns: "id,customer_id,participant_display_name,participant_username,status,channel,auto_reply,updated_at", name: "participant_display_name", module: "inbox" },
   training: { table: "agent_training_memories", columns: "id,kind,instruction,is_active,revision,updated_at", name: "instruction", module: "agents" },
-  product_type: { table: "product_types", columns: "id,name,is_active", name: "name", module: "products" },
 } as const;
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
 export async function searchOperations(businessId: string, userId: string, input: { kind: string; query: string; offset?: string; customer_id?: string; status?: string }, accessToken?: string) {
@@ -22,8 +21,7 @@ export async function searchOperations(businessId: string, userId: string, input
   const source = sources[input.kind as keyof typeof sources]; const offset = Number(input.offset ?? 0);
   if (!Number.isInteger(offset) || offset < 0 || offset > 10000 || typeof input.query !== "string" || input.query.length > 120) throw Error("Filtra të pavlefshëm.");
   let query = createServiceSupabase().from(source.table).select(source.columns);
-  if (input.kind !== "product_type") query = query.eq("business_id", businessId);
-  else query = query.eq("is_active", true);
+  query = query.eq("business_id", businessId);
   if (input.kind === "plan") query = query.eq("user_id", userId);
   if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(input.query)) query = query.eq("id", input.query);
   else if (input.query.trim() && input.query !== "*") query = query.ilike(source.name, `%${input.query.trim().replace(/[\\%_]/g, "\\$&")}%`);

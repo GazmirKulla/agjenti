@@ -16,7 +16,7 @@ export async function updateCatalogField(actor: CommandActor, change: Change): P
   let selectedVisual;
   try { selectedVisual = change?.field === "workflow_id" ? visualSelection(change.value) : null; }
   catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
-  if (!change || !uuid.test(change.id ?? "") || !["is_active", "workflow_id", "product_type_id"].includes(change.field) ||
+  if (!change || !uuid.test(change.id ?? "") || !["is_active", "workflow_id"].includes(change.field) ||
     typeof change.updatedAt !== "string" || change.updatedAt.length > 50 || !Number.isFinite(Date.parse(change.updatedAt)) ||
     (change.field === "is_active" ? typeof change.value !== "boolean" : change.value !== null && (typeof change.value !== "string" || !uuid.test(change.value) && !selectedVisual))) return { error: "Zgjedhja nuk është e vlefshme. Rifresko listën." };
   const db = createServiceSupabase();
@@ -49,10 +49,6 @@ export async function updateCatalogField(actor: CommandActor, change: Change): P
     catch (error) { return { error: error instanceof Error ? error.message : "Nuk u verifikua katalogu." }; }
   }
   // Validate only references being changed, or all references for activation.
-  if (next.product_type_id && change.field === "product_type_id" && !next.is_active) {
-    const type = await db.from("product_types").select("id").eq("id", next.product_type_id).eq("is_active", true).maybeSingle();
-    if (type.error || !type.data) return { error: "Lloji nuk është aktiv. Zgjidh një lloj tjetër." };
-  }
   if (next.workflow_id && (change.field === "workflow_id" || next.is_active)) {
     try { if (change.field === "workflow_id") await requireRuntimeModules(businessId, capabilityModules(["order.prepare"])); }
     catch { return { error: "Kontrollo modulet e porosive para lidhjes së workflow-t." }; }

@@ -28,14 +28,12 @@ export function draftIssue(row: Pick<ReviewDraft, "name" | "price">): string | n
 export function ProductReview({
   rows,
   onChange,
-  types,
   workflows,
   pending,
   onSave,
 }: {
   rows: ReviewDraft[];
   onChange: (rows: ReviewDraft[]) => void;
-  types: Option[];
   workflows: Option[];
   pending: boolean;
   onSave: (payload: {
@@ -48,11 +46,9 @@ export function ProductReview({
       imageUrl: string;
       externalId?: string;
     }>;
-    productTypeId: string;
     workflowId: string;
   }) => void;
 }) {
-  const [typeId, setTypeId] = useState("");
   const [workflowId, setWorkflowId] = useState("");
   const selectable = rows.filter((row) => !draftIssue(row));
   const selectedCount = selectable.filter((row) => row.selected).length;
@@ -184,17 +180,6 @@ export function ProductReview({
       </ul>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="form-label">
-          Shablloni i hapave të porosisë (opsional)
-          <select className="field" value={typeId} onChange={(event) => setTypeId(event.target.value)}>
-            <option value="">Zgjidhet vetë sipas produktit</option>
-            {types.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="form-label">
           Proces i posaçëm (opsional)
           <select className="field" value={workflowId} onChange={(event) => setWorkflowId(event.target.value)}>
             <option value="">{workflows.find(w => !w.id)?.name ?? "Procesi i zakonshëm i Agjentit"}</option>
@@ -224,7 +209,6 @@ export function ProductReview({
                 imageUrl: row.imageUrl,
                 externalId: row.externalId,
               })),
-            productTypeId: typeId,
             workflowId,
           })
         }

@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
 import { readOrderTerms } from "./order-context";
 
 const business = "00000000-0000-4000-8000-000000000001", product = "00000000-0000-4000-8000-000000000002";
-const priced = { id: product, name: "Libri", product_type_id: null, price_amount: 790, price_mode: "fixed", price_unit: null, currency: "ALL", attributes: {}, source: "manual", external_spec: null };
+const priced = { id: product, name: "Libri", price_amount: 790, price_mode: "fixed", price_unit: null, currency: "ALL", attributes: {}, source: "manual", external_spec: null };
 beforeEach(() => { db.product = null; });
 
 describe("a product the owner keeps for information only", () => {

@@ -14,7 +14,7 @@ do $$
 declare
   b uuid:=gen_random_uuid(); other_b uuid:=gen_random_uuid(); actor uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
   c uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); foreign_p uuid:=gen_random_uuid(); review_id uuid:=gen_random_uuid();
-  product_type uuid:=gen_random_uuid(); foreign_customer uuid:=gen_random_uuid();
+  foreign_customer uuid:=gen_random_uuid();
   state jsonb; changed jsonb; r jsonb; again jsonb; oid uuid; blocked boolean;
 begin
   insert into auth.users(id,email) values(actor,'w4@test.invalid'),(outsider,'w4-other@test.invalid');
@@ -22,10 +22,9 @@ begin
     (other_b,'W4 other','w4-'||other_b::text,null);
   insert into business_users(business_id,user_id,role) values(b,actor,'owner');
   insert into conversations(id,business_id,channel,whatsapp_participant_id) values(c,b,'whatsapp','w4-customer');
-  insert into product_types(id,name,external_key,is_active) values(product_type,'Global W4 type','w4-'||product_type::text,true);
-  insert into products(id,business_id,name,price_amount,currency,is_active,product_type_id) values(p,b,'Product',19.5,'EUR',true,product_type),(foreign_p,other_b,'Foreign',19.5,'EUR',true,null);
+  insert into products(id,business_id,name,price_amount,currency,is_active) values(p,b,'Product',19.5,'EUR',true),(foreign_p,other_b,'Foreign',19.5,'EUR',true);
   insert into customers(id,business_id,display_name) values(foreign_customer,other_b,'Foreign customer');
-  state:=jsonb_build_object('schemaVersion',3,'product_id',p,'product_type_id',product_type,'step_key','order_ready',
+  state:=jsonb_build_object('schemaVersion',3,'product_id',p,'step_key','order_ready',
     'customer',jsonb_build_object('name','Ana','phone','+355691234567','address','Rruga A','city','Tirane'),
     'visual',jsonb_build_object('versionId','immutable-pin'),
     'fields',jsonb_build_object('size','M'),
@@ -60,10 +59,6 @@ begin
   blocked:=false; begin perform submit_confirmed_order(b,actor,c,7,state,state,false); exception when others then blocked:=sqlerrm='product_unavailable'; end;
   if not blocked then raise exception 'Inactive product accepted'; end if;
   update products set is_active=true where id=p;
-  update product_types set is_active=false where id=product_type;
-  blocked:=false; begin perform submit_confirmed_order(b,actor,c,7,state,state,false); exception when others then blocked:=sqlerrm='product_unavailable'; end;
-  if not blocked then raise exception 'Inactive global type accepted'; end if;
-  update product_types set is_active=true where id=product_type;
   changed:=jsonb_set(state,'{product_id}',to_jsonb(foreign_p));
   update conversation_states set collected=changed where conversation_id=c;
   blocked:=false; begin perform submit_confirmed_order(b,actor,c,7,changed,changed,false); exception when others then blocked:=sqlerrm='product_unavailable'; end;

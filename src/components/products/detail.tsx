@@ -32,10 +32,9 @@ function formatDate(value?: string | null) {
 /** The product page in view mode, in the layout of the new design: a header with name, status and
  * a menu; tabs; a summary card with three tiles; the key data as label–value rows. "Përditëso"
  * opens the existing form (`?edit=1`), so every field keeps working as before. */
-export function ProductDetail({ slug, product, types, workflows, kind, fields = [], stock, movements = [] }: {
+export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [] }: {
   slug: string;
   product: ProductRow;
-  types: Option[];
   workflows: Option[];
   kind?: string;
   fields?: BusinessField[];
@@ -54,7 +53,6 @@ export function ProductDetail({ slug, product, types, workflows, kind, fields = 
   const choices = variantFields(fields);
   const variants = product.variants ?? [];
   const activeVariants = variants.filter(v => v.is_active).length;
-  const type = types.find(t => t.id === product.product_type_id);
   const special = workflows.find(w => w.id && w.id === product.workflow_id);
   const businessWorkflow = workflows.find(w => w.businessWorkflow)?.businessWorkflow;
   const price = productMoney(product.price_amount, product.currency, { mode: product.price_mode, max: product.price_max, unit: product.price_unit });
@@ -125,7 +123,6 @@ export function ProductDetail({ slug, product, types, workflows, kind, fields = 
               <h2>{product.name}</h2>
               <strong className="product-detail-price">{price}</strong>
               <div className="product-detail-chips">
-                {type && <span className="product-chip" title="Shablloni i porosisë">{type.name}</span>}
                 {product.sku && <span className="product-chip">Kodi: {product.sku}</span>}
                 {product.availability && product.availability !== "available" && <span className={`product-availability is-${product.availability}`}>{availabilityLabels[product.availability]}</span>}
               </div>
@@ -146,7 +143,6 @@ export function ProductDetail({ slug, product, types, workflows, kind, fields = 
                 <Link className="btn btn-ghost" href={edit()}><Icon name="edit" size={15} /> Përditëso</Link>
               </div>
               <dl className="product-detail-rows">
-                <div><dt>Shablloni i porosisë</dt><dd>{type?.name ?? "Pa shabllon"}</dd></div>
                 <div><dt>Kodi</dt><dd>{product.sku || "—"}</dd></div>
                 <div><dt>Çmimi</dt><dd>{price}<small>{priceModeLabels[priceMode(product.price_mode)]}</small></dd></div>
                 {details.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}
@@ -254,7 +250,6 @@ export function ProductDetail({ slug, product, types, workflows, kind, fields = 
               <Link className="btn btn-ghost" href={edit("#product-process")}><Icon name="edit" size={15} /> Ndrysho</Link>
             </div>
             <dl className="product-detail-rows">
-              <div><dt>Shablloni i porosisë</dt><dd>{type?.name ?? "Pa shabllon"}{type?.description && <small>{type.description}</small>}</dd></div>
               <div><dt>Proces i posaçëm</dt><dd>{product.visual_workflow?.name ?? special?.name ?? "Jo, procesi i zakonshëm i Agjentit"}</dd></div>
             </dl>
             <ProductBusinessWorkflow slug={slug} workflow={businessWorkflow} product={product} />

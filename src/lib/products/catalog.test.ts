@@ -10,7 +10,6 @@ const product = (id: string, patch: Partial<ProductRow> = {}): ProductRow => ({
   external_id: null,
   price_amount: 20,
   currency: "EUR",
-  product_type_id: "type",
   workflow_id: "workflow",
   is_active: true,
   created_at: "2026-10-01",
@@ -25,7 +24,7 @@ describe("catalog organization", () => {
     expect(catalogStatus(product("5", { workflow_id: null, business_workflow: { name: "Main", active: true, status: "Aktiv" } }))).toBe("active");
     expect(catalogStatus(product("6", { workflow_id: null, business_workflow: { name: "Main", active: false, status: "Draft" } }))).toBe("active");
   });
-  it("combines search, type, import and status filters then sorts", () => {
+  it("combines search, import and status filters then sorts", () => {
     const rows = [
       product("1"),
       product("2", {
@@ -38,13 +37,13 @@ describe("catalog organization", () => {
       }),
     ];
     expect(
-      catalogFilter(rows, "blz", "draft", "type", "name").map((p) => p.id),
+      catalogFilter(rows, "blz", "draft", "name").map((p) => p.id),
     ).toEqual(["2"]);
     expect(
-      catalogFilter(rows, "foto", "imports", "", "price").map((p) => p.id),
+      catalogFilter(rows, "foto", "imports", "price").map((p) => p.id),
     ).toEqual(["2"]);
     expect(
-      catalogFilter(rows, "", "all", "", "newest").map((p) => p.id),
+      catalogFilter(rows, "", "all", "newest").map((p) => p.id),
     ).toEqual(["2", "1"]);
   });
 });

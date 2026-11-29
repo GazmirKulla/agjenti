@@ -5,7 +5,6 @@ import type { ConversationStatePayload } from "./engine";
 export function emptyState(): ConversationStatePayload {
   return {
     product_id: null,
-    product_type_id: null,
     step_key: "choose_product",
     fields: {},
     customer: { name: null, phone: null, city: null, address: null },

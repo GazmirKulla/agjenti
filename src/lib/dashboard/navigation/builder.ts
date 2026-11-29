@@ -39,7 +39,6 @@ export function buildAdminNavigation(): NavItem[] {
     { id: "users", path: "users", label: "Përdoruesit", icon: "customers" },
     { id: "usage", path: "usage", label: "Statistikat", icon: "billing" },
     { id: "reports", path: "health", label: "Shëndeti i Agjentit", icon: "reports" },
-    { id: "products", path: "product-types", label: "Llojet", icon: "products" },
     { id: "inbox", path: "conversations", label: "Integrime", icon: "inbox" },
     { id: "pricing", path: "pricing", label: "Çmimet", icon: "billing" },
     { id: "actions", path: "actions", label: "Modulet dhe aftësitë", icon: "spark" },

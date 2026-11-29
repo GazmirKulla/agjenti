@@ -13,7 +13,7 @@ function fixture() {
   ] });
   const definition = compileLinearProcess(version), { key } = orderFields(definition.id);
   const env: Environment = { mode: "test", now: 10, promptTtlMs: 1000, definitions: [definition], startableVersionIds: new Set([version.id]), tools: [orderToolPolicy()],
-    serverFacts: () => ({ [key("productName")]: "Custom product", [key("productTypeId")]: "none", [key("unitAmount")]: 20, [key("currency")]: "EUR", [key("quantity")]: 1, [key("options")]: '{"size":"M","artwork":true}' }) };
+    serverFacts: () => ({ [key("productName")]: "Custom product", [key("unitAmount")]: 20, [key("currency")]: "EUR", [key("quantity")]: 1, [key("options")]: '{"size":"M","artwork":true}' }) };
   const event = { id: "event", businessId: "business", conversationId: "conversation", actor: "customer" as const, message: "Custom product M, Example Customer, +355691234567, Tirane, Example address" };
   const values = { [key("productId")]: product, size: "M", customer_name: "Example Customer", customer_phone: "+355691234567", customer_city: "Tirane", customer_address: "Example address" };
   const first = transitionCustomer(initialSnapshot("business", "conversation", "test"), event, { revision: 0, needsClarification: false,

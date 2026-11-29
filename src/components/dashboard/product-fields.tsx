@@ -25,7 +25,6 @@ type ProductFieldValues = {
   price_max?: number | null;
   price_unit?: string | null;
   currency?: string | null;
-  product_type_id?: string | null;
   workflow_id?: string | null;
   is_active?: boolean;
   agent_orders?: boolean;

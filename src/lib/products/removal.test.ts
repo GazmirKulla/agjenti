@@ -35,7 +35,7 @@ it("uses shared catalog query and status semantics", async () => {
   expect(result.rows.map(p => p.id)).toEqual([products(13)[1].id]);
 });
 it("does not treat business workflow inheritance as an unlinked product", async () => {
-  m.read = { data: products(1).map(p => ({ ...p, product_type_id: "type" })), count: 1, error: null };
+  m.read = { data: products(1), count: 1, error: null };
   m.bindings.mockResolvedValue({ enabled: false, versionId: null, products: [] });
   m.choices.mockResolvedValue({ workflow: { active: true } });
   await expect(prepareProductRemoval("business", "owner", { scope: "listed", status: "unlinked" })).rejects.toThrow("Nuk ka produkte");

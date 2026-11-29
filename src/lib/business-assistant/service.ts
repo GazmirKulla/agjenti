@@ -82,7 +82,7 @@ const tables: Record<string, string> = {
 };
 const columns: Record<string, string> = {
   agent: "id,name,instructions,is_active,updated_at,communication,configuration_revision,configuration_draft",
-  product: "id,name,description,sku,image_url,price_amount,price_mode,price_max,price_unit,currency,is_active,archived_at,product_type_id,updated_at,workflow_id,item_kind,attributes,availability",
+  product: "id,name,description,sku,image_url,price_amount,price_mode,price_max,price_unit,currency,is_active,archived_at,updated_at,workflow_id,item_kind,attributes,availability",
   service: serviceColumns,
   knowledge: "id,title,body,intent_key,is_active,updated_at",
   profile: "id,name,updated_at",

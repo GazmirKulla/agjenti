@@ -56,7 +56,7 @@ export async function evaluateImport(access: Access, source: string, options: Im
     columns: [...known.map(k => ({ ...k, blank: blanksOf(k.index) })), ...proposed.filter(c => !known.some(k => k.index === c.index))] }, csv.headers, csv.cells, fields);
   // Until the owner accepts the plan, columns for fields it would add are not read.
   const now = planOptions({ ...plan, columns: plan.columns.filter(c => c.use !== "field" && c.use !== "choice" || c.fieldKey) },
-    { fields: options.fields, lines: options.lines, productTypeId: options.productTypeId, workflowId: options.workflowId });
+    { fields: options.fields, lines: options.lines, workflowId: options.workflowId });
   const preview = await prepareImport(access, source, now, fields);
   return {
     mapping: now.mapping,

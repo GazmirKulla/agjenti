@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/service", () => {
   ];
   const product = (i: number, name: string, price: number, age: string, pages: string, category: string) => ({
     id: `00000000-0000-4000-8000-00000000000${i}`, name, sku: null, image_url: null, description: `Material edukativ ${i}.`, price_amount: price, price_mode: "fixed",
-    price_max: null, price_unit: null, currency: "ALL", is_active: true, archived_at: null, availability: "available", item_kind: "product", product_type_id: null,
+    price_max: null, price_unit: null, currency: "ALL", is_active: true, archived_at: null, availability: "available", item_kind: "product",
     workflow_id: null, created_at: "2026-11-16T10:00:00Z", updated_at: `2026-11-16T10:0${i}:00Z`,
     attributes: { mosha_e_rekomanduar: age, faqe: pages, gjuha: "Shqip", formati: "Digital PDF", kategoria_edukative: category },
   });

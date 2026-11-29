@@ -24,7 +24,6 @@ export default async function ProductDetailPage({
         key={product.id + (product.updated_at ?? "")}
         slug={slug}
         product={product}
-        types={data.types}
         workflows={data.workflows}
         kind={product.item_kind ?? data.items.kind.id}
         fields={data.items.fields}

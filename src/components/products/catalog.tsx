@@ -73,7 +73,6 @@ function itemSubline(p: ProductRow, extra: KindField[] = []) {
 export function ProductCatalog({
   slug,
   products,
-  types,
   workflows,
   mapping = false,
   fields = [],
@@ -81,7 +80,6 @@ export function ProductCatalog({
 }: {
   slug: string;
   products: ProductRow[];
-  types: Option[];
   workflows: Option[];
   mapping?: boolean;
   /** The business's own product fields, shown under each name. */
@@ -112,7 +110,6 @@ export function ProductCatalog({
     const state = stockOf(p);
     return state && state !== "in_stock" ? <span className={`product-stock-badge is-${state}`}>{stockStateLabels[state]}</span> : null;
   };
-  const [typeFilter, setTypeFilter] = useState("");
   const [source, setSource] = useState<Source>("all");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
@@ -128,13 +125,12 @@ export function ProductCatalog({
   };
   useCatalogAssistantContext({
     searchQuery: query,
-    filters: { status: filter === "all" && source === "website" ? "imports" : filter, ...(typeFilter ? { type: typeFilter } : {}) },
+    filters: { status: filter === "all" && source === "website" ? "imports" : filter },
     selectedEntityIds: selected,
     selectionLabel: selected.length === 1 ? products.find(product => product.id === selected[0])?.name : selected.length ? `${selected.length} produkte të zgjedhura` : undefined,
   });
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState("");
-  const [typeId, setTypeId] = useState("");
   const [workflowId, setWorkflowId] = useState("");
   const [rowUpdates, setRowUpdates] = useState<Record<string, ProductRow>>({});
   const [savingRows, setSavingRows] = useState<
@@ -157,13 +153,13 @@ export function ProductCatalog({
   );
   const router = useRouter();
   const filtered = useMemo(
-    () => catalogFilter(catalogProducts, query, filter, typeFilter, sort)
+    () => catalogFilter(catalogProducts, query, filter, sort)
       .filter(p => source === "all" || fromWebsite(p) === (source === "website"))
       .filter(p => !stockFilter || (stockFilter === "out" ? stockOf(p) === "out" : stockOf(p) === "low" || stockOf(p) === "out"))
       .filter(p => !needsWork || missingOf(p).length > 0),
     // stockOf reads the props it closes over; the list recomputes when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalogProducts, query, filter, typeFilter, sort, source, stockFilter, stock, needsWork, fields],
+    [catalogProducts, query, filter, sort, source, stockFilter, stock, needsWork, fields],
   );
   const sourceCounts = useMemo(() => {
     const current = catalogProducts.filter(p => !p.archived_at);
@@ -178,18 +174,12 @@ export function ProductCatalog({
   // the server re-resolves each ID, archives products with history, and previews before confirming.
   const bulkRemoval = useManualOperation(slug, "product.remove");
   const removeMany = (ids: string[]) => void bulkRemoval.prepare({ scope: "ids", ids });
-  const activeFilters = Number(filter !== defaultFilter) + Number(Boolean(typeFilter)) + Number(Boolean(stockFilter)) + Number(needsWork);
+  const activeFilters = Number(filter !== defaultFilter) + Number(Boolean(stockFilter)) + Number(needsWork);
   const filterItems: RowMenuItem[] = [
     ...STATUS_FILTERS.map(([value, label]) => ({
       group: "Statusi", label, checked: filter === value,
       onSelect: () => { setFilter(value); setPage(1); },
     })),
-    ...(types.length
-      ? [{ id: "", name: "Të gjitha shabllonet" }, ...types].map((type) => ({
-          group: "Shablloni i porosisë", label: type.name, checked: typeFilter === type.id,
-          onSelect: () => { setTypeFilter(type.id); setPage(1); },
-        }))
-      : []),
     ...(counting
       ? ([["", "E gjithë gjendja"], ["low", "Pak copë ose mbaruar"], ["out", "Ka mbaruar"]] as const).map(([value, label]) => ({
           group: "Gjendja", label, checked: stockFilter === value,
@@ -198,7 +188,7 @@ export function ProductCatalog({
       : []),
     { group: "Gatishmëria", label: "Ka nevojë për plotësim", checked: needsWork, onSelect: () => { setNeedsWork(value => !value); setPage(1); } },
     ...(activeFilters
-      ? [{ label: "Pastro filtrat", onSelect: () => { setFilter(defaultFilter); setTypeFilter(""); setStockFilter(""); setNeedsWork(false); setPage(1); } }]
+      ? [{ label: "Pastro filtrat", onSelect: () => { setFilter(defaultFilter); setStockFilter(""); setNeedsWork(false); setPage(1); } }]
       : []),
   ];
   const sortItems: RowMenuItem[] = SORTS.map(([value, label]) => ({
@@ -245,7 +235,6 @@ export function ProductCatalog({
       try {
         const result = await bulkConfigureProducts(slug, {
           ids: selected,
-          productTypeId: typeId || null,
           workflowId: workflowId || null,
           mode,
         });
@@ -402,7 +391,7 @@ export function ProductCatalog({
             )}
             <button type="button" className="btn btn-ghost" disabled={pending || hasSavingRows} onClick={() => apply("activate")}>{mapping ? "Lidh dhe publiko" : "Publiko"}</button>
             <button type="button" className="btn btn-ghost" disabled={pending || hasSavingRows} onClick={() => apply("draft")}>Kthe në draft</button>
-            <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setBulkOpen(true)}>Shablloni / procesi</button>
+            <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setBulkOpen(true)}>Procesi</button>
             <button type="button" className="btn btn-ghost catalog-bulk-danger" disabled={bulkRemoval.busy} onClick={() => removeMany(selected)}>Fshi</button>
             <button type="button" className="catalog-bulk-clear" onClick={() => setSelected([])}>Pastro</button>
           </div>
@@ -586,11 +575,11 @@ export function ProductCatalog({
                 pending ||
                 hasSavingRows ||
                 !selected.length ||
-                (!typeId && !workflowId)
+                !workflowId
               }
               onClick={() => apply("map")}
             >
-              Apliko lloj / workflow
+              Apliko workflow-n
             </button>
             <button
               type="button"
@@ -625,21 +614,6 @@ export function ProductCatalog({
         }
       >
         <div className="catalog-dialog-fields">
-          <label className="form-label">
-            Shablloni i porosisë
-            <select
-              className="field"
-              value={typeId}
-              onChange={(e) => setTypeId(e.target.value)}
-            >
-              <option value="">Mos e ndrysho</option>
-              {types.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="form-label">
             Proces i posaçëm (opsional)
             <select

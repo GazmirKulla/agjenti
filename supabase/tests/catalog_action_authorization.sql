@@ -29,18 +29,17 @@ end $$;
 do $$
 declare
  b uuid:=gen_random_uuid(); other_b uuid:=gen_random_uuid(); u uuid:=gen_random_uuid();
- staff uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); t uuid:=gen_random_uuid();
+ staff uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
  p uuid; imported uuid; foreign_p uuid; g jsonb; items jsonb; mode text; result text;
  failures text[]:=array[]::text[]; before_graph jsonb; before_products jsonb;
 begin
  insert into auth.users(id) values(u),(staff),(outsider);
  insert into public.businesses(id,name,slug) values(b,'Synthetic catalog authorization',b::text),(other_b,'Synthetic foreign catalog',other_b::text);
  insert into public.business_users(business_id,user_id,role) values(b,u,'owner'),(b,staff,'staff'),(other_b,outsider,'owner');
- insert into public.product_types(id,name,is_active) values(t,'Synthetic catalog type',true);
  g:='{"version":2,"name":"Synthetic","nodes":[{"id":"start","kind":"start","label":"Start","config":{},"position":{"x":0,"y":0}},{"id":"product","kind":"product","label":"Product","config":{},"position":{"x":1,"y":0}},{"id":"end","kind":"end","label":"End","config":{},"position":{"x":2,"y":0}}],"edges":[{"id":"a","source":"start","target":"product","port":"next"},{"id":"b","source":"product","target":"end","port":"next"}],"flows":[{"id":"order","kind":"order","label":"Order","entryNodeId":"product","nodeIds":["product"]}]}'::jsonb;
  perform public.save_visual_workflow(b,u,0,g,'draft');
  perform public.save_visual_workflow(other_b,outsider,0,g,'draft');
- items:=jsonb_build_array(jsonb_build_object('name','Synthetic catalog product','external_id','synthetic-import','price_amount',10,'currency','EUR','product_type_id',t,'is_active',false));
+ items:=jsonb_build_array(jsonb_build_object('name','Synthetic catalog product','external_id','synthetic-import','price_amount',10,'currency','EUR','is_active',false));
 
  -- Standard create/import ignore historical package gates; actor permissions remain.
  update public.platform_actions set enabled=false where key='product.create';

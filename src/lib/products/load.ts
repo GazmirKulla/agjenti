@@ -27,13 +27,8 @@ export const loadProducts = cache(async (slug: string) => {
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) redirect("/auth/continue");
   const db = createServiceSupabase();
-  const [products, types, workflows, bindings, choices, items, variants] = await Promise.all([
+  const [products, workflows, bindings, choices, items, variants] = await Promise.all([
     readCatalog(access.business.id),
-    db
-      .from("product_types")
-      .select("id,name,description")
-      .eq("is_active", true)
-      .order("sort_order"),
     db
       .from("workflows")
       .select("id,name")
@@ -44,7 +39,7 @@ export const loadProducts = cache(async (slug: string) => {
     loadItemSetup(access.business.id),
     readVariants(access.business.id),
   ]);
-  if (products.error || types.error || workflows.error)
+  if (products.error || workflows.error)
     throw new Error("Nuk u ngarkua katalogu.");
   return {
     business: access.business,
@@ -59,7 +54,6 @@ export const loadProducts = cache(async (slug: string) => {
           stock_quantity: (v.stock_quantity ?? null) as number | null }));
       return { ...product, variants: own, business_workflow: choices.workflow ?? null, visual_draft: draft ? { id: draft.id, name: draft.name, status: draft.status } : null, visual_workflow: binding && bindings.versionId ? { versionId: bindings.versionId, flowId: binding.flowId, name: binding.flowLabel } : null };
     }),
-    types: (types.data ?? []) as Option[],
     workflows: [...(choices.workflow ? [{ id: "", name: choices.workflow.name, businessWorkflow: choices.workflow }] : []), ...(workflows.data ?? []).map(w => ({ ...w, name: `${w.name} · Proces i posaçëm` }))] as Option[],
   };
 });

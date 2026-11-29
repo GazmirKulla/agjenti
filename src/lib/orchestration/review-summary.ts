@@ -15,7 +15,7 @@ export type ReviewLine = { id: string; field: string; value: string };
 const builtIn = (field: Field, domain: "order" | "booking" | "bookingm") =>
   field.subject.startsWith(`${domain}_`) && field.id.startsWith(`${field.subject}_`) ? field.id.slice(field.subject.length + 1) : null;
 const hidden = {
-  order: new Set(["productId", "productTypeId", "currency", "options", "quantity"]),
+  order: new Set(["productId", "currency", "options", "quantity"]),
   booking: new Set(["serviceId", "bufferMinutes", "timezone", "confirmationMode"]),
   // The change itself is said by the review's own wording; the customer reviews the booking and the new time.
   bookingm: new Set(["action", "bookingId", "bookingRevision", "serviceId", "status", "changeable"]),

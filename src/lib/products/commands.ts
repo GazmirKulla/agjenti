@@ -35,21 +35,11 @@ import { requireCatalogActivation } from "./activation";
 import type { ParsedStock } from "./parse";
 import { capabilityModules, requireRuntimeModules } from "@/lib/capabilities/enforcement";
 
-async function assertTypeAndWorkflow(
+async function assertWorkflow(
   businessId: string,
-  productTypeId: string | null | undefined,
   workflowId: string | null | undefined,
 ) {
   const db = createServiceSupabase();
-  if (productTypeId) {
-    const { data: type } = await db
-      .from("product_types")
-      .select("id")
-      .eq("id", productTypeId)
-      .eq("is_active", true)
-      .maybeSingle();
-    if (!type) return { error: "Lloji global nuk u gjet." };
-  }
   if (workflowId) {
     try { await requireRuntimeModules(businessId, capabilityModules(["order.prepare"])); }
     catch { return { error: "Modulet e porosive duhet të jenë aktive para lidhjes së workflow-t." }; }
@@ -78,7 +68,6 @@ function rowFromParsed(
     price_amount: parsed.price,
     ...(parsed.priceMode ? { price_mode: parsed.priceMode, price_max: parsed.priceMax, price_unit: parsed.priceUnit } : {}),
     currency: parsed.currency,
-    ...(parsed.productTypeId === undefined ? {} : { product_type_id: parsed.productTypeId }),
     ...(parsed.workflowId === undefined ? {} : { workflow_id: parsed.workflowId }),
     is_active: parsed.isActive,
     ...(parsed.agentOrders === null ? {} : { agent_orders: parsed.agentOrders }),
@@ -106,8 +95,6 @@ export async function createProduct(
     const visual = visualSelection(parsed.workflowId);
     if (visual) {
       parsed.workflowId = null;
-      const check = await assertTypeAndWorkflow(access.business.id, parsed.productTypeId, null);
-      if ("error" in check) return check;
       const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "create", [rowFromParsed(access.business.id, parsed, "manual")]);
       if (result.error || !parsed.variants?.length && !parsed.stock) return result;
       const created = await newestProductId(access.business.id, parsed.name);
@@ -118,9 +105,8 @@ export async function createProduct(
     }
   } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
 
-  const check = await assertTypeAndWorkflow(
+  const check = await assertWorkflow(
     access.business.id,
-    parsed.productTypeId,
     parsed.workflowId,
   );
   if ("error" in check) return check;
@@ -169,8 +155,6 @@ export async function updateProduct(
     const visual = visualSelection(parsed.workflowId);
     if (visual) {
       parsed.workflowId = null;
-      const check = await assertTypeAndWorkflow(access.business.id, parsed.productTypeId, null);
-      if ("error" in check) return check;
       const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "update", [{ ...rowFromParsed(access.business.id, parsed), id, expected_updated_at: form.get("updated_at") }]);
       if (result.error) return result;
       const saved = await saveVariants(access.business.id, user.id, id, parsed.variants);
@@ -181,9 +165,8 @@ export async function updateProduct(
   } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
 
 
-  const check = await assertTypeAndWorkflow(
+  const check = await assertWorkflow(
     access.business.id,
-    parsed.productTypeId,
     parsed.workflowId,
   );
   if ("error" in check) return check;
@@ -236,9 +219,8 @@ export async function linkExternalProduct(actor: CommandActor, form: FormData) {
   const parsed = parseProductForm(form);
   if ("error" in parsed) return parsed;
 
-  const check = await assertTypeAndWorkflow(
+  const check = await assertWorkflow(
     access.business.id,
-    parsed.productTypeId,
     parsed.workflowId,
   );
   if ("error" in check) return check;
@@ -288,7 +270,6 @@ export async function importProductBatch(
   actor: CommandActor,
   payload: {
     items?: unknown;
-    productTypeId?: string | null;
     workflowId?: string | null;
   },
 ) {
@@ -297,16 +278,11 @@ export async function importProductBatch(
 
   const parsed = parseProductBatch(payload?.items);
   if ("error" in parsed) return parsed;
-  const productTypeId = optionalUuid(payload?.productTypeId);
-  if (typeof productTypeId !== "string" && productTypeId !== null)
-    return productTypeId;
 
   try {
     const visual = visualSelection(payload?.workflowId);
     if (visual) {
-      const check = await assertTypeAndWorkflow(access.business.id, productTypeId, null);
-      if ("error" in check) return check;
-      const rows = parsed.items.map(item => ({ name: item.name, description: item.description, image_url: item.imageUrl, price_amount: item.price, currency: item.currency, sku: item.sku, external_id: item.externalId, ...(productTypeId ? { product_type_id: productTypeId } : {}) }));
+      const rows = parsed.items.map(item => ({ name: item.name, description: item.description, image_url: item.imageUrl, price_amount: item.price, currency: item.currency, sku: item.sku, external_id: item.externalId }));
       const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "import", rows);
       return result;
     }
@@ -314,9 +290,8 @@ export async function importProductBatch(
   const workflowId = optionalUuid(payload?.workflowId);
   if (typeof workflowId !== "string" && workflowId !== null) return workflowId;
 
-  const check = await assertTypeAndWorkflow(
+  const check = await assertWorkflow(
     access.business.id,
-    productTypeId,
     workflowId,
   );
   if ("error" in check) return check;
@@ -356,7 +331,6 @@ export async function importProductBatch(
       price_amount: item.price,
       currency: item.currency,
       updated_at: now,
-      ...(productTypeId ? { product_type_id: productTypeId } : {}),
       ...(workflowId ? { workflow_id: workflowId } : {}),
       ...(item.sku ? { sku: item.sku } : {}),
     };
@@ -397,7 +371,6 @@ export async function bulkConfigureProducts(
   actor: CommandActor,
   payload: {
     ids: string[];
-    productTypeId: string | null;
     workflowId: string | null;
     mode: "map" | "activate" | "draft";
     expected?: Record<string, string>;
@@ -416,22 +389,19 @@ export async function bulkConfigureProducts(
     const visual = visualSelection(payload.workflowId);
     if (visual && payload.mode !== "draft") {
       if (payload.mode === "activate") return { error: "Ruaj fillimisht lidhjen draft, pastaj aktivizo katalogun pa ndryshuar lidhjen. Publikimi mbetet veprim i veçantë." };
-      const check = await assertTypeAndWorkflow(access.business.id, payload.productTypeId, null);
-      if ("error" in check) return check;
-      const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "bind", ids.map(id => ({ id, ...(payload.expected ? { expected_updated_at: payload.expected[id] } : {}), ...(payload.productTypeId ? { product_type_id: payload.productTypeId } : {}) })));
+      const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "bind", ids.map(id => ({ id, ...(payload.expected ? { expected_updated_at: payload.expected[id] } : {}) })));
       return result;
     }
   } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
-  const check = await assertTypeAndWorkflow(
+  const check = await assertWorkflow(
     access.business.id,
-    payload.productTypeId,
     payload.mode === "draft" ? null : payload.workflowId,
   );
   if ("error" in check) return check;
   const db = createServiceSupabase();
   const { data: rows, error } = await db
     .from("products")
-    .select("id,product_type_id,workflow_id,price_amount,price_mode,price_max,currency,updated_at")
+    .select("id,workflow_id,price_amount,price_mode,price_max,currency,updated_at")
     .eq("business_id", access.business.id)
     .in("id", ids);
   if (error || rows?.length !== ids.length)
@@ -439,15 +409,12 @@ export async function bulkConfigureProducts(
       error: "Disa produkte nuk u gjetën në këtë biznes. Rifresko listën.",
     };
   if (payload.mode === "activate") {
-    try { await requireCatalogActivation(access.business.id, rows.map(p => ({ ...p, product_type_id: payload.productTypeId || p.product_type_id }))); }
+    try { await requireCatalogActivation(access.business.id, rows); }
     catch (error) { return { error: error instanceof Error ? error.message : "Nuk u verifikua katalogu." }; }
   }
-  if (payload.mode === "map" && !payload.productTypeId && !payload.workflowId)
-    return { error: "Zgjidh llojin ose workflow-n." };
+  if (payload.mode === "map" && !payload.workflowId)
+    return { error: "Zgjidh workflow-n." };
   const changes = {
-    ...(payload.mode !== "draft" && payload.productTypeId
-      ? { product_type_id: payload.productTypeId }
-      : {}),
     ...(payload.mode !== "draft" && payload.workflowId
       ? { workflow_id: payload.workflowId }
       : {}),

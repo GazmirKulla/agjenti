@@ -65,11 +65,8 @@ export async function acceptProductCsvPlan(slug: string, source: string, plan: I
 export async function productCsvConfiguration(slug: string) {
   try {
     const access = await accessFor(slug), db = createServiceSupabase();
-    const [types, workflows] = await Promise.all([
-      db.from("product_types").select("id,name").eq("is_active", true).order("name"),
-      db.from("workflows").select("id,name").eq("business_id", access.businessId).order("name"),
-    ]);
-    if (types.error || workflows.error) throw Error("Konfigurimet nuk u lexuan.");
-    return { types: types.data ?? [], workflows: workflows.data ?? [], fields: (await loadItemSetup(access.businessId)).fields };
+    const workflows = await db.from("workflows").select("id,name").eq("business_id", access.businessId).order("name");
+    if (workflows.error) throw Error("Konfigurimet nuk u lexuan.");
+    return { workflows: workflows.data ?? [], fields: (await loadItemSetup(access.businessId)).fields };
   } catch (e) { return { error: (e as Error).message }; }
 }

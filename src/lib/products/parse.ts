@@ -16,7 +16,6 @@ export type ParsedProductFields = {
   priceUnit: string | null;
   currency: string;
   /** Undefined when the form does not carry the field: keep what is stored. */
-  productTypeId: string | null | undefined;
   /** Undefined when the form does not carry the field: keep what is stored. */
   workflowId: string | null | undefined;
   isActive: boolean;
@@ -107,7 +106,6 @@ export function parseProductForm(
   if (!/^[A-Z]{3}$/.test(currency))
     return { error: "Monedha duhet të jetë kodi me 3 shkronja (p.sh. ALL)." };
 
-  const productTypeId = form.has("product_type_id") ? String(form.get("product_type_id") ?? "").trim() || null : undefined;
   const workflowId = form.has("workflow_id") ? String(form.get("workflow_id") ?? "").trim() || null : undefined;
   // A product is either public or not (a draft): the editor's one "Publik" switch, or save_mode from the Assistant.
   // A public product is one the agent sells: publishing also ends any older "information only" state.
@@ -152,7 +150,6 @@ export function parseProductForm(
     priceMax,
     priceUnit,
     currency,
-    productTypeId,
     workflowId,
     isActive,
     agentOrders,

@@ -240,12 +240,6 @@ function throwIf(error, context) {
   if (error) throw new Error(`${context}: ${error.message || error.code || error}`);
 }
 
-async function typeId(types, key) {
-  const row = types.find((t) => t.external_key === key) || types.find((t) => t.is_active);
-  if (!row) throw new Error("Nuk ka lloje produktesh aktive.");
-  return row.id;
-}
-
 async function upsertBusiness({ slug, name, ownerId, dashboard, autoReply = true }) {
   const existing = await db.from("businesses").select("id,slug").eq("slug", slug).maybeSingle();
   throwIf(existing.error, `leximi i ${slug}`);
@@ -312,7 +306,7 @@ async function upsertKnowledge(businessId, entries) {
   }
 }
 
-async function upsertProducts(businessId, type, rows) {
+async function upsertProducts(businessId, rows) {
   const ids = [];
   for (const row of rows) {
     const existing = await db.from("products").select("id").eq("business_id", businessId).eq("sku", row.sku).maybeSingle();
@@ -324,7 +318,6 @@ async function upsertProducts(businessId, type, rows) {
       sku: row.sku,
       price_amount: row.price,
       currency: row.currency ?? "ALL",
-      product_type_id: type,
       is_active: true,
       source: "manual",
       updated_at: new Date().toISOString(),
@@ -477,11 +470,6 @@ async function main() {
   if (!owner.data?.id) throw new Error("TEST_ADMIN_EMAIL nuk ka profil.");
   const ownerId = owner.data.id;
 
-  const types = await db.from("product_types").select("id,name,external_key,is_active").eq("is_active", true);
-  throwIf(types.error, "llojet");
-  const variantType = await typeId(types.data ?? [], "variants");
-  const personalType = await typeId(types.data ?? [], "personalized");
-  const standardType = await typeId(types.data ?? [], "standard");
 
   const businesses = [];
 
@@ -500,7 +488,7 @@ async function main() {
       dashboard: profile(signals, ["products", "orders", "knowledge", "workflows", "customers"]),
     });
     await upsertAgent(id, name, `Je asistenti i ${name}, dyqan veshjesh në Tiranë. Përgjigju në shqip ose në gjuhën e klientit. Mos shpik çmime ose stok. Përdor katalogun (bluzë, xhup, xhinse me masa S/M/L) dhe njohuritë. Porosia përgatitet për stafin pas konfirmimit; nuk dërgohet te një furnitor i jashtëm. Për kthime, dërgesa dhe materiale përdor njohuritë. Nëse klienti kërkon njeri, kalo te stafi.`);
-    const products = await upsertProducts(id, variantType, [
+    const products = await upsertProducts(id, [
       { sku: "NORA-BLU-S", name: "Bluzë Nora S", description: "Bluzë pambuku, ngjyrë e zezë, masa S. Prodhuar për veshje të përditshme.", price: 2900 },
       { sku: "NORA-BLU-M", name: "Bluzë Nora M", description: "Bluzë pambuku, ngjyrë e zezë, masa M.", price: 2900 },
       { sku: "NORA-BLU-L", name: "Bluzë Nora L", description: "Bluzë pambuku, ngjyrë e zezë, masa L.", price: 2900 },
@@ -537,7 +525,7 @@ async function main() {
       dashboard: profile(signals, ["products", "orders", "knowledge", "workflows", "customers"]),
     });
     await upsertAgent(id, name, `Je asistenti i ${name}, punëtori dhuratash të personalizuara. Përgjigju në shqip ose në gjuhën e klientit. Mos shpik çmime. Për çdo porosi duhet produkti, fotoja e printimit dhe teksti. Printimi fillon pas konfirmimit; nuk është dërgesë e jashtme e automatizuar. Afati i printimit është 3–5 ditë pune pas konfirmimit.`);
-    const products = await upsertProducts(id, personalType, [
+    const products = await upsertProducts(id, [
       { sku: "DHU-KUPE", name: "Kupë me foto", description: "Kupë qeramike e bardhë, printim fotoje dhe tekst deri në 40 shenja.", price: 1500 },
       { sku: "DHU-JAST", name: "Jastëk me emër", description: "Jastëk 40x40 cm, printim fotoje në njërën anë dhe emër në tjetrën.", price: 2200 },
       { sku: "DHU-BLUZ", name: "Bluzë me print", description: "Bluzë pambuku me printim fotoje A4. Masat S/M/L zgjidhen në mesazh.", price: 2500 },
@@ -605,7 +593,7 @@ async function main() {
       dashboard: profile(signals, ["products", "services", "orders", "bookings", "calendar", "knowledge", "workflows", "staff", "customers"]),
     });
     await upsertAgent(id, name, `Je asistenti i restorantit ${name} në Tiranë. Dalloj porosinë për ngrënie jashtë nga rezervimin e tavolinës. Mos shpik orare të lira ose alergji. Menuja ka tave, qofte, sallatë dhe limonadë. Tavolinat janë për 2, 4 ose 6 persona. Orari: e martë–e diel 12:00–22:00. E hënë jemi mbyllur.`);
-    const products = await upsertProducts(id, standardType, [
+    const products = await upsertProducts(id, [
       { sku: "GUR-TAVE", name: "Tave dheu", description: "Tave tradicionale me mish dhe patate, porcion individual, për ngrënie jashtë.", price: 1200 },
       { sku: "GUR-QOF", name: "Qofte zogu", description: "Qofte pule me oriz, 8 copë.", price: 900 },
       { sku: "GUR-SAL", name: "Sallatë fshati", description: "Domate, kastravec, qepë, djathë. Mund të kërkohet pa qepë.", price: 500 },
@@ -645,7 +633,7 @@ async function main() {
       dashboard: profile(signals, ["products", "catalogs", "leads", "knowledge", "workflows", "customers"]),
     });
     await upsertAgent(id, name, `Je asistenti B2B i ${name}, distributor materialesh metalike. Përgjigju në shqip ose në gjuhën e klientit. Katalogu teknik është për tregtarë dhe kontraktorë. Mos jep çmim me pakicë të shpikur. Çmimet me shumicë jepen nga ekipi tregtar pas emrit, emailit profesional dhe projektit. Në test nuk dërgohet ofertë e vërtetë me email.`);
-    const products = await upsertProducts(id, standardType, [
+    const products = await upsertProducts(id, [
       { sku: "PM-TUB-25", name: "Tub çeliku DN25", description: "Tub çeliku i salduar DN25, standard EN 10255, shitje me shumicë (metër).", price: 450 },
       { sku: "PM-TUB-50", name: "Tub çeliku DN50", description: "Tub çeliku i salduar DN50, EN 10255.", price: 890 },
       { sku: "PM-FLE-2", name: "Fletë S235JR 2mm", description: "Fletë metalike S235JR, trashësi 2 mm, shitje me fletë.", price: 3200 },

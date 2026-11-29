@@ -60,7 +60,6 @@ export type ConversationStatePayload = {
   visual?: import("./visual/types").VisualRunState;
   completedVisual?: import("./visual/types").VisualRunState;
   product_id?: string | null;
-  product_type_id?: string | null;
   step_key?: string | null;
   fields: Record<string, unknown>;
   customer: {

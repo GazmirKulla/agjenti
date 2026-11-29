@@ -54,21 +54,15 @@ async function handlePOST(request: Request) {
     const body = JSON.parse(Buffer.concat(chunks).toString());
     if (body.mode === "configuration") {
       const db = createServiceSupabase();
-      const [types, workflows] = await Promise.all([
-        db
-          .from("product_types")
-          .select("id,name")
-          .eq("is_active", true)
-          .order("name"),
-        db
-          .from("workflows")
-          .select("id,name")
-          .eq("business_id", access.businessId)
-          .order("name"),
-      ]);
-      if (types.error || workflows.error)
+      const workflows = await db
+        .from("workflows")
+        .select("id,name")
+        .eq("business_id", access.businessId)
+        .order("name");
+      if (workflows.error)
         return json({ error: "Konfigurimet nuk u lexuan." }, 503);
-      return json({ types: types.data, workflows: workflows.data });
+      // Global order templates no longer exist; the empty list keeps older app versions working.
+      return json({ types: [], workflows: workflows.data });
     }
     if (body.mode === "confirm" && body.approved === true) {
       const result = await commitImport(access, body.token);

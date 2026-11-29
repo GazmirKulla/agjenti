@@ -28,11 +28,11 @@ export function ProductCsvImport({ slug, initialSource }: { slug: string; initia
   const [detail, setDetail] = useState<"settings" | "review" | null>(null);
   const lock = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [configuration, setConfiguration] = useState<{ types: {id:string;name:string}[]; workflows: {id:string;name:string}[]; fields: BusinessField[] }>({ types: [], workflows: [], fields: [] });
+  const [configuration, setConfiguration] = useState<{ workflows: {id:string;name:string}[]; fields: BusinessField[] }>({ workflows: [], fields: [] });
   useEffect(() => {
     let cancelled = false;
     void productCsvConfiguration(slug).then(result => {
-      if (!cancelled && "types" in result && result.types && result.workflows) setConfiguration({ types: result.types, workflows: result.workflows, fields: result.fields ?? [] });
+      if (!cancelled && "workflows" in result && result.workflows) setConfiguration({ workflows: result.workflows, fields: result.fields ?? [] });
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [slug]);
@@ -116,7 +116,6 @@ export function ProductCsvImport({ slug, initialSource }: { slug: string; initia
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   function display(field: string, value: unknown) {
-    if (field === "product_type_id") return configuration.types.find(t => t.id === value)?.name ?? (value ? "Lloj ekzistues" : "—");
     if (field === "workflow_id") return configuration.workflows.find(t => t.id === value)?.name ?? (value ? "Proces i posaçëm ekzistues" : "Procesi i zakonshëm i Agjentit");
     if (Array.isArray(value)) return value.join(", ");
     return String(importValueLabel(field, value) ?? "—");
@@ -228,7 +227,6 @@ export function ProductCsvImport({ slug, initialSource }: { slug: string; initia
         }}><option value="">Pa kolonë</option>{source.headers.map((h, i) => <option value={i} key={i}>{h}</option>)}</select>
       </div>)}</fieldset>}
       <fieldset className="csv-mapping" disabled={busy}><legend>Konfigurimi (opsional)</legend>
-        <label>Shablloni i hapave të porosisë (opsional)<select className="field" value={options.productTypeId ?? ""} onChange={e => change({ ...options, productTypeId: e.target.value || undefined })}><option value="">Ruaj konfigurimin ekzistues</option>{configuration.types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <label>Proces i posaçëm (opsional)<select className="field" value={options.workflowId ?? ""} onChange={e => change({ ...options, workflowId: e.target.value || undefined })}><option value="">Ruaj konfigurimin / procesi i zakonshëm</option>{configuration.workflows.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       </fieldset>
       <div className="csv-buttons"><button type="button" disabled={busy} className="btn btn-ghost" onClick={() => change({ ...options, fields: ["price_amount", "currency"] })}>Vetëm çmimet</button>

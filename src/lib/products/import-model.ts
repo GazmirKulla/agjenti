@@ -8,7 +8,7 @@ import { priceModeLabels, type PriceMode } from "./pricing";
 export const importFields = ["name", "sku", "price_amount", "price_max", "price_unit", "currency", "description", "image_url"] as const;
 export type ImportField = typeof importFields[number];
 export const importLabels: Record<ImportField, string> = { name: "Emri", sku: "SKU", price_amount: "Çmimi", price_max: "Çmimi maksimal", price_unit: "Njësia e çmimit", currency: "Monedha", description: "Përshkrimi", image_url: "Foto" };
-export type ImportOptions = { mapping: Partial<Record<ImportField, number>>; fields: ImportField[]; lines?: number[]; productTypeId?: string; workflowId?: string;
+export type ImportOptions = { mapping: Partial<Record<ImportField, number>>; fields: ImportField[]; lines?: number[]; workflowId?: string;
   /** Business field key → column index (e.g. gjatesia → 3). */
   attributes?: Record<string, number>;
   /** Column index → cell values that mean "no value" in that column (e.g. "Të ndryshme"), from the approved reading plan. */
@@ -17,9 +17,9 @@ export type ImportOptions = { mapping: Partial<Record<ImportField, number>>; fie
   missingPrice?: "request" | "empty" };
 export type ImportVariant = { options: Record<string, string>; sku: string | null; price_amount: number | null };
 type AttributeValue = string | number | boolean | string[];
-export const configurationLabels = { product_type_id: "Lloji i produktit", workflow_id: "Workflow i porosisë", price_mode: "Mënyra e çmimit" };
+export const configurationLabels = { workflow_id: "Workflow i porosisë", price_mode: "Mënyra e çmimit" };
 export type ImportPatchField = ImportField | keyof typeof configurationLabels;
-export type CatalogProduct = { attributes?: Record<string, unknown>; product_type_id?: string | null; workflow_id?: string | null; id: string; updated_at: string; name: string; sku: string | null; price_amount: number | null;
+export type CatalogProduct = { attributes?: Record<string, unknown>; workflow_id?: string | null; id: string; updated_at: string; name: string; sku: string | null; price_amount: number | null;
   price_mode?: PriceMode; price_max?: number | null; price_unit?: string | null; currency: string; description: string | null; image_url: string | null; is_active: boolean };
 export type ImportRow = { line: number; name: string; status: "create" | "update" | "unchanged" | "conflict"; errors: string[]; warnings: string[]; id: string | null; before: CatalogProduct | null; patch: Partial<Record<ImportPatchField, string | number | null>> & { attributes?: Record<string, AttributeValue> }; variants?: ImportVariant[] };
 export type ImportPreview = { rows: ImportRow[]; token?: string; advice?: string; fieldLabels?: Record<string, string> };
@@ -258,7 +258,6 @@ export function buildImportPreview(raw: string, options: ImportOptions, catalog:
       if (row.variants.length) row.warnings.push(`${row.variants.length} variante: ${row.variants.map(v => Object.values(v.options).join(" / ")).join(", ")}.`);
       else delete row.variants;
     }
-    if (options.productTypeId && options.productTypeId !== before?.product_type_id) row.patch.product_type_id = options.productTypeId;
     if (options.workflowId && options.workflowId !== before?.workflow_id) row.patch.workflow_id = options.workflowId;
     if (!before) {
       if (!row.patch.name) row.errors.push("Për produkt të ri duhet të importohet emri.");

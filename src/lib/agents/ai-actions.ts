@@ -21,7 +21,7 @@ async function generateAgentInstructionsUnmetered(slug: string, _form?: FormData
   const [{ data: products }, { data: knowledge }] = await Promise.all([
     db
       .from("products")
-      .select("name,description,price_amount,currency,product_types(name)")
+      .select("name,description,price_amount,currency")
       .eq("business_id", access.business.id)
       .eq("is_active", true)
       .order("name")
@@ -44,13 +44,10 @@ async function generateAgentInstructionsUnmetered(slug: string, _form?: FormData
 
   const catalog = (products ?? [])
     .map((p) => {
-      const type = Array.isArray(p.product_types)
-        ? p.product_types[0]?.name
-        : (p.product_types as { name?: string } | null)?.name;
       const price =
         p.price_amount == null ? "pa çmim" : `${p.price_amount} ${p.currency}`;
       const desc = (p.description ?? "").trim();
-      return `- ${p.name} (${price})${type ? ` [${type}]` : ""}${desc ? `: ${desc}` : ""}`;
+      return `- ${p.name} (${price})${desc ? `: ${desc}` : ""}`;
     })
     .join("\n");
 

@@ -49,7 +49,6 @@ export default async function ImportedProductsPage({
       <ProductCatalog
         slug={slug}
         products={data.products}
-        types={data.types}
         workflows={data.workflows}
         mapping
       />

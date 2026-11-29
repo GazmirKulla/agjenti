@@ -35,7 +35,7 @@ function setup() {
   const definitions = compileVisualProcesses(version), { key } = orderFields("order");
   const env: Environment = { mode: "test", now: 1, promptTtlMs: 60000, definitions, startableVersionIds: new Set([version.id]), tools: [orderToolPolicy()],
     resolveDefinition: (definition, instance) => instance.facts[key("productId")]?.value === product ? composeSpecChoices(definition, spec, variants) : definition,
-    serverFacts: (_d, instance) => ({ [key("productName")]: "Puzzle me foto", [key("productTypeId")]: "none",
+    serverFacts: (_d, instance) => ({ [key("productName")]: "Puzzle me foto",
       [key("unitAmount")]: variantUnitAmount(variants, null, Object.fromEntries(Object.entries(instance.facts).map(([id, f]) => [id, f.value])))!,
       [key("currency")]: "ALL", [key("quantity")]: 1, [key("options")]: "{}" }) };
   const event = { id: "start", businessId: "business", conversationId: "conversation", actor: "customer" as const, message: "Puzzle for Example Customer +355691234567 Tirane Example address" };

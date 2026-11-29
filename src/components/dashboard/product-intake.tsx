@@ -37,7 +37,6 @@ type Option = { id: string; name: string };
 type NoticeState = { error?: string; success?: string } | null;
 type ImportAction = (payload: {
   items: unknown;
-  productTypeId?: string | null;
   workflowId?: string | null;
 }) => Promise<{ error?: string; success?: string }>;
 type ScanProduct = {
@@ -52,7 +51,6 @@ type ScanProduct = {
 
 export function ProductIntake({
   slug,
-  types,
   workflows,
   instagramStatus,
   instagramUsername,
@@ -65,7 +63,6 @@ export function ProductIntake({
   initialMethod?: MethodId;
   hideTabs?: boolean;
   slug: string;
-  types: Option[];
   workflows: Option[];
   instagramStatus: string | null;
   instagramUsername: string | null;
@@ -272,7 +269,6 @@ export function ProductIntake({
           <ProductReview
             rows={instagram.rows}
             onChange={instagram.setRows}
-            types={types}
             workflows={workflows}
             pending={instagram.saving}
             onSave={instagram.save}
@@ -291,7 +287,6 @@ function useBatchSave(importAction: ImportAction) {
 
   async function save(payload: {
     items: unknown[];
-    productTypeId: string;
     workflowId: string;
   }) {
     if (!payload.items.length) {
@@ -303,7 +298,6 @@ function useBatchSave(importAction: ImportAction) {
     try {
       const result = await importAction({
         items: payload.items,
-        productTypeId: payload.productTypeId || null,
         workflowId: payload.workflowId || null,
       });
       if (result.error) {

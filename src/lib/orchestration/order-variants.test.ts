@@ -26,7 +26,7 @@ function setup() {
   const definitions = compileVisualProcesses(version), { key } = orderFields("order");
   const env: Environment = { mode: "test", now: 1, promptTtlMs: 60000, definitions, startableVersionIds: new Set([version.id]), tools: [orderToolPolicy()],
     resolveDefinition: (definition, instance) => instance.facts[key("productId")]?.value === product ? composeVariantChoices(definition, variants, fields) : definition,
-    serverFacts: (_d, instance) => ({ [key("productName")]: "Dorezë druri", [key("productTypeId")]: "none",
+    serverFacts: (_d, instance) => ({ [key("productName")]: "Dorezë druri",
       [key("unitAmount")]: variantUnitAmount(variants, 500, Object.fromEntries(Object.entries(instance.facts).map(([id, f]) => [id, f.value])))!,
       [key("currency")]: "ALL", [key("quantity")]: 1, [key("options")]: JSON.stringify(instance.facts.variant_gjatesia ? { variant_gjatesia: instance.facts.variant_gjatesia.value } : {}) }) };
   const event = { id: "start", businessId: "business", conversationId: "conversation", actor: "customer" as const, message: "Dorezë druri for Example Customer +355691234567 Tirane Example address" };

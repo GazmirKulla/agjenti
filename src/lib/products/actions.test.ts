@@ -41,7 +41,7 @@ beforeEach(() => {
   m.rpc.mockResolvedValue({ data: 1, error: null });
   m.bindings.mockResolvedValue(new Map());
   rows = [
-    { id, updated_at: "2026-11-04T01:00:00Z", product_type_id: "type", workflow_id: "workflow", price_amount: 25, currency: "EUR" },
+    { id, updated_at: "2026-11-04T01:00:00Z", workflow_id: "workflow", price_amount: 25, currency: "EUR" },
   ];
   m.user.mockResolvedValue({ id: "user" });
   m.access.mockResolvedValue({ business: { id: "business" } });
@@ -89,7 +89,7 @@ it("activates the catalog without requiring a published visual assignment", asyn
 it("edits an active product linked to a published visual flow without demanding a linear definition", async () => {
   m.bindings.mockResolvedValue(new Map([[id, { versionId: "v", flowId: "order", name: "Porositë" }]]));
   const form = new FormData();
-  Object.entries({ name: "Puzzle", currency: "EUR", price: "25", product_type_id: "00000000-0000-4000-8000-000000000003", product_id: id, updated_at: "2026-11-04T00:00:00Z", is_active: "on" }).forEach(([key,value])=>form.set(key,value));
+  Object.entries({ name: "Puzzle", currency: "EUR", price: "25", product_id: id, updated_at: "2026-11-04T00:00:00Z", is_active: "on" }).forEach(([key,value])=>form.set(key,value));
   expect((await updateProduct("test", form)).success).toBeTruthy();
   expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ is_active: true }));
   // The form no longer carries the order process: a save keeps whatever is stored.
@@ -97,7 +97,6 @@ it("edits an active product linked to a published visual flow without demanding 
 });
 const payload = {
   ids: [id],
-  productTypeId: null,
   workflowId: null,
   mode: "activate" as const,
 };
@@ -105,7 +104,7 @@ describe("catalog writes", () => {
   it("creates and activates a catalog product through the published business workflow without binding a branch", async () => {
     businessWorkflow.mockResolvedValue({ name: "Rrjedha e workflow 1", active: true, status: "Aktiv" });
     const form = new FormData();
-    Object.entries({ name: "Libri i Shkronjave", price: "520", product_type_id: "type", is_active: "on" }).forEach(([key, value]) => form.set(key, value));
+    Object.entries({ name: "Libri i Shkronjave", price: "520", is_active: "on" }).forEach(([key, value]) => form.set(key, value));
     expect(await createProduct("test", form)).toHaveProperty("success");
     expect(businessWorkflow).not.toHaveBeenCalled();
     expect(m.insert).toHaveBeenCalledWith(expect.objectContaining({ is_active: true }));
@@ -149,7 +148,6 @@ describe("catalog writes", () => {
       {
         id,
         price_amount: null,
-        product_type_id: "type",
         workflow_id: "workflow",
       },
     ];
@@ -163,13 +161,12 @@ describe("catalog writes", () => {
       (
         await bulkConfigureProducts("test", {
           ...payload,
-          productTypeId: "type",
           workflowId: "workflow",
         })
       ).success,
     ).toBeTruthy();
     expect(m.update).not.toHaveBeenCalled();
-    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_ids: [id], p_changes: { is_active: true, product_type_id: "type", workflow_id: "workflow" } }));
+    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_ids: [id], p_changes: { is_active: true, workflow_id: "workflow" } }));
   });
   it("allows incomplete drafts but blocks incomplete active products", async () => {
     const form = new FormData();

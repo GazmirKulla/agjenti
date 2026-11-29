@@ -23,7 +23,7 @@ function setup(collection = false) {
   const definitions = compileVisualProcesses(version), { key } = orderFields("order");
   const versions = new Map([[version.id, version], [child.id, child]]);
   const env: Environment = { mode: "test", now: 1, promptTtlMs: 60000, definitions, startableVersionIds: new Set([version.id]), tools: [orderToolPolicy()],
-    ...productDependencies(versions, [version, child]), serverFacts: (_d, instance) => ({ [key("productName")]: "Product", [key("productTypeId")]: "none", [key("unitAmount")]: 25,
+    ...productDependencies(versions, [version, child]), serverFacts: (_d, instance) => ({ [key("productName")]: "Product", [key("unitAmount")]: 25,
       [key("currency")]: "EUR", [key("quantity")]: 1, [key("options")]: JSON.stringify({ size: instance.facts.size?.value, gift: instance.facts.gift?.value }) }) };
   const event = { id: "start", businessId: "business", conversationId: "conversation", actor: "customer" as const, message: "Product for Example Customer +355691234567 Tirane Example address" };
   const values = { [key("productId")]: product, ...(collection ? {} : { customer_name: "Example Customer", customer_phone: "+355691234567", customer_city: "Tirane", customer_address: "Example address" }) };

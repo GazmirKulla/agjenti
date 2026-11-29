@@ -9,7 +9,7 @@ import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceL
 import { orderablePrice } from "@/lib/products/pricing";
 import { hasStockFor } from "@/lib/products/stock";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
-export type OrderTerms = { productId: string; productName: string; productTypeId: string; unitAmount: number; currency: string; quantity: number };
+export type OrderTerms = { productId: string; productName: string; unitAmount: number; currency: string; quantity: number };
 /** What the customer orders of a product priced per unit (m³, m…): a number in that unit, asked after the product. */
 export const orderQuantityField = "order_quantity";
 const quantityField: Field = { id: orderQuantityField, subject: "order_line", label: "Quantity", type: "number", required: true, ...orderQuantityBounds };
@@ -40,7 +40,7 @@ type OrderProduct = { terms: OrderTerms; basePrice: number | null; lists: Choice
 async function readOrderProduct(businessId: string, productId: string, collectionOnly: boolean, chosen?: Record<string, unknown>, requested?: unknown): Promise<OrderProduct> {
   await requireRuntimeModules(businessId, collectionOnly ? ["products", "workflows"] : ["products", "orders", "workflows"]);
   const [{ data, error }, variants] = await Promise.all([
-    createServiceSupabase().from("products").select("id,name,product_type_id,price_amount,price_mode,price_unit,currency,attributes,source,external_spec,agent_orders")
+    createServiceSupabase().from("products").select("id,name,price_amount,price_mode,price_unit,currency,attributes,source,external_spec,agent_orders")
       .eq("business_id", businessId).eq("id", productId).eq("is_active", true).maybeSingle(),
     readProductVariants(businessId, productId),
   ]);
@@ -55,7 +55,7 @@ async function readOrderProduct(businessId: string, productId: string, collectio
   const quantity = priceUnit && validOrderQuantity(requested) ? requested : 1;
   const spec = data.source === "linked" ? readSpec(data.external_spec) : null;
   return { basePrice, lists: choiceLists(data.attributes), attributes: data.attributes, priceUnit, spec,
-    terms: { productId: data.id, productName: data.name, productTypeId: data.product_type_id ?? "none", unitAmount: unitAmount ?? 0, currency: data.currency ?? "unpriced", quantity } };
+    terms: { productId: data.id, productName: data.name, unitAmount: unitAmount ?? 0, currency: data.currency ?? "unpriced", quantity } };
 }
 /**
  * Whether the business's counted stock covers this order: the chosen variant's count, else the product's.

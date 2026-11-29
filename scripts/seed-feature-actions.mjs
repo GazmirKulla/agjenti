@@ -79,7 +79,7 @@ async function serviceByName(businessId, name) {
 }
 
 async function productBySku(businessId, sku) {
-  const row = await db.from("products").select("id,name,sku,price_amount,currency,product_type_id").eq("business_id", businessId).eq("sku", sku).maybeSingle();
+  const row = await db.from("products").select("id,name,sku,price_amount,currency").eq("business_id", businessId).eq("sku", sku).maybeSingle();
   throwIf(row.error, sku);
   if (!row.data) throw new Error(`Produkti ${sku} nuk u gjet.`);
   return row.data;
@@ -92,12 +92,6 @@ async function customerByName(businessId, displayName) {
   return row.data;
 }
 
-async function typeKey(productTypeId) {
-  if (!productTypeId) return "standard";
-  const row = await db.from("product_types").select("external_key,name").eq("id", productTypeId).maybeSingle();
-  throwIf(row.error, "lloji");
-  return row.data?.external_key || row.data?.name || "standard";
-}
 
 async function saveBooking({ businessId, service, name, contact, date, time, status, notes, requestKey }) {
   const start = localInstant(date, time);
@@ -144,7 +138,6 @@ async function saveOrder({ businessId, customer, product, quantity = 1, status, 
   const item = await db.from("order_items").insert({
     order_id: created.data.id,
     product_id: product.id,
-    product_type_key: await typeKey(product.product_type_id),
     quantity,
     options: options ?? {},
     unit_amount: product.price_amount,
