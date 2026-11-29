@@ -131,10 +131,6 @@ export function LandingHero() {
     setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1, paused: false }));
   }
 
-  function finish() {
-    setPlayback((current) => ({ ...current, stepIndex: null, paused: false }));
-  }
-
   useEffect(() => {
     const chat = chatRef.current;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -220,10 +216,10 @@ export function LandingHero() {
         </figcaption>
 
         <div className="lp-playback">
-          <p role="status"><Icon name={phase?.icon ?? "check"} size={17} />{status}</p>
-          <button type="button" className="lp-playback-button" onClick={() => step === null ? play(selected) : finish()}>
-            {step === null ? "Riluaje" : "Shiko rezultatin"}
+          <button type="button" className="lp-playback-button" onClick={() => play(selected)}>
+            <Icon name="refresh" size={16} />Riluaje
           </button>
+          <p role="status" className="sr-only">{status}</p>
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
