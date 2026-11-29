@@ -464,7 +464,7 @@
 .lp-client[data-channel="whatsapp"] .lp-chat-body {
   position: relative;
   isolation: isolate;
-  background-color: color-mix(in srgb, var(--paper) 88%, var(--accent-soft));
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--paper));
 }
 
 .lp-client[data-channel="whatsapp"] .lp-chat-body::before {
@@ -472,16 +472,22 @@
   z-index: -1;
   inset: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--ink-muted) 16%, transparent);
+  background: color-mix(in srgb, var(--ink-muted) 10%, transparent);
   mask: url("/brand/chat-doodles.svg") left top / 228px 212px repeat;
   pointer-events: none;
   content: "";
 }
 
-.lp-client[data-channel="whatsapp"] .lp-message:not(.lp-reply),
+.lp-client[data-channel="whatsapp"] .lp-message,
 .lp-client[data-channel="whatsapp"] .lp-shared-post {
   background: var(--surface);
-  box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent),
+    0 1px 2px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.lp-client[data-channel="whatsapp"] .lp-reply {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
 }
 
 .lp-composer {
