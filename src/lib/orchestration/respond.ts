@@ -24,6 +24,8 @@ export type ReplyContext = { instructions: string; communication?: unknown; trai
 export async function composeProcessReply(input: {
   message: string; history: { role: "user" | "assistant"; content: string }[]; state: Snapshot; env: Environment;
   notices: RuntimeNotice[]; context: ReplyContext; deadline: number;
+  /** Where the customer reads the reply, so the model writes the formatting that channel shows. */
+  channel?: "instagram" | "whatsapp" | "admin_chat_lab" | "panel";
 }): Promise<{ reply: string; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("reply_unavailable");
@@ -47,7 +49,7 @@ export async function composeProcessReply(input: {
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
     instructions: `${communicationPolicyInstructions(input.context.communication ? parseCommunicationPolicy(input.context.communication) : undefined)}${trainingPrompt(input.context.training)}\n${CUSTOMER_REPLY_PROMPT()}`,
-    input: JSON.stringify({ message: input.message, mode: input.state.mode, history: input.history.slice(-12), business: input.context, notices,
+    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business: input.context, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false, required: ["answer", "prompts", "reviewLabels"], properties: {
       answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,

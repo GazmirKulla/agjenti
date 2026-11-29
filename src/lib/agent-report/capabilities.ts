@@ -12,7 +12,7 @@
 export type CapabilityStatus = "po" | "pjes" | "jo";
 export type CapabilityModule = { name: string; items: [CapabilityStatus, string][] };
 
-export const capabilityReportUpdated = "2026-11-28";
+export const capabilityReportUpdated = "2026-11-29";
 
 export const customerCapabilities: CapabilityModule[] = [
   {
@@ -25,6 +25,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Mesazhet zanore të klientit: i kthen në tekst dhe i përgjigjet"],
       ["pjes", "Videot e klientit: kupton vetëm çfarë thuhet, jo figurën"],
       ["po", "Përgjigjet në gjuhën e klientit"],
+      ["po", "Formaton përgjigjen kur ndihmon (bold, lista, rreshta të rinj) me sintaksën e kanalit: WhatsApp, Instagram pa bold, Markdown në provë; rregull në prompt, ende e paprovuar live"],
       ["po", "Jep kontaktet, adresën dhe orarin e hapjes nga profili i biznesit (Agjenti → Biznesi); ditët dhe fushat që mungojnë i thotë si të panjohura (provuar live më 25 nëntor)"],
       ["po", "Ndalet kur ndërhyn stafi"],
       ["po", "Reagime me emoji"],
