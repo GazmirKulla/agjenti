@@ -1056,11 +1056,36 @@
   }
 }
 
+/* Tablet: phone on the left, Agent and business cards stacked beside it. */
 @media (max-width: 960px) {
   .lp-flow-grid {
-    --lp-chat-height: 490px;
+    --lp-chat-height: 580px;
     --lp-result-height: 215px;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "client agent"
+      "client sources"
+      "result result";
+    gap: 12px;
+  }
+
+  .lp-agent {
+    align-self: end;
+  }
+
+  .lp-sources {
+    align-self: start;
+  }
+
+  .lp-flow-links {
+    display: none;
+  }
+}
+
+/* Too narrow for a side-by-side phone: centre it at phone width. */
+@media (max-width: 640px) {
+  .lp-flow-grid {
+    --lp-chat-height: 545px;
     grid-template-areas:
       "client client"
       "agent sources"
@@ -1068,8 +1093,14 @@
     gap: 8px;
   }
 
-  .lp-flow-links {
-    display: none;
+  .lp-client {
+    justify-self: center;
+    inline-size: min(100%, 360px);
+  }
+
+  .lp-agent,
+  .lp-sources {
+    align-self: start;
   }
 }
 
@@ -1081,7 +1112,6 @@
   }
 
   .lp-flow-grid {
-    --lp-chat-height: 545px;
     --lp-result-height: 260px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "client" "agent" "sources" "result";
