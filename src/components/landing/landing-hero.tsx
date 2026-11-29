@@ -22,7 +22,7 @@ const examples = [
     sharedPost: "Çantë bezhë",
     sharedPostImage: "/landing/canta-bezhe.svg",
     question: "Përshëndetje! A e keni ende këtë çantë?",
-    reply: "Po, është në stok dhe kushton 2 500 lekë. Ta porosis?",
+    reply: <>Përshëndetje! Po, është në stok dhe kushton <b>2 500 lekë</b>. Ta porosis?</>,
     confirmation: "Po, faleminderit!",
     contact: {
       action: "Mbledh të dhënat e dërgesës",

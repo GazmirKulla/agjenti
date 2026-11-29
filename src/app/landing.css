@@ -191,7 +191,7 @@
 .lp-flow-grid {
   --lp-flow-track: color-mix(in srgb, var(--lp-signal) 54%, var(--surface));
   /* Phone sized to fit the longest example (Porosi) so switching examples never moves the layout. */
-  --lp-chat-height: 560px;
+  --lp-chat-height: 575px;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.1fr);
   grid-template-areas:
@@ -1056,7 +1056,7 @@
 /* Tablet: phone on the left, Agent and business cards stacked beside it. */
 @media (max-width: 960px) {
   .lp-flow-grid {
-    --lp-chat-height: 580px;
+    --lp-chat-height: 595px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "client agent"
@@ -1081,7 +1081,7 @@
 /* Too narrow for a side-by-side phone: centre it at phone width. */
 @media (max-width: 640px) {
   .lp-flow-grid {
-    --lp-chat-height: 545px;
+    --lp-chat-height: 560px;
     grid-template-areas:
       "client client"
       "agent sources"
