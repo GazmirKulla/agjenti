@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/logo";
@@ -18,12 +19,13 @@ const examples = [
     id: "order", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
     participant: { name: "Era H.", initials: "EH" },
     sharedPost: "Çantë bezhë",
+    sharedPostImage: "/landing/canta-bezhe.svg",
     question: "Përshëndetje! A e keni ende këtë çantë?",
     reply: "Po, është në stok dhe kushton 2 500 lekë. Ta porosis?",
     confirmation: "Po, faleminderit!",
     contact: {
       action: "Mbledh të dhënat e dërgesës",
-      request: "Më dërgon emrin, numrin e telefonit dhe adresën e dërgesës?",
+      request: "Ju lutem më lini emrin, numrin e telefonit dhe adresën e dërgesës.",
       customer: {
         phone: "06X XXX XXXX",
         address: "Rruga e Dibrës, nr. 12, Tiranë",
@@ -42,7 +44,7 @@ const examples = [
     confirmation: "Okay, Faleminderit :)",
     contact: {
       action: "Mbledh emrin dhe telefonin",
-      request: "Patjetër! Më dërgon emrin dhe numrin e telefonit për rezervimin?",
+      request: "Patjetër! Ju lutem më lini emrin dhe numrin e telefonit për rezervimin.",
       customer: {
         phone: "06X XXX XXXX",
       },
@@ -228,7 +230,9 @@ export function LandingHero() {
               <div className="lp-thread" key={run}>
                 {example.sharedPost && (
                   <div className="lp-shared-post">
-                    <Icon name="image" size={18} />
+                    {example.sharedPostImage
+                      ? <Image src={example.sharedPostImage} alt="" width={44} height={44} />
+                      : <Icon name="image" size={18} />}
                     <div><small>Postim i shpërndarë</small><strong>{example.sharedPost}</strong></div>
                   </div>
                 )}

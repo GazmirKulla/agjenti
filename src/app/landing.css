@@ -550,6 +550,14 @@
   font-size: 13px;
 }
 
+.lp-shared-post > img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
 .lp-shared-post > svg {
   flex: none;
   color: var(--lp-signal);
