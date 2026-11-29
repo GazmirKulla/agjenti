@@ -43,13 +43,14 @@ const examples = [
     participant: { name: "Ardi M.", initials: "AM" },
     question: "A keni orar nesër për një konsultë?",
     reply: "Ora 10:00 është e lirë. Ta rezervoj?",
-    confirmation: "Okay, Faleminderit :)",
+    confirmation: "Okay, po të lutem.",
     contact: {
       action: "Mbledh emrin dhe telefonin",
       request: "Ju lutem më lini emrin dhe numrin e telefonit për rezervimin.",
       customer: {
         phone: "06X XXX XXXX",
       },
+      closing: "Faleminderit!",
     },
     sourceDetail: "Konsultë · Nesër, 10:00 i lirë",
     action: "Kontrollon oraret e lira",
@@ -132,8 +133,9 @@ export function LandingHero() {
   const step = stepIndex === null ? null : sequence[stepIndex];
   const phase = step === null ? null : steps[step];
   const customer: { phone: string; address?: string } | undefined = example.contact?.customer;
+  const closing: string | undefined = example.contact && "closing" in example.contact ? example.contact.closing : undefined;
   const customerResponse = customer
-    ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}`
+    ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}${closing ? ` ${closing}` : ""}`
     : undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
 
