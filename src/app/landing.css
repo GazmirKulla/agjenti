@@ -191,10 +191,10 @@
   --lp-flow-track: color-mix(in srgb, var(--lp-signal) 54%, var(--surface));
   --lp-main-card-height: clamp(370px, 31vw, 420px);
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.46fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.14fr);
+  grid-template-columns: minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.1fr);
   grid-template-areas:
     "client chat-line agent source-line sources"
-    "result result result . .";
+    "result result result result result";
   row-gap: 12px;
   align-items: stretch;
 }
@@ -471,10 +471,16 @@
   z-index: -1;
   inset: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--ink-muted) 28%, transparent);
+  background: color-mix(in srgb, var(--ink-muted) 16%, transparent);
   mask: url("/brand/chat-doodles.svg") left top / 228px 212px repeat;
   pointer-events: none;
   content: "";
+}
+
+.lp-client[data-channel="whatsapp"] .lp-message:not(.lp-reply),
+.lp-client[data-channel="whatsapp"] .lp-shared-post {
+  background: var(--surface);
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .lp-composer {
@@ -500,6 +506,12 @@
   font-size: 12px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.lp-composer-field > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lp-composer-field svg {
@@ -863,7 +875,7 @@
   }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .lp-flow-grid {
     --lp-main-card-height: 340px;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -900,6 +912,7 @@
     position: sticky;
     top: 8px;
     z-index: 1;
+    box-shadow: var(--shadow-soft);
   }
 }
 
