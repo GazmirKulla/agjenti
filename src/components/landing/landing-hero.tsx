@@ -307,13 +307,6 @@ export function LandingHero() {
           </div>
         </figcaption>
 
-        <div className="lp-playback">
-          <button type="button" className="lp-playback-button" onClick={() => play(selected)}>
-            <Icon name="refresh" size={16} />Riluaje
-          </button>
-          <p role="status" className="sr-only">{status}</p>
-        </div>
-
         <div className="lp-flow-grid" id="flow-example">
           <div
             className="lp-stage"
@@ -492,6 +485,13 @@ export function LandingHero() {
             </div>
           </div>
 
+        </div>
+        {/* Offered once the demo has finished, centred under the cards. */}
+        <div className="lp-playback" data-visible={step === null}>
+          <button type="button" className="lp-playback-button" onClick={() => play(selected)} tabIndex={step === null ? undefined : -1}>
+            <Icon name="refresh" size={16} />Riluaje
+          </button>
+          <p role="status" className="sr-only">{status}</p>
         </div>
       </figure>
     </section>

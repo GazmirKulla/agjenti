@@ -254,7 +254,7 @@
 
 .lp-flow-grid {
   --lp-flow-track: color-mix(in srgb, var(--lp-signal) 54%, var(--surface));
-  /* One phone size everywhere: iPhone proportions, never stretched by the window. */
+  /* One phone size everywhere: a 9:16 phone, never stretched by the window. */
   --lp-phone-width: 300px;
   display: grid;
   grid-template-columns: minmax(0, 368px) clamp(48px, 6vw, 76px) minmax(0, 410px);
@@ -553,7 +553,7 @@
   align-self: center;
   justify-self: center;
   inline-size: min(var(--lp-phone-width), 100%);
-  aspect-ratio: 9 / 19;
+  aspect-ratio: 9 / 16;
   position: relative;
   padding: 0;
   overflow: hidden;
@@ -1121,8 +1121,15 @@
 
 .lp-playback {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
+  justify-content: center;
+  margin-top: 18px;
+  transition: opacity .4s ease;
+}
+
+/* Space stays reserved while the demo plays, so nothing moves when it appears. */
+.lp-playback[data-visible="false"] {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .lp-playback-button {
@@ -1240,6 +1247,12 @@
     border: 0;
     border-radius: 0;
     background: none;
+  }
+
+  /* Title and subtitle centred on phones. */
+  .lp-flow-heading > div:first-child {
+    width: 100%;
+    text-align: center;
   }
 
   /* The ring runs edge to edge; the page clips what turns off screen. */
