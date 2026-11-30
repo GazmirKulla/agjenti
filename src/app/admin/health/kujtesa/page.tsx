@@ -105,7 +105,7 @@ const security: [string, string][] = [
 /** The plan after the review of 30 November: phase 0 shipped; memory_proposals is not built, agent.configure is the one write path. */
 const phases: [string, string, string, string, string][] = [
   ["0. Konteksti dhe autoriteti", "Rregullat e pronarit në instruksione, nën kontratën; faktet, dokumentet, prospect si të dhëna; Komunikimi fiton mbi tekstin e lirë; kuptimi i mesazhit pa njohuri, profil, komunikim, prospect; rishikimi i përditshëm me njoftim te Kërkon vëmendje", "—", "Provat live kalojnë; tokenët e kuptimit bien; test injektimi me PDF", "Kryer, 30 nëntor"],
-  ["1. Kontrolli në kohën e shkrimit", "Brenda agent.configure (përgatitja para Konfirmo): një njohuri e re ose e ndryshuar krahasohet me njohuritë aktive me rishikimin ekzistues; kundërthënia ose dyfishimi shfaqet në diff, pronari zgjedh", "0", "Një njohuri që bie ndesh shihet para ruajtjes; asnjë tabelë e re; pa kontroll kur modeli mungon, por pa bllokuar ruajtjen", "Asistenti po (1 dhjetor); forma manuale në kod, pa provë live"],
+  ["1. Kontrolli në kohën e shkrimit", "Brenda agent.configure (përgatitja para Konfirmo): një njohuri e re ose e ndryshuar krahasohet me njohuritë aktive me rishikimin ekzistues; kundërthënia ose dyfishimi shfaqet në diff, pronari zgjedh", "0", "Një njohuri që bie ndesh shihet para ruajtjes; asnjë tabelë e re; pa kontroll kur modeli mungon, por pa bllokuar ruajtjen", "Kryer, 30 nëntor: Asistenti para Konfirmo dhe forma e njohurisë para Ruaj"],
   ["2. Një plan me “Agjenti që mëson”", "Mëso Agjentin te Asistenti si hap i strukturuar mbi agent.configure, me burim dhe citim; versionet e njohurive vetëm nëse kthimi i një fakti kërkohet realisht", "1", "Ndryshimi i një fakti ekzistues kalon live me diff; një kërkesë e paqartë sjell pyetje", "Pa nisur"],
   ["3. Pastrimi", "Udhëzimet zbërthehen në rregulla, fakte dhe cilësime; profili te public_profile; pa kopje shërbimesh; me propozime, biznes pas biznesi", "1, 2", "0 kundërthënie dhe 0 dyfishime te rishikimi; udhëzime pa fakte", "Pa nisur"],
   ["4. Kur të duhet", "memory_items, versione për një regjistër, valid_until, temat, embedding mbi ~150 regjistra, riemërtimi", "Matje", "Një nevojë e matur, jo hipotetike", "Pezulluar"],
@@ -226,7 +226,7 @@ export default async function BusinessMemoryPage() {
 
     <Section id="gjendja" title="Gjendja: Faza 0 e kryer" intro="30 nëntor 2026, në prodhim. Çdo pikë u provua live në ChatLab ose me punën e planifikuar; fushatat mbulohen vetëm nga testet.">
       <Table head={["Pjesa", "Çfarë ndryshoi", "Prova"]} rows={shipped.map(([a, b, c]) => [<strong key="a">{a}</strong>, b, c])} />
-      <Note title="Hapi tjetër">Faza 1: kontrolli i kundërthënieve dhe i dyfishimeve në kohën e shkrimit, brenda agent.configure, që pronari t’i shohë para se të ruajë dhe jo vetëm një ditë më vonë.</Note>
+      <Note title="Hapi tjetër">Faza 1 (kontrolli në kohën e shkrimit) doli më 30 nëntor. Radhën e ka faza 2: një plan me “Agjenti që mëson”.</Note>
     </Section>
 
     <Section id="rishikimi" title="Vendimet pas rishikimit" intro="Diagnoza e 29 nëntorit qëndron; zgjidhja u ngushtua në atë që kërkojnë të dhënat.">

@@ -64,7 +64,7 @@ async function record(businessId: string, check: WriteCheck) {
 /** The sentence under the review, for each outcome. */
 export function writeCheckNotice(check: WriteCheck) {
   const more = check.skipped && check.status !== "unavailable" ? ` U kontrolluan ${check.checked} njohuritë e para; të tjerat do t’i kontrollojë rishikimi i përditshëm.` : "";
-  if (check.status === "conflict") return `Kontrolli gjeti njohuri që thonë ndryshe. Agjenti do t’i lexojë të dyja: ndrysho njërën ose fik atë që nuk vlen më para ose pas konfirmimit.${more}`;
+  if (check.status === "conflict") return `Kontrolli gjeti njohuri që thonë ndryshe. Agjenti do t’i lexojë të dyja: ndrysho njërën ose fik atë që nuk vlen më.${more}`;
   if (check.status === "overlap") return `Kontrolli gjeti njohuri për të njëjtën gjë; mund t’i bashkosh te Rishiko dhe riorganizo.${more}`;
   if (check.status === "unavailable") return "Kontrolli për kundërthënie nuk u krye tani (AI nuk u përgjigj). Ndryshimi mund të konfirmohet; rishikimi i përditshëm do ta kontrollojë.";
   if (check.status === "clean") return `Kontrolli nuk gjeti njohuri që bien ndesh me këtë.${more}`;
