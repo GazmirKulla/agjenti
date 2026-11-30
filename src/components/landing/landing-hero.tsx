@@ -38,6 +38,7 @@ const examples = [
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
     outcome: "Porosi te paneli", detail: "1 × Çantë bezhë · 2 500 lekë",
     notification: { title: "Porosi e re", body: "Era H. · 1 × Çantë bezhë · 2 500 lekë" },
+    item: { name: "Çantë bezhë", specs: "Sasia 1 · 2 500 lekë" },
   },
   {
     id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
@@ -60,6 +61,7 @@ const examples = [
     registerAction: "Rezervon takimin", registerStatus: "Agjenti rezervon takimin",
     outcome: "Takim në kalendar", detail: "Konsultë · Nesër, 10:00",
     notification: { title: "Rezervim i ri", body: "Ardi M. · Konsultë · Nesër, 10:00" },
+    item: { name: "Konsultë", specs: "Nesër, 10:00 · Studio Vita" },
   },
   {
     id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
@@ -86,7 +88,7 @@ const examples = [
   {
     id: "puzzle", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
     tagline: "Puzzle me foto në Instagram",
-    business: { name: "Puzzle Store", image: "/landing/puzzle-store.svg", description: "Puzzle të personalizuara me foton tënde" },
+    business: { name: "Zana Store", image: "/landing/zana-store.png", description: "Puzzle të personalizuara me foton tënde" },
     participant: { name: "Besa D.", initials: "BD" },
     question: "Përshëndetje! A bëni puzzle me një foto timen?",
     reply: <>Përshëndetje! Po, puzzle 500 copësh me foton tuaj kushton <b>1 800 lekë</b>. Ta porosis?</>,
@@ -105,6 +107,7 @@ const examples = [
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
     outcome: "Porosi te paneli", detail: "1 × Puzzle me foto, 500 copë · 1 800 lekë",
     notification: { title: "Porosi e re", body: "Besa D. · Puzzle me foto · 1 800 lekë" },
+    item: { name: "Puzzle në Foto", specs: "500 copëza · Sasia 1 · 1 800 lekë" },
   },
 ];
 
@@ -148,7 +151,11 @@ const stageCards: string[] = ["client", "agent", "sources"];
 // The chat shows a typing bubble on the customer's side before each customer
 // message, and on the business side while the Agent works on its answer.
 const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDetails"];
-const agentTyping: Step[] = ["analyze", "lookup", "source", "return", "compose", "reply", "prepareDetails", "requestDetails"];
+// Starts as soon as the message is handed to the Agent, so the reply feels immediate.
+const agentTyping: Step[] = [
+  "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply",
+  "forwardConfirmation", "prepareDetails", "requestDetails",
+];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
   const examplesRef = useRef<HTMLDivElement>(null);
@@ -332,13 +339,27 @@ export function LandingHero() {
                 className="lp-phone-notification"
                 data-visible={reached("result")}
                 data-arriving={step === "result"}
-                aria-hidden="true"
               >
-                <span className="lp-phone-notification-icon"><BrandLogo size={20} withWordmark={false} /></span>
+                <span className="lp-phone-notification-icon" aria-hidden="true"><BrandLogo size={20} withWordmark={false} /></span>
                 <div>
-                  <p><strong>Agjenti</strong><small>tani</small></p>
+                  <p className="lp-phone-notification-app"><strong>Agjenti</strong><small>tani</small></p>
                   <b>{example.notification.title}</b>
                   <span>{example.notification.body}</span>
+                </div>
+                {/* The notification then opens up to show the full registered record. */}
+                <div className="lp-phone-notification-details">
+                  <p className="lp-phone-notification-outcome">
+                    <Icon name={example.icon} size={15} />
+                    <span><strong>{example.item?.name}</strong>{example.item?.specs}</span>
+                    <Icon name="check" size={15} />
+                  </p>
+                  {customer && (
+                    <dl>
+                      <div><dt>Klienti</dt><dd>{example.participant.name}</dd></div>
+                      <div><dt>Telefoni</dt><dd>{customer.phone}</dd></div>
+                      {customer.address && <div className="lp-wide"><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>}
+                    </dl>
+                  )}
                 </div>
               </div>
             )}
@@ -464,6 +485,8 @@ export function LandingHero() {
             </div>
           </div>
 
+          {/* Orders and bookings show their outcome inside the phone notification instead. */}
+          {!("notification" in example && example.notification) && (
           <section className="lp-result" data-focus={active("result")} data-visible={reached("result")}>
             <span className="lp-card-icon"><Icon name={example.icon} size={20} /></span>
             <div>
@@ -482,6 +505,7 @@ export function LandingHero() {
               </div>
             )}
           </section>
+          )}
         </div>
       </figure>
     </section>

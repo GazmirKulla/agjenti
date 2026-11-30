@@ -556,9 +556,10 @@
   top: 34px;
   right: 8px;
   left: 8px;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 0 10px;
   padding: 10px 12px;
   border-radius: 18px;
   background: color-mix(in srgb, var(--surface) 84%, transparent);
@@ -571,8 +572,80 @@
   backdrop-filter: blur(14px) saturate(1.4);
 }
 
+/* Slides in compact, then grows to show the full record. */
 .lp-phone-notification[data-arriving="true"] {
-  animation: lp-notification-in .6s cubic-bezier(.2, .9, .25, 1.08) both;
+  animation:
+    lp-notification-in .6s cubic-bezier(.2, .9, .25, 1.08) both,
+    lp-notification-grow .55s ease 1.2s both;
+}
+
+@keyframes lp-notification-grow {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.035); }
+}
+
+.lp-phone-notification-details {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 8px;
+  max-height: 260px;
+  margin-top: 10px;
+  padding-top: 10px;
+  overflow: hidden;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.lp-phone-notification[data-arriving="true"] .lp-phone-notification-details {
+  animation: lp-notification-details .6s cubic-bezier(.2, .8, .2, 1) 1.2s both;
+}
+
+@keyframes lp-notification-details {
+  from { max-height: 0; margin-top: 0; padding-top: 0; opacity: 0; border-top-color: transparent; }
+  to { max-height: 260px; margin-top: 10px; padding-top: 10px; opacity: 1; }
+}
+
+.lp-phone-notification-outcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--lp-signal);
+}
+
+.lp-phone-notification-outcome span {
+  display: grid;
+  color: var(--ink);
+  font-size: 11.5px;
+}
+
+.lp-phone-notification-outcome strong {
+  font-size: 12.5px;
+}
+
+.lp-phone-notification-details dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.lp-phone-notification-details .lp-wide {
+  grid-column: 1 / -1;
+}
+
+.lp-phone-notification-details dt {
+  color: var(--ink-muted);
+  font-size: 10.5px;
+}
+
+.lp-phone-notification-details dd {
+  margin: 1px 0 0;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 @keyframes lp-notification-in {
@@ -590,12 +663,11 @@
   background: #122922;
 }
 
-.lp-phone-notification > div {
-  flex: 1;
+.lp-phone-notification > div:not(.lp-phone-notification-details) {
   min-width: 0;
 }
 
-.lp-phone-notification p {
+.lp-phone-notification-app {
   display: flex;
   justify-content: space-between;
   margin: 0 0 1px;
@@ -603,7 +675,7 @@
   font-size: 11px;
 }
 
-.lp-phone-notification p strong {
+.lp-phone-notification-app strong {
   font-weight: 650;
   letter-spacing: .02em;
   text-transform: uppercase;
@@ -1390,6 +1462,7 @@
   .lp-shared-post[data-arriving="true"],
   .lp-flow-grid .lp-result[data-visible="true"],
   .lp-phone-notification[data-arriving="true"],
+  .lp-phone-notification[data-arriving="true"] .lp-phone-notification-details,
   .lp-typing span,
   .lp-reply[data-sending="true"],
   .lp-sources li[data-selecting="true"],
