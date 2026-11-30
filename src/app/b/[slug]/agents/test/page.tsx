@@ -36,7 +36,7 @@ export default async function AgentTestPage({
         {focus && <BackLink href={`/b/${slug}/knowledge?entry=${encodeURIComponent(focus)}`}>Njohuria</BackLink>}
         {product && <BackLink href={`/b/${slug}/products/${product.id}`}>{product.name}</BackLink>}
       </PageHeading>
-      {product && <ProductTestBanner name={product.name} preview={preview?.preview ?? null} />}
+      {product && <ProductTestBanner name={product.name} preview={preview?.preview ?? null} blocked={preview?.blocked} />}
       {draft && <p role="status" className="mb-5">Po provon draftin e ruajtur. Kjo provë nuk ndryshon dhe nuk verifikon versionin live.</p>}
       <AgentTestChat
         key={`${access.business.id}:${user.id}:${draft ?? "published"}:${product?.id ?? ""}`}

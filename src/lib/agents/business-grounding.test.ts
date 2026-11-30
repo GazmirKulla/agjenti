@@ -195,3 +195,22 @@ describe("counted stock in the agent's catalog", () => {
     expect(none.stock).toBe("ka mbaruar");
   });
 });
+
+it("gives the agent a website product's paid extras with their price and the variants they are for", async () => {
+  const tables: Record<string, unknown> = {
+    products: { data: [{ id: "p1", name: "Foto në Puzzle", price_amount: 1800, price_mode: "from", currency: "ALL", item_kind: "product", attributes: {}, source: "linked",
+      external_spec: { version: 2, options: [], fields: [], addons: [{ id: "base", name: "Bazë mbështetëse", price: 400, appliesToVariants: ["a4"] }, { id: "box", name: "Kuti", price: 200 }] } }], count: 1, error: null },
+    businesses: { data: { product_fields: [] }, error: null },
+    product_variants: { data: [{ product_id: "p1", external_id: "a4", options: { format: "A4 - 24 copëza" }, sku: null, price_amount: 1800, is_active: true },
+      { product_id: "p1", external_id: "a3", options: { format: "A3 - 48 copëza" }, sku: null, price_amount: 2700, is_active: true }], error: null },
+  };
+  const from = (table: string) => {
+    const query: Record<string, unknown> = {};
+    Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query,
+      limit: async () => tables[table], maybeSingle: async () => tables[table] });
+    return query;
+  };
+  const r = await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"]);
+  expect(r.products.records[0]).toMatchObject({ extras: "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza); Kuti: +200 ALL" });
+  expect(r.products.records[0]).not.toHaveProperty("external_spec");
+});

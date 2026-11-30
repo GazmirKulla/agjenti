@@ -6,6 +6,7 @@ import { Modal } from "@/components/modal/modal";
 import { markOrderPreviewReviewed } from "@/lib/products/order-preview-actions";
 import type { OrderPreview, PreviewItem } from "@/lib/orders/order-preview";
 import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
+import { blockedText } from "./order-preview-text";
 import { formatDate } from "./format-date";
 
 const kindLabels: Record<PreviewItem["kind"], string> = {
@@ -24,7 +25,7 @@ function Item({ item, currency, optional = false }: { item: PreviewItem; currenc
     <li className="order-preview-item">
       <span className="order-preview-kind">{kindLabels[item.kind]}</span>
       <span className="order-preview-label">
-        {item.kind === "customer" ? customerLabels[item.id] ?? item.label : item.label}
+        {item.kind === "customer" ? customerLabels[item.id] ?? item.label : item.kind === "quantity" ? `Sasia${item.label ? ` (${item.label})` : ""}` : item.label}
         {item.price !== undefined && <> · +{item.price} {currency}</>}
         {!item.required && !optional && <small> (klienti mund ta lërë)</small>}
         {item.options?.length ? <small className="order-preview-options">{item.options.join(" · ")}</small> : null}
@@ -55,6 +56,7 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
   const { preview, review } = state;
   const asked = preview.asked.filter(a => a.kind !== "customer"), contact = preview.asked.filter(a => a.kind === "customer");
   const reviewed = review?.current === true;
+  const blocked = state.blocked;
   const confirm = () => start(async () => {
     setNotice(null);
     try {
@@ -71,7 +73,9 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
           {reviewed ? `Rishikuar më ${formatDate(review!.reviewedAt)}` : review ? "Ndryshoi pas rishikimit të fundit" : "Ende pa u rishikuar"}
         </span>
       </div>
-      {process && <p className="muted-copy">Ky produkt ndjek edhe procesin «{process}»: hapat e tij shtohen para përmbledhjes.</p>}
+      {process && !blocked && <p className="muted-copy">Ky produkt ndjek edhe procesin «{process}»: hapat e tij shtohen para përmbledhjes.</p>}
+      {blocked && <p role="status">{blockedText[blocked]}</p>}
+      {!blocked && <>
       <div className="order-preview-columns">
         <div>
           <h3>Plotësohet automatikisht</h3>
@@ -94,8 +98,9 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
         </div>
       </div>
       <p className="muted-copy">Pastaj Agjenti i tregon klientit përmbledhjen me çmimin dhe totalin, dhe porosia ruhet vetëm pasi klienti e konfirmon.</p>
+      </>}
       <div className="order-preview-actions">
-        {!reviewed && <button type="button" className="btn btn-primary" disabled={pending} onClick={confirm}>{pending ? "Duke ruajtur…" : "Në rregull"}</button>}
+        {!reviewed && !blocked && <button type="button" className="btn btn-primary" disabled={pending} onClick={confirm}>{pending ? "Duke ruajtur…" : "Në rregull"}</button>}
         <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>Ndrysho</button>
         {/* The real agent in test mode («Provo Agjentin»): nothing is saved as an order, no customer is messaged. */}
         <Link className="btn btn-ghost" href={`/b/${slug}/agents/test?product=${productId}`}>Provoje</Link>

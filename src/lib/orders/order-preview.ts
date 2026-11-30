@@ -42,7 +42,9 @@ const item = (field: Field, data: OrderProductData): PreviewItem => {
   const kind = kindOf(field, data);
   // A paid extra in the website's own words and price, not the agent's label.
   const addon = kind === "extra" ? data.spec?.addons.find(a => `addon_${a.id}` === field.id) : undefined;
-  return { id: field.id, label: addon ? addon.name : field.label, kind, type: field.type, required: field.required,
+  // The quantity is shown in the unit the price is for (m³…); the agent's own label is not the owner's.
+  const label = addon ? addon.name : kind === "quantity" ? data.priceUnit ?? "" : field.label;
+  return { id: field.id, label, kind, type: field.type, required: field.required,
     ...(addon ? { price: addon.price } : {}),
     ...(field.options?.length ? { options: field.options } : {}),
     fromWebsite: Boolean(data.spec) && !["customer", "quantity"].includes(kind) };

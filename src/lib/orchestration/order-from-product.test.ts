@@ -166,4 +166,9 @@ describe("an order taken from the product's own data", () => {
     expect(buildOrderPreview(data, ["address", "city"]).asked.filter(a => a.kind === "customer").map(a => [a.id, a.required]))
       .toEqual([["customer_name", true], ["customer_phone", true], ["customer_city", false], ["customer_address", false]]);
   });
+  it("a product priced per unit: the preview asks the quantity in that unit, labelled with the unit only", async () => {
+    const preview = buildOrderPreview({ variants: [], lists: {}, attributes: {}, priceUnit: "m³", spec: null, fields: [] });
+    expect(preview.asked.find(a => a.kind === "quantity")).toMatchObject({ label: "m³", required: true });
+    expect(preview.automatic).not.toContain("quantity");
+  });
 });

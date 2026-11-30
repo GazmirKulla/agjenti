@@ -27,6 +27,8 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null; 
   variants?: string;
   /** Without variant rows: the values listed on the product that the customer chooses from, e.g. "Gjatësia: 2, 3, 4 m". */
   choices?: string;
+  /** A website product's paid extras with their price, e.g. "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza)". Part of the order only when the customer chooses one. */
+  extras?: string;
   /** Present only when the item is not simply available (reserved or rented); sold items are never read. */
   availability?: "reserved" | "rented";
   /** Only for counted stock, already limited by the business's display setting: "në gjendje", "ka mbaruar"… Never a raw count unless the business shows exact counts. */
@@ -34,14 +36,23 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null; 
   /** Present only when the owner keeps the product for information only: the agent never takes an order for it. */
   ordering?: "information_only" };
 const baseProductColumns = "id,name,sku,description,workflow_id,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
-const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders`;
+const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec`;
 type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings };
 const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings };
-type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null };
+type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown };
+/** A linked product's paid extras in words, with the variants each is offered for. */
+function extraDetails(spec: unknown, variants: ProductVariant[], currency: string): string {
+  const addons = spec && typeof spec === "object" && Array.isArray((spec as { addons?: unknown }).addons) ? (spec as { addons: { name?: unknown; price?: unknown; appliesToVariants?: unknown }[] }).addons : [];
+  return addons.flatMap(a => {
+    if (typeof a.name !== "string" || typeof a.price !== "number") return [];
+    const only = Array.isArray(a.appliesToVariants) ? variants.filter(v => v.external_id && (a.appliesToVariants as unknown[]).includes(v.external_id)).map(v => Object.values(v.options).join(" ")) : [];
+    return [`${a.name}: +${a.price} ${currency}${only.length ? ` (vetëm për ${only.join(", ")})` : ""}`];
+  }).join("; ");
+}
 /** Turns the stored kind fields, the business's own fields and the variants into words the agent can match a request against. */
 function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: string; attributes?: unknown; availability?: string }, extras: Extras = noExtras): GroundedProduct {
   // The raw count never reaches the agent: only the fact the business lets customers know.
-  const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, ...rest } = row;
+  const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, external_spec, ...rest } = row;
   const counted = { source, stock_mode, stock_quantity };
   const details = attributeDetails(item_kind ?? "product", attributes, attributeFields(extras.fields));
   const own = extras.variants.get(row.id) ?? [];
@@ -51,7 +62,8 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
     variant => stockFact(effectiveQuantity(counted, variant), extras.stock, row.price_unit)) : "";
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
-  return { ...rest, ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
+  const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
+  return { ...rest, ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(agent_orders === false ? { ordering: "information_only" as const } : {}) };
 }
 /**
@@ -87,13 +99,13 @@ async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promis
   const [business, settings, counted] = await Promise.all([
     db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
     db.from("businesses").select("stock_settings").eq("id", businessId).maybeSingle(),
-    variantRead("product_id,options,sku,price_amount,is_active,stock_quantity"),
+    variantRead("product_id,external_id,options,sku,price_amount,is_active,stock_quantity"),
   ]);
   // Before the stock migration the count column is absent: the variants are still read, without stock.
   const variants = counted.error ? await variantRead("product_id,options,sku,price_amount,is_active") : counted;
   const map = new Map<string, ProductVariant[]>();
   for (const v of (variants.error ? [] : variants.data ?? []) as unknown as (ProductVariant & { product_id: string })[])
-    map.set(v.product_id, [...(map.get(v.product_id) ?? []), { options: v.options, sku: v.sku, price_amount: v.price_amount, is_active: v.is_active, stock_quantity: v.stock_quantity ?? null }]);
+    map.set(v.product_id, [...(map.get(v.product_id) ?? []), { external_id: v.external_id ?? null, options: v.options, sku: v.sku, price_amount: v.price_amount, is_active: v.is_active, stock_quantity: v.stock_quantity ?? null }]);
   return { fields: business.error ? [] : readBusinessFields(business.data?.product_fields), variants: map,
     stock: settings.error ? defaultStockSettings : readStockSettings(settings.data?.stock_settings) };
 }
