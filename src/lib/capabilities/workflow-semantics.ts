@@ -50,7 +50,7 @@ async function performReview(request: string, graph?: VisualGraph, behaviors: { 
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30000, maxRetries: 1 }).responses.create({
     model: modelFor("assistant"), store: false, max_output_tokens: 2500,
     instructions: WORKFLOW_CAPABILITY_REVIEW_PROMPT(),
-    input: JSON.stringify({ sources: [...sources].map(([sourceId, text]) => ({ sourceId, text })), graph, behaviors, capabilities: Object.values(capabilityRegistry).map(c => ({ key: c.key, description: c.description })) }),
+    input: JSON.stringify({ sources: [...sources].map(([sourceId, text]) => ({ sourceId, text })), graph, behaviors: behaviors.map((behavior, index) => ({ index, ...behavior })), capabilities: Object.values(capabilityRegistry).map(c => ({ key: c.key, description: c.description })) }),
     text: { format: { type: "json_schema", name: "workflow_semantic_review", strict: true, schema: {
       type: "object", additionalProperties: false, required: ["evidence", "behaviors"], properties: { behaviors: { type: "array", maxItems: 16, items: {
         type: "object", additionalProperties: false, required: ["index", "scope", "quote"], properties: {

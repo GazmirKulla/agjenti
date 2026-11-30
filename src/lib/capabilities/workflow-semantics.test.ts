@@ -37,6 +37,8 @@ it("separates owner authoring from runtime requirements using referenced evidenc
     { index: 0, scope: "authoring", quote: "Ruaj workflow-n" }, { index: 1, scope: "runtime", quote: "Kalo te stafi" },
   ], evidence: [{ scope: "authoring", sourceId: "request", quote: "Ruaje ndryshimin e workflow-t", capabilityKey: "workflow.save" }] }) });
   expect(await reviewWorkflowSemantics(request, undefined, behaviors)).toMatchObject({ authoringBehaviorIndexes: [0], capabilityKeys: [] });
+  // Each behavior carries its index, so the model echoes it instead of counting.
+  expect(JSON.parse(create.mock.calls[0][0].input).behaviors).toEqual(behaviors.map((behavior, index) => ({ index, ...behavior })));
 });
 it("does not allow a candidate's operational claims to be dismissed as owner edits", async () => {
   const graph = emptyVisualGraph(); graph.nodes[1].config.prompt = "Save a workflow for each customer";
