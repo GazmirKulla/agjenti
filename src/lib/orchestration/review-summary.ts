@@ -1,4 +1,5 @@
-import type { Fact, Field, Value } from "./contracts";
+import type { Fact, Field, Instance, Value } from "./contracts";
+import { orderFields } from "./order-definition";
 import { orderQuantityField } from "./order-context";
 
 /**
@@ -55,4 +56,27 @@ export function reviewLines(fieldIds: string[], fields: Field[], facts: Record<s
     if (typeof fact.value === "boolean") return [{ id, field: field.label, value: fact.value ? "✓" : "✗" }];
     return [{ id, field: field.label, value: text(fact.value) }];
   }); }
+}
+
+/**
+ * The basket's single review: each item's own lines (what it is, its choices, its price), then the order's total
+ * when there is more than one item, then the customer's details. Read from the checkout's lines and each item's
+ * saved facts, exactly as the server will submit them. Line ids are unique per item (item1_…, item2_…).
+ */
+export function basketReviewLines(checkout: Instance, checkoutFields: Field[], fieldIds: string[], item: (instanceId: string) => { fields: Field[]; facts: Record<string, Fact | undefined> } | undefined): ReviewLine[] {
+  const { key } = orderFields(checkout.definitionId);
+  let lines: { instanceId?: unknown; unitAmount?: unknown; quantity?: unknown; currency?: unknown }[] = [];
+  try { const parsed = JSON.parse(String(checkout.facts[key("lines")]?.value ?? "[]")); if (Array.isArray(parsed)) lines = parsed; } catch { lines = []; }
+  const out: ReviewLine[] = [];
+  let total = 0, currency: string | null = null;
+  lines.forEach((line, n) => {
+    const read = typeof line.instanceId === "string" ? item(line.instanceId) : undefined;
+    if (!read) return;
+    const own = read.fields.filter(f => f.subject !== "customer" && f.id !== key("lines")).map(f => f.id);
+    for (const entry of reviewLines(own, read.fields, read.facts)) out.push({ ...entry, id: `item${n + 1}_${entry.id}` });
+    if (typeof line.unitAmount === "number") total += line.unitAmount * (typeof line.quantity === "number" ? line.quantity : 1);
+    if (typeof line.currency === "string") currency = line.currency;
+  });
+  if (lines.length > 1 && currency) out.push({ id: "basket_total", field: "Order total", value: `${amount(total)} ${currency}` });
+  return [...out, ...reviewLines(fieldIds.filter(id => id !== key("lines")), checkoutFields, checkout.facts)];
 }

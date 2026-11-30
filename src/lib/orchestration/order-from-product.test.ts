@@ -12,6 +12,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
     then: (resolve: (value: unknown) => unknown) => resolve({ data: rows(), error: null }) };
   return q;
 } }) }));
+import { checkoutOf, itemOf, linesOf } from "./basket-test-support";
 import { initialSnapshot, type Snapshot, type FactInput, type Observation } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
@@ -63,22 +64,23 @@ async function start(productId: string, given: Record<string, string | boolean> 
   const snapshot = initialSnapshot(business, "conversation", "test");
   await ctx.prepare(snapshot, definitions, observation);
   const first = transitionCustomer(snapshot, event, observation, env);
-  const instanceId = first.state.focusId!;
+  // The item asks its own questions; then the basket's checkout asks the customer's details and holds the review.
+  const instanceId = itemOf(first.state).id;
   const answer = (state: Snapshot, values: FactInput[]) => transitionCustomer(state, { ...event, id: `answer-${state.revision}`, message: values.map(v => v.evidence).join(" ") },
-    { revision: state.revision, needsClarification: false, commands: [{ kind: "facts", instanceId, values }] }, env).state;
+    { revision: state.revision, needsClarification: false, commands: [{ kind: "facts", instanceId: state.focusId!, values }] }, env).state;
   const photo = (state: Snapshot) => {
-    const asked = recordPresentation(state, [state.instances[instanceId].wait!.id], 1);
+    const asked = recordPresentation(state, [state.instances[state.focusId!].wait!.id], 1);
     return transitionCustomer(asked, { ...event, id: `photo-${asked.revision}`, message: "" }, { revision: asked.revision, needsClarification: false, commands: [] },
       { ...env, photoReceived: true, photoIds: ["11111111-1111-4111-8111-111111111111:0"] }).state;
   };
   const approve = (state: Snapshot) => {
-    const instance = state.instances[instanceId];
+    const instance = checkoutOf(state)!;
     expect(definitionFor(state, instance, env).steps.find(s => s.id === instance.stepId)).toMatchObject({ kind: "confirm" });
     const shown = recordPresentation(state, [instance.wait!.id], 1);
     return transitionCustomer(shown, { ...event, id: "approve", message: "approve" }, { revision: shown.revision, needsClarification: false,
-      commands: [{ kind: "approve", instanceId, waitId: instance.wait!.id, evidence: "approve" }] }, env);
+      commands: [{ kind: "approve", instanceId: instance.id, waitId: instance.wait!.id, evidence: "approve" }] }, env);
   };
-  const waiting = (state: Snapshot) => state.instances[instanceId].wait?.fieldId;
+  const waiting = (state: Snapshot) => state.focusId ? state.instances[state.focusId].wait?.fieldId : undefined;
   const definition = (state: Snapshot) => definitionFor(state, state.instances[instanceId], env);
   return { state: first.state, answer, photo, approve, waiting, definition, instanceId };
 }
@@ -88,8 +90,8 @@ describe("an order taken from the product's own data", () => {
     const h = await start(id.standard);
     expect(h.definition(h.state).fields.some(f => f.id.startsWith("variant_") || f.id.startsWith("ask_"))).toBe(false);
     const [action] = h.approve(h.state).actions;
-    expect(action.input).toMatchObject({ productId: id.standard, unitAmount: 10, currency: "EUR", quantity: 1, options: "{}" });
-    expect(action.input).not.toHaveProperty("productTypeId");
+    expect(linesOf(action)[0]).toMatchObject({ productId: id.standard, unitAmount: 10, currency: "EUR", quantity: 1, options: "{}" });
+    expect(linesOf(action)[0]).not.toHaveProperty("productTypeId");
     expect(orderToolPolicy().inputs.map(i => i.key)).not.toContain("productTypeId");
   });
   it("a product with variants offers only its real active choices and prices the chosen one", async () => {
@@ -98,7 +100,7 @@ describe("an order taken from the product's own data", () => {
     expect(h.definition(h.state).fields.find(f => f.id === "variant_madhesia")).toMatchObject({ type: "choice", options: ["S", "M"] });
     expect(() => h.answer(h.state, [{ fieldId: "variant_madhesia", value: "XL", evidence: "XL" }])).toThrow();
     const [action] = h.approve(h.answer(h.state, [{ fieldId: "variant_madhesia", value: "M", evidence: "M" }])).actions;
-    expect(action.input).toMatchObject({ unitAmount: 13, options: JSON.stringify({ variant_madhesia: "M" }) });
+    expect(linesOf(action)[0]).toMatchObject({ unitAmount: 13, options: JSON.stringify({ variant_madhesia: "M" }) });
   });
   it("a product with variants and personalization asks the choice, the text and the photo, and uses what the customer already gave", async () => {
     const h = await start(id.both, { variant_madhesia: "S", ask_tema_teksti: "Ana 30" });
@@ -106,8 +108,8 @@ describe("an order taken from the product's own data", () => {
     // The variant and the text came with the first message: only the photo is still asked.
     expect(h.waiting(h.state)).toBe("ask_foto_klienti");
     const [action] = h.approve(h.photo(h.state)).actions;
-    expect(action.input).toMatchObject({ unitAmount: 15 });
-    expect(JSON.parse(String(action.input.options))).toEqual({ variant_madhesia: "S", ask_tema_teksti: "Ana 30", ask_foto_klienti: true });
+    expect(linesOf(action)[0]).toMatchObject({ unitAmount: 15 });
+    expect(JSON.parse(String(linesOf(action)[0].options))).toEqual({ variant_madhesia: "S", ask_tema_teksti: "Ana 30", ask_foto_klienti: true });
   });
   it("a migrated product asks the text and photo its old template kept, now from its own questions", async () => {
     const h = await start(id.migrated);
@@ -116,7 +118,7 @@ describe("an order taken from the product's own data", () => {
     const sent = h.photo(h.state);
     expect(h.waiting(sent)).toBe("ask_tema_teksti");
     const [action] = h.approve(h.answer(sent, [{ fieldId: "ask_tema_teksti", value: "Gëzuar", evidence: "Gëzuar" }])).actions;
-    expect(JSON.parse(String(action.input.options))).toEqual({ ask_foto_klienti: true, ask_tema_teksti: "Gëzuar" });
+    expect(JSON.parse(String(linesOf(action)[0].options))).toEqual({ ask_foto_klienti: true, ask_tema_teksti: "Gëzuar" });
   });
   it("a website product: the format, the customer's photo and a paid extra only when chosen, priced like the database", async () => {
     const h = await start(id.puzzle, { variant_format: "A3", addon_gift: true });
@@ -128,14 +130,14 @@ describe("an order taken from the product's own data", () => {
     // The photo answer keeps the conversation photo the customer sent, for the order line.
     expect(sent.instances[h.instanceId].facts.photo).toMatchObject({ value: true, media: ["11111111-1111-4111-8111-111111111111:0"] });
     const [action] = h.approve(sent).actions;
-    expect(action.input).toMatchObject({ unitAmount: 3000 });
-    expect(JSON.parse(String(action.input.options))).toEqual({ variant_format: "A3", photo: true, addon_gift: true });
+    expect(linesOf(action)[0]).toMatchObject({ unitAmount: 3000 });
+    expect(JSON.parse(String(linesOf(action)[0].options))).toEqual({ variant_format: "A3", photo: true, addon_gift: true });
   });
   it("a paid extra not offered for the chosen format is not offered", async () => {
     const h = await start(id.puzzle, { variant_format: "A4" });
     expect(h.definition(h.state).fields.filter(f => f.id.startsWith("addon_")).map(f => f.id)).toEqual(["addon_frame"]);
     const [action] = h.approve(h.photo(h.state)).actions;
-    expect(action.input).toMatchObject({ unitAmount: 2000 });
+    expect(linesOf(action)[0]).toMatchObject({ unitAmount: 2000 });
   });
   it.each(Object.entries(id))("the owner's preview asks what the agent asks, in the same order: %s", async (_name, productId) => {
     const product = db.products.find(p => p.id === productId)!;

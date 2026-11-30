@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { runProcessTurn } from "./run-turn";
+import { checkoutOf } from "./basket-test-support";
 import { initialSnapshot, type Observation, type Snapshot } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { orderFields, orderToolPolicy } from "./order-definition";
@@ -54,7 +55,9 @@ it("reads the message again once the product is known: the length is kept, the t
   expect(asked).toEqual([instance.id]);
   expect(instance.facts.variant_gjatesia).toMatchObject({ value: "120", evidence: "120 cm" });
   expect(result.state.revision).toBe(1);
-  expect(instance.wait?.kind).toBe("approval");
+  // The item is ready; the basket's review (with the customer's details already given) is next.
+  expect(instance.wait?.kind).toBe("event");
+  expect(checkoutOf(result.state)?.wait?.kind).toBe("approval");
   // The question the first reading prepared for the length is replaced, not sent.
   expect(result.notices.some(n => n.kind === "question" && n.field?.id === "variant_gjatesia")).toBe(false);
 });

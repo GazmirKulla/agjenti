@@ -1,7 +1,7 @@
 import { compileVisualProcesses } from "@/lib/orchestration/visual-definition";
 import { automaticGraph, automaticReadiness } from "@/lib/orchestration/automatic-process";
 import { composeOrderForProduct, orderQuantityField, type OrderProductData } from "@/lib/orchestration/order-context";
-import { orderFields } from "@/lib/orchestration/order-definition";
+import { basketBlocks, orderFields } from "@/lib/orchestration/order-definition";
 import { digest } from "@/lib/orchestration/definition";
 import type { Field, ProcessDefinition, Step } from "@/lib/orchestration/contracts";
 
@@ -62,7 +62,14 @@ function askedAfterProduct(definition: ProcessDefinition): string[] {
     if (!step || step.kind === "confirm" || step.kind === "end" || step.kind === "effect") break;
     if (step.kind === "collect") { asked.push(step.fieldId); next = step.next; }
     else if (step.kind === "condition") next = step.yes;
+    else if (step.kind === "wait") break;
     else next = "next" in step ? (step as { next?: string }).next : undefined;
+  }
+  // The customer's details are asked once, by the basket's checkout, after the item is ready.
+  const checkout = basketBlocks(definition)[0];
+  for (const id of checkout?.checkoutSteps ?? []) {
+    const step = steps.get(id);
+    if (step?.kind === "collect" && !asked.includes(step.fieldId)) asked.push(step.fieldId);
   }
   return asked;
 }

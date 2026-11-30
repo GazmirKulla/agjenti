@@ -4,11 +4,11 @@ import { modelFor } from "@/lib/agents/model";
 import { renderActionMessage } from "@/lib/actions/workflow";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { type RuntimeNotice, type Snapshot } from "./contracts";
-import { definitionFor, type Environment } from "./transition";
+import { basketPosition, definitionFor, type Environment } from "./transition";
 import { trainingPrompt, type TrainingContext } from "@/lib/agents/training/model";
 import { communicationPolicyInstructions, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { renderCatalogSlots } from "./catalog-presentation";
-import { reviewLines, type ReviewLine } from "./review-summary";
+import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summary";
 
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
 export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit");
@@ -39,8 +39,14 @@ export async function composeProcessReply(input: {
     const receipts = { ...instance?.results, ...(action?.output ? { [action.stepId]: { actionId: action.id, tool: action.tool, status: action.status, output: action.output } } : {}) };
     const results = Object.fromEntries(Object.entries(receipts).flatMap(([stepId, receipt]) => receipt.status === "simulated" || receipt.status === "succeeded"
       ? [[stepId, Object.fromEntries(Object.entries(receipt.output).map(([key, value]) => [key, String(value)]))]] : []));
-    return { ...n, process: process?.name, purpose: process?.purpose, text: n.text ? renderActionMessage(n.text, results) : undefined,
-      review: n.kind === "approval" && instance && definition && reviewStep?.kind === "confirm" ? reviewLines(reviewStep.fieldIds, definition.fields, instance.facts) : undefined,
+    // In an order of several items, which item this question is about (the second of two…).
+    const basketItem = instance ? basketPosition(input.state, instance) : undefined;
+    return { ...n, process: process?.name, purpose: process?.purpose, text: n.text ? renderActionMessage(n.text, results) : undefined, ...(basketItem ? { basketItem } : {}),
+      review: n.kind === "approval" && instance && definition && reviewStep?.kind === "confirm"
+        ? instance.checkout ? basketReviewLines(instance, definition.fields, reviewStep.fieldIds, id => {
+          const item = input.state.instances[id];
+          return item ? { fields: definitionFor(input.state, item, input.env).fields, facts: item.facts } : undefined;
+        }) : reviewLines(reviewStep.fieldIds, definition.fields, instance.facts) : undefined,
       effect: action ? { tool: action.tool, status: action.status, output: action.output } : undefined };
   });
   const targets = [...new Set(notices.flatMap(n => n.targetId ? [n.targetId] : []))];

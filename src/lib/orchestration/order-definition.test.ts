@@ -31,13 +31,19 @@ it("preserves the authored options and prepares the order only after a delivered
   const h = setup(); expect(h.first.actions).toEqual([]);
   const approved = h.approve();
   expect(approved.actions).toHaveLength(1);
-  expect(approved.actions[0].input).toMatchObject({ productId: product, unitAmount: 25, currency: "EUR", quantity: 1, options: '{"size":"M"}', name: "Example Customer" });
+  // One order with the basket's one item, its current terms and options, and the customer's details.
+  expect(approved.actions[0].input).toMatchObject({ name: "Example Customer" });
+  expect(approved.actions[0].input.productId).toBeUndefined();
+  expect(JSON.parse(String(approved.actions[0].input.lines))).toEqual([{ instanceId: expect.any(String), productId: product, productName: "Product", unitAmount: 25, currency: "EUR", quantity: 1, options: '{"size":"M"}' }]);
 });
 it("invalidates an order approval when the current price changes", () => {
   const h = setup(); h.changePrice(); const next = h.approve();
   expect(next.actions).toEqual([]);
   expect(next.state.instances[h.id].wait?.presentedAt).toBeUndefined();
-  expect(next.state.instances[h.id].facts[key("unitAmount")].value).toBe(30);
+  // The review shows the current price: the item's terms and the basket's lines are read again.
+  const item = Object.values(next.state.instances).find(i => !i.checkout)!;
+  expect(item.facts[key("unitAmount")].value).toBe(30);
+  expect(JSON.parse(String(next.state.instances[h.id].facts[key("lines")].value))[0].unitAmount).toBe(30);
 });
 it("collection-only completes without requiring unconfigured profile fields or preparing an order", () => {
   const h = setup(true), result = h.approve();

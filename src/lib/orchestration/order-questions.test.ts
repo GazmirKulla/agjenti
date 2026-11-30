@@ -30,8 +30,10 @@ describe("questions the agent asks a customer who orders a product", () => {
     const resolve = composed.steps.find(s => s.id === (product as { next: string }).next)!;
     const first = composed.steps.find(s => s.id === (resolve as { next: string }).next);
     expect(first).toMatchObject({ kind: "collect", fieldId: "ask_teksti" });
-    const review = composed.steps.find(s => s.kind === "confirm" && s.fieldIds.includes(orderFields("order").key("productId")))!;
-    expect(review).toMatchObject({ fieldIds: expect.arrayContaining(["ask_teksti", "ask_paketimi"]) });
+    // The answers go with the item's options, which the basket's single review shows for each item.
+    const terms = composed.steps.find(s => s.kind === "resolve" && s.fieldIds.includes(orderFields("order").key("options")));
+    expect(terms).toBeDefined();
+    expect(composed.steps.find(s => s.id === (terms as { next: string }).next)).toMatchObject({ kind: "wait" });
   });
   it("asks nothing for a product that uses no question", () => {
     expect(composeCustomerQuestions(definition(), [])).toEqual(definition());

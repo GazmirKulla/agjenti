@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { checkoutOf, linesOf } from "./basket-test-support";
 import { initialSnapshot, type Snapshot, type FactInput } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
@@ -50,13 +51,15 @@ it("asks for the variant right after the product, offering only active values", 
 it("prices the order with the chosen variant and sends the choice in the options", () => {
   const h = setup();
   const ready = h.answer(h.first.state, [{ fieldId: "variant_gjatesia", value: "120", evidence: "120" }]);
-  const instance = ready.state.instances[h.id];
-  expect(definitionFor(ready.state, instance, h.env).steps.find(s => s.id === instance.stepId)).toMatchObject({ kind: "confirm", fieldIds: expect.arrayContaining(["variant_gjatesia"]) });
+  // The variant chosen, the item is ready and the basket's review is next.
+  expect(ready.state.instances[h.id].status).toBe("waiting_event");
+  const instance = checkoutOf(ready.state)!;
+  expect(definitionFor(ready.state, instance, h.env).steps.find(s => s.id === instance.stepId)).toMatchObject({ kind: "confirm" });
   const shown = recordPresentation(ready.state, [instance.wait!.id], 1);
   const result = transitionCustomer(shown, { ...h.event, id: "approve", message: "Po" }, { revision: shown.revision, needsClarification: false,
-    commands: [{ kind: "approve", instanceId: h.id, waitId: instance.wait!.id, evidence: "Po" }] }, h.env);
+    commands: [{ kind: "approve", instanceId: instance.id, waitId: instance.wait!.id, evidence: "Po" }] }, h.env);
   expect(result.actions).toHaveLength(1);
-  expect(result.actions[0].input).toMatchObject({ unitAmount: 800, options: '{"variant_gjatesia":"120"}' });
+  expect(linesOf(result.actions[0])[0]).toMatchObject({ unitAmount: 800, options: '{"variant_gjatesia":"120"}' });
 });
 
 it("rejects a value that is not one of the product's variants", () => {

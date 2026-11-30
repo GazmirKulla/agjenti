@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { checkoutOf, linesOf } from "./basket-test-support";
 import { initialSnapshot, type Snapshot, type FactInput } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
@@ -71,13 +72,15 @@ it("reviews the order only after the required catalog answers and the photo, pri
   const asked = recordPresentation(state, [state.instances[h.id].wait!.id], 1);
   state = transitionCustomer(asked, { ...h.event, id: "photo", message: "" }, { revision: asked.revision, needsClarification: false, commands: [] },
     { ...h.env, photoReceived: true }).state;
-  const instance = state.instances[h.id];
-  const review = definitionFor(state, instance, h.env).steps.find(s => s.id === instance.stepId);
-  expect(review).toMatchObject({ kind: "confirm", fieldIds: expect.arrayContaining(["variant_format", "theme", "character", "photo"]) });
+  // Every catalog answer and the photo are given: the item is ready and the basket's review is next.
+  expect(state.instances[h.id].status).toBe("waiting_event");
+  expect(Object.fromEntries(["variant_format", "theme", "character", "photo"].map(id => [id, state.instances[h.id].facts[id]?.value]))).toEqual({ variant_format: "A3", theme: "Frozen", character: "Elsa", photo: true });
+  const instance = checkoutOf(state)!;
+  expect(definitionFor(state, instance, h.env).steps.find(s => s.id === instance.stepId)).toMatchObject({ kind: "confirm" });
   const shown = recordPresentation(state, [instance.wait!.id], 1);
   const result = transitionCustomer(shown, { ...h.event, id: "approve", message: "Po" }, { revision: shown.revision, needsClarification: false,
-    commands: [{ kind: "approve", instanceId: h.id, waitId: instance.wait!.id, evidence: "Po" }] }, h.env);
-  expect(result.actions[0].input).toMatchObject({ unitAmount: 2700 });
+    commands: [{ kind: "approve", instanceId: instance.id, waitId: instance.wait!.id, evidence: "Po" }] }, h.env);
+  expect(linesOf(result.actions[0])[0]).toMatchObject({ unitAmount: 2700 });
 });
 
 it("refuses a value the catalog does not offer", () => {

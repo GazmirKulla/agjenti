@@ -8,42 +8,65 @@ import { readOrderStock, readOrderTerms } from "./order-context";
 import type { ToolAdapter, EffectResult } from "./execute";
 import type { ProcessLease } from "./persistence";
 import { agentOrderFiles } from "@/lib/orders/agent-photos";
+/** The basket's lines as the server wrote them into the order (JSON text of one object per item), or null for one product. */
+function readLines(value: unknown): Record<string, import("./contracts").Value>[] | null {
+  if (value === undefined) return null;
+  try {
+    const parsed = JSON.parse(String(value));
+    return Array.isArray(parsed) && parsed.every(line => line && typeof line === "object" && !Array.isArray(line)) ? parsed : [];
+  } catch { return []; }
+}
 export function orderAdapter(scope?: { businessId: string; conversationId: string; lease: ProcessLease; instance: (id: string) => Instance | undefined }): ToolAdapter {
   return { key: "order.create", version: 1,
     async execute(action, context): Promise<EffectResult> {
       if (isIsolatedExecution() || !scope || scope.businessId !== context.businessId || scope.conversationId !== context.conversationId) throw new TransitionError("effect_scope_mismatch");
       const instance = scope.instance(action.instanceId);
-      if (!instance || typeof action.input.productId !== "string") return { status: "failed", output: { code: "invalid_order_scope" } };
+      // One product, or the basket's lines: each line is one of this conversation's items, read from its own instance.
+      const lines = readLines(action.input.lines);
+      if (!instance || (lines ? lines.length < 1 || typeof action.input.productId === "string" : typeof action.input.productId !== "string"))
+        return { status: "failed", output: { code: "invalid_order_scope" } };
+      const items = lines ? lines.map(line => ({ input: line, instance: typeof line.instanceId === "string" ? scope.instance(line.instanceId) : undefined }))
+        : [{ input: action.input, instance }];
+      if (items.some(item => !item.instance)) return { status: "failed", output: { code: "invalid_order_scope" } };
       try {
         const version = withCustomerPolicy(await loadProcessVersion(scope.businessId, instance.versionId), await readOptionalCustomerFields(scope.businessId));
         const definition = version ? compileProcessVersion(version).find(d => d.id === instance.definitionId) : undefined;
-        if (!instance.productWorkflow || instance.productWorkflow.productId !== action.input.productId)
-          return { status: "failed", output: { code: "product_dependency_unavailable" } };
-        // An order is never taken through a workflow of the business: one pinned before that change stops here.
-        if (instance.productWorkflow.versionId || instance.productWorkflow.workflowId)
-          return { status: "failed", output: { code: "product_workflow_changed" } };
         const step = definition?.steps.find(s => s.id === action.stepId);
         if (!definition || definition.collection || definition.policyKey !== instance.policyKey || step?.kind !== "effect" || step.tool !== "order.create") return { status: "failed", output: { code: "order_definition_unavailable" } };
         const flow = version?.graph.version === 2 ? version.graph.flows.find(f => f.id === instance.definitionId) : undefined;
-        if (flow?.productIds?.length && !flow.productIds.includes(action.input.productId)) return { status: "failed", output: { code: "product_outside_workflow" } };
-        let chosen: Record<string, unknown> = {};
-        try { chosen = typeof action.input.options === "string" ? JSON.parse(action.input.options) : {}; } catch { chosen = {}; }
-        const current = await readOrderTerms(scope.businessId, action.input.productId, false, chosen && typeof chosen === "object" ? chosen : {}, action.input.quantity);
-        if (digest(current) !== digest(Object.fromEntries(Object.keys(current).map(key => [key, action.input[key]])))) return { status: "failed", output: { code: "commercial_terms_changed" } };
-        // Counted stock is checked by the server at the moment of the order, never by the model.
-        const stock = await readOrderStock(scope.businessId, action.input.productId, chosen && typeof chosen === "object" ? chosen : {}, action.input.quantity);
-        if (stock === "out") return { status: "failed", output: { code: "out_of_stock" } };
-        if (stock === "unverified") return { status: "failed", output: { code: "order_configuration_unverified" } };
+        for (const { input, instance: item } of items) {
+          if (typeof input.productId !== "string" || !item!.productWorkflow || item!.productWorkflow.productId !== input.productId
+            || item!.definitionId !== instance.definitionId || item!.versionId !== instance.versionId)
+            return { status: "failed", output: { code: "product_dependency_unavailable" } };
+          // An order is never taken through a workflow of the business: one pinned before that change stops here.
+          if (item!.productWorkflow.versionId || item!.productWorkflow.workflowId)
+            return { status: "failed", output: { code: "product_workflow_changed" } };
+          if (flow?.productIds?.length && !flow.productIds.includes(input.productId)) return { status: "failed", output: { code: "product_outside_workflow" } };
+          let chosen: Record<string, unknown> = {};
+          try { chosen = typeof input.options === "string" ? JSON.parse(input.options) : {}; } catch { chosen = {}; }
+          const current = await readOrderTerms(scope.businessId, input.productId, false, chosen && typeof chosen === "object" ? chosen : {}, input.quantity);
+          if (digest(current) !== digest(Object.fromEntries(Object.keys(current).map(key => [key, input[key]])))) return { status: "failed", output: { code: "commercial_terms_changed" } };
+          // Counted stock is checked by the server at the moment of the order, never by the model.
+          const stock = await readOrderStock(scope.businessId, input.productId, chosen && typeof chosen === "object" ? chosen : {}, input.quantity);
+          if (stock === "out") return { status: "failed", output: { code: "out_of_stock" } };
+          if (stock === "unverified") return { status: "failed", output: { code: "order_configuration_unverified" } };
+        }
       } catch (error) {
         // A product the owner keeps for information only is a business decision, not an unverified configuration.
         return { status: "failed", output: { code: error instanceof TransitionError && error.code === "product_information_only" ? error.code : "order_configuration_unverified" } };
       }
-      // The photos the customer sent to the order's photo questions go with the item; one that cannot be read stops the order.
-      const photos = await agentOrderFiles(scope.businessId, scope.conversationId, instance).catch(() => ({ error: "photo_unavailable" as const }));
-      if ("error" in photos) return { status: "failed", output: { code: photos.error } };
+      // The photos the customer sent to each item's photo questions go with that item; one that cannot be read stops the order.
+      let files: Record<string, unknown> | null = null;
+      for (const item of items) {
+        const photos = await agentOrderFiles(scope.businessId, scope.conversationId, item.instance!).catch(() => ({ error: "photo_unavailable" as const }));
+        if ("error" in photos) return { status: "failed", output: { code: photos.error } };
+        if (!photos.files) continue;
+        if (!lines) files = photos.files;
+        else files = { ...(files ?? {}), [item.instance!.id]: photos.files };
+      }
       if (context.signal.aborted) return { status: "failed", output: { code: "dispatch_cancelled" } };
       const result = await createServiceSupabase().rpc("submit_process_order", { p_business: scope.businessId, p_conversation: scope.conversationId,
-        p_revision: context.revision, p_action: action.id, p_user: null, p_job: scope.lease.jobId, p_token: scope.lease.leaseToken, p_files: photos.files });
+        p_revision: context.revision, p_action: action.id, p_user: null, p_job: scope.lease.jobId, p_token: scope.lease.leaseToken, p_files: files });
       if (result.error) throw new Error(result.error.message); // An uncertain response cannot authorize another dispatch.
       const receipt = result.data;
       if (!receipt || receipt.dispatch !== false || typeof receipt.status !== "string") throw new Error("invalid_order_receipt");

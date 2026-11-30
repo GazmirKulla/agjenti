@@ -43,6 +43,24 @@ describe("what one customer turn starts and ends", () => {
   });
 });
 
+describe("several items in one order", () => {
+  const lines = JSON.stringify([{ instanceId: "item1" }, { instanceId: "item2" }]);
+  const order = (status: string, output: Record<string, unknown>) => ({ ...action(status, output), instanceId: "co", input: { lines } }) as Instance["action"];
+  it("each item is an entry; the server's checkout is not", () => {
+    expect(events([], [instance({ id: "item1" }), instance({ id: "co", checkout: true })])).toEqual([["customer.order", "started", undefined]]);
+  });
+  it("the basket's order ends every item it submitted, once, with the order's result", () => {
+    const before = [instance({ id: "item1", status: "waiting_event" }), instance({ id: "item2", status: "waiting_event" }), instance({ id: "co", checkout: true, status: "waiting_effect" })];
+    const after = [instance({ id: "item1", status: "completed", stepId: "order_x_item_done" }), instance({ id: "item2", status: "completed", stepId: "order_x_item_done" }),
+      instance({ id: "co", checkout: true, status: "completed", action: order("succeeded", { submissionStatus: "local_only" }) })];
+    expect(processCapabilityEvents(snapshot(before), snapshot(after), [], () => definition("order.create")).map(e => [e.ref, e.point]))
+      .toEqual([["c:item1", "registered"], ["c:item2", "registered"]]);
+    const failed = [...before.slice(0, 2), instance({ id: "co", checkout: true, status: "completed", action: order("failed", { code: "out_of_stock" }) })];
+    expect(processCapabilityEvents(snapshot(before), snapshot(failed), [], () => definition("order.create")).map(e => [e.ref, e.point, e.reason]))
+      .toEqual([["c:item1", "failed", "out_of_stock"], ["c:item2", "failed", "out_of_stock"]]);
+  });
+});
+
 describe("what is stored and how it is summed up", () => {
   it("stores only declared points, and only code-shaped reasons", () => {
     expect(() => capabilityRows([{ businessId: "b", capability: "customer.order", point: "invented", mode: "live" }])).toThrow("undeclared_capability_point");

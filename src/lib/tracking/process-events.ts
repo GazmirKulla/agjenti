@@ -12,6 +12,13 @@ export function processCapability(definition: ProcessDefinition | undefined): Cu
 }
 
 const terminal = new Set<Instance["status"]>(["completed", "failed", "handoff"]);
+/** The items a basket's order submitted (its lines), by their instance. */
+function basketItemIds(action: NonNullable<Instance["action"]>): string[] {
+  try {
+    const lines = JSON.parse(String(action.input.lines ?? "[]"));
+    return Array.isArray(lines) ? lines.flatMap(line => typeof line?.instanceId === "string" ? [line.instanceId] : []) : [];
+  } catch { return []; }
+}
 const code = (value: unknown) => typeof value === "string" ? value : undefined;
 
 /** How a finished effect ends its capability, from the durable result the server recorded. */
@@ -42,6 +49,19 @@ export function processCapabilityEvents(before: Snapshot | undefined, after: Sna
     const previous = before?.instances[instance.id];
     const capability = processCapability(definitionOf(instance));
     const base = { capability, conversationId: after.conversationId, ref: ref(instance) };
+    // Several items in one order: each item is the entry; the basket's checkout (started by the server, not the
+    // customer) is no entry of its own, and its order's result is the exit of every item it submitted.
+    if (instance.checkout) {
+      const action = instance.action;
+      const settled = action && (action.status === "succeeded" || action.status === "failed" || action.status === "unknown")
+        && (previous?.action?.id !== action.id || previous.action.status !== action.status);
+      if (!settled) continue;
+      const exit = effectExit(capability, action, instance);
+      for (const itemId of basketItemIds(action)) events.push({ capability, conversationId: after.conversationId, ref: `${after.conversationId}:${itemId}`, ...exit });
+      continue;
+    }
+    // An item ordered with its basket: its exit came with the checkout's order.
+    if (instance.status === "completed" && previous && previous.status !== "completed" && instance.stepId.endsWith("_item_done")) continue;
     if (!previous) events.push({ ...base, point: "started" });
     if (previous && terminal.has(previous.status)) continue;
     const action = instance.action;

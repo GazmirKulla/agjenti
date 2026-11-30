@@ -201,7 +201,7 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
       const review = step?.kind === "confirm" ? { description: step.label, fields: step.fieldIds.map(id => ({
         field: definition!.fields.find(f => f.id === id), value: i.facts[id]?.value ?? null,
       })) } : null;
-      return { id: instanceName(i.id), definitionId: i.definitionId, versionId: versionName(i.versionId), status: i.status, fields: definition.fields, facts: i.facts, skippedFields: i.skippedFields ?? {},
+      return { id: instanceName(i.id), definitionId: i.definitionId, versionId: versionName(i.versionId), status: i.status, ...(i.checkout ? { checkout: true } : {}), fields: definition.fields, facts: i.facts, skippedFields: i.skippedFields ?? {},
         pending: i.wait ? { ...i.wait, id: handles.short("wait", i.wait.id), instanceId: instanceName(i.wait.instanceId), review,
           canRespond: i.wait.presentedAt !== undefined && i.wait.presentedAt <= env.now && i.wait.expiresAt > env.now,
           expired: i.wait.expiresAt <= env.now } : null };

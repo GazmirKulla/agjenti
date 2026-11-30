@@ -5,6 +5,7 @@ import { definitionFor, recordPresentation, transitionCustomer, type Environment
 import { orderFields, orderToolPolicy } from "./order-definition";
 import { orderContext, orderQuantityField, readOrderTerms, validOrderQuantity } from "./order-context";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
+import { checkoutOf, itemOf, linesOf } from "./basket-test-support";
 
 // The catalog the order context reads; the model's interpretation is given as structured observations.
 const { catalog } = vi.hoisted(() => ({ catalog: { product: {} as Record<string, unknown>, variants: [] as unknown[] } }));
@@ -39,14 +40,15 @@ async function setup() {
   const empty = initialSnapshot("business", "conversation", "test");
   await orders.prepare(empty, definitions, start);
   const first = transitionCustomer(empty, event, start, env);
-  const id = first.state.focusId!;
+  const id = itemOf(first.state).id;
   let n = 0;
   const answer = (state: Snapshot, values: FactInput[]) => transitionCustomer(state, { ...event, id: `answer-${++n}`, message: values.map(v => v.evidence).join(" ") },
     { revision: state.revision, needsClarification: false, commands: [{ kind: "facts", instanceId: id, values }] }, env);
+  // The single review is the basket's checkout.
   const approve = (state: Snapshot) => {
-    const instance = state.instances[id], shown = recordPresentation(state, [instance.wait!.id], 1);
+    const checkout = checkoutOf(state)!, shown = recordPresentation(state, [checkout.wait!.id], 1);
     return transitionCustomer(shown, { ...event, id: `approve-${++n}`, message: "Po" }, { revision: shown.revision, needsClarification: false,
-      commands: [{ kind: "approve", instanceId: id, waitId: instance.wait!.id, evidence: "Po" }] }, env);
+      commands: [{ kind: "approve", instanceId: checkout.id, waitId: checkout.wait!.id, evidence: "Po" }] }, env);
   };
   return { first, env, id, answer, approve, orders, definitions };
 }
@@ -66,11 +68,13 @@ it.each([["gjysmë kubi", 0.5], ["half a cubic metre", 0.5], ["0,5 m3", 0.5], ["
     const h = await setup();
     const ready = h.answer(h.first.state, quantity(value, evidence));
     const instance = ready.state.instances[h.id];
-    expect(definitionFor(ready.state, instance, h.env).steps.find(s => s.id === instance.stepId)).toMatchObject({ kind: "confirm", fieldIds: expect.arrayContaining([orderQuantityField]) });
+    // The item is ready with its quantity; the basket's review covers it.
+    expect(instance.status).toBe("waiting_event");
+    expect(checkoutOf(ready.state)?.status).toBe("waiting_approval");
     expect(instance.facts[key("quantity")]?.value).toBe(value);
     const done = h.approve(ready.state);
     expect(done.actions).toHaveLength(1);
-    expect(done.actions[0].input).toMatchObject({ quantity: value, unitAmount: 1200, options: "{}" });
+    expect(linesOf(done.actions[0])[0]).toMatchObject({ quantity: value, unitAmount: 1200, options: "{}" });
   });
 
 it.each([[0, "asnjë"], [-1, "minus një"], [0.0005, "gjysmë litri"], [100000.5, "shumë"], [Number.NaN, "?"]])("rejects %s as a quantity", async (value, evidence) => {
@@ -90,14 +94,14 @@ it("a question in between keeps the pending quantity question", async () => {
 it("a corrected quantity needs a new review; the earlier approval is not reused", async () => {
   const h = await setup();
   const ready = h.answer(h.first.state, quantity(0.5, "gjysmë kubi"));
-  const firstWait = ready.state.instances[h.id].wait!.id;
+  const checkout = checkoutOf(ready.state)!, firstWait = checkout.wait!.id;
   const corrected = h.answer(ready.state, quantity(2, "jo, dy kube"));
-  const instance = corrected.state.instances[h.id];
-  expect(instance.wait?.id).not.toBe(firstWait);
-  expect(instance.facts[key("quantity")]?.value).toBe(2);
+  // The item changed while ready: the basket's review is shown again with the new quantity.
+  expect(checkoutOf(corrected.state)!.wait?.id).not.toBe(firstWait);
+  expect(corrected.state.instances[h.id].facts[key("quantity")]?.value).toBe(2);
   expect(() => transitionCustomer(corrected.state, { id: "old", businessId: "business", conversationId: "conversation", actor: "customer", message: "Po" },
-    { revision: corrected.state.revision, needsClarification: false, commands: [{ kind: "approve", instanceId: h.id, waitId: firstWait, evidence: "Po" }] }, h.env)).toThrow();
-  expect(h.approve(corrected.state).actions[0].input).toMatchObject({ quantity: 2 });
+    { revision: corrected.state.revision, needsClarification: false, commands: [{ kind: "approve", instanceId: checkout.id, waitId: firstWait, evidence: "Po" }] }, h.env)).toThrow();
+  expect(linesOf(h.approve(corrected.state).actions[0])[0]).toMatchObject({ quantity: 2 });
 });
 
 it("a product without a unit is one item and is not asked a quantity", async () => {
@@ -106,7 +110,7 @@ it("a product without a unit is one item and is not asked a quantity", async () 
   const instance = h.first.state.instances[h.id];
   expect(definitionFor(h.first.state, instance, h.env).fields.some(f => f.id === orderQuantityField)).toBe(false);
   expect(instance.facts[key("quantity")]?.value).toBe(1);
-  expect(h.approve(h.first.state).actions[0].input).toMatchObject({ quantity: 1 });
+  expect(linesOf(h.approve(h.first.state).actions[0])[0]).toMatchObject({ quantity: 1 });
 });
 
 it("asks the variant first, then the quantity, and prices with the chosen variant", async () => {
@@ -116,7 +120,7 @@ it("asks the variant first, then the quantity, and prices with the chosen varian
   const chosen = h.answer(h.first.state, [{ fieldId: "variant_gjatesia", value: "4", evidence: "4 metra" }]);
   expect(chosen.state.instances[h.id].wait?.fieldId).toBe(orderQuantityField);
   const done = h.approve(h.answer(chosen.state, quantity(0.25, "një çerek kubi")).state);
-  expect(done.actions[0].input).toMatchObject({ quantity: 0.25, unitAmount: 1400, options: '{"variant_gjatesia":"4"}' });
+  expect(linesOf(done.actions[0])[0]).toMatchObject({ quantity: 0.25, unitAmount: 1400, options: '{"variant_gjatesia":"4"}' });
 });
 
 it("the order is checked again against the catalog with the reviewed quantity", async () => {

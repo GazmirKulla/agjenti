@@ -4,7 +4,7 @@ import {
   type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field,
 } from "./contracts";
 import { digest, validFieldValue, validateDefinition } from "./definition";
-import { orderFields } from "./order-definition";
+import { BASKET_EVENT, MAX_BASKET_LINES, basketBlocks, orderFields } from "./order-definition";
 
 /** These capabilities and clocks come from the server, never from a model response. */
 export type Environment = {
@@ -100,6 +100,8 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
     factEvidence(item.evidence, event, earlier);
     const field = definition.fields.find(f => f.id === item.fieldId);
     if (!field || field.source === "server" || field.type === "photo" || keys.has(item.fieldId) || !validFieldValue(field, item.value)) fail("invalid_fact");
+    // The basket's checkout takes only the customer's details; each item is its own instance.
+    if (instance.checkout && field.subject !== "customer") fail("invalid_fact");
     keys.add(item.fieldId);
     if (digest(instance.facts[field.id]?.value ?? null) !== digest(item.value)) {
       if (Object.hasOwn(instance.facts, field.id)) {
@@ -181,8 +183,10 @@ function applyProfileMemory(state: Snapshot, instance: Instance, env: Environmen
 function refreshServerFacts(state: Snapshot, instance: Instance, definition: ProcessDefinition, env: Environment, fieldIds: string[]) {
   const fields = definition.fields.filter(f => f.source === "server" && fieldIds.includes(f.id));
   if (!fields.length) return false;
-  if (!env.serverFacts) fail("server_facts_unavailable");
-  const values = env.serverFacts(definition, instance);
+  const linesId = orderFields(definition.id).key("lines");
+  const own = fields.some(f => f.id !== linesId);
+  if (own && !env.serverFacts) fail("server_facts_unavailable");
+  const values = { ...(own ? env.serverFacts!(definition, instance) : {}), ...(fields.some(f => f.id === linesId) ? { [linesId]: basketLines(state, instance, env) } : {}) };
   let changed = false;
   for (const field of fields) {
     const value = values[field.id];
@@ -194,6 +198,133 @@ function refreshServerFacts(state: Snapshot, instance: Instance, definition: Pro
     }
   }
   return changed;
+}
+/** An item waiting, ready, in its conversation's basket. */
+function readyItem(instance: Instance) {
+  return !instance.checkout && instance.status === "waiting_event" && instance.wait?.kind === "event" && instance.wait.eventType === BASKET_EVENT;
+}
+const basketKey = (instance: Pick<Instance, "definitionId" | "versionId">) => digest([instance.definitionId, instance.versionId]);
+/** The basket's ready items, in the order the customer chose their products. */
+function basketItems(state: Snapshot, checkout: Pick<Instance, "definitionId" | "versionId">) {
+  const productId = orderFields(checkout.definitionId).key("productId");
+  return Object.values(state.instances).filter(i => readyItem(i) && basketKey(i) === basketKey(checkout))
+    .sort((a, b) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0) || a.id.localeCompare(b.id));
+}
+/** Every ready item with its current terms (refreshed from the server), as the order will submit them. */
+function basketLines(state: Snapshot, checkout: Instance, env: Environment): string {
+  const { key } = orderFields(checkout.definitionId);
+  const terms = ["productName", "unitAmount", "currency", "quantity", "options"].map(key);
+  return JSON.stringify(basketItems(state, checkout).slice(0, MAX_BASKET_LINES).map(item => {
+    refreshServerFacts(state, item, definitionFor(state, item, env), env, terms);
+    return { instanceId: item.id, productId: item.facts[key("productId")]?.value, productName: item.facts[key("productName")]?.value,
+      unitAmount: item.facts[key("unitAmount")]?.value, currency: item.facts[key("currency")]?.value, quantity: item.facts[key("quantity")]?.value,
+      options: item.facts[key("options")]?.value };
+  }));
+}
+/** Items of this basket still being answered (their questions are not all given yet), in the order they were chosen. */
+function pendingItems(state: Snapshot, basket: Pick<Instance, "definitionId" | "versionId">) {
+  const productId = orderFields(basket.definitionId).key("productId");
+  return Object.values(state.instances).filter(i => !i.checkout && basketKey(i) === basketKey(basket) && Object.hasOwn(i.facts, productId)
+    && (i.status === "running" || i.status === "waiting_input"))
+    .sort((a, b) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0) || a.id.localeCompare(b.id));
+}
+/** Where an item stands in its order (2 of 3), for the reply to name it; undefined while the order has one item. */
+export function basketPosition(state: Snapshot, instance: Instance): { position: number; of: number } | undefined {
+  if (instance.checkout) return undefined;
+  const productId = orderFields(instance.definitionId).key("productId");
+  if (!Object.hasOwn(instance.facts, productId)) return undefined;
+  const all = Object.values(state.instances).filter(i => !i.checkout && basketKey(i) === basketKey(instance) && Object.hasOwn(i.facts, productId)
+    && (readyItem(i) || i.status === "running" || i.status === "waiting_input"))
+    .sort((a, b) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0) || a.id.localeCompare(b.id));
+  const position = all.findIndex(i => i.id === instance.id);
+  return all.length > 1 && position >= 0 ? { position: position + 1, of: all.length } : undefined;
+}
+/** The customer dropped the whole order (cancelled or declined its review): its ready items go with it. */
+function cancelBasket(state: Snapshot, checkout: Instance) {
+  for (const item of basketItems(state, checkout)) {
+    item.status = "cancelled";
+    delete item.wait;
+    if (state.focusId === item.id) state.focusId = null;
+  }
+}
+/**
+ * The server keeps one checkout per order flow while items are ready: it starts one for the first ready item, shows
+ * the review again when the items change, and ends it when none is left. A model never starts or fills a basket.
+ */
+function syncBaskets(state: Snapshot, env: Environment, notices: RuntimeNotice[], actions: Action[]) {
+  const groups = new Map<string, { items: Instance[]; checkout?: Instance }>();
+  // One item is asked at a time: the customer's answer (a photo above all) then belongs to one item only.
+  // The checkout shows nothing (no details, no review) while an item of its basket is still being answered.
+  const silenced = new Set<string>();
+  for (const instance of Object.values(state.instances)) {
+    if (instance.checkout || !(instance.status === "running" || instance.status === "waiting_input")) continue;
+    const pending = pendingItems(state, instance);
+    if (pending[0]?.id !== instance.id) continue;
+    for (const other of pending.slice(1)) silenced.add(other.id);
+    for (const checkout of Object.values(state.instances)) if (checkout.checkout && !closed.has(checkout.status) && basketKey(checkout) === basketKey(instance)) silenced.add(checkout.id);
+    if (instance.status === "waiting_input" && !notices.some(n => n.instanceId === instance.id && n.kind === "question")) advance(state, instance, env, notices, actions);
+    state.focusId = instance.id;
+  }
+  for (let i = notices.length - 1; i >= 0; i--) if (notices[i].instanceId && silenced.has(notices[i].instanceId!) && (notices[i].kind === "question" || notices[i].kind === "approval")) notices.splice(i, 1);
+  for (const instance of Object.values(state.instances)) {
+    const open = instance.checkout && !closed.has(instance.status);
+    if (!readyItem(instance) && !open) continue;
+    const group = groups.get(basketKey(instance)) ?? { items: [] };
+    if (open) group.checkout = instance; else group.items.push(instance);
+    groups.set(basketKey(instance), group);
+  }
+  for (const group of groups.values()) {
+    const checkout = group.checkout;
+    // Still answering an item: the checkout waits (it is started, or shown again, once every item is ready).
+    if (pendingItems(state, group.checkout ?? group.items[0]).length) continue;
+    if (!group.items.length) {
+      if (checkout && checkout.status !== "waiting_effect") {
+        checkout.status = "cancelled"; delete checkout.wait; delete checkout.approval;
+        if (state.focusId === checkout.id) state.focusId = null;
+      }
+      continue;
+    }
+    const items = basketItems(state, group.items[0]);
+    // One order holds at most MAX_BASKET_LINES items; a later one is not added.
+    for (const extra of items.slice(MAX_BASKET_LINES)) {
+      extra.status = "failed"; extra.lastError = "basket_full"; delete extra.wait;
+      notices.push({ kind: "blocked", instanceId: extra.id, reason: "basket_full" });
+    }
+    if (!checkout) {
+      const first = items[0], definition = definitionFor(state, first, env);
+      const block = basketBlocks(definition).find(b => b.ready === first.stepId) ?? basketBlocks(definition)[0] ?? fail("basket_unavailable");
+      const instance: Instance = { id: nextId(env), definitionId: first.definitionId, versionId: first.versionId, stepId: block.checkout, status: "running", facts: {},
+        checkout: true, ...(definition.policyKey ? { policyKey: definition.policyKey } : {}) };
+      if (Object.hasOwn(state.instances, instance.id)) fail("identity_collision");
+      state.instances[instance.id] = instance;
+      applyProfileMemory(state, instance, env);
+      advance(state, instance, env, notices, actions);
+      if (!state.focusId || readyItem(state.instances[state.focusId])) state.focusId = instance.id;
+      continue;
+    }
+    if (checkout.status === "waiting_approval") {
+      const linesId = orderFields(checkout.definitionId).key("lines");
+      // Shown again when what it reviews changed (an item added, changed or removed, or its terms) or when it was
+      // held back while an item was being answered.
+      if (digest(basketLines(state, checkout, env)) !== digest(checkout.facts[linesId]?.value ?? null) || checkout.wait?.presentedAt === undefined && !notices.some(n => n.instanceId === checkout.id))
+        advance(state, checkout, env, notices, actions);
+    } else if (checkout.status === "waiting_input" && checkout.wait?.presentedAt === undefined && !notices.some(n => n.instanceId === checkout.id)) advance(state, checkout, env, notices, actions);
+    if (!state.focusId || readyItem(state.instances[state.focusId])) state.focusId = checkout.id;
+  }
+}
+/** An item still at its own review from before the basket joins the basket (its terms are refreshed first). */
+function joinBasket(state: Snapshot, env: Environment, touched: Set<string>) {
+  for (const instance of Object.values(state.instances)) {
+    if (instance.checkout || !["running", "waiting_input", "waiting_approval"].includes(instance.status)) continue;
+    let definition: ProcessDefinition;
+    try { definition = definitionFor(state, instance, env); } catch { continue; }
+    if (!Object.hasOwn(instance.facts, orderFields(definition.id).key("productId"))) continue;
+    const block = basketBlocks(definition).find(b => b.checkoutSteps.includes(instance.stepId));
+    if (!block) continue;
+    instance.stepId = block.terms; instance.status = "running";
+    delete instance.wait; delete instance.approval;
+    touched.add(instance.id);
+  }
 }
 function toolFor(instance: Instance, env: Environment) {
   const action = instance.action ?? fail("missing_action");
@@ -331,6 +462,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
   const notices: RuntimeNotice[] = [];
   const actions: Action[] = [];
   const touched = new Set<string>();
+  joinBasket(state, env, touched);
   const conditionKeys = new Set<string>();
   for (const decision of observation.conditions ?? []) {
     evidence(decision.evidence, event);
@@ -397,7 +529,8 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (closed.has(instance.status) || instance.status === "waiting_effect") fail("instance_not_editable");
     touched.add(instance.id);
     if (command.kind === "facts") {
-      if (instance.status === "suspended" || instance.status === "waiting_event" || !command.values.length || command.values.length > 64) fail("facts_not_expected");
+      // A ready item can still be corrected; it goes through its questions again and back into the basket.
+      if (instance.status === "suspended" || instance.status === "waiting_event" && !readyItem(instance) || !command.values.length || command.values.length > 64) fail("facts_not_expected");
       applyFacts(state, instance, command.values, event, env);
       continue;
     }
@@ -413,6 +546,8 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
         touched.add(instance.id);
         continue;
       }
+      // An item of this basket is still being answered: the review is shown again once it is ready, not approved now.
+      if (command.kind === "approve" && instance.checkout && pendingItems(state, instance).length) continue;
       if (instance.status !== "waiting_approval" || !wait || wait.id !== command.waitId || wait.kind !== "approval"
         || wait.presentedAt === undefined || wait.presentedAt > env.now || wait.expiresAt <= env.now
         || step?.kind !== "confirm" || wait.factDigest !== factDigest(instance, step.fieldIds)) fail("invalid_approval_target");
@@ -425,7 +560,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
         instance.approval = { waitId: wait.id, stepId: step.id, fieldIds: [...step.fieldIds], factDigest: wait.factDigest, eventId: event.id, expiresAt: wait.expiresAt };
         instance.confirmedReviews = [...(instance.confirmedReviews ?? []), structuredClone(instance.approval)];
       }
-      else delete instance.approval;
+      else { delete instance.approval; if (instance.checkout) cancelBasket(state, instance); }
       instance.stepId = command.kind === "approve" ? step.yes : step.no;
       instance.status = "running";
       delete instance.wait;
@@ -441,6 +576,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       instance.status = "running";
       delete instance.wait;
     } else if (command.kind === "cancel") {
+      if (instance.checkout) cancelBasket(state, instance);
       instance.status = "cancelled";
       delete instance.wait;
       delete instance.approval;
@@ -478,6 +614,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (!decision || decision.outcome === "unclear") fail("semantic_condition_unresolved");
     return decision.outcome;
   });
+  syncBaskets(state, env, notices, actions);
   state.revision++;
   return { state, notices, actions };
 }
@@ -547,9 +684,23 @@ export function transitionActionResult(snapshot: Snapshot, receipt: {
     instance.stepId = receipt.status === "failed" ? step.failed : step.next;
     instance.status = "running";
     advanceAfterReceipt(state, instance, env, notices, actions);
+    // The basket's order was created (or simulated in a test): its items are done. After a failure they stay ready.
+    if (instance.checkout && receipt.status !== "failed") completeBasket(state, action, env);
   }
   state.revision++;
   return { state, notices, actions };
+}
+function completeBasket(state: Snapshot, action: Action, env: Environment) {
+  let lines: unknown;
+  try { lines = JSON.parse(String(action.input.lines ?? "[]")); } catch { return; }
+  for (const line of Array.isArray(lines) ? lines : []) {
+    const item = typeof line?.instanceId === "string" && Object.hasOwn(state.instances, line.instanceId) ? state.instances[line.instanceId] : undefined;
+    if (!item || !readyItem(item)) continue;
+    const ready = definitionFor(state, item, env).steps.find(s => s.id === item.stepId);
+    if (ready?.kind !== "wait") continue;
+    item.stepId = ready.next; item.status = "running"; delete item.wait;
+    advanceAfterReceipt(state, item, env, [], []);
+  }
 }
 
 /** Correlation comes from a server-owned subscription or timer, never from customer prose. */
