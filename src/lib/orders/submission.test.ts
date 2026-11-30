@@ -10,6 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), submit: vi.fn(), profile: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: m.from, rpc: m.rpc }) }));
 vi.mock("@/lib/integrations/zana", () => ({ submitExternalOrder: m.submit }));
+// The customer's photos for an instance: here, one per instance that has a photo answer.
+vi.mock("./agent-photos", () => ({ agentOrderFiles: async (_b: string, _c: string, instance: { id: string; facts: Record<string, unknown> }) =>
+  ({ files: instance.facts.photo ? { photo: [`business/conversation/${instance.id}.jpg`] } : null }) }));
 vi.mock("@/lib/dashboard/profile/service", () => ({ loadDashboardProfile: m.profile }));
 import { reconcileOrder, submissionResponse, submitConfirmedOrder, type SubmissionReceipt } from "./submission";
 import { initialSnapshot, type Snapshot } from "@/lib/orchestration/contracts";
@@ -141,6 +144,24 @@ describe("W4 order submission boundary", () => {
   it("passes the photos staff chose to the database, which checks them", async () => {
     await submitConfirmedOrder({ ...args, actionId, files: { photo: ["business/conversation/x.jpg"] } });
     expect(m.rpc).toHaveBeenCalledWith("submit_process_order", expect.objectContaining({ p_files: { photo: ["business/conversation/x.jpg"] } }));
+  });
+  it("an order of several items sends each item's photos under that item", async () => {
+    const lines = JSON.stringify([{ instanceId: "item1" }, { instanceId: "item2" }]);
+    state.instances.order.action!.input = { lines, name: "Ana" };
+    const photo = { fieldId: "photo", subject: "order", value: true, revision: 1, eventId: "e", evidence: "attachment:e" };
+    state.instances.item1 = { id: "item1", definitionId: "definition", versionId: "pinned-v1", stepId: "done", status: "completed", facts: { photo } };
+    state.instances.item2 = { id: "item2", definitionId: "definition", versionId: "pinned-v1", stepId: "done", status: "completed", facts: {} };
+    await submitConfirmedOrder({ ...args, actionId });
+    expect(m.rpc).toHaveBeenCalledWith("submit_process_order", expect.objectContaining({ p_files: { item1: { photo: ["business/conversation/item1.jpg"] } } }));
+  });
+  it("photos staff chose go under the one item; with several items they are refused before the database", async () => {
+    state.instances.order.action!.input = { lines: JSON.stringify([{ instanceId: "item1" }]), name: "Ana" };
+    await submitConfirmedOrder({ ...args, actionId, files: { photo: ["business/conversation/x.jpg"] } });
+    expect(m.rpc).toHaveBeenCalledWith("submit_process_order", expect.objectContaining({ p_files: { item1: { photo: ["business/conversation/x.jpg"] } } }));
+    m.rpc.mockClear(); ledger = undefined;
+    state.instances.order.action!.input = { lines: JSON.stringify([{ instanceId: "item1" }, { instanceId: "item2" }]), name: "Ana" };
+    await expect(submitConfirmedOrder({ ...args, actionId, files: { photo: ["business/conversation/x.jpg"] } })).rejects.toMatchObject({ code: "files_per_item_unsupported" });
+    expect(m.rpc).not.toHaveBeenCalledWith("submit_process_order", expect.anything());
   });
   it("keeps an order the database recorded locally, with the reason it gave", async () => {
     m.rpc.mockImplementation(async () => ({ data: { orderId, attemptId: "attempt", status: "local_only", dispatch: false, reason: "unmapped_product", line: 1 } }));

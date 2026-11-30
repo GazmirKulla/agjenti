@@ -45,6 +45,7 @@ const errors: Record<string, [string, number]> = {
   submission_unavailable: ["Porosia nuk u gjet në këtë bisedë.", 404],
   result_conflict: ["Rezultati i porosisë është regjistruar tashmë. Rifresko gjendjen.", 409],
   submission_in_flight: ["Dërgimi mund të jetë ende në proces. Prit të paktën një minutë para pajtimit manual.", 409],
+  files_per_item_unsupported: ["Kjo porosi ka disa artikuj: dërgohen fotot që klienti i dha secilit artikull. Konfirmoje pa zgjedhur foto.", 400],
 };
 function fail(code: string): never {
   const [message, status] = errors[code] ?? ["Ruajtja nuk u verifikua. Rifresko porositë ose riprovo të njëjtën kërkesë; mos krijo një konfirmim tjetër.", 503];
@@ -100,10 +101,20 @@ async function submitOrder(input: {businessId: string; conversationId: string; u
     const eligible = input.actionId ? actions.filter(a => a.id === input.actionId) : pending.length ? pending : actions;
     if (eligible.length !== 1 || !uuid.test(eligible[0].id)) fail("confirmation_required");
     // Without a choice of their own, staff send the photos the customer gave to the order's photo questions.
-    let files = input.files ?? null;
-    if (!files) {
-      const instance = Object.values(snapshot.instances).find(i => i.action?.id === eligible[0].id);
-      const photos = instance ? await agentOrderFiles(businessId, conversationId, instance).catch(() => null) : { files: null };
+    // An order of several items (the basket's lines) carries each item's photos under that item.
+    const owner = Object.values(snapshot.instances).find(i => i.action?.id === eligible[0].id);
+    const lineItems = lineInstances(eligible[0].input?.lines);
+    let files: Record<string, unknown> | null = input.files ?? null;
+    if (lineItems) {
+      if (files && lineItems.length !== 1) fail("files_per_item_unsupported");
+      if (files) files = { [lineItems[0]]: files };
+      else for (const id of lineItems) {
+        const item = snapshot.instances[id];
+        const photos = item ? await agentOrderFiles(businessId, conversationId, item).catch(() => null) : { files: null };
+        if (photos && "files" in photos && photos.files) files = { ...(files ?? {}), [id]: photos.files };
+      }
+    } else if (!files) {
+      const photos = owner ? await agentOrderFiles(businessId, conversationId, owner).catch(() => null) : { files: null };
       if (photos && "files" in photos) files = photos.files;
     }
     const { data, error } = await db.rpc("submit_process_order", { p_business: businessId, p_conversation: conversationId, p_revision: row.revision,
@@ -112,6 +123,15 @@ async function submitOrder(input: {businessId: string; conversationId: string; u
     return settleReceipt(businessId, userId, data);
   }
   fail("confirmation_required");
+}
+
+/** The item instances of a basket order (its lines), or null for an order of one product. */
+function lineInstances(value: unknown): string[] | null {
+  if (typeof value !== "string") return null;
+  try {
+    const lines = JSON.parse(value);
+    return Array.isArray(lines) ? lines.flatMap(line => typeof line?.instanceId === "string" ? [line.instanceId] : []) : [];
+  } catch { return []; }
 }
 
 async function settleReceipt(businessId: string, userId: string | null, receipt: SubmissionReceipt): Promise<SubmissionReceipt> {
