@@ -37,6 +37,13 @@ describe("who speaks with authority", () => {
     expect(data.business).not.toHaveProperty("instructions");
     expect(data.business).not.toHaveProperty("communication");
   });
+  it("ranks the communication policy above the owner's written text on language and tone", async () => {
+    const { instructions } = await call();
+    const policy = instructions.indexOf("Use the language of the customer's latest message");
+    expect(policy).toBeGreaterThanOrEqual(0);
+    expect(policy).toBeLessThan(instructions.indexOf("<owner_instructions>"));
+    expect(instructions).toContain("the communication policy above is the owner's setting for that and wins over this text");
+  });
   it("keeps text from knowledge, documents and a prospect's captions in the data, never in the instructions", async () => {
     const { instructions, input: data } = await call();
     expect(instructions).not.toContain(injected);
