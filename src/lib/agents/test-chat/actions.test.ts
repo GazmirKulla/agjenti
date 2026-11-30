@@ -24,9 +24,16 @@ import { simulateAgentTurn } from "./actions";
 import { executeAgentTestTurn } from "./execute-turn";
 import { readTestSession, sealTestSession, MAX_TEST_TURNS } from "./session";
 import { emptyState } from "@/lib/workflows/engine";
+import { initialSnapshot, type Instance } from "@/lib/orchestration/contracts";
 import { sealAttachment } from "./attachments";
 import { configurationRead } from "@/lib/agents/configuration";
 const input = { slug: "zana", message: "Bluzë" };
+/** The state the process leaves after the order step ran in test mode (simulated: nothing created or sent). */
+function orderState(status: "simulated" | "failed" = "simulated", actionId = "action-1") {
+  const instance = { id: "order-1", definitionId: "auto_order", versionId: "auto", stepId: "done", status: "completed", facts: {},
+    results: { submit: { actionId, tool: "order.create", status, output: {} } } } as unknown as Instance;
+  return { ...emptyState(), runtime: { ...initialSnapshot("business-a", "test-conversation", "test"), instances: { [instance.id]: instance } } };
+}
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.setup.mockResolvedValue({ available: true, signature: "config-a" });
@@ -242,17 +249,12 @@ describe("test chat action", () => {
   });
 });
 
-it("records only a completed AI workflow, never inbox or CRM data", async () => {
+it("records a test order the process completed (simulated), never inbox or CRM data", async () => {
   const first = await simulateAgentTurn(input);
   if ("error" in first) throw Error(first.error);
   mocks.process.mockResolvedValue({
     reply: "Gati",
-    nextState: {
-      ...emptyState(),
-      product_id: "product-a",
-      step_key: "order_ready",
-      customer: { name: "Test", phone: "000", city: "Test", address: "Test" },
-    },
+    nextState: orderState(),
     previousResponseId: "resp_2",
     workflowId: "workflow-a",
     debug: { source: "ai", agentConfigured: true },
@@ -279,12 +281,7 @@ it("still certifies when the final turn is fallback after an earlier AI reply", 
   if ("error" in first) throw Error(first.error);
   mocks.process.mockResolvedValue({
     reply: "Fallback",
-    nextState: {
-      ...emptyState(),
-      product_id: "product-a",
-      step_key: "order_ready",
-      customer: { name: "Test", phone: "000", city: "Test", address: "Test" },
-    },
+    nextState: orderState(),
     previousResponseId: null,
     workflowId: "wf",
     debug: { source: "fallback", agentConfigured: true },
@@ -293,15 +290,21 @@ it("still certifies when the final turn is fallback after an earlier AI reply", 
   expect(result).toHaveProperty("setupTestPassed", true);
   expect(mocks.record).toHaveBeenCalledWith("business-a", "config-a");
 });
+it("does not certify an order step that failed, or count an order from an earlier turn again", async () => {
+  const first = await simulateAgentTurn(input);
+  if ("error" in first) throw Error(first.error);
+  mocks.process.mockResolvedValue({ reply: "Nuk u krye", nextState: orderState("failed"), previousResponseId: null, workflowId: null, debug: { source: "ai", agentConfigured: true } });
+  expect(await simulateAgentTurn({ ...input, session: first.session })).toHaveProperty("setupTestPassed", false);
+  // The order was completed before this turn: the session already carries it.
+  const done = sealTestSession(readTestSession(first.session, "user-a", "business-a"), orderState(), null, 1);
+  mocks.process.mockResolvedValue({ reply: "Faleminderit", nextState: orderState(), previousResponseId: null, workflowId: null, debug: { source: "ai", agentConfigured: true } });
+  expect(await simulateAgentTurn({ ...input, session: done })).toHaveProperty("setupTestPassed", false);
+  expect(mocks.record).not.toHaveBeenCalled();
+});
 it("never certifies a session with only fallback replies or incomplete customer details", async () => {
   mocks.process.mockResolvedValue({
     reply: "Fallback",
-    nextState: {
-      ...emptyState(),
-      product_id: "product-a",
-      step_key: "order_ready",
-      customer: { name: "Test", phone: "000", city: "Test", address: "Test" },
-    },
+    nextState: orderState(),
     previousResponseId: null,
     workflowId: "wf",
     debug: { source: "fallback", agentConfigured: true },

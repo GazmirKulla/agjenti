@@ -45,6 +45,8 @@ describe("durable effect boundary", () => {
     expect(input.adapter.execute).not.toHaveBeenCalled();
     expect(input.adapter.simulate).toHaveBeenCalledTimes(1);
     expect(result.state.instances.instance.action?.status).toBe("simulated");
+    // The receipt stays on the instance: the test chat reads it to know an order step ran (setup-order.ts).
+    expect(result.state.instances.instance.results?.send).toMatchObject({ actionId: "action", tool: "request.save", status: "simulated" });
     expect(input.store.finish).toHaveBeenCalledTimes(1);
   });
   it("missing simulation cannot fall through to a live effect", async () => {

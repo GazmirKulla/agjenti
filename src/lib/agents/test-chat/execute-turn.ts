@@ -14,6 +14,7 @@ import { collectTestConfiguration } from "./provenance";
 import { TransitionError } from "@/lib/orchestration/contracts";
 import { CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { labProspectRead } from "@/lib/prospects/lab";
+import { orderSimulatedThisTurn } from "./setup-order";
 
 const composeFailureCodes = new Set(["reply_unavailable", "invalid_reply_targets", "empty_process_reply", "reply_incomplete"]);
 
@@ -22,20 +23,6 @@ function labTurnFailureCode(error: unknown) {
   if (error instanceof CapabilityEnforcementError) return error.code;
   if (error instanceof Error && composeFailureCodes.has(error.message)) return error.message;
   return "turn_failed";
-}
-
-function customerComplete(customer: {
-  name: string | null;
-  phone: string | null;
-  city: string | null;
-  address: string | null;
-}) {
-  return Boolean(
-    customer.name?.trim() &&
-    customer.phone?.trim() &&
-    customer.city?.trim() &&
-    customer.address?.trim(),
-  );
 }
 
 export function executeAgentTestTurn(
@@ -129,6 +116,8 @@ async function runTestTurn(
       provenance.onTrace(event); currentObservation.onTrace(event);
     }
     session.prospect = prospect.scan ?? undefined;
+    // The process state before this turn: a test order counts once, in the turn it completes.
+    const runtimeBefore = session.state?.runtime ? structuredClone(session.state.runtime) : undefined;
     const turn = await processConversationMessage({
       onTrace: event => { provenance.onTrace(event); currentObservation.onTrace(event); },
       ...(configurationPreview ? { configurationPreview } : {}),
@@ -156,14 +145,12 @@ async function runTestTurn(
     session.setupSignature = configAligned ? setupSignature : null;
     session.sawAi = sawAi;
 
+    const orderCompleted = orderSimulatedThisTurn(runtimeBefore, turn.nextState.runtime);
     let setupTestPassed = false;
     if (
       configAligned &&
       sawAi &&
-      ((turn.workflowId &&
-        turn.nextState.product_id &&
-        turn.nextState.step_key === "order_ready" &&
-        customerComplete(turn.nextState.customer)) ||
+      (orderCompleted ||
         (setup?.productCount === 0 &&
           turn.debug.source === "ai" &&
           ((turn.debug.retrievedCatalogIds?.length ?? 0) > 0 ||
@@ -187,7 +174,7 @@ async function runTestTurn(
         ? "Kjo bisedë nuk numërohet si test konfigurimi. Kontrollo agjentin dhe rifillo pasi të ruash ndryshimet."
         : !sawAi
           ? "Prova ka nevojë për të paktën një përgjigje AI. Rifillo dhe provo përsëri."
-          : turn.nextState.step_key === "order_ready" && !setupTestPassed
+          : orderCompleted && !setupTestPassed
             ? "Prova përfundoi, por progresi nuk u ruajt. Kontrollo konfigurimin dhe rifillo."
             : undefined,
       session: sealTestSession(
