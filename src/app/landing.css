@@ -156,15 +156,25 @@
   font-size: 14px;
 }
 
-/* Example picker: one card per illustrative business, with a play button. */
+/* Example picker: one card per illustrative business, with a play button.
+   A horizontal row that scrolls, so more businesses can be added. */
 .lp-examples {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
   gap: 8px;
   width: 100%;
+  padding-block: 4px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 2px;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
 
 .lp-examples button {
+  flex: none;
+  inline-size: 236px;
+  scroll-snap-align: start;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1210,10 +1220,6 @@
 
 /* Tablet: phone on the left, Agent and business cards stacked beside it. */
 @media (max-width: 960px) {
-  .lp-example-text small {
-    white-space: normal;
-  }
-
   .lp-flow-grid {
     --lp-chat-height: 595px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1342,28 +1348,27 @@
 }
 
 @media (max-width: 760px) {
+  /* The row runs to the screen edges on phones. */
   .lp-examples {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: auto;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
   }
 
-  .lp-examples .lp-business-photo {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-  }
-
-  .lp-example-text strong {
-    white-space: normal;
+  .lp-examples::-webkit-scrollbar {
+    display: none;
   }
 
   .lp-examples button {
-    gap: 6px;
-    padding: 9px 8px 9px 12px;
+    inline-size: 214px;
   }
 
-  .lp-example-play {
-    width: 26px;
-    height: 26px;
+  .lp-examples .lp-business-photo {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
   }
 }
 

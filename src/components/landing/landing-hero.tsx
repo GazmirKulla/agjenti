@@ -128,6 +128,7 @@ const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDe
 const agentTyping: Step[] = ["analyze", "lookup", "source", "return", "compose", "reply", "prepareDetails", "requestDetails"];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
+  const examplesRef = useRef<HTMLDivElement>(null);
   // Card the visitor turned to the front by swiping or tapping; cleared on replay.
   const [manualFront, setManualFront] = useState<string | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -166,6 +167,17 @@ export function LandingHero() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1, paused: false }));
   }
+
+  // Keep the chosen business visible in the scrolling row without moving the page.
+  useEffect(() => {
+    const row = examplesRef.current;
+    const card = row?.children[selected] as HTMLElement | undefined;
+    if (!row || !card) return;
+    const start = card.offsetLeft - row.offsetLeft;
+    const end = start + card.offsetWidth;
+    if (start >= row.scrollLeft && end <= row.scrollLeft + row.clientWidth) return;
+    row.scrollTo({ left: start - 16, behavior: "smooth" });
+  }, [selected]);
 
   useEffect(() => {
     const chat = chatRef.current;
@@ -242,7 +254,7 @@ export function LandingHero() {
             <h2 id="flow-title">Si funksionon</h2>
             <p>Zgjidh një shembull ilustrues për të parë rrjedhën.</p>
           </div>
-          <div className="lp-examples" role="group" aria-label="Shembuj ilustrues">
+          <div ref={examplesRef} className="lp-examples" role="group" aria-label="Shembuj ilustrues">
             {examples.map((item, index) => (
               <button key={item.id} type="button" aria-pressed={index === selected} aria-controls="flow-example" onClick={() => play(index)}>
                 <Image className="lp-business-photo" src={item.business.image} alt="" width={38} height={38} />
