@@ -173,7 +173,7 @@
 
 .lp-examples button {
   flex: none;
-  inline-size: 236px;
+  inline-size: 262px;
   scroll-snap-align: start;
   display: flex;
   align-items: center;
@@ -1069,6 +1069,45 @@ html[data-resolved="dark"] .lp-agent {
   30% { opacity: 1; transform: translateY(-3px); }
 }
 
+/* A shared link inside a message, shown like a chat app's link preview. */
+.lp-link-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  color: var(--lp-signal);
+}
+
+.lp-link-card > span {
+  display: grid;
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.lp-link-card strong {
+  font-size: 12.5px;
+}
+
+.lp-link-card small {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.lp-link-card em {
+  overflow: hidden;
+  color: var(--info);
+  font-size: 11.5px;
+  font-style: normal;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lp-reply {
   justify-self: end;
   margin: 0 7px 0 0;
@@ -1401,7 +1440,7 @@ html[data-resolved="dark"] .lp-agent {
   }
 
   .lp-examples button {
-    inline-size: 214px;
+    inline-size: 252px;
   }
 
   .lp-examples .lp-business-photo {
