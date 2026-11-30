@@ -2,6 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { requireRuntimeModules } from "@/lib/capabilities/enforcement";
 import type { ProcessVersion } from "./linear-definition";
 import { TransitionError, type Field, type Instance, type Observation, type ProcessDefinition, type Snapshot, type Value } from "./contracts";
+import { definitionFor, type Environment } from "./transition";
 import { orderFields, orderQuantityBounds } from "./order-definition";
 import { digest, validFieldValue, validateDefinition, validKey } from "./definition";
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
@@ -244,6 +245,20 @@ export function composeCustomerQuestions(definition: ProcessDefinition, question
   addToReview(definition, composed, fresh.map(f => f.id));
   if (composed.fields.length > 64 || composed.steps.length > 128) throw new TransitionError("product_composition_limit");
   return validateDefinition(composed);
+}
+/**
+ * The orders whose product was named for the first time by this event and whose product questions (variant,
+ * choices, text…) are still unanswered: the first reading of the message could not see those questions.
+ */
+export function productQuestionsOpened(state: Snapshot, eventId: string, env: Environment): string[] {
+  return Object.values(state.instances).filter(instance => {
+    if (instance.status !== "waiting_input" && instance.status !== "running") return false;
+    if (instance.facts[orderFields(instance.definitionId).key("productId")]?.eventId !== eventId) return false;
+    const base = env.definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId);
+    let composed: ProcessDefinition;
+    try { composed = definitionFor(state, instance, env); } catch { return false; }
+    return composed.fields.some(f => !base?.fields.some(b => b.id === f.id) && f.source !== "server" && f.type !== "photo" && !Object.hasOwn(instance.facts, f.id));
+  }).map(instance => instance.id);
 }
 /** What the order of one product needs, from the product's own data. */
 export type OrderProductData = { variants: ProductVariant[]; lists: ChoiceLists; attributes: unknown; priceUnit: string | null;

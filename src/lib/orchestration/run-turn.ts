@@ -4,10 +4,39 @@ import { transitionCustomer, transitionActionResult, type Environment } from "./
 import { executePreparedAction, validOutput, type ToolAdapter } from "./execute";
 import { commitProcessCheckpoint, processExecutionStore, type ProcessLease } from "./persistence";
 
+/** The second reading, applied to the first transition's state; only facts for the named instances count. */
+async function withRereading(first: Transition, input: { event: CustomerEvent; env: Environment;
+  reread?: (state: Snapshot, first: Transition) => Promise<{ observation: Observation; instanceIds: string[] } | null> }): Promise<Transition> {
+  if (!input.reread) return first;
+  let second;
+  try { second = await input.reread(first.state, first); } catch { return first; }
+  if (!second) return first;
+  const targets = new Set(second.instanceIds);
+  const commands = second.observation.commands.filter(c => c.kind === "facts" && targets.has(c.instanceId));
+  if (!commands.length || second.observation.needsClarification) return first;
+  try {
+    // One turn moves the revision by one (the checkpoint requires it): the second reading continues from the
+    // first one's state at the turn's revision. An attachment was already counted by the first reading.
+    const base = { ...first.state, revision: first.state.revision - 1 };
+    const next = transitionCustomer(base, input.event, { revision: base.revision, needsClarification: false, commands },
+      { ...input.env, now: Date.now(), photoReceived: false, photoIds: undefined });
+    // The re-read instances ask again from where they are now; every other notice of the first reading stays.
+    return { state: next.state, notices: [...first.notices.filter(n => !n.instanceId || !targets.has(n.instanceId)), ...next.notices], actions: [...first.actions, ...next.actions] };
+  } catch (error) {
+    if (error instanceof TransitionError) return first;
+    throw error;
+  }
+}
 /** One turn protocol for isolated and live execution. Recover persisted work before interpreting again. */
 export async function runProcessTurn(input: {
   state: Snapshot; event: CustomerEvent; env: Environment; deadline: number;
   interpret: () => Promise<Observation>; adapters: ToolAdapter[]; lease?: ProcessLease;
+  /**
+   * A second reading of the same customer message after the first one changed what the process asks (a product
+   * named for the first time adds its own questions). Returns the facts for the instances it names, or null.
+   * It only adds facts: a failure or a refused fact keeps the first transition as it was.
+   */
+  reread?: (state: Snapshot, first: Transition) => Promise<{ observation: Observation; instanceIds: string[] } | null>;
   onState?: (state: Snapshot) => void;
   validate?: (transition: Transition) => void;
 }): Promise<Transition> {
@@ -49,6 +78,7 @@ export async function runProcessTurn(input: {
       result = transitionCustomer(state, input.event, observation, { ...input.env, now: Date.now() });
       if (!observation.needsClarification && observation.availabilityQuery && input.event.message.includes(observation.availabilityQuery.evidence))
         availabilityQuery = observation.availabilityQuery;
+      result = await withRereading(result, input);
     }
     catch (error) {
       if (!(error instanceof TransitionError)) throw error;

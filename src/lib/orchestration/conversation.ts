@@ -28,6 +28,7 @@ import { orderAdapter } from "./order";
 import { serviceContext } from "./service-context";
 import { orderContext } from "./order-context";
 import { orderFields, orderToolPolicy } from "./order-definition";
+import { productQuestionsOpened } from "./order-context";
 import { bookingContext } from "./booking-context";
 import { bookingToolPolicy, bookingFields } from "./booking-definition";
 import { availableSlots, nextFreeSlots } from "@/lib/calendar/service";
@@ -223,24 +224,27 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The interpretation's reading that the customer shows buying interest: the conversation's lead.
   let interest: import("./contracts").Interest | undefined;
   const behaviorRead = loadAgentBehavior(params.businessId);
+  const observationExtras = (current: Snapshot) => {
+    const presented = visibleCatalogPresentation(current, env.now, params.deliveredReply);
+    return {
+      catalog: presented ? { kind: presented.kind, entities: presented.entities.map(entity => {
+        const row = presented.kind === "product" ? context.products.records.find(item => item.id === entity.id) : context.services.records.find(item => item.id === entity.id);
+        return { id: entity.id, displayOrder: entity.displayOrder, available: Boolean(row), ...(row ? { name: row.name } : {}) };
+      }) } : undefined,
+      products: context.products.records.map(row => ({ id: row.id, name: row.name })),
+      services: context.services.records.map(row => ({ id: row.id, name: row.name })),
+      ...(hasManage ? { customerBookings: manage.observation } : {}),
+      ...(businessZone ? { businessTime: businessTime(env.now, businessZone) } : {}),
+    };
+  };
   const result = await runProcessTurn({ state, event, env, deadline, lease: transport, adapters,
     onState: currentState => { state = currentState; },
     validate: transition => {
       if (transition.notices.some(n => n.kind === "handoff") && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
     },
     interpret: async () => {
-      const presented = visibleCatalogPresentation(state, env.now, params.deliveredReply);
       const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: context,
-        observationExtras: {
-          catalog: presented ? { kind: presented.kind, entities: presented.entities.map(entity => {
-            const row = presented.kind === "product" ? context.products.records.find(item => item.id === entity.id) : context.services.records.find(item => item.id === entity.id);
-            return { id: entity.id, displayOrder: entity.displayOrder, available: Boolean(row), ...(row ? { name: row.name } : {}) };
-          }) } : undefined,
-          products: context.products.records.map(row => ({ id: row.id, name: row.name })),
-          services: context.services.records.map(row => ({ id: row.id, name: row.name })),
-          ...(hasManage ? { customerBookings: manage.observation } : {}),
-          ...(businessZone ? { businessTime: businessTime(env.now, businessZone) } : {}),
-        } });
+        observationExtras: observationExtras(state) });
       if (hasBookings) await booking.prepare(state, definitions, interpretation.observation);
       if (hasOrders) await orders.prepare(state, definitions, interpretation.observation);
       await services.prepare(state, definitions, interpretation.observation);
@@ -250,6 +254,18 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       trace?.({ stage: "ai", label: "Process observation validated", data: { ...interpretation.observation, model: interpretation.model,
         responseId: interpretation.responseId, usage: { input_tokens: interpretation.inputTokens, output_tokens: interpretation.outputTokens } } });
       return manage.withoutServerChoice(interpretation.observation);
+    },
+    // A product named for the first time in this message adds its own questions (format, text, photo…), which the
+    // first reading could not see: the same message, and the customer's earlier ones in this request, are read
+    // once more for them. Only facts of those orders count; the server checks each one as any other answer.
+    reread: async next => {
+      if (!hasOrders || deadline - Date.now() < 4000) return null;
+      const instanceIds = productQuestionsOpened(next, event.id, env);
+      if (!instanceIds.length) return null;
+      const second = await interpretCustomer({ message: params.message, state: next, env, history, deadline, businessContext: context, observationExtras: observationExtras(next) });
+      trace?.({ stage: "ai", label: "Process observation re-read for the product's questions", data: { ...second.observation, instanceIds, model: second.model,
+        responseId: second.responseId, usage: { input_tokens: second.inputTokens, output_tokens: second.outputTokens } } });
+      return { observation: second.observation, instanceIds };
     },
   });
   state = result.state;
