@@ -1257,25 +1257,13 @@
     display: none;
   }
 
-  /* Behind the ring: two faint orbit arcs and a soft light in the centre. */
-  .lp-flow-grid::before,
+  /* A soft light behind the card in front. */
   .lp-flow-grid::after {
     z-index: 0;
     grid-area: stage;
     place-self: center;
     pointer-events: none;
     content: "";
-  }
-
-  .lp-flow-grid::before {
-    inline-size: 124%;
-    block-size: 120px;
-    border: 1.5px solid color-mix(in srgb, var(--lp-signal) 32%, transparent);
-    border-radius: 50%;
-    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-  }
-
-  .lp-flow-grid::after {
     inline-size: 100%;
     block-size: 100%;
     background: radial-gradient(44% 36% at 50% 50%, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
@@ -1294,7 +1282,7 @@
     grid-area: card;
     align-self: center;
     justify-self: center;
-    inline-size: min(84%, 340px);
+    inline-size: min(92%, 380px);
     transition:
       transform .65s cubic-bezier(.2, .8, .2, 1),
       opacity .65s ease,
@@ -1304,7 +1292,7 @@
 
   /* The phone keeps its own size; only very narrow screens shrink it, in proportion. */
   .lp-stage > .lp-client {
-    inline-size: min(84%, var(--lp-phone-width));
+    inline-size: min(92%, 360px);
   }
 
   .lp-flow-grid .lp-stage > [data-stage="front"] {
