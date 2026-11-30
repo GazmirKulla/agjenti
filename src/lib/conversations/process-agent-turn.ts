@@ -78,8 +78,6 @@ export type AgentTurnParams = {
   /** Extra text for catalog relevance only (e.g. a shared post's caption); never read as the customer's message. */
   groundingHint?: string;
   hasAttachments?: boolean;
-  /** Trusted conversation_states.workflow_id, supplied only by the inbound server. */
-  persistedWorkflowId?: string | null;
   linearPreview?: boolean;
   linearPreviewDefinition?: { versionId: string; workflowId: string; name: string; steps: WorkflowStepDef[]; productId: string };
   /** A routed order request is not an answer to the pending product field. */

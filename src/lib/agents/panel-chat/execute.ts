@@ -23,7 +23,7 @@ export async function runPanelChat(scope: PanelScope) {
       if (job.operation_kind !== "panel" || job.business_id !== scope.businessId || job.operator_user_id !== scope.userId || job.test_stream_id !== scope.streamId) throw new Error("Panel identity mismatch");
       const [conversation, saved, outbound] = await Promise.all([
         db.from("conversations").select("id,status,auto_reply,openai_previous_response_id,participant_username").eq("id", job.conversation_id).eq("business_id", scope.businessId).eq("panel_user_id", scope.userId).eq("panel_stream_id", scope.streamId).eq("channel", "panel").single(),
-        db.from("conversation_states").select("collected,revision,workflow_id").eq("conversation_id", job.conversation_id).eq("business_id", scope.businessId).single(),
+        db.from("conversation_states").select("collected,revision").eq("conversation_id", job.conversation_id).eq("business_id", scope.businessId).single(),
         db.from("workflow_inbound_queue").select("reply,payload,result_ciphertext").eq("conversation_id", job.conversation_id).eq("business_id", scope.businessId).eq("operation_kind", "panel").eq("status", "sent").order("client_sequence", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (conversation.error || saved.error || outbound.error || conversation.data.status !== "active" || !conversation.data.auto_reply) throw new Error("Panel conversation unavailable");
@@ -43,7 +43,6 @@ export async function runPanelChat(scope: PanelScope) {
         prospectSender: conversation.data.participant_username,
         message: job.payload.message, hasPhoto: false,
         state,
-        persistedWorkflowId: saved.data.workflow_id,
         previousResponseId: conversation.data.openai_previous_response_id,
         deliveredReply: outbound.data?.reply ?? null, conversationKey: job.conversation_id,
         bookingGuard: { jobId: job.id, leaseToken: job.lease_token, conversationId: job.conversation_id, revision: saved.data.revision }, canAct,

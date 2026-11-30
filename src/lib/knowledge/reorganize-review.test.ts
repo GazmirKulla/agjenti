@@ -80,15 +80,15 @@ it("only opens a lesson for editing when the evidence comes from that lesson", (
 });
 
 it("prepares the instruction, new fact and corrected lesson together while preserving the lesson scope", () => {
-  const lesson: LessonTarget = { id: id(6), kind: "workflow", revision: 4, is_active: true, workflow_id: id(7), step_key: "delivery" };
+  const lesson: LessonTarget = { id: id(6), kind: "workflow", revision: 4, is_active: true, visual_flow_id: "sales", visual_node_id: "delivery" };
   const choices = [
     { kind: "instructions", id: id(8), expected: at, instructions: "Përdor politikën e biznesit.", fact: { id: id(9), title: "Dërgesa", body: "Me postë, 300 lekë." } },
-    { kind: "lesson", id: lesson.id, revision: 4, instruction: "Referoju politikës së dërgesës.", workflowId: id(2), stepKey: "wrong" },
+    { kind: "lesson", id: lesson.id, revision: 4, instruction: "Referoju politikës së dërgesës.", visualFlowId: "other", visualNodeId: "wrong" },
   ];
   expect(reorganizeRequests(choices, [lesson])).toMatchObject([
     { type: "agent.update", id: id(8), expected: at, instructions: "Përdor politikën e biznesit." },
     { type: "knowledge.save", newId: id(9), title: "Dërgesa", body: "Me postë, 300 lekë.", source: { kind: "instructions" } },
-    { type: "training.save", id: id(6), revision: 4, kind: "workflow", workflowId: id(7), stepKey: "delivery" },
+    { type: "training.save", id: id(6), revision: 4, kind: "workflow", visualFlowId: "sales", visualNodeId: "delivery" },
   ]);
   expect(() => reorganizeRequests(choices, [{ ...lesson, revision: 5 }])).toThrow(ReviewStale);
   expect(() => reorganizeRequests(choices, [])).toThrow(ReviewStale);

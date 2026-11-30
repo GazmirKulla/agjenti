@@ -31,12 +31,12 @@ export async function listAgentTraining(target: TrainingTarget): Promise<{ memor
     const db = createServiceSupabase();
     const [visual, loadedMemories] = await Promise.all([
       loadVisualFlowChoices(business.id),
-      db.from("agent_training_memories").select("id,business_id,kind,instruction,customer_message,desired_response,workflow_id,step_key,visual_flow_id,visual_node_id,is_active,revision,updated_at").eq("business_id", business.id).order("updated_at", { ascending: false }).limit(MEMORY_LIMIT),
+      db.from("agent_training_memories").select("id,business_id,kind,instruction,customer_message,desired_response,visual_flow_id,visual_node_id,is_active,revision,updated_at").eq("business_id", business.id).order("updated_at", { ascending: false }).limit(MEMORY_LIMIT),
     ]);
     const migrationRequired = Boolean(loadedMemories.error && ["42703", "PGRST204"].includes(loadedMemories.error.code));
     let memories: { data: TrainingMemory[] | null; error: { code: string } | null } = loadedMemories;
     if (memories.error && ["42703", "PGRST204"].includes(memories.error.code)) {
-      memories = await db.from("agent_training_memories").select("id,business_id,kind,instruction,customer_message,desired_response,workflow_id,step_key,is_active,revision,updated_at").eq("business_id", business.id).order("updated_at", { ascending: false }).limit(MEMORY_LIMIT);
+      memories = await db.from("agent_training_memories").select("id,business_id,kind,instruction,customer_message,desired_response,is_active,revision,updated_at").eq("business_id", business.id).order("updated_at", { ascending: false }).limit(MEMORY_LIMIT);
     }
     if (memories.error) databaseError(memories.error.code);
     return { migrationRequired, memories: (memories.data ?? []) as TrainingMemory[], workflows: [...visual.flows.map(f => ({ id: `visual:${f.id}`, visualFlowId: f.id, name: f.name, status: f.status, steps: f.steps }))] };
@@ -50,8 +50,6 @@ export async function saveAgentTraining(actor: CommandActor, input: TrainingInpu
     // Feedback provenance is generated from an actual turn and bound to user + tenant.
     const receipt = input.receipt ? readTrainingReceipt(input.receipt, userId, business.id) : null;
     if (receipt && (input.customerMessage ?? "").trim() !== receipt.question.trim()) throw new Error("Pyetja e shembullit nuk përputhet me përgjigjen e provës.");
-    // Lessons were once tied to a product's own order workflow; those no longer exist.
-    if (input.workflowId || input.stepKey) throw new Error("Proceset e porosive të produkteve nuk ekzistojnë më. Lidhe mësimin me një rrjedhë ose lëre të përgjithshëm.");
     if (input.visualFlowId) {
       const choices = await loadVisualFlowChoices(business.id);
       const flow = choices.flows.find(f => f.id === input.visualFlowId);

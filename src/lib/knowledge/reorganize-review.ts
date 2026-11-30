@@ -182,7 +182,7 @@ const pair = (value: unknown) => { const { id, expected } = (value ?? {}) as { i
  * entry and switches the others off; moving to the profile or settling a conflict switches entries off. Nothing is
  * deleted (switched-off entries stay with their status), and each write is against the version the owner reviewed.
  */
-export type LessonTarget = Pick<TrainingMemory, "id" | "kind" | "is_active" | "revision" | "workflow_id" | "step_key" | "visual_flow_id" | "visual_node_id">;
+export type LessonTarget = Pick<TrainingMemory, "id" | "kind" | "is_active" | "revision" | "visual_flow_id" | "visual_node_id">;
 
 export function reorganizeRequests(raw: unknown, lessons: LessonTarget[] = []): ConfigurationRequest[] {
   const requiredText = (value: unknown, max: number, min = 1) => {
@@ -220,7 +220,7 @@ export function reorganizeRequests(raw: unknown, lessons: LessonTarget[] = []): 
         type: "training.save", id: lesson.id, revision: lesson.revision, kind: lesson.kind,
         instruction: requiredText(choice.instruction, 1500),
         ...(lesson.kind === "example" ? { customerMessage: requiredText(choice.customerMessage, 2000), desiredResponse: requiredText(choice.desiredResponse, 3000) } : {}),
-        workflowId: lesson.workflow_id, stepKey: lesson.step_key, visualFlowId: lesson.visual_flow_id, visualNodeId: lesson.visual_node_id,
+        visualFlowId: lesson.visual_flow_id, visualNodeId: lesson.visual_node_id,
       });
       continue;
     }

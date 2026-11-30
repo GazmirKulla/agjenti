@@ -195,7 +195,7 @@ export async function prepareConfiguration(businessId: string, requests: Configu
         if (input.id && input.revision !== undefined && input.revision !== expected) throw new ConfigurationError("Ky mësim është ndryshuar. Rifresko listën.", "stale");
         changes.push({ type: "training.save", id: input.id ?? randomUUID(), kind: input.kind, instruction: input.instruction.trim(),
           customer_message: input.kind === "example" ? input.customerMessage?.trim() ?? "" : "", desired_response: input.kind === "example" ? input.desiredResponse?.trim() ?? "" : "",
-          workflow_id: input.workflowId ?? null, step_key: input.stepKey ?? null, visual_flow_id: input.visualFlowId ?? null, visual_node_id: input.visualNodeId ?? null,
+          visual_flow_id: input.visualFlowId ?? null, visual_node_id: input.visualNodeId ?? null,
           ...(input.id ? { expected_revision: expected } : { source: input.receipt ? "test_feedback" : "manual" }) });
         lines.push({ label: input.kind === "example" ? "Shembull përgjigjeje" : input.kind === "workflow" ? "Mësim për procesin" : "Preferencë stili", before: input.id ? "Mësim ekzistues" : "—", after: short(input.instruction) });
         break;

@@ -53,7 +53,7 @@ export function buildPreview(businessId: string, agent: Agent | null, rows: Prev
     } else if (row.destination === "example") {
       training.memories.push({ id, business_id: businessId, kind: "example", instruction: `Shembull real nga bisedat: ${String(row.proposed.situation ?? "")}`.trim(),
         customer_message: value(row, "customer_message", "customer_message"), desired_response: value(row, "desired_response", "desired_response"),
-        workflow_id: null, step_key: null, is_active: true, revision: 1, updated_at: now });
+        is_active: true, revision: 1, updated_at: now });
     } else if (["knowledge", "profile", "gap", "workflow"].includes(row.destination)) {
       const title = row.destination === "gap" ? value(row, "title", "question") : row.destination === "profile" ? String(row.proposed.title ?? row.title) : value(row, "title", row.destination === "workflow" ? "name" : "title") || row.title;
       const steps = Array.isArray(row.proposed.steps) ? (row.proposed.steps as string[]).map((s, i) => `${i + 1}. ${s}`).join("\n") : "";

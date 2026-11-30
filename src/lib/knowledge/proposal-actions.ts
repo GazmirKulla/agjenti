@@ -62,7 +62,7 @@ export async function applyReorganizeAction(slug: string, choices: unknown, requ
     let lessons: LessonTarget[] = [];
     if (lessonIds.length) {
       const { data, error } = await createServiceSupabase().from("agent_training_memories")
-        .select("id,kind,is_active,revision,workflow_id,step_key,visual_flow_id,visual_node_id")
+        .select("id,kind,is_active,revision,visual_flow_id,visual_node_id")
         .eq("business_id", actor.business.id).in("id", lessonIds);
       if (error) return { error: "Mësimet nuk u lexuan. Provo përsëri." };
       lessons = (data ?? []) as LessonTarget[];

@@ -62,9 +62,8 @@ describe("explicit business training mutations", () => {
     expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "style", instruction: "Pa emoji" })).toEqual({ success: true });
     expect(m.save).toHaveBeenCalledWith(business, "owner", [expect.objectContaining({ type: "training.save", id, revision: 3, kind: "style" })], "owner");
   });
-  it("refuses a lesson tied to a product's own order workflow, which no longer exists, before writing", async () => {
-    expect(await saveAgentTraining({ slug: "shop" }, { kind: "workflow", instruction: "Explain the photo", workflowId: workflow })).toHaveProperty("error");
-    expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "workflow", instruction: "Explain photo", workflowId: workflow, stepKey: "photo" })).toHaveProperty("error");
+  it("refuses a process lesson without a flow before writing", async () => {
+    expect(await saveAgentTraining({ slug: "shop" }, { kind: "workflow", instruction: "Explain the photo" })).toHaveProperty("error");
     expect(queries.every(q => !q.operation)).toBe(true);
     expect(m.save).not.toHaveBeenCalled();
   });

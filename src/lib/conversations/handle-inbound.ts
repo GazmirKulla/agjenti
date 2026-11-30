@@ -387,12 +387,12 @@ export async function handleInboundMessage(
 
   const { data: rawState, error: stateReadError } = await supabase
     .from("conversation_states")
-    .select(job ? "collected, workflow_id, revision" : "collected, workflow_id")
+    .select(job ? "collected, revision" : "collected")
     .eq("conversation_id", conversationId)
     .maybeSingle();
   if(job&&stateReadError) throw new Error("Conversation state unavailable");
   if(job&&!rawState) await supabase.from("conversation_states").upsert({conversation_id:conversationId,business_id:businessId,status:"in_progress",collected:initialSnapshot(businessId,conversationId,"live")},{onConflict:"conversation_id",ignoreDuplicates:true}).throwOnError();
-  const stateRow=rawState as unknown as {collected:ConversationStatePayload|null;workflow_id:string|null;revision?:number}|null;
+  const stateRow=rawState as unknown as {collected:ConversationStatePayload|null;revision?:number}|null;
   // A paused handoff returns above. Reaching this point with its saved state means
   // staff explicitly resumed the conversation; keep native facts and continue.
   let inboundState = readStoredConversationState(stateRow?.collected ?? {}, { businessId, conversationId, revision: stateRow?.revision });
@@ -478,7 +478,6 @@ export async function handleInboundMessage(
     photoIds,
     ...(sharedMedia ? { attachmentContext: sharedMedia.attachmentContext, referencedProductIds: sharedMedia.productIds, groundingHint: sharedMedia.groundingHint } : {}),
     state: inboundState,
-    persistedWorkflowId: stateRow?.workflow_id ?? null,
     previousResponseId: resumedHandoff || staffReplied || unconfirmedPrompt ? null : open?.openai_previous_response_id ?? null,
   });
   const state = turn.nextState;

@@ -152,7 +152,7 @@ beforeEach(() => {
                 : table === "businesses"
                   ? { auto_reply: auto }
                   : table === "conversation_states"
-                    ? { collected: savedState, workflow_id: null, revision: "revision" in savedState && typeof savedState.revision === "number" ? savedState.revision : 0 }
+                    ? { collected: savedState, revision: "revision" in savedState && typeof savedState.revision === "number" ? savedState.revision : 0 }
                     : { id: "row-a" },
     });
     };
@@ -451,7 +451,7 @@ describe("real inbound integration with shared processor", () => {
     const job = queuedJob();
     await handleInboundMessage(message, job);
     expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({
-      persistedWorkflowId: null, businessId: "business-a", message: "Bluzë", hasPhoto: false,
+      businessId: "business-a", message: "Bluzë", hasPhoto: false,
       state: expect.objectContaining({ runtime: expect.objectContaining({ schemaVersion: 4 }), recentMessages: [] }), previousResponseId: "resp_old",
     }));
     expect(writes.some(w => w.table === "customers")).toBe(false);

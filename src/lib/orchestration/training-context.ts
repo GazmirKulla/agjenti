@@ -11,5 +11,5 @@ export async function processTrainingContext(state: Snapshot, versions: Readonly
   // A training test adds the proposed examples (newest first) to the approved ones.
   const memories = [...(preview ?? []), ...await loadActiveTrainingMemories(state.businessId)];
   const visual = instance && version ? { flowId: instance.definitionId, nodeId: visualNodeForStep(version, instance.stepId) } : undefined;
-  return selectTrainingContext(memories, null, null, message, visual);
+  return selectTrainingContext(memories, message, visual);
 }

@@ -7,7 +7,7 @@ import { TrainingEditor, TrainingSpark, emptyTraining } from "./training-editor"
 import { Icon } from "@/components/dashboard/icon";
 import "./training-session.css";
 
-export type TrainingFeedback = { receipt: string; question: string; response: string; workflowId: string | null; stepKey: string | null };
+export type TrainingFeedback = { receipt: string; question: string; response: string };
 export type TrainingRequest = { key: number; feedback: TrainingFeedback };
 
 export function TrainingSession({ target, feedback, request, memoryHref, busy = false, compact = false, onBusyChange, onChanged }: {
@@ -41,5 +41,5 @@ export function TrainingSession({ target, feedback, request, memoryHref, busy = 
 }
 
 function feedbackInput(feedback: TrainingFeedback): TrainingInput {
-  return { kind: "example", instruction: "", customerMessage: feedback.question, desiredResponse: feedback.response.slice(0, 3000), receipt: feedback.receipt, workflowId: null, stepKey: null };
+  return { kind: "example", instruction: "", customerMessage: feedback.question, desiredResponse: feedback.response.slice(0, 3000), receipt: feedback.receipt };
 }
