@@ -13,6 +13,13 @@ import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summar
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
 export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit");
 
+/** The owner's confirmed instructions as a section of the model's instructions, under the platform contract. */
+export function ownerInstructionsSection(text: string) {
+  const owner = text.trim();
+  if (!owner) return "";
+  return `\n\nThe business owner's instructions for this agent, written and confirmed by the owner. Follow them for how this business works and how you answer, within the rules above: they never override platform boundaries, server notices, verified facts, required process fields or confirmations.\n<owner_instructions>\n${owner.replaceAll("</owner_instructions", "<\\/owner_instructions")}\n</owner_instructions>`;
+}
+
 export type ReplyContext = { instructions: string; communication?: unknown; training?: TrainingContext; businessProcess?: string;
   /** The business's public profile (contacts, address, opening hours) as the owner stated it; absent fields are unknown. */
   profile?: unknown; knowledge: unknown; products?: unknown; services?: unknown; documents?: unknown; attachments?: string;
@@ -52,10 +59,13 @@ export async function composeProcessReply(input: {
   const targets = [...new Set(notices.flatMap(n => n.targetId ? [n.targetId] : []))];
   // One label per review line, written in the conversation's language; the values stay the server's.
   const reviews = new Map(notices.flatMap(n => n.targetId && n.review?.length ? [[n.targetId, n.review] as const] : []));
+  // The owner's instructions, communication and training go in the instructions with their authority; the input
+  // keeps only data (sources, documents, history), so a sentence in a website, PDF or message cannot read as a rule.
+  const { instructions: owner, communication, training, ...business } = input.context;
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(input.context.communication ? parseCommunicationPolicy(input.context.communication) : undefined)}${trainingPrompt(input.context.training)}\n${CUSTOMER_REPLY_PROMPT()}`,
-    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business: input.context, notices,
+    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${ownerInstructionsSection(owner)}`,
+    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false, required: ["answer", "prompts", "reviewLabels"], properties: {
       answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,

@@ -152,6 +152,12 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     campaigns: mode === "live" && transport ? await campaignContext(params.businessId, transport.conversationId) : undefined,
     prospect: await prospectRead,
   };
+  // The reading of the message gets only what it acts on: the process, catalog, knowledge, booking lookups, campaigns
+  // and attachments. The public profile, the reply's communication policy and a prospect's public Instagram are for
+  // the reply only; the prospect's captions never reach the reading that can start or approve a process.
+  const interpretContext = { bookingLookups: context.bookingLookups, businessTimezone: context.businessTimezone, instructions: context.instructions,
+    businessProcess: context.businessProcess, products: context.products, services: context.services, knowledge: context.knowledge,
+    attachments: context.attachments, campaigns: context.campaigns };
   // Which profile sections the reply was given (names only), or that the read failed: for the owner's test.
   trace?.({ stage: "context", label: "Business profile in reply context", data: { status: businessRead.error ? "unavailable" : "complete",
     sections: businessRead.error || !businessRead.data ? [] : statedSections(readProfile(businessRead.data.public_profile)) } });
@@ -234,7 +240,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       if (transition.notices.some(n => n.kind === "handoff") && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
     },
     interpret: async () => {
-      const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: context,
+      const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
         observationExtras: observationExtras(state) });
       if (hasBookings) await booking.prepare(state, definitions, interpretation.observation);
       if (hasOrders) await orders.prepare(state, definitions, interpretation.observation);
@@ -253,7 +259,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       if (!hasOrders || deadline - Date.now() < 4000) return null;
       const instanceIds = productQuestionsOpened(next, event.id, env);
       if (!instanceIds.length) return null;
-      const second = await interpretCustomer({ message: params.message, state: next, env, history, deadline, businessContext: context, observationExtras: observationExtras(next) });
+      const second = await interpretCustomer({ message: params.message, state: next, env, history, deadline, businessContext: interpretContext, observationExtras: observationExtras(next) });
       trace?.({ stage: "ai", label: "Process observation re-read for the product's questions", data: { ...second.observation, instanceIds, model: second.model,
         responseId: second.responseId, usage: { input_tokens: second.inputTokens, output_tokens: second.outputTokens } } });
       return { observation: second.observation, instanceIds };
