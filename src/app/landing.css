@@ -248,9 +248,7 @@
   --lp-chat-height: 575px;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.1fr);
-  grid-template-areas:
-    "client chat-line agent source-line sources"
-    "result result result result result";
+  grid-template-areas: "client chat-line agent source-line sources";
   row-gap: 12px;
   align-items: stretch;
 }
@@ -933,9 +931,29 @@
   animation: lp-message-from-right .55s cubic-bezier(.2, .8, .2, 1) both;
 }
 
+/* The outcome pops up over the lower part of the cards, where the eye already is. */
 .lp-result {
-  grid-area: result;
+  z-index: 5;
+  grid-row: 1 / -1;
+  grid-column: 1 / -1;
+  align-self: end;
+  justify-self: center;
+  inline-size: min(100% - 24px, 680px);
+  margin-bottom: 18px;
   border-color: var(--lp-flow-track);
+}
+
+.lp-flow-grid .lp-result[data-visible="true"] {
+  box-shadow:
+    0 0 0 2px var(--lp-flow-track),
+    0 24px 50px -12px color-mix(in srgb, var(--ink) 35%, transparent),
+    0 10px 30px color-mix(in srgb, var(--lp-signal) 18%, transparent);
+  animation: lp-result-in .55s cubic-bezier(.2, .9, .25, 1.08) both;
+}
+
+@keyframes lp-result-in {
+  from { opacity: 0; transform: translateY(24px) scale(.96); }
+  to { opacity: 1; transform: none; }
 }
 
 .lp-result p {
@@ -1201,8 +1219,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "client agent"
-      "client sources"
-      "result result";
+      "client sources";
     gap: 12px;
   }
 
@@ -1239,7 +1256,7 @@
   .lp-flow-grid {
     --lp-chat-height: 600px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "stage" "result";
+    grid-template-areas: "stage";
     gap: 14px;
   }
 
@@ -1266,6 +1283,10 @@
     block-size: 100%;
     background: radial-gradient(44% 36% at 50% 50%, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
     filter: blur(6px);
+  }
+
+  .lp-result {
+    grid-area: stage;
   }
 
   .lp-stage {
@@ -1362,6 +1383,7 @@
 
   .lp-message[data-arriving="true"],
   .lp-shared-post[data-arriving="true"],
+  .lp-flow-grid .lp-result[data-visible="true"],
   .lp-phone-notification[data-arriving="true"],
   .lp-typing span,
   .lp-reply[data-sending="true"],
