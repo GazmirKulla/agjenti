@@ -18,7 +18,8 @@ export async function reviewConfigurationRequest(request: string, history: {role
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 20000, maxRetries: 0 }).responses.create({
     model: modelFor("assistant"), store: false, max_output_tokens: 3000,
     instructions: CONFIGURATION_REVIEW_PROMPT(),
-    input: JSON.stringify({request, history, steps, context}),
+    // Each step carries its index, so the model echoes it instead of counting (it counted from 1).
+    input: JSON.stringify({request, history, steps: steps.map((definition, index) => ({index, definition})), context}),
     text: {format: {type: "json_schema", name: "configuration_review", strict: true, schema: {type: "object", additionalProperties: false, required: ["steps", "question", "remainingQuestion"], properties: {
       question: {type: "string"}, remainingQuestion: {type:"string"}, steps: {type: "array", maxItems: 16, items: {type: "object", additionalProperties: false, required: ["step", "withinRequest", "factsGrounded", "quote"], properties: {
         step: {type: "integer"}, withinRequest: {type: "boolean"}, factsGrounded: {type: "boolean"}, quote: {type: "string"},

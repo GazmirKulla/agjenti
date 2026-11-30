@@ -30,3 +30,8 @@ it("does not fall back to interpreting phrases when the model fails",async()=>{
  const error=await reviewConfigurationRequest("Po aktivizoji",[],steps,{}).catch(e=>e);
  expect(error).not.toBeInstanceOf(ConfigurationClarification);
 });
+it("gives each step its index, so the evidence refers to it without the model counting",async()=>{
+ create.mockResolvedValue({output_text:JSON.stringify({question:"",remainingQuestion:"",steps:[{step:0,quote:"Configure replies",withinRequest:true,factsGrounded:true}]})});
+ await reviewConfigurationRequest("Configure replies",[],steps,{});
+ expect(JSON.parse(create.mock.calls[0][0].input).steps).toEqual([{index:0,definition:steps[0]}]);
+});
