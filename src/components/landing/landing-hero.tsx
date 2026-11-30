@@ -125,12 +125,12 @@ const steps = {
   lookup: { card: "agent", duration: 1800, label: "Agjenti kërkon te të dhënat e biznesit", icon: "search" },
   source: { card: "agent", duration: 1100, label: "Gjendet informacioni përkatës", icon: "knowledge" },
   compose: { card: "agent", duration: 2400, label: "Agjenti përgatit përgjigjen", icon: "edit" },
-  reply: { card: "agent", duration: transferDuration, label: "Agjenti dërgon përgjigjen automatikisht", icon: "arrow" },
+  reply: { card: "agent", duration: 1500, label: "Agjenti dërgon përgjigjen automatikisht", icon: "arrow" },
   received: { card: "client", duration: 2200, label: "Klienti merr përgjigjen", icon: "inbox" },
   inboxConfirmation: { card: "client", duration: inboxArrivalDuration, label: "Konfirmimi mbërrin në Inbox", icon: "inbox" },
   forwardConfirmation: { card: "client", duration: transferDuration, label: "Konfirmimi kalon te Agjenti", icon: "arrow" },
   prepareDetails: { card: "agent", duration: 2400, label: "Agjenti përgatit kërkesën për të dhënat", icon: "edit" },
-  requestDetails: { card: "agent", duration: transferDuration, label: "Agjenti dërgon kërkesën për të dhënat", icon: "inbox" },
+  requestDetails: { card: "agent", duration: 1500, label: "Agjenti dërgon kërkesën për të dhënat", icon: "inbox" },
   requestReceived: { card: "client", duration: 1100, label: "Klienti merr kërkesën", icon: "inbox" },
   inboxDetails: { card: "client", duration: inboxArrivalDuration, label: "Të dhënat mbërrijnë në Inbox", icon: "inbox" },
   forwardDetails: { card: "client", duration: transferDuration, label: "Të dhënat kalojnë te Agjenti", icon: "arrow" },
@@ -181,7 +181,10 @@ export function LandingHero() {
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
   // The card doing the work comes to the front of the ring unless the visitor
   // turned it. The outcome shows on the phone when it notifies, else on the Agent card.
+  // While an Agent message is on its way, the ring already shows the phone, so the
+  // typing bubble is seen before the message lands.
   const workingCard = step === "result" ? ("notification" in example && example.notification ? "client" : "agent")
+    : step === "reply" || step === "requestDetails" ? "client"
     : phase && stageCards.includes(phase.card) ? phase.card : "client";
   const stageFront = manualFront ?? workingCard;
   const stage = (card: string) => card === stageFront ? "front"
