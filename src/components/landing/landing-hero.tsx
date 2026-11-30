@@ -114,6 +114,8 @@ const transferDuration = 850;
 const inboxArrivalDuration = 1100;
 
 const steps = {
+  waiting: { card: "client", duration: 700, label: "Në pritje të mesazhit të klientit", icon: "inbox" },
+  typingMessage: { card: "client", duration: 1500, label: "Klienti po shkruan", icon: "edit" },
   typingConfirmation: { card: "client", duration: 1300, label: "Klienti po shkruan", icon: "edit" },
   typingDetails: { card: "client", duration: 1600, label: "Klienti po shkruan", icon: "edit" },
   inboxMessage: { card: "client", duration: inboxArrivalDuration, label: "Mesazhi mbërrin në Inbox", icon: "inbox" },
@@ -137,14 +139,14 @@ const steps = {
 } as const;
 
 type Step = keyof typeof steps;
-const exchange: Step[] = ["inboxMessage", "forwardMessage", "analyze", "lookup", "source", "compose", "reply", "received"];
+const exchange: Step[] = ["waiting", "typingMessage", "inboxMessage", "forwardMessage", "analyze", "lookup", "source", "compose", "reply", "received"];
 const withCustomerDetails: Step[] = [
   ...exchange, "typingConfirmation", "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
   "requestReceived", "typingDetails", "inboxDetails", "forwardDetails", "register", "result",
 ];
 const bookingSequence = withCustomerDetails.flatMap((step): Step[] => step === "lookup" ? ["services", step] : [step]);
 const withoutConfirmation: Step[] = [...exchange, "result"];
-const customerTyping: Step[] = ["typingConfirmation", "typingDetails"];
+const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDetails"];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -416,7 +418,7 @@ export function LandingHero() {
               })}
             </ol>
             {reached("result") && (
-              <div className="lp-action-result">
+              <div className="lp-action-result" data-arriving={!example.notification && step === "result"}>
                 <span className="lp-action-result-check" aria-hidden="true"><Icon name="check" size={17} /></span>
                 <div>
                   <strong>{example.outcome}</strong>
