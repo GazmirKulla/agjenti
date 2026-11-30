@@ -108,6 +108,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { completed: "success", step_failed: "failure" }, emittedBy: ["src/lib/discovery/queue.ts", systemEvents] },
   "system.training": { agent: "system", module: "jobs", label: "Importi dhe analiza e bisedave", entry: null,
     exits: { completed: "success", step_failed: "failure" }, emittedBy: ["src/lib/conversation-training/job.ts", systemEvents] },
+  "system.knowledge_review": { agent: "system", module: "jobs", label: "Rishikimi periodik i njohurive të Agjentit", entry: null,
+    exits: { found: "success", clean: "success", partial: "success", failed: "failure" }, emittedBy: ["src/app/api/cron/knowledge-review/route.ts"] },
   "system.source_refresh": { agent: "system", module: "jobs", label: "Rifreskimi i burimeve të një biznesi", entry: null,
     exits: { queued: "success", failed: "failure" }, emittedBy: ["src/app/api/cron/source-refresh/route.ts"] },
   "system.instagram_connect": { agent: "system", module: "integrations", label: "Lidhja me Instagram", entry: null,

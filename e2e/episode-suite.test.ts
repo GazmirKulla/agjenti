@@ -114,7 +114,7 @@ function environment(definition: ProcessDefinition | null): Environment {
 async function turn(state: ReturnType<typeof initialSnapshot>, env: Environment, message: string, history: { role: "user" | "assistant"; content: string }[], extras?: Parameters<typeof interpretCustomer>[0]["observationExtras"]) {
   const interpretation = await interpretCustomer({
     message, state, env, history, deadline: Date.now() + 16000,
-    businessContext: { instructions: "Use only the supplied process definitions. Test mode. Never claim a live order, booking or staff notification was executed.", knowledge: [] },
+    businessContext: { instructions: "Use only the supplied process definitions. Test mode. Never claim a live order, booking or staff notification was executed." },
     observationExtras: extras,
   });
   const event = { id: randomUUID(), businessId: state.businessId, conversationId: state.conversationId, actor: "customer" as const, message };

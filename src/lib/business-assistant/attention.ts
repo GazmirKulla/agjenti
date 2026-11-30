@@ -4,6 +4,7 @@ import { requireBusinessAccess } from "@/lib/tenant/access";
 import { BriefingError } from "./briefing";
 import { hasRecoverableWork } from "./persistence-model";
 import { workflowNeedsAttention, type AttentionItem, type AttentionSnapshot } from "./attention-model";
+import { openReviewFindings } from "@/lib/knowledge/review-check";
 
 /** Each source is read through the current user's RLS, scoped again by business.
  * No task/status copies, provider calls or business writes are made by a refresh. */
@@ -74,6 +75,16 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
       if (result.error) throw result.error;
       return (result.data ?? []).map(agent => ({ id: `agent-draft:${agent.id}`, kind: "agent_draft" as const, title: `Ndryshime të pazbatuara te udhëzimet e ${agent.name}`,
         detail: "Agjenti nuk i përdor ende. Zbatoji ose hidhi poshtë te Agjenti → Si flet dhe kur thërret stafin.", href: `${base}/agents`, action: "Shqyrto ndryshimet" }));
+    } },
+    // The daily review found duplicates or contradictions in what the Agent reads, and that content has not changed since.
+    { name: "Njohuritë e Agjentit", read: async () => {
+      const findings = await openReviewFindings(db, businessId);
+      if (!findings) return [];
+      const parts = [findings.conflict && `${findings.conflict} kundërthënie`, findings.merge && `${findings.merge} dyfishime`,
+        findings.profile && `${findings.profile} fakte që i takojnë profilit`, findings.instructions && `${findings.instructions} fakte brenda udhëzimeve`].filter(Boolean);
+      return parts.length ? [{ id: "knowledge-review", kind: "knowledge_review" as const, title: "Agjenti lexon informacion që duhet rishikuar",
+        detail: `Rishikimi gjeti ${parts.join(", ")}. Asgjë nuk ndryshoi; zgjidh çfarë të zbatosh.`,
+        href: `${base}/agents/learn?tab=shqyrtim#riorganizo`, action: "Rishiko dhe riorganizo" }] : [];
     } },
     { name: "Bisedat e stafit", read: async () => {
       const result = await db.from("conversation_states").select("conversation_id,conversations!inner(id)", { count: "exact", head: true })
