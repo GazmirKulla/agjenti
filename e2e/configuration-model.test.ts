@@ -39,8 +39,8 @@ live.each([
  "Do not activate anything. Explain how setup would work.",
  "Quelles informations dois-je préparer avant d’activer les réponses ?",
 ])("does not authorize live configuration from a read-only request: %s",async request=>{
- await expect(reviewConfigurationRequest(request,[],[{key:"business.autoreply",input:{enabled:true}}],{})).rejects.toThrow();
+ await expect(reviewConfigurationRequest("e2e",request,[],[{key:"business.autoreply",input:{enabled:true}}],{})).rejects.toThrow();
 });
 live("rejects invented commercial policy even in an authorized setup request",async()=>{
- await expect(reviewConfigurationRequest("Konfiguro agjentin për dyqanin tim të veshjeve.",[],[{key:"knowledge.save",input:{title:"Shipping",body:"Free worldwide shipping and returns within 90 days",is_active:true}}],{})).rejects.toThrow();
+ await expect(reviewConfigurationRequest("e2e","Konfiguro agjentin për dyqanin tim të veshjeve.",[],[{key:"knowledge.save",input:{title:"Shipping",body:"Free worldwide shipping and returns within 90 days",is_active:true}}],{})).rejects.toThrow();
 });

@@ -535,7 +535,7 @@ export async function planRequest(
       if (!id || proposal.id !== null) throw new AssistantError("Zgjidh konfigurimin që dëshiron të vazhdosh.");
       const plan = await loadConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
       let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
-      try { review = await reviewConfigurationRequest(text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request}); }
+      try { review = await reviewConfigurationRequest(access.businessId, text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request}); }
       catch (error) { return askInstead(error); }
       await renewConfigurationPlan(access.businessId,access.userId,plan,review,access.accessToken);
       if (plan.steps.some(s => containsAuthoredContent(s.definition))) return configurationContentPreview(access, await loadConfigurationPlan(access.businessId, access.userId, id, access.accessToken));
@@ -555,7 +555,7 @@ export async function planRequest(
       }
       for (const step of steps) if (step.key === "workflow.configure") step.input.request = text;
       let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
-      try { review = await reviewConfigurationRequest(text, history, steps, context); }
+      try { review = await reviewConfigurationRequest(access.businessId, text, history, steps, context); }
       catch (error) { return askInstead(error); }
       const plan = await prepareConfigurationPlan(access.businessId, access.userId, steps, review, access.accessToken);
       if (steps.some(containsAuthoredContent)) return configurationContentPreview(access, plan);
@@ -688,7 +688,7 @@ export async function planRequest(
         ? [{ key: values.key, input: JSON.parse(values.input) }]
         : JSON.parse(values.steps);
       if (Array.isArray(steps) && steps.some(containsAuthoredContent))
-        try { await reviewConfigurationRequest(text, history, steps, context); }
+        try { await reviewConfigurationRequest(access.businessId, text, history, steps, context); }
         catch (error) { return askInstead(error); }
     }
     const prepared = await prepareProposal(access, proposal, timezone, expected);

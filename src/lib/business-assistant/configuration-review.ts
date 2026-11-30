@@ -3,6 +3,9 @@ import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/model";
 import type { ConfigurationAuthority, ConfigurationStep } from "@/lib/actions/operations/configuration-policy";
 import { AssistantError } from "./model";
+import { recordSystem } from "@/lib/tracking/system-events";
+import { failureCode } from "@/lib/tracking/failure";
+import { assistantRequestId } from "@/lib/tracking/assistant-request";
 
 /** Prompt text: prompts/asistenti/kontrolli-i-ndryshimeve.md */
 export const CONFIGURATION_REVIEW_PROMPT = () => prompt("asistenti/kontrolli-i-ndryshimeve");
@@ -11,10 +14,28 @@ export type ConfigurationReview = ConfigurationAuthority & {remainingQuestion?: 
 /** The review found no evidence for a step, or asked a question: the Assistant asks the owner and changes nothing.
  * Distinguished by type, not by its text, from failures (no model, invalid output, network). */
 export class ConfigurationClarification extends AssistantError {}
+/** The review could not decide: no model, or an answer that does not fit the steps. Recorded as a failure, not a refusal. */
+class ConfigurationReviewFailure extends AssistantError {
+  constructor(message: string, readonly failure: string) { super(message); }
+}
+const invalid = () => new ConfigurationReviewFailure("Verifikimi i konfigurimit nuk përfundoi.", "invalid_review");
 /** Semantic interpretation supplies evidence only. The configuration executor
  * separately checks actor, operation allowlist, tenant, snapshots and receipts. */
-export async function reviewConfigurationRequest(request: string, history: {role: string; content: string}[], steps: ConfigurationStep[], context: unknown): Promise<ConfigurationReview> {
-  if (!process.env.OPENAI_API_KEY) throw new AssistantError("Kërkesa nuk u verifikua. Nuk u ndryshua konfigurimi.");
+export async function reviewConfigurationRequest(businessId: string, request: string, history: {role: string; content: string}[], steps: ConfigurationStep[], context: unknown): Promise<ConfigurationReview> {
+  const started = Date.now(), ref = assistantRequestId();
+  const record = (point: string, reason?: string) => recordSystem("assistant.configuration_review", point, {businessId, reason, ref, durationMs: Date.now() - started});
+  try {
+    const review = await performReview(request, history, steps, context);
+    await record("passed");
+    return review;
+  } catch (error) {
+    if (error instanceof ConfigurationClarification) await record("clarified");
+    else await record("failed", failureCode(error));
+    throw error;
+  }
+}
+async function performReview(request: string, history: {role: string; content: string}[], steps: ConfigurationStep[], context: unknown): Promise<ConfigurationReview> {
+  if (!process.env.OPENAI_API_KEY) throw new ConfigurationReviewFailure("Kërkesa nuk u verifikua. Nuk u ndryshua konfigurimi.", "model_unavailable");
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 20000, maxRetries: 0 }).responses.create({
     model: modelFor("assistant"), store: false, max_output_tokens: 3000,
     instructions: CONFIGURATION_REVIEW_PROMPT(),
@@ -26,13 +47,14 @@ export async function reviewConfigurationRequest(request: string, history: {role
       }}},
     }}}},
   });
-  const value = JSON.parse(response.output_text);
-  if (!value || !Array.isArray(value.steps) || value.steps.length !== steps.length || typeof value.question !== "string" || typeof value.remainingQuestion !== "string" || value.remainingQuestion.length > 1000) throw new AssistantError("Verifikimi i konfigurimit nuk përfundoi.");
+  let value;
+  try { value = JSON.parse(response.output_text); } catch { throw invalid(); }
+  if (!value || !Array.isArray(value.steps) || value.steps.length !== steps.length || typeof value.question !== "string" || typeof value.remainingQuestion !== "string" || value.remainingQuestion.length > 1000) throw invalid();
   const seen = new Set<number>();
   for (const item of value.steps) {
     if (!item || !Number.isInteger(item.step) || item.step < 0 || item.step >= steps.length || seen.has(item.step) ||
       typeof item.quote !== "string" || typeof item.withinRequest !== "boolean" || typeof item.factsGrounded !== "boolean")
-      throw new AssistantError("Verifikimi i konfigurimit nuk përfundoi.");
+      throw invalid();
     seen.add(item.step);
   }
   const question = value.question.trim();

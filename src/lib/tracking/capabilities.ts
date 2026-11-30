@@ -147,6 +147,8 @@ export const capabilities: Record<string, CapabilitySpec> = {
     exits: { stored: "success", store_failed: "failure", read_failed: "failure" }, emittedBy: ["src/lib/tracking/assistant-events.ts", "src/lib/business-assistant/report-chart.ts"] },
   "assistant.knowledge_check": { agent: "assistant", module: "knowledge", label: "Kontrolli i njohurisë para konfirmimit", entry: null,
     exits: { conflict: "success", overlap: "success", clean: "success", unavailable: "failure" }, emittedBy: ["src/lib/knowledge/write-check.ts"] },
+  "assistant.configuration_review": { agent: "assistant", module: "assistant", label: "Kontrolli i pavarur para një ndryshimi konfigurimi", entry: null,
+    exits: { passed: "success", clarified: "neutral", failed: "failure" }, emittedBy: ["src/lib/business-assistant/configuration-review.ts"] },
   "assistant.message_blocks": { agent: "assistant", module: "assistant", label: "Ruajtja e tekstit të formatuar, kartave, tabelave dhe grafikëve në bisedë",
     entry: "prepared", exits: { stored: "success", store_failed: "failure" }, emittedBy: ["src/lib/tracking/assistant-events.ts"] },
 };
