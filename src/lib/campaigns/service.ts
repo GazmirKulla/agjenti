@@ -40,7 +40,11 @@ export async function campaignContext(businessId: string, conversationId: string
   const preference = await db.from("conversations").select("instagram_connection_id,whatsapp_connection_id,instagram_participant_id,whatsapp_participant_id").eq("business_id", businessId).eq("id", conversationId).single();
   if (preference.error) throw new Error("campaign_context_unavailable");
   const c = preference.data;
-  const status = await db.from("marketing_preferences").select("status,review_pending,reviewed_message_id").eq("business_id", businessId).eq("connection_id", c.whatsapp_connection_id ?? c.instagram_connection_id).eq("participant_id", c.whatsapp_participant_id ?? c.instagram_participant_id).maybeSingle();
+  // A conversation with no channel (the platform's real chat in ChatLab) never received a campaign and has no
+  // marketing preference to read.
+  const connection = c.whatsapp_connection_id ?? c.instagram_connection_id, participant = c.whatsapp_participant_id ?? c.instagram_participant_id;
+  if (!connection || !participant) return undefined;
+  const status = await db.from("marketing_preferences").select("status,review_pending,reviewed_message_id").eq("business_id", businessId).eq("connection_id", connection).eq("participant_id", participant).maybeSingle();
   if (status.error) throw new Error("campaign_context_unavailable");
   return { now: new Date().toISOString(), offers: result.data, preference: status.data, policy: "These are previously sent offers, not authorization to change prices or apply discounts. Use only stated terms, respect offer_expires_at; never invent a benefit. Explain expired offers as expired. Marketing opt-out does not cancel orders or support. A separate service acknowledgement handles withdrawal; do not send a second confirmation. Continue answering any other question without changing workflow state merely because marketing stopped. Never claim consent was recorded when review_pending is true." };
 }
