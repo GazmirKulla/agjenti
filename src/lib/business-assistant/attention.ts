@@ -80,8 +80,9 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
     { name: "Njohuritë e Agjentit", read: async () => {
       const findings = await openReviewFindings(db, businessId);
       if (!findings) return [];
-      const parts = [findings.conflict && `${findings.conflict} kundërthënie`, findings.merge && `${findings.merge} dyfishime`,
-        findings.profile && `${findings.profile} fakte që i takojnë profilit`, findings.instructions && `${findings.instructions} fakte brenda udhëzimeve`].filter(Boolean);
+      // Kinds without counts: a new review groups the same duplicates differently, so a number here would not match the page.
+      const parts = [findings.conflict && "kundërthënie", findings.merge && "dyfishime",
+        findings.profile && "fakte që i takojnë profilit", findings.instructions && "fakte brenda udhëzimeve"].filter(Boolean);
       return parts.length ? [{ id: "knowledge-review", kind: "knowledge_review" as const, title: "Agjenti lexon informacion që duhet rishikuar",
         detail: `Rishikimi gjeti ${parts.join(", ")}. Asgjë nuk ndryshoi; zgjidh çfarë të zbatosh.`,
         href: `${base}/agents/learn?tab=shqyrtim#riorganizo`, action: "Rishiko dhe riorganizo" }] : [];
