@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/dashboard/icon";
 import { Modal } from "@/components/modal/modal";
 import { KnowledgeText } from "@/components/knowledge/knowledge-text";
-import { addKnowledgeEntry, saveKnowledgeEntry } from "@/lib/knowledge/actions";
+import { addKnowledgeEntry, checkKnowledgeDraft, saveKnowledgeEntry } from "@/lib/knowledge/actions";
 import { removeKnownItem } from "@/lib/knowledge/remove-known";
 import type { KnownItem } from "@/lib/knowledge/known-item";
 
@@ -32,6 +32,26 @@ const filters: { id: KnowsType | "all"; label: string; icon: string }[] = [
 // Search is a find-in-list over what the owner sees (titles, sources, text): it never interprets a customer's words.
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("sq");
 
+type CheckWarning = { lines: { label: string; before: string; after: string }[]; notice: string };
+
+/**
+ * Before Ruaj: the text is compared with the active knowledge. Found matches wait for the owner (save anyway or edit);
+ * nothing found, or a check that could not run, goes on to save. Returns false while a warning waits.
+ */
+async function checkBeforeSave(slug: string, draft: Parameters<typeof checkKnowledgeDraft>[1], warn: (warning: CheckWarning | null) => void) {
+  const result = await checkKnowledgeDraft(slug, draft).catch(() => null);
+  if (result && "status" in result && (result.status === "conflict" || result.status === "overlap")) { warn({ lines: result.lines, notice: result.notice }); return false; }
+  return true;
+}
+
+/** The matches the check found, with the two ways on. */
+function CheckPanel({ warning }: { warning: CheckWarning }) {
+  return <div className="learn-check" role="alert">
+    <p>{warning.notice}</p>
+    <ul className="learn-modal-lines">{warning.lines.map((line, index) => <li key={index}><b>{line.before}</b><br /><span className="muted-copy">{line.after}</span></li>)}</ul>
+  </div>;
+}
+
 /** What Fshi removes for each kind, or null when the item is a module or a setting edited in its own place. */
 function removal(detail: KnowsDetail): { item: KnownItem; confirm: string } | null {
   switch (detail.kind) {
@@ -51,6 +71,9 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(detail.kind === "knowledge" ? { title: detail.title, body: detail.body, active: detail.active } : null);
   const [requestId] = useState(() => crypto.randomUUID());
+  const [checking, setChecking] = useState(false);
+  const [warning, setWarning] = useState<CheckWarning | null>(null);
+  const edit = (next: NonNullable<typeof draft>) => { setDraft(next); setWarning(null); };
 
   async function run(task: () => Promise<{ error?: string; success?: string } | undefined | void>) {
     setBusy(true); setError("");
@@ -60,8 +83,15 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
     router.refresh();
     onDone(result && "success" in result && result.success ? result.success : "U ruajt.");
   }
-  function save() {
+  async function save(anyway = false) {
     if (detail.kind !== "knowledge" || !draft) return;
+    const rewritten = draft.title.trim() !== detail.title.trim() || draft.body.trim() !== detail.body.trim();
+    if (!anyway && draft.active && rewritten) {
+      setChecking(true); setError("");
+      const go = await checkBeforeSave(slug, { id: detail.id, updatedAt: detail.updatedAt, title: draft.title, body: draft.body, active: draft.active }, setWarning);
+      setChecking(false);
+      if (!go) return;
+    }
     const form = new FormData();
     form.set("id", detail.id); form.set("updated_at", detail.updatedAt); form.set("request_id", requestId);
     form.set("title", draft.title); form.set("body", draft.body); if (draft.active) form.set("is_active", "on");
@@ -79,7 +109,10 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
     {!confirming && <span className="learn-modal-spacer" />}
     {!confirming && detail.kind === "knowledge" && <>
       <Link className="btn btn-ghost" href={`/b/${encodeURIComponent(slug)}/agents/test?knowledge=${detail.id}`}>Provo me Agjentin</Link>
-      <button type="button" className="btn btn-primary" disabled={busy || !draft || draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={save}>{busy ? "Po ruhet…" : "Ruaj"}</button>
+      {warning
+        ? <><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setWarning(null)}>Ndrysho tekstin</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save(true)}>{busy ? "Po ruhet…" : "Ruaj gjithsesi"}</button></>
+        : <button type="button" className="btn btn-primary" disabled={busy || checking || !draft || draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={() => void save()}>{checking ? "Po kontrollohet…" : busy ? "Po ruhet…" : "Ruaj"}</button>}
     </>}
     {!confirming && detail.kind !== "knowledge" && "href" in detail && <Link className="btn btn-primary" href={detail.href}>{detail.kind === "link" ? detail.label : detail.kind === "catalog" ? "Menaxho përdorimin" : detail.kind === "profile" ? "Ndrysho te Biznesi" : detail.kind === "escalation" ? "Ndrysho rregullin" : "Ndrysho"}</Link>}
   </div>;
@@ -88,12 +121,12 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
     <div className="learn-modal-body">
       <p className="learn-modal-meta"><span className="learn-kind">{row.kind}</span> · {row.source} · <span className={`status-badge ${row.used ? "status-connected" : "status-paused"}`}>{row.used ? "Përdoret" : "Nuk përdoret"}</span></p>
       {detail.kind === "knowledge" && draft && <div className="grid gap-3">
-        <label className="form-label">Titulli<input className="field" value={draft.title} maxLength={500} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
-        <label className="form-label">Përmbajtja<textarea className="field" rows={9} value={draft.body} maxLength={8000} onChange={event => setDraft({ ...draft, body: event.target.value })} />
+        <label className="form-label">Titulli<input className="field" value={draft.title} maxLength={500} onChange={event => edit({ ...draft, title: event.target.value })} /></label>
+        <label className="form-label">Përmbajtja<textarea className="field" rows={9} value={draft.body} maxLength={8000} onChange={event => edit({ ...draft, body: event.target.value })} />
           <small className="muted-copy">Listat me “- ”, hapat me “1. ”, tabelat me “| … |”. Agjenti i lexon siç i shkruan.</small></label>
         <label className="toggle-label knowledge-active-toggle">
           <span>Përdoret nga Agjenti<small>Ndezur: e lexon kur lidhet me pyetjen. Fikur: ruhet këtu, por Agjenti nuk e lexon.</small></span>
-          <input type="checkbox" className="switch-input" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} />
+          <input type="checkbox" className="switch-input" checked={draft.active} onChange={event => edit({ ...draft, active: event.target.checked })} />
         </label>
         {detail.evidence && <details><summary className="muted-copy">Teksti në burim</summary><blockquote className="learn-quote">{detail.evidence}</blockquote></details>}
         {detail.format === "markdown" && <details><summary className="muted-copy">Si e lexon Agjenti</summary><KnowledgeText text={detail.body} format={detail.format} /></details>}
@@ -113,6 +146,7 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
       {detail.kind === "instructions" && <p className="muted-copy">Udhëzimet janë një tekst i vetëm; ndrysho ose hiq pjesë prej tij te Si flet dhe kur thërret stafin.</p>}
       {detail.kind === "escalation" && <p className="muted-copy">{detail.on ? "Aktiv. Mund ta ndryshosh te Komunikimi dhe stafi." : "Agjenti nuk e thërret stafin. E ndez te Komunikimi dhe stafi."}</p>}
       {detail.kind === "link" && <p className="muted-copy">{detail.note}</p>}
+      {warning && <CheckPanel warning={warning} />}
       {error && <p className="learn-error" role="alert">{error}</p>}
     </div>
     {footer}
@@ -126,7 +160,16 @@ function AddKnowledge({ slug, onDone }: { slug: string; onDone: (message: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [requestId] = useState(() => crypto.randomUUID());
-  async function add() {
+  const [warning, setWarning] = useState<CheckWarning | null>(null);
+  const [checking, setChecking] = useState(false);
+  const edit = (next: typeof draft) => { setDraft(next); setWarning(null); };
+  async function add(anyway = false) {
+    if (!anyway) {
+      setChecking(true); setError("");
+      const go = await checkBeforeSave(slug, { title: draft.title, body: draft.body, active: true }, setWarning);
+      setChecking(false);
+      if (!go) return;
+    }
     const form = new FormData();
     form.set("title", draft.title); form.set("body", draft.body); form.set("request_id", requestId);
     setBusy(true); setError("");
@@ -138,13 +181,17 @@ function AddKnowledge({ slug, onDone }: { slug: string; onDone: (message: string
   }
   return <>
     <div className="learn-modal-body grid gap-3">
-      <label className="form-label">Titulli<input className="field" value={draft.title} maxLength={500} placeholder="p.sh. Dërgesa" onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
-      <label className="form-label">Përmbajtja<textarea className="field" rows={8} value={draft.body} maxLength={8000} placeholder="Si e merr klienti porosinë, sa kushton dërgesa, sa zgjat…" onChange={event => setDraft({ ...draft, body: event.target.value })} /></label>
+      <label className="form-label">Titulli<input className="field" value={draft.title} maxLength={500} placeholder="p.sh. Dërgesa" onChange={event => edit({ ...draft, title: event.target.value })} /></label>
+      <label className="form-label">Përmbajtja<textarea className="field" rows={8} value={draft.body} maxLength={8000} placeholder="Si e merr klienti porosinë, sa kushton dërgesa, sa zgjat…" onChange={event => edit({ ...draft, body: event.target.value })} /></label>
       <p className="muted-copy">Agjenti e përdor sapo e shton. Mund ta fikësh më vonë.</p>
+      {warning && <CheckPanel warning={warning} />}
       {error && <p className="learn-error" role="alert">{error}</p>}
     </div>
     <div className="learn-modal-actions"><span className="learn-modal-spacer" />
-      <button type="button" className="btn btn-primary" disabled={busy || draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={() => void add()}>{busy ? "Po shtohet…" : "Shto njohurinë"}</button>
+      {warning
+        ? <><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setWarning(null)}>Ndrysho tekstin</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void add(true)}>{busy ? "Po shtohet…" : "Shto gjithsesi"}</button></>
+        : <button type="button" className="btn btn-primary" disabled={busy || checking || draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={() => void add()}>{checking ? "Po kontrollohet…" : busy ? "Po shtohet…" : "Shto njohurinë"}</button>}
     </div>
   </>;
 }

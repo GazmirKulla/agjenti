@@ -51,6 +51,10 @@
 .learn-compare p { margin: 0; white-space: pre-wrap; font-size: 14px; }
 .learn-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 14px; border-top: 1px solid var(--line); }
 .learn-error { margin: 0; color: var(--danger, #b42318); font-size: 13px; }
+/* The check before Ruaj: knowledge that says otherwise or speaks of the same thing, for the owner to decide. */
+.learn-check { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--warning, #b54708); border-radius: 10px; background: color-mix(in srgb, var(--warning, #b54708) 8%, transparent); font-size: 13px; }
+.learn-check p { margin: 0; }
+.learn-check .learn-modal-lines { margin: 0; }
 .learn-empty { display: grid; gap: 8px; justify-items: start; }
 .learn-empty h2 { margin: 0; font-size: 17px; }
 .learn-empty p { margin: 0; }
