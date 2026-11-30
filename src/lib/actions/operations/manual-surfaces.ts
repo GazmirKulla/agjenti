@@ -41,6 +41,7 @@ export const manualSurfaces = {
   "src/lib/agent-configuration/actions.ts#restoreConfiguration": {"operation": "agent.restore"},
   "src/lib/business-profile/actions.ts#saveBusinessProfile": {"operation": "agent.configure"},
   "src/lib/knowledge/proposal-actions.ts#compareSourceProposal": {"exception": "Read-only: compares one pending source proposal with the knowledge in use by meaning, with verbatim evidence checked on the server; changes nothing."},
+  "src/lib/knowledge/actions.ts#checkKnowledgeDraft": {"exception": "Read-only: compares the knowledge form's text with the knowledge in use by meaning before Ruaj, as the Assistant's knowledge.save is checked before Konfirmo; changes nothing."},
   "src/lib/knowledge/proposal-actions.ts#testSourceProposal": {"exception": "Isolated test turns (now and with the proposal) in test mode; nothing is saved and no customer is messaged."},
   "src/lib/knowledge/proposal-actions.ts#reviewKnowledgeAction": {"exception": "Read-only: reviews what the agent reads and proposes merges, moves to the profile and conflicts; changes nothing."},
   "src/lib/knowledge/proposal-actions.ts#applyReorganizeAction": {"operation": "knowledge.save"},
