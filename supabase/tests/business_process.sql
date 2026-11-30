@@ -18,7 +18,7 @@ begin
  if (select operating_workflow from business_discovery where business_id=b) is distinct from process then raise exception 'Journey missing';end if;
  if (select source_profile->>'website' from business_discovery where business_id=b)<>'https://studio.test' then raise exception 'Website missing';end if;
  if (select source_profile ? 'access_token' from business_discovery where business_id=b) then raise exception 'Provider payload leaked';end if;
- if exists(select 1 from products where business_id=b) or exists(select 1 from workflows where business_id=b) then raise exception 'Descriptive journey became product execution';end if;
+ if exists(select 1 from products where business_id=b) then raise exception 'Descriptive journey became product execution';end if;
  sig:=business_setup_status(b)->>'signature';
  manual:=jsonb_set(jsonb_set(process,'{source}','"manual"'),'{enabled}','false');
  begin

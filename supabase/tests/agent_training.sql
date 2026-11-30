@@ -2,15 +2,12 @@
 begin;
 insert into auth.users(id,email) values('00000000-0000-4000-8000-000000000091','training-owner@example.test'),('00000000-0000-4000-8000-000000000092','training-other@example.test');
 do $$
-declare b uuid; other_b uuid; w uuid; other_w uuid; lesson uuid; before_signature text; changed_signature text; original_revision integer;
+declare b uuid; other_b uuid; lesson uuid; before_signature text; changed_signature text; original_revision integer;
 begin
  perform complete_business_onboarding('00000000-0000-4000-8000-000000000091','{"name":"Training owner","useCases":[]}','Support');
  perform complete_business_onboarding('00000000-0000-4000-8000-000000000092','{"name":"Training other","useCases":[]}','Support');
  select business_id into b from business_users where user_id='00000000-0000-4000-8000-000000000091';
  select business_id into other_b from business_users where user_id='00000000-0000-4000-8000-000000000092';
- insert into workflows(business_id,name) values(b,'Training order') returning id into w;
- insert into workflows(business_id,name) values(other_b,'Other order') returning id into other_w;
- insert into workflow_steps(workflow_id,key,kind,position) values(w,'collect_size','choice',0);
  before_signature:=business_setup_status(b)->>'signature';
  if before_signature<>pre_training_business_setup_status(b)->>'signature' then raise exception 'Untrained business fingerprint changed'; end if;
  insert into business_setup(business_id,tested_signature,tested_at) values(b,before_signature,now()) on conflict(business_id) do update set tested_signature=excluded.tested_signature;
@@ -27,14 +24,14 @@ begin
  update agent_training_memories set is_active=true where id=lesson;
  if business_setup_status(b)->>'signature'=before_signature then raise exception 'Re-enabled memory missing'; end if;
  begin
-  insert into agent_training_memories(business_id,kind,instruction,workflow_id) values(b,'workflow','Other workflow',other_w);
-  raise exception 'Cross-tenant workflow accepted';
+  -- Linear workflows no longer exist: a lesson is never scoped to one.
+  insert into agent_training_memories(business_id,kind,instruction,workflow_id) values(b,'workflow','Old workflow',gen_random_uuid());
+  raise exception 'Workflow lesson accepted';
  exception when raise_exception then if sqlerrm<>'training_workflow_tenant' then raise; end if; end;
  begin
-  insert into agent_training_memories(business_id,kind,instruction,workflow_id,step_key) values(b,'workflow','Invalid step',w,'missing_step');
-  raise exception 'Invalid step accepted';
+  insert into agent_training_memories(business_id,kind,instruction,workflow_id,step_key) values(b,'workflow','Old step',null,'missing_step');
+  raise exception 'Workflow step lesson accepted';
  exception when raise_exception then if sqlerrm<>'training_step_missing' then raise; end if; end;
- insert into agent_training_memories(business_id,kind,instruction,workflow_id,step_key) values(b,'workflow','Explain sizes',w,'collect_size');
  begin
   update agent_training_memories set business_id=other_b where id=lesson;
   raise exception 'Tenant change accepted';
@@ -42,10 +39,6 @@ begin
  delete from agent_training_memories where id=lesson;
  if not exists(select 1 from agent_training_events where memory_id=lesson and operation='DELETE' and before_value->>'instruction'='Shkurt dhe pa emoji') then raise exception 'Deleted lesson audit missing'; end if;
  if (select count(*) from agent_training_events where memory_id=lesson)<>5 then raise exception 'Revision audit missing'; end if;
- update workflow_steps set key='size_updated' where workflow_id=w and key='collect_size';
- if not exists(select 1 from agent_training_memories where workflow_id=w and step_key='size_updated' and revision=2) then raise exception 'Workflow step rename did not adapt training'; end if;
- delete from workflow_steps where workflow_id=w and key='size_updated';
- if exists(select 1 from agent_training_memories where workflow_id=w and step_key is not null) then raise exception 'Deleted workflow step retained training'; end if;
  insert into agent_training_memories(business_id,kind,instruction) values(b,'style','Keep replies concise');
  if has_table_privilege('authenticated','agent_training_memories','insert') or has_table_privilege('authenticated','agent_training_memories','update') or has_table_privilege('authenticated','agent_training_memories','delete') then raise exception 'Direct training write exposed'; end if;
 end $$;

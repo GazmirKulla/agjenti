@@ -28,7 +28,9 @@ begin
  if to_regprocedure('public.save_products_with_visual_flow(uuid,uuid,integer,text,text,jsonb)') is not null
   or to_regprocedure('public.save_product_workflow(uuid,uuid,uuid,integer,jsonb,text,text,uuid,jsonb)') is not null
   or to_regprocedure('public.apply_assistant_orderflow(uuid,uuid,uuid,text,jsonb,jsonb)') is not null then raise exception 'order workflow writer still present'; end if;
- if exists(select 1 from public.products where workflow_id is not null) or exists(select 1 from public.workflows) then raise exception 'order workflows still linked'; end if;
- raise notice 'PASS: owner order flows refused (draft, version, product links), automatic process kept, writers dropped, no linked products';
+ if exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='workflow_id')
+  or to_regclass('public.workflows') is not null or to_regclass('public.workflow_steps') is not null
+  or to_regclass('public.linear_workflow_versions') is not null or to_regclass('public.product_workflow_drafts') is not null then raise exception 'order workflow tables still present'; end if;
+ raise notice 'PASS: owner order flows refused (draft, version, product links), automatic process kept, writers and tables dropped';
 end $$;
 rollback;

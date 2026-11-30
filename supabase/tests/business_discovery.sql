@@ -62,9 +62,8 @@ begin
  select revision into rev from business_discovery where business_id=b;
  perform confirm_business_discovery(b,u,rev,0,draft,entities,'{"source":"generated","signals":{"businessType":"fashion"}}','{"name":"Manual correction","useCases":[]}');
  -- A new priced product goes on sale with the automatic process: no template or workflow is copied.
- if not exists(select 1 from products p where p.id='00000000-0000-4000-8000-000000000111' and p.is_active and p.workflow_id is null and p.business_id=b) then raise exception 'Product setup failed';end if;
- if exists(select 1 from workflows where business_id=b) then raise exception 'Template workflow copied';end if;
- if not exists(select 1 from products where id=old_product and name='Manual product' and is_active and workflow_id is null) then raise exception 'Existing product changed';end if;
+ if not exists(select 1 from products p where p.id='00000000-0000-4000-8000-000000000111' and p.is_active and p.business_id=b) then raise exception 'Product setup failed';end if;
+ if not exists(select 1 from products where id=old_product and name='Manual product' and is_active) then raise exception 'Existing product changed';end if;
  if not exists(select 1 from ai_agents where id='00000000-0000-4000-8000-000000000113' and is_active) then raise exception 'Agent setup failed';end if;
  if not exists(select 1 from knowledge_entries where business_id=b and intent_key='service' and title='Konsultim') then raise exception 'Service setup failed';end if;
  if (select auto_reply from businesses where id=b) then raise exception 'Automatic replies unexpectedly enabled';end if;

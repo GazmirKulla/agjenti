@@ -29,7 +29,9 @@ export async function normalizeSource(
   purpose: "catalog" | "onboarding" = "catalog",
 ) {
   const onboarding = purpose === "onboarding";
-  const allowedTargets = onboarding ? ["profile", "knowledge"] as const : targets;
+  // Workflows are never read from a source: orders come from the products, and the business's process is
+  // prepared separately (prepareBusinessProcess). "workflow" stays a review section, not an entity.
+  const allowedTargets = onboarding ? ["profile", "knowledge"] as const : targets.filter(target => target !== "workflow");
   const allowedFields = onboarding ? { profile: fields.profile, knowledge: fields.knowledge } : fields;
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,

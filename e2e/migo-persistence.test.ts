@@ -313,7 +313,7 @@ it("closing a plan is revision-fenced, durable and never a backend execution out
   expect(view.messages.some(m => m.kind === "backend_outcome")).toBe(false);
 });
 it("visual drafts retain reviewable definitions; order workflow drafts from before are refused", async () => {
-  const counts = () => sql("select jsonb_build_array((select count(*) from workflows),(select count(*) from linear_workflow_versions),(select count(*) from visual_workflow_versions),(select count(*) from assistant_visual_requests));");
+  const counts = () => sql("select jsonb_build_array((select count(*) from visual_workflow_versions),(select count(*) from assistant_visual_requests));");
   const before = counts(), productId = randomUUID();
   expect((await admin.from("products").insert({ id: productId, business_id: business, name: "UX3 workflow fixture", is_active: false })).error).toBeNull();
   

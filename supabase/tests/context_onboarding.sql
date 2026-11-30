@@ -35,7 +35,7 @@ begin
  if not exists(select 1 from ai_agents where id=starter and is_active and instructions='Use verified business knowledge.') then raise exception 'Starter not prepared';end if;
  if (select dashboard_profile from businesses where id=b) is distinct from profile then raise exception 'Generated profile not prepared';end if;
  if not exists(select 1 from knowledge_entries where business_id=b and title='Shipping' and is_active) then raise exception 'Knowledge not saved';end if;
- if exists(select 1 from products where business_id=b) or exists(select 1 from workflows where business_id=b) then raise exception 'Context created an offer/workflow';end if;
+ if exists(select 1 from products where business_id=b) then raise exception 'Context created an offer/workflow';end if;
  if (select auto_reply from businesses where id=b) then raise exception 'Setup enabled automatic sending';end if;
  if (select tested from jsonb_to_record(business_setup_status(b)) as s(tested boolean)) then raise exception 'Setup faked a test';end if;
  if not exists(select 1 from business_discovery where business_id=b and confirmed_at is not null) then raise exception 'Setup still requires confirmation';end if;
