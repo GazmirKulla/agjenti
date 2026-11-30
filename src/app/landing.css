@@ -254,8 +254,8 @@
 
 .lp-flow-grid {
   --lp-flow-track: color-mix(in srgb, var(--lp-signal) 54%, var(--surface));
-  /* Phone sized to fit the longest example (Porosi) so switching examples never moves the layout. */
-  --lp-chat-height: 575px;
+  /* One phone size everywhere: iPhone proportions, never stretched by the window. */
+  --lp-phone-width: 300px;
   display: grid;
   grid-template-columns: minmax(0, 368px) clamp(48px, 6vw, 76px) minmax(0, 410px);
   grid-template-areas: "client chat-line agent";
@@ -550,7 +550,10 @@
   grid-area: client;
   display: flex;
   flex-direction: column;
-  block-size: var(--lp-chat-height);
+  align-self: center;
+  justify-self: center;
+  inline-size: min(var(--lp-phone-width), 100%);
+  aspect-ratio: 9 / 19;
   position: relative;
   padding: 0;
   overflow: hidden;
@@ -1245,7 +1248,6 @@
   }
 
   .lp-flow-grid {
-    --lp-chat-height: 600px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage";
     gap: 14px;
@@ -1298,6 +1300,11 @@
       opacity .65s ease,
       filter .65s ease,
       box-shadow .5s ease;
+  }
+
+  /* The phone keeps its own size; only very narrow screens shrink it, in proportion. */
+  .lp-stage > .lp-client {
+    inline-size: min(84%, var(--lp-phone-width));
   }
 
   .lp-flow-grid .lp-stage > [data-stage="front"] {
