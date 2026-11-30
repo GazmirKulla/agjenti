@@ -18,7 +18,7 @@ const examples = [
   {
     id: "order", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
     tagline: "Porosi në Instagram",
-    business: { name: "Atelier Ema", description: "Çanta dhe aksesorë të punuar me dorë" },
+    business: { name: "Atelier Ema", image: "/landing/atelier-ema.svg", description: "Çanta dhe aksesorë të punuar me dorë" },
     participant: { name: "Era H.", initials: "EH" },
     sharedPost: "Çantë bezhë",
     sharedPostImage: "/landing/canta-bezhe.svg",
@@ -42,7 +42,7 @@ const examples = [
   {
     id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
     tagline: "Rezervim në WhatsApp",
-    business: { name: "Studio Vita", description: "Konsulta dhe trajtime fizioterapie" },
+    business: { name: "Studio Vita", image: "/landing/studio-vita.svg", description: "Konsulta dhe trajtime fizioterapie" },
     participant: { name: "Ardi M.", initials: "AM" },
     question: "A keni orar nesër për një konsultë?",
     reply: "Ora 10:00 është e lirë. Ta rezervoj?",
@@ -64,7 +64,7 @@ const examples = [
   {
     id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
     tagline: "Orari në Instagram",
-    business: { name: "Kafe Lumi", description: "Kafene dhe ëmbëlsira në qendër" },
+    business: { name: "Kafe Lumi", image: "/landing/kafe-lumi.svg", description: "Kafene dhe ëmbëlsira në qendër" },
     participant: { name: "Lina K.", initials: "LK" },
     question: "Deri në ç’orë jeni hapur sot?",
     reply: "Sot jemi hapur deri në orën 18:00.",
@@ -75,7 +75,7 @@ const examples = [
   {
     id: "catalog", label: "Katalog", source: "catalogs", icon: "link", channel: "whatsapp",
     tagline: "Katalog në WhatsApp",
-    business: { name: "Drita Lux", description: "Ndriçim për shtëpi dhe ambiente të jashtme" },
+    business: { name: "Drita Lux", image: "/landing/drita-lux.svg", description: "Ndriçim për shtëpi dhe ambiente të jashtme" },
     participant: { name: "Dren L.", initials: "DL" },
     question: "A keni katalog për ndriçim të jashtëm?",
     reply: "Po, po të dërgoj katalogun e ndriçimit të jashtëm.",
@@ -245,6 +245,7 @@ export function LandingHero() {
           <div className="lp-examples" role="group" aria-label="Shembuj ilustrues">
             {examples.map((item, index) => (
               <button key={item.id} type="button" aria-pressed={index === selected} aria-controls="flow-example" onClick={() => play(index)}>
+                <Image className="lp-business-photo" src={item.business.image} alt="" width={38} height={38} />
                 <span className="lp-example-text">
                   <strong>{item.business.name}</strong>
                   <small>{item.tagline}</small>
@@ -387,7 +388,7 @@ export function LandingHero() {
 
           <section className="lp-sources" data-focus={active("sources")} data-stage={stage("sources")} onClick={() => bringToFront("sources")}>
             <header className="lp-card-heading">
-              <span className="lp-card-icon"><Icon name="businesses" size={18} /></span>
+              <Image className="lp-business-photo" src={example.business.image} alt="" width={40} height={40} />
               <div><h3>{example.business.name}</h3><small>{example.business.description}</small></div>
             </header>
             <ul>
