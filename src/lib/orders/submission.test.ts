@@ -151,7 +151,8 @@ describe("W4 order submission boundary", () => {
     const photo = { fieldId: "photo", subject: "order", value: true, revision: 1, eventId: "e", evidence: "attachment:e" };
     state.instances.item1 = { id: "item1", definitionId: "definition", versionId: "pinned-v1", stepId: "done", status: "completed", facts: { photo } };
     state.instances.item2 = { id: "item2", definitionId: "definition", versionId: "pinned-v1", stepId: "done", status: "completed", facts: {} };
-    await submitConfirmedOrder({ ...args, actionId });
+    // The panel sends an empty selection when staff choose no photo of their own.
+    await submitConfirmedOrder({ ...args, actionId, files: {} });
     expect(m.rpc).toHaveBeenCalledWith("submit_process_order", expect.objectContaining({ p_files: { item1: { photo: ["business/conversation/item1.jpg"] } } }));
   });
   it("photos staff chose go under the one item; with several items they are refused before the database", async () => {

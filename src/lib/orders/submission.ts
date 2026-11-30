@@ -104,7 +104,8 @@ async function submitOrder(input: {businessId: string; conversationId: string; u
     // An order of several items (the basket's lines) carries each item's photos under that item.
     const owner = Object.values(snapshot.instances).find(i => i.action?.id === eligible[0].id);
     const lineItems = lineInstances(eligible[0].input?.lines);
-    let files: Record<string, unknown> | null = input.files ?? null;
+    // The panel always sends its selection; an empty one is no choice of staff's own.
+    let files: Record<string, unknown> | null = input.files && Object.keys(input.files).length ? input.files : null;
     if (lineItems) {
       if (files && lineItems.length !== 1) fail("files_per_item_unsupported");
       if (files) files = { [lineItems[0]]: files };
