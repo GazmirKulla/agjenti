@@ -35,7 +35,7 @@ const examples = [
     },
     sourceDetail: "Çantë bezhë · Në stok · 2 500 lekë",
     action: "Kontrollon stokun dhe çmimin",
-    registerAction: "Regjistron porosinë",
+    registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
     outcome: "Porosi te paneli", detail: "1 × Çantë bezhë · 2 500 lekë",
     notification: { title: "Porosi e re", body: "Era H. · 1 × Çantë bezhë · 2 500 lekë" },
   },
@@ -57,7 +57,7 @@ const examples = [
     },
     sourceDetail: "Konsultë · Nesër, 10:00 i lirë",
     action: "Kontrollon oraret e lira",
-    registerAction: "Rezervon takimin",
+    registerAction: "Rezervon takimin", registerStatus: "Agjenti rezervon takimin",
     outcome: "Takim në kalendar", detail: "Konsultë · Nesër, 10:00",
     notification: { title: "Rezervim i ri", body: "Ardi M. · Konsultë · Nesër, 10:00" },
   },
@@ -82,6 +82,29 @@ const examples = [
     sourceDetail: "Ndriçim i jashtëm · Katalog PDF",
     action: "Gjen katalogun përkatës",
     outcome: "Katalog i dërguar", detail: "Ndriçim i jashtëm · Lidhja në bisedë",
+  },
+  {
+    id: "puzzle", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
+    tagline: "Puzzle me foto në Instagram",
+    business: { name: "Puzzle Store", image: "/landing/puzzle-store.svg", description: "Puzzle të personalizuara me foton tënde" },
+    participant: { name: "Besa D.", initials: "BD" },
+    question: "Përshëndetje! A bëni puzzle me një foto timen?",
+    reply: <>Përshëndetje! Po, puzzle 500 copësh me foton tuaj kushton <b>1 800 lekë</b>. Ta porosis?</>,
+    confirmation: "Po, të lutem.",
+    contact: {
+      action: "Mbledh foton dhe të dhënat e dërgesës",
+      request: "Ju lutem më dërgoni foton, emrin, numrin e telefonit dhe adresën e dërgesës.",
+      customer: {
+        phone: "06X XXX XXXX",
+        address: "Rruga Myslym Shyri, nr. 8, Tiranë",
+      },
+      closing: "Fotoja është bashkëngjitur.",
+    },
+    sourceDetail: "Puzzle me foto · 500 copë · 1 800 lekë",
+    action: "Kontrollon produktin dhe çmimin",
+    registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
+    outcome: "Porosi te paneli", detail: "1 × Puzzle me foto, 500 copë · 1 800 lekë",
+    notification: { title: "Porosi e re", body: "Besa D. · Puzzle me foto · 1 800 lekë" },
   },
 ];
 
@@ -221,8 +244,8 @@ export function LandingHero() {
   }
 
   const sourceFound = reached("source");
-  const status = step === "result" ? example.outcome : step === "register" && example.registerAction
-    ? example.id === "order" ? "Agjenti krijon porosinë" : "Agjenti rezervon takimin"
+  const status = step === "result" ? example.outcome : step === "register" && example.registerStatus
+    ? example.registerStatus
     : phase?.label ?? "Demonstrimi i plotë";
   const packet = phase && <i style={{ animationDuration: `${phase.duration}ms` }} />;
   const agentActions: { from: Step; until: Step; label: string; icon: string }[] = [
