@@ -1,4 +1,5 @@
 import { loadSetupStatus } from "@/lib/setup/status";
+import { checkKnowledgeWrites, writeCheckNotice } from "@/lib/knowledge/write-check";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { executeSettingsOperation, isSettingsOperation, prepareSettingsOperation } from "@/lib/settings/operations";
 import { after } from "next/server";
@@ -233,10 +234,14 @@ export async function prepareOperation(businessId: string, userId: string, key: 
       const configuration = await prepareConfiguration(businessId, configurationRequests(operation, input, snapshot, requestId),
         { fence: operation === "agent.configure" || operation === "agent.behavior" });
       snapshot = { ...snapshot, configuration };
-      if (configuration.lines.length) preview.fields = configuration.lines;
+      // A knowledge text created or rewritten here is compared with the active knowledge before the owner confirms;
+      // what it finds is part of the same review and blocks nothing.
+      const check = await checkKnowledgeWrites(businessId, configuration.changes);
+      if (configuration.lines.length || check.lines.length) preview.fields = [...configuration.lines, ...check.lines];
       preview.configuration = true;
       const inactive = operation === "agent.communication" && (snapshot.before as Record<string, unknown>).is_active === false ? " Agjenti është joaktiv: nuk u përgjigjet klientëve derisa ta aktivizosh." : "";
-      preview.notice = operation === "agent.communication" && input.mode === "discard" ? "Hedh poshtë ndryshimet në pritje. Udhëzimet në përdorim nuk ndryshojnë." : `${configurationNotice}${inactive}`;
+      const checked = writeCheckNotice(check);
+      preview.notice = operation === "agent.communication" && input.mode === "discard" ? "Hedh poshtë ndryshimet në pritje. Udhëzimet në përdorim nuk ndryshojnë." : `${checked ? `${checked} ` : ""}${configurationNotice}${inactive}`;
     } catch (error) {
       if (error instanceof ConfigurationError) throw new OperationError(error.message, error.code === "stale" ? "stale" : "invalid_input");
       throw error;

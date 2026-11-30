@@ -58,16 +58,24 @@ export function validMatches(raw: unknown, entries: { id: string; title: string;
  */
 export async function compareProposal(businessId: string, id: string, edit?: { title?: unknown; body?: unknown }): Promise<ProposalComparison> {
   const proposal = applyProposalEdit(await readProposal(businessId, id), edit);
+  return { proposal, ...await compareWithActiveKnowledge(businessId, proposal, [proposal.id]) };
+}
+
+/**
+ * The active knowledge about the same topic as one text, found by meaning, with where they disagree. Shared by the
+ * review of a proposal and the check before a knowledge write is confirmed; reads only, changes nothing.
+ */
+export async function compareWithActiveKnowledge(businessId: string, candidate: { title: string; body: string }, excludeIds: string[] = []) {
   const { data, error } = await createServiceSupabase().from("knowledge_entries").select("id,title,body,intent_key,updated_at")
     .eq("business_id", businessId).eq("is_active", true).limit(200);
   if (error) throw new Error("Njohuritë nuk u lexuan. Provo përsëri.");
-  const entries = (data ?? []).filter(entry => entry.intent_key !== "service" && entry.id !== proposal.id);
+  const entries = (data ?? []).filter(entry => entry.intent_key !== "service" && !excludeIds.includes(entry.id));
   if (!process.env.OPENAI_API_KEY?.trim()) throw new CompareUnavailable();
   let raw: unknown;
   try {
     const response = await withAiUsage(businessId, () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30000, maxRetries: 0 }).responses.create({
       model: modelFor("utility"), store: false, max_output_tokens: 3000, instructions: PROPOSAL_COMPARE_PROMPT(),
-      input: JSON.stringify({ proposal: { title: proposal.title.slice(0, 500), body: proposal.body.slice(0, 4000) },
+      input: JSON.stringify({ proposal: { title: candidate.title.slice(0, 500), body: candidate.body.slice(0, 4000) },
         candidates: entries.map((entry, index) => ({ index, title: entry.title.slice(0, 500), body: entry.body.slice(0, 3000) })) }),
       text: { format: { type: "json_schema", name: "proposal_compare", strict: true, schema } },
     }));
@@ -75,7 +83,7 @@ export async function compareProposal(businessId: string, id: string, edit?: { t
     raw = JSON.parse(response.output_text);
   } catch { throw new CompareUnavailable(); }
   const question = typeof (raw as { question?: unknown })?.question === "string" ? ((raw as { question: string }).question).trim().slice(0, 300) : "";
-  return { proposal, current: validMatches(raw, entries), question };
+  return { current: validMatches(raw, entries), question };
 }
 
 /** The knowledge the agent would read with the proposal in use: the proposal on, the entries it replaces off. */
