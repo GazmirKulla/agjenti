@@ -44,3 +44,19 @@ it("stores the Assistant's clarifying question as its reply, not as an interrupt
  expect(m.write.mock.calls[1][0].p_payload.content).toBe("Si dëshiron ta titullosh këtë njohuri?");
  expect(result).toMatchObject({clarifying:true,message:"Si dëshiron ta titullosh këtë njohuri?"});
 });
+
+it("records why a request was interrupted, as a code from the kind of error, and still fails it", async () => {
+ const { AssistantError } = await import("./model");
+ const { PersistenceError } = await import("./persistence");
+ const cases: [Error, string][] = [[new AssistantError("Kërkesë e pavlefshme."), "assistant_refusal"], [new PersistenceError("Biseda ndryshoi.", 409), "stale"],
+  [Object.assign(Error("rate limited"), { status: 429 }), "provider_429"], [new TypeError("x is undefined"), "unexpected"]];
+ vi.spyOn(console, "error").mockImplementation(() => undefined);
+ for (const [error, reason] of cases) {
+  m.write.mockClear(); m.events.mockClear(); m.revision = 1;
+  await expect(persistedTurn({ businessId: "b", userId: "u", modules: [], catalogSource: "internal" },
+   { conversationId: "00000000-0000-4000-8000-000000000001", requestId: "00000000-0000-4000-8000-000000000004", revision: 1 },
+   { mode: "plan", content: "Kërkesë" }, async () => { throw error; })).rejects.toBe(error);
+  expect(m.write.mock.calls.map(([args]) => args.p_operation)).toEqual(["begin", "fail"]);
+  expect(m.events).toHaveBeenCalledWith([expect.objectContaining({ businessId: "b", capability: "assistant.turn", point: "interrupted", reason, ref: "00000000-0000-4000-8000-000000000004" })]);
+ }
+});

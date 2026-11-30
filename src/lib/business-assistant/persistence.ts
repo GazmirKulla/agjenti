@@ -1,5 +1,6 @@
 import { semanticConversationTitle } from "@/lib/conversations/semantic-title";
 import { recordSystem } from "@/lib/tracking/system-events";
+import { failureCode, logUnexpected } from "@/lib/tracking/failure";
 import { storableBlocks } from "./blocks";
 import { trackBlockStorage } from "@/lib/tracking/assistant-events";
 import { readConfigurationProgress } from "@/lib/actions/operations/plans";
@@ -186,6 +187,9 @@ export async function persistedTurn(
     return { ...result, persistence };
   } catch (error) {
     try { await writeConversation(access, id, "fail", null, requestId, { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+    // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
+    logUnexpected("assistant_turn", "assistant.turn", requestId, error);
+    await recordSystem("assistant.turn", "interrupted", { businessId: access.businessId, reason: failureCode(error), ref: requestId });
     throw error;
   }
 }
