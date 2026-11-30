@@ -1,7 +1,7 @@
 ---
 titulli: Kuptimi i mesazhit të klientit
 perdorimi: Për çdo mesazh të klientit, para përgjigjes: kupton çfarë kërkon, çfarë të dhënash jep dhe në cilin hap të procesit ndodhet.
-merr: Mesazhi, mesazhet e mëparshme të klientit në të njëjtën kërkesë (requestMessages), historiku i fundit, procesi aktiv, fushat që priten, njohuritë e biznesit.
+merr: Mesazhi, mesazhet e mëparshme të klientit në të njëjtën kërkesë (requestMessages), historiku i fundit, procesi aktiv, fushat që priten, katalogu dhe udhëzimet e biznesit (pa njohuritë, që i përdor përgjigjja).
 kthen: Vëzhgime të strukturuara (fakte, qëllime, përgjigje ndaj pyetjeve) — kurrë leje për veprime.
 modeli: customer
 kodi: src/lib/orchestration/observation.ts

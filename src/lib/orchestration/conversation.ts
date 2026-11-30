@@ -152,11 +152,12 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     campaigns: mode === "live" && transport ? await campaignContext(params.businessId, transport.conversationId) : undefined,
     prospect: await prospectRead,
   };
-  // The reading of the message gets only what it acts on: the process, catalog, knowledge, booking lookups, campaigns
-  // and attachments. The public profile, the reply's communication policy and a prospect's public Instagram are for
-  // the reply only; the prospect's captions never reach the reading that can start or approve a process.
+  // The reading of the message gets only what it acts on: the process, catalog, booking lookups, campaigns and
+  // attachments. Knowledge answers questions, which is the reply's work: no reading, condition or catalog reference
+  // depends on it. The public profile, the reply's communication policy and a prospect's public Instagram are for the
+  // reply only; the prospect's captions never reach the reading that can start or approve a process.
   const interpretContext = { bookingLookups: context.bookingLookups, businessTimezone: context.businessTimezone, instructions: context.instructions,
-    businessProcess: context.businessProcess, products: context.products, services: context.services, knowledge: context.knowledge,
+    businessProcess: context.businessProcess, products: context.products, services: context.services,
     attachments: context.attachments, campaigns: context.campaigns };
   // Which profile sections the reply was given (names only), or that the read failed: for the owner's test.
   trace?.({ stage: "context", label: "Business profile in reply context", data: { status: businessRead.error ? "unavailable" : "complete",

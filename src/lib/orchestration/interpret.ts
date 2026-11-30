@@ -25,7 +25,7 @@ export async function interpretCustomer(input: {
   env: Environment;
   history: { role: "user" | "assistant"; content: string }[];
   deadline: number;
-  businessContext?: { instructions: string; knowledge: unknown };
+  businessContext?: { instructions: string };
   observationExtras?: ObservationExtras;
 }): Promise<Interpretation> {
   const startedAt = Date.now();
