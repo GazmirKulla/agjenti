@@ -4,7 +4,7 @@ import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
 import { applyRequestedWorkflow } from "./workflow-apply";
 import { configurationInstructions, workflowPlanningContract, automationInstructions, actionPlanInstructions, workflowEditorInstructions as baseWorkflowInstructions } from "./prompts";
-import { reviewConfigurationRequest } from "./configuration-review";
+import { ConfigurationClarification, reviewConfigurationRequest } from "./configuration-review";
 import { parseConfigurationSteps } from "@/lib/actions/operations/configuration-policy";
 import { prepareConfigurationPlan, executeConfigurationPlan, loadConfigurationPlan, renewConfigurationPlan, type ConfigurationPlan } from "@/lib/actions/operations/plans";
 import { prepareOperationPlan, resumeOperationPlan, executeOperationPlan, type PreparedPlan } from "@/lib/actions/operations/plans";
@@ -524,11 +524,19 @@ export async function planRequest(
         ? formatOwnerReply(result.message, proposal.action === "clarify" ? resultBlocks : []) : {}),
       ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     });
+    // The configuration review asked a question: the owner gets it as a reply, nothing is prepared or changed.
+    const askInstead = (error: unknown): Promise<PlanResult> => {
+      if (!(error instanceof ConfigurationClarification)) throw error;
+      const capability = proposal.action.startsWith("configuration_") ? "assistant.configuration_apply" : assistantCapability(proposal.action, proposalOperationKey(proposal));
+      return trackAssistantPreparation(access.businessId, capability, randomUUID(), async () => finish({ message: error.message, clarifying: true }));
+    };
     if (proposal.action === "configuration_resume") {
       const id = proposal.changes.find(c=>c.field === "plan_id")?.value;
       if (!id || proposal.id !== null) throw new AssistantError("Zgjidh konfigurimin që dëshiron të vazhdosh.");
       const plan = await loadConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
-      const review = await reviewConfigurationRequest(text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request});
+      let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
+      try { review = await reviewConfigurationRequest(text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request}); }
+      catch (error) { return askInstead(error); }
       await renewConfigurationPlan(access.businessId,access.userId,plan,review,access.accessToken);
       if (plan.steps.some(s => containsAuthoredContent(s.definition))) return configurationContentPreview(access, await loadConfigurationPlan(access.businessId, access.userId, id, access.accessToken));
       const result=await executeConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
@@ -546,7 +554,9 @@ export async function planRequest(
         continue;
       }
       for (const step of steps) if (step.key === "workflow.configure") step.input.request = text;
-      const review = await reviewConfigurationRequest(text, history, steps, context);
+      let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
+      try { review = await reviewConfigurationRequest(text, history, steps, context); }
+      catch (error) { return askInstead(error); }
       const plan = await prepareConfigurationPlan(access.businessId, access.userId, steps, review, access.accessToken);
       if (steps.some(containsAuthoredContent)) return configurationContentPreview(access, plan);
       const result = await executeConfigurationPlan(access.businessId, access.userId, plan.id, access.accessToken);
@@ -678,7 +688,8 @@ export async function planRequest(
         ? [{ key: values.key, input: JSON.parse(values.input) }]
         : JSON.parse(values.steps);
       if (Array.isArray(steps) && steps.some(containsAuthoredContent))
-        await reviewConfigurationRequest(text, history, steps, context);
+        try { await reviewConfigurationRequest(text, history, steps, context); }
+        catch (error) { return askInstead(error); }
     }
     const prepared = await prepareProposal(access, proposal, timezone, expected);
     return finish(prepared);

@@ -34,3 +34,13 @@ it("commits the semantic title with the reply and records it after storage", asy
  expect(m.write.mock.invocationCallOrder.at(-1)).toBeLessThan(m.events.mock.invocationCallOrder.at(-1)!);
  m.titleGenerated=undefined;
 });
+
+it("stores the Assistant's clarifying question as its reply, not as an interrupted request", async () => {
+ m.write.mockClear();m.revision=1;
+ const result=await persistedTurn({businessId:"b",userId:"u",modules:["knowledge"],catalogSource:"internal"},
+ {conversationId:"00000000-0000-4000-8000-000000000001",requestId:"00000000-0000-4000-8000-000000000003",revision:1},
+ {mode:"plan",content:"Shto një njohuri"},async()=>({clarifying:true,message:"Si dëshiron ta titullosh këtë njohuri?"}));
+ expect(m.write.mock.calls.map(([args])=>args.p_operation)).toEqual(["begin","finish"]);
+ expect(m.write.mock.calls[1][0].p_payload.content).toBe("Si dëshiron ta titullosh këtë njohuri?");
+ expect(result).toMatchObject({clarifying:true,message:"Si dëshiron ta titullosh këtë njohuri?"});
+});
