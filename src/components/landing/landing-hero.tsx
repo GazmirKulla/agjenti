@@ -6,17 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/logo";
 import { Icon } from "@/components/dashboard/icon";
 
-const sources = [
-  { id: "knowledge", label: "Njohuritë", icon: "knowledge" },
-  { id: "products", label: "Produktet", icon: "products" },
-  { id: "services", label: "Shërbimet", icon: "briefcase" },
-  { id: "catalogs", label: "Katalogët", icon: "file" },
-];
-
 // Illustrative scenarios only. They never send messages or create records.
 const examples = [
   {
-    id: "order", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
+    id: "order", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
     tagline: "Porosi në Instagram",
     business: { name: "Atelier Ema", image: "/landing/atelier-ema.svg", description: "Çanta dhe aksesorë të punuar me dorë" },
     participant: { name: "Era H.", initials: "EH" },
@@ -33,6 +26,7 @@ const examples = [
         address: "Rruga e Dibrës, nr. 12, Tiranë",
       },
     },
+    otherEntries: ["Çantë e zezë", "Portofol lëkure"],
     sourceDetail: "Çantë bezhë · Në stok · 2 500 lekë",
     action: "Kontrollon stokun dhe çmimin",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
@@ -41,7 +35,7 @@ const examples = [
     item: { name: "Çantë bezhë", specs: "Sasia 1 · 2 500 lekë" },
   },
   {
-    id: "booking", label: "Rezervim", source: "services", icon: "calendar", channel: "whatsapp",
+    id: "booking", label: "Rezervim", source: "Oraret e lira", icon: "calendar", channel: "whatsapp",
     tagline: "Rezervim në WhatsApp",
     business: { name: "Studio Vita", image: "/landing/studio-vita.svg", description: "Konsulta dhe trajtime fizioterapie" },
     participant: { name: "Ardi M.", initials: "AM" },
@@ -56,6 +50,8 @@ const examples = [
       },
       closing: "Faleminderit!",
     },
+    services: ["Fizioterapi", "Masazh terapeutik", "Konsultë"],
+    otherEntries: ["Nesër, 09:00 · Zënë", "Nesër, 09:30 · Zënë"],
     sourceDetail: "Konsultë · Nesër, 10:00 i lirë",
     action: "Kontrollon oraret e lira",
     registerAction: "Rezervon takimin", registerStatus: "Agjenti rezervon takimin",
@@ -64,29 +60,31 @@ const examples = [
     item: { name: "Konsultë", specs: "Nesër, 10:00 · Studio Vita" },
   },
   {
-    id: "answer", label: "Informacion", source: "knowledge", icon: "inbox", channel: "instagram",
+    id: "answer", label: "Informacion", source: "Orari i biznesit", icon: "inbox", channel: "instagram",
     tagline: "Orari në Instagram",
     business: { name: "Kafe Lumi", image: "/landing/kafe-lumi.svg", description: "Kafene dhe ëmbëlsira në qendër" },
     participant: { name: "Lina K.", initials: "LK" },
     question: "Deri në ç’orë jeni hapur sot?",
     reply: "Sot jemi hapur deri në orën 18:00.",
+    otherEntries: ["Dje · 09:00–18:00", "Nesër · 09:00–18:00"],
     sourceDetail: "Orari i sotëm · 09:00–18:00",
     action: "Gjen orarin e biznesit",
     outcome: "Përgjigje në bisedë", detail: "Klienti mori orarin e sotëm",
   },
   {
-    id: "catalog", label: "Katalog", source: "catalogs", icon: "link", channel: "whatsapp",
+    id: "catalog", label: "Katalog", source: "Katalogët", icon: "link", channel: "whatsapp",
     tagline: "Katalog në WhatsApp",
     business: { name: "Drita Lux", image: "/landing/drita-lux.svg", description: "Ndriçim për shtëpi dhe ambiente të jashtme" },
     participant: { name: "Dren L.", initials: "DL" },
     question: "A keni katalog për ndriçim të jashtëm?",
     reply: "Po, po të dërgoj katalogun e ndriçimit të jashtëm.",
+    otherEntries: ["Ndriçim për kuzhinë", "Ndriçim për sallon"],
     sourceDetail: "Ndriçim i jashtëm · Katalog PDF",
     action: "Gjen katalogun përkatës",
     outcome: "Katalog i dërguar", detail: "Ndriçim i jashtëm · Lidhja në bisedë",
   },
   {
-    id: "puzzle", label: "Porosi", source: "products", icon: "cart", channel: "instagram",
+    id: "puzzle", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
     tagline: "Puzzle me foto në Instagram",
     business: { name: "Zana Store", image: "/landing/zana-store.png", description: "Puzzle të personalizuara me foton tënde" },
     participant: { name: "Besa D.", initials: "BD" },
@@ -102,6 +100,7 @@ const examples = [
       },
       closing: "Fotoja është bashkëngjitur.",
     },
+    otherEntries: ["Puzzle me 24 copë", "Puzzle me 54 copë"],
     sourceDetail: "Puzzle me foto · 500 copë · 1 800 lekë",
     action: "Kontrollon produktin dhe çmimin",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
@@ -115,17 +114,14 @@ const transferDuration = 850;
 const inboxArrivalDuration = 1100;
 
 const steps = {
-  // Empty chat first, so the viewer sees the first message arrive.
-  waiting: { card: "client", duration: 700, label: "Në pritje të mesazhit të klientit", icon: "inbox" },
-  typingMessage: { card: "client", duration: 1500, label: "Klienti po shkruan", icon: "edit" },
   typingConfirmation: { card: "client", duration: 1300, label: "Klienti po shkruan", icon: "edit" },
   typingDetails: { card: "client", duration: 1600, label: "Klienti po shkruan", icon: "edit" },
   inboxMessage: { card: "client", duration: inboxArrivalDuration, label: "Mesazhi mbërrin në Inbox", icon: "inbox" },
   forwardMessage: { card: "client", duration: transferDuration, label: "Mesazhi kalon nga Inbox-i te Agjenti", icon: "arrow" },
   analyze: { card: "agent", duration: 2200, label: "Agjenti analizon kërkesën", icon: "spark" },
-  lookup: { card: "agent", duration: transferDuration, label: "Agjenti kërkon te të dhënat e biznesit", icon: "search" },
-  source: { card: "sources", duration: 2700, label: "Gjendet informacioni përkatës", icon: "knowledge" },
-  return: { card: "sources", duration: transferDuration, label: "Informacioni kalon te Agjenti", icon: "arrow" },
+  services: { card: "agent", duration: 1800, label: "Kontrollon shërbimet", icon: "search" },
+  lookup: { card: "agent", duration: 1800, label: "Agjenti kërkon te të dhënat e biznesit", icon: "search" },
+  source: { card: "agent", duration: 1100, label: "Gjendet informacioni përkatës", icon: "knowledge" },
   compose: { card: "agent", duration: 2400, label: "Agjenti përgatit përgjigjen", icon: "edit" },
   reply: { card: "agent", duration: transferDuration, label: "Agjenti dërgon përgjigjen automatikisht", icon: "arrow" },
   received: { card: "client", duration: 2200, label: "Klienti merr përgjigjen", icon: "inbox" },
@@ -141,37 +137,26 @@ const steps = {
 } as const;
 
 type Step = keyof typeof steps;
-const exchange: Step[] = ["waiting", "typingMessage", "inboxMessage", "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply", "received"];
+const exchange: Step[] = ["inboxMessage", "forwardMessage", "analyze", "lookup", "source", "compose", "reply", "received"];
 const withCustomerDetails: Step[] = [
   ...exchange, "typingConfirmation", "inboxConfirmation", "forwardConfirmation", "prepareDetails", "requestDetails",
   "requestReceived", "typingDetails", "inboxDetails", "forwardDetails", "register", "result",
 ];
+const bookingSequence = withCustomerDetails.flatMap((step): Step[] => step === "lookup" ? ["services", step] : [step]);
 const withoutConfirmation: Step[] = [...exchange, "result"];
-const stageCards: string[] = ["client", "agent", "sources"];
-// The chat shows a typing bubble on the customer's side before each customer
-// message, and on the business side while the Agent works on its answer.
-const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDetails"];
-// Starts as soon as the message is handed to the Agent, so the reply feels immediate.
-const agentTyping: Step[] = [
-  "forwardMessage", "analyze", "lookup", "source", "return", "compose", "reply",
-  "forwardConfirmation", "prepareDetails", "requestDetails",
-];
+const customerTyping: Step[] = ["typingConfirmation", "typingDetails"];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   const examplesRef = useRef<HTMLDivElement>(null);
-  // Card the visitor turned to the front by swiping or tapping; cleared on replay.
-  const [manualFront, setManualFront] = useState<string | null>(null);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const lastWheel = useRef(0);
   const started = useRef(false);
-  // Starts on the empty chat, paused until the chat scrolls into view.
   const [{ index: selected, stepIndex, run, paused }, setPlayback] = useState<{
     index: number; stepIndex: number | null; run: number; paused: boolean;
   }>({ index: 0, stepIndex: 0, run: 0, paused: true });
   const example = examples[selected];
   const isWhatsApp = example.channel === "whatsapp";
   const channelName = isWhatsApp ? "WhatsApp" : "Instagram";
-  const sequence = example.contact ? withCustomerDetails : withoutConfirmation;
+  const sequence = example.services ? bookingSequence : example.contact ? withCustomerDetails : withoutConfirmation;
   const step = stepIndex === null ? null : sequence[stepIndex];
   const phase = step === null ? null : steps[step];
   const customer: { phone: string; address?: string } | undefined = example.contact?.customer;
@@ -180,20 +165,8 @@ export function LandingHero() {
     ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}${closing ? ` ${closing}` : ""}`
     : undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
-  // On phones the three cards sit on a ring; the card doing the work comes to the
-  // front unless the visitor has turned the ring themselves.
-  const stageFront = manualFront ?? (phase && stageCards.includes(phase.card) ? phase.card : "client");
-  const stage = (card: string) => ["front", "right", "left"][
-    (stageCards.indexOf(card) - stageCards.indexOf(stageFront) + stageCards.length) % stageCards.length
-  ];
-  const rotate = (direction: 1 | -1) => setManualFront(
-    stageCards[(stageCards.indexOf(stageFront) + direction + stageCards.length) % stageCards.length],
-  );
-  const bringToFront = (card: string) => { if (stage(card) !== "front") setManualFront(card); };
-
   function play(index: number) {
     started.current = true;
-    setManualFront(null);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1, paused: false }));
   }
@@ -245,21 +218,30 @@ export function LandingHero() {
     return () => window.clearTimeout(advance);
   }, [paused, stepIndex, phase, sequence, run]);
 
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (thread && (step === "received" || step === "inboxConfirmation" || step === "requestReceived" || step === "inboxDetails")) {
+      thread.scrollTop = thread.scrollHeight;
+    }
+  }, [step]);
+
   function reached(target: Step) {
     const position = sequence.indexOf(target);
     return position !== -1 && (stepIndex === null || stepIndex >= position);
   }
 
-  const sourceFound = reached("source");
   const status = step === "result" ? example.outcome : step === "register" && example.registerStatus
     ? example.registerStatus
     : phase?.label ?? "Demonstrimi i plotë";
   const packet = phase && <i style={{ animationDuration: `${phase.duration}ms` }} />;
   const agentActions: { from: Step; until: Step; label: string; icon: string }[] = [
-    { from: "analyze", until: "lookup", label: "Analizon kërkesën", icon: "spark" },
+    { from: "analyze", until: example.services ? "services" : "lookup", label: "Analizon kërkesën", icon: "spark" },
     { from: "lookup", until: "compose", label: example.action, icon: "search" },
     { from: "compose", until: "received", label: "Përgatit dhe dërgon përgjigjen", icon: "inbox" },
   ];
+  if (example.services) {
+    agentActions.splice(1, 0, { from: "services", until: "lookup", label: "Kontrollon shërbimet", icon: "briefcase" });
+  }
   if (example.contact) {
     agentActions.push({ from: "prepareDetails", until: "register", label: "Mbledh të dhënat e klientit", icon: "file" });
   }
@@ -306,29 +288,7 @@ export function LandingHero() {
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
-          <div
-            className="lp-stage"
-            onTouchStart={(event) => {
-              const touch = event.touches[0];
-              touchStart.current = { x: touch.clientX, y: touch.clientY };
-            }}
-            onTouchEnd={(event) => {
-              const start = touchStart.current;
-              const touch = event.changedTouches[0];
-              touchStart.current = null;
-              if (!start) return;
-              const dx = touch.clientX - start.x;
-              // A horizontal swipe turns the ring: left brings the next card forward.
-              if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(touch.clientY - start.y)) rotate(dx < 0 ? 1 : -1);
-            }}
-            onWheel={(event) => {
-              if (Math.abs(event.deltaX) < 20 || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
-              if (event.timeStamp - lastWheel.current < 600) return;
-              lastWheel.current = event.timeStamp;
-              rotate(event.deltaX > 0 ? 1 : -1);
-            }}
-          >
-          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage={stage("client")} data-notified={"notification" in example && reached("result")} onClick={() => bringToFront("client")}>
+          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-notified={"notification" in example && reached("result")}>
             <div className="lp-phone-status" aria-hidden="true">
               <span>9:41</span>
               <span className="lp-phone-island" />
@@ -369,7 +329,7 @@ export function LandingHero() {
               <span className="lp-card-icon lp-channel"><Icon name={example.channel} size={18} /></span>
             </header>
             <div className="lp-chat-body">
-              <div className="lp-thread" key={run}>
+              <div className="lp-thread" ref={threadRef} key={run}>
                 {example.sharedPost && (
                   <div className="lp-shared-post" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>
                     {example.sharedPostImage
@@ -396,11 +356,6 @@ export function LandingHero() {
                     <span /><span /><span />
                   </div>
                 )}
-                {step !== null && agentTyping.includes(step) && (
-                  <div key="agent-typing" className="lp-message lp-reply lp-typing" data-sending="true" aria-hidden="true">
-                    <span /><span /><span />
-                  </div>
-                )}
               </div>
               <div className="lp-composer" aria-hidden="true">
                 <span className="lp-composer-tool">
@@ -417,17 +372,22 @@ export function LandingHero() {
             </div>
           </section>
 
-          <section className="lp-agent" data-focus={active("agent")} data-stage={stage("agent")} onClick={() => bringToFront("agent")}>
+          <section className="lp-agent" data-focus={active("agent")}>
             <header className="lp-card-heading">
               <div className="lp-agent-mark" aria-hidden="true">
                 <BrandLogo size={29} withWordmark={false} />
               </div>
-              <h3>Agjenti</h3>
+              <div><h3>Agjenti</h3><small>{example.business.name} · {example.business.description}</small></div>
             </header>
             <ol className="lp-agent-actions" aria-label="Veprimet e Agjentit">
               {agentActions.map(({ from, until, label, icon }) => {
                 const completed = reached(until);
                 const running = !completed && reached(from);
+                const entries = from === "services" ? example.services
+                  : from === "lookup" ? [...example.otherEntries, example.sourceDetail] : undefined;
+                const scanning = step === from;
+                const expanded = scanning || (from === "lookup" && step === "source");
+                const match = entries?.at(-1);
                 return (
                   <li key={from} data-state={completed ? "complete" : running ? "active" : "pending"} aria-current={running ? "step" : undefined}>
                     <span className="lp-agent-action-icon"><Icon name={icon} size={15} /></span>
@@ -436,43 +396,24 @@ export function LandingHero() {
                       {completed && <Icon name="check" size={15} />}
                       <span className="sr-only">{completed ? "Përfunduar" : running ? "Në proces" : "Në pritje"}</span>
                     </span>
+                    {entries && match && reached(from) && (
+                      <ul className="lp-lookup-list" aria-label={from === "services" ? "Shërbimet" : example.source}>
+                        {(expanded ? entries : [match]).map((entry, index) => (
+                          <li key={entry} data-match={!scanning && entry === match} data-scanning={scanning}
+                            style={scanning ? { animationDelay: `${index * 540}ms` } : undefined}>
+                            {entry}{!scanning && entry === match && <Icon name="check" size={14} />}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </li>
                 );
               })}
             </ol>
+            {!example.notification && reached("result") && (
+              <p><b>{example.outcome}</b> · {example.detail}</p>
+            )}
           </section>
-
-          <section className="lp-sources" data-focus={active("sources")} data-stage={stage("sources")} onClick={() => bringToFront("sources")}>
-            <header className="lp-card-heading">
-              <Image className="lp-business-photo" src={example.business.image} alt="" width={40} height={40} />
-              <div><h3>{example.business.name}</h3><small>{example.business.description}</small></div>
-            </header>
-            <ul>
-              {sources.map(({ id, label, icon }) => (
-                <li
-                  key={id}
-                  data-active={sourceFound && id === example.source}
-                  data-selecting={step === "source" && id === example.source}
-                >
-                  <Icon name={icon} size={17} /> {label}
-                </li>
-              ))}
-            </ul>
-            <div className="lp-source-detail" data-visible={sourceFound} data-selecting={step === "source"}>
-              <span>Burimi i përdorur</span>
-              <strong>{example.sourceDetail}</strong>
-            </div>
-          </section>
-          </div>
-
-          <div className="lp-flow-links lp-source-line" aria-hidden="true">
-            <div className="lp-flow-link">
-              <span>Kërkimi</span>{step === "lookup" && packet}
-            </div>
-            <div className="lp-flow-link lp-flow-back">
-              <span>Burimi</span>{step === "return" && packet}
-            </div>
-          </div>
 
           <div className="lp-flow-links lp-chat-line" aria-hidden="true">
             <div className="lp-flow-link">
@@ -485,27 +426,6 @@ export function LandingHero() {
             </div>
           </div>
 
-          {/* Orders and bookings show their outcome inside the phone notification instead. */}
-          {!("notification" in example && example.notification) && (
-          <section className="lp-result" data-focus={active("result")} data-visible={reached("result")}>
-            <span className="lp-card-icon"><Icon name={example.icon} size={20} /></span>
-            <div>
-              <h3>{example.outcome}</h3>
-              <p>{example.detail}</p>
-            </div>
-            <Icon name="check" size={18} />
-            {customer && (
-              <div className="lp-result-customer">
-                <h4 id="flow-customer-title"><Icon name="customers" size={16} /> Të dhënat e klientit</h4>
-                <dl aria-labelledby="flow-customer-title">
-                  <div><dt>Klienti</dt><dd>{example.participant.name}</dd></div>
-                  <div><dt>Telefoni</dt><dd>{customer.phone}</dd></div>
-                  {customer.address && <div><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>}
-                </dl>
-              </div>
-            )}
-          </section>
-          )}
         </div>
       </figure>
     </section>

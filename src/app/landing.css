@@ -257,8 +257,9 @@
   /* Phone sized to fit the longest example (Porosi) so switching examples never moves the layout. */
   --lp-chat-height: 575px;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.3fr) clamp(60px, 6.5vw, 76px) minmax(0, 1.1fr);
-  grid-template-areas: "client chat-line agent source-line sources";
+  grid-template-columns: minmax(0, 368px) clamp(48px, 6vw, 76px) minmax(0, 410px);
+  grid-template-areas: "client chat-line agent";
+  justify-content: center;
   row-gap: 12px;
   align-items: stretch;
 }
@@ -269,10 +270,8 @@
   font-weight: 750;
 }
 
-.lp-sources,
 .lp-client,
-.lp-agent,
-.lp-result {
+.lp-agent {
   min-width: 0;
   padding: clamp(12px, 1.65vw, 20px);
   border: 1px solid var(--lp-rule);
@@ -282,17 +281,14 @@
   transition: opacity .5s ease, box-shadow .5s ease;
 }
 
-.lp-card-heading,
-.lp-result {
+.lp-card-heading {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-/* Only the phone has a fixed height; the other cards follow their content. */
-.lp-sources,
 .lp-agent {
-  align-self: center;
+  align-self: stretch;
 }
 
 .lp-card-heading small {
@@ -352,83 +348,41 @@
   color: #128c4a;
 }
 
-.lp-sources {
-  grid-area: sources;
-}
-
-.lp-sources ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(92px, 47%)), 1fr));
-  gap: 6px;
-  margin: 14px 0 10px;
-  padding: 0;
+.lp-agent .lp-card-heading small { color: #bcebd8; }
+.lp-lookup-list {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 0 0 0 14px;
   list-style: none;
+  font-size: 13px;
 }
-
-.lp-sources li {
+.lp-lookup-list li {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
-  min-width: 0;
-  min-height: 37px;
-  padding: 5px 7px;
-  border: 1px solid var(--lp-rule);
-  border-radius: 8px;
-  color: var(--ink-muted);
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
 }
-
-.lp-sources li svg {
-  flex: none;
+.lp-lookup-list li::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 0;
+  width: 10px;
+  height: 100%;
+  border-left: 1px solid #598371;
+  background: linear-gradient(#598371, #598371) left center / 9px 1px no-repeat;
 }
-
-.lp-sources li[data-active="true"] {
-  border-color: var(--lp-flow-track);
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-weight: 750;
+.lp-lookup-list li:last-child::before {
+  height: 50%;
+  border-bottom: 1px solid #598371;
+  background: none;
 }
-
-.lp-sources li[data-selecting="true"] {
-  animation: lp-source-select .85s ease-out both;
-}
-
-.lp-source-detail[data-selecting="true"] {
-  animation: lp-action-enter .48s ease-out both;
-}
-
-@keyframes lp-source-select {
-  0% {
-    transform: scale(.96);
-    box-shadow: 0 0 0 0 var(--lp-flow-track);
-  }
-  38% {
-    transform: scale(1.03);
-    box-shadow: 0 0 0 3px var(--lp-flow-track);
-  }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 5px transparent;
-  }
-}
-
-.lp-source-detail {
-  padding: 8px 10px;
-  border-inline-start: 2px solid var(--lp-signal);
-  background: var(--paper);
-}
-
-.lp-source-detail span,
-.lp-source-detail strong {
-  display: block;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.lp-source-detail span {
-  margin-bottom: 2px;
-  color: var(--ink-muted);
-}
+.lp-lookup-list [data-match="true"] { color: #aaf3cf; background: #234c3c; }
+.lp-lookup-list [data-scanning="true"] { animation: lp-scan .54s ease-in-out; }
+@keyframes lp-scan { 50% { background: #32694f; } }
 
 .lp-agent {
   grid-area: agent;
@@ -462,7 +416,7 @@
   list-style: none;
 }
 
-.lp-agent-actions li {
+.lp-agent-actions > li {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) 15px;
   align-items: center;
@@ -491,14 +445,14 @@
   color: #73e4b5;
 }
 
-.lp-agent-actions li[data-state="active"] {
+.lp-agent-actions > li[data-state="active"] {
   border-color: #73e4b5;
   background: rgb(115 228 181 / 19%);
   color: #f1fcf7;
   animation: lp-action-enter .48s ease-out both;
 }
 
-.lp-agent-actions li[data-state="active"] .lp-agent-action-state::before {
+.lp-agent-actions > li[data-state="active"] .lp-agent-action-state::before {
   width: 11px;
   height: 11px;
   border: 2px solid rgb(115 228 181 / 28%);
@@ -508,7 +462,7 @@
   content: "";
 }
 
-.lp-agent-actions li[data-state="complete"] .lp-agent-action-state svg {
+.lp-agent-actions > li[data-state="complete"] .lp-agent-action-state svg {
   animation: lp-action-enter .35s ease-out both;
 }
 
@@ -1013,97 +967,10 @@
   animation: lp-message-from-right .55s cubic-bezier(.2, .8, .2, 1) both;
 }
 
-/* The outcome pops up over the lower part of the cards, where the eye already is. */
-.lp-result {
-  z-index: 5;
-  grid-row: 1 / -1;
-  grid-column: 1 / -1;
-  align-self: end;
-  justify-self: center;
-  inline-size: min(100% - 24px, 680px);
-  margin-bottom: 18px;
-  border-color: var(--lp-flow-track);
-}
-
-.lp-flow-grid .lp-result[data-visible="true"] {
-  box-shadow:
-    0 0 0 2px var(--lp-flow-track),
-    0 24px 50px -12px color-mix(in srgb, var(--ink) 35%, transparent),
-    0 10px 30px color-mix(in srgb, var(--lp-signal) 18%, transparent);
-  animation: lp-result-in .55s cubic-bezier(.2, .9, .25, 1.08) both;
-}
-
-@keyframes lp-result-in {
-  from { opacity: 0; transform: translateY(24px) scale(.96); }
-  to { opacity: 1; transform: none; }
-}
-
-.lp-result p {
-  margin: 2px 0 0;
-  color: var(--ink-muted);
-  font-size: 13px;
-}
-
-.lp-result > svg {
-  flex: none;
-  margin-inline-start: auto;
-  color: var(--lp-signal);
-}
-
-.lp-result:has(> .lp-result-customer) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
-.lp-result-customer {
-  grid-column: 1 / -1;
-  padding-top: 10px;
-  border-top: 1px solid var(--lp-rule);
-  font-size: 13px;
-}
-
-.lp-result-customer h4 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-  font-weight: 700;
-}
-
-.lp-result-customer h4 svg {
-  flex: none;
-  color: var(--lp-signal);
-}
-
-.lp-result-customer dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
-  gap: 8px 16px;
-  margin: 0;
-}
-
-.lp-result-customer dt {
-  color: var(--ink-muted);
-}
-
-.lp-result-customer dd {
-  margin: 2px 0 0;
-  font-weight: 650;
-}
-
-/* Desktop and tablet place the cards straight on the grid. */
-.lp-stage {
-  display: contents;
-}
-
 .lp-flow-links {
   display: grid;
   align-content: center;
   gap: 12px;
-}
-
-.lp-source-line {
-  grid-area: source-line;
 }
 
 .lp-chat-line {
@@ -1290,133 +1157,15 @@
   }
 }
 
-/* Tablet: phone on the left, Agent and business cards stacked beside it. */
-@media (max-width: 960px) {
+@media (max-width: 640px) {
+  .lp-flow { padding: 0; border: 0; background: none; }
   .lp-flow-grid {
-    --lp-chat-height: 595px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "client agent"
-      "client sources";
+    --lp-chat-height: 370px;
+    grid-template-columns: minmax(0, 410px);
+    grid-template-areas: "client" "agent";
     gap: 12px;
   }
-
-  .lp-agent {
-    align-self: end;
-  }
-
-  .lp-sources {
-    align-self: start;
-  }
-
-  .lp-flow-links {
-    display: none;
-  }
-}
-
-/* Phones: the three cards sit on a ring. The card doing the work turns to the
-   front; the other two wait behind it at the sides. A swipe or a tap on a side
-   card turns the ring by hand. */
-@media (max-width: 640px) {
-  /* No wrapping card around the demo on phones. */
-  .lp-flow {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  /* The ring runs edge to edge; the page clips what turns off screen. */
-  .landing-page {
-    overflow-x: clip;
-  }
-
-  .lp-flow-grid {
-    --lp-chat-height: 600px;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "stage";
-    gap: 14px;
-  }
-
-  /* Behind the ring: two faint orbit arcs and a soft light in the centre. */
-  .lp-flow-grid::before,
-  .lp-flow-grid::after {
-    z-index: 0;
-    grid-area: stage;
-    place-self: center;
-    pointer-events: none;
-    content: "";
-  }
-
-  .lp-flow-grid::before {
-    inline-size: 124%;
-    block-size: 120px;
-    border: 1.5px solid color-mix(in srgb, var(--lp-signal) 32%, transparent);
-    border-radius: 50%;
-    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-  }
-
-  .lp-flow-grid::after {
-    inline-size: 100%;
-    block-size: 100%;
-    background: radial-gradient(44% 36% at 50% 50%, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
-    filter: blur(6px);
-  }
-
-  .lp-result {
-    grid-area: stage;
-  }
-
-  .lp-stage {
-    display: grid;
-    grid-area: stage;
-    margin-inline: -16px;
-    grid-template-areas: "card";
-    touch-action: pan-y;
-  }
-
-  .lp-stage > section {
-    grid-area: card;
-    align-self: center;
-    justify-self: center;
-    inline-size: min(84%, 340px);
-    transition:
-      transform .65s cubic-bezier(.2, .8, .2, 1),
-      opacity .65s ease,
-      filter .65s ease,
-      box-shadow .5s ease;
-  }
-
-  .lp-flow-grid .lp-stage > [data-stage="front"] {
-    z-index: 2;
-    opacity: 1;
-    filter: none;
-    transform: none;
-  }
-
-  .lp-flow-grid .lp-stage > [data-stage="right"],
-  .lp-flow-grid .lp-stage > [data-stage="left"] {
-    z-index: 1;
-    opacity: .3;
-    filter: blur(1.5px);
-    cursor: pointer;
-  }
-
-  .lp-flow-grid .lp-stage > [data-stage="right"] {
-    transform: translateX(30%) scale(.72);
-  }
-
-  .lp-flow-grid .lp-stage > [data-stage="left"] {
-    transform: translateX(-30%) scale(.72);
-  }
-
-  /* The card doing the work lifts off the page with a deeper shadow. */
-  .lp-flow-grid .lp-stage > [data-focus="true"] {
-    box-shadow:
-      0 0 0 2px var(--lp-flow-track),
-      0 26px 44px -14px color-mix(in srgb, var(--ink) 38%, transparent),
-      0 10px 30px color-mix(in srgb, var(--lp-signal) 20%, transparent);
-  }
+  .lp-chat-line { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -1445,31 +1194,26 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lp-lookup-list [data-scanning="true"] { animation: none; }
   .lp-flow-link i,
   .lp-playback {
     display: none;
   }
 
-  .lp-sources,
   .lp-client,
-  .lp-agent,
-  .lp-result,
-  .lp-stage > section {
+  .lp-agent {
     transition: none;
   }
 
   .lp-message[data-arriving="true"],
   .lp-shared-post[data-arriving="true"],
-  .lp-flow-grid .lp-result[data-visible="true"],
   .lp-phone-notification[data-arriving="true"],
   .lp-phone-notification[data-arriving="true"] .lp-phone-notification-details,
   .lp-typing span,
   .lp-reply[data-sending="true"],
-  .lp-sources li[data-selecting="true"],
-  .lp-source-detail[data-selecting="true"],
-  .lp-agent-actions li[data-state="active"],
-  .lp-agent-actions li[data-state="active"] .lp-agent-action-state::before,
-  .lp-agent-actions li[data-state="complete"] .lp-agent-action-state svg {
+  .lp-agent-actions > li[data-state="active"],
+  .lp-agent-actions > li[data-state="active"] .lp-agent-action-state::before,
+  .lp-agent-actions > li[data-state="complete"] .lp-agent-action-state svg {
     animation: none;
   }
 }
