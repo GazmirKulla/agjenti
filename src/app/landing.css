@@ -264,6 +264,11 @@
   align-items: stretch;
 }
 
+/* Desktop and tablet place the cards straight on the grid; phones use the ring. */
+.lp-stage {
+  display: contents;
+}
+
 .lp-flow-grid h3 {
   margin: 0;
   font-size: 16px;
@@ -1222,15 +1227,109 @@
   }
 }
 
+/* Phones: the phone and the Agent card sit on a ring. The card doing the work
+   turns to the front; the other waits behind it at the side. A swipe, a
+   horizontal scroll or a tap on the side card turns the ring by hand. */
 @media (max-width: 640px) {
-  .lp-flow { padding: 0; border: 0; background: none; }
-  .lp-flow-grid {
-    --lp-chat-height: 370px;
-    grid-template-columns: minmax(0, 410px);
-    grid-template-areas: "client" "agent";
-    gap: 12px;
+  /* No wrapping card around the demo on phones. */
+  .lp-flow {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
-  .lp-chat-line { display: none; }
+
+  /* The ring runs edge to edge; the page clips what turns off screen. */
+  .landing-page {
+    overflow-x: clip;
+  }
+
+  .lp-flow-grid {
+    --lp-chat-height: 600px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage";
+    gap: 14px;
+  }
+
+  .lp-chat-line {
+    display: none;
+  }
+
+  /* Behind the ring: two faint orbit arcs and a soft light in the centre. */
+  .lp-flow-grid::before,
+  .lp-flow-grid::after {
+    z-index: 0;
+    grid-area: stage;
+    place-self: center;
+    pointer-events: none;
+    content: "";
+  }
+
+  .lp-flow-grid::before {
+    inline-size: 124%;
+    block-size: 120px;
+    border: 1.5px solid color-mix(in srgb, var(--lp-signal) 32%, transparent);
+    border-radius: 50%;
+    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+  }
+
+  .lp-flow-grid::after {
+    inline-size: 100%;
+    block-size: 100%;
+    background: radial-gradient(44% 36% at 50% 50%, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+    filter: blur(6px);
+  }
+
+  .lp-stage {
+    display: grid;
+    grid-area: stage;
+    margin-inline: -16px;
+    grid-template-areas: "card";
+    touch-action: pan-y;
+  }
+
+  .lp-stage > section {
+    grid-area: card;
+    align-self: center;
+    justify-self: center;
+    inline-size: min(84%, 340px);
+    transition:
+      transform .65s cubic-bezier(.2, .8, .2, 1),
+      opacity .65s ease,
+      filter .65s ease,
+      box-shadow .5s ease;
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="front"] {
+    z-index: 2;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="right"],
+  .lp-flow-grid .lp-stage > [data-stage="left"] {
+    z-index: 1;
+    opacity: .3;
+    filter: blur(1.5px);
+    cursor: pointer;
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="right"] {
+    transform: translateX(30%) scale(.72);
+  }
+
+  .lp-flow-grid .lp-stage > [data-stage="left"] {
+    transform: translateX(-30%) scale(.72);
+  }
+
+  /* The card doing the work lifts off the page with a deeper shadow. */
+  .lp-flow-grid .lp-stage > [data-focus="true"] {
+    box-shadow:
+      0 0 0 2px var(--lp-flow-track),
+      0 26px 44px -14px color-mix(in srgb, var(--ink) 38%, transparent),
+      0 10px 30px color-mix(in srgb, var(--lp-signal) 20%, transparent);
+  }
 }
 
 @media (max-width: 760px) {
@@ -1266,7 +1365,8 @@
   }
 
   .lp-client,
-  .lp-agent {
+  .lp-agent,
+  .lp-stage > section {
     transition: none;
   }
 

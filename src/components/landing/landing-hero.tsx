@@ -147,11 +147,23 @@ const withCustomerDetails: Step[] = [
 const bookingSequence = withCustomerDetails.flatMap((step): Step[] => step === "lookup" ? ["services", step] : [step]);
 const withoutConfirmation: Step[] = [...exchange, "result"];
 const customerTyping: Step[] = ["typingMessage", "typingConfirmation", "typingDetails"];
+// Business-side typing starts as soon as the message is handed to the Agent,
+// so the reply feels immediate.
+const agentTyping: Step[] = [
+  "forwardMessage", "analyze", "services", "lookup", "source", "compose", "reply",
+  "forwardConfirmation", "prepareDetails", "requestDetails",
+];
+// On phones the cards sit on a ring that the visitor can turn.
+const stageCards: string[] = ["client", "agent"];
 export function LandingHero() {
   const chatRef = useRef<HTMLElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const examplesRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  // Card the visitor turned to the front by swiping or tapping; cleared on replay.
+  const [manualFront, setManualFront] = useState<string | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const lastWheel = useRef(0);
   const [{ index: selected, stepIndex, run, paused }, setPlayback] = useState<{
     index: number; stepIndex: number | null; run: number; paused: boolean;
   }>({ index: 0, stepIndex: 0, run: 0, paused: true });
@@ -167,8 +179,21 @@ export function LandingHero() {
     ? `${example.participant.name}, ${customer.phone}.${customer.address ? ` ${customer.address}.` : ""}${closing ? ` ${closing}` : ""}`
     : undefined;
   const active = (card: string) => phase ? String(phase.card === card) : undefined;
+  // The card doing the work comes to the front of the ring unless the visitor
+  // turned it. The outcome shows on the phone when it notifies, else on the Agent card.
+  const workingCard = step === "result" ? ("notification" in example && example.notification ? "client" : "agent")
+    : phase && stageCards.includes(phase.card) ? phase.card : "client";
+  const stageFront = manualFront ?? workingCard;
+  const stage = (card: string) => card === stageFront ? "front"
+    : stageCards.indexOf(card) > stageCards.indexOf(stageFront) ? "right" : "left";
+  const rotate = (direction: 1 | -1) => setManualFront(
+    stageCards[(stageCards.indexOf(stageFront) + direction + stageCards.length) % stageCards.length],
+  );
+  const bringToFront = (card: string) => { if (stage(card) !== "front") setManualFront(card); };
+
   function play(index: number) {
     started.current = true;
+    setManualFront(null);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPlayback((current) => ({ index, stepIndex: reduceMotion ? null : 0, run: current.run + 1, paused: false }));
   }
@@ -290,7 +315,29 @@ export function LandingHero() {
         </div>
 
         <div className="lp-flow-grid" id="flow-example">
-          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-notified={"notification" in example && reached("result")}>
+          <div
+            className="lp-stage"
+            onTouchStart={(event) => {
+              const touch = event.touches[0];
+              touchStart.current = { x: touch.clientX, y: touch.clientY };
+            }}
+            onTouchEnd={(event) => {
+              const start = touchStart.current;
+              const touch = event.changedTouches[0];
+              touchStart.current = null;
+              if (!start) return;
+              const dx = touch.clientX - start.x;
+              // A horizontal swipe turns the ring: left brings the next card forward.
+              if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(touch.clientY - start.y)) rotate(dx < 0 ? 1 : -1);
+            }}
+            onWheel={(event) => {
+              if (Math.abs(event.deltaX) < 20 || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
+              if (event.timeStamp - lastWheel.current < 600) return;
+              lastWheel.current = event.timeStamp;
+              rotate(event.deltaX > 0 ? 1 : -1);
+            }}
+          >
+          <section ref={chatRef} className="lp-client" data-channel={example.channel} data-focus={active("client")} data-stage={stage("client")} data-notified={"notification" in example && reached("result")} onClick={() => bringToFront("client")}>
             <div className="lp-phone-status" aria-hidden="true">
               <span>9:41</span>
               <span className="lp-phone-island" />
@@ -358,6 +405,11 @@ export function LandingHero() {
                     <span /><span /><span />
                   </div>
                 )}
+                {step !== null && agentTyping.includes(step) && (
+                  <div key="agent-typing" className="lp-message lp-reply lp-typing" data-sending="true" aria-hidden="true">
+                    <span /><span /><span />
+                  </div>
+                )}
               </div>
               <div className="lp-composer" aria-hidden="true">
                 <span className="lp-composer-tool">
@@ -374,7 +426,7 @@ export function LandingHero() {
             </div>
           </section>
 
-          <section className="lp-agent" data-focus={active("agent")} aria-labelledby="demo-business-name">
+          <section className="lp-agent" data-focus={active("agent")} data-stage={stage("agent")} aria-labelledby="demo-business-name" onClick={() => bringToFront("agent")}>
             <header className="lp-card-heading lp-business-heading">
               <span className="lp-business-marks" role="img" aria-label={`Agjenti bashkëpunon me ${example.business.name}`}>
                 <Icon name="link" size={18} />
@@ -427,6 +479,7 @@ export function LandingHero() {
               </div>
             )}
           </section>
+          </div>
 
           <div className="lp-flow-links lp-chat-line" aria-hidden="true">
             <div className="lp-flow-link">
