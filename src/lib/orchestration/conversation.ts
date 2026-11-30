@@ -35,12 +35,10 @@ import { availableSlots, nextFreeSlots } from "@/lib/calendar/service";
 import { zonedParts } from "@/lib/calendar/model";
 import { bookingManageContext, bookingChangeAdapter, bookingStatusAdapter, readOwnBookings } from "./booking-manage";
 import { bookingChangeToolPolicy, bookingManageFields, bookingMineToolPolicy } from "./booking-manage-definition";
-import { loadCurrentLinearVersions, loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
-import { linearProcessVersion, type ProcessVersion } from "./linear-definition";
+import { loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
+import type { ProcessVersion } from "./linear-definition";
 import { processTrainingContext } from "./training-context";
 import { applyTrainingPreview } from "@/lib/conversation-training/preview";
-import { productDependencies } from "./product-dependencies";
-import { productStepSource } from "./product-composition";
 import { retrieveBusinessSources } from "@/lib/catalogs/retrieval";
 import { processGroundingContext } from "./grounding-context";
 import { catalogPresentationFromReply, visibleCatalogPresentation } from "./catalog-presentation";
@@ -58,14 +56,13 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const mode = params.mode === "test" && isIsolatedExecution() ? "test" : "live";
   const transport = mode === "live" ? params.processTransport : undefined;
   if (mode === "live" && !transport) throw new TransitionError("process_transport_cutover_required");
-  if (params.linearPreview && (!params.linearPreviewDefinition || mode !== "test")) throw new TransitionError("process_preview_required");
-  const preview = params.linearPreviewDefinition;
-  const current: ProcessVersion | null = preview ? linearProcessVersion({ id: preview.versionId, businessId: params.businessId, workflowId: preview.workflowId,
-    name: preview.name, steps: preview.steps, productIds: [preview.productId] }) : params.visualPreview ?? await loadVisualVersion(params.businessId)
-    // Without a workflow of its own the business gets the automatic process built from its modules and settings.
-    ?? await loadAutomaticVersion(params.businessId);
-  if (current && current.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
-  const currentVersions: ProcessVersion[] = [...(current ? [current] : []), ...(!preview ? await loadCurrentLinearVersions(params.businessId) : [])];
+  const own = params.visualPreview ?? await loadVisualVersion(params.businessId);
+  // Without a workflow of its own the business gets the automatic process built from its modules and settings.
+  // With one, orders still come only from the automatic process: a workflow never creates orders.
+  const current: ProcessVersion | null = own ?? await loadAutomaticVersion(params.businessId);
+  const ordersAlongside = own ? await loadAutomaticVersion(params.businessId, { ordersAlongside: true }) : null;
+  if (current && current.businessId !== params.businessId || ordersAlongside && ordersAlongside.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
+  const currentVersions: ProcessVersion[] = [...(current ? [current] : []), ...(ordersAlongside ? [ordersAlongside] : [])];
   const versions = new Map(currentVersions.map(v => [v.id, v]));
   for (const versionId of new Set(Object.values(existing?.instances ?? {}).flatMap(i => [i.versionId, ...(i.productWorkflow?.versionId ? [i.productWorkflow.versionId] : [])]).concat(Object.values(existing?.offers ?? {}).map(o => o.versionId)))) {
     if (!versions.has(versionId)) {
@@ -82,14 +79,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const ownIdentity = params.customerIdentity && (!params.processTransport || params.customerIdentity.conversationId === params.processTransport.conversationId) ? params.customerIdentity : undefined;
   const manage = bookingManageContext([...versions.values()], hasManage ? await readOwnBookings(params.businessId, ownIdentity) : null);
   const definitions = manage.definitions([...versions.values()].flatMap(compileProcessVersion));
-  const editorStep = (version: ProcessVersion, stepId: string) => {
-    if (version.linear) return stepId;
-    for (const dependency of versions.values()) if (dependency.linear) {
-      const source = productStepSource(version, dependency, stepId);
-      if (source) return source.nodeId;
-    }
-    return visualNodeForStep(version, stepId);
-  };
+  const editorStep = (version: ProcessVersion, stepId: string) => visualNodeForStep(version, stepId);
   if (!existing && leftoverSession(params.state)) throw new TransitionError("process_session_restart_required");
   if (existing && (existing.businessId !== params.businessId || existing.mode !== mode || transport && existing.conversationId !== transport.conversationId)) throw new TransitionError("event_scope_mismatch");
   const started = Date.now(), deadline = started + 38000;
@@ -114,7 +104,6 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       }
       return pins;
     }),
-    ...(preview ? [{ kind: "product" as const, id: preview.productId }] : []),
     ...(params.referencedProductIds ?? []).map(id => ({ kind: "product" as const, id })),
   ];
   const [agentRead, grounding, calendarRead, journey, profileMemory, businessRead] = await Promise.all([
@@ -185,14 +174,16 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       inputs: [{ key: "name", type: "text", required: true, min: 2, max: 120 }, { key: "email", type: "email", required: true }, { key: "description", type: "text", required: false, max: 2000 }] });
   }
   const traversed: string[] = [];
-  const dependencies = productDependencies(versions, currentVersions);
   const env: Environment = { mode, now: Date.now(), definitions, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
     bindDependencies: (instance, eventId) => {
+      // The product the customer chose is pinned on the order (the server checks it at submission); no workflow is
+      // ever attached to it. A different product never keeps the previous one's answers.
       const previous = instance.productWorkflow?.productId;
-      dependencies.bindDependencies(instance, eventId);
+      const productId = instance.facts[orderFields(instance.definitionId).key("productId")]?.value;
+      if (typeof productId === "string" && productId !== previous) instance.productWorkflow = { productId, workflowId: null, versionId: null };
       orders.clearVariants(instance, previous, eventId);
     },
-    resolveDefinition: (definition, instance) => orders.withVariants(dependencies.resolveDefinition(definition, instance), instance),
+    resolveDefinition: (definition, instance) => orders.withVariants(definition, instance),
     serverFacts: (definition, instance) => ({ ...booking.serverFacts(definition, instance), ...manage.serverFacts(definition, instance), ...orders.serverFacts(definition, instance), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
     onStep: step => {
       const version = versions.get(step.versionId);
@@ -410,7 +401,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     workflowProgress: definition?.fields.map(f => ({ key: f.id, label: f.label, kind: "text" as const,
       status: active?.facts[f.id] ? "done" as const : active?.wait?.fieldId === f.id ? "current" as const : "pending" as const,
       value: active?.facts[f.id] ? String(active.facts[f.id].value) : null })) ?? [],
-    ...(active && version && !version.linear ? { visualWorkflow: { graph: version.graph, traversedNodeIds: traversed,
+    ...(active && version ? { visualWorkflow: { graph: version.graph, traversedNodeIds: traversed,
       state: { versionId: version.id, nodeId: editorStep(version, active.stepId), status: active.status === "completed" ? "completed" as const : active.status === "handoff" ? "handoff" as const : "waiting" as const,
         visited: [...new Set((active.visited ?? []).map(id => editorStep(version, id)))], values: Object.fromEntries(Object.values(active.facts).map(f => [f.fieldId, String(f.value)])), awaiting: !!active.wait } } } : {}),
     externalActions: snapshotExternalActions(),

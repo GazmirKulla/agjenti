@@ -38,7 +38,6 @@ export function ProductEditor({
 }) {
   const initial = product ?? draft;
   usePageAssistantContext(product ? { entityType: "product", entityId: product.id, selectionLabel: product.name } : {});
-  const businessWorkflow = workflows.find(w => w.businessWorkflow)?.businessWorkflow;
   // The product's own fields (the kind's and the business's), as the form names them: attr_<key>.
   const detailKeys = fieldsOf(kind ?? "product", attributeFields(fields)).map(f => f.key);
   const [preview, setPreview] = useState({
@@ -50,7 +49,6 @@ export function ProductEditor({
     max: initial?.price_max ?? (null as number | null),
     unit: initial?.price_unit ?? "",
     currency: initial?.currency ?? "ALL",
-    workflow: initial?.workflow_id ?? "",
     active: initial?.is_active ?? false,
     details: filledFields(detailKeys, initial?.attributes),
   });
@@ -60,7 +58,7 @@ export function ProductEditor({
   const router = useRouter();
   const readiness = productReadiness({ name: preview.name, description: preview.description, image: preview.image,
     price_amount: preview.price, price_mode: preview.mode, price_max: preview.max, currency: preview.currency, details: preview.details,
-    workflow: !!preview.workflow || !!product?.visual_workflow || !!businessWorkflow?.active,
+    workflow: true,
     active: preview.active, archived: Boolean(product?.archived_at), availability: product?.availability });
   return (
     <>
@@ -79,7 +77,6 @@ export function ProductEditor({
             max: max === "" ? null : Number(max),
             unit: String(d.get("price_unit") ?? ""),
             currency: String(d.get("currency") ?? "ALL"),
-            workflow: String(d.get("workflow_id") ?? ""),
             active: d.get("is_active") === "on",
             details: filledFields(detailKeys, Object.fromEntries(detailKeys.map(key => [key, d.get(`attr_${key}`) ?? undefined]))),
           }));

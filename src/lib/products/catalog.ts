@@ -1,6 +1,6 @@
 import type { BusinessWorkflow } from "@/lib/workflows/visual/business-workflow";
 import { priceMode, type PriceMode } from "./pricing";
-export type CatalogField = "workflow_id" | "is_active";
+export type CatalogField = "is_active";
 export type ProductRow = {
   id: string;
   name: string;
@@ -15,10 +15,6 @@ export type ProductRow = {
   price_mode?: PriceMode;
   price_max?: number | null;
   price_unit?: string | null;
-  workflow_id: string | null;
-  /** Enriched on the server from the enabled published visual graph, never a form field. */
-  visual_workflow?: { versionId: string; flowId: string; name: string } | null;
-  visual_draft?: { id: string; name: string; status: string } | null;
   business_workflow?: BusinessWorkflow | null;
   is_active: boolean;
   /** What kind of item this is (product, property, vehicle…) and its own fields. */
@@ -36,22 +32,17 @@ export type ProductRow = {
   created_at?: string;
   updated_at?: string;
 };
-export const productCatalogColumns = "id,name,description,sku,image_url,source,external_id,price_amount,price_mode,price_max,price_unit,currency,workflow_id,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at";
+export const productCatalogColumns = "id,name,description,sku,image_url,source,external_id,price_amount,price_mode,price_max,price_unit,currency,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at";
 export type Option = { id: string; name: string; description?: string | null; businessWorkflow?: BusinessWorkflow };
-export function isMapped(p: ProductRow) {
-  // Linked to the steps of an order: its own workflow, a published flow or the business workflow.
-  return Boolean(p.workflow_id || p.visual_workflow || p.business_workflow?.active);
-}
 /** Comes from the business website's catalog (linked there), not added here. */
 export function fromWebsite(p: Pick<ProductRow, "source" | "external_id">) {
   return p.source === "linked" || Boolean(p.external_id);
 }
 export function catalogStatus(p: ProductRow) {
-  return p.archived_at ? "archived" : p.is_active ? "active" : !isMapped(p) ? "unlinked" : "draft";
+  return p.archived_at ? "archived" : p.is_active ? "active" : "draft";
 }
 export const statusNames = {
   archived: "I arkivuar",
-  unlinked: "I palidhur",
   active: "Publik",
   draft: "Draft",
 };

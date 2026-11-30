@@ -25,7 +25,6 @@ type ProductFieldValues = {
   price_max?: number | null;
   price_unit?: string | null;
   currency?: string | null;
-  workflow_id?: string | null;
   is_active?: boolean;
   agent_orders?: boolean;
   attributes?: Record<string, string | number | boolean | string[]>;
@@ -351,17 +350,6 @@ export function ProductFields({
               <input className="switch-input" type="checkbox" name={`ask_${field.key}`} defaultChecked={product?.attributes?.[field.key] === true} />
             </label>
           ))}
-        </div>}
-        {/* Left over from drawn workflows: shown only to detach a product that still has its own process. */}
-        {product?.workflow_id && <div className="grid gap-2">
-          <label className="form-label">
-            Procesi i vjetër i porosisë
-            <small className="muted-copy">Ky produkt ndjek ende një proces të veçantë porosie. Zgjidh “Procesi automatik i Agjentit” që ta porosisë si produktet e tjera.</small>
-            <select name="workflow_id" key={workflows.map(workflow => workflow.id).join("|")} className="field" defaultValue={product.workflow_id}>
-              <option value="">Procesi automatik i Agjentit</option>
-              {workflows.filter(w => w.id).map(workflow => <option key={workflow.id} value={workflow.id}>{workflow.name}</option>)}
-            </select>
-          </label>
         </div>}
       </fieldset>
 

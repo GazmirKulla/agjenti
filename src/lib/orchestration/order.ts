@@ -7,7 +7,6 @@ import { digest } from "./definition";
 import { readOrderStock, readOrderTerms } from "./order-context";
 import type { ToolAdapter, EffectResult } from "./execute";
 import type { ProcessLease } from "./persistence";
-import { composeProductCollection } from "./product-composition";
 import { agentOrderFiles } from "@/lib/orders/agent-photos";
 export function orderAdapter(scope?: { businessId: string; conversationId: string; lease: ProcessLease; instance: (id: string) => Instance | undefined }): ToolAdapter {
   return { key: "order.create", version: 1,
@@ -17,20 +16,16 @@ export function orderAdapter(scope?: { businessId: string; conversationId: strin
       if (!instance || typeof action.input.productId !== "string") return { status: "failed", output: { code: "invalid_order_scope" } };
       try {
         const version = withCustomerPolicy(await loadProcessVersion(scope.businessId, instance.versionId), await readOptionalCustomerFields(scope.businessId));
-        let definition = version && compileProcessVersion(version).find(d => d.id === instance.definitionId);
+        const definition = version ? compileProcessVersion(version).find(d => d.id === instance.definitionId) : undefined;
         if (!instance.productWorkflow || instance.productWorkflow.productId !== action.input.productId)
           return { status: "failed", output: { code: "product_dependency_unavailable" } };
-        if (definition && !version?.linear && instance.productWorkflow.versionId) {
-          const dependency = await loadProcessVersion(scope.businessId, instance.productWorkflow.versionId);
-          if (!dependency?.linear || dependency.linear.workflowId !== instance.productWorkflow.workflowId
-            || instance.productWorkflow.productId !== action.input.productId)
-            return { status: "failed", output: { code: "product_workflow_changed" } };
-          definition = composeProductCollection(definition, dependency);
-        }
+        // An order is never taken through a workflow of the business: one pinned before that change stops here.
+        if (instance.productWorkflow.versionId || instance.productWorkflow.workflowId)
+          return { status: "failed", output: { code: "product_workflow_changed" } };
         const step = definition?.steps.find(s => s.id === action.stepId);
         if (!definition || definition.collection || definition.policyKey !== instance.policyKey || step?.kind !== "effect" || step.tool !== "order.create") return { status: "failed", output: { code: "order_definition_unavailable" } };
         const flow = version?.graph.version === 2 ? version.graph.flows.find(f => f.id === instance.definitionId) : undefined;
-        if (!version?.linear && flow?.productIds?.length && !flow.productIds.includes(action.input.productId)) return { status: "failed", output: { code: "product_outside_workflow" } };
+        if (flow?.productIds?.length && !flow.productIds.includes(action.input.productId)) return { status: "failed", output: { code: "product_outside_workflow" } };
         let chosen: Record<string, unknown> = {};
         try { chosen = typeof action.input.options === "string" ? JSON.parse(action.input.options) : {}; } catch { chosen = {}; }
         const current = await readOrderTerms(scope.businessId, action.input.productId, false, chosen && typeof chosen === "object" ? chosen : {}, action.input.quantity);

@@ -2,7 +2,6 @@ import { getRequestUser, permittedWrite } from "@/lib/auth/request";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { requireActionAccess } from "@/lib/actions/access";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import {
   assertImportAccess,
   prepareImport,
@@ -53,16 +52,8 @@ async function handlePOST(request: Request) {
     }
     const body = JSON.parse(Buffer.concat(chunks).toString());
     if (body.mode === "configuration") {
-      const db = createServiceSupabase();
-      const workflows = await db
-        .from("workflows")
-        .select("id,name")
-        .eq("business_id", access.businessId)
-        .order("name");
-      if (workflows.error)
-        return json({ error: "Konfigurimet nuk u lexuan." }, 503);
-      // Global order templates no longer exist; the empty list keeps older app versions working.
-      return json({ types: [], workflows: workflows.data });
+      // Neither global order templates nor order workflows exist any more; the empty lists keep older app versions working.
+      return json({ types: [], workflows: [] });
     }
     if (body.mode === "confirm" && body.approved === true) {
       const result = await commitImport(access, body.token);

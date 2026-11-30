@@ -1,21 +1,23 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("./entity-flow-link.css", () => ({}));
-import { upgradeVisualGraph, starterVisualGraph } from "@/lib/workflows/visual/model";
+import { upgradeVisualGraph, } from "@/lib/workflows/visual/model";
 import { FlowBindings } from "./flow-bindings";
 import { EntityFlowLink, entityWorkflowHref } from "./entity-flow-link";
 
 describe("direct workflow assignments", () => {
-  it("shows selected names, keeps inactive items selectable and identifies other flow owners", () => {
-    const graph = upgradeVisualGraph(starterVisualGraph());
-    graph.flows[0].productIds = ["product-a"];
-    graph.flows[1].productIds = ["product-b"];
+  it("shows selected names, keeps inactive items selectable and identifies other flow owners; products are never offered", () => {
+    const graph = upgradeVisualGraph(legacyStarterGraph());
+    graph.flows[0].serviceIds = ["service-a"];
+    graph.flows[1].serviceIds = ["service-b"];
     const html = renderToStaticMarkup(createElement(FlowBindings, {
       flow: graph.flows[0], flows: graph.flows, disabled: false, onChange: () => undefined, onOpenFlow: () => undefined,
-      catalog: { products: [{ id: "product-a", name: "Puzzle", isActive: false }, { id: "product-b", name: "Kornizë", isActive: true }], services: [] },
+      catalog: { products: [{ id: "product-a", name: "Puzzle", isActive: true }], services: [{ id: "service-a", name: "Konsultë", isActive: false, bookingEnabled: true }, { id: "service-b", name: "Masazh", isActive: true, bookingEnabled: true }] },
     }));
-    expect(html).toContain("Puzzle");
+    expect(html).not.toContain("Puzzle");
+    expect(html).toContain("Konsultë");
     expect(html).toContain("Joaktiv · mund ta lidhësh tani");
     expect(html).toContain('type="checkbox" checked=""');
     expect(html).toContain('type="checkbox" disabled=""');
@@ -24,7 +26,7 @@ describe("direct workflow assignments", () => {
   });
 
   it("opens service assignments directly and explains non-bookable services", () => {
-    const graph = upgradeVisualGraph(starterVisualGraph());
+    const graph = upgradeVisualGraph(legacyStarterGraph());
     graph.flows[0].serviceIds = ["service-a"];
     const html = renderToStaticMarkup(createElement(FlowBindings, {
       flow: graph.flows[0], flows: graph.flows, disabled: false, focus: { kind: "service", id: "service-a" }, onChange: () => undefined, onOpenFlow: () => undefined,

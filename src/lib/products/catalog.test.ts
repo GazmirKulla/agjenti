@@ -10,19 +10,16 @@ const product = (id: string, patch: Partial<ProductRow> = {}): ProductRow => ({
   external_id: null,
   price_amount: 20,
   currency: "EUR",
-  workflow_id: "workflow",
   is_active: true,
   created_at: "2026-10-01",
   ...patch,
 });
 describe("catalog organization", () => {
-  it("distinguishes mapping from activation without pretending missing workflows are ready", () => {
+  it("a product is public, a draft or archived: no workflow decides it", () => {
     expect(catalogStatus(product("1"))).toBe("active");
     expect(catalogStatus(product("2", { is_active: false }))).toBe("draft");
-    expect(catalogStatus(product("3", { workflow_id: null }))).toBe("active");
-    expect(catalogStatus(product("4", { workflow_id: null, visual_workflow: { versionId: "v", flowId: "order", name: "Porosi" } }))).toBe("active");
-    expect(catalogStatus(product("5", { workflow_id: null, business_workflow: { name: "Main", active: true, status: "Aktiv" } }))).toBe("active");
-    expect(catalogStatus(product("6", { workflow_id: null, business_workflow: { name: "Main", active: false, status: "Draft" } }))).toBe("active");
+    expect(catalogStatus(product("3", { is_active: false, business_workflow: null }))).toBe("draft");
+    expect(catalogStatus(product("4", { archived_at: "2026-11-01" }))).toBe("archived");
   });
   it("combines search, import and status filters then sorts", () => {
     const rows = [

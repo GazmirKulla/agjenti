@@ -11,7 +11,6 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { updateCatalogField } from "./inline-actions";
 import { assessBusinessCapabilities } from "@/lib/capabilities/assessment";
 import { writeVisualWorkflow } from "@/lib/workflows/visual/mutations";
-import { enforceOrderWorkflow } from "@/lib/capabilities/workflow";
 
 const businessId = "synthetic-bootstrap";
 const productId = "00000000-0000-4000-8000-000000000001";
@@ -52,51 +51,32 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 const activate = () => updateCatalogField("synthetic", { id: productId, field: "is_active", value: true, updatedAt: String(product.updated_at) });
 
-it("bootstraps catalog activation before the first workflow publication without enabling any action", async () => {
+it("a published product is orderable through the agent's own process, with no workflow to publish first", async () => {
   // Real actions/assessment/policy; only persistence and deployment health are doubles.
   expect((await activate()).error).toBeUndefined();
   expect(product.is_active).toBe(true);
   expect(writes).toEqual(["products"]);
   expect(await assessBusinessCapabilities(businessId, { userId: "actor" }, { keys: ["product.search", "order.prepare"] }))
-    .toEqual([expect.objectContaining({ status: "ready" }), expect.objectContaining({ status: "needs_setup", missingRequirements: ["published_order_flow"] })]);
-  expect(await assessBusinessCapabilities(businessId, { userId: "actor" }, { keys: ["product.search", "order.prepare"], candidate: graph }))
     .toEqual([expect.objectContaining({ status: "ready" }), expect.objectContaining({ status: "ready" })]);
-  const draft = await writeVisualWorkflow(businessId, "actor", 0, graph, "draft");
-  expect(draft.savedRevision).toBe(1);
-  expect(m.rpc).toHaveBeenLastCalledWith("save_visual_workflow", expect.objectContaining({ p_operation: "draft" }));
-  expect((await writeVisualWorkflow(businessId, "actor", 1, graph, "publish")).savedRevision).toBe(2);
   expect(writes).not.toContain("submit_confirmed_order");
 });
-it("allows inactive tenant bindings in drafts, but never publication or reactivation", async () => {
-  expect((await writeVisualWorkflow(businessId, "actor", 0, graph, "draft")).savedRevision).toBe(1);
-  const published = await writeVisualWorkflow(businessId, "actor", 1, graph, "publish");
-  expect(published.error).toBeTruthy();
-  expect(m.rpc).toHaveBeenCalledTimes(1);
+it("refuses an order workflow of the owner's, draft or published, before any write", async () => {
+  for (const operation of ["draft", "publish"] as const)
+    expect((await writeVisualWorkflow(businessId, "actor", 0, graph, operation)).error).toContain("nuk krijohen më nga një workflow");
+  expect(m.rpc).not.toHaveBeenCalled();
 });
 it("does not activate with the products module disabled", async () => {
   m.profile.mockResolvedValue({ enabledModules: ["orders", "workflows"] });
   expect((await activate()).error).toBeTruthy(); expect(writes).toEqual([]);
 });
-it("allows catalog discovery setup while orders is disabled; order publication stays blocked", async () => {
+it("allows catalog discovery setup while orders is disabled; ordering stays unavailable", async () => {
   m.profile.mockResolvedValue({ enabledModules: ["products", "workflows"] });
   expect((await activate()).product?.is_active).toBe(true);
-  const result = await writeVisualWorkflow(businessId, "actor", 0, graph, "publish");
-  expect(result.publication).toMatchObject({ result: "BLOCKED", canPublish: false });
-  expect(result.publication?.findings[0]).toMatchObject({ capabilityKey: "order.prepare", reasonCode: "module_disabled", missingRequirements: ["module:orders"] });
+  expect((await assessBusinessCapabilities(businessId, { userId: "actor" }, { keys: ["order.prepare"] }))[0])
+    .toMatchObject({ status: expect.not.stringMatching(/^ready$/) });
   expect(m.rpc).not.toHaveBeenCalled();
 });
 it("rejects a product from another tenant without a mutation", async () => {
   product.business_id = "foreign";
   expect((await activate()).error).toBeTruthy(); expect(writes).toEqual([]);
-  expect((await writeVisualWorkflow(businessId, "actor", 0, graph, "draft")).error).toBeTruthy();
-  expect(writes).toEqual([]);
-});
-it("permits the first legacy workflow configuration after catalog activation, not execution", async () => {
-  await activate();
-  await expect(enforceOrderWorkflow(businessId, "actor", [productId])).resolves.toBeUndefined();
-  expect((await assessBusinessCapabilities(businessId, { userId: "actor" }, { keys: ["order.prepare"] }))[0])
-    .toMatchObject({ status: "needs_setup", missingRequirements: ["published_order_flow"] });
-  m.profile.mockResolvedValue({ enabledModules: ["products", "workflows"] });
-  await expect(enforceOrderWorkflow(businessId, "actor", [productId])).rejects.toMatchObject({ code: "module_disabled" });
-  expect(m.rpc).not.toHaveBeenCalled();
 });

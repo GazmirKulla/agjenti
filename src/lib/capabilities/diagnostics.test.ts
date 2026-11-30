@@ -1,10 +1,11 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { expect, it } from "vitest";
 import { capabilityFinding } from "./diagnostics";
 import { simulateWorkflowProposal } from "@/lib/workflows/visual/simulation";
 import { evaluatePublicationPolicy } from "@/lib/workflows/visual/publication-policy";
-import { starterVisualGraph, upgradeVisualGraph } from "@/lib/workflows/visual/model";
+import { upgradeVisualGraph } from "@/lib/workflows/visual/model";
 import type { CapabilityAssessment } from "./registry";
-const graph = upgradeVisualGraph(starterVisualGraph());
+const graph = upgradeVisualGraph(legacyStarterGraph());
 const missing: CapabilityAssessment[] = [
   { capabilityKey: "product.search", status: "needs_setup", reasonCode: "missing_requirements", missingRequirements: ["active_products"] },
   { capabilityKey: "order.prepare", status: "needs_setup", reasonCode: "module_disabled", missingRequirements: ["module:orders"] },

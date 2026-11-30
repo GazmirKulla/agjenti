@@ -13,7 +13,6 @@ export const processLabels: Record<VisualFlowKind | "clarify" | "service" | "act
 };
 const processes = [
   { kind: "information", icon: "knowledge", detail: "Njohuri dhe pyetje", place: "information" },
-  { kind: "order", icon: "products", detail: "Produkte dhe porosi", place: "order" },
   { kind: "booking", icon: "calendar", detail: "Shërbime dhe orare", place: "booking" },
   { kind: "support", icon: "customers", detail: "Orientim te stafi", place: "support" },
 ] as const;

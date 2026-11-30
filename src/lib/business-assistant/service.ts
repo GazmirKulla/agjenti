@@ -3,7 +3,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
 import { applyRequestedWorkflow } from "./workflow-apply";
-import { configurationInstructions, orderFlowInstructions, linearInstructions, workflowPlanningContract, automationInstructions, actionPlanInstructions, workflowEditorInstructions as baseWorkflowInstructions } from "./prompts";
+import { configurationInstructions, workflowPlanningContract, automationInstructions, actionPlanInstructions, workflowEditorInstructions as baseWorkflowInstructions } from "./prompts";
 import { reviewConfigurationRequest } from "./configuration-review";
 import { parseConfigurationSteps } from "@/lib/actions/operations/configuration-policy";
 import { prepareConfigurationPlan, executeConfigurationPlan, loadConfigurationPlan, renewConfigurationPlan, type ConfigurationPlan } from "@/lib/actions/operations/plans";
@@ -19,8 +19,6 @@ import { modelPlanContext, type PlanningPreferences, type RecoverablePlan } from
 import { openImportSource } from "@/lib/products/import-service";
 import { importFields, type ImportField, type ImportSource } from "@/lib/products/import-model";
 import type { AssistantMaterial } from "./materials";
-import { loadOrderFlows, prepareOrderFlow, executeOrderFlow, type OrderFlowContext, refineOrderFlowProposal } from "./orderflow-service";
-import { loadLinearContext, prepareLinear, executeLinear, type LinearCard } from "./linear-service";
 import { loadAssistantWorkflow, prepareWorkflow, executeWorkflow, simulateAutomation } from "./workflow-service";
 import { automationIntentSchema } from "./automation-intent";
 import { buildAutomationProposal, automationMessage, type AutomationProposal } from "./automation-proposal";
@@ -30,7 +28,7 @@ import { toActionPlan, type ActionPlan } from "./action-plan";
 export const workflowInstructions = () => `${workflowPlanningContract()} ${automationInstructions()} ${baseWorkflowInstructions()} ${actionPlanInstructions()} ${prompt("asistenti/pjeset/workflow-rregullat")}`;
 
 /** Prompt text: prompts/asistenti/prompti-kryesor.md */
-export const OWNER_ASSISTANT_PROMPT = (modules: string[], external: boolean) => prompt("asistenti/prompti-kryesor", { konfigurimi: configurationInstructions(), porosite: orderFlowInstructions(), workflow: workflowInstructions(), linear: linearInstructions(), fushat: JSON.stringify(fields), modulet: modules.join(","), katalogu_i_jashtem: String(external) });
+export const OWNER_ASSISTANT_PROMPT = (modules: string[], external: boolean) => prompt("asistenti/prompti-kryesor", { konfigurimi: configurationInstructions(), workflow: workflowInstructions(), fushat: JSON.stringify(fields), modulet: modules.join(","), katalogu_i_jashtem: String(external) });
 import { applyWorkflowOperations, workflowProblems, WorkflowProposalError, type WorkflowCard } from "./workflow";
 import { emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualNodeKind } from "@/lib/workflows/visual/types";
@@ -82,13 +80,13 @@ const tables: Record<string, string> = {
 };
 const columns: Record<string, string> = {
   agent: "id,name,instructions,is_active,updated_at,communication,configuration_revision,configuration_draft",
-  product: "id,name,description,sku,image_url,price_amount,price_mode,price_max,price_unit,currency,is_active,archived_at,updated_at,workflow_id,item_kind,attributes,availability",
+  product: "id,name,description,sku,image_url,price_amount,price_mode,price_max,price_unit,currency,is_active,archived_at,updated_at,item_kind,attributes,availability",
   service: serviceColumns,
   knowledge: "id,title,body,intent_key,is_active,updated_at",
   profile: "id,name,updated_at",
   booking: bookingColumns,
 };
-export type PlanResult = { reportChart?: boolean; saved?: boolean; outcome?: {status: string; action: string; reference: {table: string; id?: string; request_key?: string}}; configuration?: {planId: string; state: "blocked" | "completed"; completed: string[]; total: number}; replacePlan?: boolean; briefing?: import("./briefing-model").Briefing; actionPlan?: ActionPlan; automation?: AutomationProposal; productImport?: ImportSource; clarifying?: boolean; linear?: LinearCard; choices?: string[]; message: string; token?: string; preview?: Preview; workflow?: WorkflowCard; orderflows?: OrderFlowContext; editableFlow?: boolean; slots?: string[]; bookingOffer?: { serviceId: string; serviceName: string; date: string; timezone: string };
+export type PlanResult = { reportChart?: boolean; saved?: boolean; outcome?: {status: string; action: string; reference: {table: string; id?: string; request_key?: string}}; configuration?: {planId: string; state: "blocked" | "completed"; completed: string[]; total: number}; replacePlan?: boolean; briefing?: import("./briefing-model").Briefing; actionPlan?: ActionPlan; automation?: AutomationProposal; productImport?: ImportSource; clarifying?: boolean; choices?: string[]; message: string; token?: string; preview?: Preview; workflow?: WorkflowCard; editableFlow?: boolean; slots?: string[]; bookingOffer?: { serviceId: string; serviceName: string; date: string; timezone: string };
   /** Cards and tables built by the server from data it read for this reply; display only. */
   blocks?: MessageBlock[] };
 export type Access = {
@@ -326,13 +324,9 @@ export async function planRequest(
     }));
   }
   let pendingWorkflow: Ticket | undefined;
-  let pendingOrderFlow: Ticket | undefined;
-  let pendingLinear: Ticket | undefined;
   if (pendingToken) {
     const ticket = openTicket(pendingToken, access);
     if (ticket.action === "workflow_draft") pendingWorkflow = ticket;
-    else if (["orderflow_create","orderflow_update","orderflow_assign"].includes(ticket.action)) pendingOrderFlow = ticket;
-    else if (["linear_draft", "linear_link"].includes(ticket.action)) pendingLinear = ticket;
     else throw new AssistantError("Ky propozim nuk është rrjedhë.");
   }
   const relevant: Record<string,string[]> = {products:["product","profile"],services:["service","profile"],knowledge:["knowledge","profile"],agents:["agent","knowledge","profile"],bookings:["booking","service","profile"],calendar:["booking","service","profile"]};
@@ -406,15 +400,6 @@ export async function planRequest(
     if (selected && validatedContext?.entityType === "product")
       selectedForModel = described.rows.find(row => row.id === selected.id) ?? (await describeProducts(access.businessId, productSetup, [selected])).rows[0] ?? selected;
   }
-  if (pendingOrderFlow) {
-    context.orderflows = await loadOrderFlows(access, pendingOrderFlow.before?.id as string | undefined);
-    context.pendingOrderflow = { action: pendingOrderFlow.action, id: pendingOrderFlow.before?.id ?? null, ...pendingOrderFlow.values };
-  } else if (recoveredPlan?.orderDraft) {
-    const draft = recoveredPlan.orderDraft;
-    context.orderflows = await loadOrderFlows(access, draft.source?.id);
-    context.pendingOrderflow = { action: draft.action, id: draft.source?.id ?? null,
-      name: draft.name, steps: draft.steps, products: draft.products, scope: draft.scope };
-  }
   if (validatedContext?.page === "workflows" && access.modules.includes("workflows")) context.workflow = await loadAssistantWorkflow(access);
   if (pendingWorkflow) {
     const card = await loadAssistantWorkflow(access);
@@ -424,16 +409,6 @@ export async function planRequest(
     const card = await loadAssistantWorkflow(access);
     if (card.workspace.revision !== recoveredPlan.visualDraft.revision) throw new AssistantError("Rrjedha ndryshoi. Rishqyrto draftin në editor.");
     context.workflow = { ...card, workspace: { ...card.workspace, graph: recoveredPlan.visualDraft.graph }, pendingDraft: true };
-  }
-  if (access.modules.includes("workflows") && access.modules.includes("products") && (pendingLinear || recoveredPlan?.linearDraft || ["products","workflows"].includes(validatedContext?.page??""))) {
-    context.linear=await loadLinearContext(access,pendingLinear?.id??recoveredPlan?.linearDraft?.productId??(validatedContext?.entityType==="product"?validatedContext.entityId:null));
-    if(pendingLinear) {
-      const card=context.linear as LinearCard;
-      if((card.draft?.revision??0)!==pendingLinear.before?.revision) throw new AssistantError("Drafti ndryshoi. Rifillo propozimin.");
-      context.linear={...card,pendingDefinition:pendingLinear.values.definition};
-    } else if (recoveredPlan?.linearDraft) {
-      context.linear = { ...context.linear as LinearCard, pendingDefinition: recoveredPlan.linearDraft.definition };
-    }
   }
   const timezone = access.modules.includes("bookings")
     ? await timezoneFor(access.businessId)
@@ -504,9 +479,8 @@ export async function planRequest(
                   (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
                   (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
                   !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
-                  !(action === "orderflow_load" && context.orderflows) &&
                   !(action === "workflow_load" && context.workflow) &&
-                  !(attempt >= 4 && ["search","workflow_load","orderflow_load","linear_load"].includes(action))) },
+                  !(attempt >= 4 && ["search","workflow_load"].includes(action))) },
                 id: { type: ["string", "null"] },
                 message: { type: "string" },
                 changes: {
@@ -606,32 +580,6 @@ export async function planRequest(
         }
         return finish({ message: "Skedari është gati për vlerësim. Para ruajtjes do të shohësh ndryshimet për miratim.", productImport: source }); }
       catch (e) { throw new AssistantError((e as Error).message); }
-    }
-    if (proposal.action.startsWith("orderflow_")) {
-      assertEnabled(access, proposal.action);
-      if (proposal.action === "orderflow_load" || (!context.orderflows && proposal.action !== "orderflow_read")) {
-        context.orderflows = await loadOrderFlows(access, proposal.id);
-        continue;
-      }
-      const source = (context.orderflows as OrderFlowContext | undefined)?.flows.find(flow => flow.id === proposal.id);
-      if (["orderflow_update","orderflow_assign"].includes(proposal.action) && !source) {
-        context.orderflows = await loadOrderFlows(access, proposal.id);
-        continue;
-      }
-      if (pendingOrderFlow && !["orderflow_load","orderflow_read"].includes(proposal.action)) {
-        proposal = refineOrderFlowProposal(pendingOrderFlow, proposal);
-        return finish(await prepareOrderFlow(access, proposal, pendingOrderFlow.before as unknown as import("./orderflow-service").OrderFlow | undefined));
-      }
-      return finish(await prepareOrderFlow(access, proposal, source));
-    }
-    if (proposal.action.startsWith("linear_")) {
-      assertEnabled(access,proposal.action);
-      if (validatedContext?.workflowSelection?.dirty && !["linear_load","linear_read"].includes(proposal.action)) throw new AssistantError("Ruaj ndryshimet e editorit para ndryshimit të workflow-t.");
-      if (proposal.action==="linear_load" || !context.linear || (proposal.id && (context.linear as LinearCard).productId!==proposal.id)) {
-        context.linear=await loadLinearContext(access,proposal.id);continue;
-      }
-      if((pendingLinear || recoveredPlan?.linearDraft) && proposal.action==="linear_publish") throw new AssistantError("Ruaj propozimin si draft para publikimit.");
-      return finish(await prepareLinear(access,proposal,context.linear as LinearCard));
     }
     if (proposal.action.startsWith("workflow_")) {
       assertEnabled(access, proposal.action);
@@ -793,8 +741,6 @@ async function prepareProposalOnce(
   }
   if (p.action === "clarify") return { clarifying: true, message: p.message, ...(p.choices?.length?{choices:p.choices}:{}) };
   await assertCustomProcessChange(access.businessId, p.action);
-  if(p.action.startsWith("linear_")) return prepareLinear(access,p);
-  if (p.action.startsWith("orderflow_")) return prepareOrderFlow(access, p);
   if (p.action.startsWith("workflow_")) return prepareWorkflow(access, p, expected?.revision as number | undefined);
   if (p.action === "operation_plan" || p.action === "operation_resume") {
     const fields = Object.fromEntries(p.changes.map(change => [change.field, change.value]));
@@ -942,9 +888,7 @@ async function executeTicketOnce(access: Access, token: string) {
   if (t.action === "operation_plan" || t.action === "operation_resume") return executeOperationPlan(access.businessId, access.userId, t.values.plan as PreparedPlan, access.accessToken);
   if (t.action === "operation") return executeOperation(access.businessId, access.userId, t.values.operation as PreparedOperation, access.accessToken);
   if(t.action === "product_create" || t.action === "service_create") await requireActionAccess(access.businessId,access.userId,t.action === "product_create" ? "product.create" : "service.create");
-  if (t.action.startsWith("orderflow_")) return executeOrderFlow(access, t);
   if (t.action.startsWith("workflow_")) return executeWorkflow(access, t);
-  if(t.action.startsWith("linear_")) return executeLinear(access,t);
   const kind = t.action.split("_")[0];
   if (kind === "agent") {
     try { await requireAgentConfigurationAccess(access.businessId, access.userId); }

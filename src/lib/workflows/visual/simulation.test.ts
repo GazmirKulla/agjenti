@@ -1,8 +1,9 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as runtime from "@/lib/orchestration/transition";
 import { visualGraphHash } from "./graph-hash";
 import { matchesSimulationBinding, simulateWorkflowProposal, simulationBinding } from "./simulation";
-import { normalizeVisualDraft, starterVisualGraph, upgradeVisualGraph } from "./model";
+import { normalizeVisualDraft, upgradeVisualGraph } from "./model";
 import type { VisualGraph, VisualNode } from "./types";
 import type { CapabilityAssessment } from "@/lib/capabilities/registry";
 
@@ -84,14 +85,14 @@ describe("isolated automatic simulation", () => {
   });
   it("never invokes messaging, persistence, model providers or external APIs", () => {
     vi.stubGlobal("fetch", forbidden);
-    const report = run(upgradeVisualGraph(starterVisualGraph()));
+    const report = run(upgradeVisualGraph(legacyStarterGraph()));
     expect(report.result).toBe("UNVERIFIED"); expect(report.canPublish).toBe(false);
     expect(report.scenarios.flatMap(s => s.attemptedActions).map(a => a.kind)).toEqual(expect.arrayContaining(["knowledge", "product", "handoff"]));
     expect(report.scenarios.flatMap(s => s.attemptedActions).every(a => a.disposition === "not_executed")).toBe(true);
     expect(forbidden).not.toHaveBeenCalled();
   });
   it.each(["booking", "order_status"] as const)("does not execute %s even with ready capabilities", kind => {
-    const graph = upgradeVisualGraph(starterVisualGraph());
+    const graph = upgradeVisualGraph(legacyStarterGraph());
     graph.nodes.find(n => n.id === "product")!.kind = kind;
     const report = run(graph);
     expect(report.scenarios.find(s => s.scenarioId === "action:product")).toMatchObject({ result: "UNVERIFIED", attemptedActions: [{ kind, nodeId: "product", disposition: "not_executed" }] });
@@ -168,7 +169,7 @@ describe("isolated automatic simulation", () => {
     expect(report.scenarios).toEqual([expect.objectContaining({ scenarioId: "time_budget", executionCount: 0 })]);
   });
   it("executes unchanged v2 flow regressions while explicitly declining to verify hub selection", () => {
-    const before = upgradeVisualGraph(starterVisualGraph()), after = structuredClone(before);
+    const before = upgradeVisualGraph(legacyStarterGraph()), after = structuredClone(before);
     after.nodes.find(n => n.id === "knowledge")!.config.prompt = "Changed knowledge";
     const report = run(after, before);
     expect(report.scenarios.some(s => s.category === "regression" && s.initialState.nodeId === "product")).toBe(true);

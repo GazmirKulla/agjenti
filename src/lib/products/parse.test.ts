@@ -17,7 +17,6 @@ describe("parseProductForm", () => {
         image_url: "https://cdn.example.com/a.jpg",
         price: "1800",
         currency: "all",
-        workflow_id: "wf-1",
         is_active: "on",
       }),
     );
@@ -27,7 +26,6 @@ describe("parseProductForm", () => {
       sku: "BLZ-1",
       price: 1800,
       currency: "ALL",
-      workflowId: "wf-1",
       isActive: true,
     });
   });

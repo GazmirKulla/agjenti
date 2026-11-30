@@ -96,6 +96,17 @@ export function validateVisualGraph(raw: unknown): { graph?: VisualGraph; errors
   return errors.length?{errors}:{graph,errors};
 }
 /** Unsaved editor scaffold: no business process is selected automatically. */
+const ORDER_FLOW_MESSAGE = "Porositë nuk krijohen më nga një workflow: Agjenti i merr nga të dhënat e produktit. Hiqe këtë hap; procesi yt mbulon ndihmën, rezervimet dhe veprimet e tjera.";
+/**
+ * A workflow of the owner's never creates orders: the products do, through the agent's own process. A product
+ * step, an order flow or a flow linked to products is refused on every save. The server-built automatic
+ * process is not an owner workflow and does not pass through here.
+ */
+export function orderCreationProblems(graph: VisualGraph): { nodeId?: string; message: string }[] {
+  const nodes = graph.nodes.filter(n => n.kind === "product").map(n => ({ nodeId: n.id, message: ORDER_FLOW_MESSAGE }));
+  const flows = graph.version === 2 && graph.flows.some(f => f.kind === "order" || (f.productIds?.length ?? 0) > 0) ? [{ message: ORDER_FLOW_MESSAGE }] : [];
+  return [...nodes, ...flows];
+}
 export function emptyVisualGraph(): VisualGraph {
   return { version: 2, name: "Rrjedha e klientit", flows: [], nodes: [
     { id: "start", kind: "start", label: "Mesazh i ri", position: { x: 20, y: 60 }, config: {} },
@@ -108,11 +119,9 @@ export function starterVisualGraph(process?: BusinessProcess | null): VisualGrap
     {id:'start',kind:'start',label:'Mesazh i ri',position:{x:20,y:60},config:{}},
     {id:'support',kind:'condition',label:'Kërkon ndihmën e stafit?',position:{x:300,y:60},config:{condition:'intent_support'}},
     {id:'handoff',kind:'handoff',label:'Kalo te stafi',position:{x:600,y:60},config:{prompt:'Po ia kaloj kërkesën tuaj ekipit.'}},
-    {id:'order',kind:'condition',label:'Dëshiron të porosisë?',position:{x:300,y:275},config:{condition:'intent_order'}},
-    {id:'product',kind:'product',label:'Ndiq hapat e produktit',position:{x:600,y:275},config:{}},
-    {id:'knowledge',kind:'knowledge',label:'Përgjigju nga njohuritë',position:{x:300,y:495},config:{}},
-    {id:'end',kind:'end',label:'Përfundim',position:{x:600,y:495},config:{}}
-  ],edges:[{id:'e1',source:'start',target:'support',port:'next'},{id:'e2',source:'support',target:'handoff',port:'yes'},{id:'e3',source:'support',target:'order',port:'no'},{id:'e4',source:'order',target:'product',port:'yes'},{id:'e5',source:'order',target:'knowledge',port:'no'},{id:'e6',source:'product',target:'end',port:'next'},{id:'e7',source:'knowledge',target:'end',port:'next'}]};
+    {id:'knowledge',kind:'knowledge',label:'Përgjigju nga njohuritë',position:{x:300,y:275},config:{}},
+    {id:'end',kind:'end',label:'Përfundim',position:{x:600,y:275},config:{}}
+  ],edges:[{id:'e1',source:'start',target:'support',port:'next'},{id:'e2',source:'support',target:'handoff',port:'yes'},{id:'e3',source:'support',target:'knowledge',port:'no'},{id:'e7',source:'knowledge',target:'end',port:'next'}]};
 }
 
 /** Upgrade only a working draft; published versions are never rewritten. */

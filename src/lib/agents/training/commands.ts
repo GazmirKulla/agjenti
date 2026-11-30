@@ -29,10 +29,9 @@ export async function listAgentTraining(target: TrainingTarget): Promise<{ memor
   try {
     const { business } = await accessTraining(target);
     const db = createServiceSupabase();
-    const [visual, loadedMemories, workflows] = await Promise.all([
+    const [visual, loadedMemories] = await Promise.all([
       loadVisualFlowChoices(business.id),
       db.from("agent_training_memories").select("id,business_id,kind,instruction,customer_message,desired_response,workflow_id,step_key,visual_flow_id,visual_node_id,is_active,revision,updated_at").eq("business_id", business.id).order("updated_at", { ascending: false }).limit(MEMORY_LIMIT),
-      db.from("workflows").select("id,name").eq("business_id", business.id).order("name").limit(200),
     ]);
     const migrationRequired = Boolean(loadedMemories.error && ["42703", "PGRST204"].includes(loadedMemories.error.code));
     let memories: { data: TrainingMemory[] | null; error: { code: string } | null } = loadedMemories;
@@ -40,10 +39,7 @@ export async function listAgentTraining(target: TrainingTarget): Promise<{ memor
       memories = await db.from("agent_training_memories").select("id,business_id,kind,instruction,customer_message,desired_response,workflow_id,step_key,is_active,revision,updated_at").eq("business_id", business.id).order("updated_at", { ascending: false }).limit(MEMORY_LIMIT);
     }
     if (memories.error) databaseError(memories.error.code);
-    if (workflows.error) databaseError(workflows.error.code);
-    const definitions = workflows.data?.length ? await db.from("workflow_steps").select("workflow_id,key,config").in("workflow_id", workflows.data.map(w => w.id)).order("position").limit(4000) : { data: [], error: null };
-    if (definitions.error) databaseError(definitions.error.code);
-    return { migrationRequired, memories: (memories.data ?? []) as TrainingMemory[], workflows: [...visual.flows.map(f => ({ id: `visual:${f.id}`, visualFlowId: f.id, name: f.name, status: f.status, steps: f.steps })), ...(workflows.data ?? []).map(w => ({ ...w, steps: (definitions.data ?? []).filter(s => s.workflow_id === w.id).map(s => ({ key: s.key, label: typeof s.config?.label === "string" ? s.config.label : s.key })) }))] };
+    return { migrationRequired, memories: (memories.data ?? []) as TrainingMemory[], workflows: [...visual.flows.map(f => ({ id: `visual:${f.id}`, visualFlowId: f.id, name: f.name, status: f.status, steps: f.steps }))] };
   } catch (error) { return { error: errorMessage(error) }; }
 }
 
@@ -51,18 +47,11 @@ export async function saveAgentTraining(actor: CommandActor, input: TrainingInpu
   try {
     const { business, userId } = actor;
     validateTrainingInput(input);
-    const db = createServiceSupabase();
     // Feedback provenance is generated from an actual turn and bound to user + tenant.
     const receipt = input.receipt ? readTrainingReceipt(input.receipt, userId, business.id) : null;
     if (receipt && (input.customerMessage ?? "").trim() !== receipt.question.trim()) throw new Error("Pyetja e shembullit nuk përputhet me përgjigjen e provës.");
-    if (input.workflowId) {
-      const workflow = await db.from("workflows").select("id").eq("business_id", business.id).eq("id", input.workflowId).maybeSingle();
-      if (workflow.error || !workflow.data) throw new Error("Workflow nuk i përket këtij biznesi.");
-      if (input.stepKey) {
-        const step = await db.from("workflow_steps").select("key").eq("workflow_id", input.workflowId).eq("key", input.stepKey).maybeSingle();
-        if (step.error || !step.data) throw new Error("Ky hap nuk ekziston në workflow. Rifresko listën.");
-      }
-    }
+    // Lessons were once tied to a product's own order workflow; those no longer exist.
+    if (input.workflowId || input.stepKey) throw new Error("Proceset e porosive të produkteve nuk ekzistojnë më. Lidhe mësimin me një rrjedhë ose lëre të përgjithshëm.");
     if (input.visualFlowId) {
       const choices = await loadVisualFlowChoices(business.id);
       const flow = choices.flows.find(f => f.id === input.visualFlowId);

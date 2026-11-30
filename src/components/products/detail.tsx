@@ -52,7 +52,6 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   const choices = variantFields(fields);
   const variants = product.variants ?? [];
   const activeVariants = variants.filter(v => v.is_active).length;
-  const special = workflows.find(w => w.id && w.id === product.workflow_id);
   const businessWorkflow = workflows.find(w => w.businessWorkflow)?.businessWorkflow;
   const price = productMoney(product.price_amount, product.currency, { mode: product.price_mode, max: product.price_max, unit: product.price_unit });
   const inCatalog = product.is_active && !product.archived_at;
@@ -69,7 +68,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
     Object.entries(options).map(([key, value]) => `${choices.find(f => f.key === key)?.label ?? key}: ${value}`).join(" · ");
   const readiness = productReadiness({ ...product, name: product.name, description: product.description, image: product.image_url,
     details: filledFields(fieldsOf(kindId, extra).map(f => f.key), values),
-    workflow: Boolean(product.workflow_id || product.visual_workflow || businessWorkflow?.active),
+    // The agent's own process takes every public product's orders; no workflow is linked to a product.
+    workflow: true,
     informationOnly: product.agent_orders === false,
     active: product.is_active, archived: Boolean(product.archived_at), availability: product.availability });
 
@@ -95,7 +95,6 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
 
   const preview = (
     <OrderPreviewPanel slug={slug} productId={product.id} state={orderPreview} currency={product.currency}
-      process={product.visual_workflow?.name ?? special?.name ?? (businessWorkflow?.active && !businessWorkflow.automatic ? businessWorkflow.name : null)}
       editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} stock={stock} />} />
   );
   return (
@@ -255,9 +254,6 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
               <h2>Si e merr agjenti porosinë</h2>
               <Link className="btn btn-ghost" href={edit("#product-process")}><Icon name="edit" size={15} /> Ndrysho</Link>
             </div>
-            <dl className="product-detail-rows">
-              <div><dt>Proces i posaçëm</dt><dd>{product.visual_workflow?.name ?? special?.name ?? "Jo, procesi i zakonshëm i Agjentit"}</dd></div>
-            </dl>
             <ProductBusinessWorkflow slug={slug} workflow={businessWorkflow} product={product} />
           </section>
           {preview}

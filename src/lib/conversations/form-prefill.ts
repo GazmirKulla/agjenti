@@ -3,9 +3,8 @@ import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/generate";
 import { prompt } from "@/lib/ai/prompts/files";
 import { zonedParts } from "@/lib/calendar/model";
-import { compileProcessVersion, loadCurrentLinearVersions } from "@/lib/orchestration/version-store";
 import { loadOrderProducts, type OrderProduct } from "@/lib/products/order-products";
-import { fieldPresentation, loadConversationContext, type ConversationContext } from "./context";
+import { loadConversationContext, type ConversationContext } from "./context";
 import { checkSelection, emptySelection, hasChoices, selectionInput, selectionSchema, type PrefillSelection } from "./order-selection-prefill";
 
 /**
@@ -105,19 +104,10 @@ export function mergePrefill(input: {
   return { fields, missing };
 }
 
-/** Labels of the details the business's product workflows ask customers for. */
-async function workflowFieldLabels(businessId: string, processes: ConversationContext["processes"], kind: FormKind) {
+/** Labels of the details the business's processes ask customers for. */
+function workflowFieldLabels(processes: ConversationContext["processes"]) {
   const labels = new Set<string>();
   for (const process of processes) for (const field of [...process.fields.map((f) => f.label), ...process.missing]) labels.add(field);
-  if (kind === "order") {
-    const versions = await loadCurrentLinearVersions(businessId).catch(() => []);
-    for (const version of versions)
-      for (const definition of compileProcessVersion(version))
-        for (const field of definition.fields) {
-          const label = fieldPresentation(field).label;
-          if (label && !field.id.startsWith("customer_") && !/^(?:order|booking)_/.test(field.id)) labels.add(label);
-        }
-  }
   for (const known of ["Emri", "Telefoni", "Email", "Qyteti", "Adresa", "Produkti", "Sasia", "Shërbimi", "Data", "Ora", "Kontakti", "Çmimi për njësi"]) labels.delete(known);
   return [...labels].slice(0, 25);
 }
@@ -149,7 +139,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
     db.from("business_calendar_settings").select("timezone").eq("business_id", businessId).maybeSingle(),
   ]);
   if (!context) return null;
-  const workflowFields = await workflowFieldLabels(businessId, context.processes, kind);
+  const workflowFields = workflowFieldLabels(context.processes);
   if (messages.error || products.error) throw new Error("prefill_unavailable");
   const timezone = calendar.data?.timezone ?? "Europe/Tirane";
   const now = zonedParts(new Date(), timezone);

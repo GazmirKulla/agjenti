@@ -2,7 +2,7 @@ import { requireActionAccess } from "@/lib/actions/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { enforceWorkflowCapabilities } from "@/lib/capabilities/workflow";
 import { CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
-import { normalizeVisualDraft, validateVisualGraph } from "./model";
+import { normalizeVisualDraft, orderCreationProblems, validateVisualGraph } from "./model";
 import { loadWorkflowReadiness } from "../readiness";
 import { loadVisualVersion, loadVisualWorkspace } from "./store";
 import { unconfirmedSaveMessage, type VisualSaveResult } from "./save-result";
@@ -35,6 +35,9 @@ export async function writeVisualWorkflow(
       error: "Kontrollo hapat e shënuar.",
       errors: validateVisualGraph(raw).errors,
     };
+  // Orders come from the products, never from a workflow of the owner's (drafts included).
+  const orderProblems = graph ? orderCreationProblems(graph) : [];
+  if (orderProblems.length) return { error: orderProblems[0].message, errors: orderProblems };
   let activationGraph = graph;
   let publication: PublicationReadiness | undefined;
   if (operation === "enable") {

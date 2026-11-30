@@ -11,7 +11,8 @@ insert into public.products(id,business_id,name,price_amount,currency,is_active,
 insert into public.products(id,business_id,name,price_amount,currency,is_active) select chair,business,'Karrige',2500,'ALL',true from ids;
 -- A minimal published version; its publication guards are not under test here.
 set local session_replication_role=replica;
-insert into public.visual_workflow_versions(id,business_id,graph) select version,business,'{"version":2,"flows":[{"id":"order","productIds":[]}]}' from ids;
+-- Orders come only from the process the server builds from the products (an automatic version).
+insert into public.visual_workflow_versions(id,business_id,graph,automatic) select version,business,'{"version":2,"flows":[{"id":"order","productIds":[]}]}',true from ids;
 set local session_replication_role=origin;
 
 create function pg_temp.manual(p_product uuid, q numeric, k text) returns uuid language sql as $$

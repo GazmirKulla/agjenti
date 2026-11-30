@@ -3,7 +3,6 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { capabilityRegistry, getCapability, type CapabilityAssessment, type CapabilityDefinition } from "./registry";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { googleConfigured } from "@/lib/calendar/google";
-import { hasOrderConfiguration } from "@/lib/orders/workflow-readiness";
 
 export type CapabilityAssessmentActor = { userId: string };
 
@@ -65,7 +64,7 @@ async function assessKnownCapability(definition: CapabilityDefinition, businessI
     const result = await countActive(db, "products", businessId, { is_active: true });
     if (result.error) throw new Error("Nuk u verifikua konfigurimi i katalogut.");
     const missing = result.count ? [] : ["active_products"];
-    if (["order.prepare", "order.create"].includes(definition.key) && !(await hasOrderConfiguration(businessId, candidate))) missing.push(candidate ? "candidate_order_flow" : "published_order_flow");
+    // Orders come from the products through the agent's own process; no workflow is required (or allowed) for them.
     if (definition.key === "order.create") {
       const policy = await db.from("business_automation_policies").select("local_orders").eq("business_id",businessId).maybeSingle();
       if (policy.error) missing.push("local_order_executor_unavailable");

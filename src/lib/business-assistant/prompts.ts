@@ -6,10 +6,6 @@ import { configurationOperations } from "@/lib/actions/operations/configuration-
 
 /** Prompt text: prompts/asistenti/pjeset/konfigurimi.md */
 export const configurationInstructions = () => prompt("asistenti/pjeset/konfigurimi", { operacionet: configurationOperations.join(", ") });
-/** Prompt text: prompts/asistenti/pjeset/porosite.md */
-export const orderFlowInstructions = () => prompt("asistenti/pjeset/porosite");
-/** Prompt text: prompts/asistenti/pjeset/linear.md */
-export const linearInstructions = () => prompt("asistenti/pjeset/linear");
 /** Prompt text: prompts/asistenti/pjeset/workflow-planifikimi.md */
 export const workflowPlanningContract = () => prompt("asistenti/pjeset/workflow-planifikimi");
 /** Prompt text: prompts/asistenti/pjeset/automatizimet.md */

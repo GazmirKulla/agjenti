@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { parseAmount } from "@/lib/products/page-extract";
 
 export type ReviewDraft = {
@@ -17,8 +16,6 @@ export type ReviewDraft = {
   permalink?: string | null;
 };
 
-type Option = { id: string; name: string };
-
 export function draftIssue(row: Pick<ReviewDraft, "name" | "price">): string | null {
   if (row.name.trim().length < 2) return "Emri duhet të ketë të paktën 2 karaktere.";
   if (row.price.trim() && parseAmount(row.price) == null) return "Çmimi nuk është i vlefshëm.";
@@ -28,13 +25,11 @@ export function draftIssue(row: Pick<ReviewDraft, "name" | "price">): string | n
 export function ProductReview({
   rows,
   onChange,
-  workflows,
   pending,
   onSave,
 }: {
   rows: ReviewDraft[];
   onChange: (rows: ReviewDraft[]) => void;
-  workflows: Option[];
   pending: boolean;
   onSave: (payload: {
     items: Array<{
@@ -46,10 +41,8 @@ export function ProductReview({
       imageUrl: string;
       externalId?: string;
     }>;
-    workflowId: string;
   }) => void;
 }) {
-  const [workflowId, setWorkflowId] = useState("");
   const selectable = rows.filter((row) => !draftIssue(row));
   const selectedCount = selectable.filter((row) => row.selected).length;
   const allSelected = selectable.length > 0 && selectedCount === selectable.length;
@@ -178,20 +171,7 @@ export function ProductReview({
           );
         })}
       </ul>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="form-label">
-          Proces i posaçëm (opsional)
-          <select className="field" value={workflowId} onChange={(event) => setWorkflowId(event.target.value)}>
-            <option value="">{workflows.find(w => !w.id)?.name ?? "Procesi i zakonshëm i Agjentit"}</option>
-            {workflows.filter(w => w.id).map((workflow) => (
-              <option key={workflow.id} value={workflow.id}>
-                {workflow.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="muted-copy">Produktet importohen si draft. Pas aktivizimit, Agjenti i porosit me procesin e zakonshëm. Procesi i posaçëm është opsional.</p>
+      <p className="muted-copy">Produktet importohen si draft. Pas publikimit, Agjenti i porosit nga të dhënat e vetë produktit.</p>
       <button
         type="button"
         className="btn btn-primary"
@@ -209,7 +189,6 @@ export function ProductReview({
                 imageUrl: row.imageUrl,
                 externalId: row.externalId,
               })),
-            workflowId,
           })
         }
       >

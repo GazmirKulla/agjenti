@@ -1,5 +1,6 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { describe, expect, it } from "vitest";
-import { normalizeVisualDraft, starterVisualGraph, validateVisualGraph } from "./model";
+import { normalizeVisualDraft, validateVisualGraph } from "./model";
 import type { VisualGraph, VisualNode } from "./types";
 
 function node(id: string, kind: VisualNode["kind"], config: VisualNode["config"] = {}): VisualNode {
@@ -22,19 +23,19 @@ describe("visual graph publication", () => {
     expect(normalizeVisualDraft({ ...graph, nodes: graph.nodes.map(n => n.id === "configured" ? { ...n, config: { ...n.config, fieldType } } : n) })).toBeNull();
   });
   it("generates a deterministic connected starter without inventing customer fields", () => {
-    const graph = starterVisualGraph();
-    expect(starterVisualGraph()).toEqual(graph);
+    const graph = legacyStarterGraph();
+    expect(legacyStarterGraph()).toEqual(graph);
     expect(validateVisualGraph(graph).errors).toEqual([]);
     expect(graph.nodes.some(n => n.kind === "collect")).toBe(false);
   });
   it("saves an unfinished draft while refusing publication", () => {
-    const graph = starterVisualGraph();
+    const graph = legacyStarterGraph();
     graph.edges = [];
     expect(normalizeVisualDraft(graph)).not.toBeNull();
     expect(validateVisualGraph(graph).graph).toBeUndefined();
   });
   it.each(["missing", "duplicate", "unsupported", "dangling"])("rejects %s output routes", kind => {
-    const graph = starterVisualGraph();
+    const graph = legacyStarterGraph();
     if (kind === "missing") graph.edges.shift();
     if (kind === "duplicate") graph.edges.push({ ...graph.edges[0], id: "duplicate" });
     if (kind === "unsupported") graph.edges[0].port = "yes";
@@ -43,13 +44,13 @@ describe("visual graph publication", () => {
   });
   it("rejects unreachable nodes, duplicate IDs, and multiple start nodes", () => {
     for (const extra of [node("unreachable", "end"), node("start", "end"), node("start-two", "start")]) {
-      const graph = starterVisualGraph();
+      const graph = legacyStarterGraph();
       graph.nodes.push(extra);
       expect(validateVisualGraph(graph).graph).toBeUndefined();
     }
   });
   it("rejects an instant loop even when another branch has a terminal", () => {
-    const graph = starterVisualGraph();
+    const graph = legacyStarterGraph();
     graph.edges.find(e => e.source === "knowledge")!.target = "order";
     expect(validateVisualGraph(graph).errors.some(e => e.message.includes("cikël"))).toBe(true);
   });
@@ -59,7 +60,7 @@ describe("visual graph publication", () => {
   it("bounds graph size and refuses executable node kinds and reserved field keys", () => {
     const graph = linear(node("email", "collect", { prompt: "Email?", fieldKey: "constructor" }));
     expect(normalizeVisualDraft(graph)).toBeNull();
-    expect(normalizeVisualDraft({ ...starterVisualGraph(), nodes: [node("script", "script" as VisualNode["kind"])] })).toBeNull();
-    expect(normalizeVisualDraft({ ...starterVisualGraph(), name: "x".repeat(121) })).toBeNull();
+    expect(normalizeVisualDraft({ ...legacyStarterGraph(), nodes: [node("script", "script" as VisualNode["kind"])] })).toBeNull();
+    expect(normalizeVisualDraft({ ...legacyStarterGraph(), name: "x".repeat(121) })).toBeNull();
   });
 });

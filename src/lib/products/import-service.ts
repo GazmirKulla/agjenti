@@ -63,7 +63,7 @@ export async function openImportSource(access: Access, raw: string, name: string
 /** The owner approves the reading plan: the fields it proposes are added, its columns are linked,
  * the plan is remembered for these titles and the rows are compared with the catalog. Nothing
  * in the catalog changes until the rows themselves are approved. */
-export async function acceptImportPlan(access: Access, source: string, rawPlan: unknown, base: Pick<ImportOptions, "fields" | "lines" | "workflowId">) {
+export async function acceptImportPlan(access: Access, source: string, rawPlan: unknown, base: Pick<ImportOptions, "fields" | "lines">) {
   const { raw } = openImportToken(source, access, "product-import-source");
   const csv = readImportCsv(raw);
   let { fields } = await loadItemSetup(access.businessId);
@@ -93,7 +93,7 @@ export async function loadImportCatalog(access: Access): Promise<CatalogProduct[
   assertImportAccess(access);
   const db = createServiceSupabase(), rows: CatalogProduct[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await db.from("products").select("id,updated_at,name,sku,price_amount,price_mode,price_max,price_unit,currency,description,image_url,is_active,workflow_id,attributes").eq("business_id", access.businessId).order("id").range(offset, offset + 999);
+    const { data, error } = await db.from("products").select("id,updated_at,name,sku,price_amount,price_mode,price_max,price_unit,currency,description,image_url,is_active,attributes").eq("business_id", access.businessId).order("id").range(offset, offset + 999);
     if (error) throw Error("Katalogu nuk u verifikua. Provo përsëri.");
     rows.push(...(data ?? []) as CatalogProduct[]);
     if ((data?.length ?? 0) < 1000) return rows;
@@ -102,12 +102,6 @@ export async function loadImportCatalog(access: Access): Promise<CatalogProduct[
 }
 export async function prepareImport(access: Access, source: string, options: ImportOptions, knownFields?: BusinessField[]): Promise<ImportPreview> {
   const { raw } = openImportToken(source, access, "product-import-source");
-  const db = createServiceSupabase();
-  if (options.workflowId) {
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(options.workflowId)) throw Error("Zgjedhje konfigurimi e pavlefshme.");
-    const result = await db.from("workflows").select("id").eq("id", options.workflowId).eq("business_id", access.businessId).maybeSingle();
-    if (result.error || !result.data) throw Error("Konfigurimi nuk është i vlefshëm për këtë biznes.");
-  }
   // Fields just added by an accepted plan are passed in: the cached setup of this request predates them.
   const [catalog, setup] = await Promise.all([loadImportCatalog(access), knownFields ? { fields: knownFields } : loadItemSetup(access.businessId)]);
   // Callers that never chose columns for the business's own fields get the ones named like them.

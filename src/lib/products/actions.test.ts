@@ -22,7 +22,6 @@ const m = vi.hoisted(() => ({
   bindings: vi.fn(),
   or: vi.fn(),
 }));
-vi.mock("./workflow-binding", () => ({ publishedProductBindings: m.bindings }));
 vi.mock("@/lib/tenant/access", () => ({
   getSessionUser: m.user,
   requireBusinessAccess: m.access,
@@ -31,7 +30,7 @@ vi.mock("@/lib/supabase/service", () => ({
   createServiceSupabase: () => ({ from: m.from, rpc: m.rpc }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-import { bulkConfigureProducts, createProduct, importProductBatch, updateProduct } from "./actions";
+import { bulkConfigureProducts, createProduct, updateProduct } from "./actions";
 let rows: Record<string, unknown>[];
 const id = "00000000-0000-4000-8000-000000000001";
 beforeEach(() => {
@@ -41,7 +40,7 @@ beforeEach(() => {
   m.rpc.mockResolvedValue({ data: 1, error: null });
   m.bindings.mockResolvedValue(new Map());
   rows = [
-    { id, updated_at: "2026-11-04T01:00:00Z", workflow_id: "workflow", price_amount: 25, currency: "EUR" },
+    { id, updated_at: "2026-11-04T01:00:00Z", price_amount: 25, currency: "EUR" },
   ];
   m.user.mockResolvedValue({ id: "user" });
   m.access.mockResolvedValue({ business: { id: "business" } });
@@ -75,14 +74,12 @@ beforeEach(() => {
 });
 
 it("bulk activates verified visual assignments while retaining tenant-scoped selection", async () => {
-  rows[0].workflow_id = null;
   m.bindings.mockResolvedValue(new Map([[id, { versionId: "v", flowId: "order", name: "Porositë" }]]));
   expect((await bulkConfigureProducts("test", payload)).success).toBeTruthy();
   expect(m.rpc).toHaveBeenCalledWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_user: "user", p_ids: [id], p_expected: { [id]: "2026-11-04T01:00:00Z" }, p_changes: expect.objectContaining({ is_active: true }) }));
   expect(m.or).not.toHaveBeenCalled();
 });
 it("activates the catalog without requiring a published visual assignment", async () => {
-  rows[0].workflow_id = null;
   expect((await bulkConfigureProducts("test", payload)).success).toBeTruthy();
   expect(m.rpc).toHaveBeenCalledWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_user: "user", p_ids: [id], p_expected: { [id]: "2026-11-04T01:00:00Z" }, p_changes: expect.objectContaining({ is_active: true }) }));
 });
@@ -97,7 +94,6 @@ it("edits an active product linked to a published visual flow without demanding 
 });
 const payload = {
   ids: [id],
-  workflowId: null,
   mode: "activate" as const,
 };
 describe("catalog writes", () => {
@@ -112,27 +108,11 @@ describe("catalog writes", () => {
     expect(m.rpc).not.toHaveBeenCalled();
   });
   it("bulk activates products inheriting the main workflow without adding branch assignments", async () => {
-    rows[0].workflow_id = null;
     businessWorkflow.mockResolvedValue({ name: "Rrjedha e workflow 1", active: true, status: "Aktiv" });
     expect(await bulkConfigureProducts("test", payload)).toHaveProperty("success");
     expect(m.rpc).toHaveBeenCalledWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_user: "user", p_ids: [id], p_expected: { [id]: "2026-11-04T01:00:00Z" }, p_changes: expect.objectContaining({ is_active: true }) }));
     expect(m.or).not.toHaveBeenCalled();
     expect(m.rpc).not.toHaveBeenCalledWith("save_products_with_visual_flow", expect.anything());
-  });
-  it.each(["create", "update", "import", "bind"] as const)("saves %s with its visual draft binding in one transaction", async (mode) => {
-    const form = new FormData();
-    Object.entries({ name: "Puzzle", price: "790", currency: "ALL", workflow_id: "visual:2:info", product_id: id, updated_at: "2026-10-11T10:00:00Z" }).forEach(([key, value]) => form.set(key, value));
-    const result = mode === "create" ? await createProduct("test", form)
-      : mode === "update" ? await updateProduct("test", form)
-      : mode === "import" ? await importProductBatch("test", { items: [{ name: "Puzzle", price: 790 }], workflowId: "visual:2:info" })
-      : await bulkConfigureProducts("test", { ...payload, workflowId: "visual:2:info", mode: "map" });
-    expect(result).toHaveProperty("success", expect.any(String));
-    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("save_products_with_visual_flow", expect.objectContaining({
-      p_business: "business", p_user: "user", p_revision: 2, p_flow: "info", p_mode: mode,
-    }));
-    expect(m.insert).not.toHaveBeenCalled();
-    expect(m.update).not.toHaveBeenCalled();
-    if (mode === "update") expect(m.rpc.mock.calls[0][1].p_products[0]).toMatchObject({ id, expected_updated_at: "2026-10-11T10:00:00Z" });
   });
   it("enforces authentication and tenant ownership for bulk edits", async () => {
     m.user.mockResolvedValue(null);
@@ -148,7 +128,6 @@ describe("catalog writes", () => {
       {
         id,
         price_amount: null,
-        workflow_id: "workflow",
       },
     ];
     expect((await bulkConfigureProducts("test", payload)).error).toContain(
@@ -156,17 +135,10 @@ describe("catalog writes", () => {
     );
     expect(m.update).not.toHaveBeenCalled();
   });
-  it("maps and activates selected tenant products in one mutation", async () => {
-    expect(
-      (
-        await bulkConfigureProducts("test", {
-          ...payload,
-          workflowId: "workflow",
-        })
-      ).success,
-    ).toBeTruthy();
+  it("publishes selected tenant products in one mutation, linking no workflow", async () => {
+    expect((await bulkConfigureProducts("test", payload)).success).toBeTruthy();
     expect(m.update).not.toHaveBeenCalled();
-    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_ids: [id], p_changes: { is_active: true, workflow_id: "workflow" } }));
+    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("configure_product_batch", expect.objectContaining({ p_business: "business", p_ids: [id], p_changes: { is_active: true } }));
   });
   it("allows incomplete drafts but blocks incomplete active products", async () => {
     const form = new FormData();

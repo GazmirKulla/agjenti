@@ -6,15 +6,12 @@ import { readConfigurationProgress } from "@/lib/actions/operations/plans";
 import { withAssistantRequest } from "@/lib/tracking/assistant-request";
 import { bearerClient } from "@/lib/auth/request";
 import { createHash } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { assessBusinessCapabilities } from "@/lib/capabilities/assessment";
 import { refreshPlanCapability } from "./action-plan";
 import { loadSelectedContext, openTicket, type Access, type PlanResult } from "./service";
 import { parseUIContext, type AssistantUIContext } from "./context";
-import { loadLinearContext } from "./linear-service";
-import { loadOrderFlows } from "./orderflow-service";
 import { safePlanSnapshot, modelHistory, retainedPlanForReply, type PlanningPreferences, type RecoverablePlan, type ConversationView, type StoredConversation, type StoredMessage, type StoredPlan } from "./persistence-model";
 
 const persistenceCodes: Record<number, string> = { 400: "invalid_input", 403: "unauthorized", 404: "not_found", 409: "stale", 429: "limit", 503: "unavailable" };
@@ -105,28 +102,9 @@ export async function reassessPlan(access: Access, plan: StoredPlan | null) {
       if (!access.modules.includes("workflows") || row.error || (row.data?.revision ?? 0) !== snapshot.visualDraft.revision)
         throw Error("Drafti ndryshoi. Rishqyrto propozimin në editor.");
     }
-    if (snapshot.linearDraft) {
-      const draft = snapshot.linearDraft;
-      const card = await loadLinearContext(access, draft.productId);
-      const product = card.products.find(p => p.id === draft.productId);
-      const version = card.versions.find(v => v.workflow_id === product?.workflow_id);
-      const source = card.versions.find(v => v.workflow_id === (draft.source ?? product?.workflow_id));
-      if ((card.draft?.revision ?? 0) !== draft.revision || product?.workflow_id !== draft.workflowId ||
-        (version?.id ?? null) !== draft.versionId || (source?.id ?? null) !== draft.sourceVersionId)
-        throw Error("Workflow-i i produktit ndryshoi. Përgatite propozimin përsëri.");
-    }
-    if (snapshot.orderDraft) {
-      const draft = snapshot.orderDraft;
-      const card = await loadOrderFlows(access, draft.source?.id);
-      const flow = card.flows.find(f => f.id === draft.source?.id);
-      if (draft.source && !isDeepStrictEqual(flow, draft.source))
-        throw Error("Rrjedha e porosive ndryshoi. Përgatite propozimin përsëri.");
-      for (const product of draft.products) {
-        const row = await loadSelectedContext(access, { page: "products", entryPoint: "contextual", entityType: "product", entityId: product.id });
-        if (row?.updated_at !== product.updated_at || row.workflow_id !== product.workflow_id)
-          throw Error("Produktet e planit ndryshuan. Përgatite propozimin përsëri.");
-      }
-    }
+    // Orders come only from the products now: a saved plan for an order workflow is not applied.
+    if (snapshot.linearDraft || snapshot.orderDraft)
+      throw Error("Ky propozim nuk vlen më: Agjenti i merr porositë nga produktet, jo nga një workflow. Ndrysho produktin te Produktet.");
     if (snapshot.actionPlan) {
       const assessments = await assessBusinessCapabilities(access.businessId, { userId: access.userId }, {
         keys: snapshot.actionPlan.steps.flatMap(step => step.requiredCapability ? [step.requiredCapability] : []),
@@ -179,13 +157,6 @@ export async function persistedTurn(
         revision: typeof ticket.before.revision === "number" ? ticket.before.revision : undefined } } : {}),
       ...(data.configuration ? {configuration:data.configuration} : {}),
       ...(data.workflow?.proposed ? { visualDraft: { graph: data.workflow.proposed, revision: data.workflow.workspace.revision } } : {}),
-      ...(ticket?.action.startsWith("linear_") && ticket.before ? { linearDraft: {
-        productId: ticket.id, definition: ticket.values.definition, scope: ticket.values.scope, source: ticket.values.source,
-        revision: ticket.before.revision, workflowId: ticket.before.workflowId, versionId: ticket.before.versionId, sourceVersionId: ticket.before.sourceVersionId,
-      } as RecoverablePlan["linearDraft"] } : {}),
-      ...(ticket?.action.startsWith("orderflow_") ? { orderDraft: {
-        action: ticket.action, source: ticket.before, name: ticket.values.name, steps: ticket.values.steps, products: ticket.values.products, scope: ticket.values.scope,
-      } as RecoverablePlan["orderDraft"] } : {}),
     });
     const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks);
     const title = view.conversation.title_generated === false

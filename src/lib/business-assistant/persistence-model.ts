@@ -2,8 +2,6 @@ import type { ActionPlan } from "./action-plan";
 import type { AssistantUIContext } from "./context";
 import type { Preview } from "./model";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
-import type { LinearDefinition } from "@/lib/workflows/linear";
-import type { OrderFlow, OrderFlowProduct } from "./orderflow-service";
 
 export type PlanningPreferences = Record<string, "included" | "deferred">;
 export type RecoverablePlan = {
@@ -16,9 +14,9 @@ export type RecoverablePlan = {
   preview?: Preview;
   target?: { kind: string; id: string; updatedAt?: string; revision?: number };
   visualDraft?: { graph: VisualGraph; revision: number };
-  linearDraft?: { productId: string; definition: LinearDefinition; scope: string; source: string | null;
-    revision: number; workflowId: string | null; versionId: string | null; sourceVersionId: string | null };
-  orderDraft?: { action: string; source: OrderFlow | null; name: string; steps: OrderFlow["steps"]; products: OrderFlowProduct[]; scope: string };
+  /** Plans saved before orders stopped coming from workflows: read only to refuse them. */
+  linearDraft?: unknown;
+  orderDraft?: unknown;
 };
 export type StoredConversation = {
   id: string; title: string; title_generated?: boolean; revision: number; plan_revision: number; updated_at: string;

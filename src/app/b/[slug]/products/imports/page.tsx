@@ -49,8 +49,6 @@ export default async function ImportedProductsPage({
       <ProductCatalog
         slug={slug}
         products={data.products}
-        workflows={data.workflows}
-        mapping
       />
       {error && (
         <p role="alert" className="catalog-notice">

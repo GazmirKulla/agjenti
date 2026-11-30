@@ -63,11 +63,3 @@ export async function enforceWorkflowCapabilities(businessId: string, userId: st
   return assessments;
 }
 
-/** Authoring legacy definitions checks catalog/modules, not a pre-existing order
- * workflow (which would recreate the bootstrap cycle). Execution is checked separately. */
-export async function enforceOrderWorkflow(businessId: string, userId: string, productIds: string[]) {
-  const assessments = await assessBusinessCapabilities(businessId, { userId }, { keys: ["product.search"] });
-  await requireRuntimeModules(businessId, capabilityModules(["order.prepare"]));
-  await requireActiveBindings(businessId, productIds, []);
-  if (assessments[0]?.status !== "ready") throw new CapabilityEnforcementError("missing_configuration", "Konfiguro produkte aktive para lidhjes së procesit të porosisë.");
-}

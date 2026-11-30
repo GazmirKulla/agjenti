@@ -6,7 +6,6 @@ import { attributeFields, type BusinessField } from "@/lib/items/fields";
 import { useCatalogAssistantContext } from "@/components/business-assistant/workspace";
 import { useState, useMemo, useTransition, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Modal } from "@/components/modal/modal";
 import { useRouter } from "next/navigation";
 import {
   catalogFilter,
@@ -14,12 +13,10 @@ import {
   fromWebsite,
   type ProductRow,
   type CatalogField,
-  type Option,
 } from "@/lib/products/catalog";
 import { bulkConfigureProducts } from "@/lib/products/actions";
 import { updateCatalogField } from "@/lib/products/inline-actions";
 import { productMoney as money } from "@/lib/products/catalog";
-import { entityWorkflowHref } from "@/components/workflows/entity-flow-link";
 
 import { useManualOperation } from "@/components/dashboard/operation-button";
 import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
@@ -38,14 +35,12 @@ const STATUS_LABEL: Record<string, string> = {
   archived: "I arkivuar",
   active: "Publik",
   draft: "Draft",
-  unlinked: "I palidhur",
 };
 const STATUS_FILTERS = [
   ["all", "Të gjitha"],
   ["active", "Publike"],
   ["archived", "Të arkivuara"],
   ["draft", "Draft"],
-  ["unlinked", "Të palidhura"],
 ] as const;
 /** Where products come from: the business website's catalog or added here. */
 type Source = "all" | "website" | "local";
@@ -73,15 +68,11 @@ function itemSubline(p: ProductRow, extra: KindField[] = []) {
 export function ProductCatalog({
   slug,
   products,
-  workflows,
-  mapping = false,
   fields = [],
   stock,
 }: {
   slug: string;
   products: ProductRow[];
-  workflows: Option[];
-  mapping?: boolean;
   /** The business's own product fields, shown under each name. */
   fields?: BusinessField[];
   /** How the business counts stock: badges and the stock filter follow it. */
@@ -89,7 +80,7 @@ export function ProductCatalog({
 }) {
   const extra = attributeFields(fields);
   const [query, setQuery] = useState("");
-  const defaultFilter = mapping ? "unlinked" : "all";
+  const defaultFilter = "all";
   const [filter, setFilter] = useState(defaultFilter);
   const [stockFilter, setStockFilter] = useState<"" | "out" | "low">("");
   const [needsWork, setNeedsWork] = useState(false);
@@ -97,7 +88,8 @@ export function ProductCatalog({
   // The list shows only the product's own content: the workflow is the business's, and drafts have their own status.
   const missingOf = (p: ProductRow) => missingReadiness(productReadiness({ ...p, name: p.name, description: p.description, image: p.image_url,
     details: filledFields(fieldsOf(p.item_kind ?? "product", attributeFields(fields)).map(f => f.key), p.attributes),
-    workflow: Boolean(p.workflow_id || p.visual_workflow || p.business_workflow?.active),
+    // Every public product is ordered through the agent's own process; no workflow is linked to it.
+    workflow: true,
     active: p.is_active, archived: Boolean(p.archived_at), availability: p.availability })).filter(item => item.key !== "workflow" && item.key !== "active");
   const missingBadge = (p: ProductRow) => {
     const missing = missingOf(p);
@@ -131,12 +123,10 @@ export function ProductCatalog({
   });
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState("");
-  const [workflowId, setWorkflowId] = useState("");
   const [rowUpdates, setRowUpdates] = useState<Record<string, ProductRow>>({});
   const [savingRows, setSavingRows] = useState<
     Record<string, { field: CatalogField; value: string | boolean | null }>
   >({});
-  const [bulkOpen, setBulkOpen] = useState(false);
   const inFlight = useRef(new Set<string>());
   const hasSavingRows = Object.keys(savingRows).length > 0;
   const catalogProducts = useMemo(
@@ -200,12 +190,6 @@ export function ProductCatalog({
     { group: "Shto", label: "Nga Instagram", href: `/b/${slug}/products/new?method=instagram` },
     { group: "Shto", label: "Importo / lidh katalog", href: `/b/${slug}/products/imports` },
     { group: "Cilësimet", label: "Struktura", hint: "Llojet, fushat dhe stoku i produkteve", href: `/b/${slug}/products/structure` },
-    {
-      group: "Veprime",
-      label: `Konfiguro produktet e kësaj faqeje (${shown.length})`,
-      disabled: !shown.length,
-      onSelect: () => { setSelected(shown.map((p) => p.id)); setBulkOpen(true); },
-    },
     // Deleting is never a menu item: it starts from a selection, in the bar that shows what is selected.
     {
       group: "Veprime",
@@ -221,28 +205,22 @@ export function ProductCatalog({
       p.is_active
         ? { label: "Kthe në draft", disabled: pending || Boolean(savingRows[p.id]), onSelect: () => void editRow(p, "is_active", false) }
         : { label: "Publiko", disabled: pending || Boolean(savingRows[p.id]) || Boolean(p.archived_at), onSelect: () => void editRow(p, "is_active", true) },
-      ...(p.visual_workflow
-        ? [{ label: `Hap procesin: ${p.visual_workflow.name}`, href: entityWorkflowHref(slug, "product", p.id, p.visual_workflow.flowId) }]
-        : []),
       { label: "Fshi produktin", danger: true, disabled: removal.busy, onSelect: () => void removal.prepare({ id: p.id }) },
     ];
   }
 
-  function apply(mode: "map" | "activate" | "draft") {
+  function apply(mode: "activate" | "draft") {
     if (hasSavingRows) return;
     setNotice("");
     start(async () => {
       try {
         const result = await bulkConfigureProducts(slug, {
           ids: selected,
-          workflowId: workflowId || null,
           mode,
         });
         setNotice(result.error ?? result.success ?? "");
         if (!result.error) {
           setSelected([]);
-          setBulkOpen(false);
-          setWorkflowId("");
           router.refresh();
         }
       } catch {
@@ -295,23 +273,9 @@ export function ProductCatalog({
 
   return (
     <div className="products-workspace">
-      {mapping && (
-        <div className="catalog-notice">
-          <strong>
-            {
-              catalogProducts.filter((p) => catalogStatus(p) === "unlinked")
-                .length
-            }{" "}
-            produkte të palidhura
-          </strong>
-          <p>
-            Hap «Konfiguro» te çdo produkt për llojin dhe rrjedhën e tij. Rrjedhat lidhen drejtpërdrejt te Workflow.
-          </p>
-        </div>
-      )}
       <section className="panel product-catalog">
         {/* Only when products come from both places: with one source the split repeats "Të gjitha". */}
-        {!mapping && sourceCounts.website > 0 && sourceCounts.local > 0 && (
+        {sourceCounts.website > 0 && sourceCounts.local > 0 && (
           <div className="catalog-source" role="group" aria-label="Burimi i produkteve">
             {([
               ["all", "Të gjitha", sourceCounts.all],
@@ -383,15 +347,14 @@ export function ProductCatalog({
             {notice}
           </p>
         )}
-        {selected.length > 0 && !bulkOpen && (
+        {selected.length > 0 && (
           <div className="catalog-bulk-bar" role="region" aria-label="Produktet e zgjedhura">
             <strong>{selected.length} të zgjedhura</strong>
             {filtered.length > selected.length && filtered.length <= 100 && (
               <button type="button" className="btn btn-ghost" onClick={() => setSelected(filtered.map((p) => p.id))}>Zgjidh të gjitha sipas filtrit ({filtered.length})</button>
             )}
-            <button type="button" className="btn btn-ghost" disabled={pending || hasSavingRows} onClick={() => apply("activate")}>{mapping ? "Lidh dhe publiko" : "Publiko"}</button>
+            <button type="button" className="btn btn-ghost" disabled={pending || hasSavingRows} onClick={() => apply("activate")}>Publiko</button>
             <button type="button" className="btn btn-ghost" disabled={pending || hasSavingRows} onClick={() => apply("draft")}>Kthe në draft</button>
-            <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setBulkOpen(true)}>Procesi</button>
             <button type="button" className="btn btn-ghost catalog-bulk-danger" disabled={bulkRemoval.busy} onClick={() => removeMany(selected)}>Fshi</button>
             <button type="button" className="catalog-bulk-clear" onClick={() => setSelected([])}>Pastro</button>
           </div>
@@ -500,7 +463,6 @@ export function ProductCatalog({
                           <small>{itemSubline(p, extra)}</small>
                         </span>
                       </Link>
-                      {p.visual_workflow && <Link className="catalog-flow-name" href={entityWorkflowHref(slug, "product", p.id, p.visual_workflow.flowId)}>{p.visual_workflow.name} ↗</Link>}
                     </td>
                     <td className="product-table-price">{money(p.price_amount, p.currency, { mode: p.price_mode, max: p.price_max, unit: p.price_unit })}</td>
                     <td>
@@ -560,77 +522,6 @@ export function ProductCatalog({
       {removal.dialog}
       {bulkRemoval.dialog}
 
-      <Modal
-        size="md"
-        open={bulkOpen}
-        onClose={() => { setBulkOpen(false); setSelected([]); }}
-        title="Veprime"
-        subtitle={`${selected.length} produkte në këtë faqe`}
-        footer={
-          <div className="catalog-dialog-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={
-                pending ||
-                hasSavingRows ||
-                !selected.length ||
-                !workflowId
-              }
-              onClick={() => apply("map")}
-            >
-              Apliko workflow-n
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={pending || hasSavingRows || !selected.length}
-              onClick={() => apply("activate")}
-            >
-              {mapping ? "Lidh dhe publiko" : "Publiko"}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={pending || hasSavingRows || !selected.length}
-              onClick={() => apply("draft")}
-            >
-              Kthe në draft
-            </button>
-            {!mapping && (
-              <Link
-                className="muted-copy"
-                href={`/b/${slug}/products/imports`}
-              >
-                Importo / lidh katalog →
-              </Link>
-            )}
-            {mapping && (
-              <Link className="muted-copy" href={`/b/${slug}/workflows`}>
-                Menaxho workflow-t →
-              </Link>
-            )}
-          </div>
-        }
-      >
-        <div className="catalog-dialog-fields">
-          <label className="form-label">
-            Proces i posaçëm (opsional)
-            <select
-              className="field"
-              value={workflowId}
-              onChange={(e) => setWorkflowId(e.target.value)}
-            >
-              <option value="">Mos e ndrysho</option>
-              {workflows.filter(w => w.id).map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </Modal>
     </div>
   );
 }

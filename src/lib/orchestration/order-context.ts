@@ -342,8 +342,7 @@ export function orderContext(versions: ProcessVersion[]) {
       if (typeof productId !== "string") return {};
       const version = versions.find(v => v.id === definition.versionId);
       const flow = version?.graph.version === 2 ? version.graph.flows.find(f => f.id === definition.id) : undefined;
-      const pinned = version?.linear && instance.productWorkflow?.productId === productId && instance.productWorkflow.versionId === version.id;
-      if (!pinned && flow?.productIds?.length && !flow.productIds.includes(productId)) throw new TransitionError("product_outside_workflow");
+      if (flow?.productIds?.length && !flow.productIds.includes(productId)) throw new TransitionError("product_outside_workflow");
       const current = terms.get(`${!!definition.collection}:${productId}`);
       if (informationOnly.has(`${!!definition.collection}:${productId}`)) throw new TransitionError("product_information_only");
       if (!current) return {};

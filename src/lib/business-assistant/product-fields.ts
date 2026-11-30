@@ -95,7 +95,7 @@ export function compactProduct(row: Row, schema: ProductSchema, variants?: Varia
   const businessFields = schema.fields.filter(f => f.source === "business").map(f => ({ key: f.key, label: f.label, type: f.type, ...(f.unit ? { unit: f.unit } : {}) }));
   const compact: Row = {};
   for (const key of ["id", "name", "sku", "image_url", "price_amount", "price_mode", "price_max", "price_unit", "currency", "is_active", "archived_at", "availability",
-    "item_kind", "workflow_id", "updated_at"]) if (row[key] !== undefined && row[key] !== null) compact[key] = row[key];
+    "item_kind", "updated_at"]) if (row[key] !== undefined && row[key] !== null) compact[key] = row[key];
   if (description) compact.description = description.length > DESCRIPTION_LIMIT ? `${description.slice(0, DESCRIPTION_LIMIT)}…` : description;
   if (Object.keys(values).length) compact.values = values;
   if (Object.keys(unmapped).length) compact.unmappedValues = unmapped;
@@ -119,7 +119,7 @@ export function fitRows<T>(rows: T[], budget: number): { rows: T[]; cut: boolean
 }
 
 export const CATALOG_SCAN_LIMIT = 5000;
-const catalogColumns = "id,name,sku,description,image_url,price_amount,price_mode,price_max,price_unit,currency,is_active,archived_at,availability,item_kind,attributes,workflow_id,created_at,updated_at";
+const catalogColumns = "id,name,sku,description,image_url,price_amount,price_mode,price_max,price_unit,currency,is_active,archived_at,availability,item_kind,attributes,created_at,updated_at";
 /** The whole catalog of one business, page by page, for a server-side query. complete is false past the scan limit or on a failed page. */
 export async function scanCatalog(businessId: string): Promise<{ rows: Row[]; complete: boolean }> {
   const db = createServiceSupabase();

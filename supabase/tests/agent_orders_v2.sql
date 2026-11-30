@@ -21,7 +21,8 @@ insert into public.product_variants(id,business_id,product_id,options,price_amou
  select a4,business,puzzle,'{"format":"A4"}',1500,'web-a4' from ids;
 insert into public.products(id,business_id,name,price_amount,currency,is_active) select plain,business,'Kuti',300,'ALL',true from ids;
 set local session_replication_role=replica;
-insert into public.visual_workflow_versions(id,business_id,graph) select version,business,'{"version":2,"flows":[{"id":"order","productIds":[]}]}' from ids;
+-- Orders come only from the process the server builds from the products (an automatic version).
+insert into public.visual_workflow_versions(id,business_id,graph,automatic) select version,business,'{"version":2,"flows":[{"id":"order","productIds":[]}]}',true from ids;
 set local session_replication_role=origin;
 
 create function pg_temp.fails(sql text, code text) returns void language plpgsql as $$

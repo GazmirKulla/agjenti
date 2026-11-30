@@ -42,11 +42,6 @@ it("never falls back to legacy parsing for a v4 session outside isolated executi
   await expect(processConversation(params())).rejects.toThrow("process_transport_cutover_required");
   expect(interpret).not.toHaveBeenCalled();
 });
-it("never hands a v4 session to the linear preview adapter", async () => {
-  const input = { ...params(), linearPreview: {} as NonNullable<Parameters<typeof processConversation>[0]["linearPreview"]> };
-  await expect(runIsolated(() => processConversation(input))).rejects.toThrow("process_preview_required");
-  expect(load).not.toHaveBeenCalled();
-});
 it("rejects a foreign preview before loading configuration or interpreting the message", async () => {
   const input = { ...params(), visualPreview: { businessId: "foreign" } as NonNullable<Parameters<typeof processConversation>[0]["visualPreview"]> };
   await expect(runIsolated(() => processConversation(input))).rejects.toThrow("definition_scope_mismatch");

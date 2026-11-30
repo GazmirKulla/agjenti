@@ -1,3 +1,4 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 vi.mock("@/lib/capabilities/enforcement", async original => ({ ...await original<typeof import("@/lib/capabilities/enforcement")>(), requireRuntimeModules: async () => {} }));
 import { reviewWorkflowSemantics } from "@/lib/capabilities/workflow-semantics";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -5,7 +6,7 @@ const assess = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/capabilities/assessment", () => ({ assessBusinessCapabilities: assess }));
 import { buildAutomationProposal, recheckAutomation, automationMessage } from "./automation-proposal";
 import { readAutomationIntent, type AutomationIntent } from "./automation-intent";
-import { starterVisualGraph, emptyVisualGraph } from "@/lib/workflows/visual/model";
+import { emptyVisualGraph } from "@/lib/workflows/visual/model";
 import { applyWorkflowOperations, type Operation } from "./workflow";
 import { getCapability } from "@/lib/capabilities/registry";
 const ready = ["knowledge.answer", "product.search", "product.recommend", "booking.create", "booking.availability.read", "order.prepare", "order.status.read", "staff.handoff"].map(capabilityKey => ({ capabilityKey, status: "ready", reasonCode: "configured", missingRequirements: [] }));
@@ -88,7 +89,7 @@ it("infers required booking capability from a changed node even if the model omi
 });
 it("blocks inventory claims disguised as a knowledge prompt", async () => {
   vi.mocked(reviewWorkflowSemantics).mockResolvedValueOnce({ capabilityKeys: ["inventory.check", "back_in_stock.notify"], evidence: [] });
-  const data = input(); const after = starterVisualGraph();
+  const data = input(); const after = legacyStarterGraph();
   after.nodes.find(n => n.kind === "knowledge")!.config.prompt = "Check inventory and notify when back in stock";
   const result = await buildAutomationProposal({ ...data, after });
   expect(result.canSaveDraft).toBe(false); expect(result.unsupportedActions).toContain("back_in_stock.notify");
@@ -104,7 +105,7 @@ it("assesses a new action node even when the model omits its permission requirem
 });
 it("assesses existing nodes when a changed edge starts using them", async () => {
   const data = input([]);
-  data.after = starterVisualGraph();
+  data.after = legacyStarterGraph();
   data.after.edges[0].target = "product";
   const result = await buildAutomationProposal(data);
   expect(result.requiredCapabilities.map(c => c.capabilityKey)).toContain("product.search");
@@ -117,9 +118,9 @@ it("withholds operations when a known capability is missing from the assessment"
 it.each([
   [{ op: "execute_tool", name: "inventory.check" }],
   [{ op: "put_node", node: { id: "x", kind: "inventory", label: "Stock", position: { x: 0, y: 0 }, config: {} } }],
-  [{ op: "put_node", node: { ...starterVisualGraph().nodes[0], config: { tool: "inventory.check" } } }],
+  [{ op: "put_node", node: { ...legacyStarterGraph().nodes[0], config: { tool: "inventory.check" } } }],
 ])("rejects unsupported graph actions before normalization", operations => {
-  expect(() => applyWorkflowOperations(starterVisualGraph(), JSON.stringify(operations))).toThrow();
+  expect(() => applyWorkflowOperations(legacyStarterGraph(), JSON.stringify(operations))).toThrow();
 });
 it("accepts only bounded intent and ignores model-supplied approval/readiness", () => {
   const value = readAutomationIntent({ ...input().intent, canSaveDraft: true, requiredCapabilities: [{ status: "ready" }] });

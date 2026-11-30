@@ -31,7 +31,6 @@ export default async function ProductsPage({
       <ProductCatalog
         slug={slug}
         products={data.products}
-        workflows={data.workflows}
         fields={data.items.fields}
         stock={data.items.stock}
       />

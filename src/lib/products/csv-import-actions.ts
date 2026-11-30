@@ -1,7 +1,6 @@
 "use server";
 import { withAiUsage } from "@/lib/ai/usage";
 import { requireActionAccess } from "@/lib/actions/access";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import { evaluateImport } from "./import-evaluation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
@@ -64,9 +63,7 @@ export async function acceptProductCsvPlan(slug: string, source: string, plan: I
 
 export async function productCsvConfiguration(slug: string) {
   try {
-    const access = await accessFor(slug), db = createServiceSupabase();
-    const workflows = await db.from("workflows").select("id,name").eq("business_id", access.businessId).order("name");
-    if (workflows.error) throw Error("Konfigurimet nuk u lexuan.");
-    return { workflows: workflows.data ?? [], fields: (await loadItemSetup(access.businessId)).fields };
+    const access = await accessFor(slug);
+    return { fields: (await loadItemSetup(access.businessId)).fields };
   } catch (e) { return { error: (e as Error).message }; }
 }

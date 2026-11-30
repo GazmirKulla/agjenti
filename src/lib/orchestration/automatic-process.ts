@@ -156,16 +156,20 @@ export async function ownProcessPublished(businessId: string): Promise<boolean> 
   return Boolean(data?.published_version_id);
 }
 
+/** What the automatic process adds next to a workflow of the owner's: orders are taken only from the products. */
+const ORDER_CAPABILITIES = new Set<AutomaticCapability>(["orders", "orderStatus"]);
 /**
- * The automatic version for a business without its own workflow, stored once so conversations can be
- * pinned to it and the database can verify it. Null when the business has its own workflow, when nothing
- * is ready, or when it cannot be verified: the agent then only informs, as without a workflow.
+ * The automatic version, stored once so conversations can be pinned to it and the database can verify it.
+ * For a business without its own workflow, everything that is ready. For a business with one
+ * (`ordersAlongside`), only taking and following orders: a workflow never creates orders, the products do.
+ * Null when nothing is ready or it cannot be verified: the agent then only informs.
  */
-export async function loadAutomaticVersion(businessId: string): Promise<VisualVersion | null> {
+export async function loadAutomaticVersion(businessId: string, { ordersAlongside = false }: { ordersAlongside?: boolean } = {}): Promise<VisualVersion | null> {
   try {
-    if (await hasOwnWorkflow(businessId)) return null;
+    if (!ordersAlongside && await hasOwnWorkflow(businessId)) return null;
     const facts = await readAutomaticFacts(businessId);
-    const graph = automaticGraph(automaticReadiness(facts), facts);
+    const readiness = automaticReadiness(facts).filter(r => !ordersAlongside || ORDER_CAPABILITIES.has(r.capability));
+    const graph = automaticGraph(readiness, facts);
     if (!graph || !validateVisualGraph(graph).graph) return null;
     const id = automaticVersionId(businessId, graph);
     // A test conversation never writes; it uses the same id the live version would have.

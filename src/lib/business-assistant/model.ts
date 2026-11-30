@@ -6,12 +6,6 @@ import { localInstant, validDate, validTime, uuid } from "@/lib/calendar/model";
 export const actions = [
   "operation", "operation_plan", "operation_resume",
   "automation_plan", "configuration_apply", "configuration_resume",
-  "orderflow_load",
-  "orderflow_read",
-  "orderflow_create",
-  "orderflow_update",
-  "orderflow_assign",
-  "linear_load", "linear_read", "linear_draft", "linear_link", "linear_publish",
   "workflow_load",
   "workflow_read",
   "workflow_catalog",
@@ -64,8 +58,6 @@ export class AssistantError extends Error {
 }
 export const fields: Record<string, string[]> = {
   operation: ["key", "input"],
-  orderflow: ["name", "steps", "scope", "product_ids"],
-  linear: ["definition", "scope", "workflow_id"],
   workflow: ["operations", "version_id"],
   search: ["kind", "query", "offset", "customer_id", "status", "filters", "group_by", "sort"],
   product: ["name", "description", "sku", "price_amount", "currency"],
@@ -100,9 +92,7 @@ export function moduleFor(action: Action) {
     (
       {
         operation: "settings",
-        linear: "workflows",
         workflow: "workflows",
-        orderflow: "workflows",
         product: "products",
         service: "services",
         knowledge: "knowledge",
@@ -139,7 +129,7 @@ export function readProposal(input: unknown): Proposal {
       !change ||
       !allowed.includes(change.field) ||
       typeof change.value !== "string" ||
-      change.value.length > (["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft", "linear_draft"].includes(p.action) || p.action.startsWith("orderflow_") ? 24000 : 8000) ||
+      change.value.length > (["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft"].includes(p.action) ? 24000 : 8000) ||
       seen.has(change.field)
     )
       throw new AssistantError("Asistenti propozoi një fushë të pavlefshme.");
@@ -155,17 +145,10 @@ export function readProposal(input: unknown): Proposal {
     throw new AssistantError("Kërkesë e pavlefshme për rrjedhën.");
   if (p.action === "workflow_draft" && (p.changes.length !== 1 || p.changes[0]?.field !== "operations")) throw new AssistantError("Mungojnë ndryshimet e rrjedhës.");
   if (p.action === "workflow_restore" && (p.changes.length !== 1 || p.changes[0]?.field !== "version_id" || !uuid(p.changes[0].value))) throw new AssistantError("Zgjidh një version të vlefshëm.");
-  if (p.action === "orderflow_assign" && !p.id) throw new AssistantError("Zgjidh rrjedhën për lidhjen.");
-  if (["orderflow_load","orderflow_read"].includes(p.action) && p.changes.length) throw new AssistantError("Leximi nuk mund të ndryshojë rrjedhën.");
   if (p.action === "automation_plan" && (p.id !== null || p.changes.length || !readAutomationIntent(p.automation)))
     throw new AssistantError("Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.");
-  if (p.action !== "clarify" && p.action !== "automation_plan" && !p.action.startsWith("workflow_") && !["orderflow_load","orderflow_read","product_import"].includes(p.action) && !p.action.startsWith("linear_") && !p.changes.length)
+  if (p.action !== "clarify" && p.action !== "automation_plan" && !p.action.startsWith("workflow_") && !["product_import"].includes(p.action) && !p.changes.length)
     throw new AssistantError("Nuk ka ndryshime për të ruajtur.");
-  if(p.action.startsWith("linear_")) {
-    if(!["linear_load","linear_read"].includes(p.action)&&!p.id) throw new AssistantError("Zgjidh produktin.");
-    const keys=p.changes.map(c=>c.field);
-    if((["linear_load","linear_read","linear_publish"].includes(p.action)&&keys.length) || (p.action==="linear_draft"&&(!keys.includes("definition")||keys.some(k=>!["definition","scope"].includes(k)))) || (p.action==="linear_link"&&(keys.length!==1||keys[0]!=="workflow_id"||!uuid(p.changes[0].value)))) throw new AssistantError("Propozim produkti i pavlefshëm.");
-  }
   return { ...p, automation: readAutomationIntent((input as Proposal).automation), requestedText: undefined };
 }
 function text(value: unknown, min: number, max: number, label: string) {

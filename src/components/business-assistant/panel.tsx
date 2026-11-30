@@ -15,10 +15,8 @@ import { PersonalAssistantAvatar, PersonalAssistantWidget } from "./personal-ass
 import { createPortal } from "react-dom";
 import { ProductCsvImport } from "@/components/dashboard/product-csv-import";
 import type { ImportSource } from "@/lib/products/import-model";
-import { LinearWorkflowCard } from "./linear-workflow-card";
 import { ActionPlanReview } from "./action-plan";
 import { refreshPlanCapability, type ActionPlan } from "@/lib/business-assistant/action-plan";
-import type { LinearCard } from "@/lib/business-assistant/linear-service";
 import {
   contextLabel,
   type AssistantUIContext,
@@ -37,8 +35,6 @@ import { AssistantComposer } from "./composer";
 import { Icon } from "@/components/dashboard/icon";
 import type { Preview } from "@/lib/business-assistant/model";
 
-import { OrderFlowCard } from "./orderflow-card";
-import type { OrderFlowContext } from "@/lib/business-assistant/orderflow-service";
 import { WorkflowCard } from "./workflow-card";
 import { WorkflowChangeReview } from "@/components/workflows/workflow-change-review";
 import { PublicationReceiptView } from "@/components/workflows/publication-readiness";
@@ -87,9 +83,7 @@ type Result = {
   message?: string;
   preview?: Preview;
   workflow?: WorkflowCardData;
-  orderflows?: OrderFlowContext;
   editableFlow?: boolean;
-  linear?: LinearCard;
   token?: string;
   slots?: string[];
   bookingOffer?: Pick<BookingSelection, "serviceId" | "date" | "timezone"> & { serviceName: string };
@@ -393,7 +387,7 @@ export function BusinessAssistant({
         assistantName: agentName,
         ...(onboarding ? { onboarding } : {}),
         ...(bookingSelection ? { bookingSelection } : {}),
-        ...(!bookingSelection && lastContext.current === contextKey && (result?.workflow?.proposed || result?.editableFlow || result?.linear) && result.token ? { pendingToken: result.token } : {}),
+        ...(!bookingSelection && lastContext.current === contextKey && (result?.workflow?.proposed || result?.editableFlow) && result.token ? { pendingToken: result.token } : {}),
       });
       if (generation !== requestGeneration.current) return;
       if (!data.briefing) previousMaterials.current = { context: materialContext, tokens: materialTokens, links: materialLinks };
@@ -739,7 +733,6 @@ export function BusinessAssistant({
             key={JSON.stringify([archive.view?.conversation.id, result.bookingOffer, result.slots])}
             offer={result.bookingOffer} times={result.slots!} busy={Boolean(busy) || Boolean(materials.length)}
             onReview={(selection, description) => void analyze(undefined, description, undefined, selection)} />}
-          {result?.orderflows && <OrderFlowCard data={result.orderflows} slug={slug} onRequest={value => {setMode("text");setText(value);}} />}
           {result?.choices?.length ? <div className="assistant-quick-actions">{result.choices.map(choice=><button type="button" key={choice} disabled={Boolean(busy)} onClick={()=>{setMode("text");setText(choice);}}>{choice}</button>)}</div> : null}
           {result?.productImport && <ProductCsvImport key={result.productImport.token} slug={slug} initialSource={result.productImport} />}
           {result?.actionPlan && <ActionPlanReview key={`${result.actionPlan.id}:${archive.restoration}`} plan={result.actionPlan} slug={slug} businessName={businessName} busy={Boolean(busy)}
@@ -753,7 +746,6 @@ export function BusinessAssistant({
             requestAnimationFrame(() => composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
           }} />}
           {result?.workflow && <details className="assistant-process-details"><summary>Shiko procesin dhe provat</summary><WorkflowCard key={JSON.stringify(result.workflow)} data={result.workflow} slug={slug} pending={Boolean(result.token)} onRequest={value => { setMode("text"); setText(value); }} /></details>}
-          {result?.linear && <LinearWorkflowCard data={result.linear} slug={slug} pending={Boolean(result.token)} onRequest={value=>{setMode("text");setText(value);}} />}
           {result?.preview && (
             <button ref={workTrigger} type="button" className="assistant-work-trigger"
               aria-controls="assistant-work-detail" aria-expanded={workOpen}

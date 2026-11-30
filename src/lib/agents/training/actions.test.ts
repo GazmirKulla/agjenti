@@ -62,16 +62,15 @@ describe("explicit business training mutations", () => {
     expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "style", instruction: "Pa emoji" })).toEqual({ success: true });
     expect(m.save).toHaveBeenCalledWith(business, "owner", [expect.objectContaining({ type: "training.save", id, revision: 3, kind: "style" })], "owner");
   });
-  it("rejects another business's workflow before writing", async () => {
-    foreignWorkflow = true;
+  it("refuses a lesson tied to a product's own order workflow, which no longer exists, before writing", async () => {
     expect(await saveAgentTraining({ slug: "shop" }, { kind: "workflow", instruction: "Explain the photo", workflowId: workflow })).toHaveProperty("error");
-    expect(queries[0].filters).toContainEqual(["business_id", business]);
+    expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "workflow", instruction: "Explain photo", workflowId: workflow, stepKey: "photo" })).toHaveProperty("error");
     expect(queries.every(q => !q.operation)).toBe(true);
+    expect(m.save).not.toHaveBeenCalled();
   });
-  it("validates a workflow step and scopes edits with optimistic revision", async () => {
-    expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "workflow", instruction: "Explain photo", workflowId: workflow, stepKey: "photo" })).toEqual({ success: true });
-    expect(queries[1]).toMatchObject({ table: "workflow_steps", filters: [["workflow_id", workflow], ["key", "photo"]] });
-    expect(m.save).toHaveBeenCalledWith(business, "owner", [expect.objectContaining({ type: "training.save", id, revision: 3, workflowId: workflow, stepKey: "photo" })], "owner");
+  it("scopes edits with optimistic revision", async () => {
+    expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "style", instruction: "Short" })).toEqual({ success: true });
+    expect(m.save).toHaveBeenCalledWith(business, "owner", [expect.objectContaining({ type: "training.save", id, revision: 3 })], "owner");
     m.save.mockRejectedValue(new Error("Ky mësim është ndryshuar. Rifresko listën."));
     expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "style", instruction: "Short" })).toHaveProperty("error");
   });

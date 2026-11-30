@@ -37,7 +37,6 @@ type Option = { id: string; name: string };
 type NoticeState = { error?: string; success?: string } | null;
 type ImportAction = (payload: {
   items: unknown;
-  workflowId?: string | null;
 }) => Promise<{ error?: string; success?: string }>;
 type ScanProduct = {
   externalId: string;
@@ -269,7 +268,6 @@ export function ProductIntake({
           <ProductReview
             rows={instagram.rows}
             onChange={instagram.setRows}
-            workflows={workflows}
             pending={instagram.saving}
             onSave={instagram.save}
           />
@@ -287,7 +285,6 @@ function useBatchSave(importAction: ImportAction) {
 
   async function save(payload: {
     items: unknown[];
-    workflowId: string;
   }) {
     if (!payload.items.length) {
       setNotice({ error: "Zgjidh të paktën një produkt me emër të vlefshëm." });
@@ -298,7 +295,6 @@ function useBatchSave(importAction: ImportAction) {
     try {
       const result = await importAction({
         items: payload.items,
-        workflowId: payload.workflowId || null,
       });
       if (result.error) {
         setNotice({ error: result.error });

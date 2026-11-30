@@ -127,7 +127,7 @@ export async function prepareOperation(businessId: string, userId: string, key: 
       if (Date.parse(batch.rows[0].updated_at) !== Date.parse(String(snapshot.updated_at))) throw new OperationError("Produkti ndryshoi gjatë përgatitjes. Rishqyrtoje.", "stale");
     }
     if (["product.edit", "product.field"].includes(operation) && snapshot.archived_at) throw Error("Rikthe fillimisht produktin e arkivuar.");
-    if (operation === "product.field" && !["workflow_id", "is_active"].includes(String(input.field))) throw Error("Fushë e pavlefshme e produktit.");
+    if (operation === "product.field" && !["is_active"].includes(String(input.field))) throw Error("Fushë e pavlefshme e produktit.");
   } else if (operation === "knowledge.delete") {
     snapshot = await record(businessId, "knowledge_entries", input.id, "id,title,body,updated_at");
     subject = String(snapshot.title);
@@ -146,7 +146,7 @@ export async function prepareOperation(businessId: string, userId: string, key: 
     const parsed = parseService(serviceForm({ is_active: false, booking_enabled: false, ...snapshot, ...input }));
     subject = parsed.name;
   } else if (operation === "product.bulk") {
-    if (!Array.isArray(input.ids) || !input.ids.length || input.ids.length > 100 || input.ids.some(id => !uuid(id)) || !["map", "activate", "draft"].includes(String(input.mode))) throw Error("Zgjidh 1–100 produkte dhe veprimin e grupit.");
+    if (!Array.isArray(input.ids) || !input.ids.length || input.ids.length > 100 || input.ids.some(id => !uuid(id)) || !["activate", "draft"].includes(String(input.mode))) throw Error("Zgjidh 1–100 produkte dhe veprimin e grupit.");
     const rows = await Promise.all([...new Set(input.ids)].map(id => record(businessId, "products", id, "id,name,updated_at,archived_at")));
     if (rows.some(row => row.archived_at)) throw Error("Grupi përmban produkte të arkivuara. Riktheji përpara konfigurimit.");
     snapshot = { rows }; subject = rows.map(row => String(row.name)).join(", ");
@@ -252,7 +252,7 @@ export async function prepareOperation(businessId: string, userId: string, key: 
 }
 function productForm(values: Record<string, unknown>) {
   const form = new FormData();
-  for (const field of ["name", "description", "sku", "image_url", "currency", "workflow_id"]) form.set(field, String(values[field] ?? (field === "currency" ? "ALL" : "")));
+  for (const field of ["name", "description", "sku", "image_url", "currency"]) form.set(field, String(values[field] ?? (field === "currency" ? "ALL" : "")));
   form.set("price", String(values.price_amount ?? ""));
   if (values.is_active !== undefined && typeof values.is_active !== "boolean") throw Error("Gjendja e produktit nuk është e vlefshme.");
   // A product is public or a draft, as in the editor: publishing means the agent offers it and takes orders.
@@ -325,12 +325,11 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
     form.set("product_id", String(input.id)); form.set("updated_at", String(before.updated_at));
     checked(await updateProduct(actor, form));
   } else if (key === "product.field") {
-    checked(await updateCatalogField(actor, { id: String(input.id), field: input.field as "workflow_id" | "is_active", value: input.value as string | boolean | null, updatedAt: String(before.updated_at) }));
+    checked(await updateCatalogField(actor, { id: String(input.id), field: input.field as "is_active", value: input.value as string | boolean | null, updatedAt: String(before.updated_at) }));
   } else if (key === "product.bulk") {
     const rows = before.rows as Record<string, unknown>[];
     // The shared writer consumes these revisions atomically, including for manual batches.
-    checked(await bulkConfigureProducts(actor, { ids: input.ids as string[], mode: input.mode as "map" | "activate" | "draft",
-      workflowId: (input.workflowId as string | null) ?? null,
+    checked(await bulkConfigureProducts(actor, { ids: input.ids as string[], mode: input.mode as "activate" | "draft",
       expected: Object.fromEntries(rows.map(row => [String(row.id), String(row.updated_at)])) }));
   } else if (key === "calendar.settings") return saveCalendarConfiguration(businessId, userId, before as Awaited<ReturnType<typeof prepareCalendarConfiguration>>);
   else if (key === "agent.manage") return saveManagedAgent(businessId, userId, before as Awaited<ReturnType<typeof prepareManagedAgent>>);

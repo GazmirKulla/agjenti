@@ -612,19 +612,6 @@ it.each([
   expect(m.rpc).not.toHaveBeenCalled();
 });
 
-it("preserves specific assignments and reports missing generic order capability", async () => {
-  const graph = upgradeVisualGraph(starterVisualGraph());
-  graph.flows = graph.flows.map(flow => flow.kind === "order" ? { ...flow, productIds: ["00000000-0000-4000-8000-000000000001"] } : flow);
-  m.version.mockResolvedValue({ graph });
-  const before = structuredClone(graph);
-  const result = await prepareWorkflow(access, proposal("workflow_catalog"));
-  expect(result.message).toContain("lidhje me degë të posaçme. Ato ruhen");
-  expect(result.message).toContain("nuk ka degë të përgjithshme porosie");
-  expect(graph).toEqual(before);
-  expect(result.token).toBeUndefined();
-  expect(m.rpc).not.toHaveBeenCalled();
-});
-
 it("fails closed instead of claiming an empty catalog when counts cannot be read", async () => {
   catalogCounts(0, { message: "Unavailable" });
   await expect(prepareWorkflow({ ...access, modules: ["workflows", "products"] }, proposal("workflow_catalog"))).rejects.toThrow("Gjendja e katalogut nuk u lexua");

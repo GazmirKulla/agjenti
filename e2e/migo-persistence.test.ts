@@ -312,30 +312,15 @@ it("closing a plan is revision-fenced, durable and never a backend execution out
   expect(view.messages.at(-1)).toMatchObject({ role: "user", content: "Mbylla propozimin pa ekzekutim." });
   expect(view.messages.some(m => m.kind === "backend_outcome")).toBe(false);
 });
-it("visual, linear and order drafts retain reviewable definitions, not approval tickets or publication", async () => {
+it("visual drafts retain reviewable definitions; order workflow drafts from before are refused", async () => {
   const counts = () => sql("select jsonb_build_array((select count(*) from workflows),(select count(*) from linear_workflow_versions),(select count(*) from visual_workflow_versions),(select count(*) from assistant_visual_requests));");
   const before = counts(), productId = randomUUID();
   expect((await admin.from("products").insert({ id: productId, business_id: business, name: "UX3 workflow fixture", is_active: false })).error).toBeNull();
   
   try {
-    const definition = { name: "UX3 review only", steps: [{ key: "customer", kind: "customer", label: "Të dhënat", required: true }] };
-    for (const proposal of [
-      await prepareProposal(access(), { action: "linear_draft", id: productId, message: "Draft", changes: [{ field: "definition", value: JSON.stringify(definition) }] }, "Europe/Tirane"),
-      await prepareProposal(access(), { action: "orderflow_create", id: null, message: "Draft", changes: [
-        { field: "name", value: definition.name }, { field: "steps", value: JSON.stringify(definition.steps) },
-      ] }, "Europe/Tirane"),
-    ]) {
-      const id = await fresh(); model.plan.mockResolvedValueOnce(proposal);
-      const response = await chat(turn(id)); expect(response.status).toBe(200);
-      const stored = await readConversation(access(), id);
-      expect(JSON.stringify(stored)).not.toContain(proposal.token);
-      expect(stored.plan?.snapshot.linearDraft || stored.plan?.snapshot.orderDraft).toBeTruthy();
-      expect((await reassessPlan(access(), stored.plan)).recovery.verified).toBe(true);
-      if (stored.plan?.snapshot.linearDraft) {
-        stored.plan.snapshot.linearDraft.revision++;
-        expect((await reassessPlan(access(), stored.plan)).recovery.verified).toBe(false);
-      }
-    }
+    // A plan saved before orders stopped coming from workflows is refused, never applied.
+    const legacy = { revision: 1, preferences: {}, snapshot: { version: 1 as const, request: "Legacy order workflow", linearDraft: { productId } } };
+    expect((await reassessPlan(access(), legacy)).recovery.verified).toBe(false);
     const workflow = await admin.from("visual_workflows").select("draft,revision").eq("business_id", business).single();
     expect(workflow.error).toBeNull();
     const plan = { revision: 1, preferences: {}, snapshot: { version: 1 as const, request: "Review visual",

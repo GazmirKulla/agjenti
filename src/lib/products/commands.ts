@@ -1,11 +1,10 @@
 import { changeProductLifecycle } from "./lifecycle";
 import { requireActionAccess } from "@/lib/actions/access";
 
-import { visualSelection, saveProductsWithVisualFlow } from "./visual-selection";
 import type { CommandActor } from "@/lib/actions/command-actor";
 import { syncLinkedProducts } from "./linked-sync";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { batchSummary, optionalUuid, parseProductBatch } from "./batch";
+import { batchSummary, parseProductBatch } from "./batch";
 import { parseProductForm } from "./parse";
 import { loadItemSetup } from "@/lib/items/business";
 import type { ProductVariant } from "./variants";
@@ -26,33 +25,8 @@ async function saveStock(businessId: string, userId: string, productId: string, 
   return { error: error.message.includes("stock_linked") ? "Stoku i një produkti nga uebi mbahet te uebi; këtu nuk ndryshohet."
     : "Produkti u ruajt, por stoku jo. Provo përsëri." };
 }
-async function newestProductId(businessId: string, name: string) {
-  const { data } = await createServiceSupabase().from("products").select("id").eq("business_id", businessId).eq("name", name)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  return data?.id as string | undefined;
-}
 import { requireCatalogActivation } from "./activation";
 import type { ParsedStock } from "./parse";
-import { capabilityModules, requireRuntimeModules } from "@/lib/capabilities/enforcement";
-
-async function assertWorkflow(
-  businessId: string,
-  workflowId: string | null | undefined,
-) {
-  const db = createServiceSupabase();
-  if (workflowId) {
-    try { await requireRuntimeModules(businessId, capabilityModules(["order.prepare"])); }
-    catch { return { error: "Modulet e porosive duhet të jenë aktive para lidhjes së workflow-t." }; }
-    const { data: wf } = await db
-      .from("workflows")
-      .select("id")
-      .eq("id", workflowId)
-      .eq("business_id", businessId)
-      .maybeSingle();
-    if (!wf) return { error: "Workflow-i nuk u gjet në këtë biznes." };
-  }
-  return {};
-}
 
 function rowFromParsed(
   businessId: string,
@@ -68,7 +42,6 @@ function rowFromParsed(
     price_amount: parsed.price,
     ...(parsed.priceMode ? { price_mode: parsed.priceMode, price_max: parsed.priceMax, price_unit: parsed.priceUnit } : {}),
     currency: parsed.currency,
-    ...(parsed.workflowId === undefined ? {} : { workflow_id: parsed.workflowId }),
     is_active: parsed.isActive,
     ...(parsed.agentOrders === null ? {} : { agent_orders: parsed.agentOrders }),
     ...(parsed.itemKind ? { item_kind: parsed.itemKind, attributes: parsed.attributes, availability: parsed.availability } : {}),
@@ -91,26 +64,6 @@ export async function createProduct(
     try { await requireCatalogActivation(access.business.id, [rowFromParsed(access.business.id, parsed)]); }
     catch (error) { return { error: error instanceof Error ? error.message : "Nuk u verifikua katalogu." }; }
   }
-  try {
-    const visual = visualSelection(parsed.workflowId);
-    if (visual) {
-      parsed.workflowId = null;
-      const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "create", [rowFromParsed(access.business.id, parsed, "manual")]);
-      if (result.error || !parsed.variants?.length && !parsed.stock) return result;
-      const created = await newestProductId(access.business.id, parsed.name);
-      const saved = created ? await saveVariants(access.business.id, user.id, created, parsed.variants) : { error: "Produkti u ruajt, por variantet jo. Hape produktin dhe shtoji përsëri." };
-      if (saved.error) return saved;
-      const counted = created ? await saveStock(access.business.id, user.id, created, parsed.stock) : {};
-      return counted.error ? counted : result;
-    }
-  } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
-
-  const check = await assertWorkflow(
-    access.business.id,
-    parsed.workflowId,
-  );
-  if ("error" in check) return check;
-
   const { data: created, error } = await createServiceSupabase()
     .from("products")
     .insert(rowFromParsed(access.business.id, parsed, "manual"))
@@ -151,26 +104,6 @@ export async function updateProduct(
     try { await requireCatalogActivation(access.business.id, [rowFromParsed(access.business.id, parsed)]); }
     catch (error) { return { error: error instanceof Error ? error.message : "Nuk u verifikua katalogu." }; }
   }
-  try {
-    const visual = visualSelection(parsed.workflowId);
-    if (visual) {
-      parsed.workflowId = null;
-      const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "update", [{ ...rowFromParsed(access.business.id, parsed), id, expected_updated_at: form.get("updated_at") }]);
-      if (result.error) return result;
-      const saved = await saveVariants(access.business.id, user.id, id, parsed.variants);
-      if (saved.error) return saved;
-      const counted = await saveStock(access.business.id, user.id, id, parsed.stock);
-      return counted.error ? counted : result;
-    }
-  } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
-
-
-  const check = await assertWorkflow(
-    access.business.id,
-    parsed.workflowId,
-  );
-  if ("error" in check) return check;
-
   const { data, error } = await createServiceSupabase()
     .from("products")
     .update({ ...rowFromParsed(access.business.id, parsed), updated_at: new Date(Math.max(Date.now(), Date.parse(expected) + 1)).toISOString() })
@@ -219,12 +152,6 @@ export async function linkExternalProduct(actor: CommandActor, form: FormData) {
   const parsed = parseProductForm(form);
   if ("error" in parsed) return parsed;
 
-  const check = await assertWorkflow(
-    access.business.id,
-    parsed.workflowId,
-  );
-  if ("error" in check) return check;
-
   const db = createServiceSupabase();
   const { data: existing, error: existingError } = await db
     .from("products")
@@ -270,7 +197,6 @@ export async function importProductBatch(
   actor: CommandActor,
   payload: {
     items?: unknown;
-    workflowId?: string | null;
   },
 ) {
   const user = { id: actor.userId }, access = { business: actor.business };
@@ -278,23 +204,6 @@ export async function importProductBatch(
 
   const parsed = parseProductBatch(payload?.items);
   if ("error" in parsed) return parsed;
-
-  try {
-    const visual = visualSelection(payload?.workflowId);
-    if (visual) {
-      const rows = parsed.items.map(item => ({ name: item.name, description: item.description, image_url: item.imageUrl, price_amount: item.price, currency: item.currency, sku: item.sku, external_id: item.externalId }));
-      const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "import", rows);
-      return result;
-    }
-  } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
-  const workflowId = optionalUuid(payload?.workflowId);
-  if (typeof workflowId !== "string" && workflowId !== null) return workflowId;
-
-  const check = await assertWorkflow(
-    access.business.id,
-    workflowId,
-  );
-  if ("error" in check) return check;
 
   const db = createServiceSupabase();
   const externalIds = parsed.items.flatMap((item) =>
@@ -331,7 +240,6 @@ export async function importProductBatch(
       price_amount: item.price,
       currency: item.currency,
       updated_at: now,
-      ...(workflowId ? { workflow_id: workflowId } : {}),
       ...(item.sku ? { sku: item.sku } : {}),
     };
     const currentId = item.externalId
@@ -371,8 +279,7 @@ export async function bulkConfigureProducts(
   actor: CommandActor,
   payload: {
     ids: string[];
-    workflowId: string | null;
-    mode: "map" | "activate" | "draft";
+    mode: "activate" | "draft";
     expected?: Record<string, string>;
   },
 ): Promise<{ error?: string; success?: string }> {
@@ -382,26 +289,13 @@ export async function bulkConfigureProducts(
     !ids.length ||
     ids.length > 100 ||
     ids.some((id) => typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) ||
-    !["map", "activate", "draft"].includes(payload.mode)
+    !["activate", "draft"].includes(payload.mode)
   )
     return { error: "Zgjidh 1–100 produkte të vlefshme." };
-  try {
-    const visual = visualSelection(payload.workflowId);
-    if (visual && payload.mode !== "draft") {
-      if (payload.mode === "activate") return { error: "Ruaj fillimisht lidhjen draft, pastaj aktivizo katalogun pa ndryshuar lidhjen. Publikimi mbetet veprim i veçantë." };
-      const result = await saveProductsWithVisualFlow(access.business.id, user.id, visual, "bind", ids.map(id => ({ id, ...(payload.expected ? { expected_updated_at: payload.expected[id] } : {}) })));
-      return result;
-    }
-  } catch { return { error: "Zgjedhja e rrjedhës nuk është e vlefshme." }; }
-  const check = await assertWorkflow(
-    access.business.id,
-    payload.mode === "draft" ? null : payload.workflowId,
-  );
-  if ("error" in check) return check;
   const db = createServiceSupabase();
   const { data: rows, error } = await db
     .from("products")
-    .select("id,workflow_id,price_amount,price_mode,price_max,currency,updated_at")
+    .select("id,price_amount,price_mode,price_max,currency,updated_at")
     .eq("business_id", access.business.id)
     .in("id", ids);
   if (error || rows?.length !== ids.length)
@@ -412,18 +306,7 @@ export async function bulkConfigureProducts(
     try { await requireCatalogActivation(access.business.id, rows); }
     catch (error) { return { error: error instanceof Error ? error.message : "Nuk u verifikua katalogu." }; }
   }
-  if (payload.mode === "map" && !payload.workflowId)
-    return { error: "Zgjidh workflow-n." };
-  const changes = {
-    ...(payload.mode !== "draft" && payload.workflowId
-      ? { workflow_id: payload.workflowId }
-      : {}),
-    ...(payload.mode === "activate"
-      ? { is_active: true }
-      : payload.mode === "draft"
-        ? { is_active: false }
-        : {}),
-  };
+  const changes = { is_active: payload.mode === "activate" };
   const saved = await db.rpc("configure_product_batch", {
     p_business: access.business.id, p_user: user.id, p_ids: ids,
     p_expected: payload.expected ?? Object.fromEntries(rows.map(row => [row.id, row.updated_at])),

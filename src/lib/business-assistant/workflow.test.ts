@@ -1,6 +1,6 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { describe, expect, it } from "vitest";
 import {
-  starterVisualGraph,
   validateVisualGraph,
   upgradeVisualGraph,
 } from "@/lib/workflows/visual/model";
@@ -9,7 +9,7 @@ import { readProposal } from "./model";
 
 describe("assistant workflow operations", () => {
   it("inserts a phone question on one branch, preserving unrelated nodes and branches", () => {
-    const before = starterVisualGraph();
+    const before = legacyStarterGraph();
     const existing = before.edges.find(
       (e) => e.source === "order" && e.port === "yes",
     )!;
@@ -82,7 +82,7 @@ describe("assistant workflow operations", () => {
       ],
     ]) {
       expect(() =>
-        applyWorkflowOperations(starterVisualGraph(), JSON.stringify(ops)),
+        applyWorkflowOperations(legacyStarterGraph(), JSON.stringify(ops)),
       ).toThrow();
     }
   });
@@ -107,7 +107,7 @@ describe("assistant workflow operations", () => {
 });
 
 it("adds a booking flow through explicit operations without changing existing branches", () => {
-  const before=starterVisualGraph();
+  const before=legacyStarterGraph();
   const after=applyWorkflowOperations(before,JSON.stringify([
     {op:"upgrade"},
     {op:"put_node",node:{id:"booking",kind:"booking",label:"Rezervim",position:{x:800,y:0},config:{}}},
@@ -121,7 +121,7 @@ it("adds a booking flow through explicit operations without changing existing br
 });
 
 it("preserves grouped flow definitions when editing a node and requires an explicit replacement entry", () => {
-  const grouped=applyWorkflowOperations(starterVisualGraph(),JSON.stringify([{op:"upgrade"}]));
+  const grouped=applyWorkflowOperations(legacyStarterGraph(),JSON.stringify([{op:"upgrade"}]));
   if(grouped.version!==2) throw new Error("Expected v2");
   const edited=applyWorkflowOperations(grouped,JSON.stringify([{op:"put_node",node:{...grouped.nodes.find(n=>n.id==="product")!,label:"Porosia"}}]));
   expect(edited.version===2&&edited.flows).toEqual(grouped.flows);
@@ -129,7 +129,7 @@ it("preserves grouped flow definitions when editing a node and requires an expli
 });
 
 it("adds a real order-status information flow while preserving every existing process", () => {
-  const before = upgradeVisualGraph(starterVisualGraph());
+  const before = upgradeVisualGraph(legacyStarterGraph());
   const after = applyWorkflowOperations(before, JSON.stringify([
     { op: "put_node", node: { id: "order_status", kind: "order_status", label: "Statusi i porosisë", position: { x: 800, y: 200 }, config: {} } },
     { op: "put_edge", edge: { id: "status-end", source: "order_status", target: "end", port: "next" } },
@@ -147,15 +147,15 @@ it("adds a real order-status information flow while preserving every existing pr
 
 it("requires a v2 upgrade for order status and still rejects arbitrary executable nodes", () => {
   const node = { id: "status", kind: "order_status", label: "Statusi", position: { x: 0, y: 0 }, config: {} };
-  expect(() => applyWorkflowOperations(starterVisualGraph(), JSON.stringify([{ op: "put_node", node }]))).toThrow();
-  expect(applyWorkflowOperations(starterVisualGraph(), JSON.stringify([{ op: "upgrade" }, { op: "put_node", node }])).nodes).toContainEqual(node);
+  expect(() => applyWorkflowOperations(legacyStarterGraph(), JSON.stringify([{ op: "put_node", node }]))).toThrow();
+  expect(applyWorkflowOperations(legacyStarterGraph(), JSON.stringify([{ op: "upgrade" }, { op: "put_node", node }])).nodes).toContainEqual(node);
   for (const kind of ["payment", "sql", "webhook", "http_request", "order_cancel"]) {
-    expect(() => applyWorkflowOperations(upgradeVisualGraph(starterVisualGraph()), JSON.stringify([{ op: "put_node", node: { ...node, kind } }]))).toThrow();
+    expect(() => applyWorkflowOperations(upgradeVisualGraph(legacyStarterGraph()), JSON.stringify([{ op: "put_node", node: { ...node, kind } }]))).toThrow();
   }
 });
 
 it("preserves omitted assignments during flow edits and allows explicit clearing without touching other flows", () => {
-  const before = upgradeVisualGraph(starterVisualGraph());
+  const before = upgradeVisualGraph(legacyStarterGraph());
   before.flows[0].productIds = ["00000000-0000-4000-8000-000000000001"];
   before.flows[0].serviceIds = ["00000000-0000-4000-8000-000000000002"];
   const { productIds, serviceIds, ...definition } = before.flows[0];
@@ -167,7 +167,7 @@ it("preserves omitted assignments during flow edits and allows explicit clearing
 });
 
 it("previews verified before/after target names for binding changes", () => {
-  const before = upgradeVisualGraph(starterVisualGraph()), after = structuredClone(before);
+  const before = upgradeVisualGraph(legacyStarterGraph()), after = structuredClone(before);
   const oldId = "00000000-0000-4000-8000-000000000001", newId = "00000000-0000-4000-8000-000000000002";
   before.flows[0].productIds = [oldId]; after.flows[0].productIds = [newId];
   const preview = workflowPreview(before, after, { products: [{ id: oldId, name: "Produkti i vjetër", isActive: true }, { id: newId, name: "Produkti i ri", isActive: false }], services: [] });
@@ -177,7 +177,7 @@ it("previews verified before/after target names for binding changes", () => {
 
 it("shows binding replacements even when distinct targets have identical names", () => {
   const a = "00000000-0000-4000-8000-000000000001", b = "00000000-0000-4000-8000-000000000002";
-  const before = upgradeVisualGraph(starterVisualGraph()); before.flows[0].productIds = [a];
+  const before = upgradeVisualGraph(legacyStarterGraph()); before.flows[0].productIds = [a];
   const after = structuredClone(before); after.flows[0].productIds = [b];
   const preview = workflowPreview(before, after, { products: [{ id: a, name: "Filxhan", isActive: true }, { id: b, name: "Filxhan", isActive: false }], services: [] });
   expect(preview.fields).toHaveLength(1);
@@ -195,7 +195,7 @@ it("accepts main catalog inspection only as a read with no target or operations"
 
 describe("assistant whole-process management", () => {
   it("removes the order process as one operation while retaining information and support", () => {
-    const before = starterVisualGraph(), snapshot = structuredClone(before);
+    const before = legacyStarterGraph(), snapshot = structuredClone(before);
     const after = applyWorkflowOperations(before, JSON.stringify([{ op: "remove_process", id: "product" }]));
     expect(validateVisualGraph(after).errors).toEqual([]);
     expect(after.version === 2 && after.flows.map(f => f.id)).toEqual(["handoff", "knowledge"]);
@@ -203,7 +203,7 @@ describe("assistant whole-process management", () => {
     expect(before).toEqual(snapshot);
   });
   it.each(["Rindërtoje plotësisht për mbështetje", "Replace the whole workflow with support", "Ricrea tutto il flusso per assistenza"])("prepares a reviewable full replacement: %s", request => {
-    const before = starterVisualGraph();
+    const before = legacyStarterGraph();
     const operations = [
       { op: "reset", name: "Mbështetje", evidence: request },
       { op: "put_node", node: { id: "help", kind: "handoff", label: "Stafi", position: { x: 20, y: 200 }, config: {} } },
@@ -213,10 +213,10 @@ describe("assistant whole-process management", () => {
     expect(validateVisualGraph(after).errors).toEqual([]);
     expect(after.nodes.some(n => n.kind === "product")).toBe(false);
     expect(workflowPreview(before, after).fields.some(f => f.label === "Hap i hequr")).toBe(true);
-    expect(before).toEqual(starterVisualGraph());
+    expect(before).toEqual(legacyStarterGraph());
   });
   it("rejects replacement evidence from another message and a reset after edits", () => {
-    expect(() => applyWorkflowOperations(starterVisualGraph(), JSON.stringify([{ op: "reset", name: "New", evidence: "Replace everything" }]), "Change only the label")).toThrow("referencë");
-    expect(() => applyWorkflowOperations(starterVisualGraph(), JSON.stringify([{ op: "rename", name: "New" }, { op: "reset", name: "New", evidence: "Replace" }]), "Replace")).toThrow("i parë");
+    expect(() => applyWorkflowOperations(legacyStarterGraph(), JSON.stringify([{ op: "reset", name: "New", evidence: "Replace everything" }]), "Change only the label")).toThrow("referencë");
+    expect(() => applyWorkflowOperations(legacyStarterGraph(), JSON.stringify([{ op: "rename", name: "New" }, { op: "reset", name: "New", evidence: "Replace" }]), "Replace")).toThrow("i parë");
   });
 });

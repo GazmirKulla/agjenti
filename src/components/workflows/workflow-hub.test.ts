@@ -1,7 +1,8 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { starterVisualGraph, upgradeVisualGraph } from "@/lib/workflows/visual/model";
+import { upgradeVisualGraph } from "@/lib/workflows/visual/model";
 import { emptyState } from "@/lib/workflows/engine";
 import { initialSnapshot } from "@/lib/orchestration/contracts";
 import { WorkflowHub, WorkflowContextPanel, WorkflowFlowChooser } from "./workflow-hub";
@@ -10,7 +11,7 @@ import { workflowHubSelection } from "./hub-selection";
 
 describe("message workflow presentation", () => {
   it("shows configured booking only and keeps the editor graph unchanged", () => {
-    const graph = starterVisualGraph();
+    const graph = legacyStarterGraph();
     const before = structuredClone(graph);
     const initial = renderToStaticMarkup(createElement(WorkflowHub, { graph }));
     expect(initial).not.toContain("Shto rrjedhën: Rezervim");
@@ -19,7 +20,7 @@ describe("message workflow presentation", () => {
     expect(graph).toEqual(before);
   });
   it("does not reintroduce a removed order flow as a placeholder card", () => {
-    const removed = removeVisualFlow(starterVisualGraph(), "product");
+    const removed = removeVisualFlow(legacyStarterGraph(), "product");
     expect(removed.graph).toBeDefined();
     const html = renderToStaticMarkup(createElement(WorkflowHub, { graph: removed.graph, onOpen: () => undefined }));
     expect(html).not.toContain("is-order");
@@ -73,7 +74,7 @@ describe("message workflow presentation", () => {
     expect(workflowHubSelection([flows[1]], kind)).toEqual({ action: "open", flowId: "flow-second" });
   });
   it("shows each new flow as a direct named card in the hub", () => {
-    const graph = upgradeVisualGraph(starterVisualGraph());
+    const graph = upgradeVisualGraph(legacyStarterGraph());
     graph.flows.push({ id: "custom-extra", kind: "custom", label: "Rrjedha ime e re", entryNodeId: "custom-node", nodeIds: ["custom-node"] });
     graph.flows.push({ id: "support-extra", kind: "support", label: "Ndihma pas shitjes", entryNodeId: "handoff-extra", nodeIds: ["handoff-extra"] });
     const html = renderToStaticMarkup(createElement(WorkflowHub, { graph, onOpenFlow: () => undefined }));

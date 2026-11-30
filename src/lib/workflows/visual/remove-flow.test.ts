@@ -1,11 +1,12 @@
+import { legacyStarterGraph } from "@/lib/workflows/visual/legacy-graph.fixture";
 import { describe, expect, it } from "vitest";
 import { addFlowTemplate } from "@/components/workflows/flow-templates";
-import { starterVisualGraph, upgradeVisualGraph, validateVisualGraph } from "./model";
+import { upgradeVisualGraph, validateVisualGraph } from "./model";
 import { removeVisualFlow } from "./remove-flow";
 
 describe("removing a draft flow", () => {
   it("removes the legacy order process and bypasses its hub condition", () => {
-    const original = starterVisualGraph();
+    const original = legacyStarterGraph();
     const before = structuredClone(original);
     const result = removeVisualFlow(original, "product");
     expect(result.error).toBeUndefined();
@@ -16,19 +17,19 @@ describe("removing a draft flow", () => {
     expect(original).toEqual(before);
   });
   it("does not rewrite routing owned by another process", () => {
-    const graph = upgradeVisualGraph(starterVisualGraph());
+    const graph = upgradeVisualGraph(legacyStarterGraph());
     graph.flows.find(flow => flow.id === "knowledge")!.nodeIds.push("order");
     expect(removeVisualFlow(graph, "product").error).toContain("Dëshiron të porosisë?");
   });
   it("removes all steps of a multi-step process together", () => {
-    const added = addFlowTemplate(starterVisualGraph(), "business_provision", "registration");
+    const added = addFlowTemplate(legacyStarterGraph(), "business_provision", "registration");
     const result = removeVisualFlow(added.graph, added.flow.id);
     expect(result.removedNodeCount).toBe(6);
     expect(validateVisualGraph(result.graph).errors).toEqual([]);
-    expect(result.graph).toEqual(upgradeVisualGraph(starterVisualGraph()));
+    expect(result.graph).toEqual(upgradeVisualGraph(legacyStarterGraph()));
   });
   it("removes an accidental information flow and its end without changing other flows or the input", () => {
-    const original = upgradeVisualGraph(starterVisualGraph());
+    const original = upgradeVisualGraph(legacyStarterGraph());
     const added = addFlowTemplate(original, "information", "extra");
     const before = structuredClone(added.graph);
     const result = removeVisualFlow(added.graph, added.flow.id);
@@ -39,7 +40,7 @@ describe("removing a draft flow", () => {
   });
 
   it("keeps a shared ending and all remaining edges valid", () => {
-    const added = addFlowTemplate(starterVisualGraph(), "information", "extra");
+    const added = addFlowTemplate(legacyStarterGraph(), "information", "extra");
     added.graph.edges.find(edge => edge.source === "extra")!.target = "end";
     added.graph.nodes = added.graph.nodes.filter(node => node.id !== "extra_end");
     const result = removeVisualFlow(added.graph, added.flow.id);
@@ -49,7 +50,7 @@ describe("removing a draft flow", () => {
   });
 
   it("blocks deletion when another step depends on a removed node", () => {
-    const added = addFlowTemplate(starterVisualGraph(), "information", "extra");
+    const added = addFlowTemplate(legacyStarterGraph(), "information", "extra");
     added.graph.edges.find(edge => edge.source === "knowledge")!.target = "extra";
     const before = structuredClone(added.graph);
     expect(removeVisualFlow(added.graph, added.flow.id)).toEqual({ error: expect.stringContaining("Përgjigju nga njohuritë") });
@@ -57,7 +58,7 @@ describe("removing a draft flow", () => {
   });
 
   it("keeps a downstream chain that is also used by another flow", () => {
-    const added = addFlowTemplate(starterVisualGraph(), "information", "extra");
+    const added = addFlowTemplate(legacyStarterGraph(), "information", "extra");
     added.graph.nodes.push({ id: "shared", kind: "knowledge", label: "Shared", position: { x: 0, y: 0 }, config: {} });
     added.graph.edges.find(edge => edge.source === "extra")!.target = "shared";
     added.graph.edges.find(edge => edge.source === "knowledge")!.target = "shared";
@@ -69,7 +70,7 @@ describe("removing a draft flow", () => {
   });
 
   it("removes only this flow's bindings and reports the impact", () => {
-    const added = addFlowTemplate(starterVisualGraph(), "information", "extra");
+    const added = addFlowTemplate(legacyStarterGraph(), "information", "extra");
     added.graph.flows.find(flow => flow.id === added.flow.id)!.productIds = ["product-a"];
     added.graph.flows.find(flow => flow.id === added.flow.id)!.serviceIds = ["service-a"];
     added.graph.flows[0].productIds = ["product-b"];
@@ -79,6 +80,6 @@ describe("removing a draft flow", () => {
   });
 
   it("rejects an unknown flow without removing anything", () => {
-    expect(removeVisualFlow(starterVisualGraph(), "missing").error).toBeTruthy();
+    expect(removeVisualFlow(legacyStarterGraph(), "missing").error).toBeTruthy();
   });
 });
