@@ -30,7 +30,7 @@ const examples = [
     sourceDetail: "Çantë bezhë · Në stok · 2 500 lekë",
     action: "Kontrollon stokun dhe çmimin",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
-    outcome: "Porosi te paneli", detail: "1 × Çantë bezhë · 2 500 lekë",
+    outcome: "Porosia u regjistrua", detail: "1 × Çantë bezhë · 2 500 lekë",
     notification: { title: "Porosi e re", body: "Era H. · 1 × Çantë bezhë · 2 500 lekë" },
     item: { name: "Çantë bezhë", specs: "Sasia 1 · 2 500 lekë" },
   },
@@ -55,7 +55,7 @@ const examples = [
     sourceDetail: "Konsultë · Nesër, 10:00 i lirë",
     action: "Kontrollon oraret e lira",
     registerAction: "Rezervon takimin", registerStatus: "Agjenti rezervon takimin",
-    outcome: "Takim në kalendar", detail: "Konsultë · Nesër, 10:00",
+    outcome: "Takimi u rezervua", detail: "Konsultë · Nesër, 10:00",
     notification: { title: "Rezervim i ri", body: "Ardi M. · Konsultë · Nesër, 10:00" },
     item: { name: "Konsultë", specs: "Nesër, 10:00 · Studio Vita" },
   },
@@ -69,7 +69,7 @@ const examples = [
     otherEntries: ["Dje · 09:00–18:00", "Nesër · 09:00–18:00"],
     sourceDetail: "Orari i sotëm · 09:00–18:00",
     action: "Gjen orarin e biznesit",
-    outcome: "Përgjigje në bisedë", detail: "Klienti mori orarin e sotëm",
+    outcome: "Orari iu dërgua klientit", detail: "Sot, 09:00–18:00 · Instagram",
   },
   {
     id: "catalog", label: "Katalog", source: "Katalogët", icon: "link", channel: "whatsapp",
@@ -81,7 +81,7 @@ const examples = [
     otherEntries: ["Ndriçim për kuzhinë", "Ndriçim për sallon"],
     sourceDetail: "Ndriçim i jashtëm · Katalog PDF",
     action: "Gjen katalogun përkatës",
-    outcome: "Katalog i dërguar", detail: "Ndriçim i jashtëm · Lidhja në bisedë",
+    outcome: "Katalogu u dërgua", detail: "Ndriçim i jashtëm · Lidhja u dërgua në WhatsApp",
   },
   {
     id: "puzzle", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
@@ -104,7 +104,7 @@ const examples = [
     sourceDetail: "Puzzle me foto · 500 copë · 1 800 lekë",
     action: "Kontrollon produktin dhe çmimin",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
-    outcome: "Porosi te paneli", detail: "1 × Puzzle me foto, 500 copë · 1 800 lekë",
+    outcome: "Porosia u regjistrua", detail: "1 × Puzzle me foto, 500 copë · 1 800 lekë",
     notification: { title: "Porosi e re", body: "Besa D. · Puzzle me foto · 1 800 lekë" },
     item: { name: "Puzzle në Foto", specs: "500 copëza · Sasia 1 · 1 800 lekë" },
   },
@@ -372,12 +372,17 @@ export function LandingHero() {
             </div>
           </section>
 
-          <section className="lp-agent" data-focus={active("agent")}>
-            <header className="lp-card-heading">
-              <div className="lp-agent-mark" aria-hidden="true">
-                <BrandLogo size={29} withWordmark={false} />
+          <section className="lp-agent" data-focus={active("agent")} aria-labelledby="demo-business-name">
+            <header className="lp-card-heading lp-business-heading">
+              <span className="lp-business-marks" role="img" aria-label={`Agjenti bashkëpunon me ${example.business.name}`}>
+                <Icon name="link" size={18} />
+                <span className="lp-agent-mark"><BrandLogo size={44} withWordmark={false} /></span>
+                <Image className="lp-business-photo" src={example.business.image} alt="" width={44} height={44} />
+              </span>
+              <div>
+                <h3 id="demo-business-name">{example.business.name}</h3>
+                <small>{example.business.description}</small>
               </div>
-              <div><h3>Agjenti</h3><small>{example.business.name} · {example.business.description}</small></div>
             </header>
             <ol className="lp-agent-actions" aria-label="Veprimet e Agjentit">
               {agentActions.map(({ from, until, label, icon }) => {
@@ -410,8 +415,14 @@ export function LandingHero() {
                 );
               })}
             </ol>
-            {!example.notification && reached("result") && (
-              <p><b>{example.outcome}</b> · {example.detail}</p>
+            {reached("result") && (
+              <div className="lp-action-result">
+                <span className="lp-action-result-check" aria-hidden="true"><Icon name="check" size={17} /></span>
+                <div>
+                  <strong>{example.outcome}</strong>
+                  <p>{example.detail}</p>
+                </div>
+              </div>
             )}
           </section>
 
