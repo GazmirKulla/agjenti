@@ -98,7 +98,7 @@ const examples = [
         address: "Rruga Myslym Shyri, nr. 8, Tiranë",
       },
     },
-    otherEntries: ["Puzzle me foto · 12 copë · 1 900 lekë", "T-shirt me foto · 1 800 lekë"],
+    otherEntries: ["Puzzle me foto · 12 copë · 1 900 lekë", "Bluzë me foto · 1 800 lekë"],
     sourceDetail: "Puzzle druri me foto · 24 copë · 2 500 lekë · Foto e detyrueshme",
     action: "Kontrollon produktin, foton dhe kohën e përgatitjes",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
@@ -137,7 +137,7 @@ const examples = [
     tagline: "Rezervim në WhatsApp",
     business: { name: "Studio Vita", image: "/landing/studio-vita.svg", description: "Fizioterapi dhe masazh terapeutik" },
     participant: { name: "Ardi M.", initials: "AM" },
-    question: "Pershendetje, a keni termin neser pasdite per masazh per qafen?",
+    question: "Pershendetje, a keni ndonje orar te lire neser pasdite per masazh per qafen?",
     reply: <>Përshëndetje! Për dhimbje qafe rekomandojmë masazhin terapeutik 50 min, <b>2 500 lekë</b>. Nesër kemi të lira orët 16:30 dhe 18:00. Cila ju përshtatet?</>,
     confirmation: "16:30 me pershtatet",
     contact: {
@@ -162,7 +162,7 @@ const examples = [
     tagline: "Rezervim në Instagram",
     business: { name: "New Dental", image: "/landing/new-dental.svg", description: "Klinikë dentare · Kontroll, pastrim, mbushje, implante" },
     participant: { name: "Mira T.", initials: "MT" },
-    question: "Pershendetje, me dhemb nje dhemb qe dje. A keni termin sot?",
+    question: "Pershendetje, me dhemb nje dhemb qe dje. A keni ndonje orar te lire sot?",
     reply: <>Na vjen keq për dhimbjen! Sot kemi të lirë orën <b>17:00</b> për vizitë urgjente. Vizita me kontroll dhe radiografi kushton <b>2 000 lekë</b>. Nëse duhet mjekim, mjeku jua thotë çmimin para se të fillojë. Ju përshtatet ora 17:00?</>,
     confirmation: "Po, vij ne 17:00",
     contact: {
