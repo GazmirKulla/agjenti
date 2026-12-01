@@ -49,6 +49,12 @@ Zbatohen në të gjithë këtë repository. Lexoji para planifikimit dhe ndryshi
 - Çdo aftësi e agjentit të klientit ose e Asistentit regjistrohet te `src/lib/tracking/capabilities.ts` me hyrjen dhe daljet e saj, dhe kodi i regjistron pasi puna të jetë ruajtur (vetëm kode, pa tekst mesazhesh). Po ashtu çdo punë në sfond (cron, radhë me `claim_*`) dhe çdo integrim me një shërbim të jashtëm (Meta, Google, POK, njoftime) regjistron daljen me kodin e shkakut dhe hapin (`src/lib/tracking/system-events.ts`); gabimi nuk mbetet vetëm në log ose në një fushë teksti. Testi i mbulimit dështon për një aftësi, punë ose radhë pa ndjekje; mos e anashkalo. Rezultatet shihen te Platform Admin → Shëndeti i Agjentit.
 - Kur një ndryshim shton, heq ose kufizon një aftësi të agjentit të klientit ose të Asistentit, përditëso në të njëjtin ndryshim vlerësimin te `src/lib/agent-report/capabilities.ts` (shfaqet te Platform Admin → Shëndeti i Agjentit → Aftësitë e Agjentit; udhëzimet në krye të skedarit). Po ashtu, kur një gjetje (provë live, review, test) tregon se agjenti i klientit ose Asistenti punon më keq se ç'shkruan raporti, ul vlerësimin dhe shënoje te problemet e raportit.
 
+## Databaza (Supabase në serverin tonë)
+- Supabase punon në serverin tonë te `https://db.agjenti.app`, jo në Supabase Cloud. `SUPABASE_ACCESS_TOKEN`, `supabase db push` dhe Supabase MCP nuk vlejnë; porta e databazës nuk është publike.
+- SQL ekzekutohet direkt me HTTPS dhe çelësin service nga `.env.local`: `POST $NEXT_PUBLIC_SUPABASE_URL/pg/query` me headerat `apikey` dhe `Authorization: Bearer` = `SUPABASE_SERVICE_ROLE_KEY` dhe trupin `{"query":"select ..."}`. Përgjigjja është një listë JSON me rreshtat.
+- Një migrim aplikohet duke dërguar përmbajtjen e skedarit si `query` (p.sh. `jq -Rs '{query: .}' skedari.sql`); me disa komanda kthehen vetëm rreshtat e komandës së fundit.
+- Çelësi service ka fuqi të plotë mbi të dhënat: kërko konfirmim para shkrimeve, fshirjeve ose ndryshimeve të skemës në prodhim dhe mos e printo çelësin.
+
 ## Ndryshimet ekzistuese dhe kthimi prapa
 - Kontrollo gjendjen e Git para punës. Mos mbishkruaj ndryshimet e përdoruesit ose punë të palidhura.
 - Kur kërkohet anulim, hiq vetëm ndryshimet e identifikuara të asaj pune. Dallo kodin nga të dhënat, konfigurimet dhe publikimet që mund të kërkojnë kthim veçmas.
