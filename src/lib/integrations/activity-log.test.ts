@@ -27,4 +27,8 @@ it("writes the day once when a range stays within one Tirana day", () => {
   expect(formatActivityRange("2026-11-24T08:12:00Z", "2026-11-24T13:32:00Z")).toMatch(/^24 .+09:12 – 14:32$/);
   expect(formatActivityRange("2026-11-23T08:12:00Z", "2026-11-24T13:32:00Z")).toMatch(/^23 .+ – 24 .+14:32$/);
   expect(formatActivityRange("2026-11-24T08:12:00Z", "2026-11-24T08:12:00Z")).not.toContain("–");
+  // The same text on the server and in the browser, whatever date data each runtime has (Tirana time).
+  expect(formatActivityRange("2026-11-22T17:19:00Z", "2026-11-30T07:48:00Z")).toBe("22 nën, 18:19 – 30 nën, 08:48");
+  expect(formatActivityRange("2026-11-22T17:19:00Z", "2026-11-30T07:48:00Z", "en-GB")).toBe("22 Nov, 18:19 – 30 Nov, 08:48");
+  expect(formatActivityRange("2026-07-01T10:00:00Z", "2026-07-01T11:30:00Z")).toBe("1 korr, 12:00 – 13:30");
 });

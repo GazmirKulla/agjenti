@@ -1,5 +1,5 @@
 import { semanticConversationTitle } from "@/lib/conversations/semantic-title";
-import { recordSystem } from "@/lib/tracking/system-events";
+import { recordSystem, stepFailure } from "@/lib/tracking/system-events";
 import { observeLabTurn } from "@/lib/chat-lab/observation";
 import { isPlatformAdmin } from "@/lib/tenant/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -87,7 +87,10 @@ export async function runPanelChat(scope: PanelScope) {
         continue;
       }
       throw new Error("Native panel checkpoint required");
-    } catch {
+    } catch (error) {
+      // The cause is recorded (Shëndeti i Agjentit), never only lost in a retry.
+      await recordSystem("system.panel_chat", "retrying", { businessId: scope.businessId, reason: stepFailure("system.panel_chat", "turn", error, `job:${job.id}`), ref: `job:${job.id}` })
+        .catch(() => undefined);
       // Retry the same job with a fresh lease. Workflow action keys remain stable
       // if an effect committed before the transcript receipt was lost.
       await db.from("workflow_inbound_queue").update({ leased_until: new Date(Date.now() + 30000).toISOString(), error: "Përpunimi nuk u konfirmua. Po kontrollojmë të njëjtën kërkesë." })

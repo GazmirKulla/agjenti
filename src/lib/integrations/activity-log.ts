@@ -28,15 +28,28 @@ export function groupIntegrationLogs(logs: IntegrationLogRow[]): IntegrationLogE
 }
 
 /** "24 nën, 09:12 – 14:32" within one day; both dates otherwise. */
+// Month names written here, not read from the runtime's date data: the server and the browser can ship different
+// locale data (the server wrote "22 Nov" where the browser wrote "22 nën"), and the page must read the same in both.
+const months: Record<string, string[]> = {
+  sq: ["jan", "shk", "mar", "pri", "maj", "qer", "korr", "gush", "sht", "tet", "nën", "dhj"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+};
+/** Day, month, hour and minute in Tirana time, as numbers every runtime gives the same way. */
+function tiranaParts(value: string) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { year: "numeric", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane" })
+    .formatToParts(new Date(value)).map(part => [part.type, part.value]));
+  return { year: parts.year, day: Number(parts.day), month: Number(parts.month), time: `${parts.hour}:${parts.minute}` };
+}
+const monthName = (month: number, locale: string) => (months[locale.slice(0, 2)] ?? months.sq)[month - 1];
+
 export function formatActivityRange(from: string, to: string, locale = "sq-AL") {
   if (from === to) return formatActivityTime(to, locale);
-  const day = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Tirane" }).format(new Date(value));
-  const end = day(from) === day(to)
-    ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane" }).format(new Date(to))
-    : formatActivityTime(to, locale);
-  return `${formatActivityTime(from, locale)} – ${end}`;
+  const start = tiranaParts(from), end = tiranaParts(to);
+  const sameDay = start.year === end.year && start.month === end.month && start.day === end.day;
+  return `${formatActivityTime(from, locale)} – ${sameDay ? end.time : formatActivityTime(to, locale)}`;
 }
 
 export function formatActivityTime(value: string, locale = "sq-AL") {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane" }).format(new Date(value));
+  const { day, month, time } = tiranaParts(value);
+  return `${day} ${monthName(month, locale)}, ${time}`;
 }
