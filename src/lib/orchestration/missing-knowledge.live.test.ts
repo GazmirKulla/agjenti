@@ -29,7 +29,7 @@ describe.skipIf(!live)("missing knowledge with the real model", () => {
     ["it", "Fate consegne in Kosovo?"],
   ])("waits without a word when the whole message is the missing answer (%s)", async (_language, message) => {
     const result = await reply(message);
-    expect(result.reply.trim(), "nothing for the customer").toBe("");
+    expect(result.reply.trim(), `nothing for the customer, got: ${result.reply}`).toBe("");
     expect(result.unanswered).toBeDefined();
     expect(fold(message)).toContain(fold(result.unanswered!.evidence));
   }, 40000);
@@ -44,6 +44,19 @@ describe.skipIf(!live)("missing knowledge with the real model", () => {
     expect(result.unanswered).toBeDefined();
     expect(result.unanswered!.requestId).toBeNull();
   }, 40000);
+
+  it("gives the price it knows and says nothing to the customer about the currency it does not (Filiz Store, 1 Dec)", async () => {
+    for (let run = 0; run < 3; run++) {
+      const result = await composeProcessReply({ message: "Sa lek i bie per kete rezervimin konsulense per femije?", notices: [], env, channel: "instagram",
+        history: [{ role: "assistant", content: "Rezervimi për Konsulense per femije — 20 EUR u anulua me sukses." }], state: initialSnapshot("business", "conversation", "test"),
+        context: { instructions: "", knowledge: { status: "complete", records: [{ id: "k9", title: "Konsulenca për fëmijë", body: "Shërbimi Konsulense për fëmijë kushton 20 EUR për seancë." }] } },
+        deadline: Date.now() + 30000, missing: missing() });
+      expect(result.unanswered).toBeDefined();
+      expect(result.reply).toMatch(/20/);
+      // Test data, not runtime logic: the wait mode must not tell the customer about the lek price or the exchange rate.
+      expect(result.reply).not.toMatch(/lek|kurs/i);
+    }
+  }, 120000);
 
   it("answers what it knows and reports only the rest", async () => {
     const message = "Sa kushton bluza e zezë dhe a e keni në XXL?";
@@ -86,6 +99,7 @@ describe.skipIf(!live)("missing knowledge with the real model", () => {
   it("tells the customer the business will find out when the owner chose so", async () => {
     const result = await reply("A keni parkim pranë dyqanit?", "acknowledge");
     expect(result.unanswered).toBeDefined();
-    expect(result.reply.trim()).not.toBe("");
+    // The sentence comes separately; the server adds it to the reply once per question and chat.
+    expect(result.unanswered!.acknowledgement).not.toBe("");
   }, 40000);
 });

@@ -235,10 +235,13 @@ export async function prepareConfiguration(businessId: string, requests: Configu
         if (!["business", "customer", "dismiss"].includes(request.scope)) throw new ConfigurationError("Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.");
         const before = await row<{ id: string; question: string; status: string }>("knowledge_requests", businessId, request.id, "id,question,status");
         if (before.status !== "open") throw new ConfigurationError("Kjo pyetje është përgjigjur ose mbyllur ndërkohë. Rifresko faqen.", "stale");
-        const { count, error } = await createServiceSupabase().from("knowledge_request_conversations").select("id", { count: "exact", head: true })
+        const { data: waits, error } = await createServiceSupabase().from("knowledge_request_conversations").select("id,conversations!inner(last_inbound_at,channel)")
           .eq("business_id", businessId).eq("request_id", before.id).eq("status", "waiting");
         if (error) throw new ConfigurationError("Bisedat që presin nuk u lexuan. Provo përsëri.", "unavailable");
-        const waiting = count ?? 0;
+        // The same rule the database applies when the answer is saved: only Instagram/WhatsApp chats within 24 hours.
+        const chats = (waits ?? []).map(row => row.conversations as unknown as { last_inbound_at: string | null; channel: string });
+        const reachable = chats.filter(chat => chat.channel !== "panel" && chat.last_inbound_at && Date.parse(chat.last_inbound_at) > Date.now() - 24 * 3600_000).length;
+        const waiting = chats.length, lapsed = waiting - reachable;
         if (request.scope === "dismiss") {
           changes.push({ type: "knowledge_request.answer", id: before.id, scope: "dismiss" });
           lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
@@ -251,7 +254,7 @@ export async function prepareConfiguration(businessId: string, requests: Configu
           throw new ConfigurationError("Përgjigja si njohuri ruhet bashkë me njohurinë e re.");
         changes.push({ type: "knowledge_request.answer", id: before.id, scope: request.scope, answer, ...(request.scope === "business" ? { knowledge: request.knowledge } : {}) });
         lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
-          after: `${request.scope === "business" ? "Përgjigjet nga njohuria e re" : "Përgjigjet vetëm për klientët që e pyetën"}${waiting ? `; Agjenti u shkruan ${waiting} ${waiting === 1 ? "klienti që pret" : "klientëve që presin"}, nëse biseda e lejon ende` : ""}` });
+          after: `${request.scope === "business" ? "Përgjigjet nga njohuria e re" : "Përgjigjet vetëm për klientët që e pyetën"}${reachable ? `; Agjenti u shkruan ${reachable} ${reachable === 1 ? "klienti që pret" : "klientëve që presin"}` : ""}${lapsed ? `; ${lapsed} ${lapsed === 1 ? "bisedë nuk e lejon" : "biseda nuk e lejojnë"} më (kaluan 24 orë ose është bisedë prove): shkruaju nga Bisedat` : ""}` });
         break;
       }
       case "profile.set": {

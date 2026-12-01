@@ -2,6 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { workerOrigin } from "@/lib/discovery/continue";
 import { recordSystem, stepFailure } from "@/lib/tracking/system-events";
 import { runWorkflowQueue } from "./workflow-queue";
+import { notifyOwnersOfLapsedWait } from "./knowledge-requests";
 import { runPanelChat, type PanelScope } from "@/lib/agents/panel-chat/execute";
 
 export type TransportWork = { kind: "inbound" } | { kind: "test" | "panel"; scope: PanelScope };
@@ -32,6 +33,22 @@ export async function closeStaleStaffSends(now = Date.now()) {
   ]);
 }
 
+/**
+ * Waits for the owner's answer whose chat passed the channel's 24-hour window: the Agent can no longer write there.
+ * Ended in the database (an expired resume job no longer holds the customer's next messages), each one is told to
+ * the owner so staff answer that customer by hand. Recorded per chat, never as message text.
+ */
+export async function closeExpiredKnowledgeWaits() {
+  const { data, error } = await createServiceSupabase().rpc("close_expired_knowledge_waits");
+  if (error) throw new Error("knowledge_wait_expiry_failed");
+  const closed = (data ?? []) as { business_id: string; conversation_id: string; request_id: string; link_id: string; job_id: number | null }[];
+  for (const wait of closed) {
+    await recordSystem("system.transport_wake", "expired", { businessId: wait.business_id, reason: "knowledge_wait:window_closed", ref: `link:${wait.link_id}` });
+    const notified = await notifyOwnersOfLapsedWait(wait.business_id, wait.conversation_id, wait.request_id).catch(() => false);
+    if (!notified) await recordSystem("system.transport_wake", "failed", { businessId: wait.business_id, reason: "knowledge_wait:notify_failed", ref: `link:${wait.link_id}` });
+  }
+}
+
 /** Resume persisted work after a batch or an expired lease, independently of a
  * browser GET. One handoff per completed batch; no recurring status polling.
  * The existing scheduled worker recovers a lost handoff or a crashed function.
@@ -43,6 +60,9 @@ export async function continueTransport(work: TransportWork = { kind: "inbound" 
     // Closing old staff messages never holds up the queue: a failure is recorded and the work goes on.
     if (work.kind === "inbound") await closeStaleStaffSends().catch(error =>
       recordSystem("system.transport_wake", "failed", { reason: stepFailure("system.transport_wake", "close_stale", error) }));
+    // Before claiming: a lapsed resume job must not hold the customer's newer messages.
+    if (work.kind === "inbound") await closeExpiredKnowledgeWaits().catch(error =>
+      recordSystem("system.transport_wake", "failed", { reason: stepFailure("system.transport_wake", "close_knowledge_waits", error) }));
     const processed = work.kind === "panel" ? await runPanelChat(work.scope)
       : await runWorkflowQueue(10, work.kind === "test" ? work.scope : undefined);
     let query = createServiceSupabase().from("workflow_inbound_queue").select("id,leased_until")

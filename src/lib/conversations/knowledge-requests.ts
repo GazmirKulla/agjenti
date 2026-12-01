@@ -16,12 +16,13 @@ async function readOpenRequests(businessId: string, conversationId: string | nul
     db.from("knowledge_requests").select("id,question").eq("business_id", businessId).eq("status", "open")
       .order("created_at", { ascending: false }).limit(OPEN_REQUEST_LIMIT),
     conversationId
-      ? db.from("knowledge_request_conversations").select("request_id").eq("business_id", businessId).eq("conversation_id", conversationId).eq("status", "waiting")
-      : Promise.resolve({ data: [] as { request_id: string }[], error: null }),
+      ? db.from("knowledge_request_conversations").select("request_id,acknowledged_at").eq("business_id", businessId).eq("conversation_id", conversationId).eq("status", "waiting")
+      : Promise.resolve({ data: [] as { request_id: string; acknowledged_at: string | null }[], error: null }),
   ]);
   if (open.error || waiting.error) return null;
   const here = new Set((waiting.data ?? []).map(row => row.request_id));
-  return (open.data ?? []).map(row => ({ id: row.id as string, question: row.question as string, waitingHere: here.has(row.id) }));
+  const told = new Set((waiting.data ?? []).filter(row => row.acknowledged_at).map(row => row.request_id));
+  return (open.data ?? []).map(row => ({ id: row.id as string, question: row.question as string, waitingHere: here.has(row.id), acknowledgedHere: told.has(row.id) }));
 }
 
 export type RecordedGap = { requestId: string; created: boolean; linkId: string };
@@ -67,5 +68,39 @@ export async function notifyOwnersOfKnowledgeGap(businessId: string, conversatio
     if (error) return false;
   }
   await db.from("knowledge_requests").update({ notified_at: new Date().toISOString() }).eq("id", gap.requestId).eq("business_id", businessId).is("notified_at", null);
+  return true;
+}
+
+/**
+ * The chat passed the channel's 24-hour window before the Agent could answer: staff must write to that customer by
+ * hand (Instagram lets staff answer for 7 days). One notice per question and chat. Returns false when not stored.
+ */
+export async function notifyOwnersOfLapsedWait(businessId: string, conversationId: string, requestId: string) {
+  const db = createServiceSupabase();
+  const [{ data: business, error: businessError }, { data: owners, error: ownersError }, { data: conversation }, { data: request, error: requestError }] = await Promise.all([
+    db.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
+    db.from("business_users").select("user_id").eq("business_id", businessId).eq("role", "owner"),
+    db.from("conversations").select("participant_display_name,channel").eq("id", conversationId).eq("business_id", businessId).maybeSingle(),
+    db.from("knowledge_requests").select("question").eq("id", requestId).eq("business_id", businessId).maybeSingle(),
+  ]);
+  if (businessError || ownersError || requestError || !business?.slug || !request) return false;
+  if (!owners?.length) return true;
+  const sourceId = `knowledge-lapsed:${requestId}:${conversationId}`;
+  const { data: existing, error: existingError } = await db.from("business_attention_events").select("user_id").eq("business_id", businessId).eq("source_id", sourceId);
+  if (existingError) return false;
+  const notified = new Set((existing ?? []).map(row => row.user_id));
+  const who = conversation?.participant_display_name ?? "Një klient";
+  const rows = owners.filter(owner => !notified.has(owner.user_id)).map(owner => ({
+    business_id: businessId, user_id: owner.user_id, source_id: sourceId,
+    title: `${who} nuk mori përgjigje për: ${request.question}`.slice(0, 300),
+    detail: conversation?.channel === "instagram"
+      ? "Kaluan 24 orë nga mesazhi i fundit i klientit, ndaj Agjenti nuk mund t'i shkruajë më. Shkruaji ti nga biseda: Instagram ta lejon deri në 7 ditë."
+      : "Kaluan 24 orë nga mesazhi i fundit i klientit, ndaj Agjenti nuk mund t'i shkruajë më. Shkruaji nga biseda nëse kanali ta lejon.",
+    href: `/b/${business.slug}/inbox/${conversationId}`,
+  }));
+  if (rows.length) {
+    const { error } = await db.from("business_attention_events").insert(rows);
+    if (error) return false;
+  }
   return true;
 }

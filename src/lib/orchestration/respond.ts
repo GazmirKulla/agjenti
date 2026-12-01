@@ -23,10 +23,12 @@ export function ownerInstructionsSection(text: string) {
 /** The owner's choice for a question the business's sources do not answer, and the questions already waiting for
  * the owner (server ids; waitingHere: this conversation already waits on it). */
 export type MissingKnowledgeContext = { mode: import("@/lib/agents/behavior").MissingKnowledge; handoffMessage: string;
-  requests: { id: string; question: string; waitingHere: boolean }[] };
+  requests: { id: string; question: string; waitingHere: boolean; acknowledgedHere?: boolean }[] };
 /** The reply's reading that one question is not answered by the business's sources. Unverified: the coordinator
  * checks the quote against the message and the request id against the ones it offered. */
-export type UnansweredReading = { evidence: string; question: string; requestId: string | null };
+export type UnansweredReading = { evidence: string; question: string; requestId: string | null;
+  /** acknowledge mode: the sentence telling the customer the business will find out. The server decides whether it is sent. */
+  acknowledgement: string };
 
 /** The owner's answer to a question this customer asked earlier (data); scope customer: only for this customer. */
 export type ResumeContext = { customerMessage: string | null; question: string; ownerAnswer: string; scope: "business" | "customer" };
@@ -36,11 +38,11 @@ export const RESUME_SECTION = "\n\nAnswer after the owner. This turn answers no 
 /** What the reply does with a question it cannot answer from the sources, as the owner chose. */
 export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
   const handling = missing.mode === "wait"
-    ? "The business owner chose to answer such a question themselves. In answer, do not mention it at all: do not say you do not know, do not apologise, do not promise that someone will check or reply. Answer only the rest of the message; when nothing else in it needs an answer, answer is an empty string."
+    ? "The business owner chose to answer such a question themselves."
     : missing.mode === "acknowledge"
-      ? "The business owner chose that the customer is told the business will find out. In answer, say briefly that you will check this with the business and come back to them; never promise a time and never guess. Answer the rest of the message as usual. When the request is one in openKnowledgeRequests with waitingHere true, the customer was already told: do not say it again, answer only the rest, or leave answer empty."
+      ? "The business owner chose that the customer is told the business will find out."
       : `The business owner chose that such a customer is handed to a person from the team. In answer, tell the customer that, with the meaning of this handoff message: ${JSON.stringify(missing.handoffMessage)}. Do not guess the answer.`;
-  return `\n\nMissing knowledge. When the customer asks something that the supplied business sources, profile, catalog, documents, availability and notices do not answer, never guess and report it in unanswered: evidence is the customer's own words of that question, copied exactly from message; question is that question restated for the business owner in Albanian, short and self-contained, without the customer's name or contact details; requestId is the id of the entry in openKnowledgeRequests whose answer from the owner would also answer this question, whatever its words or language (a general question covers a specific case of it), or null when none would. Report at most one question. A question the sources answer, a greeting, thanks, small talk or an answer to a process question is never unanswered; when nothing is missing, unanswered is null. ${handling}`;
+  return `\n\nMissing knowledge. When the customer asks something that the supplied business sources, profile, catalog, documents, availability and notices do not answer, never guess and report it in unanswered: evidence is the customer's own words of that question, copied exactly from message; question is that question restated for the business owner in Albanian, short and self-contained, without the customer's name or contact details; requestId is the id of the entry in openKnowledgeRequests whose answer from the owner would also answer this question, whatever its words or language (a general question covers a specific case of it), or null when none would. Report at most one question. A question the sources answer, a greeting, thanks, small talk or an answer to a process question is never unanswered; when nothing is missing, unanswered is null. ${handling}${missing.mode === "handoff" ? "" : " Everything you would say to the customer about the missing information goes in unanswered.acknowledgement, one short sentence in the conversation's language that you will check this with the business and come back to them (never a time, never a guess, never a partial or converted figure you were not given); the server decides whether it is sent. answer never mentions the missing information in any way, not that it is unknown, unspecified or cannot be worked out: it holds what the sources do answer, including the same fact the customer asked about when the sources give it only in another unit, currency or form (a price in another currency is still that price). Facts about something else (another place, product, service or date) are not that answer and are not added. answer is an empty string when the sources answer nothing the customer asked."}`;
 }
 
 export type ReplyContext = { instructions: string; communication?: unknown; training?: TrainingContext; businessProcess?: string;
@@ -100,8 +102,8 @@ export async function composeProcessReply(input: {
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false,
       required: ["answer", "prompts", "reviewLabels", ...(input.missing ? ["unanswered"] : []), ...(input.resume ? ["stillRelevant"] : [])], properties: {
       ...(input.resume ? { stillRelevant: { type: "boolean" } } : {}),
-      ...(input.missing ? { unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["evidence", "question", "requestId"], properties: {
-        evidence: { type: "string" }, question: { type: "string" }, requestId: { anyOf: [{ type: "null" }, { type: "string" }] } } }] } } : {}),
+      ...(input.missing ? { unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["evidence", "question", "requestId", "acknowledgement"], properties: {
+        evidence: { type: "string" }, question: { type: "string" }, requestId: { anyOf: [{ type: "null" }, { type: "string" }] }, acknowledgement: { type: "string" } } }] } } : {}),
       answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,
         properties: Object.fromEntries(targets.map(id => [id, { type: "string" }])) },
       reviewLabels: { type: "object", additionalProperties: false, required: [...reviews.keys()],
@@ -137,8 +139,10 @@ export async function composeProcessReply(input: {
 /** Shape only; meaning (the quote, the request) is checked by the coordinator against what it gave the reply. */
 function unansweredReading(value: unknown): UnansweredReading | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const { evidence, question, requestId } = value as Record<string, unknown>;
+  const { evidence, question, requestId, acknowledgement } = value as Record<string, unknown>;
   if (typeof evidence !== "string" || !evidence.trim() || evidence.length > 2000 || typeof question !== "string" || !question.trim() || question.trim().length > 500
     || (requestId !== null && typeof requestId !== "string")) return undefined;
-  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim() };
+  // A malformed acknowledgement is dropped, never the reading: the customer is then simply not told.
+  const told = typeof acknowledgement === "string" && acknowledgement.trim().length <= 500 ? acknowledgement.trim() : "";
+  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim(), acknowledgement: told };
 }

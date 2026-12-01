@@ -104,10 +104,19 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
     } },
     { name: "Pyetjet e klientëve", read: async () => {
       // Questions the Agent could not answer from its knowledge; each answered one lets it write to the customers who wait.
-      const result = await db.from("knowledge_requests").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("status", "open");
+      const [result, waits] = await Promise.all([
+        db.from("knowledge_requests").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("status", "open"),
+        db.from("knowledge_request_conversations").select("id,conversations!inner(last_inbound_at,channel)").eq("business_id", businessId).eq("status", "waiting"),
+      ]);
       if (result.error || result.count === null) throw result.error ?? Error("count_unavailable");
+      if (waits.error) throw waits.error;
+      // The Agent can write only within 24 hours of the customer's last message: those with under 6 hours left are urgent.
+      const now = Date.now();
+      const chats = (waits.data ?? []).map(row => row.conversations as unknown as { last_inbound_at: string | null; channel: string });
+      const urgent = chats.filter(chat => chat.channel !== "panel" && chat.last_inbound_at && Date.parse(chat.last_inbound_at) + 24 * 3600_000 - now < 6 * 3600_000).length;
+      const waiting = chats.filter(chat => chat.channel !== "panel").length;
       return result.count > 0 ? [{ id: "knowledge-request:open", kind: "knowledge_request", title: result.count === 1 ? "1 pyetje e klientëve pret përgjigjen tënde" : `${result.count} pyetje të klientëve presin përgjigjen tënde`,
-        detail: "Agjenti nuk e dinte përgjigjen. Kur përgjigjesh, Agjenti u shkruan klientëve që presin, nëse biseda e lejon ende.",
+        detail: `${waiting ? `${waiting === 1 ? "1 klient pret" : `${waiting} klientë presin`}${urgent ? `; për ${urgent} prej tyre Agjenti mund të shkruajë vetëm edhe më pak se 6 orë` : ""}. ` : ""}Kur përgjigjesh, Agjenti u shkruan atyre që biseda ende e lejon (24 orë nga mesazhi i tyre i fundit).`,
         href: `${base}/agents/learn?tab=shqyrtim#pyetjet`, action: "Përgjigju" }] : [];
     } },
   ];

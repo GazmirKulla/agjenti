@@ -134,7 +134,8 @@ describe("a question the business's sources do not answer", () => {
     const request = create.mock.calls[0][0];
     expect(request.text.format.schema.required).toContain("unanswered");
     expect(JSON.parse(request.input).openKnowledgeRequests).toEqual(missing.requests);
-    expect(request.instructions).toContain("do not mention it at all");
+    expect(request.instructions).toContain("answer never mentions the missing information");
+    expect(request.text.format.schema.properties.unanswered.anyOf[1].required).toContain("acknowledgement");
     expect(request.instructions).not.toContain("A dërgoni jashtë vendit?");
   });
   it("still refuses an empty reply that reports nothing missing", async () => {

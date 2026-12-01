@@ -1,18 +1,19 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-const m=vi.hoisted(()=>({run:vi.fn(),panel:vi.fn(),read:vi.fn(),close:vi.fn(),record:vi.fn(),fetch:vi.fn(),filters:[] as unknown[][],updates:[] as unknown[]}));
+const m=vi.hoisted(()=>({rpc:vi.fn(),lapsed:vi.fn(),run:vi.fn(),panel:vi.fn(),read:vi.fn(),close:vi.fn(),record:vi.fn(),fetch:vi.fn(),filters:[] as unknown[][],updates:[] as unknown[]}));
 vi.mock("./workflow-queue",()=>({runWorkflowQueue:m.run}));
 vi.mock("@/lib/agents/panel-chat/execute",()=>({runPanelChat:m.panel}));
 vi.mock("@/lib/discovery/continue",()=>({workerOrigin:()=>"https://worker.example.test"}));
 vi.mock("@/lib/tracking/system-events",()=>({recordSystem:m.record,stepFailure:()=>"handoff:unavailable"}));
-vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({from:()=>{
+vi.mock("./knowledge-requests",()=>({notifyOwnersOfLapsedWait:m.lapsed}));
+vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({rpc:m.rpc,from:()=>{
   const query:Record<string,unknown>={};let update:unknown=null;
   for(const key of ["select","in","eq","or","order","limit","lt"]) query[key]=(...args:unknown[])=>{m.filters.push([key,...args]);return query;};
   query.update=(value:unknown)=>{update=value;m.updates.push(value);return query;};
   query.then=(resolve:(value:unknown)=>void,reject:(error:unknown)=>void)=>(update?m.close(update):m.read()).then(resolve,reject);
   return query;
 }})}));
-import {closeStaleStaffSends,continueTransport,MAX_TRANSPORT_HOPS} from "./continue";
-beforeEach(()=>{vi.clearAllMocks();m.filters=[];m.updates=[];m.close.mockResolvedValue({data:[],error:null});vi.stubEnv("CRON_SECRET","test-worker-secret");vi.stubGlobal("fetch",m.fetch);m.run.mockResolvedValue(1);m.panel.mockResolvedValue(1);m.read.mockResolvedValue({data:[],error:null});m.fetch.mockResolvedValue({ok:true,status:202});});
+import {closeExpiredKnowledgeWaits,closeStaleStaffSends,continueTransport,MAX_TRANSPORT_HOPS} from "./continue";
+beforeEach(()=>{vi.clearAllMocks();m.rpc.mockResolvedValue({data:[],error:null});m.lapsed.mockResolvedValue(true);m.filters=[];m.updates=[];m.close.mockResolvedValue({data:[],error:null});vi.stubEnv("CRON_SECRET","test-worker-secret");vi.stubGlobal("fetch",m.fetch);m.run.mockResolvedValue(1);m.panel.mockResolvedValue(1);m.read.mockResolvedValue({data:[],error:null});m.fetch.mockResolvedValue({ok:true,status:202});});
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.unstubAllEnvs();});
 it("finishes a drained queue without another request",async()=>{await continueTransport();expect(m.fetch).not.toHaveBeenCalled();});
 it("hands remaining work to the authenticated worker without any browser request",async()=>{
@@ -51,4 +52,23 @@ it("closes staff messages that waited more than a day, never sending them late, 
 it("a closing failure never stops the queue from moving on",async()=>{
  m.close.mockResolvedValue({data:null,error:{message:"db"}});m.read.mockResolvedValue({data:[{id:1,leased_until:null}],error:null});await continueTransport();
  expect(m.run).toHaveBeenCalled();expect(m.fetch).toHaveBeenCalledOnce();
+});
+
+it("ends lapsed waits before claiming, so an expired resume never holds the customer's next messages",async()=>{
+ const order:string[]=[];m.rpc.mockImplementation(async()=>{order.push("expire");return {data:[{business_id:"b",conversation_id:"c",request_id:"r",link_id:"l",job_id:7}],error:null};});
+ m.run.mockImplementation(async()=>{order.push("claim");return 0;});
+ await continueTransport();
+ expect(order).toEqual(["expire","claim"]);
+ expect(m.rpc).toHaveBeenCalledWith("close_expired_knowledge_waits");
+ expect(m.lapsed).toHaveBeenCalledWith("b","c","r");
+ expect(m.record).toHaveBeenCalledWith("system.transport_wake","expired",expect.objectContaining({businessId:"b",reason:"knowledge_wait:window_closed",ref:"link:l"}));
+});
+it("records an owner notice that could not be stored, and a failed expiry, without stopping the queue",async()=>{
+ m.rpc.mockResolvedValue({data:[{business_id:"b",conversation_id:"c",request_id:"r",link_id:"l",job_id:null}],error:null});m.lapsed.mockResolvedValue(false);
+ await closeExpiredKnowledgeWaits();
+ expect(m.record).toHaveBeenCalledWith("system.transport_wake","failed",expect.objectContaining({reason:"knowledge_wait:notify_failed"}));
+ m.rpc.mockResolvedValue({data:null,error:{message:"down"}});
+ await continueTransport();
+ expect(m.run).toHaveBeenCalled();
+ expect(m.record).toHaveBeenCalledWith("system.transport_wake","failed",expect.objectContaining({reason:"handoff:unavailable"}));
 });

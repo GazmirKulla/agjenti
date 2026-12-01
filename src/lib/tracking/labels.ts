@@ -64,6 +64,7 @@ const reasonLabels: Record<string, string> = {
   conversation_paused: "biseda është te stafi", conversation_closed: "biseda është e mbyllur", no_reply_prepared: "Agjenti nuk përgatiti përgjigje",
   awaiting_knowledge: "pret përgjigjen e pronarit për një pyetje pa njohuri", quote_not_in_message: "fjalët e cituara nuk janë në mesazh",
   request_not_offered: "pyetja e pronarit nuk ishte nga ato të hapura",
+  notify_failed: "pronari nuk u njoftua",
   knowledge_superseded: "klientit nuk i duhej më përgjigjja e pronarit", knowledge_answered_by_staff: "stafi i ishte përgjigjur klientit",
   knowledge_window_closed: "kishin kaluar 24 orë nga mesazhi i klientit", knowledge_cancelled: "biseda ishte te stafi ose e mbyllur",
   knowledge_already_settled: "pritja ishte mbyllur më parë", knowledge_link_missing: "pritja nuk u gjet", knowledge_not_answered: "pyetja nuk ishte përgjigjur",

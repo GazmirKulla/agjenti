@@ -189,7 +189,7 @@ it("books from a service, day and time given over several messages, and never re
 describe("a question the business's sources do not answer", () => {
   const message = "Sa kushton dhe a dërgoni në Kosovë?";
   const turn = () => runIsolated(() => processConversation({ ...params(), message, state: emptyState() }));
-  const gap = (requestId: string | null = null, evidence = "a dërgoni në Kosovë?") => ({ evidence, question: "A bëjmë dërgesa në Kosovë?", requestId });
+  const gap = (requestId: string | null = null, evidence = "a dërgoni në Kosovë?", acknowledgement = "") => ({ evidence, question: "A bëjmë dërgesa në Kosovë?", requestId, acknowledgement });
   beforeEach(() => {
     interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false }, model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
     requests.mockResolvedValue([{ id: "request-1", question: "A bëjmë dërgesa jashtë?", waitingHere: false }]);
@@ -230,8 +230,8 @@ describe("a question the business's sources do not answer", () => {
   });
   it("tells the customer, or hands them to staff, as the owner chose", async () => {
     fixture.missingKnowledge = "acknowledge";
-    compose.mockResolvedValue({ reply: "Do ta pyes biznesin dhe të kthehem.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
-    expect(await turn()).toMatchObject({ knowledgeGap: { acknowledged: true, handoff: false } });
+    compose.mockResolvedValue({ reply: "", unanswered: gap(null, undefined, "Do ta pyes biznesin dhe të kthehem."), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ reply: "Do ta pyes biznesin dhe të kthehem.", knowledgeGap: { acknowledged: true, handoff: false } });
     fixture.missingKnowledge = "handoff"; fixture.modules = ["inbox"];
     compose.mockResolvedValue({ reply: "Po të lidh me stafin.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     const handed = await turn();
@@ -268,5 +268,34 @@ describe("writing to a customer after the owner answered", () => {
     const runtime = { ...initialSnapshot("business", "conversation", "test"), pendingTurn: { eventId: "e", messageDigest: "d", notices: [] } };
     await expect(turn(runtime)).rejects.toThrow("unfinished_process_turn");
     expect(compose).not.toHaveBeenCalled();
+  });
+});
+
+describe("telling the customer the business will find out", () => {
+  const message = "Sa kushton dhe a dërgoni në Kosovë?";
+  const told = "Për dërgesën në Kosovë do ta pyes biznesin dhe ju kthehem.";
+  const turn = () => runIsolated(() => processConversation({ ...params(), message, state: emptyState() }));
+  const reading = { evidence: "a dërgoni në Kosovë?", question: "A bëjmë dërgesa në Kosovë?", requestId: "request-1", acknowledgement: told };
+  beforeEach(() => {
+    fixture.missingKnowledge = "acknowledge";
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false }, model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
+  });
+  it("adds it to the answer the first time this chat asks", async () => {
+    requests.mockResolvedValue([{ id: "request-1", question: "A bëjmë dërgesa në Kosovë?", waitingHere: false, acknowledgedHere: false }]);
+    compose.mockResolvedValue({ reply: "Kushton 20 €.", unanswered: reading, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ reply: `Kushton 20 €.\n\n${told}`, knowledgeGap: { acknowledged: true } });
+  });
+  it("never says it again for the same question in the same chat, and stays silent when that was all", async () => {
+    requests.mockResolvedValue([{ id: "request-1", question: "A bëjmë dërgesa në Kosovë?", waitingHere: true, acknowledgedHere: true }]);
+    compose.mockResolvedValue({ reply: "Kushton 20 €.", unanswered: reading, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ reply: "Kushton 20 €.", knowledgeGap: { acknowledged: false } });
+    compose.mockResolvedValue({ reply: "", unanswered: reading, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ suspended: true, reply: "" });
+  });
+  it("sends no acknowledgement when the owner chose to wait silently", async () => {
+    fixture.missingKnowledge = "wait";
+    requests.mockResolvedValue([]);
+    compose.mockResolvedValue({ reply: "", unanswered: { ...reading, requestId: null }, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ suspended: true, reply: "" });
   });
 });

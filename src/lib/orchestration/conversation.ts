@@ -386,9 +386,15 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (composed.unanswered && !unanswered)
     capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "refused",
       reason: quoted(composed.unanswered.evidence) ? "request_not_offered" : "quote_not_in_message" });
-  // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait:
-  // no process question, approval, offer, handoff or other notice is left unsaid.
-  const suspended = Boolean(unanswered) && missing?.mode === "wait" && !composed.reply.trim() && !composed.targetIds.length && !notices.length && !handoff;
+  // The customer is told the business will find out at most once per question: the server adds the reply's
+  // acknowledgement only when the owner chose so and this chat has not been told for that question already.
+  const toldBefore = Boolean(unanswered?.requestId && missing?.requests.some(request => request.id === unanswered.requestId && request.acknowledgedHere));
+  const acknowledgement = missing?.mode === "acknowledge" && unanswered && !toldBefore ? unanswered.acknowledgement : "";
+  if (acknowledgement) composed.reply = composed.targetIds.length ? `${acknowledgement}\n\n${composed.reply.trim()}` : [composed.reply.trim(), acknowledgement].filter(Boolean).join("\n\n");
+  // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait
+  // (or the customer was already told): no process question, approval, offer, handoff or other notice is left unsaid.
+  const suspended = Boolean(unanswered) && (missing?.mode === "wait" || missing?.mode === "acknowledge") && !composed.reply.trim()
+    && !composed.targetIds.length && !notices.length && !handoff;
   // A resume whose question the customer no longer needs answered writes nothing; the server closes the wait.
   const resumeAnswered = Boolean(resume) && composed.resumeRelevant === true && Boolean(composed.reply.trim());
   if (resume) trace?.({ stage: "ai", label: "Knowledge resume", data: { linkId: resume.linkId, relevant: composed.resumeRelevant ?? null } });
@@ -400,14 +406,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     if (mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
   }
   const knowledgeGap = unanswered && missing ? { question: unanswered.question, requestId: unanswered.requestId, evidence: unanswered.evidence,
-    acknowledged: missing.mode === "acknowledge" && !suspended, handoff: gapHandoff } : undefined;
+    acknowledged: Boolean(acknowledgement), handoff: gapHandoff } : undefined;
   if (knowledgeGap) {
     if (mode === "test") recordExternalAction({ kind: "knowledge.request", disposition: "SIMULATED", detail: suspended ? "no_customer_message" : missing!.mode });
     capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id,
       point: suspended ? "suspended" : gapHandoff ? "handed_off" : knowledgeGap.acknowledged ? "acknowledged" : "partial" });
   }
   trace?.({ stage: "ai", label: "Missing knowledge", data: { mode: missing?.mode ?? null, offered: missing?.requests.map(request => request.id) ?? [],
-    reading: composed.unanswered ? { requestId: composed.unanswered.requestId, accepted: Boolean(unanswered) } : null, suspended } });
+    reading: composed.unanswered ? { requestId: composed.unanswered.requestId, accepted: Boolean(unanswered) } : null, acknowledged: Boolean(acknowledgement), toldBefore, suspended } });
   // The isolated session token is issued together with this reply. Live channels require the SQL delivery receipt.
   const expectedRevision = state.revision;
   delete state.pendingTurn;
