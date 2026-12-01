@@ -72,7 +72,7 @@ test('isolated execution cannot be switched back to live', () => runWithExecutio
 }));
 test('isolated database writes and unapproved RPCs fail before underlying client executes', () => runWithExecution(createIsolatedExecution(), () => {
   let calls = 0; const db = guardIsolatedClient({ from: () => ({ insert: () => calls++ }), rpc: () => calls++ });
-  assert.throws(() => db.from('orders').insert({}), IsolationViolation); assert.throws(() => db.rpc('submit_confirmed_order'), IsolationViolation); assert.equal(calls, 0); assert.equal(snapshotExternalActions().length, 2);
+  assert.throws(() => db.from('orders').insert({}), IsolationViolation); assert.throws(() => db.rpc('submit_process_order'), IsolationViolation); assert.equal(calls, 0); assert.equal(snapshotExternalActions().length, 2);
 }));
 test('known read-only RPC is allowed in isolated execution', () => runWithExecution(createIsolatedExecution(), () => {
   const db = guardIsolatedClient({ rpc: name => name }); assert.equal(db.rpc('workflow_runtime_readiness'), 'workflow_runtime_readiness');

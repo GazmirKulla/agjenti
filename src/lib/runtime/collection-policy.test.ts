@@ -48,7 +48,7 @@ describe("server-owned scoped collection policy", () => {
       const db = createServiceSupabase();
       for (const table of ["orders", "bookings", "customers", "businesses", "unknown_future_table"])
         expect(() => db.from(table).insert({})).toThrow(CollectionEffectDenied);
-      for (const rpc of ["submit_confirmed_order", "save_workflow_booking", "provision_business_invitation", "unknown_future_rpc"])
+      for (const rpc of ["submit_process_order", "save_workflow_booking", "provision_business_invitation", "unknown_future_rpc"])
         expect(() => db.rpc(rpc)).toThrow(CollectionEffectDenied);
       for (const api of ["schema", "auth", "storage", "functions", "channel"])
         expect(() => Reflect.get(db, api)).toThrow(CollectionEffectDenied);

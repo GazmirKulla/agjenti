@@ -58,7 +58,7 @@ it("a published product is orderable through the agent's own process, with no wo
   expect(writes).toEqual(["products"]);
   expect(await assessBusinessCapabilities(businessId, { userId: "actor" }, { keys: ["product.search", "order.prepare"] }))
     .toEqual([expect.objectContaining({ status: "ready" }), expect.objectContaining({ status: "ready" })]);
-  expect(writes).not.toContain("submit_confirmed_order");
+  expect(writes).not.toContain("submit_process_order");
 });
 it("refuses an order workflow of the owner's, draft or published, before any write", async () => {
   for (const operation of ["draft", "publish"] as const)

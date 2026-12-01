@@ -74,7 +74,6 @@ after = snapshot()
 assert not any(removed(g) for g in after["grants"])
 assert after["grants"] == [g for g in before["grants"] if not removed(g)]
 run(["-f", str(root / "supabase/tests/order_write_boundary.sql")])
-run(["-f", str(root / "supabase/tests/order_submission.sql")])
 print("PASS direct DML/TRUNCATE denied; reads/RLS/RPC/atomicity preserved; only intended ACLs removed", flush=True)
 sql(before["rollback_sql"])
 assert snapshot()["grants"] == before["grants"]

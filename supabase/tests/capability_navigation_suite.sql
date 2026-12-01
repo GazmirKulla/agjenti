@@ -7,8 +7,6 @@ create database capability_navigation_w4_test template postgres;
 \connect capability_navigation_w4_test
 \ir module_entitlements.sql
 \echo PASS capability and entitlement SQL
-\ir sql_readiness_boundary.sql
-\echo PASS publication and execution SQL boundaries
 \ir order_submission_security.sql
 \echo PASS order submission security
 \ir order_write_boundary.sql

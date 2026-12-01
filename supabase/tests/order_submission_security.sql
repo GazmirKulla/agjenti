@@ -2,7 +2,7 @@
 -- Run with psql -X -v ON_ERROR_STOP=1 -f ... . All fixtures/ACL changes roll back.
 -- Models TEMP + legacy DML privileges; NOT evidence of hosted Supabase grants.
 begin;
-\ir fixtures/order_readiness.sql
+\ir fixtures/process_order.sql
 do $$ begin
   if current_database() not like '%\_w4\_test' escape '\' then
     raise exception 'Use an isolated database ending in _w4_test';
@@ -10,7 +10,7 @@ do $$ begin
 end $$;
 create temp table w4sec_fixture as select gen_random_uuid() b, gen_random_uuid() actor,
   gen_random_uuid() outsider, gen_random_uuid() c, gen_random_uuid() p,
-  null::jsonb state, null::jsonb receipt;
+  null::uuid action, null::jsonb receipt;
 grant select on pg_temp.w4sec_fixture to authenticated,service_role;
 -- Deliberately exercise the vulnerable privilege combination, even on a local
 -- bootstrap with SELECT-only grants. Do not deploy these grants.
@@ -18,23 +18,19 @@ grant select,insert,update,delete on public.orders,public.order_items to authent
 do $$ begin
   execute format('grant temporary on database %I to authenticated',current_database());
 end $$;
-do $$ declare f record; s jsonb; begin
+do $$ declare f record; begin
   select * into f from pg_temp.w4sec_fixture;
   insert into auth.users(id,email) values(f.actor,f.actor||'@test.invalid'),(f.outsider,f.outsider||'@test.invalid');
   insert into public.businesses(id,name,slug,dashboard_profile) values(f.b,'W4 security','w4sec-'||f.b,
     '{"source":"manual","version":1,"enabledModules":["orders","products","workflows"]}');
   insert into public.business_users(business_id,user_id,role) values(f.b,f.actor,'owner');
-  insert into public.products(id,business_id,name,price_amount,currency) values(f.p,f.b,'Test',12.75,'EUR');
+  -- A product the business's website knows, so a confirmed order is handed over for dispatch.
+  insert into public.products(id,business_id,name,price_amount,currency,source,external_id,external_spec)
+    values(f.p,f.b,'Test',12.75,'EUR','linked','web-test','{"version":2,"addons":[],"options":[],"fields":[]}');
+  insert into public.integrations(business_id,kind,orders_url) values(f.b,'http','https://web.example.test/orders');
   insert into public.conversations(id,business_id) values(f.c,f.b);
-  s:=jsonb_build_object('schemaVersion',3,'product_id',f.p,'step_key','order_ready','fields','{}'::jsonb,
-    'customer',jsonb_build_object('name','Test','phone','+355691234567','address','Test only'),
-    'context',jsonb_build_object('execution',jsonb_build_object('factOwner','order','orderConfirmed',true,
-      'orderTerms',jsonb_build_object('productId',f.p,'unitAmount',12.75,'currency','EUR','quantity',1),
-      'orderReview',jsonb_build_object('id',gen_random_uuid(),'confirmed',true,'factsKey','server-test',
-        'fieldKeys','[]'::jsonb,'expiresAt',4102444800000))));
-  s:=pg_temp.pin_test_order(f.b,f.actor,s);
-  insert into public.conversation_states(conversation_id,business_id,collected,revision) values(f.c,f.b,s,7);
-  update pg_temp.w4sec_fixture set state=s,receipt=public.submit_confirmed_order(f.b,f.actor,f.c,7,s,s,false);
+  update pg_temp.w4sec_fixture set action=pg_temp.reviewed_process_order(f.b,f.c,f.p,7);
+  update pg_temp.w4sec_fixture set receipt=public.submit_process_order(f.b,f.c,7,action,f.actor,null,null,null);
 end $$;
 select set_config('request.jwt.claim.sub',actor::text,true) from pg_temp.w4sec_fixture;
 set local role authenticated;
@@ -83,10 +79,8 @@ create temp table orders(poison text);
 create temp table order_items(poison text);
 discard plans;
 reset role;
--- A second confirmed intent tests fresh persistence, not just the replay branch.
-update pg_temp.w4sec_fixture set state=jsonb_set(state,'{context,execution,orderReview,id}',to_jsonb(gen_random_uuid()));
-update public.conversation_states s set collected=f.state,revision=9,status='ready'
-  from pg_temp.w4sec_fixture f where s.conversation_id=f.c;
+-- A second confirmed request tests fresh persistence, not just the replay branch.
+update pg_temp.w4sec_fixture set action=pg_temp.reviewed_process_order(b,c,p,9);
 set local role service_role;
 do $$ declare f record; r jsonb; replay jsonb; blocked boolean:=false; begin
   select * into f from pg_temp.w4sec_fixture;
@@ -94,11 +88,11 @@ do $$ declare f record; r jsonb; replay jsonb; blocked boolean:=false; begin
   exception when others then if sqlerrm<>'unauthorized' then raise; end if; blocked:=true; end;
   if not blocked then raise exception 'Temporary membership authorized outsider'; end if;
   perform public.assert_order_actor(f.b,f.actor);
-  r:=public.submit_confirmed_order(f.b,f.actor,f.c,9,f.state,f.state,false);
-  if r->>'dispatch'<>'true' or r#>>'{payload,currency}'<>'EUR'
-    or (r#>>'{payload,totalAmount}')::numeric<>12.75 then raise exception 'Fresh service RPC used shadow data'; end if;
+  r:=public.submit_process_order(f.b,f.c,9,f.action,f.actor,null,null,null);
+  if r->>'dispatch'<>'true' or r#>>'{payload,currency}' is distinct from 'EUR'
+    or (r#>>'{payload,expectedTotal}')::numeric is distinct from 12.75 then raise exception 'Fresh service RPC used shadow data'; end if;
   perform public.finish_order_submission(f.b,(r->>'orderId')::uuid,(r->>'attemptId')::uuid,'pending_reconciliation',null);
-  replay:=public.submit_confirmed_order(f.b,f.actor,f.c,9,f.state,f.state,false);
+  replay:=public.submit_process_order(f.b,f.c,9,f.action,f.actor,null,null,null);
   if replay->>'orderId'<>r->>'orderId' or replay->>'dispatch'<>'false'
     or replay->>'status'<>'pending_reconciliation' then raise exception 'Unknown outcome replay dispatched'; end if;
   perform set_config('w4sec.receipt',r::text,true);
@@ -126,7 +120,7 @@ do $$ declare f record; routine record; client text; routine_count integer:=0; b
     then raise exception 'Real tables not correctly persisted/reconciled'; end if;
   for routine in select oid,proname,prosecdef,proconfig from pg_catalog.pg_proc
     where pronamespace='public'::regnamespace and proname in
-      ('protect_managed_order','assert_order_actor','submit_confirmed_order','finish_order_submission','reconcile_order_submission')
+      ('protect_managed_order','assert_order_actor','submit_process_order','finish_order_submission','reconcile_order_submission')
   loop
     routine_count:=routine_count+1;
     if not routine.prosecdef or not coalesce(routine.proconfig @> array['search_path=pg_catalog, pg_temp'],false)
@@ -150,15 +144,19 @@ do $$ declare blocked boolean:=false; begin
   exception when insufficient_privilege then blocked:=true; end;
   if not blocked then raise exception 'Authenticated ledger access allowed'; end if;
 end $$;
--- Compatibility/exposure diagnostic: a RAW legacy insert still bypasses the W4
--- intent ledger if these DML grants exist. This is NOT a security-gate PASS.
+-- Compatibility/exposure diagnostic, not a security-gate PASS: with these modeled DML grants a RAW insert would sit
+-- outside the W4 intent ledger. The order number trigger now refuses it, since clients cannot write the counters.
 do $$ declare f record; legacy_id uuid; begin
   select * into f from pg_temp.w4sec_fixture;
-  insert into public.orders(business_id,conversation_id,status,payload)
-    values(f.b,f.c,'confirmed',f.state) returning id into legacy_id;
-  update public.orders set total_amount=1 where id=legacy_id;
-  delete from public.orders where id=legacy_id;
-  raise notice 'LEGACY EXPOSURE (modeled grants): raw INSERT is outside W4 intent uniqueness; legacy CRUD unchanged';
+  begin
+    insert into public.orders(business_id,conversation_id,status,payload)
+      values(f.b,f.c,'confirmed','{}'::jsonb) returning id into legacy_id;
+    update public.orders set total_amount=1 where id=legacy_id;
+    delete from public.orders where id=legacy_id;
+    raise notice 'LEGACY EXPOSURE (modeled grants): raw INSERT is outside W4 intent uniqueness; legacy CRUD unchanged';
+  exception when insufficient_privilege then
+    raise notice 'LEGACY EXPOSURE closed: a raw client INSERT is refused (%)',sqlerrm;
+  end;
 end $$;
 reset role;
 set local role anon;

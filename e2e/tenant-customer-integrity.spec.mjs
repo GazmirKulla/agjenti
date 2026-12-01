@@ -71,10 +71,10 @@ test('S1 service role cannot forge the link or move either side to another tenan
 test('S1 RLS and privileged order RPC authorization remain closed', async () => {
   const forbidden = await owner.from('conversations').insert({ business_id: b.id, customer_id: foreign });
   expect(forbidden.error?.code).toBe('42501');
-  const args = { p_business: b.id, p_user: a.userId, p_conversation: conversation,
-    p_revision: 0, p_collected: {}, p_order: {}, p_enforce_modules: false };
-  expect((await owner.rpc('submit_confirmed_order', args)).error?.code).toBe('42501');
-  expect((await service.rpc('submit_confirmed_order', args)).error?.message).toBe('unauthorized');
+  const args = { p_business: b.id, p_conversation: conversation, p_revision: 0,
+    p_action: randomUUID(), p_user: a.userId, p_job: null, p_token: null, p_files: null };
+  expect((await owner.rpc('submit_process_order', args)).error?.code).toBe('42501');
+  expect((await service.rpc('submit_process_order', args)).error?.message).toBe('unauthorized');
 });
 
 test('S1 concurrent valid and foreign owner writes never persist a cross-tenant link', async () => {

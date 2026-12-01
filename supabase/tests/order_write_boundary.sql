@@ -1,7 +1,7 @@
 -- W0-B, AFTER the migration, only in an isolated *_w4_test database.
 -- Real SET ROLE checks; no mock grants and no production/customer fixtures.
 begin;
-\ir fixtures/order_readiness.sql
+\ir fixtures/process_order.sql
 do $$ begin
   if current_database() not like '%\_w4\_test' escape '\' then
     raise exception 'Use an isolated database ending in _w4_test';
@@ -10,9 +10,9 @@ end $$;
 create temp table w0b_fixture as select gen_random_uuid() b,gen_random_uuid() other_b,
   gen_random_uuid() actor,gen_random_uuid() outsider,gen_random_uuid() c,
   gen_random_uuid() p,gen_random_uuid() legacy_order,gen_random_uuid() foreign_order,
-  null::jsonb state,null::jsonb receipt;
+  null::uuid action,null::jsonb state,null::jsonb receipt;
 grant select on pg_temp.w0b_fixture to anon,authenticated,service_role;
-do $$ declare f record; s jsonb; begin
+do $$ declare f record; begin
   select * into f from pg_temp.w0b_fixture;
   insert into auth.users(id,email) values(f.actor,f.actor||'@test.invalid'),(f.outsider,f.outsider||'@test.invalid');
   insert into public.businesses(id,name,slug,dashboard_profile) values
@@ -25,30 +25,21 @@ do $$ declare f record; s jsonb; begin
     (f.legacy_order,f.b,'confirmed',17,'{"legacy":"preserve"}'),
     (f.foreign_order,f.other_b,'confirmed',17,'{"legacy":"foreign"}');
   insert into public.order_items(order_id,quantity,unit_amount) values(f.legacy_order,1,17),(f.foreign_order,1,17);
-  s:=jsonb_build_object('schemaVersion',3,'product_id',f.p,'step_key','order_ready','fields','{}'::jsonb,
-    'visual',jsonb_build_object('versionId','immutable-test-version'),
-    'customer',jsonb_build_object('name','Test','phone','+355691234567','address','Test only'),
-    'context',jsonb_build_object('execution',jsonb_build_object('factOwner','order','orderConfirmed',true,
-      'orderTerms',jsonb_build_object('productId',f.p,'unitAmount',17,'currency','EUR','quantity',1),
-      'orderReview',jsonb_build_object('id',gen_random_uuid(),'confirmed',true,'factsKey','server-test',
-        'fieldKeys','[]'::jsonb,'expiresAt',4102444800000))));
-  s:=pg_temp.pin_test_order(f.b,f.actor,s);
-  update pg_temp.w0b_fixture set state=s;
-  insert into public.conversation_states(conversation_id,business_id,collected,revision) values(f.c,f.b,s,7);
+  update pg_temp.w0b_fixture set action=pg_temp.reviewed_process_order(f.b,f.c,f.p,7);
+  update pg_temp.w0b_fixture set state=(select collected from public.conversation_states where conversation_id=f.c);
 end $$;
 set local role service_role;
 do $$ declare f record; r jsonb; replay jsonb; blocked boolean:=false; begin
   select * into f from pg_temp.w0b_fixture;
-  begin perform public.submit_confirmed_order(f.b,f.outsider,f.c,7,f.state,f.state,false);
+  begin perform public.submit_process_order(f.b,f.c,7,f.action,f.outsider,null,null,null);
   exception when others then if sqlerrm<>'unauthorized' then raise; end if; blocked:=true; end;
   if not blocked then raise exception 'Cross-tenant actor accepted'; end if;
-  r:=public.submit_confirmed_order(f.b,f.actor,f.c,7,f.state,f.state,false);
-  if r->>'dispatch'<>'true' then raise exception 'Authorized RPC failed'; end if;
-  replay:=public.submit_confirmed_order(f.b,f.actor,f.c,7,f.state,f.state,false);
+  r:=public.submit_process_order(f.b,f.c,7,f.action,f.actor,null,null,null);
+  if r->>'status'<>'local_only' then raise exception 'Authorized RPC failed'; end if;
+  replay:=public.submit_process_order(f.b,f.c,7,f.action,f.actor,null,null,null);
   if replay->>'orderId'<>r->>'orderId' or replay->>'dispatch'<>'false' then raise exception 'Replay not idempotent'; end if;
-  perform public.finish_order_submission(f.b,(r->>'orderId')::uuid,(r->>'attemptId')::uuid,'local_only',null);
   perform set_config('w0b.receipt',r::text,true);
-  raise notice 'PASS service-role submission/finalization/replay and cross-tenant actor rejection';
+  raise notice 'PASS service-role staff confirmation, replay and cross-tenant actor rejection';
 end $$;
 reset role;
 update pg_temp.w0b_fixture set receipt=current_setting('w0b.receipt')::jsonb;

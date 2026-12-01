@@ -24,6 +24,7 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
 | Stafi ka 7 ditë për të konfirmuar porosinë e Agjentit (më parë 15 min); stafi zgjedh fotot për çdo artikull; Agjenti merr dy produkte të njëjta me zgjedhje të ndryshme në një mesazh | `db4826c` | `20261201120000_staff_confirm_window` |
 | Gabimi i bisedës reale regjistrohet (`system.panel_chat`); datat e aktivitetit njësoj në server dhe shfletues | `9367314` | — |
 | Pastrim: të gjitha testet TS kalojnë; u hoq kodi i mbetur i workflow-eve lineare | `3404f3b` | — |
+| U hoq rruga e vjetër e porosive (`submit_confirmed_order`, `submit_agent_confirmed_order`, `submit_confirmed_order_internal`, `assert_order_workflow_ready`); funksionet e stokut emërtojnë `pg_temp` të fundit; testet e sigurisë, të izolimit dhe të konkurrencës tani provojnë `submit_process_order` | (2 dhjetor) | `20261202090000_remove_old_order_path` |
 
 ### Si funksionon shporta (për të mos e prishur)
 
@@ -57,34 +58,33 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
 
 ## 2. Çfarë ka mbetur (sipas rëndësisë)
 
-1. **Qasja në databazën e prodhimit.** `SUPABASE_ACCESS_TOKEN` në `.env.local` është komentuar sepse serveri u
-   ndryshua. Pa një token të ri nuk aplikohen dot migrime në prodhim nga ky mjedis. Merre token-in e ri nga pronari
-   para çdo migrimi. Migrimet aplikoheshin me Management API
-   (`POST https://api.supabase.com/v1/projects/<ref>/database/query`) dhe nuk regjistrohen te
-   `supabase_migrations.schema_migrations`.
-2. **Vendim i hapur: heqja e rrugës së vjetër të porosive.** `submit_confirmed_order`,
-   `submit_agent_confirmed_order`, `submit_confirmed_order_internal` dhe `assert_order_workflow_ready` nuk punojnë
-   më (varen nga workflow-et që krijojnë porosi, që tani refuzohen) dhe aplikacioni nuk i thërret. I referohen ende
-   14 skedarë: `supabase/tests/{tenant_customer_integrity,order_submission,order_submission_security,order_write_boundary,sql_readiness_boundary,assistant_configuration_execution}.sql`,
-   `supabase/tests/order_submission_concurrency.py`, `order_correction_concurrency.py`,
-   `supabase/tests/fixtures/order_readiness.sql`, `e2e/tenant-customer-integrity.spec.mjs` dhe 4 teste TS
-   (`src/lib/products/bootstrap.test.ts`, `src/lib/runtime/{isolated-client,isolated-entitlements,collection-policy}.test.ts`).
-   **Pyet pronarin** para se ta heqësh: kërkon një migrim në prodhim dhe pastrimin e këtyre skedarëve.
+1. ~~**Qasja në databazën e prodhimit.**~~ Supabase punon tani në serverin tonë (`https://db.agjenti.app`);
+   `SUPABASE_ACCESS_TOKEN` dhe Management API nuk vlejnë më. SQL ekzekutohet me `POST $NEXT_PUBLIC_SUPABASE_URL/pg/query`
+   dhe çelësin service, si e përshkruan `AGENTS.md` (seksioni "Databaza"). Merr variablat nga `.env.local` i repo-s
+   kryesore: ai i një worktree-je të vjetër mund të tregojë ende projektin e mëparshëm `*.supabase.co`.
+   Migrimet nuk regjistrohen te `supabase_migrations.schema_migrations`.
+2. ~~**Vendim i hapur: heqja e rrugës së vjetër të porosive.**~~ **U bë më 2 dhjetor** (shih tabelën), edhe në prodhim: katër funksionet nuk ekzistojnë
+   më, API-ja i kthen `PGRST202`, dhe funksionet e stokut kanë `search_path=public, pg_temp`. Testet që i përdornin u
+   fshinë ose kaluan te `submit_process_order`.
 3. **Prova e një porosie reale nga Instagram ose WhatsApp** me dy artikuj (deri tani vetëm Provo Agjentin dhe ChatLab).
    Kërkon që pronari të shkruajë nga telefoni. Pas provës përditëso rreshtin e shportës te
    `src/lib/agent-report/capabilities.ts` (tani është «pjes»).
-4. **Teste SQL që dështonin para kësaj pune, për arsye të tjera** (jo nga shporta): `agent_training.sql`
-   ("Untrained business fingerprint changed"), `context_onboarding.sql` ("Untested context launched"),
-   `business_discovery.sql` ("agent_limit_reached"), `capability_navigation_suite.sql` ("incorrect capability
-   registry"), `readable_business_slugs.sql`, `sql_readiness_boundary.sql` (kufizimi
-   `conversation_states_native_snapshot`). Ato që lidhen me rrugën e vjetër të porosive i përkasin pikës 2.
+4. **Teste SQL që dështojnë për arsye të tjera** (jo nga porositë). Më 2 dhjetor, lokalisht me të gjitha migrimet: 34
+   kalojnë, 23 dështojnë, të njëjtat para dhe pas heqjes së rrugës së vjetër. Ato që dështojnë: `agent_collection_policy`,
+   `instagram_message_batches`, `panel_real_chat`, `product_removal`, `shared_business_operations`,
+   `workflow_delivery_receipts`, `workflow_staff_handoff` (gjendje e vjetër që kufizimi `conversation_states_native_snapshot`
+   e refuzon), `agent_training`, `context_onboarding`, `catalogs` (nënshkrime të ndryshuara), `capability_navigation` dhe
+   `module_entitlements` ("incorrect capability registry"), `business_discovery`, `readable_business_slugs`,
+   `self_service_onboarding`, `audio_onboarding`, `inbox_row_signals`, `agent_configuration_versions`,
+   `product_csv_import`, `unified_flow_references` (funksion i hequr), `workflow_message_runtime`, si dhe
+   `assistant_identity` e `capability_navigation_suite`, që kërkojnë harness-in e tyre (`conversation_transport.py`).
 5. **Të dhëna prove në prodhim**, te Zana Store: porosia #1027 (edhe në webin e tyre, anuloje atje nëse nuk duhet të
    vazhdojë), disa biseda ChatLab në inbox, dhe një kërkesë porosie e pakonfirmuar te biseda `62d5bbb8-…` (tani
    mund të konfirmohet deri më 7 dhjetor; mos e konfirmo pa pyetur, dërgohet te webi i Zana Store).
 
 ## 3. Si testohet
 
-- **TS:** `npx tsc --noEmit -p .`, `npx eslint src --quiet`, `npx vitest run` (tani: 3091 kalojnë, 0 dështojnë).
+- **TS:** `npx tsc --noEmit -p .`, `npx eslint src --quiet`, `npx vitest run` (2 dhjetor: 3107 kalojnë, 0 dështojnë; 22 gabime të pakapura nga mock-et te tre testet e `business-assistant`, njësoj si në `main`).
 - **SQL lokal:** një Postgres 17 i përkohshëm (Homebrew `postgresql@17`). Krijo rolet dhe skemat që Supabase i ka
   vetë (`anon`, `authenticated`, `service_role bypassrls`, skemat `auth`, `storage`, `realtime` me `auth.users`,
   `auth.uid()`, `auth.role()`, `realtime.send`, `storage.objects`, `storage.foldername`), pastaj apliko
@@ -93,7 +93,12 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
   - `20261109130000_multiple_businesses_per_user.sql`:
     `alter table public.onboarding_audio_attempts drop constraint if exists onboarding_audio_attempts_user_id_fkey;`
 
-  Testet te `supabase/tests/*.sql` kërkojnë një databazë që mbaron me `_test` (disa me `_w4_test`). Krahaso
+  Shto edhe grantet që Supabase jep vetë (`alter default privileges in schema public grant all on tables/sequences`
+  dhe `grant execute on functions` te `anon, authenticated, service_role`), përndryshe testet me role dështojnë.
+  Postgres-i i Homebrew-it nis vetëm me `LC_ALL=C`, dhe socket-i duhet të jetë në një rrugë të shkurtër (p.sh. `/tmp/...`).
+
+  Testet te `supabase/tests/*.sql` kërkojnë një databazë që mbaron me `_test` (disa me `_w4_test`). Një porosi e
+  Agjentit që pret stafin krijohet me `fixtures/process_order.sql` (`pg_temp.reviewed_process_order`). Krahaso
   gjithmonë rezultatin para dhe pas një migrimi, që të dallosh dështimet e vjetra nga ato të reja.
 - **Me modelin:** «Provo Agjentin» (`/b/<slug>/agents/test`, mënyra test, asgjë nuk krijohet). Gjendjen e procesit e
   lexon nga `GET /api/agent-test/turns?slug=…&stream=…` (`result.nextState.runtime`); për administratorët,

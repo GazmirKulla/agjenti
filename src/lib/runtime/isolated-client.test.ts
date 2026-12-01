@@ -15,6 +15,6 @@ it("fails closed on isolated business mutations and unknown RPCs", async () => {
       IsolationViolation,
     );
     expect(() => db.rpc("save_calendar_booking", {})).toThrow(IsolationViolation);
-    expect(() => db.rpc("submit_confirmed_order", {})).toThrow(IsolationViolation);
+    expect(() => db.rpc("submit_process_order", {})).toThrow(IsolationViolation);
   });
 });

@@ -6,7 +6,7 @@ do $$ begin
     raise exception 'Use a local disposable *_w4_test database';
   end if;
 end $$;
-\ir fixtures/order_readiness.sql
+\ir fixtures/process_order.sql
 create function pg_temp.s1_reject(statement text, expected text) returns void language plpgsql as $$
 begin
   begin execute statement;
@@ -18,9 +18,9 @@ begin
 end $$;
 create temp table s1_fixture as select gen_random_uuid() a, gen_random_uuid() b, gen_random_uuid() actor,
   gen_random_uuid() own, gen_random_uuid() foreign_customer, gen_random_uuid() conversation,
-  gen_random_uuid() product, null::jsonb state;
+  gen_random_uuid() product, null::uuid action;
 grant select on pg_temp.s1_fixture to authenticated, service_role;
-do $$ declare f record; s jsonb; begin
+do $$ declare f record; begin
   select * into f from pg_temp.s1_fixture;
   if not exists(select 1 from pg_constraint where conrelid='public.conversations'::regclass
     and conname='conversations_customer_id_fkey' and cardinality(conkey)=2
@@ -38,14 +38,8 @@ do $$ declare f record; s jsonb; begin
   insert into public.conversations(id,business_id,channel,whatsapp_participant_id)
     values(f.conversation,f.a,'whatsapp','s1-same-participant');
   insert into public.products(id,business_id,name,price_amount,currency,is_active) values(f.product,f.a,'S1',10,'EUR',true);
-  s:=jsonb_build_object('schemaVersion',3,'product_id',f.product,'step_key','order_ready','fields','{}'::jsonb,
-    'customer',jsonb_build_object('id',f.foreign_customer,'name','Synthetic','phone','+355691234567','address','Synthetic'),
-    'context',jsonb_build_object('execution',jsonb_build_object('factOwner','order','orderConfirmed',true,
-      'orderTerms',jsonb_build_object('productId',f.product,'unitAmount',10,'currency','EUR','quantity',1),
-      'orderReview',jsonb_build_object('id',gen_random_uuid(),'confirmed',true,'fieldKeys','[]'::jsonb,'expiresAt',4102444800000))));
-  s:=pg_temp.pin_test_order(f.a,f.actor,s);
-  insert into public.conversation_states(conversation_id,business_id,collected,revision) values(f.conversation,f.a,s,7);
-  update pg_temp.s1_fixture set state=s;
+  -- The order's form names no customer: the writer takes the customer from this business only.
+  update pg_temp.s1_fixture set action=pg_temp.reviewed_process_order(f.a,f.conversation,f.product,7);
   perform set_config('request.jwt.claim.sub',f.actor::text,true);
 end $$;
 
@@ -68,15 +62,15 @@ do $$ declare f record; receipt jsonb; again jsonb; begin
   select * into f from pg_temp.s1_fixture;
   perform pg_temp.s1_reject(format('update public.conversations set customer_id=%L where id=%L',f.foreign_customer,f.conversation),'23503');
   perform pg_temp.s1_reject('set local session_replication_role=replica','42501');
-  -- Existing SECURITY DEFINER writer selects the correct tenant's customer even
-  -- when participant IDs collide and the submitted JSON names a foreign UUID.
-  receipt:=public.submit_confirmed_order(f.a,f.actor,f.conversation,7,f.state,f.state,false);
-  if receipt->>'dispatch' is distinct from 'true'
+  -- The SECURITY DEFINER order writer selects the correct tenant's customer even
+  -- when participant IDs collide across tenants.
+  receipt:=public.submit_process_order(f.a,f.conversation,7,f.action,f.actor,null,null,null);
+  if receipt->>'status' is distinct from 'local_only'
     or (select customer_id from public.conversations where id=f.conversation) is distinct from f.own
     or (select customer_id from public.orders where id=(receipt->>'orderId')::uuid) is distinct from f.own then
     raise exception 'Privileged RPC customer isolation failed';
   end if;
-  again:=public.submit_confirmed_order(f.a,f.actor,f.conversation,7,f.state,f.state,false);
+  again:=public.submit_process_order(f.a,f.conversation,7,f.action,f.actor,null,null,null);
   if again->>'dispatch' is distinct from 'false' or again->>'orderId' is distinct from receipt->>'orderId' then
     raise exception 'Order replay contract changed';
   end if;
@@ -96,7 +90,7 @@ do $$ declare f record; c uuid:=gen_random_uuid(); customer uuid:=gen_random_uui
   if exists(select 1 from public.conversations c join public.customers u on u.id=c.customer_id where c.business_id<>u.business_id) then
     raise exception 'Invalid tenant/customer relationship persisted';
   end if;
-  if has_function_privilege('authenticated','public.submit_confirmed_order(uuid,uuid,uuid,integer,jsonb,jsonb,boolean)','execute') then
+  if has_function_privilege('authenticated','public.submit_process_order(uuid,uuid,integer,uuid,uuid,bigint,uuid,jsonb)','execute') then
     raise exception 'Privileged RPC exposed to clients';
   end if;
   raise notice 'PASS S1 cascade, final inventory, RPC privileges';

@@ -59,7 +59,7 @@ it("does not turn a revoked entitlement into an available test capability", asyn
     .rejects.toMatchObject({ code: "module_disabled" });
 });
 
-it.each(["save_business_modules", "save_visual_workflow", "submit_confirmed_order", "unknown_rpc"])(
+it.each(["save_business_modules", "save_visual_workflow", "submit_process_order", "unknown_rpc"])(
   "still blocks non-allowlisted RPC %s before transport", async fn => {
     await runIsolated(() => {
       expect(() => createServiceSupabase().rpc(fn, { p_business: "tenant-a" })).toThrow(IsolationViolation);
