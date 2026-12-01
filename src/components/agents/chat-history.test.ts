@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { forkConversation, replaySession, readHistory, transcript, type ChatEntry, type TestConversation } from "./chat-history";
 import { emptyState } from "@/lib/workflows/engine";
-const entry = (id: string): ChatEntry => ({ id, text: `message ${id}`, photo: false, attachments: [], result: { session: `checkpoint-${id}`, reply: `reply ${id}`, nextState: emptyState(), previousResponseId: null, workflowId: null, productName: null, workflowProgress: [], turns: 1, autoReplyEnabled: true, debug: { source: "ai", model: "test", fallbackReason: null, agentConfigured: true, knowledgeCount: 0, productCount: 0, workflowSteps: [], elapsedMs: 0 } } });
+const entry = (id: string): ChatEntry => ({ id, text: `message ${id}`, photo: false, attachments: [], result: { session: `checkpoint-${id}`, reply: `reply ${id}`, nextState: emptyState(), previousResponseId: null, productName: null, workflowProgress: [], turns: 1, autoReplyEnabled: true, debug: { source: "ai", model: "test", fallbackReason: null, agentConfigured: true, knowledgeCount: 0, productCount: 0, workflowSteps: [], elapsedMs: 0 } } });
 const chat: TestConversation = { id: "one", title: "Test", entries: [entry("1"), entry("2"), entry("3")], updatedAt: 1 };
 describe("test chat checkpoints", () => {
   it("regenerates from the checkpoint before a message, including the first turn", () => {

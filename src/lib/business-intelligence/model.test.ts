@@ -177,7 +177,7 @@ describe("shared business intelligence", () => {
       "price",
     );
   });
-  it("validates ordered photo/address workflows and same-value idempotent merges", () => {
+  it("refuses any workflow from a source, however its steps read, and merges the same value idempotently", () => {
     const w = parseEntities(
       [
         {
@@ -192,7 +192,7 @@ describe("shared business intelligence", () => {
       "",
       "",
     );
-    expect(() => validateForApply(w)).not.toThrow();
+    expect(() => validateForApply(w)).toThrow();
     const e = entity("audio", "7");
     expect(mergeDraft(mergeDraft(emptyDraft(), [e]), [e]).conflicts).toEqual(
       [],

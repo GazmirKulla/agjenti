@@ -186,7 +186,7 @@ async function runTestTurn(
       turns: session.turns + messageCount,
       autoReplyEnabled: access.business.auto_reply,
       // A suspended turn wrote nothing: there is no reply to correct.
-      ...(turn.suspended ? {} : { trainingReceipt: issueTrainingReceipt(userId, access.business.id, text || "[Foto e simuluar]", turn.reply, turn.workflowId, turn.nextState.step_key) }),
+      ...(turn.suspended ? {} : { trainingReceipt: issueTrainingReceipt(userId, access.business.id, text || "[Foto e simuluar]", turn.reply) }),
     };
   } catch (error) {
     observation?.onTrace({ stage: "ai", label: "Process turn failed", status: "error", data: { code: labTurnFailureCode(error) } });

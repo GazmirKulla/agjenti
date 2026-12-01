@@ -1,8 +1,8 @@
 import { decryptSecret, encryptSecret } from "@/lib/crypto/tokens";
 const PURPOSE = "agjenti-training-turn-v1";
-type Receipt = { purpose: typeof PURPOSE; userId: string; businessId: string; expiresAt: number; question: string; response: string; workflowId: string | null; stepKey: string | null };
-export function issueTrainingReceipt(userId: string, businessId: string, question: string, response: string, workflowId: string | null, stepKey: string | null | undefined) {
-  return encryptSecret(JSON.stringify({ purpose: PURPOSE, userId, businessId, expiresAt: Date.now() + 60 * 60 * 1000, question: question.slice(0, 2000), response: response.slice(0, 3000), workflowId, stepKey: stepKey ?? null } satisfies Receipt));
+type Receipt = { purpose: typeof PURPOSE; userId: string; businessId: string; expiresAt: number; question: string; response: string };
+export function issueTrainingReceipt(userId: string, businessId: string, question: string, response: string) {
+  return encryptSecret(JSON.stringify({ purpose: PURPOSE, userId, businessId, expiresAt: Date.now() + 60 * 60 * 1000, question: question.slice(0, 2000), response: response.slice(0, 3000) } satisfies Receipt));
 }
 export function readTrainingReceipt(token: string, userId: string, businessId: string): Receipt {
   try {

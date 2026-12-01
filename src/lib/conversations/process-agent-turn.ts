@@ -1,6 +1,6 @@
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import type { TraceObserver } from "./trace";
-import type { ConversationStatePayload, WorkflowProgressItem, WorkflowStepDef } from "@/lib/workflows/engine";
+import type { ConversationStatePayload, WorkflowProgressItem } from "@/lib/workflows/engine";
 
 export type AgentTurnResult = {
   /** Server-owned delivery envelope. Never supplied by a customer or model. */
@@ -38,7 +38,6 @@ export type AgentTurnResult = {
   reply: string;
   nextState: ConversationStatePayload;
   previousResponseId: string | null;
-  workflowId: string | null;
   productName: string | null;
   workflowProgress: WorkflowProgressItem[];
   debug: {
@@ -91,8 +90,6 @@ export type AgentTurnParams = {
   /** Extra text for catalog relevance only (e.g. a shared post's caption); never read as the customer's message. */
   groundingHint?: string;
   hasAttachments?: boolean;
-  linearPreview?: boolean;
-  linearPreviewDefinition?: { versionId: string; workflowId: string; name: string; steps: WorkflowStepDef[]; productId: string };
   /** A routed order request is not an answer to the pending product field. */
   orderRequest?: boolean;
   visualPreview?: import("@/lib/workflows/visual/types").VisualVersion;

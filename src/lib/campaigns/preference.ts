@@ -33,7 +33,7 @@ export async function reviewMarketingPreference(businessId: string, messageId: s
     if (history.error || !process.env.OPENAI_API_KEY || !message.body || message.body.length > 12000) throw new Error("classification_unavailable");
     attributeAiUsage(businessId);
     const response = await new OpenAI({ timeout: 8000, maxRetries: 0 }).responses.create({ model: modelFor("utility"), store: false, max_output_tokens: 600,
-      instructions: prompt("campaigns/preference"), input: JSON.stringify({ message, history: history.data.slice().reverse() }),
+      instructions: prompt("fushatat/pelqimi-per-marketing"), input: JSON.stringify({ message, history: history.data.slice().reverse() }),
       text: { format: { type: "json_schema", name: "marketing_preference", strict: true, schema: { type: "object", additionalProperties: false,
         required: ["messageId", "conversationId", "decision", "evidence", "referenceMessageId", "hasOtherRequest"], properties: {
           hasOtherRequest: { type: "boolean" }, messageId: { type: "string" }, conversationId: { type: "string" }, decision: { type: "string", enum: ["subscribe", "unsubscribe", "unchanged", "ambiguous"] }, evidence: { type: ["string", "null"] }, referenceMessageId: { type: ["string", "null"] },

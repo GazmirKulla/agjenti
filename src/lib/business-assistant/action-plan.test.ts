@@ -75,6 +75,8 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.unstubAllEnvs());
+/** The owner planner's own model call (its structured business_action), whatever other model calls the route makes first. */
+const plannerCall = () => m.response.mock.calls.map(c => c[0]).find(c => c?.text?.format?.name === "business_action")!;
 
 it.each([undefined, "Luna", "Migo", "D'Art"])("uses the personal name %s in the real owner planner, separately from business data", async name => {
   m.profile.mockResolvedValue({ enabledModules: ["settings"] });
@@ -83,7 +85,7 @@ it.each([undefined, "Luna", "Migo", "D'Art"])("uses the personal name %s in the 
   const response = await POST(request({ mode: "plan", text: "Si e ke emrin?", assistantName: name,
     history: [{ role: "assistant", content: 'Unë jam Agjenti "Filiz Studio".' }] }));
   expect(response.status).toBe(200);
-  const call = m.response.mock.calls[0][0];
+  const call = plannerCall();
   expect(JSON.parse(call.input).assistant).toEqual({ name: name ?? "Asistenti AI" });
   expect(JSON.parse(call.input).data.profile.rows[0].name).toBe("Filiz Studio");
   expect(call.instructions).not.toContain("Your display name is Agjenti followed by the current business name");
@@ -108,7 +110,7 @@ it.each([
     if (["business_users", "platform_admins"].includes(table)) expect(eq).toHaveBeenCalledWith("user_id", "owner-a");
     expect(eq).not.toHaveBeenCalledWith("business_id", "foreign-tenant");
   }
-  expect(m.response.mock.calls[0][0].instructions).toContain("business.provision creates a business invitation, NOT a customer or a lead");
+  expect(plannerCall().instructions).toContain("business.provision creates a business invitation, NOT a customer or a lead");
 });
 
 it("keeps agency leads, quotes and customer registration unsupported alongside a supported answer step", async () => {

@@ -58,6 +58,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const mode = params.mode === "test" && isIsolatedExecution() ? "test" : "live";
   const transport = mode === "live" ? params.processTransport : undefined;
   if (mode === "live" && !transport) throw new TransitionError("process_transport_cutover_required");
+  // A state from another business, mode or conversation stops here, before anything of the business is read.
+  if (existing && (existing.businessId !== params.businessId || existing.mode !== mode || transport && existing.conversationId !== transport.conversationId)) throw new TransitionError("event_scope_mismatch");
   const own = params.visualPreview ?? await loadVisualVersion(params.businessId);
   // Without a workflow of its own the business gets the automatic process built from its modules and settings.
   // With one, orders still come only from the automatic process: a workflow never creates orders.
@@ -83,7 +85,6 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const definitions = manage.definitions([...versions.values()].flatMap(compileProcessVersion));
   const editorStep = (version: ProcessVersion, stepId: string) => visualNodeForStep(version, stepId);
   if (!existing && leftoverSession(params.state)) throw new TransitionError("process_session_restart_required");
-  if (existing && (existing.businessId !== params.businessId || existing.mode !== mode || transport && existing.conversationId !== transport.conversationId)) throw new TransitionError("event_scope_mismatch");
   const started = Date.now(), deadline = started + 38000;
   // The model that actually answered, as reported by OpenAI (not the placeholder).
   let modelUsed: string | null = null;
@@ -459,7 +460,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const version = active ? versions.get(active.versionId) : current;
   const nextState = { ...emptyState(), runtime: state, step_key: active?.stepId ?? null,
     recentMessages: state.history };
-  return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(transport ? { processCheckpoint: { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } } : {}), reply: composed.reply, nextState, previousResponseId: null, workflowId: null, productName: null, capabilityEvents,
+  return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(transport ? { processCheckpoint: { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } } : {}), reply: composed.reply, nextState, previousResponseId: null, productName: null, capabilityEvents,
     ...(unhappy ? { escalation: unhappy } : {}),
     ...(lead ? { interest: lead } : {}),
     ...(knowledgeGap ? { knowledgeGap } : {}),

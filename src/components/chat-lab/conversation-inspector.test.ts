@@ -6,7 +6,7 @@ import type { ChatEntry, TestConversation } from "@/components/agents/chat-histo
 import { emptyState } from "@/lib/workflows/state";
 const entry = (id: string): ChatEntry => ({ id, text: `input-${id}`, photo: false, attachments: [], result: {
   session: "private-checkpoint", reply: `reply-${id}`, turns: 1, autoReplyEnabled: false,
-  nextState: emptyState(), previousResponseId: null, workflowId: null, productName: null, workflowProgress: [],
+  nextState: emptyState(), previousResponseId: null, productName: null, workflowProgress: [],
   debug: { source: "ai", model: "test", fallbackReason: null, agentConfigured: true, knowledgeCount: 0, productCount: 0, workflowSteps: [], elapsedMs: 10 },
   labObservation: { timestamp: "2026-11-05T12:00:00Z", trace: [{ stage: "workflow", label: "Visual workflow executed", elapsedMs: 8, data: { workflowName: `workflow-${id}`, versionId: `version-${id}` } }] },
 } });

@@ -40,7 +40,7 @@ it("records several items in one order and sends it once", async () => {
     customer, note: "shënim", requestKey: "key-two-lines",
   });
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ ok: true, orderId: "order-1", submission: { status: "accepted", externalOrderId: "Z-9" } });
+  expect(await response.json()).toEqual({ ok: true, orderId: "order-1", orderNumber: null, submission: { status: "accepted", externalOrderId: "Z-9" } });
   expect(m.rpc).toHaveBeenCalledTimes(1);
   const [name, args] = m.rpc.mock.calls[0];
   expect(name).toBe("create_manual_order_lines");

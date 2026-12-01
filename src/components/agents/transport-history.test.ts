@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reconcileTestConversation, readHistory, replaySession, batchStartIndex, batchEntry, showsReply, transcript, type ChatTurn, type TestConversation } from "./chat-history";
 import { emptyState } from "@/lib/workflows/engine";
-const turn = (text: string): ChatTurn => ({ session: text, reply: text, nextState: emptyState(), previousResponseId:null,workflowId:null,productName:null,workflowProgress:[],turns:1,autoReplyEnabled:true,debug:{source:"ai",model:"synthetic",fallbackReason:null,agentConfigured:true,knowledgeCount:0,productCount:0,workflowSteps:[],elapsedMs:0} });
+const turn = (text: string): ChatTurn => ({ session: text, reply: text, nextState: emptyState(), previousResponseId:null,productName:null,workflowProgress:[],turns:1,autoReplyEnabled:true,debug:{source:"ai",model:"synthetic",fallbackReason:null,agentConfigured:true,knowledgeCount:0,productCount:0,workflowSteps:[],elapsedMs:0} });
 const chat: TestConversation = {id:"stream",title:"Synthetic",entries:[],updatedAt:0,outbox:[0,1,2].map(i=>({id:`op-${i}`,sequence:i,text:`message ${i}`,photo:false,attachments:[],session:null,status:"queued"}))};
 describe("durable test UI reconciliation", () => {
   it("recovers every fragment identity but renders/exports one response; replay starts before the whole batch", () => {

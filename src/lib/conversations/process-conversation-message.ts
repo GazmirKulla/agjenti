@@ -18,7 +18,7 @@ export type ConversationMessageParams = AgentTurnParams & {
 export async function processConversationMessage(params: ConversationMessageParams): Promise<AgentTurnResult> {
   if (params.configurationPreview && (params.mode !== "test" || params.configurationPreview.businessId !== params.businessId)) throw new Error("invalid_configuration_preview");
   if (params.trainingPreview && (params.mode !== "test" || params.trainingPreview.businessId !== params.businessId)) throw new Error("invalid_training_preview");
-  const isolated = params.source === "admin_chat_lab" || params.mode === "test" || !!params.visualPreview || !!params.linearPreview || isIsolatedExecution();
+  const isolated = params.source === "admin_chat_lab" || params.mode === "test" || !!params.visualPreview || isIsolatedExecution();
   if (isolated && !isIsolatedExecution()) return runIsolated(() => processConversationMessage({ ...params, mode: "test" }));
   return withAiUsage(params.businessId, () => processConversation(isolated ? { ...params, mode: "test" } : params));
 }

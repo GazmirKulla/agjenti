@@ -387,6 +387,8 @@ export function entityValidationIssues(entities: Entity[]): EntityValidationIssu
       add("currency", "Përdor ALL për Lek, EUR për Euro, ose një kod monedhe me 3 shkronja të mëdha.");
     if (value(e, "imageUrl") && !/^https?:\/\//.test(value(e, "imageUrl")))
       add("imageUrl", "Fotoja duhet të jetë një link http ose https.");
+    // A workflow is never applied from a source: orders come from the products, the process is set apart.
+    if (e.target === "workflow") add("steps", "Proceset nuk merren nga burimet: porositë vijnë nga produktet, ndërsa procesi caktohet te Struktura.");
     if (e.target === "profile" && value(e, "name").trim().length > 100)
       add("name", "Emri i biznesit duhet të ketë deri në 100 karaktere.");
     if (
@@ -395,10 +397,6 @@ export function entityValidationIssues(entities: Entity[]): EntityValidationIssu
       !Object.hasOwn(businessProfiles, value(e, "businessType"))
     )
       add("businessType", "Lloji i biznesit nuk mbështetet.");
-    if (e.target === "workflow" && value(e, "steps").trim()) {
-      try { parseSteps(value(e, "steps")); }
-      catch (error) { add("steps", error instanceof Error ? error.message : "Kontrollo hapat e workflow-t."); }
-    }
   }
   return issues;
 }
@@ -408,21 +406,4 @@ export function validateForApply(entities: Entity[]) {
     throw new Error("Zgjidh të paktën një element.");
   const issues = entityValidationIssues(entities);
   if (issues.length) throw new EntityValidationError(issues);
-}
-export function parseSteps(text: string) {
-  const lines = text
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length || lines.length > 20)
-    throw new Error("Workflow duhet të ketë 1–20 hapa.");
-  return lines.map((line, i) => {
-    const [kind, ...rest] = line.split("|");
-    const label = rest.join("|").trim();
-    if (!["text", "photo", "customer", "confirm"].includes(kind) || !label)
-      throw new Error(
-        "Përdor formatin text|Pyetja, photo|Foto, customer|Adresa ose confirm|Konfirmimi.",
-      );
-    return { key: `step_${i + 1}`, kind, label };
-  });
 }

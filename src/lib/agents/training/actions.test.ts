@@ -74,13 +74,13 @@ describe("explicit business training mutations", () => {
     expect(await saveAgentTraining({ slug: "shop" }, { id, revision: 3, kind: "style", instruction: "Short" })).toHaveProperty("error");
   });
   it("validates sealed feedback provenance and rejects altered questions and cross-tenant receipts", async () => {
-    const receipt = issueTrainingReceipt("owner", business, "Hi", "Old", null, null);
+    const receipt = issueTrainingReceipt("owner", business, "Hi", "Old");
     const values = { kind: "example" as const, instruction: "Keep it short", customerMessage: "Hi", desiredResponse: "Hello", receipt };
     expect(await saveAgentTraining({ slug: "shop" }, values)).toEqual({ success: true });
     expect(m.save).toHaveBeenCalledWith(business, "owner", [expect.objectContaining({ type: "training.save", receipt, desiredResponse: "Hello" })], "owner");
     m.from.mockClear(); m.save.mockClear(); queries = [];
     expect(await saveAgentTraining({ slug: "shop" }, { ...values, customerMessage: "Changed" })).toHaveProperty("error");
-    expect(await saveAgentTraining({ slug: "shop" }, { ...values, receipt: issueTrainingReceipt("owner", "another", "Hi", "Old", null, null) })).toHaveProperty("error");
+    expect(await saveAgentTraining({ slug: "shop" }, { ...values, receipt: issueTrainingReceipt("owner", "another", "Hi", "Old") })).toHaveProperty("error");
     expect(m.save).not.toHaveBeenCalled();
   });
   it.each(["enable", "disable", "delete"] as const)("%s goes through the configuration change with the business and revision", async action => {
