@@ -44,6 +44,10 @@ begin
     'input',jsonb_build_object('productId',p_product,'productName',p_name,'productTypeId','none','unitAmount',unit,'currency','ALL','quantity',1,
      'options',answers::text,'name','Ana Test','phone','+355690000000','address','Rruga 1','city','Tiranë'))))))
  on conflict(conversation_id) do update set revision=excluded.revision,collected=excluded.collected;
+ -- What the server records when the customer approves a request that staff review (awaiting_staff).
+ insert into public.process_order_reviews(business_id,conversation_id,action_id,confirmation)
+  select i.business,i.conversation,a,jsonb_build_object('actionId',a,'approval',x.value#>'{action,approval}','inputDigest',x.value#>'{action,inputDigest}')
+  from public.conversation_states s, jsonb_each(s.collected->'instances') x where s.conversation_id=i.conversation and x.value#>>'{action,id}'=a::text;
  return a;
 end $$;
 create function pg_temp.submit(a uuid, rev integer, files jsonb default null) returns jsonb language sql as $$

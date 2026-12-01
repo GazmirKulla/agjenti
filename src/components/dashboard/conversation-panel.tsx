@@ -90,9 +90,9 @@ export async function ConversationPanel({ context, businessId, slug }: { context
 
       <section className="panel section-pad">
         <h2 className="text-base mb-4">{t("Porositë")}</h2>
-        {context.pendingOrder && context.pendingOrder.photoFields.length > 0 ? (
+        {context.pendingOrder && (context.pendingOrder.photoFields.length > 0 || context.pendingOrder.items?.some(item => item.photoFields.length)) ? (
           <ConfirmAgentOrder businessId={businessId} conversationId={conversation.id} process={context.pendingOrder.process}
-            actionId={context.pendingOrder.actionId} photoFields={context.pendingOrder.photoFields} />
+            actionId={context.pendingOrder.actionId} photoFields={context.pendingOrder.photoFields} items={context.pendingOrder.items} />
         ) : context.pendingOrder && (
           <p className="conversation-flag" role="status">
             {t("Një porosi pret konfirmimin tënd")} ({context.pendingOrder.process}). {t("Konfirmoje nga menuja e bisedës.")}

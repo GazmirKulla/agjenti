@@ -133,7 +133,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Statusi i porosisë: automatik kur Porositë janë të ndezura; numër i përhershëm për biznesin në vend të UUID-së (kërkon migrimin readable_order_numbers)"],
       ["po", "Porosia shkon te faqja e biznesit kur ajo është e lidhur"],
       ["jo", "Rikthehet te klienti që e la porosinë në mes"],
-      ["pjes", "Shporta: disa produkte (deri në 10) në një porosi: çdo produkt me pyetjet e veta, të dhënat e klientit një herë, një përmbledhje me çdo artikull dhe totalin, një konfirmim dhe një porosi; klienti mund të shtojë, ndryshojë ose heqë artikuj para konfirmimit dhe përmbledhja shfaqet sërish. Databaza aplikuar në prodhim më 30 nëntor; provuar me teste dhe në Provo Agjentin (Zana Store: dy bluza me masë dhe personazh, një pyetje në një kohë, një përmbledhje me totalin, një porosi e simuluar me dy artikuj); ende pa një porosi reale nga Instagram/WhatsApp"],
+      ["pjes", "Shporta: disa produkte (deri në 10) në një porosi: çdo produkt me pyetjet e veta, të dhënat e klientit një herë, një përmbledhje me çdo artikull dhe totalin, një konfirmim dhe një porosi; klienti mund të shtojë, ndryshojë ose heqë artikuj para konfirmimit. Provuar në Provo Agjentin dhe në ChatLab real (Zana Store, porosia #1027 me dy bluza, e pranuar nga webi më 30 nëntor); dy produkte të njëjta me zgjedhje të ndryshme në një mesazh merren saktë (1 dhjetor). Stafi zgjedh fotot për çdo artikull dhe konfirmon deri në 7 ditë. Ende pa një porosi nga Instagram/WhatsApp"],
       ["jo", "Kuponët dhe zbritjet"],
       ["jo", "Ankesat, kthimet dhe produkti me defekt"],
       ["jo", "Kërkon vlerësim pas porosisë"],

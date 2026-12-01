@@ -475,25 +475,36 @@ function submissionMessage(submission: Submission | undefined, t: (text: string)
  * for each photo field (from the conversation or the device), then send. Prices and products stay the
  * agent's reviewed order; only the files are added, and the server checks each one.
  */
+type PhotoField = { key: string; label: string; type: "photo" | "file"; required: boolean; min?: number; max?: number; role?: "input" | "output" };
 export function ConfirmAgentOrder(props: {
   businessId: string; conversationId: string; process: string; actionId: string;
-  photoFields: { key: string; label: string; type: "photo" | "file"; required: boolean; min?: number; max?: number; role?: "input" | "output" }[];
+  photoFields: PhotoField[];
+  /** An order of several items: staff choose each item's photos on its own. */
+  items?: { instanceId: string; name: string; photoFields: PhotoField[] }[];
 }) {
   const t = useDashboardTranslator();
   const router = useRouter();
   const base = `/api/businesses/${props.businessId}/conversations/${props.conversationId}`;
   const [selection, setSelection] = useState<Selection>(emptySelection);
+  const [itemSelections, setItemSelections] = useState<Record<string, Selection>>({});
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const declared: Declared = { options: [], addons: [], fields: props.photoFields };
-  const missing = props.photoFields.filter((f) => (selection.files[f.key]?.length ?? 0) < Math.max(f.min ?? 0, f.required ? 1 : 0));
+  const short = (fields: PhotoField[], chosen: Selection) => fields.filter((f) => (chosen.files[f.key]?.length ?? 0) < Math.max(f.min ?? 0, f.required ? 1 : 0));
+  const items = props.items?.filter((item) => item.photoFields.length) ?? [];
+  // The first photo still to choose, with the item it is for when the order has several items.
+  const missing = items.length
+    ? items.flatMap((item) => short(item.photoFields, itemSelections[item.instanceId] ?? emptySelection()).map((f) => ({ ...f, label: `${item.name}: ${f.label}` })))
+    : short(props.photoFields, selection);
   async function send() {
     if (!window.confirm(t("Dërgo porosinë që përgatiti agjenti, me fotot e zgjedhura? Ky veprim nuk kthehet mbrapsht."))) return;
     setSending(true);
     setMessage(null);
     try {
       const res = await fetch(`${base}/orders`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actionId: props.actionId, files: selection.files }) });
+        body: JSON.stringify(items.length
+          ? { actionId: props.actionId, itemFiles: Object.fromEntries(items.map((item) => [item.instanceId, (itemSelections[item.instanceId] ?? emptySelection()).files])) }
+          : { actionId: props.actionId, files: selection.files }) });
       const json = (await res.json().catch(() => ({}))) as Record<string, unknown> & { error?: string; notice?: string; submissionStatus?: Submission["status"] };
       if (!res.ok && res.status !== 202) throw new Error(json.error || t("Porosia nuk u dërgua."));
       setMessage({ text: json.notice ?? (json.error || submissionMessage({ ...(json as Omit<Submission, "status">), status: json.submissionStatus ?? "pending_reconciliation" }, t)), error: false });
@@ -507,9 +518,20 @@ export function ConfirmAgentOrder(props: {
   return (
     <div id="konfirmo-porosine" className="conversation-flag" role="group" aria-label={t("Konfirmo porosinë")}>
       <p>{t("Një porosi pret konfirmimin tënd")} ({props.process}). {t("Zgjidh fotot që shkojnë te webi i biznesit, pastaj dërgoje.")}</p>
-      <div className="smart-form-grid">
-        <DeclaredInputs base={base} declared={declared} variantExternalId={null} currency={null} selection={selection} onChange={setSelection} />
-      </div>
+      {items.length ? items.map((item) => (
+        <fieldset key={item.instanceId} className="smart-form-group">
+          <legend>{item.name}</legend>
+          <div className="smart-form-grid">
+            <DeclaredInputs base={base} declared={{ options: [], addons: [], fields: item.photoFields }} variantExternalId={null} currency={null}
+              selection={itemSelections[item.instanceId] ?? emptySelection()}
+              onChange={(chosen) => setItemSelections((current) => ({ ...current, [item.instanceId]: chosen }))} />
+          </div>
+        </fieldset>
+      )) : (
+        <div className="smart-form-grid">
+          <DeclaredInputs base={base} declared={declared} variantExternalId={null} currency={null} selection={selection} onChange={setSelection} />
+        </div>
+      )}
       <button type="button" className="btn btn-primary" disabled={sending || missing.length > 0} onClick={() => void send()}>
         {sending ? t("Duke dërguar…") : t("Dërgo porosinë")}
       </button>

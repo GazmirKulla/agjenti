@@ -44,6 +44,8 @@ export type ConversationContext = {
     actionId: string;
     /** The product's photo fields the website needs: staff choose those photos before sending. */
     photoFields: PendingPhotoField[];
+    /** An order of several items: each item, by its instance, with its own photo fields for the website. */
+    items?: { instanceId: string; name: string; photoFields: PendingPhotoField[] }[];
   } | null;
   /** `sent`: the order is on the business website, which keeps its item photos. */
   orders: { id: string; orderNumber: number; status: string; statusLabel: string; total: number | null; currency: string | null; createdAt: string; items: OrderItemSummary[]; sent: boolean;
@@ -145,6 +147,15 @@ const bookingChangeActions: Record<string, string> = { status: "Pyet për rezerv
 
 /** The owner-facing label of a field, null to hide it, and the label to list when it is missing. */
 /** The item photo and file fields of a product's catalog declaration (products.external_spec). */
+/** The items of a basket order from its lines (JSON text the server wrote), shape only. */
+export function readPendingLines(value: unknown): { instanceId: string; productId: string; name: string }[] {
+  if (typeof value !== "string") return [];
+  try {
+    const lines = JSON.parse(value);
+    return Array.isArray(lines) ? lines.flatMap(line => typeof line?.instanceId === "string" && typeof line.productId === "string" && /^[0-9a-f-]{36}$/i.test(line.productId)
+      ? [{ instanceId: line.instanceId, productId: line.productId, name: typeof line.productName === "string" ? line.productName : "" }] : []) : [];
+  } catch { return []; }
+}
 export function pendingPhotoFields(spec: unknown): PendingPhotoField[] {
   const fields = spec && typeof spec === "object" && Array.isArray((spec as { fields?: unknown }).fields) ? (spec as { fields: unknown[] }).fields : [];
   return fields.flatMap((raw) => {
@@ -265,6 +276,8 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
   // Processes: field labels come from the pinned version the instance runs on.
   let pendingOrder: ConversationContext["pendingOrder"] = null;
   let pendingProductId: string | null = null;
+  // An order of several items (the basket's lines): each item's instance, product and name.
+  let pendingLines: { instanceId: string; productId: string; name: string }[] = [];
   // Latest values the agent collected for the built-in order and booking fields.
   const collectedSystem: Record<string, string | number> = {};
   for (const instance of instances)
@@ -294,8 +307,10 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       const name = definition?.name ?? "Proces";
       if (instance.action?.tool === "order.create" && instance.action.output?.submissionStatus === "awaiting_staff") {
         pendingOrder = { process: name, actionId: instance.action.id, photoFields: [] };
-        const product = (instance.action.input as { productId?: unknown } | undefined)?.productId;
+        const input = instance.action.input as { productId?: unknown; lines?: unknown } | undefined;
+        const product = input?.productId;
         pendingProductId = typeof product === "string" && /^[0-9a-f-]{36}$/i.test(product) ? product : null;
+        pendingLines = readPendingLines(input?.lines);
       }
       return {
         id: instance.id,
@@ -318,7 +333,17 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
   // Photos only matter when the order goes to the business website: then staff choose them.
   // Set inside the map above, so TypeScript cannot see it here.
   const pending = pendingOrder as ConversationContext["pendingOrder"];
-  if (pending && pendingProductId) {
+  if (pending && pendingLines.length) {
+    const [products, integration] = await Promise.all([
+      db.from("products").select("id,external_spec").eq("business_id", businessId).in("id", [...new Set(pendingLines.map(l => l.productId))]),
+      db.from("integrations").select("orders_url").eq("business_id", businessId).eq("kind", "http").maybeSingle(),
+    ]);
+    const sends = typeof integration.data?.orders_url === "string" && integration.data.orders_url.trim() !== "";
+    if (!products.error && !integration.error && sends) {
+      const specs = new Map((products.data ?? []).map(row => [row.id as string, row.external_spec]));
+      pending.items = pendingLines.map((line, i) => ({ instanceId: line.instanceId, name: `${i + 1}. ${line.name}`, photoFields: pendingPhotoFields(specs.get(line.productId)) }));
+    }
+  } else if (pending && pendingProductId) {
     const [product, integration] = await Promise.all([
       db.from("products").select("external_spec").eq("business_id", businessId).eq("id", pendingProductId).maybeSingle(),
       db.from("integrations").select("orders_url").eq("business_id", businessId).eq("kind", "http").maybeSingle(),

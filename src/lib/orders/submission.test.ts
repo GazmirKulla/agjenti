@@ -14,7 +14,7 @@ vi.mock("@/lib/integrations/zana", () => ({ submitExternalOrder: m.submit }));
 vi.mock("./agent-photos", () => ({ agentOrderFiles: async (_b: string, _c: string, instance: { id: string; facts: Record<string, unknown> }) =>
   ({ files: instance.facts.photo ? { photo: [`business/conversation/${instance.id}.jpg`] } : null }) }));
 vi.mock("@/lib/dashboard/profile/service", () => ({ loadDashboardProfile: m.profile }));
-import { reconcileOrder, submissionResponse, submitConfirmedOrder, type SubmissionReceipt } from "./submission";
+import { readChosenItemFiles, reconcileOrder, submissionResponse, submitConfirmedOrder, type SubmissionReceipt } from "./submission";
 import { initialSnapshot, type Snapshot } from "@/lib/orchestration/contracts";
 
 const productId = "00000000-0000-4000-8000-000000000001";
@@ -163,6 +163,28 @@ describe("W4 order submission boundary", () => {
     state.instances.order.action!.input = { lines: JSON.stringify([{ instanceId: "item1" }, { instanceId: "item2" }]), name: "Ana" };
     await expect(submitConfirmedOrder({ ...args, actionId, files: { photo: ["business/conversation/x.jpg"] } })).rejects.toMatchObject({ code: "files_per_item_unsupported" });
     expect(m.rpc).not.toHaveBeenCalledWith("submit_process_order", expect.anything());
+  });
+  it("staff choose each item's photos; an item without a choice sends the customer's own, and an unknown item is refused", async () => {
+    const one = "00000000-0000-4000-8000-0000000000a1", two = "00000000-0000-4000-8000-0000000000a2";
+    state.instances.order.action!.input = { lines: JSON.stringify([{ instanceId: one }, { instanceId: two }]), name: "Ana" };
+    const photo = { fieldId: "photo", subject: "order", value: true, revision: 1, eventId: "e", evidence: "attachment:e" };
+    state.instances[one] = { id: one, definitionId: "definition", versionId: "pinned-v1", stepId: "done", status: "completed", facts: {} };
+    state.instances[two] = { id: two, definitionId: "definition", versionId: "pinned-v1", stepId: "done", status: "completed", facts: { photo } };
+    await submitConfirmedOrder({ ...args, actionId, itemFiles: { [one]: { photo: ["business/conversation/staff.jpg"] } } });
+    expect(m.rpc).toHaveBeenCalledWith("submit_process_order", expect.objectContaining({ p_files: {
+      [one]: { photo: ["business/conversation/staff.jpg"] }, [two]: { photo: [`business/conversation/${two}.jpg`] } } }));
+    m.rpc.mockClear(); ledger = undefined;
+    await expect(submitConfirmedOrder({ ...args, actionId, itemFiles: { "00000000-0000-4000-8000-0000000000ff": { photo: ["business/conversation/x.jpg"] } } }))
+      .rejects.toMatchObject({ code: "invalid_order_scope" });
+    expect(m.rpc).not.toHaveBeenCalledWith("submit_process_order", expect.anything());
+  });
+  it("reads the per-item choice by shape only: item ids, field keys and paths", () => {
+    const id = "00000000-0000-4000-8000-0000000000a1";
+    expect(readChosenItemFiles(undefined)).toBeNull();
+    expect(readChosenItemFiles({ [id]: { photo: ["a/b/c.jpg"] }, "00000000-0000-4000-8000-0000000000a2": {} })).toEqual({ [id]: { photo: ["a/b/c.jpg"] } });
+    expect(readChosenItemFiles({ "not-an-item": { photo: [] } })).toBe(false);
+    expect(readChosenItemFiles({ [id]: { "Bad Key": [] } })).toBe(false);
+    expect(readChosenItemFiles([])).toBe(false);
   });
   it("keeps an order the database recorded locally, with the reason it gave", async () => {
     m.rpc.mockImplementation(async () => ({ data: { orderId, attemptId: "attempt", status: "local_only", dispatch: false, reason: "unmapped_product", line: 1 } }));

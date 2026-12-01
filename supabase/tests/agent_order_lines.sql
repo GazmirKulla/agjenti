@@ -50,6 +50,10 @@ begin
     'approval',jsonb_build_object('waitId','w','expiresAt',(extract(epoch from now())*1000+600000)::bigint),'inputDigest','d',
     'input',jsonb_build_object('lines',lines::text,'name','Ana Test','phone','+355690000000','address','Rruga 1','city','Tiranë')||extra)))))
  on conflict(conversation_id) do update set revision=excluded.revision,collected=excluded.collected;
+ -- What the server records when the customer approves a request that staff review (awaiting_staff).
+ insert into public.process_order_reviews(business_id,conversation_id,action_id,confirmation)
+  select i.business,i.conversation,a,jsonb_build_object('actionId',a,'approval',x.value#>'{action,approval}','inputDigest',x.value#>'{action,inputDigest}')
+  from public.conversation_states s, jsonb_each(s.collected->'instances') x where s.conversation_id=i.conversation and x.value#>>'{action,id}'=a::text;
  return a;
 end $$;
 create function pg_temp.submit(a uuid, rev integer, files jsonb default null) returns jsonb language sql as $$
@@ -97,6 +101,34 @@ select pg_temp.fails($$select pg_temp.submit(pg_temp.review(pg_temp.items(),pg_t
 -- The customer's name is still required for the whole order.
 select pg_temp.fails($$select pg_temp.submit(pg_temp.review(pg_temp.items(),pg_temp.two(),12,'{"name":" "}'),12)$$,'customer_required');
 
+-- Staff confirm what the customer approved within 7 days, even after the approval's own 15 minutes; not later,
+-- not without the recorded review, and not a request that differs from it.
+do $$ declare a uuid; r jsonb; begin
+ a:=pg_temp.review(pg_temp.items(),pg_temp.two(),20);
+ update public.conversation_states set collected=jsonb_set(collected,'{instances,checkout,action,approval,expiresAt}',to_jsonb((extract(epoch from now())*1000-3600000)::bigint))
+  where conversation_id=(select conversation from ids);
+ update public.process_order_reviews set confirmation=jsonb_set(confirmation,'{approval,expiresAt}',to_jsonb((extract(epoch from now())*1000-3600000)::bigint)) where action_id=a;
+ update public.process_order_reviews set created_at=now()-interval '6 days' where action_id=a;
+ r:=pg_temp.submit(a,20);
+ if r->>'status'<>'local_only' or r->>'orderId' is null then raise exception 'staff within 7 days %',r; end if;
+end $$;
+do $$ declare a uuid; refused text; begin
+ -- Older than 7 days.
+ a:=pg_temp.review(pg_temp.items(),pg_temp.two(),21);
+ update public.process_order_reviews set created_at=now()-interval '8 days' where action_id=a;
+ refused:=null; begin perform pg_temp.submit(a,21); exception when raise_exception then refused:=sqlerrm; end;
+ if refused is distinct from 'confirmation_required' then raise exception 'review older than 7 days: %',coalesce(refused,'accepted'); end if;
+ -- No recorded review.
+ a:=pg_temp.review(pg_temp.items(),pg_temp.two(),22);
+ delete from public.process_order_reviews where action_id=a;
+ refused:=null; begin perform pg_temp.submit(a,22); exception when raise_exception then refused:=sqlerrm; end;
+ if refused is distinct from 'confirmation_required' then raise exception 'without a review: %',coalesce(refused,'accepted'); end if;
+ -- A review of a different request.
+ a:=pg_temp.review(pg_temp.items(),pg_temp.two(),23);
+ update public.process_order_reviews set confirmation=jsonb_set(confirmation,'{inputDigest}','"other"') where action_id=a;
+ refused:=null; begin perform pg_temp.submit(a,23); exception when raise_exception then refused:=sqlerrm; end;
+ if refused is distinct from 'confirmation_required' then raise exception 'different review: %',coalesce(refused,'accepted'); end if;
+end $$;
 insert into public.integrations(business_id,kind,orders_url) select business,'http','https://web.example.test/orders' from ids;
 -- With the website: the photo of the second line is missing, so the order stays here and names that line.
 do $$ declare r jsonb; begin

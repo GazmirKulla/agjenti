@@ -74,11 +74,27 @@ export function readChosenFiles(raw: unknown): ChosenFiles | null | false {
   return Object.fromEntries(entries) as ChosenFiles;
 }
 
-export async function submitConfirmedOrder(input: { businessId: string; conversationId: string; userId: string; expectedRevision?: number; actionId?: string; files?: ChosenFiles | null }): Promise<SubmissionReceipt> {
+/** The photos staff chose for each item of an order of several items, by the item's instance. Shape only. */
+export type ChosenItemFiles = Record<string, ChosenFiles>;
+export function readChosenItemFiles(raw: unknown): ChosenItemFiles | null | false {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) return false;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length > 10) return false;
+  const read: ChosenItemFiles = {};
+  for (const [id, files] of entries) {
+    const chosen = readChosenFiles(files);
+    if (!uuid.test(id) || chosen === false) return false;
+    if (chosen && Object.keys(chosen).length) read[id] = chosen;
+  }
+  return read;
+}
+
+export async function submitConfirmedOrder(input: { businessId: string; conversationId: string; userId: string; expectedRevision?: number; actionId?: string; files?: ChosenFiles | null; itemFiles?: ChosenItemFiles | null }): Promise<SubmissionReceipt> {
   const receipt = await submitOrder(input);
   return { ...receipt, orderNumber: await readOrderNumber(input.businessId, receipt.orderId) };
 }
-async function submitOrder(input: {businessId: string; conversationId: string; userId: string; expectedRevision?: number; actionId?: string; files?: ChosenFiles | null}): Promise<SubmissionReceipt> {
+async function submitOrder(input: {businessId: string; conversationId: string; userId: string; expectedRevision?: number; actionId?: string; files?: ChosenFiles | null; itemFiles?: ChosenItemFiles | null}): Promise<SubmissionReceipt> {
   assertBusinessEffectAllowed("order.create");
   if (isIsolatedExecution()) refuseIsolatedEffect("order.create");
   const db = createServiceSupabase();
@@ -107,9 +123,15 @@ async function submitOrder(input: {businessId: string; conversationId: string; u
     // The panel always sends its selection; an empty one is no choice of staff's own.
     let files: Record<string, unknown> | null = input.files && Object.keys(input.files).length ? input.files : null;
     if (lineItems) {
+      // Staff choose per item (itemFiles); one flat choice fits only an order of one item.
+      const chosen: ChosenItemFiles = { ...(input.itemFiles ?? {}) };
       if (files && lineItems.length !== 1) fail("files_per_item_unsupported");
-      if (files) files = { [lineItems[0]]: files };
-      else for (const id of lineItems) {
+      if (files) chosen[lineItems[0]] = files as ChosenFiles;
+      if (Object.keys(chosen).some(id => !lineItems.includes(id))) fail("invalid_order_scope");
+      files = null;
+      for (const id of lineItems) {
+        // An item staff chose photos for sends those; any other item sends what the customer gave it.
+        if (chosen[id]) { files = { ...(files ?? {}), [id]: chosen[id] }; continue; }
         const item = snapshot.instances[id];
         const photos = item ? await agentOrderFiles(businessId, conversationId, item).catch(() => null) : { files: null };
         if (photos && "files" in photos && photos.files) files = { ...(files ?? {}), [id]: photos.files };
