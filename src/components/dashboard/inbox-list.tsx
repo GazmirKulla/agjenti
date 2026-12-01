@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Icon } from "./icon";
 import { leadFilterLabels, type LeadFilter } from "@/lib/leads/model";
 import { ParticipantAvatar } from "./participant-avatar";
+import "@/components/learn/waiting.css";
 export type InboxSignals = {
   phone: boolean;
   email: boolean;
@@ -55,7 +56,10 @@ export function InboxList({
   selected,
   channels,
   lead = null,
+  waiting = [],
 }: {
+  /** Conversations whose customer waits for the owner's answer to a question the Agent did not know. */
+  waiting?: string[];
   /** Server-side filter by lead; the rows are already only those conversations. */
   lead?: LeadFilter | null;
   rows: InboxRow[];
@@ -94,10 +98,12 @@ export function InboxList({
   const channelRows = channel === null ? rows : rows.filter(row => (row.channel ?? "instagram") === channel);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const waits = new Set(waiting);
+  const waitingCount = channelRows.filter(row => waits.has(row.id)).length;
   const filtered = channelRows.filter(
     (r) =>
       (filter === "all" ||
-        (filter === "awaiting" ? awaiting(r) : r.status === filter)) &&
+        (filter === "owner" ? waits.has(r.id) : filter === "awaiting" ? awaiting(r) : r.status === filter)) &&
       `${r.name} ${r.preview ?? ""}`
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase()),
@@ -127,6 +133,7 @@ export function InboxList({
       <div className="inbox-filters">
         {[
           ["all", t("Të gjitha")],
+          ...(waitingCount ? [["owner", `${t("Pret ty")} · ${waitingCount}`]] : []),
           ["awaiting", t("Pa përgjigje")],
           ["active", t("Në proces")],
           ["completed", t("Të mbyllura")],
@@ -165,6 +172,7 @@ export function InboxList({
                 <small className="inbox-row-channel"><Icon name={r.channel === "whatsapp" ? "whatsapp" : "instagram"} size={14} />{r.channel === "whatsapp" ? "WhatsApp" : "Instagram"}</small>
                 <small>{r.preview || t("Pa mesazh")}</small>
                 {r.signals && <RowSignals signals={r.signals} />}
+                {waits.has(r.id) && <span className="wait-chip inbox-row-wait">{t("Pret ty")}</span>}
               </span>
               {r.awaitingReply === true ? (
                 <span className="awaiting-badge" title={t("Klienti pret përgjigje")} aria-label={t("Klienti pret përgjigje")}>

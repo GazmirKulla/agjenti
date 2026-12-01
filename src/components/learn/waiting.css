@@ -1,0 +1,31 @@
+/* Questions customers asked that wait for the owner (Kreu, Bisedat, Mëso Agjentin). */
+.wait-chip { flex-shrink: 0; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, #f5a524 16%, transparent); color: color-mix(in srgb, #b26b00 85%, var(--ink)); }
+.question-card { display: grid; gap: 10px; }
+.question-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.question-card-who { margin: 0; }
+.answer-question { display: grid; gap: 10px; }
+.answer-question textarea { resize: vertical; }
+.answer-question-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.answer-question-actions { display: flex; align-items: center; gap: 12px; }
+.answer-question-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.answer-question-link { background: none; border: 0; padding: 6px 0; color: var(--ink-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.answer-question-review { display: grid; gap: 6px; font-size: 13px; }
+.answer-question-review p, .answer-question-review ul { margin: 0; }
+.answer-result { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, #10b981 55%, transparent); background: color-mix(in srgb, #10b981 10%, transparent); margin-bottom: 10px; }
+.answer-result p { margin: 0; }
+.answer-result-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.answer-result blockquote { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.answer-result-note, .answer-result-lapsed { font-size: 13px; color: var(--ink-muted); }
+.knowledge-wait { display: grid; gap: 10px; margin: 0 16px 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, #f5a524 55%, transparent); background: color-mix(in srgb, #f5a524 8%, transparent); }
+.knowledge-wait-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+.knowledge-wait-head span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.knowledge-wait-question { margin: 0; font-size: 13px; color: var(--ink-muted); }
+.home-waiting { display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; border: 1px solid color-mix(in srgb, #f5a524 55%, transparent); background: color-mix(in srgb, #f5a524 7%, var(--surface)); }
+.home-waiting h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.home-waiting ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.home-waiting li { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 10px; background: var(--surface); flex-wrap: wrap; }
+.home-waiting-text { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; }
+.home-waiting-text span { color: var(--ink-muted); font-size: 13px; }
+.inbox-row-wait { justify-self: start; align-self: flex-start; margin-top: 4px; }
+.knowledge-wait-list { display: grid; gap: 8px; margin: 0 16px 12px; }
+.knowledge-wait-list .knowledge-wait, .knowledge-wait-list .answer-result { margin: 0; }

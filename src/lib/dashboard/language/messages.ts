@@ -197,6 +197,7 @@ export const english: Record<string, string> = {
   "Të palexuara": "Unread",
   "Pa përgjigje": "Awaiting reply",
   "Klienti pret përgjigje": "Customer is waiting for a reply",
+  "Pret ty": "Waiting for you",
   "Të dhënat e bisedës": "Conversation details",
   "Ka numër telefoni": "Phone number shared",
   "Ka email": "Email shared",

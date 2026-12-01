@@ -73,6 +73,8 @@ export function ThreadClient(props: {
   logs: IntegrationActivityLog[];
   /** Customer messages where the agent understood that the customer needs a person. */
   escalations?: { messageId: string; reason: string; handedOff: boolean }[];
+  /** Above the manual reply: what this customer waits on from the owner (the Agent did not know it). */
+  waitPanel?: React.ReactNode;
 }) {
   const t = useDashboardTranslator();
   const replyWindow = props.channel === "instagram" ? instagramReplyWindow(props.lastInboundAt) : "standard";
@@ -375,6 +377,7 @@ export function ThreadClient(props: {
         {receipt && <p className="chat-receipt">{t(receipt === "read" ? "Parë" : receipt === "delivered" ? "Dorëzuar" : "Dërguar")}</p>}
         {pendingSends.map(o => <div key={o.requestId} className="chat-message outbound"><p>{o.body}</p><small>{o.status === "prepared" || o.status === "queued" ? "Në radhë" : o.status === "sending" ? "Duke dërguar" : o.status === "sent" ? "Pranuar nga kanali" : o.status === "uncertain" ? "Dërgim i pakonfirmuar — mos e ridërgo" : "Dështoi"}</small>{o.error && <p role="alert">{o.error}</p>}{o.status === "failed" && !o.accepted && <button type="button" onClick={()=>outbox.retry(o.requestId)}>Provo përsëri</button>}</div>)}
       </div>
+      {props.waitPanel}
       <form
         className="chat-composer"
         onSubmit={(e) => {

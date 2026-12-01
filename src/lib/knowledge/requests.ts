@@ -5,26 +5,60 @@ import type { ConfigurationRequest } from "@/lib/agent-configuration/service";
 export type AnswerScope = "business" | "customer" | "dismiss";
 export const answerScopes: readonly AnswerScope[] = ["business", "customer", "dismiss"];
 
-export type OpenKnowledgeRequest = { id: string; question: string; createdAt: string; waiting: number;
-  conversations: { id: string; name: string | null }[] };
+/** What became of each customer who waited: written to by the Agent, or past the 24 hours (staff write by hand). */
+export type AnsweredChat = { conversationId: string; name: string | null; written: boolean };
 
-/** The business's open questions for its owner, newest first, with the chats that wait on each (a few names). */
+/** A chat that waits on a question: who, their own words, when, and until when the Agent may still write to them. */
+export type WaitingChat = { conversationId: string; name: string | null; customerWords: string | null; askedAt: string;
+  /** End of the channel's 24-hour window from the customer's last message; null where the Agent cannot write (a test chat). */
+  deadline: string | null };
+export type OpenKnowledgeRequest = { id: string; question: string; createdAt: string; waiting: number; conversations: WaitingChat[] };
+
+type LinkRow = { request_id: string; conversation_id: string; created_at: string;
+  conversations: { participant_display_name: string | null; channel: string; last_inbound_at: string | null } | null;
+  message: { body: string | null; created_at: string } | null };
+
+const chatOf = (link: LinkRow): WaitingChat => {
+  const c = link.conversations;
+  const reachable = c && (c.channel === "instagram" || c.channel === "whatsapp") && c.last_inbound_at;
+  return { conversationId: link.conversation_id, name: c?.participant_display_name ?? null, customerWords: link.message?.body ?? null,
+    askedAt: link.message?.created_at ?? link.created_at, deadline: reachable ? new Date(Date.parse(c.last_inbound_at!) + 24 * 3600_000).toISOString() : null };
+};
+const linkColumns = "request_id,conversation_id,created_at,conversations!inner(participant_display_name,channel,last_inbound_at),message:messages(body,created_at)";
+
+/** The business's open questions for its owner, newest first, with the chats that wait on each. */
 export async function listOpenKnowledgeRequests(businessId: string, limit = 20): Promise<OpenKnowledgeRequest[]> {
   const db = createServiceSupabase();
   const { data, error } = await db.from("knowledge_requests").select("id,question,created_at")
     .eq("business_id", businessId).eq("status", "open").order("created_at", { ascending: false }).limit(limit);
   if (error) throw new Error("knowledge_requests_unavailable");
   if (!data?.length) return [];
-  const { data: links, error: linkError } = await db.from("knowledge_request_conversations")
-    .select("request_id,conversation_id,conversations!inner(participant_display_name)")
-    .eq("business_id", businessId).eq("status", "waiting").in("request_id", data.map(row => row.id));
+  const { data: links, error: linkError } = await db.from("knowledge_request_conversations").select(linkColumns)
+    .eq("business_id", businessId).eq("status", "waiting").in("request_id", data.map(row => row.id)).order("created_at");
   if (linkError) throw new Error("knowledge_requests_unavailable");
   return data.map(row => {
-    const waiting = (links ?? []).filter(link => link.request_id === row.id);
-    return { id: row.id, question: row.question, createdAt: row.created_at, waiting: waiting.length,
-      conversations: waiting.slice(0, 5).map(link => ({ id: link.conversation_id as string,
-        name: (link.conversations as unknown as { participant_display_name: string | null } | null)?.participant_display_name ?? null })) };
+    const waiting = ((links ?? []) as unknown as LinkRow[]).filter(link => link.request_id === row.id).map(chatOf);
+    return { id: row.id, question: row.question, createdAt: row.created_at, waiting: waiting.length, conversations: waiting };
   });
+}
+
+/** The questions a chat waits on (open requests only), for the conversation view. */
+export async function waitingInConversation(businessId: string, conversationId: string): Promise<{ id: string; question: string; chat: WaitingChat }[]> {
+  const db = createServiceSupabase();
+  const { data, error } = await db.from("knowledge_request_conversations").select(`${linkColumns},knowledge_requests!inner(question,status)`)
+    .eq("business_id", businessId).eq("conversation_id", conversationId).eq("status", "waiting").eq("knowledge_requests.status", "open").order("created_at");
+  if (error) throw new Error("knowledge_requests_unavailable");
+  return ((data ?? []) as unknown as (LinkRow & { knowledge_requests: { question: string } })[])
+    .map(link => ({ id: link.request_id, question: link.knowledge_requests.question, chat: chatOf(link) }));
+}
+
+/** Which chats wait on the owner, with their deadline, for the conversation list. */
+export async function waitingConversations(businessId: string): Promise<Map<string, string | null>> {
+  const db = createServiceSupabase();
+  const { data, error } = await db.from("knowledge_request_conversations").select(`${linkColumns},knowledge_requests!inner(status)`)
+    .eq("business_id", businessId).eq("status", "waiting").eq("knowledge_requests.status", "open").limit(200);
+  if (error) throw new Error("knowledge_requests_unavailable");
+  return new Map(((data ?? []) as unknown as LinkRow[]).map(link => [link.conversation_id, chatOf(link).deadline]));
 }
 
 /**

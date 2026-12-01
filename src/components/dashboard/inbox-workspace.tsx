@@ -12,6 +12,8 @@ import { loadConversationContext } from "@/lib/conversations/context";
 import { InboxList } from "./inbox-list";
 import type { LeadFilter } from "@/lib/leads/model";
 import { EmptyState, PageHeading } from "./ui";
+import { waitingConversations, waitingInConversation } from "@/lib/knowledge/requests";
+import { KnowledgeWait } from "@/components/learn/knowledge-wait";
 
 export async function InboxWorkspace({
   businessId,
@@ -35,7 +37,7 @@ export async function InboxWorkspace({
   const settle = <T,>(promise: Promise<T>) =>
     promise.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
   // Everything this page reads, in parallel: opening a conversation waits for the slowest read, not their sum.
-  const [instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult] = await Promise.all([
+  const [instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, waitingList, waitingHere] = await Promise.all([
     db.from("instagram_connections").select("status,expires_at").eq("business_id", businessId).neq("status", "disconnected").maybeSingle(),
     db.from("whatsapp_connections").select("status").eq("business_id", businessId).maybeSingle(),
     settle(loadInboxPage(db, businessId, { lead })),
@@ -53,7 +55,12 @@ export async function InboxWorkspace({
       ? db.from("capability_events").select("point,reason,ref,created_at").eq("business_id", businessId).eq("conversation_id", selected)
           .eq("capability", "customer.escalation").eq("mode", "live").like("ref", "message:%").order("created_at", { ascending: false }).limit(20)
       : Promise.resolve({ data: null, error: null }),
+    // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
+    waitingConversations(businessId).catch(() => new Map<string, string | null>()),
+    selected ? waitingInConversation(businessId, selected).catch(() => []) : Promise.resolve([]),
   ]);
+  const waiting = [...waitingList.keys()];
+  const waits = waitingHere.map(wait => ({ id: wait.id, question: wait.question, deadline: wait.chat.deadline }));
   const escalations = (escalationResult.error ? [] : escalationResult.data ?? []).flatMap((row) => {
     const messageId = String(row.ref).slice("message:".length);
     return /^[0-9a-f-]{36}$/i.test(messageId) ? [{ messageId, reason: String(row.reason ?? ""), handedOff: row.point === "handed_off" }] : [];
@@ -83,7 +90,7 @@ export async function InboxWorkspace({
         {heading}
         <InboxRefresh title="Inbox" businessId={businessId} version={version} />
         <div className="inbox-workspace inbox-list-home">
-          <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} lead={lead} />
+          <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} lead={lead} waiting={waiting} />
           <section className="panel chat-panel">
             <EmptyState
               title={t(inboxRows.length ? "Zgjidh një bisedë" : "Inbox-i yt është gati")}
@@ -129,6 +136,7 @@ export async function InboxWorkspace({
           slug={slug}
           selected={selected}
           rows={inboxRows}
+          waiting={waiting}
         />
         <ThreadClient
           key={`${user.id}:${selected}`}
@@ -149,6 +157,7 @@ export async function InboxWorkspace({
           canBook={Boolean(contextResult.data?.forms.booking.enabled && contextResult.data.forms.booking.services.length)}
           logs={logResult.data ?? []}
           escalations={escalations}
+          waitPanel={<KnowledgeWait slug={slug} waits={waits} />}
         />
         <aside className="inbox-customer">
           <div className="inbox-customer-mobile-header">
