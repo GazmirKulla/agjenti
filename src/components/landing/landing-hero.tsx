@@ -12,28 +12,26 @@ const examples = [
   {
     id: "filiz", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
     tagline: "Porosi në Instagram",
-    business: { name: "Filiz Studio", image: "/landing/filiz-studio.svg", description: "Veshje femrash · Dërgesa në gjithë Shqipërinë" },
+    business: { name: "Filiz Studio", image: "/landing/filiz-studio.svg", description: "Fletë pune edukative për fëmijë" },
     participant: { name: "Ana P.", initials: "AP" },
-    sharedPost: "Fustan midi i zi",
-    sharedPostImage: "/landing/fustan-midi.svg",
-    question: "Pershendetje, sa kushton ky? A e keni ne masen M?",
-    reply: <>Përshëndetje! Fustani midi i zi kushton <b>3 200 lekë</b> dhe masën M e kemi në stok. Dërgesa në Tiranë është falas, në qytetet e tjera 300 lekë. Ta porosis?</>,
-    confirmation: "Po, e dua. Dergesa ne Durres",
+    question: "Pershendetje, vajza ime eshte 4 vjec. Cilat flete pune i pershtaten?",
+    reply: <>Përshëndetje! Për 4–5 vjeç është <b>Filizat – Hapi 2</b>: paketë me 140 faqe me shkronja, numra dhe ngjyrosje. Tani është në ofertë me <b>790 lekë</b> në vend të 1 490. Ta porosis?</>,
+    confirmation: "Po, e dua. Sa dite zgjat dergesa?",
     contact: {
       action: "Mbledh të dhënat e dërgesës",
-      request: "Shumë mirë! Më shkruani emrin e plotë, numrin e telefonit dhe adresën në Durrës. Pagesa bëhet në dorëzim.",
+      request: "Dërgesa zgjat 1–2 ditë pune në gjithë Shqipërinë. Më shkruani emrin, numrin e telefonit dhe adresën e dërgesës.",
       customer: {
         phone: "06X XXX XXXX",
         address: "Lagjja 13, Rruga Egnatia, Durrës",
       },
     },
-    otherEntries: ["Fustan midi i zi · Masa S · Mbaruar", "Fustan midi i zi · Masa L · 2 copë"],
-    sourceDetail: "Fustan midi i zi · Masa M · 3 200 lekë",
-    action: "Kontrollon masën dhe çmimin",
+    otherEntries: ["Filizat – Hapi 1 · 3–4 vjeç", "Filizat – Hapi 3 · 5–6 vjeç"],
+    sourceDetail: "Filizat – Hapi 2 · 4–5 vjeç · 140 faqe · 790 lekë",
+    action: "Gjen paketën sipas moshës dhe çmimin",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
-    outcome: "Porosia u regjistrua", detail: "1 × Fustan midi i zi, M · 3 500 lekë me dërgesë",
-    notification: { title: "Porosi e re", body: "Ana P. · Fustan midi i zi, M · Durrës" },
-    item: { name: "Fustan midi i zi", specs: "Masa M · 3 200 + 300 lekë dërgesë · Pagesë në dorëzim" },
+    outcome: "Porosia u regjistrua", detail: "1 × Filizat – Hapi 2 · 790 lekë",
+    notification: { title: "Porosi e re", body: "Ana P. · Filizat – Hapi 2 · 790 lekë" },
+    item: { name: "Filizat – Hapi 2", specs: "4–5 vjeç · 140 faqe · 790 lekë (ofertë)" },
   },
   {
     id: "watch", label: "Porosi", source: "Produktet", icon: "cart", channel: "whatsapp",
@@ -60,53 +58,53 @@ const examples = [
     item: { name: "Casio Edifice EFR-526L", specs: "Rrip lëkure · Garanci 2 vjet · 14 500 lekë" },
   },
   {
-    id: "firewood", label: "Porosi", source: "Produktet", icon: "cart", channel: "whatsapp",
+    id: "timber", label: "Porosi", source: "Produktet", icon: "cart", channel: "whatsapp",
     tagline: "Porosi në WhatsApp",
-    business: { name: "Lëndë Drusore Destani", image: "/landing/lende-drusore-destani.svg", description: "Lëndë drusore dhe dru zjarri · Transport në Tiranë dhe Durrës" },
+    business: { name: "Lëndë Drusore Destani", image: "/landing/lende-drusore-destani.svg", description: "Dërrasa, pllaka dhe lëndë drusore për mobileri" },
     participant: { name: "Gentian B.", initials: "GB" },
-    question: "Sa e keni kuintalin e ahut? Me duhen 5 kuintal ne Kamez",
-    reply: <>Përshëndetje! Dru ahu i thatë, i prerë 33 cm, kushton <b>1 300 lekë kuintali</b>. Për 5 kuintal bëhen <b>6 500 lekë</b> dhe transporti në Kamëz është falas. Ta regjistroj porosinë?</>,
-    confirmation: "Po. Kur mund ti sillni?",
+    question: "Pershendetje, keni derrasa ahu te thara per mobilje? Me duhet gjysem kubi 5 cm",
+    reply: <>Përshëndetje! Po, kemi dërrasë ahu të tharë në furrë, 5 cm, me gjatësi 2–3 m. Kushton <b>62 000 lekë/m³</b>, ndaj 0,5 m³ bëhen <b>31 000 lekë</b>. Ta regjistroj porosinë?</>,
+    confirmation: "Po. A mund ti prisni ne 2 metra?",
     contact: {
-      action: "Mbledh adresën dhe orarin e dorëzimit",
-      request: "I sjellim nesër mes orës 9 dhe 13. Më shkruani emrin, numrin e telefonit dhe adresën e saktë.",
+      action: "Mbledh të dhënat e dorëzimit",
+      request: "Po, i presim në 2 m pa pagesë. Transporti në Tiranë është 1 500 lekë. Më shkruani emrin, numrin e telefonit dhe adresën e punishtes.",
       customer: {
         phone: "06X XXX XXXX",
-        address: "Rruga Adem Jashari, Kamëz",
+        address: "Rruga e Dajtit, punishtja Mobilet B, Tiranë",
       },
     },
-    otherEntries: ["Dru lisi · 1 500 lekë/kuintal", "Dru shkoze · 1 200 lekë/kuintal"],
-    sourceDetail: "Dru ahu i thatë · 33 cm · 1 300 lekë/kuintal",
-    action: "Kontrollon çmimin dhe transportin",
+    otherEntries: ["Dërrasë pishe · 5 cm · 38 000 lekë/m³", "Dërrasë lisi · 5 cm · 115 000 lekë/m³"],
+    sourceDetail: "Dërrasë ahu e tharë · 5 cm · 62 000 lekë/m³",
+    action: "Kontrollon llojin, trashësinë dhe çmimin",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
-    outcome: "Porosia u regjistrua", detail: "5 kuintal dru ahu · 6 500 lekë · Nesër 9–13",
-    notification: { title: "Porosi e re", body: "Gentian B. · 5 kuintal dru ahu · Kamëz" },
-    item: { name: "Dru ahu i thatë", specs: "5 kuintal · 6 500 lekë · Dorëzim nesër 9–13" },
+    outcome: "Porosia u regjistrua", detail: "0,5 m³ dërrasë ahu 5 cm · 32 500 lekë me transport",
+    notification: { title: "Porosi e re", body: "Gentian B. · 0,5 m³ dërrasë ahu · Tiranë" },
+    item: { name: "Dërrasë ahu e tharë", specs: "5 cm · 0,5 m³ · Prerë në 2 m · 31 000 + 1 500 lekë transport" },
   },
   {
     id: "puzzle", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
     tagline: "Porosi në Instagram",
-    business: { name: "Zana Store", image: "/landing/zana-store.png", description: "Dhurata unike për fëmijë · Puzzle me foto" },
+    business: { name: "Zana Store", image: "/landing/zana-store.png", description: "Dhurata të personalizuara për fëmijë · Puzzle & T-shirt" },
     participant: { name: "Besa D.", initials: "BD" },
-    question: "Pershendetje! A beni puzzle me foton e vajzes time? Eshte per ditelindje",
-    reply: <>Përshëndetje! Po, e bëjmë me foton tuaj. Puzzle 500 copësh, 40×50 cm, kushton <b>1 800 lekë</b> dhe vjen në kuti dhuratë. Përgatitet për 3 ditë pune. Ta porosis?</>,
-    confirmation: "Po, te lutem. Ditelindja eshte te shtunen",
+    question: "Pershendetje! Dua puzzle me dizajnin Superhero per djalin, 5 vjec. Sa kushton?",
+    reply: <>Përshëndetje! Puzzle druri me dizajnin Superhero, 24 copë dhe 20×30 cm, me fytyrën e djalit kushton <b>2 500 lekë</b>. E përgatisim për 3 ditë pune. Ta porosis?</>,
+    confirmation: "Po, e dua per ditelindjen e tij te shtunen",
     contact: {
       action: "Mbledh foton dhe të dhënat e dërgesës",
-      request: "Arrin para së shtunës. Më dërgoni foton, emrin, numrin e telefonit dhe adresën e dërgesës.",
+      request: "Arrin para së shtunës. Për ta përgatitur na duhet patjetër një foto e qartë e fytyrës së djalit, me dritë të mirë. Më dërgoni foton, emrin, numrin e telefonit dhe adresën.",
+      photo: "/landing/foto-femije.svg",
       customer: {
         phone: "06X XXX XXXX",
         address: "Rruga Myslym Shyri, nr. 8, Tiranë",
       },
-      closing: "Fotoja eshte bashkengjitur.",
     },
-    otherEntries: ["Puzzle me foto · 120 copë · 1 200 lekë", "Puzzle me foto · 1000 copë · 2 600 lekë"],
-    sourceDetail: "Puzzle me foto · 500 copë · 1 800 lekë",
-    action: "Kontrollon produktin dhe kohën e përgatitjes",
+    otherEntries: ["Superhero · T-shirt · 1 800 lekë", "Bota nënujore · Puzzle druri · 2 500 lekë"],
+    sourceDetail: "Superhero · Puzzle druri 24 copë · 2 500 lekë · Foto e detyrueshme",
+    action: "Kontrollon dizajnin, variantin dhe foton",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
-    outcome: "Porosia u regjistrua", detail: "1 × Puzzle me foto, 500 copë · 1 800 lekë",
-    notification: { title: "Porosi e re", body: "Besa D. · Puzzle me foto · 1 800 lekë" },
-    item: { name: "Puzzle në Foto", specs: "500 copëza · 40×50 cm · Kuti dhuratë · 1 800 lekë" },
+    outcome: "Porosia u regjistrua", detail: "1 × Puzzle druri Superhero · 2 500 lekë · Foto e marrë",
+    notification: { title: "Porosi e re", body: "Besa D. · Puzzle Superhero · Foto e marrë" },
+    item: { name: "Puzzle druri · Superhero", specs: "24 copë · 20×30 cm · Me foton e fëmijës · 2 500 lekë" },
   },
   {
     id: "order", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
@@ -445,6 +443,7 @@ export function LandingHero() {
                     <dl>
                       <div><dt>Klienti</dt><dd>{example.participant.name}</dd></div>
                       <div><dt>Telefoni</dt><dd>{customer.phone}</dd></div>
+                      {example.contact && "photo" in example.contact && <div className="lp-wide"><dt>Fotoja e fëmijës</dt><dd>E marrë · gati për dizajnin</dd></div>}
                       {customer.address && <div className="lp-wide"><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>}
                     </dl>
                   )}
@@ -476,6 +475,11 @@ export function LandingHero() {
                     <p className="lp-message lp-reply" data-visible={reached("requestReceived")} data-sending={step === "requestReceived"}>
                       {example.contact.request}
                     </p>
+                    {"photo" in example.contact && example.contact.photo && (
+                      <div className="lp-message lp-photo" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>
+                        <Image src={example.contact.photo} alt="Fotoja e dërguar nga klientja" width={150} height={190} />
+                      </div>
+                    )}
                     <p className="lp-message" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>{customerResponse}</p>
                   </>
                 )}

@@ -1069,6 +1069,18 @@ html[data-resolved="dark"] .lp-agent {
   30% { opacity: 1; transform: translateY(-3px); }
 }
 
+/* A photo the customer sends in the chat. */
+.lp-photo {
+  padding: 4px;
+}
+
+.lp-photo img {
+  display: block;
+  width: 120px;
+  height: auto;
+  border-radius: 7px;
+}
+
 /* A shared link inside a message, shown like a chat app's link preview. */
 .lp-link-card {
   display: grid;
