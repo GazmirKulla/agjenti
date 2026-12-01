@@ -25,6 +25,7 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
 | Gabimi i bisedës reale regjistrohet (`system.panel_chat`); datat e aktivitetit njësoj në server dhe shfletues | `9367314` | — |
 | Pastrim: të gjitha testet TS kalojnë; u hoq kodi i mbetur i workflow-eve lineare | `3404f3b` | — |
 | U hoq rruga e vjetër e porosive (`submit_confirmed_order`, `submit_agent_confirmed_order`, `submit_confirmed_order_internal`, `assert_order_workflow_ready`); funksionet e stokut emërtojnë `pg_temp` të fundit; testet e sigurisë, të izolimit dhe të konkurrencës tani provojnë `submit_process_order` | (2 dhjetor) | `20261202090000_remove_old_order_path` |
+| Të 107 funksionet `SECURITY DEFINER` në `public` emërtojnë `pg_temp` të fundit (`public, pg_temp` ose `pg_catalog, pg_temp`); testi `security_definer_paths.sql` e ruan këtë për funksionet e reja | (2 dhjetor) | `20261202120000_security_definer_pg_temp_last` |
 
 ### Si funksionon shporta (për të mos e prishur)
 
