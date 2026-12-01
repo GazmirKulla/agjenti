@@ -47,7 +47,7 @@ export function forkConversation(chat: TestConversation, index: number, entry: C
   return { id: crypto.randomUUID(), title: `${chat.title.slice(0, 55)} · version`, entries: [...chat.entries.slice(0, index), entry], updatedAt: Date.now() };
 }
 export function transcript(chat: TestConversation) {
-  return `# ${chat.title}\n\n` + chat.entries.map((e,i) => `Ti:\n${e.text}${e.photo ? "\n[Foto e simuluar]" : ""}${e.attachments.map(a => `\n[Skedar: ${a.name}]`).join("")}${showsReply(chat.entries,i) ? `\n\nAgjenti:\n${e.result.reply}` : ""}`).join("\n\n---\n\n");
+  return `# ${chat.title}\n\n` + chat.entries.map((e,i) => `Ti:\n${e.text}${e.photo ? "\n[Foto e simuluar]" : ""}${e.attachments.map(a => `\n[Skedar: ${a.name}]`).join("")}${showsReply(chat.entries,i) ? `\n\nAgjenti:\n${e.result.suspended ? "[Nuk i shkroi klientit; pret përgjigjen e pronarit]" : e.result.reply}` : ""}`).join("\n\n---\n\n");
 }
 function validOutbox(value: unknown): boolean {
   if (value === undefined) return true; // Pre-transport history remains readable.

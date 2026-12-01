@@ -1,6 +1,7 @@
 import { escalationMessage } from "./escalation-message";
 import { reviewMarketingPreference } from "@/lib/campaigns/preference";
 import { notifyStaffOfUnhappyCustomer } from "./escalation";
+import { notifyOwnersOfKnowledgeGap } from "./knowledge-requests";
 import { readCustomerInterest } from "./interest-reading";
 import { messageWithVoice, transcribeMessageMedia } from "./voice-media";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
@@ -482,7 +483,15 @@ export async function handleInboundMessage(
   });
   const state = turn.nextState;
   if(job) {
-    await prepareWorkflowReply(job,conversationId,stateRow?.revision??0,turn);
+    const gapMessage = turn.knowledgeGap ? escalationMessage(storedInbound, turn.knowledgeGap.evidence) : null;
+    const gap = await prepareWorkflowReply(job,conversationId,stateRow?.revision??0,turn,gapMessage);
+    // Committed: a question the business's sources do not answer waits for the owner, who is told in the panel.
+    if (turn.knowledgeGap && gap) {
+      const notified = await notifyOwnersOfKnowledgeGap(businessId, conversationId, { requestId: gap.requestId, question: turn.knowledgeGap.question,
+        acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff, suspended: turn.suspended === true }).catch(() => false);
+      if (!notified) await recordCapabilityEvents([{ businessId, capability: "customer.knowledge_gap", mode: "live", conversationId,
+        point: "notify_failed", ref: `request:${gap.requestId}` }]);
+    }
     // Committed: the customer needs a person. Staff are told in both cases; with a handoff the conversation pauses after this reply.
     if (turn.escalation) {
       const messageId = escalationMessage(storedInbound, turn.escalation.evidence);
@@ -498,7 +507,8 @@ export async function handleInboundMessage(
     }
     // Persist the normal reply first. Optional acknowledgements never replace it
     // or turn a reaction persistence/provider failure into a message retry.
-    if (reactionMessageId && autoOn && conversationStatus==='active' && !(turn.handoff && !turn.advisoryHandoff) && !isIsolatedExecution()) {
+    // A suspended turn acknowledges nothing: no reaction either, while the owner is asked.
+    if (reactionMessageId && autoOn && conversationStatus==='active' && !turn.suspended && !(turn.handoff && !turn.advisoryHandoff) && !isIsolatedExecution()) {
       try {
         await runAiReaction({businessId,conversationId,messageId:reactionMessageId,text:message.text,
           channel:message.channel,accountId:String(accountId),participantId:message.externalParticipantId,

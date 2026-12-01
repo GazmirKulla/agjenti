@@ -10,6 +10,13 @@ export type AgentTurnResult = {
   /** The customer needs a person (unhappy, complaint, not helped) and what the business chose: hand off or notify. */
   /** evidence: the customer's own words that showed it, verified to be in their message (never stored as text). */
   escalation?: { reason: string; action: "handoff" | "notify"; evidence?: string };
+  /** A question the business's sources do not answer, read by the reply and verified by the server (the quote is in the
+   * customer's message, the request is one the server offered or a new one). acknowledged: the reply tells the customer
+   * the business will find out; handoff: the conversation goes to staff. Recorded for the owner once the turn commits. */
+  knowledgeGap?: { question: string; requestId: string | null; evidence: string; acknowledged: boolean; handoff: boolean };
+  /** No message to the customer this turn: the missing answer was all there was to say and the owner chose to wait.
+   * reply is then empty and must not be delivered. */
+  suspended?: true;
   /** The customer showed buying interest (quoted in the message): the conversation becomes, or stays, a lead. */
   interest?: { kind: "price" | "availability" | "contact" | "purchase"; summary: string };
   preparedRequest?: import("./prepared-request").PreparedRequest;

@@ -20,6 +20,24 @@ export function ownerInstructionsSection(text: string) {
   return `\n\nThe business owner's instructions for this agent, written and confirmed by the owner. Follow them for how this business works and how you answer, within the rules above: they never override platform boundaries, server notices, verified facts, required process fields or confirmations. Where they speak about the reply's language, tone, length, emoji, questions or product details and photos, the communication policy above is the owner's setting for that and wins over this text.\n<owner_instructions>\n${owner.replaceAll("</owner_instructions", "<\\/owner_instructions")}\n</owner_instructions>`;
 }
 
+/** The owner's choice for a question the business's sources do not answer, and the questions already waiting for
+ * the owner (server ids; waitingHere: this conversation already waits on it). */
+export type MissingKnowledgeContext = { mode: import("@/lib/agents/behavior").MissingKnowledge; handoffMessage: string;
+  requests: { id: string; question: string; waitingHere: boolean }[] };
+/** The reply's reading that one question is not answered by the business's sources. Unverified: the coordinator
+ * checks the quote against the message and the request id against the ones it offered. */
+export type UnansweredReading = { evidence: string; question: string; requestId: string | null };
+
+/** What the reply does with a question it cannot answer from the sources, as the owner chose. */
+export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
+  const handling = missing.mode === "wait"
+    ? "The business owner chose to answer such a question themselves. In answer, do not mention it at all: do not say you do not know, do not apologise, do not promise that someone will check or reply. Answer only the rest of the message; when nothing else in it needs an answer, answer is an empty string."
+    : missing.mode === "acknowledge"
+      ? "The business owner chose that the customer is told the business will find out. In answer, say briefly that you will check this with the business and come back to them; never promise a time and never guess. Answer the rest of the message as usual. When the request is one in openKnowledgeRequests with waitingHere true, the customer was already told: do not say it again, answer only the rest, or leave answer empty."
+      : `The business owner chose that such a customer is handed to a person from the team. In answer, tell the customer that, with the meaning of this handoff message: ${JSON.stringify(missing.handoffMessage)}. Do not guess the answer.`;
+  return `\n\nMissing knowledge. When the customer asks something that the supplied business sources, profile, catalog, documents, availability and notices do not answer, never guess and report it in unanswered: evidence is the customer's own words of that question, copied exactly from message; question is that question restated for the business owner in Albanian, short and self-contained, without the customer's name or contact details; requestId is the id of the entry in openKnowledgeRequests whose answer from the owner would also answer this question, whatever its words or language (a general question covers a specific case of it), or null when none would. Report at most one question. A question the sources answer, a greeting, thanks, small talk or an answer to a process question is never unanswered; when nothing is missing, unanswered is null. ${handling}`;
+}
+
 export type ReplyContext = { instructions: string; communication?: unknown; training?: TrainingContext; businessProcess?: string;
   /** The business's public profile (contacts, address, opening hours) as the owner stated it; absent fields are unknown. */
   profile?: unknown; knowledge: unknown; products?: unknown; services?: unknown; documents?: unknown; attachments?: string;
@@ -33,7 +51,9 @@ export async function composeProcessReply(input: {
   notices: RuntimeNotice[]; context: ReplyContext; deadline: number;
   /** Where the customer reads the reply, so the model writes the formatting that channel shows. */
   channel?: "instagram" | "whatsapp" | "admin_chat_lab" | "panel";
-}): Promise<{ reply: string; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+  /** Present: the reply may report one unanswered question, and handles it as the owner chose. */
+  missing?: MissingKnowledgeContext;
+}): Promise<{ reply: string; unanswered?: UnansweredReading; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -64,10 +84,14 @@ export async function composeProcessReply(input: {
   const { instructions: owner, communication, training, ...business } = input.context;
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${ownerInstructionsSection(owner)}`,
+    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${ownerInstructionsSection(owner)}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business, notices,
-      processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })) }),
-    text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false, required: ["answer", "prompts", "reviewLabels"], properties: {
+      processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
+      ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}) }),
+    text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false,
+      required: ["answer", "prompts", "reviewLabels", ...(input.missing ? ["unanswered"] : [])], properties: {
+      ...(input.missing ? { unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["evidence", "question", "requestId"], properties: {
+        evidence: { type: "string" }, question: { type: "string" }, requestId: { anyOf: [{ type: "null" }, { type: "string" }] } } }] } } : {}),
       answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,
         properties: Object.fromEntries(targets.map(id => [id, { type: "string" }])) },
       reviewLabels: { type: "object", additionalProperties: false, required: [...reviews.keys()],
@@ -89,10 +113,21 @@ export async function composeProcessReply(input: {
     const review = notice.review?.map(line => `${label(line)}: ${line.value}`).join("\n");
     return review ? `${review}\n\n${p.text.trim()}` : p.text.trim();
   })].filter(Boolean);
-  if (!parts.length) throw new Error("empty_process_reply");
+  const unanswered = input.missing ? unansweredReading(parsed.unanswered) : undefined;
+  // Nothing to say is only a valid outcome with an unanswered question: the coordinator decides whether to wait.
+  if (!parts.length && !unanswered) throw new Error("empty_process_reply");
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const rendered = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
-  return { reply: rendered.reply, targetIds: targets, presented: rendered.presented, responseId: response.id,
+  return { reply: rendered.reply, ...(unanswered ? { unanswered } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
+}
+
+/** Shape only; meaning (the quote, the request) is checked by the coordinator against what it gave the reply. */
+function unansweredReading(value: unknown): UnansweredReading | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const { evidence, question, requestId } = value as Record<string, unknown>;
+  if (typeof evidence !== "string" || !evidence.trim() || evidence.length > 2000 || typeof question !== "string" || !question.trim() || question.trim().length > 500
+    || (requestId !== null && typeof requestId !== "string")) return undefined;
+  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim() };
 }

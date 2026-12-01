@@ -123,6 +123,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
         agent.error || !agent.data ? <p className="muted-copy">Agjenti aktiv nuk u gjet. Krijoje ose aktivizoje te <Link className="inline-link" href={`${base}/agents`}>Udhëzimet</Link>.</p>
           : <HandoffMessageForm slug={slug} message={handoffMessage} updatedAt={agent.data.updated_at} fallback={defaultHandoffMessage} />),
       <AgentBehaviorSetting key="escalation" slug={slug} kind="escalation" value={behavior.escalation} />,
+      <AgentBehaviorSetting key="missingKnowledge" slug={slug} kind="missingKnowledge" value={behavior.missingKnowledge} />,
     ])}
 
     {show.has("voice") && card("voice", "Lexon mesazhet zanore dhe videot", [

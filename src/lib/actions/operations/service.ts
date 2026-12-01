@@ -66,7 +66,8 @@ function configurationRequests(operation: string, input: OperationInput, snapsho
     if (proposal.mode === "publish" || proposal.mode === "discard") return [{ type: "agent.draft", id: before.id, action: proposal.mode === "publish" ? "apply" : "discard", expected: before.updated_at }];
     throw new OperationError("Versionet e plota rikthehen nga Historiku (agent.restore).", "invalid_input");
   }
-  if (operation === "agent.behavior") return [{ type: "behavior.set", ...(input.voice !== undefined ? { voice: input.voice as boolean } : {}), ...(input.escalation !== undefined ? { escalation: input.escalation as "handoff" | "notify" | "off" } : {}) }];
+  if (operation === "agent.behavior") return [{ type: "behavior.set", ...(input.voice !== undefined ? { voice: input.voice as boolean } : {}), ...(input.escalation !== undefined ? { escalation: input.escalation as "handoff" | "notify" | "off" } : {}),
+    ...(input.missingKnowledge !== undefined ? { missingKnowledge: input.missingKnowledge as "wait" | "acknowledge" | "handoff" } : {}) }];
   if (operation === "training.save") return [{ type: "training.save", ...(input as TrainingInput), ...(input.id ? { revision: Number(snapshot.revision) } : {}) }];
   if (operation === "training.change") return [input.action === "delete" ? { type: "training.delete", id: String(input.id), revision: Number(input.revision) }
     : { type: "training.active", id: String(input.id), is_active: input.action === "enable", revision: Number(input.revision) }];
@@ -168,6 +169,7 @@ export async function prepareOperation(businessId: string, userId: string, key: 
   else if (operation === "agent.behavior") {
     if (input.voice !== undefined && typeof input.voice !== "boolean") throw new OperationError("Zgjidh Po ose Jo për mesazhet zanore.", "invalid_input");
     if (input.escalation !== undefined && !["handoff", "notify", "off"].includes(String(input.escalation))) throw new OperationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.", "invalid_input");
+    if (input.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(String(input.missingKnowledge))) throw new OperationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.", "invalid_input");
     snapshot = { ...(await loadAgentBehavior(businessId)) };
   } else if (operation === "sources.refresh") {
     const sources = await businessSources(businessId);

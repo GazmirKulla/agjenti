@@ -48,6 +48,7 @@ import { agentProfileContext, readProfile, statedSections } from "@/lib/business
 import { readAgentContact } from "@/lib/conversations/profile";
 import { prospectTurnContext } from "@/lib/prospects/turn-context";
 import { replyProductPhotos } from "@/lib/conversations/reply-photos";
+import { openKnowledgeRequests } from "@/lib/conversations/knowledge-requests";
 import { loadAutomaticVersion } from "./automatic-process";
 
 /** One process runtime for authenticated live channels and isolated previews. */
@@ -272,15 +273,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // Counted only when its quote is in what the customer wrote (or said, transcribed); then the business's choice applies.
   const quoted = (quote: string) => params.message.toLocaleLowerCase().replace(/\s+/g, " ").includes(quote.toLocaleLowerCase().replace(/\s+/g, " ").trim());
   const behavior = await behaviorRead;
+  let handoffWording: string | undefined;
+  try { handoffWording = agent?.communication ? parseCommunicationPolicy(agent.communication).handoffMessage : undefined; } catch { handoffWording = undefined; }
   const unhappy = escalation && quoted(escalation.evidence) && behavior.escalation !== "off" && (!modules || modules.includes("inbox"))
     && !notices.some(n => n.kind === "handoff") ? { reason: escalation.reason, action: behavior.escalation, evidence: escalation.evidence } : undefined;
-  if (unhappy?.action === "handoff") {
-    let wording: string | undefined;
-    try { wording = agent?.communication ? parseCommunicationPolicy(agent.communication).handoffMessage : undefined; } catch { wording = undefined; }
-    notices.push({ kind: "handoff", text: `${wording ?? defaultHandoffMessage} (The customer needs a person: ${unhappy.reason}. Acknowledge how they feel briefly, without arguing.)` });
-  }
+  if (unhappy?.action === "handoff")
+    notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer needs a person: ${unhappy.reason}. Acknowledge how they feel briefly, without arguing.)` });
   const lead = interest && quoted(interest.evidence) ? { kind: interest.kind, summary: interest.summary } : undefined;
-  const handoff = notices.some(n => n.kind === "handoff");
+  let handoff = notices.some(n => n.kind === "handoff");
   if (handoff && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
   if (handoff && mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
   // Free times the server verified, in the business's local time: for the day the customer chose, or the
@@ -365,9 +365,40 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
     capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });
   }
-  const composed = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source,
+  // The owner's choice for a question the business's sources do not answer, with the questions already waiting for
+  // the owner. Unreadable requests leave the reply as before (it says it does not have the information), never silent.
+  const requests = await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
+  if (!requests) trace?.({ stage: "context", label: "Knowledge requests unavailable; reply cannot wait for the owner", status: "error" });
+  const missing = requests ? { requests, handoffMessage: handoffWording ?? defaultHandoffMessage,
+    mode: behavior.missingKnowledge === "handoff" && modules && !modules.includes("inbox") ? "wait" as const : behavior.missingKnowledge } : undefined;
+  const composed = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source, missing,
     context: { ...context, availability, training, profileMemory: state.profileMemory,
       documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline });
+  // The reply's reading of a question the sources do not answer counts only with the customer's own words and a
+  // request the server offered (or a new one); then the owner's choice applies.
+  const unanswered = composed.unanswered && missing && quoted(composed.unanswered.evidence)
+    && (composed.unanswered.requestId === null || missing.requests.some(request => request.id === composed.unanswered!.requestId)) ? composed.unanswered : undefined;
+  if (composed.unanswered && !unanswered)
+    capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "refused",
+      reason: quoted(composed.unanswered.evidence) ? "request_not_offered" : "quote_not_in_message" });
+  // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait:
+  // no process question, approval, offer, handoff or other notice is left unsaid.
+  const suspended = Boolean(unanswered) && missing?.mode === "wait" && !composed.reply.trim() && !composed.targetIds.length && !notices.length && !handoff;
+  if (!composed.reply.trim() && !suspended) throw new Error("empty_process_reply");
+  const gapHandoff = Boolean(unanswered) && missing?.mode === "handoff";
+  if (gapHandoff) {
+    handoff = true;
+    if (mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
+  }
+  const knowledgeGap = unanswered && missing ? { question: unanswered.question, requestId: unanswered.requestId, evidence: unanswered.evidence,
+    acknowledged: missing.mode === "acknowledge" && !suspended, handoff: gapHandoff } : undefined;
+  if (knowledgeGap) {
+    if (mode === "test") recordExternalAction({ kind: "knowledge.request", disposition: "SIMULATED", detail: suspended ? "no_customer_message" : missing!.mode });
+    capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id,
+      point: suspended ? "suspended" : gapHandoff ? "handed_off" : knowledgeGap.acknowledged ? "acknowledged" : "partial" });
+  }
+  trace?.({ stage: "ai", label: "Missing knowledge", data: { mode: missing?.mode ?? null, offered: missing?.requests.map(request => request.id) ?? [],
+    reading: composed.unanswered ? { requestId: composed.unanswered.requestId, accepted: Boolean(unanswered) } : null, suspended } });
   // The isolated session token is issued together with this reply. Live channels require the SQL delivery receipt.
   const expectedRevision = state.revision;
   delete state.pendingTurn;
@@ -384,8 +415,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const closed = handoff || Object.values(state.instances).some(instance => ended.has(instance.status)
     && !(Object.hasOwn(startState.instances, instance.id) && ended.has(startState.instances[instance.id].status)));
   const storedAt = Date.now();
+  // A suspended turn wrote nothing to the customer: the history keeps only what they said.
   state.history = [...history, { role: "user" as const, content: params.message, at: storedAt },
-    { role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }].slice(-16);
+    ...(suspended ? [] : [{ role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }])].slice(-16);
   trace?.({ stage: "workflow", label: "Process checkpoint prepared", data: { eventId: event.id, previousRevision: beforeRevision, revision: state.revision,
     instances: Object.values(state.instances).map(i => ({ id: i.id, definitionId: i.definitionId, versionId: i.versionId, stepId: i.stepId, status: i.status, waitId: i.wait?.id })),
     presentedTargetIds: composed.targetIds, mode } });
@@ -402,6 +434,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(transport ? { processCheckpoint: { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } } : {}), reply: composed.reply, nextState, previousResponseId: null, workflowId: null, productName: null, capabilityEvents,
     ...(unhappy ? { escalation: unhappy } : {}),
     ...(lead ? { interest: lead } : {}),
+    ...(knowledgeGap ? { knowledgeGap } : {}),
+    ...(suspended ? { suspended: true as const } : {}),
     ...(composed.presented?.kind === "product" ? { presentedProducts: [...composed.presented.items] } : {}),
     ...(productPhotos.length ? { productPhotos } : {}),
     ...(composed.presented?.kind === "service" ? { presentedServices: [...composed.presented.items] } : {}),

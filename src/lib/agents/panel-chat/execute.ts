@@ -8,6 +8,8 @@ import { readStoredConversationState } from "@/lib/orchestration/stored-state";
 import { digest } from "@/lib/orchestration/definition";
 import { processConversationMessage } from "@/lib/conversations/process-conversation-message";
 import type { TestChatResult } from "../test-chat/types";
+import { notifyOwnersOfKnowledgeGap, recordedGap } from "@/lib/conversations/knowledge-requests";
+import { recordCapabilityEvents } from "@/lib/tracking/events";
 export type PanelScope = { businessId: string; userId: string; streamId: string };
 /** Same coordinator and effect guards as inbound. No browser checkpoints or Meta sends. */
 export async function runPanelChat(scope: PanelScope) {
@@ -64,15 +66,23 @@ export async function runPanelChat(scope: PanelScope) {
         if (!checkpoint || snapshot.mode !== "live" || snapshot.businessId !== scope.businessId || snapshot.conversationId !== job.conversation_id
           || checkpoint.event.businessId !== scope.businessId || checkpoint.event.conversationId !== job.conversation_id
           || checkpoint.expectedRevision !== snapshot.revision - 1) throw new Error("Invalid panel process checkpoint");
+        if (turn.suspended && (!turn.knowledgeGap || checkpoint.targetIds.length || turn.handoff)) throw new Error("Invalid suspended panel turn");
         const committed = await db.rpc("finish_process_panel_chat", { p_id: job.id, p_token: job.lease_token,
           p_revision: checkpoint.expectedRevision, p_state: snapshot, p_event: checkpoint.event.id, p_event_hash: digest(checkpoint.event),
-          p_reply: turn.reply, p_targets: checkpoint.targetIds, p_result: encryptSecret(JSON.stringify(result)),
-          p_handoff: Boolean(turn.handoff && !turn.advisoryHandoff) });
+          p_reply: turn.suspended ? null : turn.reply, p_targets: checkpoint.targetIds, p_result: encryptSecret(JSON.stringify(result)),
+          p_handoff: Boolean(turn.handoff && !turn.advisoryHandoff),
+          ...(turn.knowledgeGap ? { p_gap: { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId }, p_acknowledged: turn.knowledgeGap.acknowledged } : {}) });
         if (committed.error) {
           if (generatedTitle) await recordSystem("assistant.conversation_title", "failed", { businessId: scope.businessId, reason: "storage:failed", ref: scope.streamId });
           throw new Error("Panel process result commit failed");
         }
         if (generatedTitle) await recordSystem("assistant.conversation_title", "stored", { businessId: scope.businessId, ref: scope.streamId });
+        // Committed: the question the Agent could not answer waits for the owner, as in a real conversation.
+        const gap = turn.knowledgeGap ? recordedGap(committed.data) : null;
+        if (turn.knowledgeGap && gap && !await notifyOwnersOfKnowledgeGap(scope.businessId, job.conversation_id, { requestId: gap.requestId, question: turn.knowledgeGap.question,
+          acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff, suspended: turn.suspended === true }).catch(() => false))
+          await recordCapabilityEvents([{ businessId: scope.businessId, capability: "customer.knowledge_gap", mode: "live", conversationId: job.conversation_id,
+            point: "notify_failed", ref: `request:${gap.requestId}` }]);
         processed++;
         continue;
       }

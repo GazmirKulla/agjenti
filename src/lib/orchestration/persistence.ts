@@ -12,8 +12,13 @@ export async function commitProcessCheckpoint(input: {
   transition: Transition;
   lease: ProcessLease;
   reply?: { text: string; presentedTargetIds: string[] };
-}): Promise<{ replayed: boolean; state: Snapshot; revision: number }> {
-  const { data, error } = await createServiceSupabase().rpc("commit_process_checkpoint", {
+  /** A question the business's sources did not answer, recorded for the owner in the same transaction. Without a
+   * reply the job ends there (no outgoing message). message: the stored customer message it came from. */
+  gap?: { question: string; requestId: string | null; message: string | null; acknowledged: boolean; handoff: boolean };
+}): Promise<{ replayed: boolean; state: Snapshot; revision: number; gap?: unknown }> {
+  const { data, error } = await createServiceSupabase().rpc(input.gap ? "commit_process_knowledge_gap" : "commit_process_checkpoint", {
+    ...(input.gap ? { p_gap: { question: input.gap.question, requestId: input.gap.requestId }, p_message: input.gap.message,
+      p_acknowledged: input.gap.acknowledged, p_handoff: input.gap.handoff } : {}),
     p_business: input.event.businessId,
     p_conversation: input.event.conversationId,
     p_job: input.lease.jobId,

@@ -31,12 +31,15 @@ const abandoned = { abandoned: "failure" } as const;
 
 export const customerCapabilities = {
   "customer.reply": { agent: "customer", module: "inbox", label: "Përgjigjja te klienti", entry: null,
-    exits: { sent: "success", ignored: "neutral", failed: "failure", attempt_failed: "failure" },
+    exits: { sent: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure" },
     emittedBy: ["src/lib/conversations/workflow-queue.ts"] },
   "customer.voice": { agent: "customer", module: "inbox", label: "Lexon mesazhet zanore dhe videot", entry: null,
     exits: { transcribed: "success", not_heard: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.escalation": { agent: "customer", module: "inbox", label: "Kupton kur klientit i duhet një person", entry: null,
     exits: { handed_off: "handoff", notified: "handoff" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
+  "customer.knowledge_gap": { agent: "customer", module: "knowledge", label: "Pyetja që njohuritë nuk e përgjigjen, te pronari", entry: null,
+    exits: { suspended: "handoff", acknowledged: "handoff", handed_off: "handoff", partial: "neutral", refused: "failure", notify_failed: "failure" },
+    emittedBy: ["src/lib/orchestration/conversation.ts", "src/lib/conversations/handle-inbound.ts", "src/lib/agents/panel-chat/execute.ts"] },
   "customer.lead": { agent: "customer", module: "inbox", label: "Shënon bisedën si lead kur klienti shfaq interes", entry: null,
     exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.order": { agent: "customer", module: "orders", label: "Merr porosi me numër të përhershëm", entry: "started",

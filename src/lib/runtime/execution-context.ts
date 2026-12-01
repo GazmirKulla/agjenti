@@ -13,6 +13,7 @@ export type ExternalActionKind =
   | "orders.status"
   | "payment.process"
   | "staff.handoff"
+  | "knowledge.request"
   | "provider.http"
   | "provider.token_refresh"
   | "customer.message"

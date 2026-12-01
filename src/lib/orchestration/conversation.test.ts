@@ -1,13 +1,16 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initialSnapshot } from "./contracts";
 import { emptyState } from "@/lib/workflows/state";
 import { runIsolated } from "@/lib/runtime/isolated-run";
 import { processConversation } from "./conversation";
 
-const { load, interpret, compose, slots, persist, fixture } = vi.hoisted(() => ({
-  load: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), persist: vi.fn(),
-  fixture: { enabled: false, serviceId: "11111111-1111-4111-8111-111111111111" },
+const { load, interpret, compose, slots, persist, fixture, requests } = vi.hoisted(() => ({
+  load: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), persist: vi.fn(), requests: vi.fn(),
+  fixture: { enabled: false, serviceId: "11111111-1111-4111-8111-111111111111", missingKnowledge: "wait" as "wait" | "acknowledge" | "handoff", modules: null as string[] | null },
 }));
+vi.mock("@/lib/conversations/knowledge-requests", () => ({ openKnowledgeRequests: requests }));
+vi.mock("@/lib/agents/behavior", async original => ({ ...await original<object>(),
+  loadAgentBehavior: async () => ({ voice: true, escalation: "handoff", missingKnowledge: fixture.missingKnowledge }) }));
 vi.mock("@/lib/campaigns/service", () => ({ campaignContext: async () => [] }));
 vi.mock("@/lib/calendar/service", async original => ({ ...await original<object>(), availableSlots: slots, persistBooking: persist }));
 
@@ -19,7 +22,7 @@ vi.mock("./persistence", () => ({
   commitProcessCheckpoint: async (input: { transition: { state: unknown } }) => ({ state: input.transition.state, replayed: false }),
   processExecutionStore: () => ({ claim: async (state: unknown) => ({ state, replayed: false }), finish: vi.fn() }),
 }));
-vi.mock("@/lib/capabilities/enforcement", async original => ({ ...await original<object>(), requireRuntimeModules: async () => {}, runtimeModules: async () => fixture.enabled ? ["services", "workflows", "bookings"] : [] }));
+vi.mock("@/lib/capabilities/enforcement", async original => ({ ...await original<object>(), requireRuntimeModules: async () => {}, runtimeModules: async () => fixture.modules ?? (fixture.enabled ? ["services", "workflows", "bookings"] : []) }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => {
   return { from: (table: string) => {
     const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({
@@ -33,7 +36,7 @@ vi.mock("@/lib/agents/business-grounding", () => ({ readBusinessGrounding: async
   knowledge: { status: "no_match", records: [] }, products: { status: "unavailable", records: [] }, services: { status: "complete", records: fixture.enabled ? [{ id: fixture.serviceId, name: "Konsultë", booking_enabled: true }] : [] },
 }) }));
 vi.mock("./respond", () => ({ composeProcessReply: compose }));
-beforeEach(() => { vi.clearAllMocks(); fixture.enabled = false; load.mockResolvedValue(null);
+beforeEach(() => { vi.clearAllMocks(); fixture.enabled = false; fixture.missingKnowledge = "wait"; fixture.modules = null; requests.mockResolvedValue(null); load.mockResolvedValue(null);
   compose.mockResolvedValue({ reply: "Information answer", targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 }); });
 const params = () => ({ businessId: "business", message: "Continue", hasPhoto: false, mode: "test" as const,
   state: { ...emptyState(), runtime: initialSnapshot("business", "conversation", "test") } });
@@ -181,4 +184,63 @@ it("books from a service, day and time given over several messages, and never re
   // A new request cannot quote the finished booking's day and time.
   notices = await turn("Edhe një tjetër", [{ kind: "start", definitionId: "auto_booking", versionId: "v", evidence: "Edhe një tjetër", initialFacts: fromEarlier.slice(1, 3) }]);
   expect(notices).toContainEqual(expect.objectContaining({ kind: "clarify", reason: "invalid_evidence" }));
+});
+
+describe("a question the business's sources do not answer", () => {
+  const message = "Sa kushton dhe a dërgoni në Kosovë?";
+  const turn = () => runIsolated(() => processConversation({ ...params(), message, state: emptyState() }));
+  const gap = (requestId: string | null = null, evidence = "a dërgoni në Kosovë?") => ({ evidence, question: "A bëjmë dërgesa në Kosovë?", requestId });
+  beforeEach(() => {
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false }, model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
+    requests.mockResolvedValue([{ id: "request-1", question: "A bëjmë dërgesa jashtë?", waitingHere: false }]);
+  });
+  it("writes nothing to the customer when that question was all there was to say and the owner chose to wait", async () => {
+    compose.mockResolvedValue({ reply: "", unanswered: gap("request-1"), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(result).toMatchObject({ suspended: true, reply: "", knowledgeGap: { requestId: "request-1", acknowledged: false, handoff: false } });
+    expect(result.nextState.recentMessages).toEqual([expect.objectContaining({ role: "user", content: message })]);
+    expect(result.externalActions).toContainEqual({ kind: "knowledge.request", disposition: "SIMULATED", detail: "no_customer_message" });
+    expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.knowledge_gap", point: "suspended" }));
+    expect(compose.mock.calls[0][0].missing).toMatchObject({ mode: "wait", requests: [{ id: "request-1" }] });
+  });
+  it("sends the part it can answer and keeps the question for the owner", async () => {
+    compose.mockResolvedValue({ reply: "Kushton 20 €.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(result.suspended).toBeUndefined();
+    expect(result).toMatchObject({ reply: "Kushton 20 €.", knowledgeGap: { requestId: null } });
+    expect(result.nextState.recentMessages).toHaveLength(2);
+  });
+  it("does not trust a quote that is not in the message or a request it did not offer", async () => {
+    compose.mockResolvedValue({ reply: "", unanswered: gap(null, "a hapeni të dielën?"), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    await expect(turn()).rejects.toThrow("empty_process_reply");
+    compose.mockResolvedValue({ reply: "Kushton 20 €.", unanswered: gap("request-from-elsewhere"), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(result.knowledgeGap).toBeUndefined();
+    expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.knowledge_gap", point: "refused", reason: "request_not_offered" }));
+  });
+  it("never goes silent while a process question is still to be asked", async () => {
+    compose.mockResolvedValue({ reply: "", unanswered: gap(), targetIds: ["wait-1"], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    await expect(turn()).rejects.toThrow("empty_process_reply");
+  });
+  it("cannot wait for the owner when the open questions cannot be read", async () => {
+    requests.mockResolvedValue(null);
+    compose.mockResolvedValue({ reply: "", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    await expect(turn()).rejects.toThrow("empty_process_reply");
+    expect(compose.mock.calls[0][0].missing).toBeUndefined();
+  });
+  it("tells the customer, or hands them to staff, as the owner chose", async () => {
+    fixture.missingKnowledge = "acknowledge";
+    compose.mockResolvedValue({ reply: "Do ta pyes biznesin dhe të kthehem.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ knowledgeGap: { acknowledged: true, handoff: false } });
+    fixture.missingKnowledge = "handoff"; fixture.modules = ["inbox"];
+    compose.mockResolvedValue({ reply: "Po të lidh me stafin.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const handed = await turn();
+    expect(handed).toMatchObject({ handoff: true, knowledgeGap: { handoff: true } });
+    expect(handed.nextState.runtime).toMatchObject({ handoffRequested: true });
+    // Without the inbox there is no staff to hand to: the reply waits for the owner instead.
+    fixture.modules = [];
+    compose.mockResolvedValue({ reply: "", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    expect(await turn()).toMatchObject({ suspended: true, knowledgeGap: { handoff: false } });
+    expect(compose.mock.calls.at(-1)![0].missing.mode).toBe("wait");
+  });
 });

@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[] }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: m.from }) }));
 vi.mock("./handle-inbound", () => ({ handleInboundMessage: m.handle }));
@@ -279,4 +279,39 @@ it("leaves the connection as it is after an ordinary send failure", async () => 
     m.rpc.mockResolvedValueOnce({ data: [structuredClone(job)], error: null }).mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: [], error: null });
     await runWorkflowQueue();
     expect(m.writes).not.toContainEqual(expect.objectContaining({ status: "expired" }));
+});
+describe("a turn suspended for missing knowledge", () => {
+    const gapTurn = (state: ReturnType<typeof initialSnapshot>, extra: Partial<AgentTurnResult> = {}) => ({ nextState: { runtime: state }, reply: "",
+        processCheckpoint: { event: { id: "event", actor: "customer", businessId: business, conversationId: "conversation", message: "A dërgoni në Kosovë?" }, expectedRevision: 4, targetIds: [] },
+        knowledgeGap: { question: "A bëjmë dërgesa në Kosovë?", requestId: null, evidence: "dërgoni në Kosovë", acknowledged: false, handoff: false }, suspended: true, ...extra }) as unknown as AgentTurnResult;
+    it("commits the checkpoint and the owner's question together, with no reply to send", async () => {
+        const queued = { ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage };
+        const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        m.rpc.mockResolvedValue({ data: { replayed: false, revision: 5, state, gap: { requestId: "request", created: true, linkId: "link" } }, error: null });
+        const gap = await prepareWorkflowReply(queued, "conversation", 4, gapTurn(state), "message");
+        expect(m.rpc).toHaveBeenCalledOnce();
+        const [name, args] = m.rpc.mock.calls[0];
+        expect(name).toBe("commit_process_knowledge_gap");
+        expect(args).toMatchObject({ p_reply: null, p_targets: [], p_message: "message", p_acknowledged: false, p_handoff: false,
+            p_gap: { question: "A bëjmë dërgesa në Kosovë?", requestId: null } });
+        expect(queued).toMatchObject({ status: "suspended", reply: null });
+        expect(gap).toEqual({ requestId: "request", created: true, linkId: "link" });
+    });
+    it("refuses silence that would leave a process question, approval or handoff unsaid", async () => {
+        const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        for (const extra of [{ processCheckpoint: { event: { id: "event", actor: "customer", businessId: business, conversationId: "conversation", message: "x" }, expectedRevision: 4, targetIds: ["wait"] } }, { handoff: true }, { knowledgeGap: undefined }]) {
+            const queued = { ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage };
+            await expect(prepareWorkflowReply(queued, "conversation", 4, gapTurn(state, extra as Partial<AgentTurnResult>))).rejects.toThrow("Invalid suspended turn");
+            expect(queued.status).toBe("processing");
+        }
+        expect(m.rpc).not.toHaveBeenCalled();
+    });
+    it("keeps a partial answer sendable and records its question with it", async () => {
+        const queued = { ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage };
+        const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        m.rpc.mockResolvedValue({ data: { replayed: false, revision: 5, state, gap: { requestId: "request", created: false, linkId: "link" } }, error: null });
+        await prepareWorkflowReply(queued, "conversation", 4, gapTurn(state, { suspended: undefined, reply: "Çmimi është 20 €." }), null);
+        expect(m.rpc).toHaveBeenCalledWith("commit_process_knowledge_gap", expect.objectContaining({ p_reply: "Çmimi është 20 €.", p_message: null }));
+        expect(queued).toMatchObject({ status: "prepared", reply: "Çmimi është 20 €." });
+    });
 });

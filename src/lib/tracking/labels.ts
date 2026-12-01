@@ -41,6 +41,7 @@ const pointLabels: Record<string, string> = {
   failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", execution_failed: "Ekzekutimi dështoi",
   attempt_failed: "Përpjekje e dështuar", handed_off: "Kaloi te stafi", ignored: "Pa përgjigje", left_unpaid: "U la pa paguar", rejected: "Webi e refuzoi", unverified: "Dërgimi nuk u verifikua",
   step_failed: "Një hap dështoi", webhook_failed: "Mesazhet nuk u aktivizuan", profile_incomplete: "Meta nuk ktheu llogarinë profesionale",
+  suspended: "Pret përgjigjen e pronarit", acknowledged: "I tha klientit se do ta mësojë", partial: "U përgjigj vetëm pjesës tjetër", notify_failed: "Pronari nuk u njoftua",
   expired: "Skadoi pa u dërguar", refresh_failed: "Rifreskimi dështoi", token_rejected: "Meta e refuzoi token-in, duhet rilidhur", checkout_failed: "Faqja e pagesës nuk u hap", payment_failed: "Pagesa dështoi",
 };
 const reasonLabels: Record<string, string> = {
@@ -60,6 +61,8 @@ const reasonLabels: Record<string, string> = {
   unknown_account: "llogari e panjohur", token_unreadable: "token-i nuk u lexua", no_conversation: "biseda nuk u krijua", duplicate: "mesazh i dyfishtë",
   marketing_preference: "klienti ndryshoi pëlqimin për oferta", auto_reply_off: "përgjigjet automatike janë të fikura",
   conversation_paused: "biseda është te stafi", conversation_closed: "biseda është e mbyllur", no_reply_prepared: "Agjenti nuk përgatiti përgjigje",
+  awaiting_knowledge: "pret përgjigjen e pronarit për një pyetje pa njohuri", quote_not_in_message: "fjalët e cituara nuk janë në mesazh",
+  request_not_offered: "pyetja e pronarit nuk ishte nga ato të hapura",
   timeout: "nuk u përgjigj në kohë", nothing_queued: "asnjë burim për t'u lexuar", token_rejected: "Meta e refuzoi token-in",
   order_mismatch: "porosia në POK nuk përputhet", paid_not_applied: "u pagua, por paketa nuk u përditësua", meta_unknown: "Meta pa kod gabimi",
 };

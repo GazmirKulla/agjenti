@@ -121,12 +121,12 @@ export function HandoffMessageForm({ slug, message, updatedAt, fallback }: { slu
   </div>;
 }
 
-/** Whether the agent reads voice messages and videos, and what it does when a customer needs a person. */
-export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind: "voice" | "escalation"; value: boolean | string }) {
+/** Whether the agent reads voice messages and videos, what it does when a customer needs a person, and when it does not know the answer. */
+export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind: "voice" | "escalation" | "missingKnowledge"; value: boolean | string }) {
   const router = useRouter();
   const [result, setResult] = useState<Result>({});
   const [pending, start] = useTransition();
-  const save = (patch: { voice?: boolean; escalation?: string }) => start(async () => {
+  const save = (patch: { voice?: boolean; escalation?: string; missingKnowledge?: string }) => start(async () => {
     setResult({});
     const response = await saveAgentBehavior(slug, patch);
     setResult(response);
@@ -139,6 +139,17 @@ export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind
     </label>
     <Feedback result={result} />
   </div>;
+  if (kind === "missingKnowledge") return <fieldset className="grid gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
+    <legend className="capability-part-title"><Icon name="knowledge" size={16} />Kur njohuritë e biznesit nuk e kanë përgjigjen</legend>
+    {([["wait", "Pret përgjigjen tënde", "Agjenti nuk i shkruan klientit për këtë pyetje. Ti merr njoftim te Kreu me pyetjen, dhe biseda shfaqet si e papërgjigjur."],
+      ["acknowledge", "I thotë klientit se do ta mësojë", "Agjenti i thotë klientit se do ta pyesë biznesin dhe të njofton ty."],
+      ["handoff", "Ia kalon stafit", "Agjenti i thotë klientit mesazhin e kalimit dhe nuk përgjigjet më derisa ta rifillosh bisedën."]] as const).map(([option, title, hint]) =>
+      <label key={option} className="form-label" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+        <input type="radio" name="missingKnowledge" checked={value === option} disabled={pending} onChange={() => save({ missingKnowledge: option })} />
+        <span><strong>{title}</strong><br /><small className="muted-copy">{hint}</small></span>
+      </label>)}
+    <Feedback result={result} />
+  </fieldset>;
   const options = [["handoff", "Ia kalon stafit", "Agjenti i thotë klientit mesazhin e kalimit dhe nuk përgjigjet më derisa ta rifillosh bisedën."],
     ["notify", "Vetëm të njofton", "Agjenti vazhdon të përgjigjet dhe ti merr njoftim te paneli."],
     ["off", "Asgjë", "Agjenti vazhdon si zakonisht."]] as const;

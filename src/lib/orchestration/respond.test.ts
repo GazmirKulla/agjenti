@@ -123,3 +123,35 @@ describe("the review a customer approves", () => {
     expect(create.mock.calls[0][0].text.format.schema.properties.reviewLabels).toMatchObject({ required: ["w"], properties: { w: { required: Object.keys(labels) } } });
   });
 });
+describe("a question the business's sources do not answer", () => {
+  const missing = { mode: "wait" as const, handoffMessage: "Po të lidh me stafin.", requests: [{ id: "request-1", question: "A dërgoni jashtë vendit?", waitingHere: false }] };
+  const reply = (answer: string, unanswered: unknown) => create.mockResolvedValue({ status: "completed", id: "response",
+    output_text: JSON.stringify({ answer, prompts: {}, reviewLabels: {}, unanswered }) });
+  it("asks for it in the schema, gives the open questions as data and the owner's choice as instruction", async () => {
+    reply("", { evidence: "Do you ship to Austria?", question: "A dërgojmë në Austri?", requestId: "request-1" });
+    const result = await composeProcessReply({ ...input(), message: "Do you ship to Austria?", missing });
+    expect(result).toMatchObject({ reply: "", unanswered: { evidence: "Do you ship to Austria?", requestId: "request-1" } });
+    const request = create.mock.calls[0][0];
+    expect(request.text.format.schema.required).toContain("unanswered");
+    expect(JSON.parse(request.input).openKnowledgeRequests).toEqual(missing.requests);
+    expect(request.instructions).toContain("do not mention it at all");
+    expect(request.instructions).not.toContain("A dërgoni jashtë vendit?");
+  });
+  it("still refuses an empty reply that reports nothing missing", async () => {
+    reply("", null);
+    await expect(composeProcessReply({ ...input(), missing })).rejects.toThrow("empty_process_reply");
+    reply("", { evidence: " ", question: "x", requestId: null });
+    await expect(composeProcessReply({ ...input(), missing })).rejects.toThrow("empty_process_reply");
+  });
+  it("describes each of the owner's choices, and nothing when the reply cannot wait", async () => {
+    reply("Answer", null);
+    await composeProcessReply({ ...input(), missing: { ...missing, mode: "acknowledge" } });
+    await composeProcessReply({ ...input(), missing: { ...missing, mode: "handoff" } });
+    await composeProcessReply(input());
+    const [acknowledge, handoff, none] = create.mock.calls.map(call => call[0]);
+    expect(acknowledge.instructions).toContain("you will check this with the business");
+    expect(handoff.instructions).toContain("Po të lidh me stafin.");
+    expect(none.instructions).not.toContain("Missing knowledge.");
+    expect(none.text.format.schema.required).not.toContain("unanswered");
+  });
+});

@@ -17,6 +17,7 @@ import { InboundPersistenceError } from "./inbound-persistence-error";
 import { isIsolatedExecution, refuseIsolatedEffect } from "@/lib/runtime/execution-context";
 import { fragmentKind, testInputBatch } from "./message-batch";
 import { commitProcessCheckpoint } from "@/lib/orchestration/persistence";
+import { recordedGap } from "./knowledge-requests";
 export type WorkflowJob = {
     id: number;
     business_id: string;
@@ -55,7 +56,12 @@ export async function enqueueWorkflowMessage(message: NormalizedIncomingMessage)
         throw new Error("Queue persistence failed");
     return true;
 }
-export async function prepareWorkflowReply(job: WorkflowJob, conversationId: string, revision: number, turn: AgentTurnResult) {
+/**
+ * Commits the turn and prepares its reply for sending. A suspended turn (nothing to say but the question the owner
+ * must answer) commits without a reply: the job ends there and job.status becomes "suspended". gapMessage is the
+ * stored customer message a knowledge gap came from. Returns the gap as the database recorded it.
+ */
+export async function prepareWorkflowReply(job: WorkflowJob, conversationId: string, revision: number, turn: AgentTurnResult, gapMessage: string | null = null) {
     if (isIsolatedExecution()) refuseIsolatedEffect("background_job", "prepare_workflow_reply");
     if (turn.nextState.runtime) {
         const envelope = turn.processCheckpoint;
@@ -63,9 +69,21 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
         if (!envelope || state.mode !== "live" || state.businessId !== job.business_id || state.conversationId !== conversationId
             || envelope.event.businessId !== job.business_id || envelope.event.conversationId !== conversationId
             || envelope.expectedRevision < revision || state.revision !== envelope.expectedRevision + 1) throw new Error("Invalid process delivery envelope");
+        if (turn.suspended && (!turn.knowledgeGap || envelope.targetIds.length || turn.handoff)) throw new Error("Invalid suspended turn");
+        const gap = turn.knowledgeGap ? { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId, message: gapMessage,
+            acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff } : undefined;
         const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
             transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token },
-            reply: { text: turn.reply, presentedTargetIds: envelope.targetIds } });
+            ...(turn.suspended ? {} : { reply: { text: turn.reply, presentedTargetIds: envelope.targetIds } }), gap });
+        if (turn.suspended) {
+            // Nothing to send: the database ended the job with the checkpoint. Recorded once, never on a replay.
+            if (!receipt.replayed) await recordCapabilityEvents((turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const })));
+            job.conversation_id = conversationId;
+            job.process_runtime = true;
+            job.reply = null;
+            job.status = "suspended";
+            return recordedGap(receipt.gap);
+        }
         // On replay the database's prepared text is authoritative, not regenerated prose.
         if (receipt.replayed) {
             const { data, error } = await createServiceSupabase().from("workflow_inbound_queue").select("reply,status,reply_media")
@@ -82,7 +100,7 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
         job.conversation_id = conversationId;
         job.process_runtime = true;
         job.status = "prepared";
-        return;
+        return recordedGap(receipt.gap);
     }
     throw new Error("Native process checkpoint required");
 }
@@ -240,6 +258,10 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             }
             if (job.status === "prepared")
                 await sendPrepared(job);
+            else if (job.status === "suspended")
+                // The turn committed without a message: the owner was asked, the customer is not written to.
+                await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "suspended", reason: "awaiting_knowledge", mode: "live",
+                    conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}` }]);
             else
             {
                 await db.from("workflow_inbound_queue").update({ status: "ignored", leased_until: null }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", "processing").throwOnError();
