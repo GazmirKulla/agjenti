@@ -60,13 +60,18 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (mode === "live" && !transport) throw new TransitionError("process_transport_cutover_required");
   // A state from another business, mode or conversation stops here, before anything of the business is read.
   if (existing && (existing.businessId !== params.businessId || existing.mode !== mode || transport && existing.conversationId !== transport.conversationId)) throw new TransitionError("event_scope_mismatch");
-  const own = params.visualPreview ?? await loadVisualVersion(params.businessId);
-  // Without a workflow of its own the business gets the automatic process built from its modules and settings.
-  // With one, orders still come only from the automatic process: a workflow never creates orders.
-  const current: ProcessVersion | null = own ?? await loadAutomaticVersion(params.businessId);
-  const ordersAlongside = own ? await loadAutomaticVersion(params.businessId, { ordersAlongside: true }) : null;
-  if (current && current.businessId !== params.businessId || ordersAlongside && ordersAlongside.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
-  const currentVersions: ProcessVersion[] = [...(current ? [current] : []), ...(ordersAlongside ? [ordersAlongside] : [])];
+  if (params.visualPreview && params.visualPreview.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
+  const modules = await runtimeModules(params.businessId);
+  // The Workflows module is for the owner's own processes; orders and bookings never depend on it.
+  const ownAllowed = !modules || modules.includes("workflows");
+  const own = ownAllowed ? params.visualPreview ?? await loadVisualVersion(params.businessId) : null;
+  if (own && own.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
+  // Without a process of its own the business gets the automatic one, built from its products, services and settings.
+  // Next to one, the automatic process keeps what that process does not do itself (orders always), one path per request.
+  const current: ProcessVersion | null = own ?? await loadAutomaticVersion(params.businessId, { ignoreOwn: !ownAllowed });
+  const alongside = own ? await loadAutomaticVersion(params.businessId, { alongside: own.graph }) : null;
+  if (current && current.businessId !== params.businessId || alongside && alongside.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
+  const currentVersions: ProcessVersion[] = [...(current ? [current] : []), ...(alongside ? [alongside] : [])];
   const versions = new Map(currentVersions.map(v => [v.id, v]));
   for (const versionId of new Set(Object.values(existing?.instances ?? {}).flatMap(i => [i.versionId, ...(i.productWorkflow?.versionId ? [i.productWorkflow.versionId] : [])]).concat(Object.values(existing?.offers ?? {}).map(o => o.versionId)))) {
     if (!versions.has(versionId)) {
@@ -91,8 +96,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const trace = params.onTrace;
   trace?.({ stage: "overview", label: "Process runtime v4", data: { mode, businessId: params.businessId, versionIds: [...versions.keys()] } });
   const db = createServiceSupabase();
-  const modules = await runtimeModules(params.businessId);
-  if (definitions.length && modules && !modules.includes("workflows")) throw new CapabilityEnforcementError("module_disabled", "Workflow është çaktivizuar. Progresi yt është ruajtur.");
+  // A conversation still inside an owner's process stops when the module is off; its progress is kept.
+  if (!ownAllowed && definitions.some(d => !versions.get(d.versionId)?.automatic)) throw new CapabilityEnforcementError("module_disabled", "Workflow është çaktivizuar. Progresi yt është ruajtur.");
   const hasBookings = [...versions.values()].some(v => v.graph.nodes.some(n => n.kind === "booking"));
   const hasBookingCalendar = hasBookings || hasManage;
   let state: Snapshot = existing ? structuredClone(existing) : { ...initialSnapshot(params.businessId, transport?.conversationId ?? randomUUID(), mode), revision: transport?.revision ?? 0 };

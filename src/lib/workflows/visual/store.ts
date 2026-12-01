@@ -34,11 +34,11 @@ export async function loadVisualVersion(businessId: string, pinnedId?: string | 
     if (!data?.enabled || !data.published_version_id) return null;
     id = data.published_version_id;
   }
-  const { data, error } = await db.from("visual_workflow_versions").select("id,graph,created_at,businesses(agent_collection_policy)")
+  const { data, error } = await db.from("visual_workflow_versions").select("id,graph,created_at,automatic,businesses(agent_collection_policy)")
     .eq("business_id", businessId).eq("id", id).maybeSingle();
   if (error || !data) throw new Error("Versioni i rrjedhës nuk është i disponueshëm.");
   const { graph } = validateVisualGraph(data.graph);
   if (!graph) throw new Error("Rrjedha aktive nuk është e vlefshme.");
   const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
-  return { id: data.id, businessId, graph, createdAt: data.created_at, collectionPolicy: parseCollectionPolicy(business?.agent_collection_policy) };
+  return { id: data.id, businessId, graph, createdAt: data.created_at, collectionPolicy: parseCollectionPolicy(business?.agent_collection_policy), ...(data.automatic === true ? { automatic: true } : {}) };
 }

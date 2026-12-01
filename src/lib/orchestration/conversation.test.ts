@@ -4,8 +4,8 @@ import { emptyState } from "@/lib/workflows/state";
 import { runIsolated } from "@/lib/runtime/isolated-run";
 import { processConversation } from "./conversation";
 
-const { load, interpret, compose, slots, persist, fixture, requests } = vi.hoisted(() => ({
-  load: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), persist: vi.fn(), requests: vi.fn(),
+const { load, auto, interpret, compose, slots, persist, fixture, requests } = vi.hoisted(() => ({
+  load: vi.fn(), auto: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), persist: vi.fn(), requests: vi.fn(),
   fixture: { enabled: false, serviceId: "11111111-1111-4111-8111-111111111111", missingKnowledge: "wait" as "wait" | "acknowledge" | "handoff", modules: null as string[] | null },
 }));
 vi.mock("@/lib/conversations/knowledge-requests", () => ({ openKnowledgeRequests: requests }));
@@ -36,7 +36,9 @@ vi.mock("@/lib/agents/business-grounding", () => ({ readBusinessGrounding: async
   knowledge: { status: "no_match", records: [] }, products: { status: "unavailable", records: [] }, services: { status: "complete", records: fixture.enabled ? [{ id: fixture.serviceId, name: "Konsultë", booking_enabled: true }] : [] },
 }) }));
 vi.mock("./respond", () => ({ composeProcessReply: compose }));
-beforeEach(() => { vi.clearAllMocks(); fixture.enabled = false; fixture.missingKnowledge = "wait"; fixture.modules = null; requests.mockResolvedValue(null); load.mockResolvedValue(null);
+// The automatic process is read from the database; each test says what it returns (none by default).
+vi.mock("./automatic-process", async original => ({ ...await original<object>(), loadAutomaticVersion: (...args: unknown[]) => auto(...args) }));
+beforeEach(() => { vi.clearAllMocks(); fixture.enabled = false; fixture.missingKnowledge = "wait"; fixture.modules = null; requests.mockResolvedValue(null); load.mockResolvedValue(null); auto.mockResolvedValue(null);
   compose.mockResolvedValue({ reply: "Information answer", targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 }); });
 const params = () => ({ businessId: "business", message: "Continue", hasPhoto: false, mode: "test" as const,
   state: { ...emptyState(), runtime: initialSnapshot("business", "conversation", "test") } });
@@ -297,5 +299,37 @@ describe("telling the customer the business will find out", () => {
     requests.mockResolvedValue([]);
     compose.mockResolvedValue({ reply: "", unanswered: { ...reading, requestId: null }, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     expect(await turn()).toMatchObject({ suspended: true, reply: "" });
+  });
+});
+
+describe("the owner's process and the automatic one", () => {
+  const run = async () => {
+    const overview: { versionIds?: string[] }[] = [];
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false } });
+    await runIsolated(() => processConversation({ ...params(), onTrace: (event: { stage: string; data?: unknown }) => { if (event.stage === "overview") overview.push(event.data as { versionIds?: string[] }); } }));
+    return overview[0]?.versionIds;
+  };
+  const graphs = async () => {
+    const { automaticGraph, automaticReadiness } = await vi.importActual<typeof import("./automatic-process")>("./automatic-process");
+    const facts = { orderableProducts: false, bookingCalendar: true, bookableServices: true };
+    return { complaints: automaticGraph(automaticReadiness({ ...facts, modules: ["inbox"] }))!, bookings: automaticGraph(automaticReadiness({ ...facts, modules: ["bookings", "services"] }))! };
+  };
+  it("keeps bookings automatic next to an owner's complaints process that has its own handoff", async () => {
+    const { complaints, bookings } = await graphs();
+    fixture.modules = ["services", "bookings", "inbox", "workflows"];
+    load.mockResolvedValue({ id: "own", businessId: "business", graph: complaints });
+    auto.mockResolvedValue({ id: "automatic", businessId: "business", graph: bookings, automatic: true });
+    expect(await run()).toEqual(["own", "automatic"]);
+    expect(auto).toHaveBeenCalledTimes(1);
+    expect(auto).toHaveBeenCalledWith("business", { alongside: complaints });
+  });
+  it("runs only the automatic process when the Workflows module is not allowed", async () => {
+    const { complaints, bookings } = await graphs();
+    fixture.modules = ["services", "bookings", "inbox"];
+    load.mockResolvedValue({ id: "own", businessId: "business", graph: complaints });
+    auto.mockResolvedValue({ id: "automatic", businessId: "business", graph: bookings, automatic: true });
+    expect(await run()).toEqual(["automatic"]);
+    expect(load).not.toHaveBeenCalled();
+    expect(auto).toHaveBeenCalledWith("business", { ignoreOwn: true });
   });
 });

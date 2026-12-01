@@ -2,7 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution } from "@/lib/runtime/execution-context";
 import { validateVisualGraph } from "@/lib/workflows/visual/model";
-import type { VisualEdge, VisualFlow, VisualGraphV2, VisualNode, VisualVersion } from "@/lib/workflows/visual/types";
+import type { VisualEdge, VisualFlow, VisualGraph, VisualGraphV2, VisualNode, VisualVersion } from "@/lib/workflows/visual/types";
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { digest } from "./definition";
 
@@ -10,7 +10,8 @@ import { digest } from "./definition";
  * The automatic process: what the agent can do for a business that has no workflow of its own, built by
  * the server from the business's modules and settings. The owner never draws or publishes it. It is an
  * ordinary immutable graph version (visual_workflow_versions, marked automatic), compiled by the same
- * engine and checked by the same order and booking functions as a published workflow.
+ * engine and checked by the same order and booking functions as a published workflow. It does not need the
+ * Workflows module: that module is for the owner's own processes ("Proceset e avancuara").
  *
  * Each capability is offered only when the business can actually deliver it; what decides that is data
  * and settings, never the wording of a message.
@@ -34,29 +35,26 @@ const allowed = (modules: string[] | null, ...ids: string[]) => !modules || ids.
 /** Pure rule: which capabilities are ready, and why not when they are not. */
 export function automaticReadiness(facts: Facts): AutomaticReadiness[] {
   const { modules } = facts;
-  // Every process runs through the workflow engine, which the business's package must allow.
-  const engine = allowed(modules, "workflows");
-  const blocked = (reason: string) => engine ? reason : "Paketa e biznesit nuk përfshin proceset e Agjentit.";
   return [
     { capability: "orders",
-      ...(!engine || !allowed(modules, "products", "orders") ? { ready: false, reason: blocked("Ndiz Produktet dhe Porositë.") }
+      ...(!allowed(modules, "products", "orders") ? { ready: false, reason: "Ndiz Produktet dhe Porositë." }
         : !facts.orderableProducts ? { ready: false, reason: "Shto të paktën një produkt aktiv me çmim të caktuar, ose me variante me çmim, që nuk është vetëm për informim." }
         : facts.localOrders === false ? { ready: true, reason: "Agjenti mbledh kërkesën dhe konfirmimin e klientit; stafi e regjistron porosinë nga biseda." }
         : { ready: true, reason: "Agjenti merr porosi për produktet aktive." }) },
     { capability: "orderStatus",
-      ...(!engine || !allowed(modules, "orders") ? { ready: false, reason: blocked("Ndiz Porositë.") }
+      ...(!allowed(modules, "orders") ? { ready: false, reason: "Ndiz Porositë." }
         : { ready: true, reason: "Agjenti i tregon klientit statusin e porosive të tij." }) },
     { capability: "bookings",
-      ...(!engine || !allowed(modules, "bookings", "services") ? { ready: false, reason: blocked("Ndiz Shërbimet dhe Rezervimet.") }
+      ...(!allowed(modules, "bookings", "services") ? { ready: false, reason: "Ndiz Shërbimet dhe Rezervimet." }
         : !facts.bookingCalendar ? { ready: false, reason: "Ndiz “Agjenti rezervon vetë” te Agjenti → Kur klienti rezervon, pasi të kesh orarin te Rezervimet → Orari." }
         : !facts.bookableServices ? { ready: false, reason: "Shto të paktën një shërbim aktiv që pranon rezervime." }
         : { ready: true, reason: "Agjenti rezervon sipas orarit të kalendarit." }) },
     { capability: "bookingChanges",
-      ...(!engine || !allowed(modules, "bookings", "services") ? { ready: false, reason: blocked("Ndiz Shërbimet dhe Rezervimet.") }
+      ...(!allowed(modules, "bookings", "services") ? { ready: false, reason: "Ndiz Shërbimet dhe Rezervimet." }
         : !facts.bookingCalendar ? { ready: false, reason: "Ndiz “Agjenti rezervon vetë” te Agjenti → Kur klienti rezervon." }
         : { ready: true, reason: "Klienti pyet për rezervimin e tij, e anulon ose e zhvendos në një orë të lirë, pas konfirmimit." }) },
     { capability: "handoff",
-      ...(!engine || !allowed(modules, "inbox") ? { ready: false, reason: blocked("Ndiz Bisedat.") }
+      ...(!allowed(modules, "inbox") ? { ready: false, reason: "Ndiz Bisedat." }
         : { ready: true, reason: "Agjenti ia kalon bisedën stafit kur klienti kërkon një person." }) },
   ];
 }
@@ -156,19 +154,28 @@ export async function ownProcessPublished(businessId: string): Promise<boolean> 
   return Boolean(data?.published_version_id);
 }
 
-/** What the automatic process adds next to a workflow of the owner's: orders are taken only from the products. */
-const ORDER_CAPABILITIES = new Set<AutomaticCapability>(["orders", "orderStatus"]);
+/** The step of an owner's process that already does what an automatic capability does; orders have none (a workflow never creates orders). */
+const COVERING_NODE: Partial<Record<AutomaticCapability, VisualNode["kind"]>> = { orderStatus: "order_status", bookings: "booking", bookingChanges: "booking_manage", handoff: "handoff" };
+/**
+ * Next to an owner's published process, the automatic one keeps what that process does not do itself, so each
+ * customer request has one path: orders always (from the products), and order status, bookings, booking changes
+ * and the handoff unless the owner's process has that step.
+ */
+export function alongsideReadiness(readiness: AutomaticReadiness[], own: VisualGraph): AutomaticReadiness[] {
+  return readiness.filter(r => { const kind = COVERING_NODE[r.capability]; return !kind || !own.nodes.some(n => n.kind === kind); });
+}
 /**
  * The automatic version, stored once so conversations can be pinned to it and the database can verify it.
- * For a business without its own workflow, everything that is ready. For a business with one
- * (`ordersAlongside`), only taking and following orders: a workflow never creates orders, the products do.
+ * For a business without its own workflow, everything that is ready. Next to an owner's published process
+ * (`alongside`), what that process does not do itself (alongsideReadiness). A published process that is switched
+ * off still stops it, unless the Workflows module is not allowed (`ignoreOwn`): then the owner's process does not run.
  * Null when nothing is ready or it cannot be verified: the agent then only informs.
  */
-export async function loadAutomaticVersion(businessId: string, { ordersAlongside = false }: { ordersAlongside?: boolean } = {}): Promise<VisualVersion | null> {
+export async function loadAutomaticVersion(businessId: string, { alongside, ignoreOwn = false }: { alongside?: VisualGraph; ignoreOwn?: boolean } = {}): Promise<VisualVersion | null> {
   try {
-    if (!ordersAlongside && await hasOwnWorkflow(businessId)) return null;
+    if (!alongside && !ignoreOwn && await hasOwnWorkflow(businessId)) return null;
     const facts = await readAutomaticFacts(businessId);
-    const readiness = automaticReadiness(facts).filter(r => !ordersAlongside || ORDER_CAPABILITIES.has(r.capability));
+    const readiness = alongside ? alongsideReadiness(automaticReadiness(facts), alongside) : automaticReadiness(facts);
     const graph = automaticGraph(readiness, facts);
     if (!graph || !validateVisualGraph(graph).graph) return null;
     const id = automaticVersionId(businessId, graph);
@@ -177,7 +184,7 @@ export async function loadAutomaticVersion(businessId: string, { ordersAlongside
       const { data, error } = await createServiceSupabase().rpc("ensure_automatic_process_version", { p_business: businessId, p_id: id, p_graph: graph });
       if (error || data !== id) return null;
     }
-    return { id, businessId, graph, createdAt: "", collectionPolicy: null };
+    return { id, businessId, graph, createdAt: "", collectionPolicy: null, automatic: true };
   } catch {
     return null;
   }
@@ -189,8 +196,9 @@ export async function loadAutomaticVersion(businessId: string, { ordersAlongside
  */
 export async function agentProcessReady(businessId: string): Promise<boolean | null> {
   try {
-    if (await hasOwnWorkflow(businessId)) return true;
-    return automaticReadiness(await readAutomaticFacts(businessId)).some(r => r.ready);
+    const facts = await readAutomaticFacts(businessId);
+    if (allowed(facts.modules, "workflows") && await hasOwnWorkflow(businessId)) return true;
+    return automaticReadiness(facts).some(r => r.ready);
   } catch {
     return null;
   }
@@ -199,8 +207,9 @@ export async function agentProcessReady(businessId: string): Promise<boolean | n
 /** What the owner and the product pages are told: the automatic process and what it can do now. */
 export async function automaticStatus(businessId: string): Promise<{ readiness: AutomaticReadiness[]; active: boolean } | null> {
   try {
-    if (await hasOwnWorkflow(businessId)) return null;
-    const readiness = automaticReadiness(await readAutomaticFacts(businessId));
+    const facts = await readAutomaticFacts(businessId);
+    if (allowed(facts.modules, "workflows") && await hasOwnWorkflow(businessId)) return null;
+    const readiness = automaticReadiness(facts);
     return { readiness, active: readiness.some(r => r.ready) };
   } catch {
     return null;

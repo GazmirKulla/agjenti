@@ -11,7 +11,8 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: 
     maybeSingle: async () => result(), then: (resolve: (v: unknown) => unknown) => Promise.resolve(result()).then(resolve) });
   return query;
 } }) }));
-import { automaticGraph, automaticReadiness, automaticVersionId, defaultHandoffMessage, loadAutomaticVersion } from "./automatic-process";
+import { alongsideReadiness, automaticGraph, automaticReadiness, automaticVersionId, defaultHandoffMessage, loadAutomaticVersion } from "./automatic-process";
+import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { compileVisualProcesses } from "./visual-definition";
 import { validateVisualGraph } from "@/lib/workflows/visual/model";
 
@@ -29,7 +30,9 @@ describe("which processes the agent gets without a workflow of the owner's", () 
     // A customer can still ask about, cancel or move a booking when no service takes new ones.
     expect(ready({ bookableServices: false })).toMatchObject({ bookings: false, bookingChanges: true });
     expect(ready({ modules: ["workflows", "inbox", "products"] })).toEqual({ orders: false, orderStatus: false, bookings: false, bookingChanges: false, handoff: true });
-    expect(ready({ modules: ["products", "orders", "inbox"] })).toEqual({ orders: false, orderStatus: false, bookings: false, bookingChanges: false, handoff: false });
+    // Orders and bookings come from the products and the calendar; the Workflows module is only for the owner's processes.
+    expect(ready({ modules: ["products", "orders", "inbox"] })).toEqual({ orders: true, orderStatus: true, bookings: false, bookingChanges: false, handoff: true });
+    expect(ready({ modules: ["bookings", "services"] })).toEqual({ orders: false, orderStatus: false, bookings: true, bookingChanges: true, handoff: false });
     expect(automaticReadiness({ ...facts, orderableProducts: false }).find(r => r.capability === "orders")?.reason).toContain("çmim");
   });
 
@@ -103,6 +106,22 @@ describe("loading the automatic version", () => {
     m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa" };
     expect(await loadAutomaticVersion(business)).toBeNull();
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+  it("runs in full when the Workflows module is not allowed, since the owner's process then does not run", async () => {
+    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa" };
+    m.modules = ["products", "orders", "bookings", "services", "inbox"];
+    const version = await loadAutomaticVersion(business, { ignoreOwn: true });
+    expect(version?.automatic).toBe(true);
+    expect(version!.graph.version === 2 && version!.graph.flows.map(f => f.id)).toEqual(["auto_order", "auto_order_status", "auto_booking", "auto_booking_manage", "auto_handoff"]);
+  });
+  it("keeps, next to the owner's process, only what that process does not do itself", async () => {
+    // A complaints process with its own handoff: orders, order status and bookings stay automatic, the handoff is the owner's.
+    const complaints = { version: 2, name: "Ankesat", nodes: [{ id: "s", kind: "start" }, { id: "h", kind: "handoff" }], edges: [], flows: [] } as unknown as VisualGraph;
+    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa" };
+    const version = await loadAutomaticVersion(business, { alongside: complaints });
+    expect(version!.graph.version === 2 && version!.graph.flows.map(f => f.id)).toEqual(["auto_order", "auto_order_status", "auto_booking", "auto_booking_manage"]);
+    const withBooking = { ...complaints, nodes: [...complaints.nodes, { id: "b", kind: "booking" }, { id: "s2", kind: "order_status" }] } as unknown as VisualGraph;
+    expect(alongsideReadiness(automaticReadiness(facts), withBooking).map(r => r.capability)).toEqual(["orders", "bookingChanges"]);
   });
   it("does not write in a test conversation, and stays off when the version cannot be stored", async () => {
     m.isolated = true;

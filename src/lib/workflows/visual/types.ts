@@ -55,7 +55,9 @@ export type VisualExecution = {
   fieldValidation?: VisualFieldValidation[];
   error?: string;
 };
-export type VisualVersion = { id: string; businessId: string; graph: VisualGraph; createdAt: string; collectionPolicy?: import("@/lib/runtime/collection-policy").CollectionPolicy | null };
+export type VisualVersion = { id: string; businessId: string; graph: VisualGraph; createdAt: string; collectionPolicy?: import("@/lib/runtime/collection-policy").CollectionPolicy | null;
+  /** Built by the server from the products and settings (not drawn by the owner); it does not need the Workflows module. */
+  automatic?: boolean };
 export type VisualWorkspace = {
   graph: VisualGraph;
   revision: number;
