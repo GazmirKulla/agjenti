@@ -84,27 +84,27 @@ const examples = [
   {
     id: "puzzle", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
     tagline: "Porosi në Instagram",
-    business: { name: "Zana Store", image: "/landing/zana-store.png", description: "Dhurata të personalizuara për fëmijë · Puzzle & T-shirt" },
+    business: { name: "Zana Store", image: "/landing/zana-store.png", description: "Dhurata të personalizuara · Puzzle me foto" },
     participant: { name: "Besa D.", initials: "BD" },
-    question: "Pershendetje! Dua puzzle me dizajnin Superhero per djalin, 5 vjec. Sa kushton?",
-    reply: <>Përshëndetje! Puzzle druri me dizajnin Superhero, 24 copë dhe 20×30 cm, me fytyrën e djalit kushton <b>2 500 lekë</b>. E përgatisim për 3 ditë pune. Ta porosis?</>,
-    confirmation: "Po, e dua per ditelindjen e tij te shtunen",
+    questionPhoto: "/landing/foto-familje.jpg",
+    question: "Pershendetje! A mund ta beni kete foto te familjes puzzle? Eshte dhurate per gjyshen",
+    reply: <>Përshëndetje! Po, e bëjmë puzzle druri me këtë foto. Fotoja është e qartë dhe del shumë bukur. Puzzle 24 copë, 20×30 cm, në kornizë druri kushton <b>2 500 lekë</b> dhe përgatitet për 3 ditë pune. Ta porosis?</>,
+    confirmation: "Po, te lutem! Do ta dhuroj te dielen",
     contact: {
-      action: "Mbledh foton dhe të dhënat e dërgesës",
-      request: "Arrin para së shtunës. Për ta përgatitur na duhet patjetër një foto e qartë e fytyrës së djalit, me dritë të mirë. Më dërgoni foton, emrin, numrin e telefonit dhe adresën.",
-      photo: "/landing/foto-femije.svg",
+      action: "Mbledh të dhënat e dërgesës",
+      request: "Arrin para së dielës. Fotoja e ke dërguar, tani më shkruaj emrin, numrin e telefonit dhe adresën e dërgesës.",
       customer: {
         phone: "06X XXX XXXX",
         address: "Rruga Myslym Shyri, nr. 8, Tiranë",
       },
     },
-    otherEntries: ["Superhero · T-shirt · 1 800 lekë", "Bota nënujore · Puzzle druri · 2 500 lekë"],
-    sourceDetail: "Superhero · Puzzle druri 24 copë · 2 500 lekë · Foto e detyrueshme",
-    action: "Kontrollon dizajnin, variantin dhe foton",
+    otherEntries: ["Puzzle me foto · 12 copë · 1 900 lekë", "T-shirt me foto · 1 800 lekë"],
+    sourceDetail: "Puzzle druri me foto · 24 copë · 2 500 lekë · Foto e detyrueshme",
+    action: "Kontrollon produktin, foton dhe kohën e përgatitjes",
     registerAction: "Regjistron porosinë", registerStatus: "Agjenti krijon porosinë",
-    outcome: "Porosia u regjistrua", detail: "1 × Puzzle druri Superhero · 2 500 lekë · Foto e marrë",
-    notification: { title: "Porosi e re", body: "Besa D. · Puzzle Superhero · Foto e marrë" },
-    item: { name: "Puzzle druri · Superhero", specs: "24 copë · 20×30 cm · Me foton e fëmijës · 2 500 lekë" },
+    outcome: "Porosia u regjistrua", detail: "1 × Puzzle druri me foto · 2 500 lekë · Foto e marrë",
+    notification: { title: "Porosi e re", body: "Besa D. · Puzzle me foto familjare · 2 500 lekë" },
+    item: { name: "Puzzle druri me foto", specs: "24 copë · 20×30 cm · Kornizë druri · 2 500 lekë" },
   },
   {
     id: "order", label: "Porosi", source: "Produktet", icon: "cart", channel: "instagram",
@@ -443,7 +443,7 @@ export function LandingHero() {
                     <dl>
                       <div><dt>Klienti</dt><dd>{example.participant.name}</dd></div>
                       <div><dt>Telefoni</dt><dd>{customer.phone}</dd></div>
-                      {example.contact && "photo" in example.contact && <div className="lp-wide"><dt>Fotoja e fëmijës</dt><dd>E marrë · gati për dizajnin</dd></div>}
+                      {"questionPhoto" in example && example.questionPhoto && <div className="lp-wide"><dt>Fotoja për puzzle</dt><dd>E marrë · e qartë për printim</dd></div>}
                       {customer.address && <div className="lp-wide"><dt>Adresa e dërgesës</dt><dd>{customer.address}</dd></div>}
                     </dl>
                   )}
@@ -465,6 +465,11 @@ export function LandingHero() {
                     <div><small>Postim i shpërndarë</small><strong>{example.sharedPost}</strong></div>
                   </div>
                 )}
+                {"questionPhoto" in example && example.questionPhoto && (
+                  <div className="lp-message lp-photo" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>
+                    <Image src={example.questionPhoto} alt="Fotoja që dërgoi klientja" width={240} height={276} />
+                  </div>
+                )}
                 <p className="lp-message" data-visible={reached("inboxMessage")} data-arriving={step === "inboxMessage"}>{example.question}</p>
                 <p className="lp-message lp-reply" data-visible={reached("received")} data-sending={step === "received"}>{example.reply}</p>
                 {example.confirmation && (
@@ -475,11 +480,6 @@ export function LandingHero() {
                     <p className="lp-message lp-reply" data-visible={reached("requestReceived")} data-sending={step === "requestReceived"}>
                       {example.contact.request}
                     </p>
-                    {"photo" in example.contact && example.contact.photo && (
-                      <div className="lp-message lp-photo" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>
-                        <Image src={example.contact.photo} alt="Fotoja e dërguar nga klientja" width={150} height={190} />
-                      </div>
-                    )}
                     <p className="lp-message" data-visible={reached("inboxDetails")} data-arriving={step === "inboxDetails"}>{customerResponse}</p>
                   </>
                 )}
