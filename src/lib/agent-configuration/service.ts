@@ -3,6 +3,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { defaultCommunicationPolicy, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { validateTrainingInput, type TrainingInput } from "@/lib/agents/training/model";
 import { knowledgeSource } from "@/lib/knowledge/context";
+import { parseLiveSource, type LiveSource } from "@/lib/knowledge/live-source-model";
 import { parseProfile, ProfileError, readProfile, profileChanges } from "@/lib/business-profile/model";
 
 /**
@@ -16,7 +17,9 @@ import { parseProfile, ProfileError, readProfile, profileChanges } from "@/lib/b
 export type ConfigurationRequest =
   | { type: "knowledge.save"; id?: string; title: string; body: string; is_active?: boolean; intent_key?: string | null; source?: unknown;
       /** For a new entry: its id, derived from the request so a retry creates it once. */
-      newId?: string; expected?: string }
+      newId?: string; expected?: string;
+      /** A public page the Agent reads the current value from; null removes it; absent keeps it. */
+      live_source?: import("@/lib/knowledge/live-source-model").LiveSource | null }
   | { type: "knowledge.active"; id: string; is_active: boolean; expected?: string }
   | { type: "knowledge.delete"; id: string; expected?: string }
   | { type: "agent.update"; id?: string; instructions?: string; communication?: Record<string, unknown>; expected?: string }
@@ -101,19 +104,32 @@ export async function prepareConfiguration(businessId: string, requests: Configu
         if (!title || !body || title.length > 8000 || body.length > 8000) throw new ConfigurationError("Plotëso titullin dhe përmbajtjen e njohurisë (deri në 8000 karaktere).");
         if (request.is_active !== undefined && typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh nëse njohuria përdoret nga Agjenti.");
         if (request.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
+        let live: { live_source: LiveSource | null } | Record<string, never> = {};
+        if (request.live_source !== undefined) {
+          if (request.live_source === null) live = { live_source: null };
+          else {
+            const parsed = parseLiveSource(request.live_source);
+            if ("error" in parsed) throw new ConfigurationError(parsed.error);
+            live = { live_source: parsed.source };
+          }
+        }
+        const liveLabel = (source: unknown) => source && typeof source === "object" ? `${short((source as LiveSource).purpose, 60)} · ${short((source as LiveSource).url, 80)}` : "—";
         if (request.id) {
-          const before = await row<{ id: string; title: string; body: string; is_active: boolean; intent_key: string | null; updated_at: string }>("knowledge_entries", businessId, request.id, "id,title,body,is_active,intent_key,updated_at");
+          const before = await row<{ id: string; title: string; body: string; is_active: boolean; intent_key: string | null; updated_at: string; live_source: LiveSource | null }>("knowledge_entries", businessId, request.id, "id,title,body,is_active,intent_key,updated_at,live_source");
           if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
           if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen përpara ruajtjes.", "stale");
-          changes.push({ type: "knowledge.save", id: before.id, title, body, ...(request.is_active !== undefined ? { is_active: request.is_active } : {}), expected: request.expected ?? before.updated_at, owner: true });
+          changes.push({ type: "knowledge.save", id: before.id, title, body, ...(request.is_active !== undefined ? { is_active: request.is_active } : {}), ...live, expected: request.expected ?? before.updated_at, owner: true });
+          if ("live_source" in live && JSON.stringify(live.live_source) !== JSON.stringify(before.live_source))
+            lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: liveLabel(before.live_source), after: liveLabel(live.live_source) });
           if (before.title !== title) lines.push({ label: `Njohuria “${short(before.title, 60)}” · titulli`, before: short(before.title), after: short(title) });
           if (before.body !== body) lines.push({ label: `Njohuria “${short(title, 60)}”`, before: short(before.body), after: short(body) });
           if (request.is_active !== undefined && request.is_active !== before.is_active) lines.push({ label: `Njohuria “${short(title, 60)}” · përdoret nga Agjenti`, before: onOff(before.is_active), after: onOff(request.is_active) });
         } else {
           if (request.newId !== undefined && !isId(request.newId)) throw new ConfigurationError("Identiteti i njohurisë nuk është i vlefshëm.");
           changes.push({ type: "knowledge.save", id: request.newId ?? randomUUID(), title, body, is_active: request.is_active ?? true, intent_key: request.intent_key ?? null,
-            source: request.source ?? knowledgeSource("owner") });
+            source: request.source ?? knowledgeSource("owner"), ...live });
           lines.push({ label: "Njohuri e re", before: "—", after: `${short(title, 60)}: ${short(body)}${request.is_active === false ? " (e fikur)" : ""}` });
+          if ("live_source" in live && live.live_source) lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: "—", after: liveLabel(live.live_source) });
         }
         break;
       }

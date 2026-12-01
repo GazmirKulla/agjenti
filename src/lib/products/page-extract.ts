@@ -645,6 +645,18 @@ function firstTagText(html: string, tag: string): string | null {
   return text || null;
 }
 
+/**
+ * The visible text of a page with its rows kept apart: table rows, list items, headings and blocks end their line,
+ * table cells are separated by " | ". For reading a value with its label (a currency and its rate) as one line.
+ */
+export function readablePageText(html: string): string {
+  // The source's own line breaks are formatting: only the page's structure starts a new line.
+  const body = html.replace(/<head\b[\s\S]*?<\/head>/gi, " ").replace(/<noscript\b[\s\S]*?<\/noscript>/gi, " ").replace(/\s+/g, " ")
+    .replace(/<\/(td|th)>/gi, " | ").replace(/<\/(tr|li|h[1-6]|section|article|table|dt|dd)>/gi, "\n")
+    .replace(/<\/div>(?!\s*<\/t[dh]>)/gi, "\n");
+  return htmlToText(body).split("\n").map(line => line.replace(/\s*\|\s*$/, "").replace(/^\s*\|\s*/, "").trim()).filter(Boolean).join("\n");
+}
+
 function visibleText(html: string): string {
   const body = html
     .replace(/<head\b[\s\S]*?<\/head>/gi, " ")

@@ -83,3 +83,19 @@ it("a new knowledge entry keeps the id it was prepared with, so a retried reques
   const prepared = await prepareConfiguration(business, [{ type: "knowledge.save", title: "Orari", body: "09–17", newId: request }]);
   expect(prepared.changes[0]).toMatchObject({ type: "knowledge.save", id: request, is_active: true });
 });
+
+it("saves, keeps and removes a knowledge entry's live source with the entry, and refuses one that is not a public page", async () => {
+  const entry = "55555555-5555-4555-8555-555555555555";
+  const source = { url: "https://www.bankofalbania.org/Tregjet/Kursi_zyrtar_i_kembimit/", purpose: "Kursi zyrtar EUR/ALL", maxAgeMinutes: 360 };
+  m.tables.knowledge_entries = [{ id: entry, business_id: business, title: "Kursi", body: "Sipas BSH.", is_active: true, intent_key: null, updated_at: "2026-12-01T10:00:00+00:00", live_source: null }];
+  const added = await prepareConfiguration(business, [{ type: "knowledge.save", id: entry, title: "Kursi", body: "Sipas BSH.", live_source: source }]);
+  expect(added.changes[0]).toMatchObject({ type: "knowledge.save", id: entry, live_source: source });
+  expect(added.lines).toEqual([expect.objectContaining({ label: "Njohuria “Kursi” · burimi i gjallë", before: "—" })]);
+  m.tables.knowledge_entries[0].live_source = source;
+  // Editing the text without naming the source keeps it: the change carries no live_source key.
+  const edited = await prepareConfiguration(business, [{ type: "knowledge.save", id: entry, title: "Kursi", body: "Sipas kursit zyrtar të BSH." }]);
+  expect(edited.changes[0]).not.toHaveProperty("live_source");
+  const removed = await prepareConfiguration(business, [{ type: "knowledge.save", id: entry, title: "Kursi", body: "Sipas BSH.", live_source: null }]);
+  expect(removed.changes[0]).toMatchObject({ live_source: null });
+  await expect(prepareConfiguration(business, [{ type: "knowledge.save", id: entry, title: "Kursi", body: "x", live_source: { ...source, url: "file:///etc/passwd" } }])).rejects.toThrow("http");
+});

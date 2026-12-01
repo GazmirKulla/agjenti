@@ -1,4 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
+import type { LiveSource } from "@/lib/knowledge/live-source-model";
 import { knowledgeSourceLabel } from "@/lib/knowledge/context";
 import { hoursText, readProfile, sectionLabels, statedSections, type BusinessProfile } from "@/lib/business-profile/model";
 import { readAgentBehavior } from "@/lib/agents/behavior";
@@ -28,9 +29,9 @@ function sectionLines(profile: BusinessProfile, section: "identity" | "contacts"
 export async function AgentKnows({ slug, businessId, pending, open }: { slug: string; businessId: string; pending: string[]; open?: string }) {
   const base = `/b/${encodeURIComponent(slug)}`;
   const db = createServiceSupabase();
-  const [business, knowledge, products, services, agent, catalogs, lessons, calendar, google] = await Promise.all([
+  const [business, knowledge, products, services, agent, catalogs, lessons, calendar, google, liveReads] = await Promise.all([
     db.from("businesses").select("public_profile,agent_behavior").eq("id", businessId).maybeSingle(),
-    db.from("knowledge_entries").select("id,title,body,format,intent_key,is_active,source,owner_edited_at,updated_at").eq("business_id", businessId).order("sort_order").limit(500),
+    db.from("knowledge_entries").select("id,title,body,format,intent_key,is_active,source,owner_edited_at,updated_at,live_source").eq("business_id", businessId).order("sort_order").limit(500),
     db.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true).is("archived_at", null),
     db.from("booking_services").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true),
     db.from("ai_agents").select("instructions").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
@@ -38,6 +39,8 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
     db.from("agent_training_memories").select("id,kind,instruction,customer_message,desired_response,is_active,revision").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(300),
     db.from("business_calendar_settings").select("agent_booking_enabled").eq("business_id", businessId).maybeSingle(),
     db.from("google_calendar_connections").select("connected").eq("business_id", businessId).maybeSingle(),
+    // The last read of each live source: shown with the entry, never as configuration.
+    db.from("knowledge_live_reads").select("knowledge_entry_id,status,read_at,error_code,url").eq("business_id", businessId).limit(500),
   ]);
   if (business.error || knowledge.error) return <p className="muted-copy" role="alert">Informacioni i Agjentit nuk u lexua. Rifresko faqen.</p>;
   const profile = readProfile(business.data?.public_profile);
@@ -77,7 +80,12 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
     ...entries.map(entry => ({ key: entry.id, icon: "knowledge", type: "knowledge" as const, kind: "Njohuri", title: entry.title, source: knowledgeSourceLabel(entry.source, entry.owner_edited_at),
       text: clip(entry.body), used: entry.is_active,
       detail: { kind: "knowledge" as const, id: entry.id, title: entry.title, body: entry.body, format: entry.format ?? null, active: entry.is_active, updatedAt: entry.updated_at,
-        evidence: typeof (entry.source as { evidence?: unknown } | null)?.evidence === "string" ? (entry.source as { evidence: string }).evidence : null } })),
+        evidence: typeof (entry.source as { evidence?: unknown } | null)?.evidence === "string" ? (entry.source as { evidence: string }).evidence : null,
+        liveSource: (entry.live_source as LiveSource | null) ?? null,
+        liveRead: (() => {
+          const read = (liveReads.data ?? []).find(row => row.knowledge_entry_id === entry.id && row.url === (entry.live_source as LiveSource | null)?.url);
+          return read ? { status: read.status as "pending" | "ok" | "failed", readAt: read.read_at as string | null, error: read.error_code as string | null } : null;
+        })() } })),
   ];
   return <section className="panel section-pad learn-knows" aria-labelledby="learn-knows-title">
     <header>

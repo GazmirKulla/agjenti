@@ -8,6 +8,7 @@ import { basketPosition, definitionFor, type Environment } from "./transition";
 import { trainingPrompt, type TrainingContext } from "@/lib/agents/training/model";
 import { communicationPolicyInstructions, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { renderCatalogSlots } from "./catalog-presentation";
+import { renderLiveSlots } from "@/lib/knowledge/live-facts";
 import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summary";
 
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
@@ -45,6 +46,9 @@ export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
   return `\n\nMissing knowledge. When the customer asks something that the supplied business sources, profile, catalog, documents, availability and notices do not answer, never guess and report it in unanswered: evidence is the customer's own words of that question, copied exactly from message; question is that question restated for the business owner in Albanian, short and self-contained, without the customer's name or contact details; requestId is the id of the entry in openKnowledgeRequests whose answer from the owner would also answer this question, whatever its words or language (a general question covers a specific case of it), or null when none would. Report at most one question. A question the sources answer, a greeting, thanks, small talk or an answer to a process question is never unanswered; when nothing is missing, unanswered is null. ${handling}${missing.mode === "handoff" ? "" : " Everything you would say to the customer about the missing information goes in unanswered.acknowledgement, one short sentence in the conversation's language that you will check this with the business and come back to them (never a time, never a guess, never a partial or converted figure you were not given); the server decides whether it is sent. answer never mentions the missing information in any way, not that it is unknown, unspecified or cannot be worked out: it holds what the sources do answer, including the same fact the customer asked about when the sources give it only in another unit, currency or form (a price in another currency is still that price). Facts about something else (another place, product, service or date) are not that answer and are not added. answer is an empty string when the sources answer nothing the customer asked."}`;
 }
 
+/** Customer reply instructions for verified live values (business.liveFacts); slots are filled by the server. */
+export const LIVE_FACTS_SECTION = "\n\nLive values. business.liveFacts are values the server read today from the source the owner chose for a piece of knowledge, each verified on that source: id, what it is (purpose), who publishes it, status, value and the date the source gives it. Use them only for what their purpose says. Never write a live value or a number computed from it yourself: write [[fact:<id>]] where the value goes, and [[calc:<expression>]] for a number computed from it, with only the ids, the customer's own numbers and + - * / ( ), for example [[calc:20*f1]] for 20 euros in lek at the rate f1; the server writes the result. Say whose value it is and its date when you give it (for example: according to the official rate of the Bank of Albania of 27.11). A value with status stale is older than the owner wanted: give it with its date as the latest known. A value with status unavailable could not be read: do not give or estimate it; it is information the sources do not contain. Round nothing yourself and add no other currency or unit.";
+
 export type ReplyContext = { instructions: string; communication?: unknown; training?: TrainingContext; businessProcess?: string;
   /** The business's public profile (contacts, address, opening hours) as the owner stated it; absent fields are unknown. */
   profile?: unknown; knowledge: unknown; products?: unknown; services?: unknown; documents?: unknown; attachments?: string;
@@ -52,6 +56,8 @@ export type ReplyContext = { instructions: string; communication?: unknown; trai
   prospect?: unknown;
   campaigns?: unknown;
   profileMemory?: Snapshot["profileMemory"];
+  /** Verified live values for the knowledge chosen for this reply (server-read; never page text). */
+  liveFacts?: import("@/lib/knowledge/live-facts").LiveFact[];
   availability?: { instanceId: string | null; serviceId: string; date: string; starts: string[]; status: string }[] };
 export async function composeProcessReply(input: {
   message: string; history: { role: "user" | "assistant"; content: string }[]; state: Snapshot; env: Environment;
@@ -63,7 +69,7 @@ export async function composeProcessReply(input: {
   /** Present: no new message; the owner answered what the customer asked earlier, and the reply decides from the
    * conversation whether the customer still needs it. */
   resume?: ResumeContext;
-}): Promise<{ reply: string; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+}): Promise<{ reply: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -94,7 +100,7 @@ export async function composeProcessReply(input: {
   const { instructions: owner, communication, training, ...business } = input.context;
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${ownerInstructionsSection(owner)}`,
+    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
@@ -131,8 +137,11 @@ export async function composeProcessReply(input: {
   if (!parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new Error("empty_process_reply");
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
-  const rendered = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
-  return { reply: rendered.reply, ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
+  const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
+  // Live values and the arithmetic over them are written by the server; a slot it cannot fill fails the reply.
+  const live = renderLiveSlots(catalog.reply, input.context.liveFacts ?? []);
+  const rendered = { ...catalog, reply: live.text };
+  return { reply: rendered.reply, ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 

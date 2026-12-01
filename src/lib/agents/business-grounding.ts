@@ -110,7 +110,9 @@ async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promis
     stock: settings.error ? defaultStockSettings : readStockSettings(settings.data?.stock_settings) };
 }
 export type GroundedService = ReferenceProduct & { description?: string; duration_minutes?: number; booking_enabled?: boolean };
-export type GroundedKnowledge = { id: string; title: string; body: string; intent_key?: string | null; updated_at?: string };
+export type GroundedKnowledge = { id: string; title: string; body: string; intent_key?: string | null; updated_at?: string;
+  /** Where its current value is read; the reply gets only the verified value (liveFacts), never this address. */
+  live_source?: import("@/lib/knowledge/live-source-model").LiveSource | null };
 export type BusinessGrounding = {
   products: GroundedRead<GroundedProduct>;
   services: GroundedRead<GroundedService>;
@@ -143,7 +145,7 @@ export async function readBusinessGrounding(db: SupabaseClient, businessId: stri
     enabled("products") ? readProducts(db, businessId) : absent,
     enabled("services") ? db.from("booking_services").select("id,name,description,price_amount,currency,price_mode,duration_minutes,booking_enabled", { count: "exact" })
       .eq("business_id", businessId).eq("is_active", true).order("id").limit(500) : absent,
-    enabled("knowledge") ? db.from("knowledge_entries").select("id,title,body,intent_key,updated_at", { count: "exact" })
+    enabled("knowledge") ? db.from("knowledge_entries").select("id,title,body,intent_key,updated_at,live_source", { count: "exact" })
       .eq("business_id", businessId).eq("is_active", true).order("sort_order").limit(1000) : absent,
     enabled("products") ? readExtras(db, businessId) : noExtras,
   ]);

@@ -176,3 +176,21 @@ describe("answering after the owner", () => {
     await expect(composeProcessReply({ ...input(), message: "", resume })).rejects.toThrow("empty_process_reply");
   });
 });
+describe("live values in the reply", () => {
+  const liveFacts = [{ id: "f1", knowledgeId: "k1", purpose: "Kursi zyrtar EUR", publisher: "Banka e Shqipërisë", status: "current" as const, value: "89.76", sourceDate: "27.11.2026", readAt: "2026-12-01T10:00:00Z" }];
+  it("gives the verified values as data and lets only the server write them", async () => {
+    create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "20 euro janë [[calc:20*f1]] lekë sipas kursit zyrtar të BSH ([[fact:f1]], 27.11).", prompts: {}, reviewLabels: {} }) });
+    const result = await composeProcessReply({ ...input(), message: "Sa lekë janë 20 euro?", context: { instructions: "", knowledge: [], liveFacts } });
+    expect(result).toMatchObject({ reply: "20 euro janë 1795.2 lekë sipas kursit zyrtar të BSH (89.76, 27.11).", liveFactsUsed: ["f1"] });
+    const request = create.mock.calls[0][0];
+    expect(JSON.parse(request.input).business.liveFacts).toEqual(liveFacts);
+    expect(request.instructions).toContain("[[calc:");
+  });
+  it("adds no live section without live values, and fails a slot it cannot fill", async () => {
+    create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Kursi është [[fact:f9]].", prompts: {}, reviewLabels: {} }) });
+    await expect(composeProcessReply({ ...input(), context: { instructions: "", knowledge: [], liveFacts } })).rejects.toThrow();
+    create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Mirë.", prompts: {}, reviewLabels: {} }) });
+    await composeProcessReply(input());
+    expect(create.mock.calls.at(-1)![0].instructions).not.toContain("Live values.");
+  });
+});

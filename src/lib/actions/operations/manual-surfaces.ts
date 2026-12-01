@@ -32,6 +32,8 @@ export const manualSurfaces = {
   "src/lib/agents/handoff-actions.ts#saveHandoffMessage": {"operation": "agent.communication"},
   "src/lib/agents/behavior-actions.ts#saveAgentBehavior": {"operation": "agent.behavior"},
   "src/lib/knowledge/request-actions.ts#answerKnowledgeQuestion": {"operation": "knowledge.answer_request"},
+  "src/app/api/businesses/[id]/conversations/[conversationId]/suggestion/route.ts#POST": {"exception": "Vetëm lexim: përgatit për pronarin një draft përgjigjeje dhe hapin e radhës në një bisedë të pauzuar; nuk dërgon dhe nuk ruan asgjë."},
+  "src/lib/knowledge/live-source-actions.ts#findSourceForKnowledge": {"exception": "Kërkim dhe lexim prove i burimit që pronari përshkruan për një njohuri; nuk ruan dhe nuk ndryshon asgjë."},
   "src/lib/billing/actions.ts#payWithPok": {"exception": "The person who pays the plan pays on POK's own page; the plan changes only after the server confirms the order with POK. Never through the Assistant or the customer agent."},
   "src/lib/team/actions.ts#inviteTeamMember": {"exception": "Team membership and invitations are managed in Platform Admin → Bizneset → Ekipi (owner or platform administrator, enforced in SQL; a business keeps at least one owner); never through the Assistant or the customer agent."},
   "src/lib/team/actions.ts#revokeTeamInvitation": {"exception": "Team membership and invitations are managed in Platform Admin → Bizneset → Ekipi (owner or platform administrator, enforced in SQL; a business keeps at least one owner); never through the Assistant or the customer agent."},

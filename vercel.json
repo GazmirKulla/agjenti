@@ -59,6 +59,10 @@
       "schedule": "45 3 * * *"
     },
     {
+      "path": "/api/cron/live-sources",
+      "schedule": "45 4 * * *"
+    },
+    {
       "path": "/api/cron/source-refresh",
       "schedule": "0 3 * * 1"
     }

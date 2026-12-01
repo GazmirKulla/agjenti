@@ -8,10 +8,13 @@ import { KnowledgeText } from "@/components/knowledge/knowledge-text";
 import { addKnowledgeEntry, checkKnowledgeDraft, saveKnowledgeEntry } from "@/lib/knowledge/actions";
 import { removeKnownItem } from "@/lib/knowledge/remove-known";
 import type { KnownItem } from "@/lib/knowledge/known-item";
+import type { LiveSource } from "@/lib/knowledge/live-source-model";
+import { LiveSourceFields, liveSourceDraft, liveSourceField, type LiveRead } from "./live-source-fields";
 
 export type KnowsType = "business" | "knowledge" | "catalog" | "calendar" | "rule" | "lesson";
 export type KnowsDetail =
-  | { kind: "knowledge"; id: string; title: string; body: string; format: string | null; active: boolean; updatedAt: string; evidence: string | null }
+  | { kind: "knowledge"; id: string; title: string; body: string; format: string | null; active: boolean; updatedAt: string; evidence: string | null;
+      liveSource: LiveSource | null; liveRead: LiveRead | null }
   | { kind: "lesson"; id: string; revision: number; instruction: string; customer: string; reply: string; href: string }
   | { kind: "profile"; lines: string[]; href: string }
   | { kind: "catalog"; id: string; url: string | null; description: string; use: string; href: string }
@@ -70,6 +73,7 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(detail.kind === "knowledge" ? { title: detail.title, body: detail.body, active: detail.active } : null);
+  const [live, setLive] = useState(liveSourceDraft(detail.kind === "knowledge" ? detail.liveSource : null));
   const [requestId] = useState(() => crypto.randomUUID());
   const [checking, setChecking] = useState(false);
   const [warning, setWarning] = useState<CheckWarning | null>(null);
@@ -95,6 +99,9 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
     const form = new FormData();
     form.set("id", detail.id); form.set("updated_at", detail.updatedAt); form.set("request_id", requestId);
     form.set("title", draft.title); form.set("body", draft.body); if (draft.active) form.set("is_active", "on");
+    const source = liveSourceField(live, detail.liveSource);
+    if (source && "pending" in source) { setError("Shtyp “Gjej burimin” për burimin e ri para se të ruash, ose fike burimin e gjallë."); return; }
+    if (source) form.set(source.name, source.value);
     void run(() => saveKnowledgeEntry(slug, form));
   }
 
@@ -128,6 +135,7 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
           <span>Përdoret nga Agjenti<small>Ndezur: e lexon kur lidhet me pyetjen. Fikur: ruhet këtu, por Agjenti nuk e lexon.</small></span>
           <input type="checkbox" className="switch-input" checked={draft.active} onChange={event => edit({ ...draft, active: event.target.checked })} />
         </label>
+        <LiveSourceFields slug={slug} draft={live} onChange={setLive} saved={detail.liveSource} read={detail.liveRead} />
         {detail.evidence && <details><summary className="muted-copy">Teksti në burim</summary><blockquote className="learn-quote">{detail.evidence}</blockquote></details>}
         {detail.format === "markdown" && <details><summary className="muted-copy">Si e lexon Agjenti</summary><KnowledgeText text={detail.body} format={detail.format} /></details>}
       </div>}
@@ -157,6 +165,7 @@ function KnownDetail({ slug, row, onDone }: { slug: string; row: KnowsRow; onDon
 function AddKnowledge({ slug, onDone }: { slug: string; onDone: (message: string) => void }) {
   const router = useRouter();
   const [draft, setDraft] = useState({ title: "", body: "" });
+  const [live, setLive] = useState(liveSourceDraft(null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [requestId] = useState(() => crypto.randomUUID());
@@ -172,6 +181,9 @@ function AddKnowledge({ slug, onDone }: { slug: string; onDone: (message: string
     }
     const form = new FormData();
     form.set("title", draft.title); form.set("body", draft.body); form.set("request_id", requestId);
+    const source = liveSourceField(live, null);
+    if (source && "pending" in source) { setError("Shtyp “Gjej burimin” para se të shtosh njohurinë, ose fike burimin e gjallë."); return; }
+    if (source) form.set(source.name, source.value);
     setBusy(true); setError("");
     const result = await addKnowledgeEntry(slug, form).catch(() => ({ error: "Njohuria nuk u shtua. Provo përsëri." }));
     setBusy(false);
@@ -183,6 +195,7 @@ function AddKnowledge({ slug, onDone }: { slug: string; onDone: (message: string
     <div className="learn-modal-body grid gap-3">
       <label className="form-label">Titulli<input className="field" value={draft.title} maxLength={500} placeholder="p.sh. Dërgesa" onChange={event => edit({ ...draft, title: event.target.value })} /></label>
       <label className="form-label">Përmbajtja<textarea className="field" rows={8} value={draft.body} maxLength={8000} placeholder="Si e merr klienti porosinë, sa kushton dërgesa, sa zgjat…" onChange={event => edit({ ...draft, body: event.target.value })} /></label>
+      <LiveSourceFields slug={slug} draft={live} onChange={setLive} />
       <p className="muted-copy">Agjenti e përdor sapo e shton. Mund ta fikësh më vonë.</p>
       {warning && <CheckPanel warning={warning} />}
       {error && <p className="learn-error" role="alert">{error}</p>}

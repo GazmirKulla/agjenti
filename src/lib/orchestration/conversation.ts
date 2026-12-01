@@ -49,6 +49,7 @@ import { readAgentContact } from "@/lib/conversations/profile";
 import { prospectTurnContext } from "@/lib/prospects/turn-context";
 import { replyProductPhotos } from "@/lib/conversations/reply-photos";
 import { openKnowledgeRequests } from "@/lib/conversations/knowledge-requests";
+import { liveFactsFor } from "@/lib/knowledge/live-facts";
 import { loadAutomaticVersion } from "./automatic-process";
 
 /** One process runtime for authenticated live channels and isolated previews. */
@@ -375,10 +376,22 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const missing = requests ? { requests, handoffMessage: handoffWording ?? defaultHandoffMessage,
     mode: behavior.missingKnowledge === "handoff" && modules && !modules.includes("inbox") ? "wait" as const : behavior.missingKnowledge } : undefined;
   const resume = params.knowledgeResume;
+  // Verified current values of the chosen knowledge that reads a live source; an outdated one is read again first
+  // (live only). An unreadable store gives none, so such a question goes to the owner like any missing knowledge.
+  const liveFacts = await liveFactsFor(params.businessId, context.knowledge.records, { refresh: mode === "live", deadline }).catch(() => {
+    trace?.({ stage: "context", label: "Live values unavailable", status: "error" });
+    return [];
+  });
+  if (liveFacts.length) trace?.({ stage: "context", label: "Live values for the reply", data: { facts: liveFacts.map(fact => ({ id: fact.id, knowledgeId: fact.knowledgeId, status: fact.status, sourceDate: fact.sourceDate })) } });
   const composed = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source, missing,
     ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
-    context: { ...context, availability, training, profileMemory: state.profileMemory,
+    context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
       documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline });
+  for (const fact of liveFacts) {
+    const used = composed.liveFactsUsed?.includes(fact.id);
+    if (used || fact.status === "unavailable") capabilityEvents.push({ capability: "customer.live_source", conversationId: state.conversationId, ref: `knowledge:${fact.knowledgeId}`,
+      point: !used ? "unavailable" : fact.status === "stale" ? "stale_used" : "used" });
+  }
   // The reply's reading of a question the sources do not answer counts only with the customer's own words and a
   // request the server offered (or a new one); then the owner's choice applies.
   const unanswered = composed.unanswered && missing && quoted(composed.unanswered.evidence)
