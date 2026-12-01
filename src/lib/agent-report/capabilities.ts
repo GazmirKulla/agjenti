@@ -28,6 +28,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Formaton përgjigjen kur ndihmon (bold, lista, rreshta të rinj) me sintaksën e kanalit: WhatsApp, Instagram pa bold, Markdown në provë; rregull në prompt, ende e paprovuar live"],
       ["po", "Jep kontaktet, adresën dhe orarin e hapjes nga profili i biznesit (Agjenti → Biznesi); ditët dhe fushat që mungojnë i thotë si të panjohura (provuar live më 25 nëntor)"],
       ["po", "Ndalet kur ndërhyn stafi"],
+      ["pjes", "Sugjerim nga Agjenti te Inbox-i, kur Agjenti është në pauzë: drafti i përgjigjes nga burimet e biznesit dhe veprimi i radhës (porosi, takim, kontakt) që hap formën e plotësuar; pronari e dërgon vetë. Ende i paprovuar live; vetëm në web (jo ende në aplikacionin native)"],
       ["po", "Reagime me emoji"],
       ["po", "Kalimi te stafi: automatik kur klienti kërkon një person; mesazhin për klientin e cakton pronari te Komunikimi"],
       ["po", "Kupton vetë kur klienti është i pakënaqur dhe i duhet njeri: ia kalon stafit ose të njofton"],

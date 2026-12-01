@@ -110,13 +110,16 @@ export function SaveCustomerForm(props: { businessId: string; conversationId: st
   const [initial] = useState({ name: props.name, phone: props.phone });
   const [values, setValues] = useState(initial);
   const [asked, setAsked] = useState(false);
-  const prefill = usePrefill(base, "customer", asked);
+  // "Sugjerim nga Agjenti" links here (#ruaj-kontaktin): the form reads the conversation as if asked.
+  const [linked] = useHashOpen("ruaj-kontaktin");
+  const prefill = usePrefill(base, "customer", asked || linked);
   useApplyPrefill(prefill.data, { name: "name", phone: "phone" }, setValues, initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fields = prefill.data?.fields ?? {};
   return (
     <form
+      id="ruaj-kontaktin"
       className="conversation-form smart-form"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -133,7 +136,7 @@ export function SaveCustomerForm(props: { businessId: string; conversationId: st
         }
       }}
     >
-      {asked ? (
+      {asked || linked ? (
         <PrefillStatus prefill={prefill} />
       ) : (
         <button type="button" className="smart-form-start" onClick={() => setAsked(true)}>

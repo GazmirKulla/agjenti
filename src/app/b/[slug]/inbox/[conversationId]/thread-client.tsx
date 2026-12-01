@@ -18,6 +18,7 @@ import { showsInlineDelivery, threadReceipt } from "@/lib/conversations/delivery
 import type { ReplyQuote } from "@/lib/conversations/reply-target";
 import { ChatMediaCard } from "@/components/dashboard/chat-media-card";
 import { sharedMediaFrom } from "@/lib/instagram/shared-media";
+import { ReplySuggestionControl } from "@/components/dashboard/reply-suggestion";
 
 /** What a shared item is, from the channel's own attachment type. */
 const shareLabels: Record<string, string> = {
@@ -386,6 +387,17 @@ export function ThreadClient(props: {
           {t("Përgjigje manuale")}</div>
         {replyWindow === "human_agent" && <p className="muted-copy" role="status">{t("Pas 24 orëve lejohet vetëm përgjigje njerëzore për kërkesën e klientit, deri në 7 ditë. Kërkohet leja Human Agent nga Meta.")}</p>}
         {replyWindow === "closed" && <p className="muted-copy" role="status">{t("Afati i përgjigjes ka përfunduar. Klienti duhet të shkruajë përsëri.")}</p>}
+        {replyWindow !== "closed" && (
+          <ReplySuggestionControl
+            businessId={props.businessId}
+            conversationId={props.conversationId}
+            slug={props.slug}
+            agentActive={props.status === "active"}
+            latestMessageId={props.messages.at(-1)?.id ?? null}
+            draft={text}
+            onDraft={setText}
+          />
+        )}
         <label className="sr-only" htmlFor="reply">
           {t("Shkruaj një mesazh")}</label>
         <textarea
