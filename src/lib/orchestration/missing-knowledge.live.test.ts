@@ -60,6 +60,29 @@ describe.skipIf(!live)("missing knowledge with the real model", () => {
     expect(result.reply.trim()).not.toBe("");
   }, 40000);
 
+  const resumed = (history: { role: "user" | "assistant"; content: string }[], customerMessage: string) => composeProcessReply({ message: "", history, notices: [], env,
+    state: initialSnapshot("business", "conversation", "test"), context: { instructions: "", knowledge }, deadline: Date.now() + 30000, channel: "instagram",
+    resume: { customerMessage, question: "A dërgojmë në Kosovë dhe sa kushton?", ownerAnswer: "Po, dërgojmë në Kosovë për 500 lekë, brenda 3 ditëve.", scope: "business" } });
+
+  it.each([
+    ["sq", "A dërgoni në Kosovë?"],
+    ["en", "Do you deliver to Kosovo?"],
+  ])("answers the customer who still waits, in their language, after the owner answered (%s)", async (_language, message) => {
+    const result = await resumed([{ role: "user", content: message }], message);
+    expect(result.resumeRelevant).toBe(true);
+    expect(result.reply).toMatch(/500/);
+  }, 40000);
+
+  it("writes nothing when the customer has since moved on", async () => {
+    const result = await resumed([
+      { role: "user", content: "A dërgoni në Kosovë?" },
+      { role: "user", content: "S'ka gjë, do vij vetë në dyqan në Tiranë nesër ta marr." },
+      { role: "assistant", content: "Në rregull, ju presim! Jemi hapur 09:00–20:00." },
+    ], "A dërgoni në Kosovë?");
+    expect(result.resumeRelevant).toBe(false);
+    expect(result.reply.trim()).toBe("");
+  }, 40000);
+
   it("tells the customer the business will find out when the owner chose so", async () => {
     const result = await reply("A keni parkim pranë dyqanit?", "acknowledge");
     expect(result.unanswered).toBeDefined();

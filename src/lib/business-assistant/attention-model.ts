@@ -1,7 +1,7 @@
 /** Descriptive evidence only. Suggestions never carry an execution ticket. */
 export type AttentionItem = {
   id: string;
-  kind: "conversation" | "workflow" | "agent_draft" | "knowledge_review" | "handoff" | "booking_sync" | "operation_plan";
+  kind: "conversation" | "workflow" | "agent_draft" | "knowledge_review" | "handoff" | "booking_sync" | "operation_plan" | "knowledge_request";
   title: string;
   detail: string;
   href: string;

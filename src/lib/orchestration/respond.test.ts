@@ -155,3 +155,23 @@ describe("a question the business's sources do not answer", () => {
     expect(none.text.format.schema.required).not.toContain("unanswered");
   });
 });
+describe("answering after the owner", () => {
+  const resume = { customerMessage: "A dërgoni në Kosovë?", question: "A dërgojmë në Kosovë?", ownerAnswer: "Po, 500 lekë, 3 ditë.", scope: "business" as const };
+  const reply = (answer: string, stillRelevant: boolean) => create.mockResolvedValue({ status: "completed", id: "response",
+    output_text: JSON.stringify({ answer, prompts: {}, reviewLabels: {}, stillRelevant }) });
+  it("gives the owner's answer as data and asks whether the customer still needs it", async () => {
+    reply("Për pyetjen tuaj: po, dërgojmë në Kosovë për 500 lekë.", true);
+    const result = await composeProcessReply({ ...input(), message: "", resume });
+    expect(result).toMatchObject({ resumeRelevant: true, reply: "Për pyetjen tuaj: po, dërgojmë në Kosovë për 500 lekë." });
+    const request = create.mock.calls[0][0];
+    expect(JSON.parse(request.input).resume).toEqual(resume);
+    expect(request.instructions).not.toContain(resume.ownerAnswer);
+    expect(request.text.format.schema.required).toContain("stillRelevant");
+  });
+  it("lets the reply write nothing only when the customer no longer needs the answer", async () => {
+    reply("", false);
+    expect(await composeProcessReply({ ...input(), message: "", resume })).toMatchObject({ resumeRelevant: false, reply: "" });
+    reply("", true);
+    await expect(composeProcessReply({ ...input(), message: "", resume })).rejects.toThrow("empty_process_reply");
+  });
+});

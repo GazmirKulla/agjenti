@@ -41,7 +41,8 @@ const pointLabels: Record<string, string> = {
   failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", execution_failed: "Ekzekutimi dështoi",
   attempt_failed: "Përpjekje e dështuar", handed_off: "Kaloi te stafi", ignored: "Pa përgjigje", left_unpaid: "U la pa paguar", rejected: "Webi e refuzoi", unverified: "Dërgimi nuk u verifikua",
   step_failed: "Një hap dështoi", webhook_failed: "Mesazhet nuk u aktivizuan", profile_incomplete: "Meta nuk ktheu llogarinë profesionale",
-  suspended: "Pret përgjigjen e pronarit", acknowledged: "I tha klientit se do ta mësojë", partial: "U përgjigj vetëm pjesës tjetër", notify_failed: "Pronari nuk u njoftua",
+  suspended: "Pret përgjigjen e pronarit", superseded: "Klientit nuk i duhej më", answered_by_staff: "Stafi iu përgjigj më parë",
+  window_closed: "Dritarja 24-orëshe ishte mbyllur", already_settled: "Ishte mbyllur më parë", link_missing: "Pritja nuk u gjet", not_answered: "Pyetja nuk ishte përgjigjur", acknowledged: "I tha klientit se do ta mësojë", partial: "U përgjigj vetëm pjesës tjetër", notify_failed: "Pronari nuk u njoftua",
   expired: "Skadoi pa u dërguar", refresh_failed: "Rifreskimi dështoi", token_rejected: "Meta e refuzoi token-in, duhet rilidhur", checkout_failed: "Faqja e pagesës nuk u hap", payment_failed: "Pagesa dështoi",
 };
 const reasonLabels: Record<string, string> = {
@@ -63,6 +64,10 @@ const reasonLabels: Record<string, string> = {
   conversation_paused: "biseda është te stafi", conversation_closed: "biseda është e mbyllur", no_reply_prepared: "Agjenti nuk përgatiti përgjigje",
   awaiting_knowledge: "pret përgjigjen e pronarit për një pyetje pa njohuri", quote_not_in_message: "fjalët e cituara nuk janë në mesazh",
   request_not_offered: "pyetja e pronarit nuk ishte nga ato të hapura",
+  knowledge_superseded: "klientit nuk i duhej më përgjigjja e pronarit", knowledge_answered_by_staff: "stafi i ishte përgjigjur klientit",
+  knowledge_window_closed: "kishin kaluar 24 orë nga mesazhi i klientit", knowledge_cancelled: "biseda ishte te stafi ose e mbyllur",
+  knowledge_already_settled: "pritja ishte mbyllur më parë", knowledge_link_missing: "pritja nuk u gjet", knowledge_not_answered: "pyetja nuk ishte përgjigjur",
+  business: "si njohuri", customer: "vetëm për këtë klient",
   timeout: "nuk u përgjigj në kohë", nothing_queued: "asnjë burim për t'u lexuar", token_rejected: "Meta e refuzoi token-in",
   order_mismatch: "porosia në POK nuk përputhet", paid_not_applied: "u pagua, por paketa nuk u përditësua", meta_unknown: "Meta pa kod gabimi",
 };

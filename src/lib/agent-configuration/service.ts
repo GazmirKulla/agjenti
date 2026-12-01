@@ -28,6 +28,10 @@ export type ConfigurationRequest =
   | { type: "training.active"; id: string; is_active: boolean; revision?: number }
   | { type: "training.delete"; id: string; revision?: number }
   | { type: "proposal.decide"; id: string; decision: "accept" | "reject"; expected: string; title?: string; body?: string }
+  /** The owner's answer to a question customers asked that the Agent's knowledge did not answer. business: the answer
+   * is the knowledge saved by a knowledge.save of the same change (its id in knowledge); customer: only for the
+   * customers who waited on it; dismiss: closed without an answer. Answered: the waiting chats are answered by the Agent. */
+  | { type: "knowledge_request.answer"; id: string; scope: "business" | "customer" | "dismiss"; answer?: string; knowledge?: string }
   /** The public profile: the whole profile from the editor, or a patch of whole sections from the Assistant. */
   | { type: "profile.set"; profile?: unknown; patch?: Partial<Record<"identity" | "contacts" | "location" | "hours", unknown>>; expected?: string };
 
@@ -225,6 +229,29 @@ export async function prepareConfiguration(businessId: string, requests: Configu
         changes.push({ type: "proposal.decide", id: before.id, decision: request.decision, expected: request.expected,
           ...(request.decision === "accept" && request.title !== undefined ? { title: request.title } : {}), ...(request.decision === "accept" && request.body !== undefined ? { body: request.body } : {}) });
         lines.push({ label: `Propozim nga burimet: “${short(request.title ?? before.title, 60)}”`, before: "Në pritje", after: request.decision === "accept" ? "Pranohet dhe përdoret nga Agjenti" : "Refuzohet dhe hiqet" });
+        break;
+      }
+      case "knowledge_request.answer": {
+        if (!["business", "customer", "dismiss"].includes(request.scope)) throw new ConfigurationError("Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.");
+        const before = await row<{ id: string; question: string; status: string }>("knowledge_requests", businessId, request.id, "id,question,status");
+        if (before.status !== "open") throw new ConfigurationError("Kjo pyetje është përgjigjur ose mbyllur ndërkohë. Rifresko faqen.", "stale");
+        const { count, error } = await createServiceSupabase().from("knowledge_request_conversations").select("id", { count: "exact", head: true })
+          .eq("business_id", businessId).eq("request_id", before.id).eq("status", "waiting");
+        if (error) throw new ConfigurationError("Bisedat që presin nuk u lexuan. Provo përsëri.", "unavailable");
+        const waiting = count ?? 0;
+        if (request.scope === "dismiss") {
+          changes.push({ type: "knowledge_request.answer", id: before.id, scope: "dismiss" });
+          lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
+            after: waiting ? `Mbyllet pa përgjigje; ${waiting} ${waiting === 1 ? "klient" : "klientë"} nuk marrin shkrim nga Agjenti` : "Mbyllet pa përgjigje" });
+          break;
+        }
+        const answer = typeof request.answer === "string" ? request.answer.trim() : "";
+        if (!answer || answer.length > 8000) throw new ConfigurationError("Shkruaj përgjigjen (deri në 8000 karaktere).");
+        if (request.scope === "business" && !changes.some(change => change.type === "knowledge.save" && change.id === request.knowledge))
+          throw new ConfigurationError("Përgjigja si njohuri ruhet bashkë me njohurinë e re.");
+        changes.push({ type: "knowledge_request.answer", id: before.id, scope: request.scope, answer, ...(request.scope === "business" ? { knowledge: request.knowledge } : {}) });
+        lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
+          after: `${request.scope === "business" ? "Përgjigjet nga njohuria e re" : "Përgjigjet vetëm për klientët që e pyetën"}${waiting ? `; Agjenti u shkruan ${waiting} ${waiting === 1 ? "klienti që pret" : "klientëve që presin"}, nëse biseda e lejon ende` : ""}` });
         break;
       }
       case "profile.set": {

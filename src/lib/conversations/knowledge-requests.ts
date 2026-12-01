@@ -52,13 +52,15 @@ export async function notifyOwnersOfKnowledgeGap(businessId: string, conversatio
   if (existingError) return false;
   const notified = new Set((existing ?? []).map(row => row.user_id));
   const who = conversation?.participant_display_name ? ` (${conversation.participant_display_name})` : "";
+  const answer = "Përgjigju te Mëso Agjentin → Për shqyrtim ose te Asistenti: Agjenti i shkruan klientit vetë, nëse biseda e lejon ende (24 orë nga mesazhi i tij i fundit).";
   const detail = gap.handoff ? "Agjenti nuk e dinte dhe ia kaloi bisedën stafit. Përgjigju te biseda."
-    : gap.acknowledged ? "Agjenti i tha klientit se do ta mësojë. Përgjigju te biseda dhe shtoje te Njohuritë që Agjenti ta dijë herën tjetër."
-    : gap.suspended ? "Agjenti nuk i shkroi klientit për këtë pyetje dhe pret përgjigjen tënde. Përgjigju te biseda dhe shtoje te Njohuritë që Agjenti ta dijë herën tjetër."
-    : "Agjenti iu përgjigj pjesës tjetër të mesazhit, por jo kësaj pyetjeje. Përgjigju te biseda dhe shtoje te Njohuritë që Agjenti ta dijë herën tjetër.";
+    : gap.acknowledged ? `Agjenti i tha klientit se do ta mësojë. ${answer}`
+    : gap.suspended ? `Agjenti nuk i shkroi klientit për këtë pyetje dhe pret përgjigjen tënde. ${answer}`
+    : `Agjenti iu përgjigj pjesës tjetër të mesazhit, por jo kësaj pyetjeje. ${answer}`;
   const rows = owners.filter(owner => !notified.has(owner.user_id)).map(owner => ({
     business_id: businessId, user_id: owner.user_id, source_id: sourceId,
-    title: `Klienti${who} pyeti: ${gap.question}`.slice(0, 300), detail, href: `/b/${business.slug}/inbox/${conversationId}`,
+    title: `Klienti${who} pyeti: ${gap.question}`.slice(0, 300), detail,
+    href: gap.handoff ? `/b/${business.slug}/inbox/${conversationId}` : `/b/${business.slug}/agents/learn?tab=shqyrtim#pyetjet`,
   }));
   if (rows.length) {
     const { error } = await db.from("business_attention_events").insert(rows);

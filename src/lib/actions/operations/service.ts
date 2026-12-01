@@ -1,5 +1,6 @@
 import { loadSetupStatus } from "@/lib/setup/status";
 import { checkKnowledgeWrites, writeCheckNotice } from "@/lib/knowledge/write-check";
+import { answerRequestChanges, answerScopes, type AnswerScope } from "@/lib/knowledge/requests";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { executeSettingsOperation, isSettingsOperation, prepareSettingsOperation } from "@/lib/settings/operations";
 import { after } from "next/server";
@@ -44,7 +45,7 @@ import { applyConfiguration, ConfigurationError, listConfigurationVersions, prep
   type ConfigurationRequest, type PreparedConfiguration } from "@/lib/agent-configuration/service";
 
 /** Operations that change the agent's configuration: prepared into one proposal and applied as one whole. */
-const configurationKeys = new Set(["agent.configure", "knowledge.save", "knowledge.delete", "agent.communication", "agent.behavior", "training.save", "training.change"]);
+const configurationKeys = new Set(["agent.configure", "knowledge.save", "knowledge.delete", "knowledge.answer_request", "agent.communication", "agent.behavior", "training.save", "training.change"]);
 const assistantParts = new Set(["profile.set", "knowledge.save", "knowledge.active", "knowledge.delete", "agent.update", "agent.draft", "behavior.set", "service.booking", "calendar.agent_booking", "training.save", "training.active", "training.delete"]);
 const configurationNotice = "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.";
 function configurationRequests(operation: string, input: OperationInput, snapshot: Record<string, unknown>, requestId: string): ConfigurationRequest[] {
@@ -59,6 +60,8 @@ function configurationRequests(operation: string, input: OperationInput, snapsho
       title: String(values.title ?? ""), body: String(values.body ?? ""), is_active: values.is_active as boolean }];
   }
   if (operation === "knowledge.delete") return [{ type: "knowledge.delete", id: String(input.id), expected: String(snapshot.updated_at) }];
+  if (operation === "knowledge.answer_request") return answerRequestChanges({ requestId: String(snapshot.id), scope: input.scope as AnswerScope,
+    answer: typeof input.answer === "string" ? input.answer : undefined, title: typeof input.title === "string" ? input.title : undefined, question: String(snapshot.question) }, requestId);
   if (operation === "agent.communication") {
     const proposal = snapshot as Awaited<ReturnType<typeof prepareCommunicationConfiguration>>;
     const before = proposal.before as { id: string; updated_at: string };
@@ -166,6 +169,15 @@ export async function prepareOperation(businessId: string, userId: string, key: 
     snapshot = await prepareManagedAgent(businessId, input);
     subject = String((snapshot.values as Record<string, unknown>).name);
   } else if (operation === "booking.sync") snapshot = await record(businessId, "bookings", input.id, "id,customer_name,revision,sync_status");
+  else if (operation === "knowledge.answer_request") {
+    if (!answerScopes.includes(input.scope as AnswerScope)) throw new OperationError("Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.", "invalid_input");
+    if (input.scope === "dismiss" ? input.answer !== undefined || input.title !== undefined : typeof input.answer !== "string" || !input.answer.trim())
+      throw new OperationError("Shkruaj përgjigjen e pronarit, ose mbylle pyetjen pa përgjigje.", "invalid_input");
+    if (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 200 || input.scope !== "business")) throw new OperationError("Titulli i njohurisë nuk është i vlefshëm.", "invalid_input");
+    snapshot = await record(businessId, "knowledge_requests", input.requestId, "id,question,status");
+    if (snapshot.status !== "open") throw new OperationError("Kjo pyetje është përgjigjur ose mbyllur ndërkohë.", "stale");
+    subject = String(snapshot.question);
+  }
   else if (operation === "agent.behavior") {
     if (input.voice !== undefined && typeof input.voice !== "boolean") throw new OperationError("Zgjidh Po ose Jo për mesazhet zanore.", "invalid_input");
     if (input.escalation !== undefined && !["handoff", "notify", "off"].includes(String(input.escalation))) throw new OperationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.", "invalid_input");
@@ -318,6 +330,8 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
     try {
       const source = key === "agent.configure" ? "assistant" : "owner";
       const receipt = await applyConfiguration(businessId, userId, configuration, prepared.requestId, source);
+      // An answered question queued a reply to each customer still waiting: the worker picks them up now.
+      if (key === "knowledge.answer_request") after(async () => (await import("@/lib/conversations/continue")).continueTransport());
       const path = key.startsWith("knowledge") ? "knowledge" : key.startsWith("training") ? "agents/memory" : key === "agent.behavior" ? "agents/process" : "agents";
       return { message: receipt.message, path, ...(key === "knowledge.save" ? { id: input.id ? String(input.id) : prepared.requestId } : {}), revision: receipt.revision };
     } catch (error) { throw error instanceof ConfigurationError ? new OperationError(error.message, error.code === "stale" ? "stale" : "invalid_input") : error; }

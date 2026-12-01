@@ -236,7 +236,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       ...(businessZone ? { businessTime: businessTime(env.now, businessZone) } : {}),
     };
   };
-  const result = await runProcessTurn({ state, event, env, deadline, lease: transport, adapters,
+  // A resume after the owner answered reads no new customer message: nothing is interpreted and no process moves.
+  // It never runs over an unfinished customer turn, whose own reply comes first.
+  if (params.knowledgeResume && state.pendingTurn) throw new TransitionError("unfinished_process_turn");
+  const result = params.knowledgeResume ? { state, notices: [], actions: [] } : await runProcessTurn({ state, event, env, deadline, lease: transport, adapters,
     onState: currentState => { state = currentState; },
     validate: transition => {
       if (transition.notices.some(n => n.kind === "handoff") && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
@@ -367,11 +370,13 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   }
   // The owner's choice for a question the business's sources do not answer, with the questions already waiting for
   // the owner. Unreadable requests leave the reply as before (it says it does not have the information), never silent.
-  const requests = await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
-  if (!requests) trace?.({ stage: "context", label: "Knowledge requests unavailable; reply cannot wait for the owner", status: "error" });
+  const requests = params.knowledgeResume ? null : await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
+  if (!requests && !params.knowledgeResume) trace?.({ stage: "context", label: "Knowledge requests unavailable; reply cannot wait for the owner", status: "error" });
   const missing = requests ? { requests, handoffMessage: handoffWording ?? defaultHandoffMessage,
     mode: behavior.missingKnowledge === "handoff" && modules && !modules.includes("inbox") ? "wait" as const : behavior.missingKnowledge } : undefined;
+  const resume = params.knowledgeResume;
   const composed = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source, missing,
+    ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
     context: { ...context, availability, training, profileMemory: state.profileMemory,
       documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline });
   // The reply's reading of a question the sources do not answer counts only with the customer's own words and a
@@ -384,7 +389,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait:
   // no process question, approval, offer, handoff or other notice is left unsaid.
   const suspended = Boolean(unanswered) && missing?.mode === "wait" && !composed.reply.trim() && !composed.targetIds.length && !notices.length && !handoff;
-  if (!composed.reply.trim() && !suspended) throw new Error("empty_process_reply");
+  // A resume whose question the customer no longer needs answered writes nothing; the server closes the wait.
+  const resumeAnswered = Boolean(resume) && composed.resumeRelevant === true && Boolean(composed.reply.trim());
+  if (resume) trace?.({ stage: "ai", label: "Knowledge resume", data: { linkId: resume.linkId, relevant: composed.resumeRelevant ?? null } });
+  if (!composed.reply.trim() && !suspended && !(resume && !resumeAnswered)) throw new Error("empty_process_reply");
+  if (resume && !resumeAnswered) composed.reply = "";
   const gapHandoff = Boolean(unanswered) && missing?.mode === "handoff";
   if (gapHandoff) {
     handoff = true;
@@ -416,8 +425,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     && !(Object.hasOwn(startState.instances, instance.id) && ended.has(startState.instances[instance.id].status)));
   const storedAt = Date.now();
   // A suspended turn wrote nothing to the customer: the history keeps only what they said.
-  state.history = [...history, { role: "user" as const, content: params.message, at: storedAt },
-    ...(suspended ? [] : [{ role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }])].slice(-16);
+  state.history = [...history, ...(resume ? [] : [{ role: "user" as const, content: params.message, at: storedAt }]),
+    ...(suspended || resume && !resumeAnswered ? [] : [{ role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }])].slice(-16);
   trace?.({ stage: "workflow", label: "Process checkpoint prepared", data: { eventId: event.id, previousRevision: beforeRevision, revision: state.revision,
     instances: Object.values(state.instances).map(i => ({ id: i.id, definitionId: i.definitionId, versionId: i.versionId, stepId: i.stepId, status: i.status, waitId: i.wait?.id })),
     presentedTargetIds: composed.targetIds, mode } });
@@ -436,6 +445,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     ...(lead ? { interest: lead } : {}),
     ...(knowledgeGap ? { knowledgeGap } : {}),
     ...(suspended ? { suspended: true as const } : {}),
+    ...(resume ? { knowledgeResume: { linkId: resume.linkId, answered: resumeAnswered } } : {}),
     ...(composed.presented?.kind === "product" ? { presentedProducts: [...composed.presented.items] } : {}),
     ...(productPhotos.length ? { productPhotos } : {}),
     ...(composed.presented?.kind === "service" ? { presentedServices: [...composed.presented.items] } : {}),

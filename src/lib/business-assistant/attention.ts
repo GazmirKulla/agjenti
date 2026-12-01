@@ -102,6 +102,14 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
       return result.count > 0 ? [{ id: "booking:sync", kind: "booking_sync", title: `${result.count} rezervime me gabim sinkronizimi`,
         detail: "Rezervimet ekzistojnë. Kontrollo lidhjen dhe sinkronizimin; mos i krijo sërish.", href: `${base}/bookings`, action: "Kontrollo rezervimet" }] : [];
     } },
+    { name: "Pyetjet e klientëve", read: async () => {
+      // Questions the Agent could not answer from its knowledge; each answered one lets it write to the customers who wait.
+      const result = await db.from("knowledge_requests").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("status", "open");
+      if (result.error || result.count === null) throw result.error ?? Error("count_unavailable");
+      return result.count > 0 ? [{ id: "knowledge-request:open", kind: "knowledge_request", title: result.count === 1 ? "1 pyetje e klientëve pret përgjigjen tënde" : `${result.count} pyetje të klientëve presin përgjigjen tënde`,
+        detail: "Agjenti nuk e dinte përgjigjen. Kur përgjigjesh, Agjenti u shkruan klientëve që presin, nëse biseda e lejon ende.",
+        href: `${base}/agents/learn?tab=shqyrtim#pyetjet`, action: "Përgjigju" }] : [];
+    } },
   ];
   const results = await Promise.allSettled(sources.map(source => source.read()));
   return { items: results.flatMap(result => result.status === "fulfilled" ? result.value : []),

@@ -36,6 +36,8 @@ export type WorkflowJob = {
     operation_kind?: "inbound" | "staff" | "test";
     operator_user_id?: string;
     test_stream_id?: string;
+    /** A resume job: the owner answered a question this chat waited on. Carries no customer message. */
+    knowledge_link_id?: string | null;
     /** Photos fixed for a prepared agent reply by attach_workflow_reply_media; sent after its text. */
     reply_media?: { kind: "image"; productId: string; url: string }[] | null;
 };
@@ -70,6 +72,26 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             || envelope.event.businessId !== job.business_id || envelope.event.conversationId !== conversationId
             || envelope.expectedRevision < revision || state.revision !== envelope.expectedRevision + 1) throw new Error("Invalid process delivery envelope");
         if (turn.suspended && (!turn.knowledgeGap || envelope.targetIds.length || turn.handoff)) throw new Error("Invalid suspended turn");
+        if (turn.knowledgeResume) {
+            // Only the queue's own resume job may close its wait, and a resume never asks a process question.
+            if (job.knowledge_link_id !== turn.knowledgeResume.linkId || envelope.targetIds.length || turn.knowledgeGap || turn.suspended) throw new Error("Invalid knowledge resume");
+            const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
+                transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token },
+                ...(turn.knowledgeResume.answered ? { reply: { text: turn.reply, presentedTargetIds: [] } } : {}), resume: { linkId: turn.knowledgeResume.linkId } });
+            if (!receipt.replayed) await recordCapabilityEvents((turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const })));
+            job.conversation_id = conversationId;
+            job.process_runtime = true;
+            if (!turn.knowledgeResume.answered) return null; // Nothing to send; the job ends as ignored.
+            if (receipt.replayed) {
+                const { data, error } = await createServiceSupabase().from("workflow_inbound_queue").select("reply,status")
+                    .eq("id", job.id).eq("business_id", job.business_id).eq("lease_token", job.lease_token).maybeSingle();
+                if (error || data?.status !== "prepared" || typeof data.reply !== "string") throw new Error("Process reply receipt unavailable");
+                job.reply = data.reply;
+            } else job.reply = turn.reply;
+            job.reply_media = null;
+            job.status = "prepared";
+            return null;
+        }
         const gap = turn.knowledgeGap ? { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId, message: gapMessage,
             acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff } : undefined;
         const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
@@ -252,7 +274,11 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
                 return;
             }
             let skipped: string | undefined;
-            if (job.status !== "prepared") {
+            if (job.status !== "prepared" && job.knowledge_link_id) {
+                const { handleKnowledgeResume } = await import("./knowledge-resume");
+                skipped = (await handleKnowledgeResume(job))?.skipped;
+            }
+            else if (job.status !== "prepared") {
                 const { handleInboundMessage } = await import("./handle-inbound");
                 skipped = (await handleInboundMessage({ ...job.payload, timestamp: new Date(job.payload.timestamp) }, job))?.skipped;
             }

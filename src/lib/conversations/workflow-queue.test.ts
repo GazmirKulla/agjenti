@@ -315,3 +315,29 @@ describe("a turn suspended for missing knowledge", () => {
         expect(queued).toMatchObject({ status: "prepared", reply: "Çmimi është 20 €." });
     });
 });
+describe("a resume after the owner answered", () => {
+    const resumeTurn = (state: ReturnType<typeof initialSnapshot>, answered: boolean, linkId = "link-1") => ({ nextState: { runtime: state }, reply: answered ? "Po, dërgojmë." : "",
+        processCheckpoint: { event: { id: "event", actor: "customer", businessId: business, conversationId: "conversation", message: "" }, expectedRevision: 4, targetIds: [] },
+        knowledgeResume: { linkId, answered } }) as unknown as AgentTurnResult;
+    const resumeJob = () => ({ ...job, status: "processing", knowledge_link_id: "link-1", payload: job.payload as unknown as NormalizedIncomingMessage });
+    it("commits the reply and closes the wait in one transaction", async () => {
+        const queued = resumeJob(); const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        m.rpc.mockResolvedValue({ data: { replayed: false, revision: 5, state }, error: null });
+        await prepareWorkflowReply(queued, "conversation", 4, resumeTurn(state, true));
+        expect(m.rpc).toHaveBeenCalledWith("commit_knowledge_resume", expect.objectContaining({ p_link: "link-1", p_reply: "Po, dërgojmë." }));
+        expect(m.rpc.mock.calls[0][1]).not.toHaveProperty("p_targets");
+        expect(queued).toMatchObject({ status: "prepared", reply: "Po, dërgojmë." });
+    });
+    it("sends nothing when the customer no longer needed it", async () => {
+        const queued = resumeJob(); const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        m.rpc.mockResolvedValue({ data: { replayed: false, revision: 5, state }, error: null });
+        await prepareWorkflowReply(queued, "conversation", 4, resumeTurn(state, false));
+        expect(m.rpc).toHaveBeenCalledWith("commit_knowledge_resume", expect.objectContaining({ p_link: "link-1", p_reply: null }));
+        expect(queued.status).toBe("processing");
+    });
+    it("refuses a resume turn for another job's wait", async () => {
+        const queued = resumeJob(); const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        await expect(prepareWorkflowReply(queued, "conversation", 4, resumeTurn(state, true, "other-link"))).rejects.toThrow("Invalid knowledge resume");
+        expect(m.rpc).not.toHaveBeenCalled();
+    });
+});

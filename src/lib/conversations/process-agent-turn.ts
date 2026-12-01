@@ -17,6 +17,9 @@ export type AgentTurnResult = {
   /** No message to the customer this turn: the missing answer was all there was to say and the owner chose to wait.
    * reply is then empty and must not be delivered. */
   suspended?: true;
+  /** A resume after the owner answered: answered, the reply carries the answer; otherwise the customer no longer
+   * needed it and nothing is sent. The server closes the wait with the checkpoint. */
+  knowledgeResume?: { linkId: string; answered: boolean };
   /** The customer showed buying interest (quoted in the message): the conversation becomes, or stays, a lead. */
   interest?: { kind: "price" | "availability" | "contact" | "purchase"; summary: string };
   preparedRequest?: import("./prepared-request").PreparedRequest;
@@ -56,6 +59,9 @@ export type AgentTurnResult = {
 };
 
 export type AgentTurnParams = {
+  /** Server-only: a turn with no new customer message, after the owner answered a question this chat waited on.
+   * Read by the queue's resume job from the database; never accepted from a client or model. */
+  knowledgeResume?: { linkId: string; question: string; answer: string; scope: "business" | "customer"; customerMessage: string | null };
   customerIdentity?: import("@/lib/orders/own-orders").OrderCustomerIdentity;
   /** Injected only by the authenticated queue worker. */
   processTransport?: import("@/lib/calendar/service").BookingEffectGuard;

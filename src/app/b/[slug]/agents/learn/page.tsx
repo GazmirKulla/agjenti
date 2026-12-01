@@ -15,6 +15,8 @@ import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ConfigurationHistory } from "@/components/agents/configuration-history";
 import { ReviewQueue } from "@/components/learn/review-queue";
 import { ReorganizeReviewPanel } from "@/components/learn/reorganize-review";
+import { KnowledgeQuestions } from "@/components/learn/knowledge-questions";
+import { listOpenKnowledgeRequests, type OpenKnowledgeRequest } from "@/lib/knowledge/requests";
 import "@/components/learn/learn.css";
 
 export const metadata = { title: "Mëso Agjentin | Agjenti.app" };
@@ -36,6 +38,9 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
   const businessId = access.business.id;
   const state = await sourcesState(businessId).catch(() => null);
   const pendingIds = state?.review?.knowledge.map(item => item.id) ?? [];
+  // Questions customers asked that the Agent did not know: they wait for the owner like the proposals do.
+  const questions: OpenKnowledgeRequest[] | null = await listOpenKnowledgeRequests(businessId).catch(() => null);
+  const waitingCount = pendingIds.length + (questions?.length ?? 0);
   const tab: Tab = tabs.some(item => item.id === rawTab) ? rawTab as Tab : "di";
   const base = `/b/${encodeURIComponent(slug)}`;
   let proposals: PendingProposal[] = [];
@@ -51,7 +56,7 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
     <PageHeading title="Mëso Agjentin" description="Shiko çfarë përdor Agjenti, jepi burime për të lexuar dhe shqyrto çfarë gjeti para se ta përdorë." />
     <nav className="learn-tabs" aria-label="Mëso Agjentin">
       {tabs.map(item => <Link key={item.id} href={`${base}/agents/learn${item.id === "di" ? "" : `?tab=${item.id}`}`} aria-current={tab === item.id ? "page" : undefined}>
-        <Icon name={item.icon} size={16} />{item.label}{item.id === "shqyrtim" && pendingIds.length > 0 && <span className="learn-count">{pendingIds.length}</span>}
+        <Icon name={item.icon} size={16} />{item.label}{item.id === "shqyrtim" && waitingCount > 0 && <span className="learn-count">{waitingCount}</span>}
       </Link>)}
     </nav>
     {tab === "di" && <>
@@ -66,6 +71,7 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
       <LinkSources slug={slug} businessId={businessId} enabled={await runtimeModules(businessId).then(modules => !modules || modules.includes("catalogs")).catch(() => false)} />
     </div>}
     {tab === "shqyrtim" && <div className="grid gap-4">
+      <KnowledgeQuestions slug={slug} requests={questions} />
       {!state && <p className="muted-copy" role="alert">Propozimet nuk u lexuan. Rifresko faqen.</p>}
       <ReviewQueue base={base} businessId={businessId} scans={state?.scans ?? []} knowledgeCount={state ? proposals.length : null} />
       {proposals.length > 0 && <ProposalList slug={slug} proposals={proposals} focus={propozim} sourceUrl={website} />}

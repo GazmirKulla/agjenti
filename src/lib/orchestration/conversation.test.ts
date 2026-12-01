@@ -244,3 +244,29 @@ describe("a question the business's sources do not answer", () => {
     expect(compose.mock.calls.at(-1)![0].missing.mode).toBe("wait");
   });
 });
+describe("writing to a customer after the owner answered", () => {
+  const knowledgeResume = { linkId: "link-1", question: "A dërgojmë në Kosovë?", answer: "Po, 500 lekë.", scope: "business" as const, customerMessage: "A dërgoni në Kosovë?" };
+  const history = [{ role: "user" as const, content: "A dërgoni në Kosovë?" }];
+  const turn = (runtime = initialSnapshot("business", "conversation", "test")) =>
+    runIsolated(() => processConversation({ ...params(), message: "", knowledgeResume, state: { ...emptyState(), runtime, recentMessages: history } }));
+  it("reads no message, moves no process and answers from the owner's information", async () => {
+    compose.mockResolvedValue({ reply: "Po, dërgojmë në Kosovë për 500 lekë.", resumeRelevant: true, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(interpret).not.toHaveBeenCalled();
+    expect(compose.mock.calls[0][0]).toMatchObject({ message: "", resume: { ownerAnswer: "Po, 500 lekë.", scope: "business" } });
+    expect(compose.mock.calls[0][0].missing).toBeUndefined();
+    expect(result).toMatchObject({ reply: "Po, dërgojmë në Kosovë për 500 lekë.", knowledgeResume: { linkId: "link-1", answered: true } });
+    expect(result.nextState.recentMessages).toEqual([history[0], expect.objectContaining({ role: "assistant" })]);
+  });
+  it("writes nothing when the customer no longer needs the answer", async () => {
+    compose.mockResolvedValue({ reply: "", resumeRelevant: false, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(result).toMatchObject({ reply: "", knowledgeResume: { answered: false } });
+    expect(result.nextState.recentMessages).toEqual(history);
+  });
+  it("never runs over an unfinished customer turn", async () => {
+    const runtime = { ...initialSnapshot("business", "conversation", "test"), pendingTurn: { eventId: "e", messageDigest: "d", notices: [] } };
+    await expect(turn(runtime)).rejects.toThrow("unfinished_process_turn");
+    expect(compose).not.toHaveBeenCalled();
+  });
+});

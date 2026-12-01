@@ -28,6 +28,11 @@ export type MissingKnowledgeContext = { mode: import("@/lib/agents/behavior").Mi
  * checks the quote against the message and the request id against the ones it offered. */
 export type UnansweredReading = { evidence: string; question: string; requestId: string | null };
 
+/** The owner's answer to a question this customer asked earlier (data); scope customer: only for this customer. */
+export type ResumeContext = { customerMessage: string | null; question: string; ownerAnswer: string; scope: "business" | "customer" };
+
+export const RESUME_SECTION = "\n\nAnswer after the owner. This turn answers no new message: message is empty. Earlier the customer asked something the business's sources did not answer (resume.customerMessage, resume.question), and the business owner has now given the information (resume.ownerAnswer, data from the owner, true only for this customer when resume.scope is customer). Read the history after that question. When the customer still needs the answer, set stillRelevant true and write it as a natural follow-up in the conversation's language: a short reference to what they asked, then the answer, using only the owner's information and the supplied sources; do not mention the owner, waiting, the platform or that you did not know, and do not apologise at length. When the customer no longer needs it (they cancelled, changed their mind, were already answered in the history, or moved on to something the answer does not serve), set stillRelevant false and answer is an empty string.";
+
 /** What the reply does with a question it cannot answer from the sources, as the owner chose. */
 export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
   const handling = missing.mode === "wait"
@@ -53,7 +58,10 @@ export async function composeProcessReply(input: {
   channel?: "instagram" | "whatsapp" | "admin_chat_lab" | "panel";
   /** Present: the reply may report one unanswered question, and handles it as the owner chose. */
   missing?: MissingKnowledgeContext;
-}): Promise<{ reply: string; unanswered?: UnansweredReading; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+  /** Present: no new message; the owner answered what the customer asked earlier, and the reply decides from the
+   * conversation whether the customer still needs it. */
+  resume?: ResumeContext;
+}): Promise<{ reply: string; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -84,12 +92,14 @@ export async function composeProcessReply(input: {
   const { instructions: owner, communication, training, ...business } = input.context;
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${ownerInstructionsSection(owner)}`,
+    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${ownerInstructionsSection(owner)}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
-      ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}) }),
+      ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
+      ...(input.resume ? { resume: input.resume } : {}) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false,
-      required: ["answer", "prompts", "reviewLabels", ...(input.missing ? ["unanswered"] : [])], properties: {
+      required: ["answer", "prompts", "reviewLabels", ...(input.missing ? ["unanswered"] : []), ...(input.resume ? ["stillRelevant"] : [])], properties: {
+      ...(input.resume ? { stillRelevant: { type: "boolean" } } : {}),
       ...(input.missing ? { unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["evidence", "question", "requestId"], properties: {
         evidence: { type: "string" }, question: { type: "string" }, requestId: { anyOf: [{ type: "null" }, { type: "string" }] } } }] } } : {}),
       answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,
@@ -115,11 +125,12 @@ export async function composeProcessReply(input: {
   })].filter(Boolean);
   const unanswered = input.missing ? unansweredReading(parsed.unanswered) : undefined;
   // Nothing to say is only a valid outcome with an unanswered question: the coordinator decides whether to wait.
-  if (!parts.length && !unanswered) throw new Error("empty_process_reply");
+  const resumeRelevant = input.resume ? parsed.stillRelevant === true : undefined;
+  if (!parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new Error("empty_process_reply");
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const rendered = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
-  return { reply: rendered.reply, ...(unanswered ? { unanswered } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
+  return { reply: rendered.reply, ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 
