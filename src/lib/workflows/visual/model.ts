@@ -96,7 +96,7 @@ export function validateVisualGraph(raw: unknown): { graph?: VisualGraph; errors
   return errors.length?{errors}:{graph,errors};
 }
 /** Unsaved editor scaffold: no business process is selected automatically. */
-const ORDER_FLOW_MESSAGE = "Porositë nuk krijohen më nga një workflow: Agjenti i merr nga të dhënat e produktit. Hiqe këtë hap; procesi yt mbulon ndihmën, rezervimet dhe veprimet e tjera.";
+const ORDER_FLOW_MESSAGE = "Porositë nuk krijohen më nga një workflow: Agjenti i merr nga të dhënat e produktit. Hiqe këtë hap; procesi yt mbulon procedurat e posaçme dhe veprimet e tjera.";
 /**
  * A workflow of the owner's never creates orders: the products do, through the agent's own process. A product
  * step, an order flow or a flow linked to products is refused on every save. The server-built automatic
@@ -107,6 +107,21 @@ export function orderCreationProblems(graph: VisualGraph): { nodeId?: string; me
   const flows = graph.version === 2 && graph.flows.some(f => f.kind === "order" || (f.productIds?.length ?? 0) > 0) ? [{ message: ORDER_FLOW_MESSAGE }] : [];
   return [...nodes, ...flows];
 }
+const BOOKING_FLOW_MESSAGE = "Rezervimet nuk merren më nga një workflow: Agjenti rezervon nga shërbimet dhe kalendari (Agjenti → Kur klienti rezervon). Hiqe këtë hap; procesi yt mbulon procedurat e posaçme, si ankesat.";
+/** Steps only the server-built automatic process has: orders come from the products, bookings from the services and calendar. */
+export const automaticOnlyNodeKinds: ReadonlySet<VisualNodeKind> = new Set<VisualNodeKind>(["product", "booking", "booking_manage"]);
+/**
+ * A workflow of the owner's never books: a booking or booking-change step, or a booking flow, is refused on every
+ * save (refuse_booking_workflow in the database). Order status stays: a custom procedure, such as a complaint, may
+ * look up the customer's order.
+ */
+export function bookingCreationProblems(graph: VisualGraph): { nodeId?: string; message: string }[] {
+  const nodes = graph.nodes.filter(n => n.kind === "booking" || n.kind === "booking_manage").map(n => ({ nodeId: n.id, message: BOOKING_FLOW_MESSAGE }));
+  const flows = graph.version === 2 && graph.flows.some(f => f.kind === "booking") ? [{ message: BOOKING_FLOW_MESSAGE }] : [];
+  return [...nodes, ...flows];
+}
+/** Everything an owner's workflow may not do itself (orders and bookings), checked before any save. */
+export function ownerProcessProblems(graph: VisualGraph) { return [...orderCreationProblems(graph), ...bookingCreationProblems(graph)]; }
 export function emptyVisualGraph(): VisualGraph {
   return { version: 2, name: "Rrjedha e klientit", flows: [], nodes: [
     { id: "start", kind: "start", label: "Mesazh i ri", position: { x: 20, y: 60 }, config: {} },

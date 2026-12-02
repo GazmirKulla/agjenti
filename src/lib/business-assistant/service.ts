@@ -30,7 +30,7 @@ export const workflowInstructions = () => `${workflowPlanningContract()} ${autom
 /** Prompt text: prompts/asistenti/prompti-kryesor.md */
 export const OWNER_ASSISTANT_PROMPT = (modules: string[], external: boolean) => prompt("asistenti/prompti-kryesor", { konfigurimi: configurationInstructions(), workflow: workflowInstructions(), fushat: JSON.stringify(fields), modulet: modules.join(","), katalogu_i_jashtem: String(external) });
 import { applyWorkflowOperations, workflowProblems, WorkflowProposalError, type WorkflowCard } from "./workflow";
-import { emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
+import { automaticOnlyNodeKinds, emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualNodeKind } from "@/lib/workflows/visual/types";
 import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types";
 import type { PublicationApproval } from "@/lib/workflows/visual/publication-types";
@@ -306,7 +306,8 @@ export async function planRequest(
   context.ownerOperations = assistantOperationCatalog();
   context.workflowAuthoring = {
     resetGraph: emptyVisualGraph(),
-    nodePorts: Object.fromEntries((Object.keys(nodeLabels) as VisualNodeKind[]).map(kind => [kind, outputPorts(kind)])),
+    // Only the steps an owner's process may have: orders and bookings belong to the automatic process.
+    nodePorts: Object.fromEntries((Object.keys(nodeLabels) as VisualNodeKind[]).filter(kind => !automaticOnlyNodeKinds.has(kind)).map(kind => [kind, outputPorts(kind)])),
     resetBehavior: "reset produces exactly resetGraph with your requested name. Add only desired nodes and flows. Do not remove old nodes after reset; they are already gone. Preserve the start-to-end scaffold for the hub unless deliberately replacing it. Every new process needs put_flow. Terminal handoff/end nodes have NO outgoing edges.",
   };
   context.capabilityDefinitions = Object.values(capabilityRegistry).map(({ key, description }) => ({ key, description }));

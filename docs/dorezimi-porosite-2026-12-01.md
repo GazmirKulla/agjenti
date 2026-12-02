@@ -27,6 +27,7 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
 | U hoq rruga e vjetër e porosive (`submit_confirmed_order`, `submit_agent_confirmed_order`, `submit_confirmed_order_internal`, `assert_order_workflow_ready`); funksionet e stokut emërtojnë `pg_temp` të fundit; testet e sigurisë, të izolimit dhe të konkurrencës tani provojnë `submit_process_order` | (2 dhjetor) | `20261202090000_remove_old_order_path` |
 | Të 107 funksionet `SECURITY DEFINER` në `public` emërtojnë `pg_temp` të fundit (`public, pg_temp` ose `pg_catalog, pg_temp`); testi `security_definer_paths.sql` e ruan këtë për funksionet e reja | (2 dhjetor) | `20261202120000_security_definer_pg_temp_last` |
 | Tre çelësa te Kanalet dhe te «Aktivizo»: përgjigjet automatike, porositë (kur ka produkte), rezervimet (kur ka shërbime); procesi automatik punon edhe kur procesi i pronarit është i fikur; «Kur Agjenti nuk e di përgjigjen» ruhet sërish | (2 dhjetor) | `20261202150000_agent_orders_switch` |
+| Faza 2: një workflow i pronarit nuk ka më hapa rezervimi, ndryshimi rezervimi ose rrjedha rezervimi (editori, Asistenti dhe databaza); «Statusi i porosisë» mbetet si hap. Auditimi në prodhim: asnjë version, draft ose bisedë aktive me hapa të tillë | (2 dhjetor) | `20261202180000_refuse_booking_workflows` |
 
 ### Si funksionon shporta (për të mos e prishur)
 
