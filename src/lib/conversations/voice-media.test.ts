@@ -24,8 +24,8 @@ describe("a customer who needs a person", () => {
     expect(() => parseObservation({ ...base, escalation: { needed: true, reason: "approve_order", evidence: "x" } })).toThrow();
   });
   it("hands off by default, reads voice by default, waits for the owner by default, and keeps only allowed values", () => {
-    expect(readAgentBehavior({})).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait" });
-    expect(readAgentBehavior({ voice: false, escalation: "notify", missingKnowledge: "acknowledge" })).toEqual({ voice: false, escalation: "notify", missingKnowledge: "acknowledge" });
-    expect(readAgentBehavior({ voice: "yes", escalation: "shout", missingKnowledge: "guess" })).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait" });
+    expect(readAgentBehavior({})).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true });
+    expect(readAgentBehavior({ voice: false, escalation: "notify", missingKnowledge: "acknowledge" })).toEqual({ voice: false, escalation: "notify", missingKnowledge: "acknowledge", orders: true });
+    expect(readAgentBehavior({ voice: "yes", escalation: "shout", missingKnowledge: "guess" })).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true });
   });
 });

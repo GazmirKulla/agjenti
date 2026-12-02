@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ own: null as unknown, counts: { products: 1, product_variants: 0, booking_services: 1 } as Record<string, number>,
-  calendar: { agent_booking_enabled: true } as unknown, modules: null as string[] | null, rpc: vi.fn(), isolated: false, agent: null as unknown }));
+  calendar: { agent_booking_enabled: true } as unknown, modules: null as string[] | null, rpc: vi.fn(), isolated: false, agent: null as unknown, behavior: null as unknown }));
 vi.mock("@/lib/capabilities/enforcement", () => ({ runtimeModules: async () => m.modules }));
 vi.mock("@/lib/runtime/execution-context", () => ({ isIsolatedExecution: () => m.isolated }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: (table: string) => {
   const query: Record<string, unknown> = {};
   const result = () => table === "visual_workflows" ? { data: m.own, error: null }
-    : table === "business_calendar_settings" ? { data: m.calendar, error: null } : table === "ai_agents" ? { data: m.agent, error: null } : { count: m.counts[table] ?? 0, error: null };
+    : table === "business_calendar_settings" ? { data: m.calendar, error: null } : table === "ai_agents" ? { data: m.agent, error: null } : table === "businesses" ? { data: { agent_behavior: m.behavior }, error: null } : { count: m.counts[table] ?? 0, error: null };
   Object.assign(query, { select: () => query, eq: () => query, is: () => query, neq: () => query, not: () => query,
     maybeSingle: async () => result(), then: (resolve: (v: unknown) => unknown) => Promise.resolve(result()).then(resolve) });
   return query;
 } }) }));
-import { alongsideReadiness, automaticGraph, automaticReadiness, automaticVersionId, defaultHandoffMessage, loadAutomaticVersion } from "./automatic-process";
+import { activationSwitches, activationSwitchesFrom, agentProcessReady, alongsideReadiness, automaticGraph, automaticStatus, automaticReadiness, automaticVersionId, defaultHandoffMessage, loadAutomaticVersion } from "./automatic-process";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { compileVisualProcesses } from "./visual-definition";
 import { validateVisualGraph } from "@/lib/workflows/visual/model";
@@ -19,7 +19,7 @@ import { validateVisualGraph } from "@/lib/workflows/visual/model";
 const business = "00000000-0000-4000-8000-000000000001";
 const facts: { modules: string[] | null; orderableProducts: boolean; bookingCalendar: boolean; bookableServices: boolean; localOrders?: boolean } = { modules: null, orderableProducts: true, bookingCalendar: true, bookableServices: true };
 beforeEach(() => { m.own = null; m.modules = null; m.isolated = false; m.counts = { products: 1, product_variants: 0, booking_services: 1 };
-  m.calendar = { agent_booking_enabled: true }; m.agent = null; m.rpc.mockReset(); m.rpc.mockImplementation(async (_name: string, args: { p_id: string }) => ({ data: args.p_id, error: null })); });
+  m.calendar = { agent_booking_enabled: true }; m.agent = null; m.behavior = null; m.rpc.mockReset(); m.rpc.mockImplementation(async (_name: string, args: { p_id: string }) => ({ data: args.p_id, error: null })); });
 
 describe("which processes the agent gets without a workflow of the owner's", () => {
   it("offers each process only when the business can deliver it, and says why not", () => {
@@ -74,6 +74,21 @@ describe("which processes the agent gets without a workflow of the owner's", () 
     expect(automaticGraph(automaticReadiness({ ...facts, localOrders: false }))).toEqual(automaticGraph(automaticReadiness({ ...facts, localOrders: true })));
   });
 
+  it("takes no orders when the owner switched them off, and says where to switch them on", () => {
+    const orders = automaticReadiness({ ...facts, agentOrders: false }).find(r => r.capability === "orders")!;
+    expect(orders.ready).toBe(false);
+    expect(orders.reason).toContain("Kanalet");
+    expect(automaticReadiness({ ...facts, agentOrders: false }).find(r => r.capability === "orderStatus")!.ready).toBe(true);
+    expect(automaticGraph(automaticReadiness({ ...facts, agentOrders: false }))!.nodes.some(n => n.kind === "product")).toBe(false);
+  });
+
+  it("shows each activation switch only when the business has something for it", () => {
+    expect(activationSwitchesFrom(facts)).toEqual({ orders: { on: true }, bookings: { on: true } });
+    expect(activationSwitchesFrom({ ...facts, agentOrders: false, bookingCalendar: false })).toEqual({ orders: { on: false }, bookings: { on: false } });
+    expect(activationSwitchesFrom({ ...facts, orderableProducts: false, bookableServices: false })).toEqual({ orders: null, bookings: null });
+    expect(activationSwitchesFrom({ ...facts, modules: ["inbox"] })).toEqual({ orders: null, bookings: null });
+  });
+
   it("has no process at all when nothing is ready", () => {
     expect(automaticGraph(automaticReadiness({ ...facts, modules: ["products"] }))).toBeNull();
   });
@@ -94,6 +109,13 @@ describe("loading the automatic version", () => {
     expect(version?.graph.name).toBe("Agjenti automatik");
     expect(m.rpc).toHaveBeenCalledWith("ensure_automatic_process_version", { p_business: business, p_id: version!.id, p_graph: version!.graph });
   });
+  it("reads the owner's orders switch from the agent's settings; absent means on", async () => {
+    expect(await activationSwitches(business)).toEqual({ orders: { on: true }, bookings: { on: true } });
+    m.behavior = { orders: false };
+    expect(await activationSwitches(business)).toEqual({ orders: { on: false }, bookings: { on: true } });
+    const version = await loadAutomaticVersion(business);
+    expect(version!.graph.version === 2 && version!.graph.flows.map(f => f.id)).not.toContain("auto_order");
+  });
   it("stores the owner's published handoff wording, and keeps the default when the stored settings do not parse", async () => {
     m.agent = { communication: { version: 1, language: "customer", tone: "warm", length: "concise", questions: "when_needed", emoji: "light", handoffMessage: "Ju shkruan Ana." } };
     const own = await loadAutomaticVersion(business);
@@ -102,17 +124,23 @@ describe("loading the automatic version", () => {
     const fallback = await loadAutomaticVersion(business);
     expect(fallback!.graph.nodes.find(n => n.kind === "handoff")!.config.prompt).toBe(defaultHandoffMessage);
   });
-  it("never replaces a workflow the owner published, even one switched off", async () => {
-    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa" };
-    expect(await loadAutomaticVersion(business)).toBeNull();
-    expect(m.rpc).not.toHaveBeenCalled();
-  });
-  it("runs in full when the Workflows module is not allowed, since the owner's process then does not run", async () => {
-    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa" };
+  it("runs in full when the owner's process does not run: switched off, or the Workflows module not allowed", async () => {
+    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa", enabled: false };
     m.modules = ["products", "orders", "bookings", "services", "inbox"];
-    const version = await loadAutomaticVersion(business, { ignoreOwn: true });
+    const version = await loadAutomaticVersion(business);
     expect(version?.automatic).toBe(true);
     expect(version!.graph.version === 2 && version!.graph.flows.map(f => f.id)).toEqual(["auto_order", "auto_order_status", "auto_booking", "auto_booking_manage", "auto_handoff"]);
+  });
+  it("tells the owner what the automatic process does unless their own process is switched on", async () => {
+    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa", enabled: true };
+    expect(await automaticStatus(business)).toBeNull();
+    expect(await agentProcessReady(business)).toBe(true);
+    m.own = { published_version_id: "00000000-0000-4000-8000-0000000000aa", enabled: false };
+    expect((await automaticStatus(business))?.active).toBe(true);
+    m.counts = { products: 0, product_variants: 0, booking_services: 0 }; m.calendar = { agent_booking_enabled: false }; m.modules = ["products", "orders"];
+    expect(await agentProcessReady(business)).toBe(true);
+    m.modules = ["products"];
+    expect(await agentProcessReady(business)).toBe(false);
   });
   it("keeps, next to the owner's process, only what that process does not do itself", async () => {
     // A complaints process with its own handoff: orders, order status and bookings stay automatic, the handoff is the owner's.

@@ -77,7 +77,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
     {ownProcess ? (
       <section className="panel section-pad grid gap-2 capability-own">
         <h2>Agjenti ndjek procesin tënd të personalizuar</h2>
-        <p className="muted-copy">{ownProcess.enabled ? "Procesi që ke publikuar shton hapat e vet. Porositë, rezervimet dhe kalimi te stafi ndjekin cilësimet më poshtë, përveç atyre që procesi yt i bën vetë." : "Ke publikuar një proces të personalizuar, por është i fikur: Agjenti vetëm informon derisa ta ndezësh ose ta heqësh."}</p>
+        <p className="muted-copy">{ownProcess.enabled ? "Procesi që ke publikuar shton hapat e vet. Porositë, rezervimet dhe kalimi te stafi ndjekin cilësimet më poshtë, përveç atyre që procesi yt i bën vetë." : "Ke publikuar një proces të personalizuar, por është i fikur: Agjenti merr porosi, rezervime dhe ia kalon bisedën stafit sipas cilësimeve më poshtë, pa hapat e procesit tënd."}</p>
         {enabled.has("workflows") && <Link className="inline-link" href={`${base}/workflows`}>Hap procesin e personalizuar →</Link>}
       </section>
     ) : !automatic && <section className="panel section-pad"><p className="muted-copy">Nuk u verifikua çfarë mund të bëjë Agjenti tani. Rifresko faqen pas pak.</p></section>}

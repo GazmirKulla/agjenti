@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setAutoReply } from "@/lib/setup/auto-reply-actions";
 import type { Readiness } from "@/lib/setup/readiness";
+import { ActivationSwitches } from "./activation-switches";
 import "./ready-strip.css";
 
-/** On Kanalet: whether the agent answers customers by itself, and the switch. */
+/** On Kanalet: whether the agent answers customers by itself, and the switches for replies, orders and bookings. */
 export function AutoReplyPanel({ slug, readiness }: { slug: string; readiness: Readiness }) {
   const router = useRouter();
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -38,12 +39,10 @@ export function AutoReplyPanel({ slug, readiness }: { slug: string; readiness: R
               : "Kanali është gati. Kur i aktivizon, Agjenti u përgjigjet klientëve me njohuritë dhe udhëzimet e tua."}
           </p>
         </div>
-        <div className="auto-reply-actions">
-          {readiness.live
-            ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => change(false)}>{pending ? "Duke fikur…" : "Fik"}</button>
-            : connected && !readiness.blocked && <button type="button" className="btn btn-primary" disabled={pending} onClick={() => change(true)}>{pending ? "Duke aktivizuar…" : "Aktivizo"}</button>}
-        </div>
       </div>
+      <ActivationSwitches slug={slug} switches={readiness.switches}
+        replies={{ on: readiness.autoReply, pending, disabled: !connected || !!readiness.blocked, onChange: change,
+          hint: !connected ? "Lidh fillimisht Instagram-in ose WhatsApp-in më poshtë." : readiness.blocked ? `Ende mungon: ${readiness.blocked}` : undefined }} />
       {confirmUntested && (
         <div className="auto-reply-confirm" role="alertdialog" aria-label="Agjenti nuk është provuar">
           <p>Nuk e ke provuar ende Agjentin. Rekomandojmë një provë 2 minutëshe para se t&apos;u përgjigjet klientëve.</p>

@@ -1,3 +1,4 @@
+import { activationSwitches } from "@/lib/orchestration/automatic-process";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { loadSetupStatus } from "./status";
 import { setupGateMessage, setupSteps, type SetupStatus } from "./model";
@@ -16,6 +17,8 @@ export type Readiness = {
   blocked: string | null;
   tested: boolean;
   base: string;
+  /** The orders and bookings switches next to the automatic replies; null when they could not be read. */
+  switches?: import("@/lib/orchestration/automatic-process").ActivationSwitches | null;
 };
 
 /** profile: the onboarding questions still waiting (null when the business has none). */
@@ -41,16 +44,17 @@ export function readinessFrom(status: SetupStatus, autoReply: boolean, channel: 
 export async function loadReadiness(business: { id: string; slug: string; auto_reply?: boolean | null }): Promise<Readiness | null> {
   try {
     const db = createServiceSupabase();
-    const [status, ig, wa, row, profile] = await Promise.all([
+    const [status, ig, wa, row, profile, switches] = await Promise.all([
       loadSetupStatus(business.id),
       db.from("instagram_connections").select("username").eq("business_id", business.id).eq("status", "connected").maybeSingle(),
       db.from("whatsapp_connections").select("status").eq("business_id", business.id).maybeSingle(),
       business.auto_reply === undefined ? db.from("businesses").select("auto_reply").eq("id", business.id).maybeSingle() : Promise.resolve({ data: { auto_reply: business.auto_reply } }),
       loadContinuation(business.id).catch(() => null),
+      activationSwitches(business.id),
     ]);
     if (!status.available) return null;
     const channel = { instagram: ig.data ? ig.data.username ?? "" : null, whatsapp: wa.data?.status === "connected" };
-    return readinessFrom(status, Boolean(row.data?.auto_reply), channel, `/b/${business.slug}`, profile ? { open: profile.items.some((item) => item.step === "profile" && item.status === "open") } : null);
+    return { ...readinessFrom(status, Boolean(row.data?.auto_reply), channel, `/b/${business.slug}`, profile ? { open: profile.items.some((item) => item.step === "profile" && item.status === "open") } : null), switches };
   } catch {
     return null;
   }

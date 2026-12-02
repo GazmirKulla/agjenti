@@ -1,4 +1,5 @@
 "use client";
+import { ActivationSwitches } from "./activation-switches";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -100,7 +101,8 @@ export function ReadyStrip({ slug, readiness }: { slug: string; readiness: Readi
             {active.key === "live" && readiness.blocked && !active.done ? <p className="ready-note">{readiness.blocked}</p> : null}
             {active.key === "live" && !readiness.tested && !readiness.blocked ? <p className="ready-note">Rekomandohet një provë e Agjentit më parë.</p> : null}
             {active.key === "live"
-              ? <button type="button" className="btn btn-primary" disabled={pending || !!readiness.blocked} onClick={activate}>{pending ? "Duke aktivizuar…" : "Aktivizo përgjigjet"}</button>
+              ? <ActivationSwitches slug={slug} switches={readiness.switches}
+                  replies={{ on: readiness.autoReply, pending, disabled: !!readiness.blocked, onChange: next => { if (next) activate(); } }} />
               : active.href ? <Link className={`btn ${active.done ? "btn-ghost" : "btn-primary"}`} href={active.href}>{active.done ? "Hap" : active.action}</Link> : null}
           </div>
         )}

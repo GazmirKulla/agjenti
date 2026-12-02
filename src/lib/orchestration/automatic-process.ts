@@ -4,6 +4,7 @@ import { isIsolatedExecution } from "@/lib/runtime/execution-context";
 import { validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualEdge, VisualFlow, VisualGraph, VisualGraphV2, VisualNode, VisualVersion } from "@/lib/workflows/visual/types";
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
+import { readAgentBehavior } from "@/lib/agents/behavior";
 import { digest } from "./definition";
 
 /**
@@ -24,6 +25,8 @@ type Facts = {
   handoffMessage?: string;
   /** False when the business only collects confirmed orders for staff (business_automation_policies.local_orders). */
   localOrders?: boolean;
+  /** False when the owner switched the agent's orders off (businesses.agent_behavior.orders); absent means on. */
+  agentOrders?: boolean;
   modules: string[] | null;
   orderableProducts: boolean;
   bookingCalendar: boolean;
@@ -39,6 +42,7 @@ export function automaticReadiness(facts: Facts): AutomaticReadiness[] {
     { capability: "orders",
       ...(!allowed(modules, "products", "orders") ? { ready: false, reason: "Ndiz Produktet dhe Porositë." }
         : !facts.orderableProducts ? { ready: false, reason: "Shto të paktën një produkt aktiv me çmim të caktuar, ose me variante me çmim, që nuk është vetëm për informim." }
+        : facts.agentOrders === false ? { ready: false, reason: "Porositë janë të fikura: Agjenti u jep klientëve vetëm informacion për produktet. Ndizi te Kanalet → Agjenti merr porosi." }
         : facts.localOrders === false ? { ready: true, reason: "Agjenti mbledh kërkesën dhe konfirmimin e klientit; stafi e regjistron porosinë nga biseda." }
         : { ready: true, reason: "Agjenti merr porosi për produktet aktive." }) },
     { capability: "orderStatus",
@@ -120,7 +124,7 @@ export function automaticVersionId(businessId: string, graph: VisualGraphV2) {
 /** The facts the readiness rule needs, read for this business only. */
 export async function readAutomaticFacts(businessId: string): Promise<Facts> {
   const db = createServiceSupabase();
-  const [modules, fixed, variants, calendar, services, agent, policy] = await Promise.all([
+  const [modules, fixed, variants, calendar, services, agent, policy, business] = await Promise.all([
     runtimeModules(businessId),
     db.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true)
       .is("archived_at", null).neq("availability", "sold").eq("price_mode", "fixed").not("price_amount", "is", null).not("currency", "is", null).eq("agent_orders", true),
@@ -130,21 +134,23 @@ export async function readAutomaticFacts(businessId: string): Promise<Facts> {
     db.from("booking_services").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true).eq("booking_enabled", true),
     db.from("ai_agents").select("communication").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
     db.from("business_automation_policies").select("local_orders").eq("business_id", businessId).maybeSingle(),
+    db.from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle(),
   ]);
-  if (fixed.error || variants.error || calendar.error || services.error || agent.error) throw new Error("automatic_process_unverified");
+  if (fixed.error || variants.error || calendar.error || services.error || agent.error || business.error) throw new Error("automatic_process_unverified");
   // A stored policy that no longer parses keeps the default wording; it never blocks the process.
   let handoffMessage: string | undefined;
   try { handoffMessage = agent.data?.communication ? parseCommunicationPolicy(agent.data.communication).handoffMessage : undefined; } catch { handoffMessage = undefined; }
   // Only the wording depends on it; the server decides at submission whether an order is registered.
-  return { ...(handoffMessage ? { handoffMessage } : {}), ...(policy.error ? {} : { localOrders: policy.data?.local_orders === true }), modules, orderableProducts: (fixed.count ?? 0) > 0 || (variants.count ?? 0) > 0,
+  return { ...(handoffMessage ? { handoffMessage } : {}), ...(policy.error ? {} : { localOrders: policy.data?.local_orders === true }),
+    agentOrders: readAgentBehavior(business.data?.agent_behavior).orders, modules, orderableProducts: (fixed.count ?? 0) > 0 || (variants.count ?? 0) > 0,
     bookingCalendar: calendar.data?.agent_booking_enabled === true, bookableServices: (services.count ?? 0) > 0 };
 }
 
-/** Whether the owner has a workflow of their own (published, on or off): then that one decides, never the automatic one. */
-async function hasOwnWorkflow(businessId: string) {
-  const { data, error } = await createServiceSupabase().from("visual_workflows").select("published_version_id").eq("business_id", businessId).maybeSingle();
+/** Whether a process of the owner's is published and switched on: then the owner's pages describe that one. */
+async function ownProcessRunning(businessId: string) {
+  const { data, error } = await createServiceSupabase().from("visual_workflows").select("published_version_id,enabled").eq("business_id", businessId).maybeSingle();
   if (error) return !["42P01", "PGRST205"].includes(error.code ?? "");
-  return Boolean(data?.published_version_id);
+  return Boolean(data?.published_version_id && data.enabled);
 }
 
 /** For a gate: whether the owner has published a process of their own. Throws when it cannot be verified. */
@@ -166,14 +172,13 @@ export function alongsideReadiness(readiness: AutomaticReadiness[], own: VisualG
 }
 /**
  * The automatic version, stored once so conversations can be pinned to it and the database can verify it.
- * For a business without its own workflow, everything that is ready. Next to an owner's published process
- * (`alongside`), what that process does not do itself (alongsideReadiness). A published process that is switched
- * off still stops it, unless the Workflows module is not allowed (`ignoreOwn`): then the owner's process does not run.
+ * Without a running process of the owner's (none, switched off, or the Workflows module not allowed), everything
+ * that is ready: orders and bookings follow the products, services and calendar, never the owner's switch.
+ * Next to a running one (`alongside`), what that process does not do itself (alongsideReadiness).
  * Null when nothing is ready or it cannot be verified: the agent then only informs.
  */
-export async function loadAutomaticVersion(businessId: string, { alongside, ignoreOwn = false }: { alongside?: VisualGraph; ignoreOwn?: boolean } = {}): Promise<VisualVersion | null> {
+export async function loadAutomaticVersion(businessId: string, { alongside }: { alongside?: VisualGraph } = {}): Promise<VisualVersion | null> {
   try {
-    if (!alongside && !ignoreOwn && await hasOwnWorkflow(businessId)) return null;
     const facts = await readAutomaticFacts(businessId);
     const readiness = alongside ? alongsideReadiness(automaticReadiness(facts), alongside) : automaticReadiness(facts);
     const graph = automaticGraph(readiness, facts);
@@ -197,7 +202,7 @@ export async function loadAutomaticVersion(businessId: string, { alongside, igno
 export async function agentProcessReady(businessId: string): Promise<boolean | null> {
   try {
     const facts = await readAutomaticFacts(businessId);
-    if (allowed(facts.modules, "workflows") && await hasOwnWorkflow(businessId)) return true;
+    if (allowed(facts.modules, "workflows") && await ownProcessRunning(businessId)) return true;
     return automaticReadiness(facts).some(r => r.ready);
   } catch {
     return null;
@@ -208,10 +213,22 @@ export async function agentProcessReady(businessId: string): Promise<boolean | n
 export async function automaticStatus(businessId: string): Promise<{ readiness: AutomaticReadiness[]; active: boolean } | null> {
   try {
     const facts = await readAutomaticFacts(businessId);
-    if (allowed(facts.modules, "workflows") && await hasOwnWorkflow(businessId)) return null;
+    if (allowed(facts.modules, "workflows") && await ownProcessRunning(businessId)) return null;
     const readiness = automaticReadiness(facts);
     return { readiness, active: readiness.some(r => r.ready) };
   } catch {
     return null;
   }
+}
+
+/** The activation switches next to the automatic replies: each shown only when the business has something for it. */
+export type ActivationSwitches = { orders: { on: boolean } | null; bookings: { on: boolean } | null };
+export function activationSwitchesFrom(facts: Facts): ActivationSwitches {
+  return {
+    orders: allowed(facts.modules, "products", "orders") && facts.orderableProducts ? { on: facts.agentOrders !== false } : null,
+    bookings: allowed(facts.modules, "bookings", "services") && facts.bookableServices ? { on: facts.bookingCalendar } : null,
+  };
+}
+export async function activationSwitches(businessId: string): Promise<ActivationSwitches | null> {
+  try { return activationSwitchesFrom(await readAutomaticFacts(businessId)); } catch { return null; }
 }

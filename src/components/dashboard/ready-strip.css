@@ -59,3 +59,8 @@
 .auto-reply-confirm div { display: flex; flex-wrap: wrap; gap: 8px; }
 .auto-reply-ok { margin: 0; font-size: 13px; color: var(--accent); font-weight: 600; }
 @media (max-width: 640px) { .auto-reply-main { flex-wrap: wrap; } .auto-reply-actions { width: 100%; } }
+
+/* Replies, orders and bookings: the agent's switches on Kanalet and at the "Aktivizo" step. */
+.activation-switches { display: grid; gap: 10px; margin-top: 14px; }
+.activation-switches .toggle-label { padding: 10px 0; border-top: 1px solid var(--line); }
+.activation-switches .toggle-label:first-child { border-top: 0; }

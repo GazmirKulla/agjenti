@@ -24,7 +24,7 @@ export type ConfigurationRequest =
   | { type: "knowledge.delete"; id: string; expected?: string }
   | { type: "agent.update"; id?: string; instructions?: string; communication?: Record<string, unknown>; expected?: string }
   | { type: "agent.draft"; id: string; action: "apply" | "discard"; expected?: string }
-  | { type: "behavior.set"; voice?: boolean; escalation?: "handoff" | "notify" | "off"; missingKnowledge?: "wait" | "acknowledge" | "handoff" }
+  | { type: "behavior.set"; voice?: boolean; escalation?: "handoff" | "notify" | "off"; missingKnowledge?: "wait" | "acknowledge" | "handoff"; orders?: boolean }
   | { type: "service.booking"; id: string; booking_enabled: boolean; expected?: string }
   | { type: "calendar.agent_booking"; enabled: boolean }
   | ({ type: "training.save" } & TrainingInput)
@@ -183,13 +183,15 @@ export async function prepareConfiguration(businessId: string, requests: Configu
         if (request.voice !== undefined && typeof request.voice !== "boolean") throw new ConfigurationError("Zgjidh Po ose Jo për mesazhet zanore.");
         if (request.escalation !== undefined && !["handoff", "notify", "off"].includes(request.escalation)) throw new ConfigurationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.");
         if (request.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(request.missingKnowledge)) throw new ConfigurationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.");
+        if (request.orders !== undefined && typeof request.orders !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr porosi.");
         const { data } = await createServiceSupabase().from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle();
         const before = (data?.agent_behavior ?? {}) as Record<string, unknown>;
         changes.push({ type: "behavior.set", ...(request.voice !== undefined ? { voice: request.voice } : {}), ...(request.escalation ? { escalation: request.escalation } : {}),
-          ...(request.missingKnowledge ? { missingKnowledge: request.missingKnowledge } : {}) });
+          ...(request.missingKnowledge ? { missingKnowledge: request.missingKnowledge } : {}), ...(request.orders !== undefined ? { orders: request.orders } : {}) });
         if (request.voice !== undefined) lines.push({ label: "Lexon mesazhet zanore", before: onOff(before.voice ?? true), after: onOff(request.voice) });
         if (request.escalation) lines.push({ label: "Klienti që i duhet një njeri", before: escalationWords[String(before.escalation ?? "handoff")] ?? "—", after: escalationWords[request.escalation] });
         if (request.missingKnowledge) lines.push({ label: "Kur Agjenti nuk e di përgjigjen", before: missingKnowledgeWords[String(before.missingKnowledge ?? "wait")] ?? "—", after: missingKnowledgeWords[request.missingKnowledge] });
+        if (request.orders !== undefined) lines.push({ label: "Agjenti merr porosi", before: onOff(before.orders ?? true), after: onOff(request.orders) });
         break;
       }
       case "service.booking": {

@@ -66,9 +66,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const ownAllowed = !modules || modules.includes("workflows");
   const own = ownAllowed ? params.visualPreview ?? await loadVisualVersion(params.businessId) : null;
   if (own && own.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
-  // Without a process of its own the business gets the automatic one, built from its products, services and settings.
+  // Without a running process of its own (none, switched off, or not allowed) the business gets the automatic one,
+  // built from its products, services and settings.
   // Next to one, the automatic process keeps what that process does not do itself (orders always), one path per request.
-  const current: ProcessVersion | null = own ?? await loadAutomaticVersion(params.businessId, { ignoreOwn: !ownAllowed });
+  const current: ProcessVersion | null = own ?? await loadAutomaticVersion(params.businessId);
   const alongside = own ? await loadAutomaticVersion(params.businessId, { alongside: own.graph }) : null;
   if (current && current.businessId !== params.businessId || alongside && alongside.businessId !== params.businessId) throw new TransitionError("definition_scope_mismatch");
   const currentVersions: ProcessVersion[] = [...(current ? [current] : []), ...(alongside ? [alongside] : [])];

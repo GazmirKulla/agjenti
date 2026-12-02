@@ -8,8 +8,9 @@ export type Escalation = "handoff" | "notify" | "off";
  * the business will find out and wait, or hand the conversation to staff. */
 export type MissingKnowledge = "wait" | "acknowledge" | "handoff";
 export const missingKnowledgeModes: readonly MissingKnowledge[] = ["wait", "acknowledge", "handoff"];
-export type AgentBehavior = { voice: boolean; escalation: Escalation; missingKnowledge: MissingKnowledge };
-export const defaultAgentBehavior: AgentBehavior = { voice: true, escalation: "handoff", missingKnowledge: "wait" };
+/** orders: whether the agent takes orders for the products (on by default; each product can still be left out). */
+export type AgentBehavior = { voice: boolean; escalation: Escalation; missingKnowledge: MissingKnowledge; orders: boolean };
+export const defaultAgentBehavior: AgentBehavior = { voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true };
 
 export function readAgentBehavior(raw: unknown): AgentBehavior {
   const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
@@ -17,6 +18,7 @@ export function readAgentBehavior(raw: unknown): AgentBehavior {
     voice: typeof value.voice === "boolean" ? value.voice : defaultAgentBehavior.voice,
     escalation: value.escalation === "notify" || value.escalation === "off" || value.escalation === "handoff" ? value.escalation : defaultAgentBehavior.escalation,
     missingKnowledge: missingKnowledgeModes.includes(value.missingKnowledge as MissingKnowledge) ? value.missingKnowledge as MissingKnowledge : defaultAgentBehavior.missingKnowledge,
+    orders: typeof value.orders === "boolean" ? value.orders : defaultAgentBehavior.orders,
   };
 }
 
@@ -34,12 +36,13 @@ export async function storeAgentBehavior(businessId: string, userId: string, pat
   if (patch.voice !== undefined && typeof patch.voice !== "boolean") return { error: "Zgjedhja për mesazhet zanore nuk është e vlefshme." };
   if (patch.escalation !== undefined && !["handoff", "notify", "off"].includes(String(patch.escalation))) return { error: "Zgjedhja për klientin e pakënaqur nuk është e vlefshme." };
   if (patch.missingKnowledge !== undefined && !missingKnowledgeModes.includes(patch.missingKnowledge as MissingKnowledge)) return { error: "Zgjedhja për pyetjet pa përgjigje nuk është e vlefshme." };
+  if (patch.orders !== undefined && typeof patch.orders !== "boolean") return { error: "Zgjedhja për porositë nuk është e vlefshme." };
   const current = await loadAgentBehavior(businessId);
   const next: AgentBehavior = { ...current, ...(patch.voice !== undefined ? { voice: patch.voice as boolean } : {}), ...(patch.escalation !== undefined ? { escalation: patch.escalation as Escalation } : {}),
-    ...(patch.missingKnowledge !== undefined ? { missingKnowledge: patch.missingKnowledge as MissingKnowledge } : {}) };
+    ...(patch.missingKnowledge !== undefined ? { missingKnowledge: patch.missingKnowledge as MissingKnowledge } : {}), ...(patch.orders !== undefined ? { orders: patch.orders as boolean } : {}) };
   // Through the agent configuration change, so it is versioned with the rest.
   try { await saveConfiguration(businessId, userId, [{ type: "behavior.set", ...(patch.voice !== undefined ? { voice: next.voice } : {}), ...(patch.escalation !== undefined ? { escalation: next.escalation } : {}),
-    ...(patch.missingKnowledge !== undefined ? { missingKnowledge: next.missingKnowledge } : {}) }], "owner"); }
+    ...(patch.missingKnowledge !== undefined ? { missingKnowledge: next.missingKnowledge } : {}), ...(patch.orders !== undefined ? { orders: next.orders } : {}) }], "owner"); }
   catch (error) { return { error: error instanceof ConfigurationError ? error.message : "Cilësimi nuk u ruajt. Provo përsëri." }; }
   return { behavior: next };
 }

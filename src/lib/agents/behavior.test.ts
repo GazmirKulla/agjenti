@@ -1,0 +1,27 @@
+import { beforeEach, expect, it, vi } from "vitest";
+const m = vi.hoisted(() => ({ role: "owner" as string | null, stored: {} as unknown, save: vi.fn() }));
+vi.mock("@/lib/tenant/access", () => ({ isPlatformAdmin: async () => false }));
+vi.mock("@/lib/agent-configuration/service", () => ({ saveConfiguration: m.save, ConfigurationError: class extends Error {} }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: (table: string) => {
+  const query = { select: () => query, eq: () => query,
+    maybeSingle: async () => ({ data: table === "business_users" ? (m.role ? { role: m.role } : null) : { agent_behavior: m.stored }, error: null }) };
+  return query;
+} }) }));
+import { readAgentBehavior, storeAgentBehavior } from "./behavior";
+
+beforeEach(() => { m.role = "owner"; m.stored = {}; m.save.mockReset(); m.save.mockResolvedValue({}); });
+
+it("takes orders unless the owner switched them off", () => {
+  expect(readAgentBehavior({}).orders).toBe(true);
+  expect(readAgentBehavior({ orders: false }).orders).toBe(false);
+  expect(readAgentBehavior({ orders: "no" }).orders).toBe(true);
+});
+
+it("saves the orders switch as a versioned configuration change, only for the owner", async () => {
+  expect(await storeAgentBehavior("b", "u", { orders: false })).toEqual({ behavior: expect.objectContaining({ orders: false, voice: true }) });
+  expect(m.save).toHaveBeenCalledWith("b", "u", [{ type: "behavior.set", orders: false }], "owner");
+  expect(await storeAgentBehavior("b", "u", { orders: "off" })).toEqual({ error: expect.stringContaining("porositë") });
+  m.role = "staff";
+  expect(await storeAgentBehavior("b", "u", { orders: true })).toEqual({ error: expect.stringContaining("pronari") });
+  expect(m.save).toHaveBeenCalledTimes(1);
+});

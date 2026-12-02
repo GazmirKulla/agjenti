@@ -330,6 +330,6 @@ describe("the owner's process and the automatic one", () => {
     auto.mockResolvedValue({ id: "automatic", businessId: "business", graph: bookings, automatic: true });
     expect(await run()).toEqual(["automatic"]);
     expect(load).not.toHaveBeenCalled();
-    expect(auto).toHaveBeenCalledWith("business", { ignoreOwn: true });
+    expect(auto).toHaveBeenCalledWith("business");
   });
 });
