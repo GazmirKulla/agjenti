@@ -6,7 +6,7 @@ import { ModulesManager, type ModuleGroup } from "./modules-manager";
 /** Names as the menu shows them; the business's own name for its items wins. */
 const menuLabels: Partial<Record<ModuleId, string>> = {
   activity: "Aktiviteti", reports: "Raportet", services: "Shërbimet", orders: "Porositë", bookings: "Rezervimet",
-  calendar: "Kalendari", catalogs: "Katalogët", customers: "Klientët", knowledge: "Njohuritë", workflows: "Workflow",
+  calendar: "Kalendari", catalogs: "Katalogët", customers: "Klientët", knowledge: "Njohuritë", workflows: "Proceset",
 };
 const groups: { title: string; description: string; ids: ModuleId[] }[] = [
   { title: "Kryesore", description: "Në krye të menusë.", ids: ["activity", "reports", "customers"] },

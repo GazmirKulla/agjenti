@@ -171,7 +171,7 @@ export async function loadHomeModules(
     const total = visual + n(linear);
     const unpublished = drafted.filter((flowId) => !live.includes(flowId)).length;
     const active = row?.enabled ? live.length : 0;
-    return { id: "workflows", label: "Workflow", icon: moduleRegistry.workflows.icon, href: `${base}/workflows`, value: total, caption: "rrjedha",
+    return { id: "workflows", label: "Procesi i Agjentit", icon: moduleRegistry.workflows.icon, href: `${base}/workflows`, value: total, caption: "rrjedha",
       detail: visual ? (active ? `${active} aktive` : "asnjë aktive") : undefined,
       attention: unpublished ? { text: `${unpublished} të papublikuara`, href: `${base}/workflows`, tone: "warning" } : undefined,
       empty: total ? undefined : await automaticEmpty(id, `${base}/agents/process`) };

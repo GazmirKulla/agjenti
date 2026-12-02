@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 export function CreateCatalog({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [fileName, setFileName] = useState("");
   const router = useRouter();
   return (
     <form
@@ -41,16 +42,22 @@ export function CreateCatalog({ slug }: { slug: string }) {
           Titulli
           <input className="field" name="title" required maxLength={180} />
         </label>
-        <label className="form-label">
+        {/* The browser's own file field speaks its language ("Choose file"); the field stays, behind an Albanian button. */}
+        <div className="form-label">
           Ngarko dokument
-          <input
-            className="field"
-            type="file"
-            name="file"
-            accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
-          />
+          <label className="catalog-file">
+            <input
+              className="sr-only"
+              type="file"
+              name="file"
+              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+              onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+            />
+            <span className="btn btn-ghost">Zgjidh dokumentin</span>
+            <span className="catalog-file-name">{fileName || "Asnjë dokument i zgjedhur"}</span>
+          </label>
           <small>PDF, TXT ose Markdown · deri 10 MB</small>
-        </label>
+        </div>
         <label className="form-label">
           Ose shto link
           <input
@@ -65,7 +72,7 @@ export function CreateCatalog({ slug }: { slug: string }) {
           përkatëse (deri 8 faqe)
         </label>
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? "Duke ngarkuar…" : "Krijo draftin"}
+          {busy ? "Duke ngarkuar…" : "Përgatit katalogun"}
         </button>
       </fieldset>
       {error && <p role="alert">{error}</p>}

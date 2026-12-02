@@ -1,4 +1,5 @@
 "use client";
+import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { Modal } from "@/components/modal/modal";
 import { useId, useState } from "react";
 import { readChart, type ChartData } from "@/lib/charts/model";
@@ -27,7 +28,7 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const summary = !n ? "Asnjë e dhënë në këtë periudhë." : !values.length ? "Të dhënat nuk disponohen për këtë periudhë." : values.every(v => v === 0) ? "Asnjë aktivitet i regjistruar në këtë periudhë." : null;
   return <section className={`data-chart${compact ? " data-chart-compact" : ""}`} aria-label={chart.title}>
     {!compact && <header><strong>{chart.title}</strong>{expandable && <button type="button" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Zgjero</button>}</header>}
-    {chart.timezone && !compact && <small>Zona kohore: {chart.timezone}</small>}
+    {chart.timezone && !compact && <small>{timezoneLabel(chart.timezone)}</small>}
     <div className="data-chart-legend">{series.map((s, i) => <span key={s.key}><i style={{ background: palette[i] }} aria-hidden="true" />{s.label}</span>)}</div>
     {summary && <p role="status">{summary}</p>}
     {n > 0 && values.length > 0 && <svg viewBox="0 0 740 240" role="img" aria-labelledby={`${id}-title`}>

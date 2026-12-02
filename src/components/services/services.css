@@ -51,6 +51,8 @@
   outline-offset: -2px;
 }
 .service-row-name {
+  grid-column: 1;
+  grid-row: 1;
   display: grid;
   gap: 0.2rem;
   min-width: 0;
@@ -85,12 +87,15 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr) 90px;
     min-height: 56px;
   }
+  /* Each column in its place: the name first, whatever the placement order of rows pinned to the first line. */
   .service-row-price,
   .service-row-booking,
   .service-row-status {
     grid-row: 1;
-    grid-column: auto;
   }
+  .service-row-price { grid-column: 2; }
+  .service-row-booking { grid-column: 3; }
+  .service-row-status { grid-column: 4; }
   .service-row-status {
     justify-self: start;
   }

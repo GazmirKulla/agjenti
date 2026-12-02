@@ -1,4 +1,5 @@
 "use client";
+import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { useState } from "react";
 import { ActionForm, type ActionResult } from "@/components/dashboard/action-form";
 import { Icon } from "@/components/dashboard/icon";
@@ -130,7 +131,7 @@ export function ProfileEditor({ initial, updatedAt, requestId, timezone, suggest
 
     <section className="panel section-pad profile-group" id="profile-hours" aria-labelledby="profile-hours-title">
       {head("hours", "clock", "Orari i hapjes", null, weekly.length || closed.length ? 1 : 0, 1)}
-      <p className="muted-copy">Kur është i hapur biznesi. Orari i rezervimeve është veçmas, te Rezervimet → Orari. Një ditë “Pa caktuar” Agjenti e thotë si të panjohur, jo si mbyllur.{timezone ? ` Zona kohore: ${timezone}.` : ""}</p>
+      <p className="muted-copy">Kur është i hapur biznesi. Orari i rezervimeve është veçmas, te Rezervimet → Orari. Një ditë “Pa caktuar” Agjenti e thotë si të panjohur, jo si mbyllur.{timezone ? ` ${timezoneLabel(timezone)}.` : ""}</p>
       <div className="profile-hours">
         {weekOrder.map(day => {
           const state = dayState(day);

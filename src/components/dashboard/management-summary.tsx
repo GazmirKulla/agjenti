@@ -1,3 +1,4 @@
+import { timezoneLabel } from "@/lib/dates/timezone-label";
 import Link from "next/link";
 import type { ManagementSummary as Summary } from "@/lib/dashboard/management-summary";
 import type { ModuleId } from "@/lib/dashboard/modules/types";
@@ -15,7 +16,7 @@ export function ManagementSummary({ base, modules, summary }: { base: string; mo
     {modules.includes("bookings") && <section className={s.panel} aria-labelledby="management-bookings">
       <div className={s.heading}><h2 id="management-bookings">Rezervimet e ardhshme</h2><Link href={`${base}/bookings`}>Shiko rezervimet →</Link></div>
       {!summary.bookings ? <p role="status" className="muted-copy">Rezervimet nuk u ngarkuan. Hape listën për të riprovuar.</p> : <>
-        <p className={s.note}>Deri në 5 rezervimet e radhës · {summary.bookings.timezone}</p>
+        <p className={s.note}>Deri në 5 rezervimet e radhës · {timezoneLabel(summary.bookings.timezone)}</p>
         {summary.bookings.items.length ? <ul className={s.bookings}>{summary.bookings.items.map(booking => <li key={booking.id}>
           <Link href={`${base}/bookings?date=${booking.date}`}>
             <span><strong>{booking.customer_name}</strong><small>{booking.service_name} · {booking.status === "pending" ? "Në pritje" : "E konfirmuar"}</small></span>

@@ -1,4 +1,5 @@
 "use client";
+import { FallbackImage } from "@/components/dashboard/fallback-image";
 import { attributeSummary, availabilityLabels, fieldsOf, type KindField } from "@/lib/items/kinds";
 import { filledFields, missingReadiness, productReadiness } from "@/lib/products/readiness";
 import { catalogStockState, stockStateLabels, type StockSettings } from "@/lib/products/stock";
@@ -370,7 +371,7 @@ export function ProductCatalog({
                   <li key={p.id} className="product-card" aria-busy={Boolean(savingRows[p.id])}>
                     <Link className="product-card-main" href={`/b/${slug}/products/${p.id}`}>
                       {p.image_url ? (
-                        <img src={p.image_url} alt="" loading="lazy" />
+                        <FallbackImage src={p.image_url} alt="" fallback={<span className="product-no-image" aria-hidden><Icon name="products" size={22} /></span>} />
                       ) : (
                         <span className="product-no-image" aria-hidden><Icon name="products" size={22} /></span>
                       )}
@@ -402,7 +403,7 @@ export function ProductCatalog({
                     onChange={(e) => setSelected(current => e.target.checked ? [...current, p.id] : current.filter(id => id !== p.id))} />
                   <Link className="product-tile-main" href={`/b/${slug}/products/${p.id}`}>
                     <span className="product-tile-photo">
-                      {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <Icon name="products" size={34} />}
+                      {p.image_url ? <FallbackImage src={p.image_url} alt="" fallback={<Icon name="products" size={34} />} /> : <Icon name="products" size={34} />}
                     </span>
                     <strong>{p.name}{fromWebsite(p) && <WebsiteBadge />}</strong>
                     <small>{itemSubline(p, extra)}</small>
@@ -454,7 +455,7 @@ export function ProductCatalog({
                         href={`/b/${slug}/products/${p.id}`}
                       >
                         {p.image_url ? (
-                          <img src={p.image_url} alt="" loading="lazy" />
+                          <FallbackImage src={p.image_url} alt="" fallback={<span className="product-no-image" aria-hidden><Icon name="products" size={20} /></span>} />
                         ) : (
                           <span className="product-no-image" aria-hidden><Icon name="products" size={20} /></span>
                         )}

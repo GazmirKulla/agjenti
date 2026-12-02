@@ -187,3 +187,6 @@
     padding-inline: 1rem;
   }
 }
+.catalog-file { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; cursor: pointer; }
+.catalog-file:focus-within .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.catalog-file-name { min-width: 0; color: var(--ink-muted); font-size: 13px; overflow-wrap: anywhere; }

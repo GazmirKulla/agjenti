@@ -1,4 +1,5 @@
 "use client";
+import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { useEffect, useMemo, useRef, useState } from "react";
 import FullCalendar, { type CalendarRef, type DateClickInfo, type DatesSetInfo, type EventClickInfo, type EventDisplayInfo, type EventDropInfo, type EventInput } from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
@@ -47,7 +48,9 @@ const views = {
   timeGridDay: { titleFormat: fmt.day, dayHeaderFormat: fmt.header },
   timeGridWeek: { titleFormat: fmt.range, dayHeaderFormat: fmt.header },
   dayGridMonth: { titleFormat: fmt.month, dayHeaderFormat: fmt.weekday },
-  listMonth: { titleFormat: fmt.month, listDayFormat: fmt.listDay, listDayAltFormat: false as const },
+  // The calendar reads false as "not set" and adds its own second label in the browser's language ("Friday"); an
+  // empty one keeps only the Albanian day.
+  listMonth: { titleFormat: fmt.month, listDayFormat: fmt.listDay, listDayAltFormat: () => "" },
 };
 const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}:00`;
 
@@ -236,7 +239,7 @@ export function BookingCalendar({
         <label className="booking-calendar-toggle">
           <input type="checkbox" checked={showCancelled} onChange={e => setShowCancelled(e.target.checked)} /> Shfaq të anuluarat
         </label>
-        <span className="muted-copy">{settings.timezone}</span>
+        <span className="muted-copy">{timezoneLabel(settings.timezone)}</span>
       </div>
       {notice && (
         <p className={`calendar-notice ${notice.kind === "error" ? "is-error" : ""}`} role={notice.kind === "error" ? "alert" : "status"}>

@@ -115,7 +115,7 @@ export function WorkspaceSectionNavigation({ navigation, section, base, pathname
       {links.filter(item => item.id !== "workflows").map(item => <Link key={item.id} href={`${base}/${item.path}`} aria-current={active === item.path ? "page" : undefined}><Icon name={item.icon} size={16} />{t(item.label)}</Link>)}
       {!!advanced.length && <details key={pathname} className={s.advanced} open={active === "workflows"}>
         <summary>{t("Avancuar")}</summary>
-        {advanced.map(item => <Link key={item.id} href={`${base}/${item.path}`} aria-current={active === item.path ? "page" : undefined}><Icon name={item.icon} size={16} />Workflow Designer</Link>)}
+        {advanced.map(item => <Link key={item.id} href={`${base}/${item.path}`} aria-current={active === item.path ? "page" : undefined}><Icon name={item.icon} size={16} />Editori i proceseve</Link>)}
       </details>}
     </nav>
   </section>;

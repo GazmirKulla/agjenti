@@ -84,11 +84,11 @@ export default async function InstagramAccountDetails({
                   </dd>
                 </div>
                 <div>
-                  <dt>{t("Rifreskimi i fundit i token-it")}</dt>
+                  <dt>{t("Lidhja u rifreskua")}</dt>
                   <dd>{formatDate(conn.refreshed_at, t("sq-AL"))}</dd>
                 </div>
                 <div>
-                  <dt>{t("Skadimi i token-it")}</dt>
+                  <dt>{t("Lidhja skadon")}</dt>
                   <dd>{formatDate(conn.expires_at, t("sq-AL"))}</dd>
                 </div>
               </dl>

@@ -98,10 +98,6 @@ export default async function SettingsPage({
                     <dd>{access.business.name}</dd>
                   </div>
                   <div>
-                    <dt>Adresa në platformë</dt>
-                    <dd>/{slug}</dd>
-                  </div>
-                  <div>
                     <dt>Katalogu</dt>
                     <dd>
                       {linked

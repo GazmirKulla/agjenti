@@ -80,7 +80,7 @@ export async function InboxWorkspace({
   const nextRows = rowsResult.data.next;
   const heading = (
     <PageHeading
-      title="Inbox"
+      title="Bisedat"
       description={t("Menaxho bisedat nga Instagram dhe WhatsApp dhe ndiq porositë e klientëve.")}
     />
   );
@@ -88,7 +88,7 @@ export async function InboxWorkspace({
     return (
       <>
         {heading}
-        <InboxRefresh title="Inbox" businessId={businessId} version={version} />
+        <InboxRefresh title="Bisedat" businessId={businessId} version={version} />
         <div className="inbox-workspace inbox-list-home">
           <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} lead={lead} waiting={waiting} />
           <section className="panel chat-panel">

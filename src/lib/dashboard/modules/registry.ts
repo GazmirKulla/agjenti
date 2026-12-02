@@ -112,7 +112,7 @@ export const moduleRegistry: Record<ModuleId, ModuleDefinition> = {
   workflows: {
     id: "workflows",
     path: "workflows",
-    label: "Workflow",
+    label: "Proceset",
     icon: "workflows",
     description: "Hapat e bisedës dhe porosive",
   },

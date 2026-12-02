@@ -72,7 +72,7 @@ export default async function CustomersPage({
       <PageHeading
         eyebrow="Klientët e mi"
         title={access.business.name}
-        description="Klientët CRM krijohen kur konfirmohet një porosi ose kur menaxheri i shton nga Inbox."
+        description="Klientët shtohen kur konfirmohet një porosi ose kur i shton ti nga një bisedë."
       />
       {archiveReady && <nav className="customer-views" aria-label="Pamjet e klientëve">
         <Link href={`/b/${slug}/customers`} aria-current={archivedView ? undefined : "page"}>Aktivë</Link>
@@ -132,7 +132,7 @@ export default async function CustomersPage({
                 </dl>
               </div>
               <Link href={`/b/${slug}/inbox`} className="soft-link">
-                Hap Inbox-in
+                Hap bisedat
               </Link>
               {canManage && (
                 <CustomerActions

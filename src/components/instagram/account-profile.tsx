@@ -1,6 +1,6 @@
 "use client";
+import { FallbackImage } from "@/components/dashboard/fallback-image";
 import { useDashboardTranslator } from "@/components/dashboard/language";
-import Image from "next/image";
 import type { InstagramBusinessProfile } from "@/lib/instagram/business-profile";
 
 export function InstagramAccountProfile({ profile, username, businessName }: {
@@ -16,7 +16,7 @@ export function InstagramAccountProfile({ profile, username, businessName }: {
       <div className="flex items-center gap-4">
         <span className="profile-avatar instagram-account-avatar">
           {profile?.profile_picture_url ? (
-            <Image src={profile.profile_picture_url} alt={`${t("Foto e profilit")} ${name}`} width={72} height={72} unoptimized />
+            <FallbackImage src={profile.profile_picture_url} alt={`${t("Foto e profilit")} ${name}`} width={72} height={72} fallback={name.slice(0, 2).toUpperCase()} />
           ) : name.slice(0, 2).toUpperCase()}
         </span>
         <div className="min-w-0">

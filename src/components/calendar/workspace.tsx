@@ -1,4 +1,5 @@
 "use client";
+import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -192,7 +193,7 @@ function BookingFields({
         />
       </label>
       <p className="muted-copy calendar-wide">
-        {data.settings.timezone} · Orari kontrollohet para ruajtjes. Pushimi pas
+        {timezoneLabel(data.settings.timezone)} · Orari kontrollohet para ruajtjes. Pushimi pas
         takimit zë gjithashtu kalendarin.
       </p>
       <button className="btn btn-primary" type="submit" disabled={!selectedTime || !name.trim() || (!booking && !requestKey)}>

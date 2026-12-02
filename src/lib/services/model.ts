@@ -1,3 +1,4 @@
+import { productMoney } from "@/lib/products/catalog";
 import {
   defaultSettings,
   parseSettings,
@@ -92,5 +93,6 @@ export function servicePrice(
 ) {
   if (service.price_mode === "request" || service.price_amount == null)
     return "Sipas kërkesës";
-  return `${service.price_mode === "from" ? "Nga " : ""}${new Intl.NumberFormat("sq-AL", { style: "currency", currency: service.currency }).format(service.price_amount)}`;
+  // The same format as the products' prices: "Nga 20 EUR", "2 000 Lekë".
+  return productMoney(service.price_amount, service.currency, { mode: service.price_mode === "from" ? "from" : "fixed" });
 }
