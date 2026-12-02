@@ -4,18 +4,39 @@ import { modelFor } from "@/lib/agents/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { attributeAiUsage } from "@/lib/ai/usage";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { z } from "zod";
 
 type Message = { id: string; body: string | null; direction: string; source: string };
 export type PreferenceDecision = { messageId: string; conversationId: string; decision: "subscribe" | "unsubscribe" | "unchanged" | "ambiguous"; evidence: string | null; referenceMessageId: string | null; hasOtherRequest: boolean };
+export const PREFERENCE_DECISIONS = ["subscribe", "unsubscribe", "unchanged", "ambiguous"] as const;
+type Turn = { message: Message; conversationId: string; history: Message[] };
+
+/**
+ * The model's reading of a marketing preference, written once with Zod. Hidden checks tie it to this turn: the
+ * same message and conversation, a reference only to a message the business sent, and for a change of consent the
+ * customer's exact words (a quotation check, not semantic matching or a phrase dictionary); otherwise no evidence.
+ */
+function preferenceContract({ message, conversationId, history }: Turn) {
+  return z.object({
+    hasOtherRequest: z.boolean(),
+    messageId: z.string().refine(id => id === message.id),
+    conversationId: z.string().refine(id => id === conversationId),
+    decision: z.enum(PREFERENCE_DECISIONS),
+    evidence: z.union([z.string(), z.null()]),
+    referenceMessageId: z.union([z.string(), z.null()]).refine(id => id === null || history.some(m => m.id === id && m.direction === "outbound")),
+  }).superRefine((v, ctx) => {
+    const changes = v.decision === "subscribe" || v.decision === "unsubscribe";
+    const quoted = typeof v.evidence === "string" && v.evidence.trim().length > 0 && (message.body ?? "").indexOf(v.evidence) >= 0;
+    if (changes ? !quoted : v.evidence !== null) ctx.addIssue({ code: "custom", path: ["evidence"], message: "invalid_evidence" });
+  });
+}
+export const preferenceSchema = modelJsonSchema(preferenceContract({ message: { id: "", body: null, direction: "", source: "" }, conversationId: "", history: [] }));
+
 export function validatePreference(raw: unknown, message: Message, conversationId: string, history: Message[]): PreferenceDecision {
-  const v = raw as PreferenceDecision;
-  if (!v || typeof v.hasOtherRequest !== "boolean" || v.messageId !== message.id || v.conversationId !== conversationId || !["subscribe", "unsubscribe", "unchanged", "ambiguous"].some(x => x === v.decision)) throw new Error("invalid_preference");
-  if (v.referenceMessageId !== null && !history.some(m => m.id === v.referenceMessageId && m.direction === "outbound")) throw new Error("invalid_reference");
-  if (v.decision === "subscribe" || v.decision === "unsubscribe") {
-    // Exact quotation verification, not semantic matching or a phrase dictionary.
-    if (typeof v.evidence !== "string" || !v.evidence.trim() || (message.body ?? "").indexOf(v.evidence) < 0) throw new Error("invalid_evidence");
-  } else if (v.evidence !== null) throw new Error("invalid_evidence");
-  return v;
+  const checked = preferenceContract({ message, conversationId, history }).safeParse(raw);
+  if (!checked.success) throw Object.assign(new Error("invalid_preference"), { path: checked.error.issues[0]?.path.join(".") ?? "" });
+  return checked.data;
 }
 export async function reviewMarketingPreference(businessId: string, messageId: string) {
   const db = createServiceSupabase();
@@ -34,10 +55,7 @@ export async function reviewMarketingPreference(businessId: string, messageId: s
     attributeAiUsage(businessId);
     const response = await new OpenAI({ timeout: 8000, maxRetries: 0 }).responses.create({ model: modelFor("utility"), store: false, max_output_tokens: 600,
       instructions: prompt("fushatat/pelqimi-per-marketing"), input: JSON.stringify({ message, history: history.data.slice().reverse() }),
-      text: { format: { type: "json_schema", name: "marketing_preference", strict: true, schema: { type: "object", additionalProperties: false,
-        required: ["messageId", "conversationId", "decision", "evidence", "referenceMessageId", "hasOtherRequest"], properties: {
-          hasOtherRequest: { type: "boolean" }, messageId: { type: "string" }, conversationId: { type: "string" }, decision: { type: "string", enum: ["subscribe", "unsubscribe", "unchanged", "ambiguous"] }, evidence: { type: ["string", "null"] }, referenceMessageId: { type: ["string", "null"] },
-        } } } },
+      text: { format: { type: "json_schema", name: "marketing_preference", strict: true, schema: preferenceSchema } },
     });
     if (response.status !== "completed") throw new Error("classification_unavailable");
     decision = validatePreference(JSON.parse(response.output_text), message, message.conversation_id, history.data);
