@@ -57,7 +57,9 @@ it("after going live lists what weakens the answers, and nothing once only recom
     ["profile", "/b/filiz/agents/business", false], ["products", "/b/filiz/products", false], ["services", "/b/filiz/services", false],
     ["review", "/b/filiz/agents/learn?tab=shqyrtim", false], ["whatsapp", "/b/filiz/integrations", true],
   ]);
-  expect(live.improve[1].detail).toMatch(/^3 produkte pa përshkrim/);
+  expect(live.improve[1].detail).toMatch(/^3 produkte pa përshkrim: Agjenti i gjen/);
+  expect(readinessFrom(status, true, { instagram: "filiz", whatsapp: false }, "/b/filiz", null,
+    { publicProfile: stated, undescribed: { products: 1, services: 0 } }).improve[0].detail).toMatch(/^1 produkt pa përshkrim: Agjenti e gjen/);
   const onlyWhatsApp = readinessFrom(status, true, { instagram: "filiz", whatsapp: false }, "/b/filiz", null,
     { publicProfile: stated, undescribed: { products: 0, services: 0 }, review: 0 });
   expect(onlyWhatsApp.improve).toEqual([]);

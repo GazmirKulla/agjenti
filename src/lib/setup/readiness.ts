@@ -79,7 +79,7 @@ function improveSteps(details: ReadinessDetails, state: { basics: boolean; profi
   if (!state.basics) steps.push({ key: "profile", title: "Plotëso profilin publik", detail: `Agjenti nuk di ende: ${state.profileMissing.join(", ").toLocaleLowerCase("sq")}.`,
     href: `${base}/agents/business`, action: "Plotëso profilin" });
   const undescribed = details.undescribed;
-  if (undescribed?.products) steps.push({ key: "products", title: "Shto përshkrimet e produkteve", detail: `${count(undescribed.products, "produkt", "produkte")} pa përshkrim: Agjenti i gjen vetëm kur klienti thotë emrin.`,
+  if (undescribed?.products) steps.push({ key: "products", title: "Shto përshkrimet e produkteve", detail: `${count(undescribed.products, "produkt", "produkte")} pa përshkrim: Agjenti ${undescribed.products === 1 ? "e" : "i"} gjen vetëm kur klienti thotë emrin.`,
     href: `${base}/products`, action: "Hap produktet" });
   if (undescribed?.services) steps.push({ key: "services", title: "Shto përshkrimet e shërbimeve", detail: `${count(undescribed.services, "shërbim", "shërbime")} pa përshkrim: Agjenti nuk ka çfarë të shpjegojë përtej emrit dhe çmimit.`,
     href: `${base}/services`, action: "Hap shërbimet" });

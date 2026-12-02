@@ -38,4 +38,19 @@ describe.skipIf(!live)("instruction check with the real model", () => {
     expect(split.repeats.map((repeat) => repeat.quote).join(" "), JSON.stringify(split)).toMatch(/ngrohtë/);
     expect(split.instructions).toContain("Je asistenti i Zana Store.");
   }, 90000);
+
+  // The text the onboarding template wrote until 2 December, still in older businesses' instructions.
+  it("counts the old template's lists and notes as repeats of the platform rules", async () => {
+    const instructions = "Je asistenti i biznesit Filiz Store.\n\nProcesi i përshkruar nga biznesi: Klienti pyet për artikullin dhe e porosit në website. Ky përshkrim nuk konfirmon kryerjen e veprimeve; zbato vetëm veprimet që mbështeten nga mjetet dhe workflow-t e konfiguruara.\n\nQëllimet e Agjentit: T’u përgjigjet klientëve, T’i ndihmojë klientët të zgjedhin.\n\nAftësitë e kërkuara: përgjigjet mesazheve në instagram, rekomandon produkte nga katalogu, ia kalon stafit rastet e nevojshme.";
+    const split = await proposeInstructionSplit(instructions, settings);
+    expect(split.instructions, JSON.stringify(split.repeats)).not.toContain("Qëllimet e Agjentit");
+    expect(split.instructions).not.toContain("Aftësitë e kërkuara");
+    expect(split.instructions).toContain("Klienti pyet për artikullin dhe e porosit në website.");
+    expect(split.conflicts).toEqual([]);
+  }, 90000);
+
+  it("does not count how to answer when something is not offered as a staff setting", async () => {
+    const split = await proposeInstructionSplit("Je asistenti i Filiz Store.\n\n## Stili i mësuar nga bisedat\n- Kur nuk ke mundësi të ofrosh atë që kërkohet, thuaje shkurt çfarë ofrohet aktualisht dhe shpjego si mund të përdoret alternativa.\n- Kur klienti falënderon, përgjigju me mirësjellje.\n## Fund i stilit të mësuar", settings);
+    expect(split.conflicts, JSON.stringify(split.conflicts)).toEqual([]);
+  }, 90000);
 });

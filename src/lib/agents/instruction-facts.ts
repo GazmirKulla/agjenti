@@ -46,33 +46,50 @@ function cleanFacts(raw: unknown): InstructionFact[] {
   }).slice(0, MAX_FACTS);
 }
 
+/** Where a quote sits in the text, to keep a statement the owner must decide on out of every removal. */
+const span = (source: string, quote: string) => { const at = source.indexOf(quote); return [at, at + quote.length] as const; };
+const overlaps = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[1] && b[0] < a[1];
+
 /**
- * The model's reading, kept only where the server can check it: facts with a title and a body; repeats quoted from
- * the original and gone from the new text; conflicts quoted from both, about a known setting, asking for one of its
- * values other than the current one. Without any of these, or without usable remaining instructions, nothing is proposed.
+ * The model's reading, kept only where the server can check it: facts with a title, a body and the span that states
+ * them; repeats quoted from the text; conflicts quoted from the text, about a known setting, asking for one of its
+ * values other than the current one. The new text is built here, never taken from the model: only the quoted facts
+ * and repeats leave it (the pointer sentence takes the first fact's place), and a span that a conflict touches stays
+ * for the owner to decide. Without findings, or without usable remaining instructions, nothing is proposed.
  */
 export function cleanSplit(raw: unknown, original: string, current?: CurrentSettings): InstructionSplit {
-  const value = raw && typeof raw === "object" ? raw as { instructions?: unknown; facts?: unknown; notes?: unknown; repeats?: unknown; conflicts?: unknown } : {};
+  const value = raw && typeof raw === "object" ? raw as { facts?: unknown; notes?: unknown; repeats?: unknown; conflicts?: unknown; pointer?: unknown } : {};
   const notes = (Array.isArray(value.notes) ? value.notes : []).filter((note): note is string => typeof note === "string" && !!note.trim())
     .map((note) => note.trim().slice(0, 300)).slice(0, 3);
-  const facts = cleanFacts(value.facts);
-  const instructions = typeof value.instructions === "string" ? value.instructions.trim() : "";
+  const source = original.replace(/\r\n?/g, "\n");
   const nothing = { instructions: original, facts: [], notes, repeats: [], conflicts: [] };
-  if (instructions.length < 20 || instructions.length > 8000 || instructions.length > original.length + 400) return nothing;
-  const repeats = (Array.isArray(value.repeats) ? value.repeats : []).flatMap((item) => {
-    const repeat = item && typeof item === "object" ? item as { quote?: unknown; reason?: unknown } : {};
-    const quote = text(repeat.quote, 1000), reason = text(repeat.reason, 300);
-    return quoted(quote, original) && !instructions.includes(quote) && reason ? [{ quote, reason }] : [];
-  }).slice(0, 10);
   const conflicts = !current ? [] : (Array.isArray(value.conflicts) ? value.conflicts : []).flatMap((item) => {
     const conflict = item && typeof item === "object" ? item as { quote?: unknown; setting?: unknown; wants?: unknown; reason?: unknown } : {};
     const quote = text(conflict.quote, 1000), reason = text(conflict.reason, 300), setting = conflict.setting as ReviewedSetting, wants = text(conflict.wants, 40);
     if (!settingKeys.includes(setting) || !Object.hasOwn(reviewedSettings[setting].values, wants) || wants === current[setting]) return [];
-    return quoted(quote, original) && quoted(quote, instructions) && reason ? [{ quote, setting, current: current[setting], wants, reason }] : [];
+    return quoted(quote, source) && reason ? [{ quote, setting, current: current[setting], wants, reason }] : [];
   }).filter((conflict, index, all) => all.findIndex((other) => other.quote === conflict.quote) === index).slice(0, 6);
+  const kept = conflicts.map((conflict) => span(source, conflict.quote));
+  const removable = (quote: string) => quoted(quote, source) && !kept.some((range) => overlaps(range, span(source, quote)));
+  const facts = (Array.isArray(value.facts) ? value.facts : []).flatMap((item) => {
+    const quote = text(item && typeof item === "object" ? (item as { quote?: unknown }).quote : "", 2000);
+    const [fact] = cleanFacts([item]);
+    return fact && removable(quote) ? [{ ...fact, quote }] : [];
+  }).slice(0, MAX_FACTS);
+  const repeats = (Array.isArray(value.repeats) ? value.repeats : []).flatMap((item) => {
+    const repeat = item && typeof item === "object" ? item as { quote?: unknown; reason?: unknown } : {};
+    const quote = text(repeat.quote, 1000), reason = text(repeat.reason, 300);
+    return removable(quote) && reason ? [{ quote, reason }] : [];
+  }).slice(0, 10);
   if (!facts.length && !repeats.length && !conflicts.length) return nothing;
-  // Facts alone or repeats change the text; conflicts alone leave it as it was.
-  return { instructions: facts.length || repeats.length ? instructions : original, facts, notes, repeats, conflicts };
+  // The pointer to Njohuritë takes the place of the first fact; every other quoted span leaves with its blank space.
+  const pointer = facts.length ? text(value.pointer, 300) : "";
+  let instructions = pointer ? source.replace(facts[0].quote, pointer) : source;
+  for (const quote of [...facts.slice(pointer ? 1 : 0).map((fact) => fact.quote), ...repeats.map((repeat) => repeat.quote)])
+    if (instructions.includes(quote)) instructions = withoutQuote(instructions, quote);
+  instructions = instructions.trim();
+  if (instructions.length < 20) return nothing;
+  return { instructions: facts.length || repeats.length ? instructions : original, facts: facts.map(({ title, body }) => ({ title, body })), notes, repeats, conflicts };
 }
 
 /** The agent's communication settings, or the defaults it answers with when none were saved. */
@@ -103,12 +120,12 @@ export async function proposeInstructionSplit(instructions: string, current?: Cu
   };
   const [split, against] = await Promise.all([
     read(INSTRUCTION_FACTS_PROMPT(), "instruction_review", {
-      type: "object", additionalProperties: false, required: ["instructions", "facts", "notes", "repeats"],
+      type: "object", additionalProperties: false, required: ["facts", "pointer", "notes", "repeats"],
       properties: {
-        instructions: { type: "string" },
+        pointer: { type: "string" },
         notes: { type: "array", items: { type: "string" } },
-        facts: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "body"],
-          properties: { title: { type: "string" }, body: { type: "string" } } } },
+        facts: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "body", "quote"],
+          properties: { title: { type: "string" }, body: { type: "string" }, quote: { type: "string" } } } },
         repeats: { type: "array", items: { type: "object", additionalProperties: false, required: ["quote", "reason"],
           properties: { quote: { type: "string" }, reason: { type: "string" } } } },
       },

@@ -24,32 +24,31 @@ const tone = "Përgjigju me ton miqësor.";
 beforeEach(() => { m.save.mockReset(); m.save.mockResolvedValue({ message: "U ruajt." }); m.role = "owner"; m.admin = false;
   m.agent = { id: "agent", instructions: filiz, communication: null, is_active: true, updated_at: "t1" }; });
 
-it("keeps only usable facts and the instructions without them", () => {
-  expect(cleanSplit({ instructions: "Përgjigju shkurt. Për çmimet përdor Njohuritë.", facts: [
-    { title: "Çmimet", body: "Puzzle 32×22: 1.800 Lek" }, { title: "x", body: "" }, "bad",
+it("moves a fact only with the span that states it, and puts the pointer to Njohuritë in its place", () => {
+  expect(cleanSplit({ pointer: "Për çmimet përdor Njohuritë.", facts: [
+    { title: "Çmimet", body: "Puzzle 32×22: 1.800 Lek", quote: "Çmimi i puzzle 32×22 është 1.800 Lek." },
+    { title: "Dërgesa", body: "Falas", quote: "Dërgesa është falas." }, { title: "x", body: "", quote: "Përgjigju shkurt." }, "bad",
   ], notes: ["Mesazhi i parë përmban çmimet.", 3] }, original)).toEqual({ instructions: "Përgjigju shkurt. Për çmimet përdor Njohuritë.",
     facts: [{ title: "Çmimet", body: "Puzzle 32×22: 1.800 Lek" }], notes: ["Mesazhi i parë përmban çmimet."], repeats: [], conflicts: [] });
 });
 
 it("proposes nothing without findings or without remaining instructions", () => {
-  expect(cleanSplit({ instructions: "Përgjigju shkurt dhe me mirësjellje.", facts: [] }, original)).toMatchObject({ instructions: original, facts: [], repeats: [], conflicts: [] });
-  expect(cleanSplit({ instructions: "", facts: [{ title: "Çmimet", body: "1.800 Lek" }] }, original).facts).toEqual([]);
+  expect(cleanSplit({ facts: [], repeats: [] }, original)).toMatchObject({ instructions: original, facts: [], repeats: [], conflicts: [] });
+  expect(cleanSplit({ repeats: [{ quote: original, reason: "gjithçka" }] }, original)).toMatchObject({ instructions: original, repeats: [] });
   expect(cleanSplit(null, original).facts).toEqual([]);
 });
 
-it("keeps a repeat only when it is quoted from the text and gone from the new one", () => {
-  const cleaned = filiz.replace(`${tone} `, "");
-  const split = cleanSplit({ instructions: cleaned, facts: [], repeats: [
+it("removes only the quoted repeats; nothing else in the text changes", () => {
+  const split = cleanSplit({ facts: [], repeats: [
     { quote: tone, reason: "Toni caktohet te Mënyra e komunikimit." },
     { quote: "Përgjigju gjithmonë me ton miqësor.", reason: "nuk është në tekst" },
-    { quote: "Klienti porosit në website", reason: "ka mbetur në tekst" },
   ] }, filiz, settings);
   expect(split.repeats.map((repeat) => repeat.quote)).toEqual([tone]);
-  expect(split.instructions).toBe(cleaned);
+  expect(split.instructions).toBe("Je asistenti i biznesit Filiz Store.\n\nNëse informacioni mungon, kërko ndihmën e stafit.\n\nKlienti porosit në website dhe paguan me kartë.");
 });
 
-it("keeps a conflict only about a known setting, for another of its values, quoted from both texts", () => {
-  const split = cleanSplit({ instructions: filiz, facts: [], conflicts: [
+it("keeps a conflict only about a known setting, for another of its values, quoted from the text", () => {
+  const split = cleanSplit({ facts: [], conflicts: [
     { quote: staff, setting: "missingKnowledge", wants: "handoff", reason: "Udhëzimi kërkon stafin, cilësimi pret përgjigjen tënde." },
     { quote: staff, setting: "missingKnowledge", wants: "wait", reason: "e njëjta vlerë me cilësimin" },
     { quote: staff, setting: "orders", wants: "off", reason: "cilësim që nuk kontrollohet" },
@@ -60,6 +59,15 @@ it("keeps a conflict only about a known setting, for another of its values, quot
   expect(split.instructions).toBe(filiz);
 });
 
+it("never removes a statement the owner must decide on, even when the other reading calls it a repeat or a fact", () => {
+  const split = cleanSplit({ facts: [{ title: "Stafi", body: "x", quote: staff }],
+    repeats: [{ quote: "Përgjigju me ton miqësor. Nëse informacioni mungon", reason: "mbivendoset" }, { quote: tone, reason: "Toni caktohet më poshtë." }],
+    conflicts: [{ quote: staff, setting: "missingKnowledge", wants: "handoff", reason: "Kërkon stafin." }] }, filiz, settings);
+  expect(split.facts).toEqual([]);
+  expect(split.repeats.map((repeat) => repeat.quote)).toEqual([tone]);
+  expect(split.instructions).toContain(staff);
+});
+
 it("removes a statement with the blank space it leaves", () => {
   expect(withoutQuote(filiz, staff)).toBe("Je asistenti i biznesit Filiz Store.\n\nPërgjigju me ton miqësor.\n\nKlienti porosit në website dhe paguan me kartë.");
   expect(withoutQuote("A\n\nB këtu.\n\nC", "B këtu.")).toBe("A\n\nC");
@@ -67,6 +75,7 @@ it("removes a statement with the blank space it leaves", () => {
   // A label left without its content goes with it.
   expect(withoutQuote("A\n\nPreferencat për stafin: Në çdo rast kur nuk di.\n\nC", "Në çdo rast kur nuk di.")).toBe("A\n\nC");
   expect(withoutQuote("A\n\nTjetër: X. Y.\n\nC", "Y.")).toBe("A\n\nTjetër: X.\n\nC");
+  expect(withoutQuote("## Stili\n- Një.\n- Dy.\n- Tre.", "Dy.")).toBe("## Stili\n- Një.\n- Tre.");
 });
 
 const conflict = { quote: staff, setting: "missingKnowledge", current: "wait", wants: "handoff" };
