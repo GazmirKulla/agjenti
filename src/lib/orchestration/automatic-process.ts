@@ -106,7 +106,7 @@ export function automaticGraph(readiness: AutomaticReadiness[], { handoffMessage
     nodes.push(node("auto_handoff", "handoff", "Stafi", 20, 700, { prompt: handoffMessage || defaultHandoffMessage }));
     flows.push({ id: "auto_handoff", label: "Kalim te stafi", kind: "support", offerPolicy: "on_request", entryNodeId: "auto_handoff",
       nodeIds: ["auto_handoff"],
-      purpose: "The customer asks to talk to a person from the business, or the request needs the business's staff." });
+      purpose: "The customer asks to talk to a person from the business, or wants something done that only the business's staff can do. A question the business's information does not answer is not this process: the server handles it as the owner chose." });
   }
   return { version: 2, name: "Agjenti automatik", nodes, edges, flows };
 }

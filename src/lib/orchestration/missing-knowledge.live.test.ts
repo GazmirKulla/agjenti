@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { initialSnapshot } from "./contracts";
 import { composeProcessReply, type MissingKnowledgeContext } from "./respond";
+import { interpretCustomer } from "./interpret";
+import { automaticGraph, automaticReadiness } from "./automatic-process";
+import { compileVisualProcesses } from "./visual-definition";
 import type { Environment } from "./transition";
 
 /** Behaviour of the real customer-reply model on questions the business's knowledge does not answer.
@@ -96,10 +99,44 @@ describe.skipIf(!live)("missing knowledge with the real model", () => {
     expect(result.reply.trim()).toBe("");
   }, 40000);
 
+  // Filiz Store, 2 Dec: the owner's instructions ask for the staff whenever information is missing. The reply still
+  // follows the owner's missing-knowledge setting; the reading of the message must not offer the staff process either.
+  it.each([
+    ["sq", "A keni wifi falas ne studio?"],
+    ["en", "Is there free wifi at the studio?"],
+  ])("waits without a word even when the owner's instructions ask for the staff (%s)", async (_language, message) => {
+    for (let run = 0; run < 2; run++) {
+      const result = await composeProcessReply({ message, history: [], notices: [], env, channel: "instagram", state: initialSnapshot("business", "conversation", "test"),
+        context: { instructions: "Nëse informacioni mungon, kërko ndihmën e stafit.\nPreferencat e konfirmuara për ndihmën dhe kalimin te stafi: Ne cdo rast kur agjenti nuk eshte ne gjendje qe ti japo nje pegjigje klientit.", knowledge },
+        deadline: Date.now() + 30000, missing: missing() });
+      expect(result.unanswered).toBeDefined();
+      expect(result.reply.trim(), `nothing for the customer, got: ${result.reply}`).toBe("");
+    }
+  }, 90000);
+
   it("tells the customer the business will find out when the owner chose so", async () => {
     const result = await reply("A keni parkim pranë dyqanit?", "acknowledge");
     expect(result.unanswered).toBeDefined();
     // The sentence comes separately; the server adds it to the reply once per question and chat.
     expect(result.unanswered!.acknowledgement).not.toBe("");
+  }, 40000);
+
+  // Filiz Store, 2 Dec: with those instructions the reading offered the staff process for a question the business's
+  // information does not answer ("Sa punonjes jane?", 9 of 10 runs), and the offer became the reply in wait mode.
+  const staffInstructions = "Nëse informacioni mungon, kërko ndihmën e stafit.\nPreferencat e konfirmuara për ndihmën dhe kalimin te stafi: Ne cdo rast kur agjenti nuk eshte ne gjendje qe ti japo nje pegjigje klientit.\nAftësitë e kërkuara: përgjigjet pyetjeve të zakonshme, kërkon informacionin që mungon, ia kalon stafit rastet e nevojshme.";
+  const graph = automaticGraph(automaticReadiness({ modules: null, orderableProducts: true, bookingCalendar: true, bookableServices: true }))!;
+  const processEnv = { ...env, definitions: compileVisualProcesses({ id: "auto", businessId: "business", graph, createdAt: "" }), startableVersionIds: new Set(["auto"]) };
+  const read = (message: string) => interpretCustomer({ message, env: processEnv, state: initialSnapshot("business", "conversation", "test"), deadline: Date.now() + 30000,
+    businessContext: { instructions: staffInstructions }, history: [
+      { role: "user", content: "A keni ashensor tek studio?" }, { role: "assistant", content: "Për pyetjen tuaj: jo, studioja nuk ka ashensor." }] });
+  const staffCommands = (commands: { kind: string; definitionId?: string }[]) => commands.filter(command => (command.kind === "offer" || command.kind === "start") && command.definitionId === "auto_handoff");
+
+  it.each(["Sa punonjes jane?", "A keni wifi falas ne studio?", "How many people work at the studio?"])
+  ("does not offer the staff for a question the business's information does not answer: %s", async message => {
+    for (let run = 0; run < 3; run++) expect(staffCommands((await read(message)).observation.commands)).toEqual([]);
+  }, 90000);
+
+  it.each(["Dua te flas me dike nga stafi ju lutem", "Can I talk to a real person?"])("still hands to the staff the customer who asks for a person: %s", async message => {
+    expect(staffCommands((await read(message)).observation.commands)).toHaveLength(1);
   }, 40000);
 });
