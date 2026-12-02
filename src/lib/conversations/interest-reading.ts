@@ -1,6 +1,8 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/model";
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
 
 /** Prompt text: prompts/agjenti-i-klienteve/interesi-i-klientit.md */
 export const INTEREST_READING_PROMPT = () => prompt("agjenti-i-klienteve/interesi-i-klientit");
@@ -8,26 +10,20 @@ export const INTEREST_READING_PROMPT = () => prompt("agjenti-i-klienteve/interes
 export type InterestReading = { kind: "price" | "availability" | "contact" | "purchase"; summary: string };
 type History = { role: "user" | "assistant"; content: string }[];
 
-const schema = {
-  type: "object", additionalProperties: false, required: ["shown", "kind", "summary", "evidence"],
-  properties: {
-    shown: { type: "boolean" },
-    kind: { type: "string", enum: ["price", "availability", "contact", "purchase", "none"] },
-    summary: { type: "string" },
-    evidence: { type: "string" },
-  },
-};
+export const INTEREST_KINDS = ["price", "availability", "contact", "purchase", "none"] as const;
+/** The model's reading of buying interest, written once with Zod. Extra keys are ignored, as before. */
+const interestContract = z.object({ shown: z.boolean(), kind: z.enum(INTEREST_KINDS), summary: z.string(), evidence: z.string() });
+const schema = modelJsonSchema(interestContract);
 
 /** Only a reading with a kind, a summary and a quote that is really in the customer's message counts. */
 export function acceptInterest(value: unknown, message: string): InterestReading | null {
-  if (!value || typeof value !== "object") return null;
-  const v = value as Record<string, unknown>;
-  if (v.shown !== true || !["price", "availability", "contact", "purchase"].includes(String(v.kind))) return null;
-  const summary = typeof v.summary === "string" ? v.summary.trim().slice(0, 300) : "";
-  const evidence = typeof v.evidence === "string" ? v.evidence.trim() : "";
+  const read = interestContract.safeParse(value);
+  if (!read.success || !read.data.shown || read.data.kind === "none") return null;
+  const summary = read.data.summary.trim().slice(0, 300);
+  const evidence = read.data.evidence.trim();
   const normal = (text: string) => text.toLocaleLowerCase().replace(/\s+/g, " ");
   if (!summary || !evidence || !normal(message).includes(normal(evidence))) return null;
-  return { kind: v.kind as InterestReading["kind"], summary };
+  return { kind: read.data.kind, summary };
 }
 
 /**
