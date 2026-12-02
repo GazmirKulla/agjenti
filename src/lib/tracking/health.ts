@@ -63,23 +63,42 @@ export function untrackedCapabilities() {
 const rows = (data: unknown): HealthRow[] => (Array.isArray(data) ? data : []).map(row => ({ ...row, events: Number(row.events), businesses: Number(row.businesses), examples: row.examples ?? [] }));
 
 /** Platform Admin: the period's health, the previous period's for comparison, days, and silent capabilities. */
-/** The message an example came from, when its event names one (ref "message:<id>"): the link then opens on that message. */
+/**
+ * The message an example came from, so its link opens the conversation on it: the one its event names (ref
+ * "message:<id>"); for an event that names none (recorded before refs named messages, or a capability whose ref is a
+ * process), the customer's last message at or before that event in the same conversation.
+ */
 const exampleMessages = new WeakMap<HealthRow, Map<string, string>>();
+const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
 async function attachExampleMessages(current: HealthRow[], from: string, to: string, businessId: string | null) {
-  let query = createServiceSupabase().from("capability_events").select("capability,point,reason,business_id,conversation_id,ref")
-    .eq("mode", "live").gte("created_at", from).lt("created_at", to).like("ref", "message:%").order("created_at", { ascending: false }).limit(500);
+  const conversations = [...new Set(current.flatMap(row => row.examples.map(example => example.split(":")[1]).filter(Boolean)))];
+  if (!conversations.length) return;
+  const db = createServiceSupabase();
+  let query = db.from("capability_events").select("capability,point,reason,business_id,conversation_id,ref,created_at")
+    .eq("mode", "live").gte("created_at", from).lt("created_at", to).in("conversation_id", conversations.slice(0, 200)).order("created_at", { ascending: false }).limit(2000);
   if (businessId) query = query.eq("business_id", businessId);
   const { data, error } = await query;
   if (error) return;
+  // Per row and example: the message the latest event names, or the time of the latest event to read it from.
+  const named = new Map<HealthRow, Map<string, string>>(), unnamed: { row: HealthRow; key: string; conversationId: string; businessId: string; at: string }[] = [];
   for (const row of current) {
-    const found = new Map<string, string>();
+    const found = new Map<string, string>(), pending = new Map<string, { conversationId: string; businessId: string; at: string }>();
     for (const event of data ?? []) {
       if (event.capability !== row.capability || event.point !== row.point || (event.reason ?? null) !== row.reason || !event.conversation_id) continue;
-      const key = `${event.business_id}:${event.conversation_id}`, id = String(event.ref).slice("message:".length);
-      if (!found.has(key) && /^[0-9a-f-]{36}$/i.test(id)) found.set(key, id);
+      const key = `${event.business_id}:${event.conversation_id}`;
+      if (!row.examples.includes(key) || found.has(key)) continue;
+      const id = typeof event.ref === "string" && event.ref.startsWith("message:") ? event.ref.slice("message:".length) : "";
+      if (MESSAGE_ID.test(id)) { found.set(key, id); pending.delete(key); }
+      else if (!pending.has(key)) pending.set(key, { conversationId: event.conversation_id, businessId: event.business_id, at: event.created_at });
     }
-    if (found.size) exampleMessages.set(row, found);
+    named.set(row, found);
+    for (const [key, item] of pending) unnamed.push({ row, key, ...item });
   }
+  const read = await Promise.all(unnamed.slice(0, 60).map(item => db.from("messages").select("id").eq("business_id", item.businessId).eq("conversation_id", item.conversationId)
+    .eq("direction", "inbound").lte("created_at", item.at).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    .then(result => ({ item, id: result.error ? null : result.data?.id ?? null }), () => ({ item, id: null }))));
+  for (const { item, id } of read) if (id && !named.get(item.row)!.has(item.key)) named.get(item.row)!.set(item.key, id);
+  for (const [row, found] of named) if (found.size) exampleMessages.set(row, found);
 }
 export async function loadCapabilityHealth(days: number, businessId: string | null, now = new Date()) {
   const db = createServiceSupabase();
