@@ -118,6 +118,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { retrying: "failure" }, emittedBy: ["src/lib/agents/panel-chat/execute.ts"] },
   "system.live_source": { agent: "system", module: "integrations", label: "Leximi i burimeve të gjalla të njohurive (faqe publike)", entry: null,
     exits: { read: "success", found: "success", not_found: "neutral", failed: "failure" }, emittedBy: ["src/lib/knowledge/live-source.ts"] },
+  "system.product_photo": { agent: "system", module: "integrations", label: "Ruajtja e fotove të produkteve nga jashtë (Instagram, website, CSV)", entry: null,
+    exits: { stored: "success", kept_original: "failure" }, emittedBy: ["src/lib/products/photo-copy.ts"] },
   "system.realtime": { agent: "system", module: "integrations", label: "Njoftimet realtime", entry: null,
     exits: { failed: "failure" }, emittedBy: ["supabase/migrations/20261123120000_realtime_invalidations.sql"] },
   "system.discovery": { agent: "system", module: "jobs", label: "Analiza e biznesit (Instagram, website)", entry: null,

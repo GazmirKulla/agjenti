@@ -3,6 +3,7 @@ import { requireModuleAllowed } from "@/lib/dashboard/modules/entitlements";
 
 import { decryptSecret } from "@/lib/crypto/tokens";
 import { fetchInstagramMedia, productsFromPosts, scanFramesFromPosts } from "@/lib/instagram/media";
+import { repairInstagramPhotos } from "./photo-copy";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { importProductFromUrl } from "./import-url";
@@ -56,6 +57,9 @@ export async function scanInstagramProducts(slug: string) {
   if ("error" in media) return media;
   if (!media.posts.length) return { error: "Nuk u gjetën postime në këtë llogari." };
 
+  // Products already imported from these posts get their current photo, kept in storage (Instagram links expire).
+  const repaired = await repairInstagramPhotos(access.business.id, media.posts).catch(() => 0);
+  const photosNote = repaired ? ` ${repaired === 1 ? "1 foto produkti u rifreskua" : `${repaired} foto produktesh u rifreskuan`} nga Instagram-i.` : "";
   const frames = scanFramesFromPosts(media.posts).slice(0, 100);
   const products = productsFromPosts(media.posts).slice(0, 100);
   const scope = media.truncated
@@ -64,7 +68,7 @@ export async function scanInstagramProducts(slug: string) {
   if (!products.length) {
     return {
       frames,
-      error: `${scope}, por asnjë nuk kishte çmim në tekst (p.sh. 790 Lekë).`,
+      error: `${scope}, por asnjë nuk kishte çmim në tekst (p.sh. 790 Lekë).${photosNote}`,
     };
   }
 
@@ -72,6 +76,6 @@ export async function scanInstagramProducts(slug: string) {
   return {
     frames,
     products,
-    success: `${scope}. ${found}. Kontrolloje listën, pastaj ruaji.`,
+    success: `${scope}. ${found}. Kontrolloje listën, pastaj ruaji.${photosNote}`,
   };
 }

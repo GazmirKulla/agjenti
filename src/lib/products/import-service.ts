@@ -4,7 +4,8 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import type { Access } from "@/lib/business-assistant/service";
 import { loadItemSetup } from "@/lib/items/business";
 import { storeProductFields } from "@/lib/items/fields-store";
-import { autoMapAttributes, buildImportPreview, importFields, readImportCsv, type CatalogProduct, type ImportOptions, type ImportPreview, type ImportSource } from "./import-model";
+import { autoMapAttributes, buildImportPreview, importFields, readImportCsv, type CatalogProduct, type ImportOptions, type ImportPreview, type ImportRow, type ImportSource } from "./import-model";
+import { keepProductPhotos } from "./photo-copy";
 import { linkPlanFields, planNewFields, planOptions, validatePlan, type ColumnUse, type ImportPlan } from "./import-plan";
 import type { BusinessField } from "@/lib/items/fields";
 
@@ -114,7 +115,11 @@ export async function prepareImport(access: Access, source: string, options: Imp
 }
 export async function commitImport(access: Access, token: string) {
   const plan = openImportToken(token, access, "product-import-confirm");
-  const { data, error } = await createServiceSupabase().rpc("apply_product_csv_import", { p_business: access.businessId, p_user: access.userId, p_id: plan.id, p_rows: plan.rows });
+  // The approved rows' photo links are kept in the platform's storage first; a photo that cannot be read keeps its link.
+  const rows = plan.rows as ImportRow[];
+  const photos = await keepProductPhotos(access.businessId, rows.map(row => typeof row.patch.image_url === "string" ? row.patch.image_url : null));
+  const stored = rows.map((row, index) => typeof row.patch.image_url === "string" ? { ...row, patch: { ...row.patch, image_url: photos[index] } } : row);
+  const { data, error } = await createServiceSupabase().rpc("apply_product_csv_import", { p_business: access.businessId, p_user: access.userId, p_id: plan.id, p_rows: stored });
   if (error) {
     if (/invalid_variant/.test(error.message)) throw Error("Një variant ka vlera të pavlefshme (deri në 4 fusha, 60 shkronja secila). Asgjë nuk u ruajt.");
     if (/stale|duplicate|23505/.test(`${error.message} ${error.code}`)) throw Error("Katalogu ndryshoi ose SKU-ja është zënë. Vlerëso CSV-në përsëri; grupi nuk u ruajt.");

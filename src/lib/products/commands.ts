@@ -27,6 +27,7 @@ async function saveStock(businessId: string, userId: string, productId: string, 
 }
 import { requireCatalogActivation } from "./activation";
 import type { ParsedStock } from "./parse";
+import { keepProductPhoto, keepProductPhotos } from "./photo-copy";
 
 function rowFromParsed(
   businessId: string,
@@ -59,6 +60,8 @@ export async function createProduct(
 
   const parsed = parseProductForm(form, { fields: (await loadItemSetup(access.business.id)).fields });
   if ("error" in parsed) return parsed;
+  // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
+  parsed.imageUrl = await keepProductPhoto(access.business.id, parsed.imageUrl);
   if (form.get("save_mode") === "draft") parsed.isActive = false;
   if (parsed.isActive) {
     try { await requireCatalogActivation(access.business.id, [rowFromParsed(access.business.id, parsed)]); }
@@ -99,6 +102,8 @@ export async function updateProduct(
 
   const parsed = parseProductForm(form, { fields: (await loadItemSetup(access.business.id)).fields });
   if ("error" in parsed) return parsed;
+  // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
+  parsed.imageUrl = await keepProductPhoto(access.business.id, parsed.imageUrl);
   if (form.get("save_mode") === "draft") parsed.isActive = false;
   if (parsed.isActive) {
     try { await requireCatalogActivation(access.business.id, [rowFromParsed(access.business.id, parsed)]); }
@@ -151,6 +156,8 @@ export async function linkExternalProduct(actor: CommandActor, form: FormData) {
 
   const parsed = parseProductForm(form);
   if ("error" in parsed) return parsed;
+  // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
+  parsed.imageUrl = await keepProductPhoto(access.business.id, parsed.imageUrl);
 
   const db = createServiceSupabase();
   const { data: existing, error: existingError } = await db
@@ -232,11 +239,13 @@ export async function importProductBatch(
   let reason = "";
   const now = new Date().toISOString();
 
-  for (const item of parsed.items) {
+  // Photos from the posts or pages are kept in the platform's storage first; a photo that cannot be read keeps its link.
+  const photos = await keepProductPhotos(access.business.id, parsed.items.map((item) => item.imageUrl));
+  for (const [index, item] of parsed.items.entries()) {
     const fields = {
       name: item.name,
       description: item.description,
-      image_url: item.imageUrl,
+      image_url: photos[index],
       price_amount: item.price,
       currency: item.currency,
       updated_at: now,

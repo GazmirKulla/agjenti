@@ -1,6 +1,7 @@
 import { fetchLinkedCatalogDocument } from "@/lib/integrations/zana";
 import { LinkedCatalogError, normalizeLinkedProduct } from "@/lib/integrations/linked-catalog";
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { keepProductPhoto } from "./photo-copy";
 
 const errors: Record<string, string> = {
   unauthorized: "Nuk ke qasje në këtë biznes.",
@@ -43,7 +44,7 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
       if (syncError) throw new Error(errors[syncError.message] ?? "Produkti nuk u përditësua nga webi.");
       // A product without a photo takes the website's; one the owner chose is kept. A failed write leaves it as it was.
       if (next.imageUrl && !product.image_url?.trim())
-        await db.from("products").update({ image_url: next.imageUrl }).eq("id", product.id).eq("business_id", input.businessId).then(() => undefined, () => undefined);
+        await db.from("products").update({ image_url: await keepProductPhoto(input.businessId, next.imageUrl) }).eq("id", product.id).eq("business_id", input.businessId).then(() => undefined, () => undefined);
       result.synced += 1;
     } catch (err) {
       result.failed.push({ name: product.name, error: err instanceof LinkedCatalogError || err instanceof Error ? err.message : "Produkti nuk u përditësua." });
