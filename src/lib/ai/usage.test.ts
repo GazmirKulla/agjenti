@@ -22,10 +22,17 @@ it("summarises billed tokens as prompt plus completion", () => {
 });
 
 it("reads usage from Responses, Chat Completions and Embeddings bodies", () => {
-  expect(usageFrom({ model: "gpt-5", usage: { input_tokens: 12, output_tokens: 4 } })).toEqual({ model: "gpt-5", input: 12, output: 4 });
-  expect(usageFrom({ model: "gpt-4o", usage: { prompt_tokens: 9, completion_tokens: 3 } })).toEqual({ model: "gpt-4o", input: 9, output: 3 });
-  expect(usageFrom({ model: "text-embedding-3-small", usage: { prompt_tokens: 5, total_tokens: 5 } })).toEqual({ model: "text-embedding-3-small", input: 5, output: 0 });
-  expect(usageFrom(null)).toEqual({ model: "unknown", input: 0, output: 0 });
+  expect(usageFrom({ model: "gpt-5", usage: { input_tokens: 12, output_tokens: 4 } })).toEqual({ model: "gpt-5", input: 12, output: 4, cached: 0 });
+  expect(usageFrom({ model: "gpt-4o", usage: { prompt_tokens: 9, completion_tokens: 3 } })).toEqual({ model: "gpt-4o", input: 9, output: 3, cached: 0 });
+  expect(usageFrom({ model: "text-embedding-3-small", usage: { prompt_tokens: 5, total_tokens: 5 } })).toEqual({ model: "text-embedding-3-small", input: 5, output: 0, cached: 0 });
+  expect(usageFrom(null)).toEqual({ model: "unknown", input: 0, output: 0, cached: 0 });
+});
+
+it("reads the cached part of the input from Responses and Chat Completions, never more than the input", () => {
+  expect(usageFrom({ model: "gpt-5", usage: { input_tokens: 2000, output_tokens: 40, input_tokens_details: { cached_tokens: 1536 } } }).cached).toBe(1536);
+  expect(usageFrom({ model: "gpt-4o", usage: { prompt_tokens: 1200, completion_tokens: 8, prompt_tokens_details: { cached_tokens: 1024 } } }).cached).toBe(1024);
+  expect(usageFrom({ model: "gpt-5", usage: { input_tokens: 100, output_tokens: 1, input_tokens_details: { cached_tokens: 500 } } }).cached).toBe(100);
+  expect(usageFrom({ model: "gpt-5", usage: { input_tokens: 100, output_tokens: 1, input_tokens_details: { cached_tokens: "many" } } }).cached).toBe(0);
 });
 
 it("records one call for the business of the enclosing scope and returns the body intact", async () => {
@@ -34,7 +41,7 @@ it("records one call for the business of the enclosing scope and returns the bod
   const response = await withAiUsage("b1", () => fetch("https://api.openai.com/v1/responses"));
   expect(await response.json()).toEqual(body);
   await settle();
-  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage", { p_business: "b1", p_model: "gpt-5", p_input: 10, p_output: 2 });
+  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage", { p_business: "b1", p_model: "gpt-5", p_input: 10, p_output: 2, p_cached: 0 });
 });
 
 it("attributes a route scope to the business named after authorization, across awaits", async () => {

@@ -8,11 +8,12 @@ export type UserUsage = UsageTotals & { userId: string; email: string | null; na
 export type BusinessUsage = UsageTotals & { businessId: string; name: string; slug: string; billingUserId: string | null };
 export type PlatformUsage = {
   monthStart: string;
-  totals: UsageTotals & { activeUsers: number };
+  /** inputTokens and cachedTokens: how much of the input OpenAI read from its prompt cache (billed lower). */
+  totals: UsageTotals & { activeUsers: number; inputTokens: number; cachedTokens: number };
   users: UserUsage[];
   businesses: BusinessUsage[];
   days: { day: string; tokens: number; calls: number }[];
-  models: { model: string; tokens: number; calls: number }[];
+  models: { model: string; tokens: number; calls: number; inputTokens: number; cachedTokens: number }[];
 };
 
 /** First day of the current month in the platform's time zone (YYYY-MM-01). */
@@ -20,7 +21,7 @@ export function monthStart(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Tirane", year: "numeric", month: "2-digit" }).format(now) + "-01";
 }
 
-type TokenRow = { business_id: string; day: string; model: string; calls: number | string; input_tokens: number | string; output_tokens: number | string };
+type TokenRow = { business_id: string; day: string; model: string; calls: number | string; input_tokens: number | string; output_tokens: number | string; cached_tokens?: number | string };
 type MessageRow = { business_id: string; used: number | string };
 type BusinessRow = { id: string; name: string; slug: string; billing_user_id: string | null };
 type AccountRow = { user_id: string; plan: string };
@@ -36,15 +37,18 @@ export function aggregateUsage(input: {
     businessId: b.id, name: b.name, slug: b.slug, billingUserId: b.billing_user_id, messages: 0, tokens: 0, calls: 0,
   }]));
   const days = new Map<string, { tokens: number; calls: number }>();
-  const models = new Map<string, { tokens: number; calls: number }>();
+  const models = new Map<string, { tokens: number; calls: number; inputTokens: number; cachedTokens: number }>();
+  let inputTokens = 0, cachedTokens = 0;
   for (const row of input.tokens) {
     const tokens = n(row.input_tokens) + n(row.output_tokens), calls = n(row.calls);
+    const input = n(row.input_tokens), cached = Math.min(n(row.cached_tokens), input);
+    inputTokens += input; cachedTokens += cached;
     const b = business.get(row.business_id);
     if (b) { b.tokens += tokens; b.calls += calls; }
     const d = days.get(row.day) ?? { tokens: 0, calls: 0 };
     days.set(row.day, { tokens: d.tokens + tokens, calls: d.calls + calls });
-    const m = models.get(row.model) ?? { tokens: 0, calls: 0 };
-    models.set(row.model, { tokens: m.tokens + tokens, calls: m.calls + calls });
+    const m = models.get(row.model) ?? { tokens: 0, calls: 0, inputTokens: 0, cachedTokens: 0 };
+    models.set(row.model, { tokens: m.tokens + tokens, calls: m.calls + calls, inputTokens: m.inputTokens + input, cachedTokens: m.cachedTokens + cached });
   }
   for (const row of input.messages) {
     const b = business.get(row.business_id);
@@ -72,6 +76,8 @@ export function aggregateUsage(input: {
       tokens: list.reduce((s, b) => s + b.tokens, 0),
       calls: list.reduce((s, b) => s + b.calls, 0),
       activeUsers: [...users.values()].filter((u) => u.messages || u.tokens).length,
+      inputTokens,
+      cachedTokens,
     },
     users: [...users.values()].sort(byUse),
     businesses: list.sort(byUse),
@@ -84,7 +90,7 @@ export async function loadPlatformUsage(now = new Date()): Promise<PlatformUsage
   const db = createServiceSupabase();
   const start = monthStart(now);
   const [tokens, messages, businesses, accounts] = await Promise.all([
-    db.from("ai_usage_daily").select("business_id,day,model,calls,input_tokens,output_tokens").gte("day", start),
+    db.from("ai_usage_daily").select("business_id,day,model,calls,input_tokens,output_tokens,cached_tokens").gte("day", start),
     // Every delivered AI message is recorded per business, whoever pays for it.
     db.from("business_usage").select("business_id,used").gte("period_end", new Date().toISOString()),
     db.from("businesses").select("id,name,slug,billing_user_id"),

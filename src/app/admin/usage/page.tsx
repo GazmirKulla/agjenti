@@ -18,6 +18,7 @@ export default async function AdminUsagePage() {
   const usage = await loadPlatformUsage();
   const { totals } = usage;
   const perMessage = totals.messages ? Math.round(totals.tokens / totals.messages) : 0;
+  const cachedShare = (cached: number, input: number) => (input ? `${Math.round((cached / input) * 100)}%` : "—");
 
   return <>
     <PageHeading
@@ -29,6 +30,7 @@ export default async function AdminUsagePage() {
       <StatCard label="Mesazhe AI" value={num(totals.messages)} hint="Përgjigje te klientët dhe te pronarët, këtë muaj" icon="inbox" />
       <StatCard label="Tokena" value={formatTokens(totals.tokens)} valueTitle={num(totals.tokens)} hint={`${num(totals.calls)} thirrje te OpenAI`} icon="spark" />
       <StatCard label="Tokena për mesazh" value={formatTokens(perMessage)} valueTitle={num(perMessage)} hint="Mesatarja e këtij muaji" icon="billing" />
+      <StatCard label="Input nga memoria" value={cachedShare(totals.cachedTokens, totals.inputTokens)} valueTitle={num(totals.cachedTokens)} hint={`${formatTokens(totals.cachedTokens)} tokena input me çmim të ulët`} icon="spark" />
       <StatCard label="Përdorues aktivë" value={num(totals.activeUsers)} hint="Me mesazhe ose tokena këtë muaj" icon="customers" />
     </div>
 
@@ -94,10 +96,10 @@ export default async function AdminUsagePage() {
         <h2 id="usage-models">Tokena sipas modelit</h2>
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th>Modeli</th><th>Tokena</th><th>Thirrje</th></tr></thead>
+            <thead><tr><th>Modeli</th><th>Tokena</th><th>Input nga memoria</th><th>Thirrje</th></tr></thead>
             <tbody>
-              {usage.models.map((m) => <tr key={m.model}><td>{m.model}</td><td title={num(m.tokens)}>{formatTokens(m.tokens)}</td><td>{num(m.calls)}</td></tr>)}
-              {!usage.models.length && <tr><td colSpan={3} className="muted-copy">Asnjë thirrje këtë muaj.</td></tr>}
+              {usage.models.map((m) => <tr key={m.model}><td>{m.model}</td><td title={num(m.tokens)}>{formatTokens(m.tokens)}</td><td title={num(m.cachedTokens)}>{cachedShare(m.cachedTokens, m.inputTokens)}</td><td>{num(m.calls)}</td></tr>)}
+              {!usage.models.length && <tr><td colSpan={4} className="muted-copy">Asnjë thirrje këtë muaj.</td></tr>}
             </tbody>
           </table>
         </div>

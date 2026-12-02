@@ -27,7 +27,8 @@ export function aiUsageBusiness() {
   return scope.getStore()?.businessId;
 }
 
-type Usage = { model: string; input: number; output: number };
+/** cached: the part of input OpenAI read from its prompt cache (billed lower); never more than input. */
+type Usage = { model: string; input: number; output: number; cached: number };
 const count = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 
@@ -40,10 +41,12 @@ export function usageFrom(body: unknown): Usage {
   const usage = value.usage ?? {};
   const input = count(usage.input_tokens) || count(usage.prompt_tokens);
   const output = count(usage.output_tokens) || count(usage.completion_tokens);
+  const details = (usage.input_tokens_details ?? usage.prompt_tokens_details) as Record<string, unknown> | undefined;
   return {
     model: typeof value.model === "string" ? value.model : "unknown",
     input,
     output: output || Math.max(count(usage.total_tokens) - input, 0),
+    cached: Math.min(count(details?.cached_tokens), input),
   };
 }
 
@@ -58,6 +61,7 @@ async function record(businessId: string, response: Response, path: string) {
     p_model: usage.model,
     p_input: usage.input,
     p_output: usage.output,
+    p_cached: usage.cached,
   });
   if (error) console.error("[ai.usage] not recorded", path, error.message);
 }
