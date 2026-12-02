@@ -157,7 +157,7 @@ export async function InboxWorkspace({
           canBook={Boolean(contextResult.data?.forms.booking.enabled && contextResult.data.forms.booking.services.length)}
           logs={logResult.data ?? []}
           escalations={escalations}
-          waitPanel={<KnowledgeWait slug={slug} waits={waits} />}
+          waitPanel={<KnowledgeWait slug={slug} conversationId={conversationId} waits={waits} />}
         />
         <aside className="inbox-customer">
           <div className="inbox-customer-mobile-header">

@@ -14,6 +14,8 @@
 .answer-result { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, #10b981 55%, transparent); background: color-mix(in srgb, #10b981 10%, transparent); margin-bottom: 10px; }
 .answer-result p { margin: 0; }
 .answer-result-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.answer-result-close { margin-left: auto; display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); cursor: pointer; }
+.answer-result-close:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 .answer-result blockquote { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .answer-result-note, .answer-result-lapsed { font-size: 13px; color: var(--ink-muted); }
 .knowledge-wait { display: grid; gap: 10px; margin: 0 16px 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, #f5a524 55%, transparent); background: color-mix(in srgb, #f5a524 8%, transparent); }

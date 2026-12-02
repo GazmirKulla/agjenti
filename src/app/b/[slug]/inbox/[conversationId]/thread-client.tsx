@@ -2,7 +2,7 @@
 import { LocalizedStatusBadge } from "@/components/dashboard/language";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { NormalizedAttachment } from "@/lib/instagram/types";
 import { Icon } from "@/components/dashboard/icon";
@@ -10,6 +10,7 @@ import Link from "next/link";
 import { RowMenu } from "@/components/dashboard/row-menu";
 import { messageDate } from "@/lib/conversations/message-date";
 import { instagramReplyWindow } from "@/lib/instagram/window";
+import { ThreadOutbound } from "@/components/learn/knowledge-wait";
 import { useReplyOutbox } from "@/components/agents/reply-outbox";
 import { MessageReactions, useMessageReactions } from "@/components/agents/message-reactions";
 import { IntegrationActivity, type IntegrationActivityLog } from "@/components/dashboard/integration-activity";
@@ -126,6 +127,8 @@ export function ThreadClient(props: {
     }
   }, [earlier]);
   const lastMessageId = props.messages.at(-1)?.id;
+  // The wait panel closes an answer's result once the Agent's message to the customer is here.
+  const outboundIds = useMemo(() => props.messages.filter((m) => m.direction === "outbound").map((m) => m.id), [props.messages]);
   useEffect(() => {
     const list = messageList.current;
     if (list) list.scrollTop = list.scrollHeight;
@@ -377,7 +380,7 @@ export function ThreadClient(props: {
         {receipt && <p className="chat-receipt">{t(receipt === "read" ? "Parë" : receipt === "delivered" ? "Dorëzuar" : "Dërguar")}</p>}
         {pendingSends.map(o => <div key={o.requestId} className="chat-message outbound"><p>{o.body}</p><small>{o.status === "prepared" || o.status === "queued" ? "Në radhë" : o.status === "sending" ? "Duke dërguar" : o.status === "sent" ? "Pranuar nga kanali" : o.status === "uncertain" ? "Dërgim i pakonfirmuar — mos e ridërgo" : "Dështoi"}</small>{o.error && <p role="alert">{o.error}</p>}{o.status === "failed" && !o.accepted && <button type="button" onClick={()=>outbox.retry(o.requestId)}>Provo përsëri</button>}</div>)}
       </div>
-      {props.waitPanel}
+      <ThreadOutbound.Provider value={outboundIds}>{props.waitPanel}</ThreadOutbound.Provider>
       <form
         className="chat-composer"
         onSubmit={(e) => {

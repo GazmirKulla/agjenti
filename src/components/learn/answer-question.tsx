@@ -63,18 +63,23 @@ export function AnswerQuestion({ slug, requestId, question, onDone }: { slug: st
   </div>;
 }
 
-/** What happened after an answer, kept on screen: who the Agent wrote to, who is past the 24 hours, and the knowledge. */
-export function AnswerResult({ slug, done }: { slug: string; done: AnswerDone }) {
+/**
+ * What happened after an answer, kept on screen: who the Agent wrote to, who is past the 24 hours, and the knowledge.
+ * In a conversation (here) it names no link to that same conversation; written: the Agent's message is in its thread.
+ */
+export function AnswerResult({ slug, done, here, written: inThread, onClose }: { slug: string; done: AnswerDone; here?: string; written?: boolean; onClose?: () => void }) {
   const written = done.chats.filter(chat => chat.written), lapsed = done.chats.filter(chat => !chat.written);
   const names = (chats: AnsweredChat[]) => chats.map(chat => chat.name ?? "klienti").join(", ");
+  const title = done.dismissed ? "Pyetja u mbyll" : !written.length ? "U ruajt" : inThread ? `Agjenti i shkroi ${names(written)}` : `Agjenti po i shkruan ${names(written)}`;
   return <div className="answer-result" role="status">
-    <p className="answer-result-title"><Icon name="check" size={16} />
-      {done.dismissed ? "Pyetja u mbyll" : written.length ? `Agjenti po i shkruan ${names(written)}` : "U ruajt"}</p>
+    <p className="answer-result-title"><Icon name="check" size={16} /> <span>{title}</span>
+      {onClose && <button type="button" className="answer-result-close" aria-label="Mbylle" onClick={onClose}><Icon name="close" size={16} /></button>}</p>
     {!done.dismissed && <blockquote>{done.answer}</blockquote>}
     {done.saved && <p className="answer-result-note">U ruajt edhe si njohuri.</p>}
     {lapsed.map(chat => <p key={chat.conversationId} className="answer-result-lapsed">
-      {chat.name ?? "Klienti"}: {done.dismissed ? "Agjenti nuk i shkruan" : "kaluan 24 orët"} · <Link className="inline-link" href={`/b/${slug}/inbox/${chat.conversationId}`}>Shkruaji vetë</Link>
+      {chat.name ?? "Klienti"}: {done.dismissed ? "Agjenti nuk i shkruan" : "kaluan 24 orët"}
+      {chat.conversationId === here ? (done.dismissed ? "" : " · Shkruaji vetë më poshtë") : <> · <Link className="inline-link" href={`/b/${slug}/inbox/${chat.conversationId}`}>Shkruaji vetë</Link></>}
     </p>)}
-    {written.length === 1 && <Link className="inline-link" href={`/b/${slug}/inbox/${written[0].conversationId}`}>Hap bisedën</Link>}
+    {written.length === 1 && written[0].conversationId !== here && <Link className="inline-link" href={`/b/${slug}/inbox/${written[0].conversationId}`}>Hap bisedën</Link>}
   </div>;
 }
