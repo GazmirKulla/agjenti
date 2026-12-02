@@ -26,15 +26,15 @@ export async function WorkflowSettings({ slug, businessId, query, embedded = fal
     loadFlowBindingCatalog(businessId),
   ]);
   const bindingFocus = bindingCatalog.products.some(item => item.id === query.product) ? { kind: "product" as const, id: query.product! } : bindingCatalog.services.some(item => item.id === query.service) ? { kind: "service" as const, id: query.service! } : undefined;
-  // Without a published workflow of the owner's, the agent runs the automatic process.
-  const automatic = visual.publishedVersionId ? null : await automaticStatus(businessId);
+  // Unless a process of the owner's is published and switched on, the agent runs the automatic process (null then).
+  const automatic = await automaticStatus(businessId);
   const bookingEnabled = profile.enabledModules.includes("bookings") && !calendar.error && !services.error && !!calendar.data?.agent_booking_enabled && !!services.data?.length;
   return (
     <>
       <PageHeading
         level={embedded ? 2 : 1}
         title={embedded ? "Proceset e avancuara" : "Workflow"}
-        description="Çdo mesazh, rruga e duhur. Konteksti i klientit mbetet me bisedën."
+        description="Procedura të posaçme, si një ankesë me numrin e porosisë, foton dhe kalimin te stafi. Porositë merren nga produktet dhe rezervimet nga shërbimet dhe kalendari."
       >
         <div className="vf-catalog-links"><Link href={`/b/${slug}/products`} className="btn btn-ghost">
           Produktet →

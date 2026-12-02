@@ -29,8 +29,8 @@ export function flowChoices(draft: VisualGraph | null, published: VisualGraph | 
 export async function loadVisualFlowChoices(businessId: string): Promise<VisualFlowChoices> {
   const { data, error } = await createServiceSupabase().from("visual_workflows").select("draft,revision,published_version_id,enabled").eq("business_id", businessId).maybeSingle();
   if (error && !["42P01", "PGRST205"].includes(error.code)) throw new Error("Nuk u ngarkuan rrjedhat vizuale.");
-  // No published workflow of the owner's (a draft does not count): the products follow the automatic process.
-  const automatic = data?.published_version_id ? null : await automaticStatus(businessId);
+  // No running process of the owner's (none, a draft, or switched off): the products follow the automatic process.
+  const automatic = data?.published_version_id && data.enabled ? null : await automaticStatus(businessId);
   if (!data) return { revision: 0, flows: [], ...(automatic ? { workflow: automaticBusinessWorkflow(automatic) } : {}) };
   const draft = normalizeVisualDraft(data.draft);
   if (!draft) throw new Error("Drafti i rrjedhës nuk është i vlefshëm.");

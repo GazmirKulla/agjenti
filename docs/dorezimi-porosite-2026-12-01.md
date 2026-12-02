@@ -28,6 +28,7 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
 | Të 107 funksionet `SECURITY DEFINER` në `public` emërtojnë `pg_temp` të fundit (`public, pg_temp` ose `pg_catalog, pg_temp`); testi `security_definer_paths.sql` e ruan këtë për funksionet e reja | (2 dhjetor) | `20261202120000_security_definer_pg_temp_last` |
 | Tre çelësa te Kanalet dhe te «Aktivizo»: përgjigjet automatike, porositë (kur ka produkte), rezervimet (kur ka shërbime); procesi automatik punon edhe kur procesi i pronarit është i fikur; «Kur Agjenti nuk e di përgjigjen» ruhet sërish | (2 dhjetor) | `20261202150000_agent_orders_switch` |
 | Faza 2: një workflow i pronarit nuk ka më hapa rezervimi, ndryshimi rezervimi ose rrjedha rezervimi (editori, Asistenti dhe databaza); «Statusi i porosisë» mbetet si hap. Auditimi në prodhim: asnjë version, draft ose bisedë aktive me hapa të tillë | (2 dhjetor) | `20261202180000_refuse_booking_workflows` |
+| Faza 3: editori ofron vetëm procedura të posaçme (Informacion, Staf, Rrjedhë tjetër, Regjistrim biznesi); «Porosi», «Rezervim» dhe «Statusi i porosisë» nuk janë më rrjedha (statusi mbetet hap); editori dhe produktet tregojnë procesin automatik kur procesi i pronarit është i fikur | (2 dhjetor) | — |
 
 ### Si funksionon shporta (për të mos e prishur)
 

@@ -1,9 +1,13 @@
-import { nodeLabels, upgradeVisualGraph } from "@/lib/workflows/visual/model";
+import { upgradeVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualFlow, VisualFlowKind, VisualGraph, VisualNode, VisualNodeKind } from "@/lib/workflows/visual/types";
 
-export type FlowTemplate = VisualFlowKind | "order_status" | "business_provision";
+/**
+ * The flows an owner starts in "Proceset e avancuara": custom procedures, not orders or bookings (those come from the
+ * products, services and calendar). Order status is a step inside a procedure, such as a complaint, not a flow.
+ */
+export type FlowTemplate = "information" | "support" | "custom" | "business_provision";
 export const flowTemplateLabels: Record<FlowTemplate, string> = {
-  business_provision: "Regjistrim biznesi", information: "Informacion", order: "Porosi", booking: "Rezervim", support: "Staf", custom: "Rrjedhë tjetër", order_status: nodeLabels.order_status,
+  business_provision: "Regjistrim biznesi", information: "Informacion", support: "Staf", custom: "Rrjedhë tjetër",
 };
 
 /** Build the actual capability, so its label cannot accidentally disguise a knowledge step. */
@@ -27,8 +31,8 @@ export function addFlowTemplate(graph: VisualGraph, template: FlowTemplate, node
     definition.flows.push(flow);return {graph:definition,flow};
   }
 
-  const kind: VisualFlowKind = template === "order_status" ? "information" : template;
-  const nodeKind: VisualNodeKind = template === "order_status" ? "order_status" : kind === "order" ? "product" : kind === "booking" ? "booking" : kind === "support" ? "handoff" : "knowledge";
+  const kind: VisualFlowKind = template;
+  const nodeKind: VisualNodeKind = kind === "support" ? "handoff" : "knowledge";
   const label = flowTemplateLabels[template];
   const count = definition.flows.filter(flow => flow.kind === kind && definition.nodes.find(node => node.id === flow.entryNodeId)?.kind === nodeKind).length;
   const flow: VisualFlow = { id: `flow_${nodeId}`, kind, label: `${label}${count ? ` ${count + 1}` : ""}`, entryNodeId: nodeId, nodeIds: [nodeId] };
