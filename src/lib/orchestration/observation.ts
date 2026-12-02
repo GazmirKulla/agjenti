@@ -2,6 +2,11 @@ import { uuid, validDate, zonedParts } from "@/lib/calendar/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { TransitionError, type AvailabilityQuery, type ConditionObservation, type CustomerCommand, type Escalation, type FactInput, type Interest, type Observation, type Snapshot, type Value } from "./contracts";
 import { definitionFor, type Environment } from "./transition";
+import { observationModelSchema, parseObservationZod } from "./observation-contract";
+
+/** The model's reading is checked against the Zod contract in observation-contract.ts. */
+export const parseObservation = parseObservationZod;
+export const observationSchema = observationModelSchema();
 
 type ObjectValue = Record<string, unknown>;
 function object(value: unknown): value is ObjectValue { return value !== null && typeof value === "object" && !Array.isArray(value); }
@@ -35,7 +40,9 @@ function parseInterest(value: unknown): Interest | undefined {
   return value.shown && value.kind !== "none" && text(value.evidence) && summary ? { kind: value.kind as Interest["kind"], summary, evidence: value.evidence } : undefined;
 }
 /** Reject extra authority-bearing properties, malformed references and unbounded model output. */
-export function parseObservation(value: unknown): Observation {
+/** Hand-written check replaced by the Zod contract. Kept only so observation-contract.test.ts can show both agree
+ * on thousands of cases; remove it, with observationSchemaLegacy, once the contract has run live. */
+export function parseObservationLegacy(value: unknown): Observation {
   if (!object(value) || !keys(value, ["revision", "commands", "needsClarification", ...(Object.hasOwn(value, "conditions") ? ["conditions"] : []), ...(Object.hasOwn(value, "escalation") ? ["escalation"] : []), ...(Object.hasOwn(value, "availabilityQuery") ? ["availabilityQuery"] : []), ...(Object.hasOwn(value, "interest") ? ["interest"] : [])]) || !Number.isSafeInteger(value.revision)
     || (value.revision as number) < 0 || typeof value.needsClarification !== "boolean" || !Array.isArray(value.commands) || value.commands.length > 32) reject();
   const commands: CustomerCommand[] = value.commands.map((command: unknown): CustomerCommand => {
@@ -94,7 +101,8 @@ const shape = (properties: Record<string, unknown>) => ({ type: "object", additi
 const evidence = { evidence: string };
 const command = (kind: string[], properties: Record<string, unknown>) => shape({ kind: { type: "string", enum: kind }, ...properties });
 const facts = { type: "array", items: shape({ fieldId: string, value: { anyOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }, { type: "array", items: string }] }, ...evidence }) };
-export const observationSchema = shape({
+/** The hand-written schema the model saw before the Zod contract; the contract must produce it exactly. */
+export const observationSchemaLegacy = shape({
   revision: { type: "integer" },
   needsClarification: { type: "boolean" },
   availabilityQuery: { anyOf: [{ type: "null" }, shape({ definitionId: string, versionId: string, serviceId: string, date: { type: ["string", "null"] }, ...evidence })] },

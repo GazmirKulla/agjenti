@@ -30,7 +30,8 @@
     "openai": "^7.26.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "temporal-polyfill": "1.0.7"
+    "temporal-polyfill": "1.0.7",
+    "zod": "^4"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

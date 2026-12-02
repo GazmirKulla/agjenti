@@ -1,0 +1,77 @@
+/**
+ * The customer agent's reading of a message (process_observation), written once with Zod.
+ * The model sees only the shape; the server's stricter rules (lengths, UUID, real dates,
+ * "none" means nothing) are hidden checks. A failure names the field that failed (`path`).
+ */
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { uuid, validDate } from "@/lib/calendar/model";
+import { TransitionError, type Observation } from "./contracts";
+
+// Allowed values, written once: the model's schema and the server's check both come from these.
+export const ESCALATION_REASONS = ["dissatisfied", "complaint", "not_helped", "none"] as const;
+export const INTEREST_KINDS = ["price", "availability", "contact", "purchase", "none"] as const;
+export const CONDITION_OUTCOMES = ["yes", "no", "unclear"] as const;
+
+// Hidden checks: not part of what the model sees, only of what the server accepts.
+const text = z.string().refine(v => v.length > 0 && v.length <= 4000);
+const nullableText = z.string().nullable().refine(v => v === null || (v.length > 0 && v.length <= 4000));
+const bounded = <T extends z.ZodType>(items: T, max: number, min = 0) => z.array(items).refine(a => a.length >= min && a.length <= max);
+const scalar = z.union([
+  z.string().refine(v => v.length <= 2000),
+  z.number().refine(Number.isFinite),
+  z.boolean(),
+  z.array(z.string().refine(v => v.length <= 2000)).refine(a => a.length <= 32),
+]);
+const fact = z.strictObject({ fieldId: text, value: scalar, evidence: text });
+const command = <K extends readonly [string, ...string[]], S extends z.ZodRawShape>(kinds: K, shape: S) =>
+  z.strictObject({ kind: z.enum(kinds), ...shape });
+
+const commandSchema = z.union([
+  command(["offer"], { definitionId: text, versionId: text, evidence: text }),
+  command(["start"], { definitionId: text, versionId: text, evidence: text, initialFacts: bounded(fact, 64) }),
+  command(["decline_offer"], { offerId: text, evidence: text }),
+  command(["accept_offer"], { offerId: text, evidence: text, initialFacts: bounded(fact, 64) }),
+  command(["facts"], { instanceId: text, values: bounded(fact, 64, 1) }),
+  command(["approve", "decline", "skip_field"], { instanceId: text, waitId: text, evidence: text }),
+  command(["cancel", "resume", "suspend"], { instanceId: text, evidence: text }),
+]);
+
+export const observationZod = z.strictObject({
+  revision: z.int().refine(v => v >= 0),
+  needsClarification: z.boolean(),
+  availabilityQuery: z.union([z.null(), z.strictObject({
+    definitionId: text, versionId: text, serviceId: z.string().refine(uuid),
+    date: z.string().nullable().refine(v => v === null || validDate(v)), evidence: text,
+  })]).optional(),
+  conditions: bounded(z.strictObject({
+    definitionId: text, versionId: text, instanceId: nullableText, stepId: text, outcome: z.enum(CONDITION_OUTCOMES), evidence: text,
+  }), 64).optional(),
+  commands: bounded(commandSchema, 32),
+  escalation: z.strictObject({ needed: z.boolean(), reason: z.enum(ESCALATION_REASONS), evidence: z.string() }).optional(),
+  interest: z.strictObject({ shown: z.boolean(), kind: z.enum(INTEREST_KINDS), summary: z.string(), evidence: z.string() }).optional(),
+});
+
+/** Checks the model's reading and shapes it: "none" and quoteless escalation or interest mean nothing. */
+export function parseObservationZod(value: unknown): Observation {
+  // A null list of conditions reads as an empty one, as the hand-written check did.
+  const input = value && typeof value === "object" && !Array.isArray(value) && (value as { conditions?: unknown }).conditions === null
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "conditions")) : value;
+  const parsed = observationZod.safeParse(input);
+  if (!parsed.success) throw Object.assign(new TransitionError("invalid_observation"), { path: parsed.error.issues[0]?.path.join(".") ?? "" });
+  const v = parsed.data;
+  const conditions = v.conditions ?? [];
+  const escalation = v.escalation && v.escalation.needed && v.escalation.reason !== "none" && v.escalation.evidence.length > 0 && v.escalation.evidence.length <= 4000
+    ? { reason: v.escalation.reason, evidence: v.escalation.evidence } : undefined;
+  const summary = v.interest?.summary.trim().slice(0, 300) ?? "";
+  const interest = v.interest && v.interest.shown && v.interest.kind !== "none" && v.interest.evidence.length > 0 && v.interest.evidence.length <= 4000 && summary
+    ? { kind: v.interest.kind, summary, evidence: v.interest.evidence } : undefined;
+  return {
+    revision: v.revision, commands: v.commands as Observation["commands"], needsClarification: v.needsClarification,
+    ...(conditions.length ? { conditions } : {}), ...(escalation ? { escalation } : {}), ...(interest ? { interest } : {}),
+    ...(v.availabilityQuery ? { availabilityQuery: v.availabilityQuery } : {}),
+  };
+}
+
+/** The JSON Schema the model is asked to fill: the shape only, without the hidden checks. */
+export const observationModelSchema = () => modelJsonSchema(observationZod);
