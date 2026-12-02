@@ -84,3 +84,22 @@ export function billingState(usage: BillingUsage) {
   const level = exhausted ? "exhausted" : percentage >= 95 ? "urgent" : percentage >= 80 ? "warning" : "normal";
   return { counted, monthlyRemaining, percentage, exhausted, level };
 }
+
+/** What the counted replies of a period went to: replies to customers, campaign messages, and the Assistant's replies
+ * to the owner. Replies to customers and campaigns leave a sent reservation; the Assistant's are counted without one,
+ * so they are the rest of the businesses' count. Null when it cannot be read. */
+export async function loadUsageKinds(businessIds: readonly string[], periodStart: string): Promise<{ customers: number; campaigns: number; assistant: number } | null> {
+  if (!businessIds.length) return { customers: 0, campaigns: 0, assistant: 0 };
+  const db = createServiceSupabase();
+  const sent = () => db.from("message_allowance_reservations").select("job_id", { count: "exact", head: true })
+    .in("business_id", [...businessIds]).eq("period_start", periodStart).eq("status", "sent");
+  const [usage, replies, campaigns] = await Promise.all([
+    db.from("business_usage").select("used").in("business_id", [...businessIds]).eq("period_start", periodStart),
+    sent().is("campaign_recipient_id", null),
+    sent().not("campaign_recipient_id", "is", null),
+  ]);
+  if (usage.error || replies.error || campaigns.error) return null;
+  const used = (usage.data ?? []).reduce((sum, row) => sum + (Number(row.used) || 0), 0);
+  const customers = replies.count ?? 0, sentCampaigns = campaigns.count ?? 0;
+  return { customers, campaigns: sentCampaigns, assistant: Math.max(0, used - customers - sentCampaigns) };
+}

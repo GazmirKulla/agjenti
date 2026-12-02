@@ -11,21 +11,21 @@ export function BillingUsageNotice({ slug, usage, canUpgrade }: { slug: string; 
   const plan = plans[usage.plan];
   const next = nextPlan[usage.plan];
   const message = state.exhausted
-    ? "Mesazhet e paketës mbaruan. Përgjigjet automatike dhe asistenti janë ndalur; mesazhet hyrëse dhe përgjigjet e stafit vazhdojnë normalisht."
-    : `Ke përdorur ${state.percentage}% të mesazheve mujore (${state.counted.toLocaleString("sq-AL")} / ${plan.monthlyLimit.toLocaleString("sq-AL")}).`;
+    ? "Përgjigjet e paketës mbaruan. Agjenti dhe Asistenti janë ndalur; mesazhet e klientëve vijnë normalisht dhe ti mund t'u përgjigjesh vetë."
+    : `Ke përdorur ${state.percentage}% të përgjigjeve të paketës (${state.counted.toLocaleString("sq-AL")} nga ${plan.monthlyLimit.toLocaleString("sq-AL")}).`;
   const advice = canUpgrade
     ? next
-      ? ` Paketa ${plans[next].name} ka ${plans[next].monthlyLimit.toLocaleString("sq-AL")} mesazhe në muaj.`
+      ? ` Paketa ${plans[next].name} ka ${plans[next].monthlyLimit.toLocaleString("sq-AL")} përgjigje në muaj.`
       : ""
     : " Paketën e ndryshon pronari i biznesit.";
 
   return (
     <aside className={`billing-notice billing-notice-${state.level}`} role={state.exhausted ? "alert" : "status"}>
       <div>
-        <strong>{state.exhausted ? "Mesazhet mbaruan" : "Përdorimi i paketës"}</strong>
+        <strong>{state.exhausted ? "Përgjigjet mbaruan" : "Përdorimi i paketës"}</strong>
         <p>{message}{advice}</p>
       </div>
-      <Link className={canUpgrade ? "btn btn-primary" : "btn btn-ghost"} href={`/b/${slug}/billing`}>
+      <Link className={canUpgrade ? "btn btn-primary" : "btn btn-ghost"} href={`/b/${slug}/settings/billing`}>
         {canUpgrade ? (next ? "Kalo te paketa tjetër" : "Shiko paketën") : "Shiko paketën"}
       </Link>
     </aside>

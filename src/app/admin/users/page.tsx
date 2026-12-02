@@ -64,7 +64,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         <div className="detail-header"><div><h2>{u.name}</h2><p>{u.email}</p></div></div>
         <div className="detail-block"><h3>Llogaria</h3><dl className="detail-fields"><div><dt>Statusi</dt><dd>{deletions.get(u.id) ? `Fshirje e kërkuar · fshihet përfundimisht më ${formatDate(deletions.get(u.id)!.purge_after)}` : u.banned ? "E pezulluar" : "E papezulluar"}</dd></div><div><dt>Email-i</dt><dd>{u.email_confirmed_at ? `Verifikuar më ${formatDate(u.email_confirmed_at)}` : "I paverifikuar"}</dd></div><div><dt>Aksesi</dt><dd>{u.admin ? "Administrator platforme" : "Përdorues"}</dd></div><div><dt>Regjistruar</dt><dd>{formatDate(u.created_at)}</dd></div><div><dt>Hyrja e fundit</dt><dd>{formatDate(u.last_sign_in_at)}</dd></div></dl><StatusBadge status={u.email_confirmed_at ? "connected" : "paused"} label={u.email_confirmed_at ? "Email i verifikuar" : "Email i paverifikuar"} /></div>
         <div className="detail-block"><h3>Konsumi këtë muaj</h3>{usageByUser.get(u.id) ? <dl className="detail-fields">
-          <div><dt>Paketa</dt><dd>{plans[usageByUser.get(u.id)!.plan].name} · {num(usageByUser.get(u.id)!.limit)} mesazhe/muaj</dd></div>
+          <div><dt>Paketa</dt><dd>{plans[usageByUser.get(u.id)!.plan].name} · {num(usageByUser.get(u.id)!.limit)} përgjigje/muaj</dd></div>
           <div><dt>Mesazhe AI</dt><dd>{num(usageByUser.get(u.id)!.messages)} nga {num(usageByUser.get(u.id)!.limit)}</dd></div>
           <div><dt>Tokena</dt><dd title={num(usageByUser.get(u.id)!.tokens)}>{formatTokens(usageByUser.get(u.id)!.tokens)} · {num(usageByUser.get(u.id)!.calls)} thirrje</dd></div>
           <div><dt>Biznese që paguan</dt><dd>{num(usageByUser.get(u.id)!.businesses)}</dd></div>

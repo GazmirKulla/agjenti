@@ -383,7 +383,7 @@ export function AppShell({
           {!admin && aiUsage !== undefined && (
             <p
               className="ai-usage-pill"
-              title={`${groupDigits(aiUsage.calls, language)} ${t("thirrje te OpenAI për këtë biznes që nga fillimi i muajit")}`}
+              title={`${t("Kosto AI e platformës, vetëm për administratorët")}: ${groupDigits(aiUsage.calls, language)} ${t("thirrje te OpenAI për këtë biznes që nga fillimi i muajit")}`}
             >
               <Icon name="spark" size={16} />
               <strong title={groupDigits(aiUsage.tokens, language)}>{formatTokens(aiUsage.tokens)}</strong>

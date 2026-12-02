@@ -24,7 +24,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
     ["Numri", payment.id.slice(0, 8).toUpperCase()],
     ["Data e pagesës", dateLabel(payment.paidAt ?? payment.createdAt)],
     ["Paguesi", user.email ?? "—"],
-    ["Paketa", `${plans[payment.plan].name} · ${plans[payment.plan].monthlyLimit.toLocaleString("sq-AL")} mesazhe AI në muaj`],
+    ["Paketa", `${plans[payment.plan].name} · ${plans[payment.plan].monthlyLimit.toLocaleString("sq-AL")} përgjigje AI në muaj`],
     ["Periudha", payment.periodStart && payment.periodEnd ? `${dateLabel(payment.periodStart)} – ${dateLabel(payment.periodEnd)}` : "—"],
     ["Mënyra", "Kartë, përmes POK"],
     ["Shuma", `${payment.amount.toLocaleString("sq-AL")} ${payment.currency === "ALL" ? "lekë" : payment.currency}`],

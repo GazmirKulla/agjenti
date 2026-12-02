@@ -43,11 +43,11 @@ export default async function ReportsPage({ params, searchParams }: {
       ))}
       <article className="panel report-card report-card-usage">
         <header>
-          <h2>Mesazhe AI këtë muaj</h2>
-          <p>Përgjigjet e agjentit dhe të asistentit që ky biznes ka zbritur nga paketa në periudhën aktuale.</p>
+          <h2>Përgjigje AI këtë periudhë</h2>
+          <p>Përgjigjet e Agjentit te klientët dhe të Asistentit ndaj teje, të zbritura nga paketa që nga rinovimi i fundit.</p>
         </header>
         <strong className="report-total">{groupDigits(report.aiMessagesThisPeriod)}</strong>
-        <Link className="soft-link" href={`/b/${slug}/billing`}>Shiko paketën →</Link>
+        <Link className="soft-link" href={`/b/${slug}/settings/billing`}>Shiko paketën →</Link>
       </article>
     </section>
 

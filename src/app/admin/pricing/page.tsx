@@ -33,7 +33,7 @@ export default async function AdminPricingPage() {
             {plan.monthlyPrice === 0 ? "Falas" : `${plan.monthlyPrice.toLocaleString("sq-AL")} lekë`}
             <small>{plan.monthlyPrice === 0 ? "" : " / muaj"}</small>
           </p>
-          <p className="muted-copy">{plan.monthlyLimit.toLocaleString("sq-AL")} mesazhe AI / muaj · të gjitha modulet</p>
+          <p className="muted-copy">{plan.monthlyLimit.toLocaleString("sq-AL")} përgjigje AI / muaj · të gjitha modulet</p>
           <p className="billing-plan-status">{details[key]}</p>
         </article>;
       })}

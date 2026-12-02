@@ -477,6 +477,7 @@ export const english: Record<string, string> = {
   "Lidhja me WhatsApp Business": "WhatsApp Business connection",
   "Cilësimet e hapësirës": "Workspace settings",
   "tokena këtë muaj": "tokens this month",
+  "Kosto AI e platformës, vetëm për administratorët": "Platform AI cost, administrators only",
   "thirrje te OpenAI për këtë biznes që nga fillimi i muajit": "OpenAI requests for this business since the start of the month",
   "Dyqan / Tregti": "Shop / Retail",
   "Bukuri / Kujdes": "Beauty / Care",

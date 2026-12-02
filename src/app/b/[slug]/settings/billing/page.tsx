@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { billingState, loadBillingUsage, loadUsageBreakdown, plans, type BillingPlan } from "@/lib/billing/service";
+import { billingState, loadBillingUsage, loadUsageBreakdown, loadUsageKinds, plans, type BillingPlan } from "@/lib/billing/service";
 import { isPaidPlan, loadPaymentHistory, syncPlanPayment } from "@/lib/billing/payments";
 import { pokConfigured, pokEnvironment } from "@/lib/billing/pok";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -11,10 +11,10 @@ import s from "./billing.module.css";
 // Every plan has every feature; plans differ only in AI messages per month (and priority support).
 const planOrder: BillingPlan[] = ["free", "starter", "professional", "enterprise"];
 const planCopy: Record<BillingPlan, { tag: string; icon: string; includes: string[] }> = {
-  free: { tag: "Për të nisur", icon: "F", includes: ["1,000 mesazhe AI në muaj", "Të gjitha modulet dhe kanalet", "Biznese pa kufi"] },
-  starter: { tag: "Për biznese të vogla", icon: "S", includes: ["10,000 mesazhe AI në muaj", "Rinovim në datën e pagesës"] },
-  professional: { tag: "Për biznese në rritje", icon: "P", includes: ["50,000 mesazhe AI në muaj", "Për disa biznese me shumë biseda"] },
-  enterprise: { tag: "Për volum të lartë", icon: "E", includes: ["200,000 mesazhe AI në muaj", "Suport prioritar"] },
+  free: { tag: "Për të nisur", icon: "F", includes: ["1 000 përgjigje AI në muaj", "Të gjitha modulet dhe kanalet", "Biznese pa kufi"] },
+  starter: { tag: "Për biznese të vogla", icon: "S", includes: ["10 000 përgjigje AI në muaj", "Rinovim në datën e pagesës"] },
+  professional: { tag: "Për biznese në rritje", icon: "P", includes: ["50 000 përgjigje AI në muaj", "Për disa biznese me shumë biseda"] },
+  enterprise: { tag: "Për volum të lartë", icon: "E", includes: ["200 000 përgjigje AI në muaj", "Suport prioritar"] },
 };
 const tabs = [["usage", "Përdorimi"], ["plans", "Paketat"], ["billing", "Faturimi"]] as const;
 type Tab = (typeof tabs)[number][0];
@@ -66,6 +66,8 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
     tab === "billing" && payer ? settledHistory(user.id) : Promise.resolve([]),
     !payer && usage.billingUserId ? createServiceSupabase().from("profiles").select("email").eq("id", usage.billingUserId).maybeSingle().then(r => r.data?.email ?? null, () => null) : Promise.resolve(null),
   ]);
+  // What the replies went to, over the businesses the plan covers (all of the payer's, or this one).
+  const kinds = tab === "usage" ? await loadUsageKinds(breakdown.length ? breakdown.map(row => row.id) : [access.business.id], usage.periodStart).catch(() => null) : null;
   const selected = isPaidPlan(query.plan) ? query.plan : null;
   const daysLeft = usage.paidUntil ? Math.ceil((Date.parse(usage.paidUntil) - Date.now()) / day) : null;
   const higher = planOrder.find(key => plans[key].monthlyPrice > current.monthlyPrice);
@@ -74,9 +76,9 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const start = Date.parse(usage.periodStart), end = Date.parse(usage.periodEnd), now = Date.now();
   const elapsed = Math.max(day / 4, now - start), pace = state.counted / elapsed;
   const runsOutAt = pace > 0 ? now + state.monthlyRemaining / pace : null;
-  const heading = state.exhausted ? "Mesazhet e kësaj periudhe janë përdorur. Përgjigjet automatike dhe asistenti janë në pauzë deri në rinovim."
-    : runsOutAt && runsOutAt < end ? `Kujdes: me këtë ritëm mesazhet mbarojnë rreth ${dateLabel(runsOutAt)}, para rinovimit më ${dateLabel(end)}.`
-    : state.counted ? `Me këtë ritëm, mesazhet të mjaftojnë deri në rinovimin më ${dateLabel(end)}.` : `Mesazhet rifillojnë më ${dateLabel(end)}.`;
+  const heading = state.exhausted ? "Përgjigjet e kësaj periudhe janë përdorur. Agjenti dhe Asistenti janë në pauzë deri në rinovim."
+    : runsOutAt && runsOutAt < end ? `Kujdes: me këtë ritëm përgjigjet mbarojnë rreth ${dateLabel(runsOutAt)}, para rinovimit më ${dateLabel(end)}.`
+    : state.counted ? `Me këtë ritëm, përgjigjet të mjaftojnë deri në rinovimin më ${dateLabel(end)}.` : `Përgjigjet rifillojnë më ${dateLabel(end)}.`;
   const who = payer ? null : payerEmail ? `Paketën e menaxhon ${payerEmail}, që e paguan.` : "Paketën e menaxhon pronari që e paguan.";
 
   return <div className={s.panel}>
@@ -90,32 +92,36 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       <p className={s.notice}>{heading}</p>
       <div className={s.actions}>
         {higher && <Link className="btn btn-primary" href={`${base}?tab=plans`}>Kalo në një paketë më të madhe</Link>}
-        <button type="button" className="btn btn-ghost" disabled title="Së shpejti">Bli mesazhe shtesë · së shpejti</button>
+        <button type="button" className="btn btn-ghost" disabled title="Së shpejti">Bli përgjigje shtesë · së shpejti</button>
       </div>
       {who && <p className="muted-copy" style={{ margin: 0 }}>{who}</p>}
       <div className={s.rows}>
         <div className={s.row}>
-          <span><strong>Këtë periudhë</strong><small>Rifillon më {dateLabel(end)}</small></span>
+          <span><strong>{state.counted.toLocaleString("sq-AL")} nga {usage.limit.toLocaleString("sq-AL")} përgjigje</strong><small>Rinovohet më {dateLabel(end)}</small></span>
           <div className={meterClass(state.percentage)} role="img" aria-label={`${state.percentage}% e përdorur`}><span style={{ width: `${Math.min(100, state.percentage)}%` }} /></div>
-          <span className={s.pct}>{state.percentage}% e përdorur</span>
-        </div>
-        <div className={s.row}>
-          <span><strong>Mesazhe AI</strong><small>Përgjigjet te klientët dhe nga asistenti</small></span>
-          <span style={{ color: "var(--ink-muted)" }}>{state.counted.toLocaleString("sq-AL")} nga {usage.limit.toLocaleString("sq-AL")}</span>
           <span className={s.pct}>{state.monthlyRemaining.toLocaleString("sq-AL")} mbetur</span>
         </div>
-        <div className={s.row}>
-          <span><strong>Mesazhe shtesë</strong><small>Përdoren kur mbarojnë mesazhet e paketës</small></span>
+        {kinds && state.counted > 0 && <div className={s.row}>
+          <span><strong>Ku shkuan</strong><small>
+            {[`te klientët ${kinds.customers.toLocaleString("sq-AL")}`, `Asistenti ${kinds.assistant.toLocaleString("sq-AL")}`,
+              ...(kinds.campaigns ? [`fushatat ${kinds.campaigns.toLocaleString("sq-AL")}`] : [])].join(" · ")}
+          </small></span>
+          <span />
+          <span />
+        </div>}
+        {usage.extra > 0 && <div className={s.row}>
+          <span><strong>Përgjigje shtesë</strong><small>Përdoren kur mbarojnë ato të paketës</small></span>
           <span />
           <span className={s.pct}>{Math.max(0, usage.extra - usage.extraReserved).toLocaleString("sq-AL")}</span>
-        </div>
+        </div>}
       </div>
+      <p className="muted-copy" style={{ margin: 0 }}>Një përgjigje është çdo mesazh që Agjenti u dërgon klientëve dhe çdo përgjigje e Asistentit ndaj teje. Nuk numërohen: mesazhet e klientëve, ato që shkruan vetë, pritjet kur Agjenti nuk i shkruan klientit, dhe fotot që shoqërojnë një përgjigje.</p>
       {breakdown.length > 0 && <>
         <h3 className={s.section}>Përdorimi sipas biznesit</h3>
         <div className={s.rows}>{breakdown.map(row => {
           const share = state.counted ? Math.round(row.used / Math.max(1, state.counted) * 100) : 0;
           return <div key={row.id} className={s.row}>
-            <span><strong>{row.name}</strong><small>{row.used.toLocaleString("sq-AL")} mesazhe</small></span>
+            <span><strong>{row.name}</strong><small>{row.used.toLocaleString("sq-AL")} përgjigje</small></span>
             <div className={s.meter} role="img" aria-label={`${share}% e përdorimit`}><span style={{ width: `${share}%` }} /></div>
             <span className={s.pct}>{share}%</span>
           </div>;
@@ -146,7 +152,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
           </article>;
         })}
       </div>
-      <p className={s.footnote}>Çdo përgjigje AI numërohet si një mesazh: te klientët dhe nga asistenti për ty. Mesazhet hyrëse dhe përgjigjet që shkruan vetë nuk numërohen. Paketa vlen për të gjitha bizneset e pronarit që paguan.</p>
+      <p className={s.footnote}>Numërohet çdo përgjigje e Agjentit te klientët dhe çdo përgjigje e Asistentit ndaj teje. Mesazhet e klientëve dhe ato që shkruan vetë nuk numërohen. Paketa vlen për të gjitha bizneset e pronarit që paguan.</p>
     </section>}
 
     {tab === "billing" && <section className={s.panel} aria-label="Faturimi">
