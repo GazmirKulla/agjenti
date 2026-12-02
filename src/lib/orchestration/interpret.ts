@@ -3,13 +3,10 @@ import { modelFor } from "@/lib/agents/model";
 import { type Observation, type Snapshot } from "./contracts";
 import { observationContext, observationHandles, observationInstructions, observationSchema, parseObservation, resolveObservation } from "./observation";
 import { requestMessages, type Environment } from "./transition";
+import { contractField, InterpretationUnavailable } from "./reading-failure";
+export { InterpretationUnavailable } from "./reading-failure";
 type ObservationExtras = Parameters<typeof observationContext>[2];
 
-export class InterpretationUnavailable extends Error {
-  constructor(readonly reason: "budget" | "configuration" | "incomplete" | "invalid_output" | "provider") {
-    super("Interpretimi nuk u përfundua. Progresi i ruajtur nuk ndryshoi.");
-  }
-}
 export type Interpretation = {
   observation: Observation;
   model: string;
@@ -47,7 +44,7 @@ export async function interpretCustomer(input: {
     if (response.status !== "completed" || !response.output_text) throw new InterpretationUnavailable("incomplete");
     let observation: Observation;
     try { observation = resolveObservation(parseObservation(JSON.parse(response.output_text)), handles); }
-    catch { throw new InterpretationUnavailable("invalid_output"); }
+    catch (error) { throw new InterpretationUnavailable("invalid_output", contractField((error as { path?: unknown } | null)?.path)); }
     return { observation, model: typeof response.model === "string" ? response.model : model, responseId: response.id, elapsedMs: Date.now() - startedAt,
       inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
   } catch (error) {

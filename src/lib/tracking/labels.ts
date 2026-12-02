@@ -70,6 +70,8 @@ const reasonLabels: Record<string, string> = {
   knowledge_already_settled: "pritja ishte mbyllur më parë", knowledge_link_missing: "pritja nuk u gjet", knowledge_not_answered: "pyetja nuk ishte përgjigjur",
   business: "si njohuri", customer: "vetëm për këtë klient",
   timeout: "nuk u përgjigj në kohë", nothing_queued: "asnjë burim për t'u lexuar", token_rejected: "Meta e refuzoi token-in",
+  invalid_output: "modeli ktheu një lexim që nuk kaloi kontrollin", incomplete: "modeli nuk e përfundoi përgjigjen",
+  budget: "nuk mbaroi brenda kohës së bisedës", provider: "shërbimi i AI-së dështoi", configuration: "AI nuk është konfiguruar",
   order_mismatch: "porosia në POK nuk përputhet", paid_not_applied: "u pagua, por paketa nuk u përditësua", meta_unknown: "Meta pa kod gabimi",
 };
 /** Codes of a controlled check: the system worked and stopped the change; "unexpected" is a bug. */
@@ -83,7 +85,8 @@ export const reasonHelp: Record<string, string> = {
   unauthorized: "Përdoruesi nuk kishte leje, ose sesioni kishte skaduar.",
   not_found: "Objekti nuk ekzistonte më.", limit: "U arrit një kufi i platformës.", unavailable: "Një shërbim ose tabelë nuk ishte e disponueshme.",
   check_failed: "Një kontroll tjetër i serverit e ndali; mesazhi iu shfaq pronarit.",
-  timeout: "Shërbimi tjetër nuk u përgjigj brenda kohës.", token_rejected: "Meta nuk e pranoi më token-in: llogaria duhet rilidhur.", assistant_refusal: "Asistenti e refuzoi kërkesën me një mesazh për pronarin.",
+  timeout: "Shërbimi tjetër nuk u përgjigj brenda kohës.",
+  invalid_output: "Leximi i modelit për mesazhin e klientit nuk kaloi kontrollin e serverit. Pjesa para dy pikave tregon fushën që dështoi (p.sh. reading.commands.waitId); asgjë nuk u ndryshua dhe mesazhi provohet përsëri.", token_rejected: "Meta nuk e pranoi më token-in: llogaria duhet rilidhur.", assistant_refusal: "Asistenti e refuzoi kërkesën me një mesazh për pronarin.",
 };
 /** A provider's code, readable: "Meta, kodi 100/33", "POK, statusi 502", "HTTP 503". */
 function codeLabel(code: string) {
@@ -105,7 +108,7 @@ export function exitLabel(point: string, reason: string | null) {
 export function failureKind(reason: string | null): "bug" | "external" | "check" {
   const code = reason ? reason.slice(reason.lastIndexOf(":") + 1) : "";
   if (!code || code === "unexpected" || code === "error") return "bug";
-  if (/^(meta|pok|provider|http)_/.test(code) || ["timeout", "token_rejected", "order_mismatch"].includes(code)) return "external";
+  if (/^(meta|pok|provider|http)_/.test(code) || ["timeout", "token_rejected", "order_mismatch", "provider"].includes(code)) return "external";
   return "check";
 }
 export const failureKindLabels = { bug: "Gabim në kod", external: "Shërbim i jashtëm", check: "Kontroll" } as const;

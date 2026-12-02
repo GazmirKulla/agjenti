@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initialSnapshot } from "./contracts";
 import { interpretCustomer } from "./interpret";
+import { readingFailureCode } from "./reading-failure";
 import { type Environment } from "./transition";
 
 const { create } = vi.hoisted(() => ({ create: vi.fn() }));
@@ -24,6 +25,14 @@ describe("model failure boundary", () => {
   ])("does not accept incomplete/refused output %#", async response => {
     create.mockResolvedValue(response);
     await expect(interpretCustomer(input())).rejects.toMatchObject({ reason: "incomplete" });
+  });
+  it("names the contract field that failed, without its list position, and records it as a code", async () => {
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ revision: 0, needsClarification: false,
+      commands: [{ kind: "cancel", instanceId: "p1", evidence: "stop" }, { kind: "approve", instanceId: "p1", waitId: "", evidence: "yes" }] }) });
+    const error = await interpretCustomer(input()).catch(e => e);
+    expect(error).toMatchObject({ reason: "invalid_output", field: "commands.waitId" });
+    expect(readingFailureCode(error)).toBe("reading.commands.waitId:invalid_output");
+    expect(readingFailureCode(new Error("other"))).toBeNull();
   });
   it("rejects authority-bearing JSON even if the provider reports completion", async () => {
     create.mockResolvedValue({ status: "completed", output_text: '{"revision":0,"commands":[],"needsClarification":false,"authorized":true}' });

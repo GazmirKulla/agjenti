@@ -12,6 +12,7 @@ import { issueTrainingReceipt } from "@/lib/agents/training/receipt";
 import { readAttachment } from "./attachments";
 import { collectTestConfiguration } from "./provenance";
 import { TransitionError } from "@/lib/orchestration/contracts";
+import { readingFailureCode } from "@/lib/orchestration/reading-failure";
 import { CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { labProspectRead } from "@/lib/prospects/lab";
 import { orderSimulatedThisTurn } from "./setup-order";
@@ -22,7 +23,7 @@ function labTurnFailureCode(error: unknown) {
   if (error instanceof TransitionError) return error.code;
   if (error instanceof CapabilityEnforcementError) return error.code;
   if (error instanceof Error && composeFailureCodes.has(error.message)) return error.message;
-  return "turn_failed";
+  return readingFailureCode(error) ?? "turn_failed";
 }
 
 export function executeAgentTestTurn(

@@ -15,6 +15,11 @@ describe("Platform Admin names every capability in Albanian and in a known group
     expect(exitLabel("failed", "out_of_stock")).toBe("Dështoi: produkti ka mbaruar");
     expect(exitLabel("blocked", "a_new_code")).toBe("U ndal nga serveri: a_new_code");
   });
+  it("reads a failed reading of a customer message with the field that failed", () => {
+    expect(exitLabel("attempt_failed", "reading.commands.waitId:invalid_output"))
+      .toBe("Përpjekje e dështuar (reading.commands.waitId): modeli ktheu një lexim që nuk kaloi kontrollin");
+    expect(exitLabel("attempt_failed", "reading:provider")).toBe("Përpjekje e dështuar (reading): shërbimi i AI-së dështoi");
+  });
 });
 
 describe("why the agent did not reply", () => {

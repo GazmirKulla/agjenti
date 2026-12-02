@@ -14,6 +14,7 @@ import { instagramReplyWindow, isInstagramMessagingWindowOpen } from "@/lib/inst
 import { markInstagramTokenRejected } from "@/lib/instagram/token-health";
 import type { AgentTurnResult } from "./process-agent-turn";
 import { InboundPersistenceError } from "./inbound-persistence-error";
+import { readingFailureCode } from "@/lib/orchestration/reading-failure";
 import { isIsolatedExecution, refuseIsolatedEffect } from "@/lib/runtime/execution-context";
 import { fragmentKind, testInputBatch } from "./message-batch";
 import { commitProcessCheckpoint } from "@/lib/orchestration/persistence";
@@ -306,7 +307,7 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             await db.from("workflow_inbound_queue").update({ leased_until: new Date(Date.now() + 30000).toISOString(), error: detail }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", job.status).throwOnError();
             // Each failed attempt is counted; the job is retried and may still be sent.
             if (job.operation_kind !== "staff") await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "attempt_failed", mode: "live",
-                reason: error instanceof InboundPersistenceError ? "persistence_failed" : job.status === "prepared" ? "send_failed" : "turn_failed", ref: `job:${job.id}` }]);
+                reason: error instanceof InboundPersistenceError ? "persistence_failed" : job.status === "prepared" ? "send_failed" : readingFailureCode(error) ?? "turn_failed", ref: `job:${job.id}` }]);
         }
     }
     return processed;
