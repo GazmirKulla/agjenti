@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canonical } from "@/lib/ai/model-schema.testing";
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
 
 /** Verbatim copy of the schema respond.ts sent before the Zod contract. Remove it, with the check below and this
@@ -24,24 +25,6 @@ function legacyCheck(targets: string[], parsed: any) { // eslint-disable-line @t
     || Object.keys(parsed.prompts).length !== targets.length
     || targets.some(id => !Object.hasOwn(parsed.prompts, id) || typeof parsed.prompts[id] !== "string" || !parsed.prompts[id].trim() || parsed.prompts[id].length > 2000)) throw new Error("invalid_reply_targets");
   return parsed;
-}
-
-/**
- * The same schema for the model: every value, list and property order compared exactly, since the model writes
- * properties in their order. Three spellings differ from the hand-written schema and mean the same in JSON Schema
- * (both are accepted by OpenAI strict mode): the order of keywords inside a node, the order of the required list,
- * and a choice of plain types written as `type: ["null", "string"]` instead of `anyOf: [{type: "null"}, {type: "string"}]`.
- */
-function canonical(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(canonical);
-  if (!node || typeof node !== "object") return node;
-  const plain = (node as { anyOf?: unknown[] }).anyOf;
-  if (Object.keys(node).length === 1 && Array.isArray(plain) && plain.every(o => o && typeof o === "object" && Object.keys(o).length === 1 && typeof (o as { type?: unknown }).type === "string"))
-    return { type: plain.map(o => (o as { type: string }).type) };
-  return Object.fromEntries(Object.entries(node).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key,
-    key === "required" ? [...(value as string[])].sort()
-      : key === "properties" ? Object.fromEntries(Object.entries(value as object).map(([name, schema]) => [name, canonical(schema)]))
-        : canonical(value)]));
 }
 
 const SPECS: [string, ReplySpec][] = [

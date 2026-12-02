@@ -4,6 +4,7 @@ import { runtimeModules } from "@/lib/capabilities/enforcement";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/generate";
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { catalogRequirementsSchema, readCatalogRequirements } from "./requirements-contract";
 import { EMBEDDING_MODEL, EMBEDDING_DIMENSIONS, type Catalog } from "./model";
 import type { BusinessGrounding } from "@/lib/agents/business-grounding";
 import { selectSemanticCandidates } from "@/lib/conversations/understanding/selection";
@@ -153,62 +154,23 @@ export async function retrieveBusinessSources(
             type: "json_schema",
             name: "catalog_requirements",
             strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              required: Object.keys(questions),
-              properties: Object.fromEntries(
-                Object.keys(questions).map((k) => [
-                  k,
-                  {
-                    type: "object",
-                    additionalProperties: false,
-                    required: ["value", "evidence"],
-                    properties: {
-                      value: { type: ["string", "null"] },
-                      evidence: { type: ["string", "null"] },
-                    },
-                  },
-                ]),
-              ),
-            },
+            schema: catalogRequirementsSchema(Boolean(execution)),
           },
         },
       } as const;
-      if (execution) {
-        Object.assign(extractionRequest.text.format, { schema: { type: "object", additionalProperties: false,
-          required: ["domain", "continuePending", "evidence", "requirements"], properties: {
-            domain: { type: "string", enum: ["catalog", "product", "general"] }, continuePending: { type: "boolean" }, evidence: { type: "string" },
-            requirements: extractionRequest.text.format.schema,
-          } } });
-        Object.assign(extractionRequest, { instructions: extractionRequest.instructions + CATALOG_ROUTING_PROMPT() });
-      }
+      if (execution) Object.assign(extractionRequest, { instructions: extractionRequest.instructions + CATALOG_ROUTING_PROMPT() });
       onTrace?.({ stage: "ai", label: "Requirements request sent", data: { request: extractionRequest } });
       const parsed = await client.responses.create(extractionRequest);
       onTrace?.({ stage: "ai", label: "Requirements response received", data: { response: parsed, usage: parsed.usage } });
       if (parsed.status === "completed") {
         const raw = JSON.parse(parsed.output_text);
-        if (execution) {
-          if (!raw || Object.keys(raw).length !== 4 || !["catalog", "product", "general"].includes(raw.domain) || typeof raw.continuePending !== "boolean"
-            || typeof raw.evidence !== "string" || !raw.evidence.trim() || !message.includes(raw.evidence)) throw new Error("invalid_catalog_routing");
-          intent = raw.domain;
-          if (!raw.continuePending) { context.query = message.slice(0, 2000); context.requirements = {}; context.pending = undefined; context.turns = 0; }
+        onTrace?.({ stage: "ai", label: "Requirements parsed", data: { parsed: execution ? raw?.requirements : raw } });
+        const reading = readCatalogRequirements(raw, { message, supported, routing: Boolean(execution) });
+        if (reading.routing) {
+          intent = reading.routing.domain;
+          if (!reading.routing.continuePending) { context.query = message.slice(0, 2000); context.requirements = {}; context.pending = undefined; context.turns = 0; }
         }
-        const r = execution ? raw.requirements : raw;
-        onTrace?.({ stage: "ai", label: "Requirements parsed", data: { parsed: r } });
-        const keys = Object.keys(questions) as (keyof Requirements)[];
-        if (!r || Object.keys(r).length !== keys.length || Object.keys(r).some(key => !keys.includes(key as keyof Requirements))) throw new Error("invalid_requirements");
-        const extracted: Requirements = {};
-        for (const k of keys) {
-          const field = r[k];
-          if (!field || Object.keys(field).length !== 2 || !Object.hasOwn(field, "value") || !Object.hasOwn(field, "evidence")) throw new Error("invalid_requirements");
-          if (field.value === null && field.evidence === null) continue;
-          if (typeof field.value !== "string" || !field.value.trim() || field.value.length >= 300
-            || typeof field.evidence !== "string" || !field.evidence.trim() || !message.includes(field.evidence)
-            || !(supported[k].includes(field.value) || message.includes(field.value))) throw new Error("invalid_requirements");
-          extracted[k] = field.value;
-        }
-        Object.assign(context.requirements, extracted);
+        Object.assign(context.requirements, reading.requirements);
         understood = true;
       }
       if (execution && intent === "product") { report("unverified", "not_relevant_to_structured_product_read"); return null; }
@@ -217,8 +179,9 @@ export async function retrieveBusinessSources(
       const embeddingRequest = { model: EMBEDDING_MODEL, dimensions: EMBEDDING_DIMENSIONS, input: query };
       const embedding = await client.embeddings.create(embeddingRequest, execution ? { timeout: Math.max(1, execution.deadline - Date.now()) } : undefined);
       vector = embedding.data[0]?.embedding ?? [];
-    } catch {
-      onTrace?.({ stage: "ai", label: "Retrieval AI unavailable; progress retained", status: "error" });
+    } catch (error) {
+      const field = (error as { path?: unknown })?.path;
+      onTrace?.({ stage: "ai", label: "Retrieval AI unavailable; progress retained", status: "error", ...(typeof field === "string" ? { data: { field } } : {}) });
       /* No lexical fallback may interpret the customer request. */
     }
   }
