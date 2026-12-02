@@ -16,7 +16,9 @@ import { ownerInstructionsSection } from "@/lib/orchestration/respond";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { loadConversationContext, type ConversationContext } from "./context";
-import type { FormKind } from "./form-prefill";
+import { FORM_KINDS, type FormKind } from "./form-prefill";
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
 
 /**
  * "Sugjerim nga Agjenti" in the Inbox: while the agent is not answering a conversation, the owner asks it for the
@@ -56,32 +58,43 @@ export function quotedByCustomer(quote: string, customerMessages: string[]) {
   return words.length > 0 && customerMessages.some((message) => normalized(message).includes(words));
 }
 
-/** Shape, allowed action and quotes; anything that does not hold is dropped, never repaired. */
-export function checkSuggestion(raw: unknown, input: { allowed: FormKind[]; customerMessages: string[] }) {
-  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-  const reply = typeof value.reply === "string" && value.reply.length <= 4000 ? value.reply.trim() : "";
-  const rawAction = value.action && typeof value.action === "object" && !Array.isArray(value.action) ? value.action as Record<string, unknown> : null;
-  const action: SuggestedAction | null = rawAction && input.allowed.includes(rawAction.kind as FormKind)
-    && typeof rawAction.reason === "string" && rawAction.reason.trim() && rawAction.reason.length <= 400
-    && typeof rawAction.evidence === "string" && rawAction.evidence.length <= 400 && quotedByCustomer(rawAction.evidence, input.customerMessages)
-    ? { kind: rawAction.kind as FormKind, reason: rawAction.reason.trim(), evidence: rawAction.evidence.trim() } : null;
-  const rawGap = value.unanswered && typeof value.unanswered === "object" && !Array.isArray(value.unanswered) ? value.unanswered as Record<string, unknown> : null;
-  const unanswered = rawGap && typeof rawGap.question === "string" && rawGap.question.trim() && rawGap.question.length <= 500
-    && typeof rawGap.evidence === "string" && rawGap.evidence.length <= 2000 && quotedByCustomer(rawGap.evidence, input.customerMessages)
-    ? { question: rawGap.question.trim(), evidence: rawGap.evidence.trim() } : null;
-  return { reply, action, unanswered };
-}
+type SuggestionInput = { allowed: readonly FormKind[]; customerMessages: string[] };
 
-const schema = {
-  type: "object", additionalProperties: false, required: ["reply", "action", "unanswered"],
-  properties: {
-    reply: { type: "string" },
-    action: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["kind", "reason", "evidence"],
-      properties: { kind: { type: "string", enum: ["order", "booking", "customer"] }, reason: { type: "string" }, evidence: { type: "string" } } }] },
-    unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["question", "evidence"],
-      properties: { question: { type: "string" }, evidence: { type: "string" } } }] },
-  },
-};
+/**
+ * The model's suggestion, written once with Zod. Each part is checked on its own and dropped alone when it does
+ * not hold, never repaired: the draft (at most 4000 characters), the action (one this conversation offers, a reason
+ * and the customer's own words) and the unanswered question (with the customer's own words).
+ */
+function suggestionParts(input: SuggestionInput) {
+  const quote = (max: number) => z.string().refine(v => v.length <= max && quotedByCustomer(v, input.customerMessages));
+  return {
+    reply: z.string().refine(v => v.length <= 4000),
+    action: z.union([z.null(), z.object({
+      kind: z.enum(FORM_KINDS as [FormKind, ...FormKind[]]).refine(kind => input.allowed.includes(kind)),
+      reason: z.string().refine(v => v.trim().length > 0 && v.length <= 400),
+      evidence: quote(400),
+    })]),
+    unanswered: z.union([z.null(), z.object({
+      question: z.string().refine(v => v.trim().length > 0 && v.length <= 500),
+      evidence: quote(2000),
+    })]),
+  };
+}
+export const suggestionSchema = modelJsonSchema(z.object(suggestionParts({ allowed: FORM_KINDS, customerMessages: [] })));
+
+/** Shape, allowed action and quotes; anything that does not hold is dropped, never repaired. */
+export function checkSuggestion(raw: unknown, input: SuggestionInput) {
+  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const parts = suggestionParts(input);
+  const reply = parts.reply.safeParse(value.reply);
+  const action = parts.action.safeParse(value.action);
+  const gap = parts.unanswered.safeParse(value.unanswered);
+  return {
+    reply: reply.success ? reply.data.trim() : "",
+    action: action.success && action.data ? { kind: action.data.kind, reason: action.data.reason.trim(), evidence: action.data.evidence.trim() } : null,
+    unanswered: gap.success && gap.data ? { question: gap.data.question.trim(), evidence: gap.data.evidence.trim() } : null,
+  };
+}
 
 const catalogRows = (value: { records: unknown[] }): ReferenceProduct[] =>
   value.records.filter((row) => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[];
@@ -100,7 +113,7 @@ export async function composeSuggestion(input: {
     instructions: `${communicationPolicyInstructions(input.policy)}\n${prompt("agjenti-i-klienteve/sugjerimi-per-pronarin")}${ownerInstructionsSection(input.instructions)}`,
     input: JSON.stringify({ channel: input.channel, conversation: input.lines.join("\n"), availableActions: input.allowed,
       business: input.business, thisConversation: input.thisConversation }),
-    text: { format: { type: "json_schema", name: "owner_reply_suggestion", strict: true, schema } },
+    text: { format: { type: "json_schema", name: "owner_reply_suggestion", strict: true, schema: suggestionSchema } },
   });
   if (response.status !== "completed") throw new Error("suggestion_incomplete");
   return checkSuggestion(JSON.parse(response.output_text), { allowed: input.allowed, customerMessages: input.customerMessages });
