@@ -4,6 +4,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { modelFor } from "@/lib/agents/model";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { capabilityRegistry } from "./registry";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { z } from "zod";
 
 /** Prompt text: prompts/asistenti/workflow-aftesite.md */
 export const WORKFLOW_CAPABILITY_REVIEW_PROMPT = () => prompt("asistenti/workflow-aftesite");
@@ -43,6 +45,41 @@ export async function reviewWorkflowSemantics(request: string, graph?: VisualGra
       : "Shërbimi i verifikimit me AI nuk është i disponueshëm. Propozimi nuk u publikua.");
   }
 }
+const SCOPES = ["authoring", "runtime"] as const;
+type ReviewTurn = { sources: Map<string, string>; behaviors: { description: string }[] };
+/**
+ * The model's review, written once with Zod. Hidden checks bind it to this request: one scope per behavior, each
+ * once, quoted from that behavior; and evidence quoted from a source it names (authoring only from the request),
+ * for a well-formed capability key. The model is told the list limits; the server checks the evidence one.
+ */
+function semanticReviewContract({ sources, behaviors }: ReviewTurn) {
+  const behavior = z.object({ index: z.int(), scope: z.enum(SCOPES), quote: z.string() }).superRefine((item, ctx) => {
+    if (item.index < 0 || item.index >= behaviors.length) ctx.addIssue({ code: "custom", path: ["index"], message: "invalid_behavior_scope_evidence" });
+    else if (!item.quote.trim() || !behaviors[item.index].description.includes(item.quote)) ctx.addIssue({ code: "custom", path: ["quote"], message: "invalid_behavior_scope_evidence" });
+  });
+  const evidence = z.object({ scope: z.enum(SCOPES), sourceId: z.string(), quote: z.string(), capabilityKey: z.string() }).superRefine((item, ctx) => {
+    if (item.scope === "authoring" && item.sourceId !== "request") ctx.addIssue({ code: "custom", path: ["sourceId"], message: "invalid_workflow_semantic_evidence" });
+    if (!item.quote.trim() || item.quote.length > 2000 || !sources.get(item.sourceId)?.includes(item.quote)) ctx.addIssue({ code: "custom", path: ["quote"], message: "invalid_workflow_semantic_evidence" });
+    if (!/^[a-z][a-z0-9_.]{0,80}$/.test(item.capabilityKey)) ctx.addIssue({ code: "custom", path: ["capabilityKey"], message: "invalid_workflow_semantic_evidence" });
+  });
+  return z.object({
+    behaviors: z.array(behavior).meta({ maxItems: 16 })
+      .refine(list => list.length === behaviors.length && new Set(list.map(item => item.index)).size === list.length),
+    evidence: z.array(evidence).max(64),
+  });
+}
+export const semanticReviewSchema = modelJsonSchema(semanticReviewContract({ sources: new Map(), behaviors: [] }));
+/** The review checked against this request; throws invalid_workflow_semantic_review with the failing `path`. */
+export function readSemanticReview(value: unknown, turn: ReviewTurn): WorkflowSemanticReview {
+  const read = semanticReviewContract(turn).safeParse(value);
+  if (!read.success) throw Object.assign(new Error("invalid_workflow_semantic_review"), { path: read.error.issues[0]?.path.join(".") ?? "" });
+  return {
+    authoringBehaviorIndexes: read.data.behaviors.filter(item => item.scope === "authoring").map(item => item.index),
+    capabilityKeys: [...new Set(read.data.evidence.filter(item => item.scope === "runtime").map(item => item.capabilityKey))],
+    evidence: read.data.evidence,
+  };
+}
+
 /** Language interpretation only. Capabilities, ownership and writes remain server decisions. */
 async function performReview(request: string, graph?: VisualGraph, behaviors: { description: string; capabilityKeys: string[] }[] = []): Promise<WorkflowSemanticReview> {
   if (!process.env.OPENAI_API_KEY?.trim()) throw new Error("workflow_semantic_review_unavailable");
@@ -53,32 +90,8 @@ async function performReview(request: string, graph?: VisualGraph, behaviors: { 
     model: modelFor("assistant"), store: false, max_output_tokens: 2500,
     instructions: WORKFLOW_CAPABILITY_REVIEW_PROMPT(),
     input: JSON.stringify({ sources: [...sources].map(([sourceId, text]) => ({ sourceId, text })), graph, behaviors: behaviors.map((behavior, index) => ({ index, ...behavior })), capabilities: Object.values(capabilityRegistry).map(c => ({ key: c.key, description: c.description })) }),
-    text: { format: { type: "json_schema", name: "workflow_semantic_review", strict: true, schema: {
-      type: "object", additionalProperties: false, required: ["evidence", "behaviors"], properties: { behaviors: { type: "array", maxItems: 16, items: {
-        type: "object", additionalProperties: false, required: ["index", "scope", "quote"], properties: {
-          index: { type: "integer" }, scope: { type: "string", enum: ["authoring", "runtime"] }, quote: { type: "string" },
-        },
-      } }, evidence: { type: "array", maxItems: 64, items: {
-        type: "object", additionalProperties: false, required: ["sourceId", "quote", "capabilityKey", "scope"], properties: {
-          scope: { type: "string", enum: ["authoring", "runtime"] }, sourceId: { type: "string" }, quote: { type: "string" }, capabilityKey: { type: "string" },
-        },
-      } } },
-    } } },
+    text: { format: { type: "json_schema", name: "workflow_semantic_review", strict: true, schema: semanticReviewSchema } },
   });
   if (response.status !== "completed") throw new Error("incomplete_response");
-  const value = JSON.parse(response.output_text);
-  if (!value || !Array.isArray(value.evidence) || value.evidence.length > 64) throw new Error("invalid_workflow_semantic_review");
-  if (!Array.isArray(value.behaviors) || value.behaviors.length !== behaviors.length) throw new Error("invalid_behavior_scopes");
-  const authoringBehaviorIndexes: number[] = [], seen = new Set<number>();
-  for (const item of value.behaviors) {
-    if (!item || !Number.isInteger(item.index) || item.index < 0 || item.index >= behaviors.length || seen.has(item.index)
-      || !["authoring", "runtime"].includes(item.scope) || typeof item.quote !== "string" || !item.quote.trim() || !behaviors[item.index].description.includes(item.quote)) throw new Error("invalid_behavior_scope_evidence");
-    seen.add(item.index);
-    if (item.scope === "authoring") authoringBehaviorIndexes.push(item.index);
-  }
-  for (const item of value.evidence) {
-    if (!item || !["runtime", "authoring"].includes(item.scope) || item.scope === "authoring" && item.sourceId !== "request" || typeof item.sourceId !== "string" || typeof item.quote !== "string" || !item.quote.trim() || item.quote.length > 2000 || typeof item.capabilityKey !== "string" || !/^[a-z][a-z0-9_.]{0,80}$/.test(item.capabilityKey) || !sources.get(item.sourceId)?.includes(item.quote))
-      throw new Error("invalid_workflow_semantic_evidence");
-  }
-  return { authoringBehaviorIndexes, capabilityKeys: [...new Set<string>(value.evidence.filter((item: { scope: string }) => item.scope === "runtime").map((item: { capabilityKey: string }) => item.capabilityKey))], evidence: value.evidence };
+  return readSemanticReview(JSON.parse(response.output_text), { sources, behaviors });
 }
