@@ -6,6 +6,7 @@ import type { DashboardProfile, ModuleId } from "@/lib/dashboard/modules/types";
 import { normalizeVisualDraft } from "@/lib/workflows/visual/model";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import { automaticStatus } from "@/lib/orchestration/automatic-process";
+import { pendingReviewCount } from "@/lib/knowledge/pending-review";
 import { homeModuleSplit } from "./modules";
 import { added, homeRange, money, periodDays, type HomeCard, type HomeMessages, type HomeModuleLink, type HomePeriod } from "./model";
 
@@ -125,12 +126,10 @@ export async function loadHomeModules(
         actions: [{ label: "Hap klientët", href: `${base}/customers` }] } };
   })());
   if (on("knowledge")) cards.push((async () => {
-    const [total, { data: jobs }] = await Promise.all([
+    const [total, proposed] = await Promise.all([
       count("knowledge_entries").eq("is_active", true),
-      db.from("business_discovery_jobs").select("checkpoint").eq("business_id", id).eq("status", "completed").not("input->>review", "is", null),
+      pendingReviewCount(db, id).catch(() => 0),
     ]);
-    const proposed = (jobs ?? []).filter((job) => job.checkpoint?.review?.status === "pending")
-      .reduce((sum, job) => sum + (Array.isArray(job.checkpoint.review.knowledgeIds) ? job.checkpoint.review.knowledgeIds.length : 0), 0);
     return { id: "knowledge", label: "Njohuritë", icon: moduleRegistry.knowledge.icon, href: `${base}/knowledge`, value: n(total), caption: "aktive",
       attention: proposed ? { text: `${proposed} për konfirmim`, href: `${base}/knowledge`, tone: "warning" } : undefined,
       empty: n(total) || proposed ? undefined : { text: "Agjenti përgjigjet vetëm me atë që di: politikat, oraret, pyetjet e shpeshta.",

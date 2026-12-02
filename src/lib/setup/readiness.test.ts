@@ -30,3 +30,37 @@ it("starts with the profile questions until they are answered or left for later,
   const answered = readinessFrom(status, false, { instagram: "zana", whatsapp: false }, "/b/zana", { open: false });
   expect(readinessSummary(answered)?.next?.key).toBe("live");
 });
+
+const empty = { version: 1 as const };
+const stated = { version: 1 as const, identity: { activity: "Materiale edukative për fëmijë" }, contacts: { website: "https://filiz.al/" } };
+
+it("counts the profile done only when it says who the business is and how to reach it, with or without an address", () => {
+  const before = readinessFrom(status, false, { instagram: "zana", whatsapp: false }, "/b/zana", { open: false }, { publicProfile: empty, waiting: 8 });
+  expect(before.steps.find((step) => step.key === "profile")).toMatchObject({ done: false, href: "/b/zana/agents/business", action: "Plotëso profilin" });
+  expect(before.profileMissing).toEqual(["Përshkrimi", "Veprimtaria", "Telefoni", "Email-i", "Website-i", "Adresa", "Orari"]);
+  // Not a gate: the replies can still be switched on, and the customers waiting are known before that.
+  expect(before.blocked).toBeNull();
+  expect(before.waiting).toBe(8);
+  const online = readinessFrom(status, false, { instagram: "zana", whatsapp: false }, "/b/zana", { open: false }, { publicProfile: stated });
+  expect(online.steps.find((step) => step.key === "profile")?.done).toBe(true);
+  // Open onboarding questions are answered in the card first.
+  const questions = readinessFrom(status, false, { instagram: "zana", whatsapp: false }, "/b/zana", { open: true }, { publicProfile: stated });
+  expect(questions).toMatchObject({ profileQuestions: true });
+  expect(questions.steps.find((step) => step.key === "profile")).toMatchObject({ done: false, href: "/b/zana" });
+});
+
+it("after going live lists what weakens the answers, and nothing once only recommended steps are left", () => {
+  const live = readinessFrom(status, true, { instagram: "filiz", whatsapp: false }, "/b/filiz", null,
+    { publicProfile: empty, undescribed: { products: 3, services: 2 }, review: 4 });
+  expect(live.live).toBe(true);
+  expect(live.improve.map((step) => [step.key, step.href, !!step.recommended])).toEqual([
+    ["profile", "/b/filiz/agents/business", false], ["products", "/b/filiz/products", false], ["services", "/b/filiz/services", false],
+    ["review", "/b/filiz/agents/learn?tab=shqyrtim", false], ["whatsapp", "/b/filiz/integrations", true],
+  ]);
+  expect(live.improve[1].detail).toMatch(/^3 produkte pa përshkrim/);
+  const onlyWhatsApp = readinessFrom(status, true, { instagram: "filiz", whatsapp: false }, "/b/filiz", null,
+    { publicProfile: stated, undescribed: { products: 0, services: 0 }, review: 0 });
+  expect(onlyWhatsApp.improve).toEqual([]);
+  // Before going live there is nothing to improve yet: the steps come first.
+  expect(readinessFrom(status, false, { instagram: "filiz", whatsapp: false }, "/b/filiz", null, { publicProfile: empty, review: 4 }).improve).toEqual([]);
+});

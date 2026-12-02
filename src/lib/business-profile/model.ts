@@ -118,6 +118,14 @@ export function missingFields(profile: BusinessProfile) {
   return profileFields.filter(field => !has[field.key]);
 }
 
+/** The profile says who the business is and how customers reach it: a description or activity, and one public
+ * contact. Location and hours are not required: a business may sell only online or keep no opening hours. */
+export function profileStatesBasics(profile: BusinessProfile) {
+  const identity = Boolean(profile.identity?.description || profile.identity?.activity);
+  const contact = Boolean(profile.contacts?.phone || profile.contacts?.email || profile.contacts?.website || profile.contacts?.socials?.length);
+  return identity && contact;
+}
+
 /** The sections the profile states, named for the owner (what the agent could read). */
 export function statedSections(profile: BusinessProfile) {
   return (["identity", "contacts", "location", "hours"] as const).filter(section => profile[section] && Object.keys(profile[section]!).length);
