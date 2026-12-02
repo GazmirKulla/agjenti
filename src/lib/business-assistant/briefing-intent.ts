@@ -2,6 +2,21 @@ import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/model";
 import { briefingPeriods, type BriefingPeriod } from "./briefing-model";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { z } from "zod";
+
+/** The model's reading of a summary request, written once with Zod (the period as a typed enum or null, as the
+ * model has always been asked). It counts only with a period and the owner's own words. */
+const briefingContract = z.strictObject({
+  period: z.literal([...briefingPeriods, null]).meta({ type: ["string", "null"] }),
+  evidence: z.union([z.string(), z.null()]),
+});
+export const briefingSchema = modelJsonSchema(briefingContract);
+export function readBriefingIntent(value: unknown, text: string): BriefingPeriod | null {
+  const read = briefingContract.safeParse(value);
+  if (!read.success || read.data.period === null || typeof read.data.evidence !== "string" || !read.data.evidence.trim() || !text.includes(read.data.evidence)) return null;
+  return read.data.period;
+}
 
 /** Prompt text: prompts/asistenti/permbledhja-e-periudhes.md */
 export const BRIEFING_INTENT_PROMPT = () => prompt("asistenti/permbledhja-e-periudhes");
@@ -13,14 +28,8 @@ export async function briefingQuestion(text: string): Promise<BriefingPeriod | n
       model: modelFor("utility"), store: false, max_output_tokens: 150,
       instructions: BRIEFING_INTENT_PROMPT(),
       input: text,
-      text: { format: { type: "json_schema", name: "briefing_intent", strict: true, schema: {
-        type: "object", additionalProperties: false, required: ["period","evidence"], properties: {
-          period: { type: ["string","null"], enum: [...briefingPeriods,null] }, evidence: { type: ["string","null"] },
-        },
-      } } },
+      text: { format: { type: "json_schema", name: "briefing_intent", strict: true, schema: briefingSchema } },
     });
-    const v = JSON.parse(response.output_text);
-    return v && Object.keys(v).length === 2 && briefingPeriods.includes(v.period)
-      && typeof v.evidence === "string" && v.evidence.trim() && text.includes(v.evidence) ? v.period : null;
+    return readBriefingIntent(JSON.parse(response.output_text), text);
   } catch { return null; }
 }
