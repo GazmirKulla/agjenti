@@ -60,7 +60,7 @@ export function DeleteBusinessPanel(props: {
       </p>
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="form-label">
-          Shkruaj emrin e biznesit, <strong>{props.businessName}</strong>, për të konfirmuar
+          <span>Shkruaj emrin e biznesit, <strong>{props.businessName}</strong>, për të konfirmuar</span>
           <input
             className="field"
             value={confirmName}
