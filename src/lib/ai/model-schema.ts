@@ -15,9 +15,11 @@ function strictNode(value: unknown): unknown {
     if (key === "required" || key === "enum") return [key, child];
     return [key, strictNode(child)];
   });
-  // OpenAI strict mode needs every property listed as required. Fields the server accepts missing stay
-  // optional in the Zod contract; the model is still asked for all of them.
+  // OpenAI strict mode needs every property listed as required and no other property on any object. Fields the
+  // server accepts missing stay optional in the Zod contract, and a z.object may ignore extra keys; the model is
+  // still asked for exactly these.
   if (node.properties && typeof node.properties === "object") {
+    if (!entries.some(([key]) => key === "additionalProperties")) entries.push(["additionalProperties", false]);
     const required: [string, unknown] = ["required", Object.keys(node.properties)];
     const at = entries.findIndex(([key]) => key === "required");
     if (at < 0) entries.push(required); else entries[at] = required;

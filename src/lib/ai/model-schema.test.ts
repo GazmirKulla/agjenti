@@ -20,3 +20,11 @@ it("keeps fields in the contract's order, even fields named like schema keywords
   expect(Object.keys(schema.properties as object)).toEqual(["required", "type", "properties"]);
   expect(Object.keys(schema)).toEqual(["type", "additionalProperties", "properties", "required"]);
 });
+
+it("closes every object, also those the server reads loosely (z.object)", () => {
+  expect(modelJsonSchema(z.object({ flag: z.boolean(), inner: z.object({ a: z.string() }) }))).toEqual({
+    type: "object", additionalProperties: false, required: ["flag", "inner"], properties: {
+      flag: { type: "boolean" }, inner: { type: "object", additionalProperties: false, required: ["a"], properties: { a: { type: "string" } } },
+    },
+  });
+});

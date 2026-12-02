@@ -10,6 +10,7 @@ import { communicationPolicyInstructions, parseCommunicationPolicy } from "@/lib
 import { renderCatalogSlots } from "./catalog-presentation";
 import { renderLiveSlots } from "@/lib/knowledge/live-facts";
 import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summary";
+import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
 
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
 export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit");
@@ -98,6 +99,7 @@ export async function composeProcessReply(input: {
   // The owner's instructions, communication and training go in the instructions with their authority; the input
   // keeps only data (sources, documents, history), so a sentence in a website, PDF or message cannot read as a rule.
   const { instructions: owner, communication, training, ...business } = input.context;
+  const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
     instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}`,
@@ -105,27 +107,15 @@ export async function composeProcessReply(input: {
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}) }),
-    text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: { type: "object", additionalProperties: false,
-      required: ["answer", "prompts", "reviewLabels", ...(input.missing ? ["unanswered"] : []), ...(input.resume ? ["stillRelevant"] : [])], properties: {
-      ...(input.resume ? { stillRelevant: { type: "boolean" } } : {}),
-      ...(input.missing ? { unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["evidence", "question", "requestId", "acknowledgement"], properties: {
-        evidence: { type: "string" }, question: { type: "string" }, requestId: { anyOf: [{ type: "null" }, { type: "string" }] }, acknowledgement: { type: "string" } } }] } } : {}),
-      answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,
-        properties: Object.fromEntries(targets.map(id => [id, { type: "string" }])) },
-      reviewLabels: { type: "object", additionalProperties: false, required: [...reviews.keys()],
-        properties: Object.fromEntries([...reviews].map(([id, lines]) => [id, { type: "object", additionalProperties: false,
-          required: lines.map(l => l.id), properties: Object.fromEntries(lines.map(l => [l.id, { type: "string" }])) }])) },
-    } } } },
+    text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: replyModelSchema(spec) } },
   });
   if (response.status !== "completed" || Date.now() > input.deadline) throw new Error("reply_incomplete");
-  const parsed = JSON.parse(response.output_text);
-  if (!parsed || typeof parsed.answer !== "string" || parsed.answer.length > 10000 || !parsed.prompts || typeof parsed.prompts !== "object" || Array.isArray(parsed.prompts)
-    || Object.keys(parsed.prompts).length !== targets.length
-    || targets.some(id => !Object.hasOwn(parsed.prompts, id) || typeof parsed.prompts[id] !== "string" || !parsed.prompts[id].trim() || parsed.prompts[id].length > 2000)) throw new Error("invalid_reply_targets");
+  const parsed = checkReply(spec, JSON.parse(response.output_text));
   const parts = [parsed.answer.trim(), ...targets.map(targetId => {
     const p = { targetId, text: parsed.prompts[targetId] as string };
     const notice = notices.find(n => n.targetId === p.targetId)!;
-    const labels = parsed.reviewLabels?.[targetId];
+    // Read as the model wrote it: any shape, since a malformed label only falls back.
+    const labels = (parsed.reviewLabels as Record<string, Record<string, unknown> | undefined> | null | undefined)?.[targetId];
     // A label is presentation only; a missing or malformed one falls back to the field's own label.
     const label = (line: ReviewLine) => { const l = labels?.[line.id]; return typeof l === "string" && l.trim() && l.length <= 80 && !/[\r\n]/.test(l) ? l.trim() : line.field; };
     const review = notice.review?.map(line => `${label(line)}: ${line.value}`).join("\n");

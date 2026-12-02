@@ -1,0 +1,47 @@
+/**
+ * The customer agent's reply (process_reply), written once with Zod. Its shape depends on the turn: one prompt
+ * per server notice the reply answers (targets), one label per review line, and the optional readings for a
+ * question the sources do not answer (missing) and for an owner's answer to an earlier question (resume).
+ *
+ * The answer and the prompts are required: a reply without them is refused whole. The other fields are read
+ * tolerantly by respond.ts (a malformed label falls back to the field's own label, a malformed reading is
+ * dropped), so the contract only describes them to the model and does not check them.
+ */
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+
+export type ReplySpec = {
+  targets: string[];
+  /** The review lines of each target that shows a review, by line id. */
+  reviews: [string, string[]][];
+  missing: boolean;
+  resume: boolean;
+};
+
+const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
+/** The fields a reply cannot do without: checked here, and the reply is refused whole when one fails. */
+const requiredPart = (spec: ReplySpec) => ({
+  answer: z.string().refine(v => v.length <= 10000),
+  prompts: z.strictObject(Object.fromEntries(spec.targets.map(id => [id, promptText]))),
+});
+
+function replyContract(spec: ReplySpec) {
+  return z.object({
+    ...(spec.resume ? { stillRelevant: z.boolean() } : {}),
+    ...(spec.missing ? { unanswered: z.union([z.null(), z.object({
+      evidence: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]), acknowledgement: z.string(),
+    })]) } : {}),
+    ...requiredPart(spec),
+    reviewLabels: z.object(Object.fromEntries(spec.reviews.map(([id, lines]) => [id, z.object(Object.fromEntries(lines.map(line => [line, z.string()])))]))),
+  });
+}
+
+/** The JSON Schema the model is asked to fill for this turn. */
+export const replyModelSchema = (spec: ReplySpec) => modelJsonSchema(replyContract(spec));
+
+/** The model's reply with its answer and prompts checked; the tolerant fields are returned as the model wrote them. */
+export function checkReply(spec: ReplySpec, value: unknown): Record<string, unknown> & { answer: string; prompts: Record<string, string> } {
+  const checked = z.object(requiredPart(spec)).safeParse(value);
+  if (!checked.success) throw Object.assign(new Error("invalid_reply_targets"), { path: checked.error.issues[0]?.path.join(".") ?? "" });
+  return { ...(value as Record<string, unknown>), ...checked.data };
+}
