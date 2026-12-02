@@ -20,7 +20,6 @@ import { openImportSource } from "@/lib/products/import-service";
 import { importFields, type ImportField, type ImportSource } from "@/lib/products/import-model";
 import type { AssistantMaterial } from "./materials";
 import { loadAssistantWorkflow, prepareWorkflow, executeWorkflow, simulateAutomation } from "./workflow-service";
-import { automationIntentSchema } from "./automation-intent";
 import { buildAutomationProposal, automationMessage, type AutomationProposal } from "./automation-proposal";
 import { summarizeWorkflowChanges } from "./semantic-summary";
 import { toActionPlan, type ActionPlan } from "./action-plan";
@@ -61,6 +60,7 @@ import {
   fields,
   moduleFor,
   readProposal,
+  proposalModelSchema,
   valuesFor,
   previewFor,
   AssistantError,
@@ -468,36 +468,16 @@ export async function planRequest(
             type: "json_schema",
             name: "business_action",
             strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              required: ["action", "id", "message", "changes", "choices", "automation", "planRelation"],
-              properties: {
-                planRelation: { type: ["string", "null"], enum: ["continue", "new", null] },
-                automation: context.workflowRepair ? { ...automationIntentSchema, type: "object" } : automationIntentSchema,
-                choices: {type:"array",items:{type:"string"}},
-                action: { type: "string", enum: actions.filter(action =>
-                  (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
-                  (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
-                  !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
-                  !(action === "workflow_load" && context.workflow) &&
-                  !(attempt >= 4 && ["search","workflow_load"].includes(action))) },
-                id: { type: ["string", "null"] },
-                message: { type: "string" },
-                changes: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    required: ["field", "value"],
-                    properties: {
-                      field: { type: "string" },
-                      value: { type: "string" },
-                    },
-                  },
-                },
-              },
-            },
+            schema: proposalModelSchema(
+              // The actions the model may choose on this attempt; the server's check still knows every action.
+              actions.filter(action =>
+                (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
+                (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
+                !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
+                !(action === "workflow_load" && context.workflow) &&
+                !(attempt >= 4 && ["search","workflow_load"].includes(action))),
+              Boolean(context.workflowRepair),
+            ),
           },
         },
       });

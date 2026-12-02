@@ -1,6 +1,8 @@
 import { parseService } from "@/lib/services/model";
 import { instructionGuidanceNotice } from "@/lib/agents/configuration-contract";
-import { readAutomationIntent, type AutomationIntent } from "./automation-intent";
+import { automationIntentContract, readAutomationIntent, type AutomationIntent } from "./automation-intent";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { z } from "zod";
 import { localInstant, validDate, validTime, uuid } from "@/lib/calendar/model";
 
 export const actions = [
@@ -104,37 +106,59 @@ export function moduleFor(action: Action) {
     )[action.split("_")[0]] ?? ""
   );
 }
+/**
+ * The Assistant's proposal (business_action), written once with Zod. The model's schema and the server's checks
+ * come from the same definitions below; limits the model is not told (lengths, counts, a real UUID) are hidden
+ * checks. The check runs in stages, in a fixed order, and each stage refuses with its own message: the message is
+ * shown to the owner and sent back to the model to correct the proposal, so stages, order and messages are part of
+ * the contract. Rules that relate fields to the action follow in readProposal as before.
+ */
+export const PLAN_RELATIONS = ["continue", "new"] as const;
+const MAX_CHANGES = 12;
+const planRelation = z.literal([...PLAN_RELATIONS, null]).meta({ type: ["string", "null"] });
+const proposalId = z.union([z.string().refine(value => uuid(value)), z.null()]);
+const proposalMessage = z.string().refine(value => value.length <= 2000);
+const proposalChoices = z.array(z.string().refine(value => value.trim().length > 0 && value.length <= 160)).refine(list => list.length <= 4);
+const change = z.object({ field: z.string(), value: z.string() });
+
+/** The schema the model fills on one attempt: the actions it may choose now, and whether an automation is required. */
+export function proposalModelSchema(choices: readonly Action[], automationRequired: boolean) {
+  return modelJsonSchema(z.object({
+    planRelation,
+    automation: automationRequired ? automationIntentContract : automationIntentContract.meta({ type: ["object", "null"] }),
+    choices: proposalChoices,
+    action: z.enum(choices as [Action, ...Action[]]),
+    id: proposalId,
+    message: proposalMessage,
+    changes: z.array(change).refine(list => list.length <= MAX_CHANGES),
+  }));
+}
+
+const relationStage = z.object({ planRelation: planRelation.optional() });
+// The changes are only counted here; each one is checked against the action's fields below, with its own message.
+const coreStage = z.object({ action: z.enum(actions), message: proposalMessage, id: proposalId, changes: z.array(z.unknown()).refine(list => list.length <= MAX_CHANGES) });
+const choicesStage = z.object({ choices: proposalChoices.optional() });
+const changesStage = (allowed: string[], limit: number) => z.array(change.refine(c => allowed.includes(c.field) && c.value.length <= limit))
+  .refine(list => new Set(list.map(c => c.field)).size === list.length);
+function stage(schema: z.ZodType, value: unknown, message: string) {
+  if (!schema.safeParse(value).success) throw new AssistantError(message);
+}
+
 export function readProposal(input: unknown): Proposal {
   if (!input || typeof input !== "object")
     throw new AssistantError(
       "Kërkesa nuk u kuptua. Provo ta shkruash më qartë.",
     );
+  // A list has none of a proposal's fields: it is read as an object without them, and refused below, as before.
+  const read = Array.isArray(input) ? {} : input;
+  stage(relationStage, read, "Lidhja me planin nuk është e vlefshme.");
+  stage(coreStage, read, "Përgjigjja e asistentit nuk është e vlefshme.");
+  stage(choicesStage, read, "Zgjedhje të pavlefshme.");
   const p = input as Proposal;
-  if (p.planRelation != null && !["continue", "new"].includes(p.planRelation)) throw new AssistantError("Lidhja me planin nuk është e vlefshme.");
-  if (
-    !actions.includes(p.action) ||
-    typeof p.message !== "string" ||
-    p.message.length > 2000 ||
-    (p.id !== null && !uuid(p.id)) ||
-    !Array.isArray(p.changes) ||
-    p.changes.length > 12
-  )
-    throw new AssistantError("Përgjigjja e asistentit nuk është e vlefshme.");
-  if(p.choices!==undefined&&(!Array.isArray(p.choices)||p.choices.length>4||p.choices.some(c=>typeof c!=="string"||!c.trim()||c.length>160))) throw new AssistantError("Zgjedhje të pavlefshme.");
   if (p.action === "product_import" && (p.id !== null || p.changes.length > 1)) throw new AssistantError("Importi përdor vetëm CSV-në ngarkuar.");
   const allowed = ["operation_plan", "configuration_apply"].includes(p.action) ? ["steps"] : ["operation_resume", "configuration_resume"].includes(p.action) ? ["plan_id"] : p.action === "product_import" ? ["fields"] : fields[p.action.split("_")[0]] ?? [];
-  const seen = new Set<string>();
-  for (const change of p.changes) {
-    if (
-      !change ||
-      !allowed.includes(change.field) ||
-      typeof change.value !== "string" ||
-      change.value.length > (["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft"].includes(p.action) ? 24000 : 8000) ||
-      seen.has(change.field)
-    )
-      throw new AssistantError("Asistenti propozoi një fushë të pavlefshme.");
-    seen.add(change.field);
-  }
+  stage(changesStage(allowed, ["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft"].includes(p.action) ? 24000 : 8000),
+    p.changes, "Asistenti propozoi një fushë të pavlefshme.");
   if (p.action.endsWith("_update") && p.action !== "profile_update" && !p.id)
     throw new AssistantError("Specifiko cilin element dëshiron të ndryshosh.");
   if (p.action.endsWith("_create") && p.id)

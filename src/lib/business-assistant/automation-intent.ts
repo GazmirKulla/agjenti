@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { AssistantError } from "./model";
 
 /** Model-authored intent only. Server assessments and approvals are separate. */
@@ -7,28 +8,24 @@ export type AutomationIntent = {
   clarificationQuestions: string[];
 };
 
-const strings = { type: "array", maxItems: 16, items: { type: "string", maxLength: 500 } };
-export const automationIntentSchema = {
-  type: ["object", "null"], additionalProperties: false,
-  required: ["requestedBehaviors", "assumptions", "clarificationQuestions"],
-  properties: {
-    requestedBehaviors: { type: "array", minItems: 1, maxItems: 16, items: {
-      type: "object", additionalProperties: false, required: ["description", "capabilityKeys"],
-      properties: { description: { type: "string", maxLength: 500 }, capabilityKeys: strings },
-    } },
-    assumptions: strings, clarificationQuestions: strings,
-  },
-};
+/**
+ * The intent the model writes for an automation plan, written once with Zod: one to 16 requested behaviors, each
+ * with a description and capability keys, and up to 16 assumptions and questions. Limits the model is told
+ * (lengths, counts) are part of its schema; that no text is blank is the server's own check.
+ */
+const text = z.string().max(500).refine(value => value.trim().length > 0);
+const texts = z.array(text).max(16);
+export const automationIntentContract = z.object({
+  requestedBehaviors: z.array(z.object({ description: text, capabilityKeys: texts })).min(1).max(16),
+  assumptions: texts,
+  clarificationQuestions: texts,
+});
 
+/** Null when there is no automation; extra keys the model adds (approvals, readiness) are never read. */
 export function readAutomationIntent(raw: unknown): AutomationIntent | undefined {
   if (raw == null) return undefined;
-  const invalid = () => { throw new AssistantError("Propozimi i automatizimit nuk është i vlefshëm."); };
-  const list = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 16 && v.every(s => typeof s === "string" && s.trim().length > 0 && s.length <= 500);
-  if (typeof raw !== "object" || Array.isArray(raw)) return invalid();
-  const v = raw as AutomationIntent;
-  if (!Array.isArray(v.requestedBehaviors) || !v.requestedBehaviors.length || v.requestedBehaviors.length > 16 || !list(v.assumptions) || !list(v.clarificationQuestions)) return invalid();
-  for (const b of v.requestedBehaviors) {
-    if (!b || typeof b.description !== "string" || !b.description.trim() || b.description.length > 500 || !list(b.capabilityKeys)) return invalid();
-  }
-  return { requestedBehaviors: v.requestedBehaviors.map(b => ({ description: b.description, capabilityKeys: [...new Set(b.capabilityKeys)] })), assumptions: v.assumptions, clarificationQuestions: v.clarificationQuestions };
+  const read = automationIntentContract.safeParse(raw);
+  if (!read.success) throw new AssistantError("Propozimi i automatizimit nuk është i vlefshëm.");
+  const { requestedBehaviors, assumptions, clarificationQuestions } = read.data;
+  return { requestedBehaviors: requestedBehaviors.map(b => ({ description: b.description, capabilityKeys: [...new Set(b.capabilityKeys)] })), assumptions, clarificationQuestions };
 }
