@@ -98,7 +98,7 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
       {a ? <input type="hidden" name="instructions" value={a.instructions} /> : <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="form-label mb-0">
-            Udhëzimet për Agjentin (Prompt)
+            Udhëzimet për Agjentin
           </span>
         </div>
         <textarea
@@ -137,7 +137,7 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
       <PageHeading
         level={embedded ? 2 : 1}
         title="Komunikimi dhe stafi"
-        description={`Si flet dhe çfarë bën Agjenti me klientët e ${business.name} në Instagram dhe WhatsApp. Kontaktet dhe orari janë te Biznesi, oferta dhe faktet te Oferta.`}
+        description={`Si flet dhe çfarë bën Agjenti me klientët e ${business.name} në Instagram dhe WhatsApp. Kontaktet dhe orari janë te Biznesi, çmimet dhe faktet te Njohuritë.`}
       >
         <div className="agent-heading-actions">
           <Link href={`/b/${slug}/agents/memory`} className="btn btn-ghost">Preferencat dhe shembujt</Link>

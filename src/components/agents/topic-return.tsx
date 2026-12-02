@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 
 /** The Agjenti topics an editor can be opened from; anything else in ?nga= is ignored. */
 const topics: Record<string, string> = {
-  "agents/business": "Biznesi", knowledge: "Oferta", "agents/orders": "Kur klienti porosit", "agents/bookings": "Kur klienti rezervon", agents: "Komunikimi dhe stafi", "agents/test": "Provo Agjentin",
+  "agents/business": "Biznesi", knowledge: "Njohuritë", "agents/orders": "Kur klienti porosit", "agents/bookings": "Kur klienti rezervon", agents: "Komunikimi dhe stafi", "agents/test": "Provo Agjentin",
   "agents/learn": "Mëso Agjentin",
 };
 /**

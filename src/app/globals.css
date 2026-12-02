@@ -4810,6 +4810,14 @@ html:has(.native-business-content:has(.inbox-workspace)) body.min-h-screen {
 .instruction-facts-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .instruction-facts-ok { margin: 0; color: var(--accent); font-size: 13px; font-weight: 600; }
 .instruction-facts-error { margin: 0; color: var(--danger); font-size: 13px; }
+.instruction-facts-proposal li small { color: var(--ink-muted); font-size: 12px; }
+.instruction-conflict blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid #f5a524; border-radius: 6px; background: color-mix(in srgb, #f5a524 8%, transparent); white-space: pre-line; overflow-wrap: anywhere; }
+.instruction-conflict-choices { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; border: 0; }
+.instruction-conflict-choice { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.instruction-conflict-choice:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.instruction-conflict-choice input { margin-top: 3px; }
+.instruction-conflict-choice span { display: grid; gap: 2px; }
+.instruction-conflict-choice small { color: var(--ink-muted); font-size: 12px; }
 .instruction-facts-more { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; }
 .chat-knowledge-used { margin: 4px 0 0 44px; color: var(--ink-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .chat-knowledge-used span { font-weight: 600; }

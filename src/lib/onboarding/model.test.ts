@@ -209,19 +209,19 @@ describe("onboarding answers", () => {
       },
     });
   });
-  it("personalizes instructions without inventing business facts", () => {
-    const result = initialInstructions(completeAnswers);
-    expect(result).toContain("Zana");
-    expect(result).toContain("workflow");
-    expect(result).toContain("Mos shpik");
-    expect(result).toContain("personalizime");
+  it("writes only what the owner said, never what a setting or a platform rule already decides", () => {
+    const result = initialInstructions(parseAnswers({ ...completeAnswers, details: { ...completeAnswers.details,
+      customerProcess: "Klienti zgjedh modelin dhe dërgon foton.", handoffRules: "Ankesat për dërgesën i merr Ana." } }));
+    expect(result).toMatch(/^Je asistenti i biznesit Zana/);
+    expect(result).toContain("Klienti zgjedh modelin dhe dërgon foton.");
+    expect(result).toContain("Ankesat për dërgesën i merr Ana.");
+    // Test data: the lines the old template added. Tone and language are communication settings, missing information and
+    // staff are behaviour settings, capabilities come from the modules, and never inventing is a platform rule.
+    for (const repeated of ["ton miqësor", "Mos shpik", "kërko ndihmën e stafit", "Aftësitë e kërkuara", "Qëllimet e Agjentit", "nuk konfirmon kryerjen"])
+      expect(result).not.toContain(repeated);
   });
-  it("uses recommended agent defaults when optional capability choices are skipped", () => {
-    const result = initialInstructions(
-      parseAnswers({ ...completeAnswers, agentCapabilities: [] }),
-    );
-    expect(result).toContain("Aftësitë e kërkuara");
-    expect(result).toContain("rekomandon produkte nga katalogu");
+  it("leaves out a field the owner did not name", () => {
+    expect(initialInstructions(parseAnswers({ ...completeAnswers, businessType: "other" }))).not.toContain("Fusha:");
   });
   it("uses inventory size, offering, automation and volume for advice independently of team size", () => {
     const small = recommendations({

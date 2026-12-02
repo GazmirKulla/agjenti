@@ -75,7 +75,7 @@ export default async function SettingsPage({
               </Link>
               <Link className="settings-agent-link" href={`/b/${slug}/knowledge`}>
                 <Icon name="knowledge" size={18} />
-                <span><b>Oferta</b><small>Produktet, shërbimet dhe pyetjet e shpeshta</small></span>
+                <span><b>Njohuritë</b><small>Çmimet, faktet dhe pyetjet e shpeshta</small></span>
                 <span aria-hidden="true">→</span>
               </Link>
             </section>

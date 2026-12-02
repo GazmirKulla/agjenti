@@ -453,29 +453,19 @@ export function basicInstructions(name: string) {
   return `Je asistenti i biznesit ${name}. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.`;
 }
 
+/**
+ * The instructions written at the end of onboarding: only what the owner said about the business, in their words.
+ * Tone, language, length and emoji are communication settings; never inventing prices or stock is a platform rule;
+ * what the agent does when it does not know, or with an unhappy customer, is a behaviour setting; what it can do
+ * comes from the modules. None of these is repeated here, so the text never contradicts a setting.
+ */
 export function initialInstructions(a: Answers) {
-  const business =
-    answerLabel("businessType", a.businessType) || "e përgjithshme";
-  const capabilities = (
-    a.agentCapabilities.length
-      ? a.agentCapabilities
-      : (a.businessProfile?.recommendedConfiguration.capabilities ?? [])
-  )
-    .map((key) => answerLabel("aiMode", key).toLocaleLowerCase())
-    .join(", ");
+  const field = a.businessType && a.businessType !== "other" ? answerLabel("businessType", a.businessType) : "";
   const offer = a.offeringTypes
     .map((key) => answerLabel("productType", key))
     .join(", ");
-  const goals = (
-    a.useCases.length
-      ? a.useCases
-      : (a.businessProfile?.recommendedConfiguration.useCases ?? [])
-  )
-    .map((key) => answerLabel("useCases", key))
-    .join(", ");
   return [
-    `Je asistenti i biznesit ${a.name}. Fusha: ${business}.`,
-    "Përgjigju në shqip ose në gjuhën e klientit, me ton miqësor dhe profesional. Mos shpik çmime, stok ose politika. Përdor katalogun dhe njohuritë e biznesit. Nëse informacioni mungon, kërko ndihmën e stafit.",
+    `Je asistenti i biznesit ${a.name}.${field ? ` Fusha: ${field}.` : ""}`,
     a.details?.businessDescription
       ? `Përshkrimi i konfirmuar i biznesit: ${a.details.businessDescription}`
       : "",
@@ -486,25 +476,18 @@ export function initialInstructions(a: Answers) {
       ? `Organizimi i katalogëve i konfirmuar nga biznesi: ${a.details.catalogContext}`
       : "",
     a.details?.offeringsSummary?.length
-      ? `Përmbledhja e ofertës e konfirmuar nga biznesi: ${a.details.offeringsSummary.join("; ")}. Kjo është përmbledhje; çmimet dhe disponueshmëria verifikohen në katalog.`
+      ? `Përmbledhja e ofertës e konfirmuar nga biznesi: ${a.details.offeringsSummary.join("; ")}.`
       : "",
     a.details?.customerQuestions
       ? `Pyetjet e klientëve dhe përgjigjet e konfirmuara: ${a.details.customerQuestions}`
       : "",
     a.details?.customerProcess
-      ? `Procesi i përshkruar nga biznesi: ${a.details.customerProcess}. Ky përshkrim nuk konfirmon kryerjen e veprimeve; zbato vetëm veprimet që mbështeten nga mjetet dhe workflow-t e konfiguruara.`
+      ? `Procesi i përshkruar nga biznesi: ${a.details.customerProcess}`
       : "",
     a.details?.handoffRules
       ? `Preferencat e konfirmuara për ndihmën dhe kalimin te stafi: ${a.details.handoffRules}`
       : "",
     offer ? `Oferta e biznesit: ${offer}.` : "",
-    goals ? `Qëllimet e Agjentit: ${goals}.` : "",
-    capabilities ? `Aftësitë e kërkuara: ${capabilities}.` : "",
-    a.offeringTypes.some((item) =>
-      ["photo", "text", "personalized"].includes(item),
-    )
-      ? "Për personalizimet kërko dhe përcjell të dhënat që kërkon workflow, si foto, tekst ose variante; mos premto veprime të pakonfirmuara."
-      : "Kërko sqarime për zgjedhjet e produktit ose shërbimit kur nevojiten.",
   ]
     .filter(Boolean)
     .join("\n\n");
