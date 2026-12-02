@@ -63,6 +63,11 @@ export async function enqueueWorkflowMessage(message: NormalizedIncomingMessage)
  * must answer) commits without a reply: the job ends there and job.status becomes "suspended". gapMessage is the
  * stored customer message a knowledge gap came from. Returns the gap as the database recorded it.
  */
+/** The turn's events for recording; a missing-knowledge reading names the customer's message it came from. */
+function turnEvents(job: WorkflowJob, turn: AgentTurnResult, gapMessage: string | null) {
+    return (turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const,
+        ...(event.capability === "customer.knowledge_gap" && gapMessage ? { ref: `message:${gapMessage}` } : {}) }));
+}
 export async function prepareWorkflowReply(job: WorkflowJob, conversationId: string, revision: number, turn: AgentTurnResult, gapMessage: string | null = null) {
     if (isIsolatedExecution()) refuseIsolatedEffect("background_job", "prepare_workflow_reply");
     if (turn.nextState.runtime) {
@@ -98,8 +103,10 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token },
             ...(turn.suspended ? {} : { reply: { text: turn.reply, presentedTargetIds: envelope.targetIds } }), gap });
         if (turn.suspended) {
-            // Nothing to send: the database ended the job with the checkpoint. Recorded once, never on a replay.
-            if (!receipt.replayed) await recordCapabilityEvents((turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const })));
+            // Nothing to send: the database ended the job with the checkpoint. Recorded once, never on a replay; the
+            // customer's message is named so Shëndeti opens the conversation on it.
+            if (!receipt.replayed) await recordCapabilityEvents([...turnEvents(job, turn, gapMessage), { businessId: job.business_id, capability: "customer.reply",
+                point: "suspended", reason: "awaiting_knowledge", mode: "live", conversationId, ref: gapMessage ? `message:${gapMessage}` : `job:${job.id}` }]);
             job.conversation_id = conversationId;
             job.process_runtime = true;
             job.reply = null;
@@ -115,7 +122,7 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             job.reply_media = replyMedia(data.reply_media);
         } else {
             // Committed just now (never on a replay): what this turn started and ended.
-            await recordCapabilityEvents((turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const })));
+            await recordCapabilityEvents(turnEvents(job, turn, gapMessage));
             job.reply = turn.reply;
             job.reply_media = turn.productPhotos?.length ? await attachReplyMedia(job, turn.productPhotos.map(photo => photo.productId)) : null;
         }
@@ -284,11 +291,8 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             }
             if (job.status === "prepared")
                 await sendPrepared(job);
-            else if (job.status === "suspended")
-                // The turn committed without a message: the owner was asked, the customer is not written to.
-                await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "suspended", reason: "awaiting_knowledge", mode: "live",
-                    conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}` }]);
-            else
+            // A suspended turn committed without a message (the owner was asked) and was recorded with its commit.
+            else if (job.status !== "suspended")
             {
                 await db.from("workflow_inbound_queue").update({ status: "ignored", leased_until: null }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", "processing").throwOnError();
                 await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "ignored", reason: skipped ?? "no_reply_prepared", mode: "live", ref: `job:${job.id}` }]);

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[] }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[], record: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: m.from }) }));
 vi.mock("./handle-inbound", () => ({ handleInboundMessage: m.handle }));
+vi.mock("@/lib/tracking/events", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/tracking/events")>()), recordCapabilityEvents: m.record }));
 vi.mock("@/lib/instagram/send", () => ({ sendInstagramText: m.send, sendInstagramImage: m.sendImage }));
 vi.mock("@/lib/crypto/tokens", () => ({ decryptSecret: () => "test-token" }));
 import { runWorkflowQueue, prepareWorkflowReply, enqueueWorkflowMessage } from "./workflow-queue";
@@ -296,6 +297,21 @@ describe("a turn suspended for missing knowledge", () => {
             p_gap: { question: "A bëjmë dërgesa në Kosovë?", requestId: null } });
         expect(queued).toMatchObject({ status: "suspended", reply: null });
         expect(gap).toEqual({ requestId: "request", created: true, linkId: "link" });
+    });
+    it("records the gap and the silence once, naming the customer's message so Shëndeti opens the conversation on it", async () => {
+        const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        const turn = gapTurn(state, { capabilityEvents: [{ capability: "customer.knowledge_gap", conversationId: "conversation", ref: "job:1:customer", point: "suspended" }] } as Partial<AgentTurnResult>);
+        const message = "11111111-2222-4333-8444-555555555555";
+        m.rpc.mockResolvedValue({ data: { replayed: false, revision: 5, state, gap: { requestId: "request", created: true, linkId: "link" } }, error: null });
+        await prepareWorkflowReply({ ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage }, "conversation", 4, turn, message);
+        expect(m.record).toHaveBeenCalledExactlyOnceWith([
+            expect.objectContaining({ capability: "customer.knowledge_gap", point: "suspended", ref: `message:${message}` }),
+            expect.objectContaining({ capability: "customer.reply", point: "suspended", reason: "awaiting_knowledge", ref: `message:${message}` }),
+        ]);
+        m.record.mockClear();
+        m.rpc.mockResolvedValue({ data: { replayed: true, revision: 5, state, gap: { requestId: "request", created: false, linkId: "link" } }, error: null });
+        await prepareWorkflowReply({ ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage }, "conversation", 4, turn, message);
+        expect(m.record).not.toHaveBeenCalled();
     });
     it("refuses silence that would leave a process question, approval or handoff unsaid", async () => {
         const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
