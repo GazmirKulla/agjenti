@@ -88,17 +88,13 @@ export function ThreadClient(props: {
   const keepScroll = useRef<number | null>(null);
   const latestIds = new Set(props.messages.map((m) => m.id));
   const escalationOf = new Map((props.escalations ?? []).map((e) => [e.messageId, e]));
-  // A link from Shëndeti (?message=…) opens the conversation on that message.
+  // A link from Shëndeti (?message=…) opens the conversation on that message, loading earlier pages until it is shown.
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  const focusPages = useRef(0);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("message");
-    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
-    // After the list has scrolled to its latest message.
-    const timer = setTimeout(() => {
-      setFocusId(id);
-      document.getElementById(`message-${id}`)?.scrollIntoView({ block: "center" });
-    }, 60);
-    return () => clearTimeout(timer);
+    if (id && /^[0-9a-f-]{36}$/i.test(id)) setFocusTarget(id);
   }, []);
   // Cleared messages leave nothing older to show either.
   const messages = props.messages.length ? [...(earlier?.messages ?? []).filter((m) => !latestIds.has(m.id)), ...props.messages] : [];
@@ -119,6 +115,25 @@ export function ThreadClient(props: {
       setLoadingOlder(false);
     }
   }
+  const focusShown = focusTarget ? messages.some((m) => m.id === focusTarget) : false;
+  useEffect(() => {
+    if (!focusTarget) return;
+    if (focusShown) {
+      // After the list has scrolled (to its latest message, or back after an earlier page).
+      const timer = setTimeout(() => {
+        setFocusId(focusTarget);
+        document.getElementById(`message-${focusTarget}`)?.scrollIntoView({ block: "center" });
+        setFocusTarget(null);
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+    if (loadingOlder) return;
+    // Not among the messages read so far: one earlier page at a time, at most 20; otherwise the conversation stays as it is.
+    if (older && !olderError && focusPages.current < 20) { focusPages.current++; void loadOlder(); }
+    else setFocusTarget(null);
+    // loadOlder is a new function each render; the effect follows the target, whether it is shown and the paging state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTarget, focusShown, loadingOlder, older, olderError]);
   useLayoutEffect(() => {
     const list = messageList.current;
     if (list && keepScroll.current !== null) {
