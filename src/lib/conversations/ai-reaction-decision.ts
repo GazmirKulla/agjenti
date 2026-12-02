@@ -4,6 +4,8 @@ import { modelFor } from "@/lib/agents/generate";
 import type { ConversationStatePayload } from "@/lib/workflows/engine";
 import type { ConversationMessage } from "@/lib/workflows/guidance";
 import { reactionCapabilities } from "./reactions";
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
 
 /** Prompt text: prompts/agjenti-i-klienteve/reagimi-me-emoji.md */
 export const REACTION_DECISION_PROMPT = () => prompt("agjenti-i-klienteve/reagimi-me-emoji");
@@ -28,6 +30,30 @@ export function hasUnfinishedWork(state: ConversationStatePayload): boolean {
   return Boolean(runtime.handoffRequested || Object.keys(runtime.offers).length
     || Object.values(runtime.instances).some(instance => !["completed", "cancelled", "failed"].includes(instance.status)
       || instance.action?.status === "running" || instance.action?.status === "unknown"));
+}
+
+export const REACTION_CLASSIFICATIONS = ["positive_closure", "ongoing", "unresolved", "negative", "ambiguous"] as const;
+/** The model's reading of the conversation for a reaction, written once with Zod. The emoji is one the channel
+ * supports, or null (written as a typed enum, as the model has always been asked). Extra keys are ignored. */
+export const reactionContract = (supported: readonly string[]) => {
+  const choices: (string | null)[] = [...supported, null];
+  return z.object({
+    classification: z.enum(REACTION_CLASSIFICATIONS),
+    unresolvedWork: z.boolean(),
+    emoji: z.literal(choices as [string | null, ...(string | null)[]]).meta({ type: ["string", "null"] }),
+    confidence: z.number(),
+    evidence: z.string(),
+  });
+};
+
+/** A reaction only for a confident, quoted positive closure with nothing left open; anything else is no reaction. */
+export function acceptReaction(value: unknown, supported: readonly string[], text: string): string | null {
+  const read = reactionContract(supported).safeParse(value);
+  if (!read.success) return null;
+  const { classification, unresolvedWork, emoji, confidence, evidence } = read.data;
+  if (classification !== "positive_closure" || unresolvedWork || confidence < .95 || confidence > 1 || emoji === null
+    || !evidence.trim() || !text.includes(evidence)) return null;
+  return emoji;
 }
 
 /** Optional, conservative social judgement. This cannot authorize a business
@@ -60,22 +86,11 @@ export async function decideAiReaction(input: {
       model: modelFor("utility"), store: false, max_output_tokens: 350,
       instructions: REACTION_DECISION_PROMPT(),
       input: JSON.stringify({ history, currentMessage: text, preparedReply: context.preparedReply, allowedEmoji: supported }),
-      text: { format: { type: "json_schema", name: "ai_reaction_context", strict: true, schema: {
-        type: "object", additionalProperties: false,
-        required: ["classification", "unresolvedWork", "emoji", "confidence", "evidence"],
-        properties: {
-          classification: { type: "string", enum: ["positive_closure", "ongoing", "unresolved", "negative", "ambiguous"] },
-          unresolvedWork: { type: "boolean" }, emoji: { type: ["string", "null"], enum: [...supported, null] },
-          confidence: { type: "number" }, evidence: { type: "string" },
-        },
-      } } },
+      text: { format: { type: "json_schema", name: "ai_reaction_context", strict: true, schema: modelJsonSchema(reactionContract(supported)) } },
     });
     if (response.status !== "completed") return none("classification_unavailable");
-    const value = JSON.parse(response.output_text);
-    if (!value || value.classification !== "positive_closure" || value.unresolvedWork !== false
-      || typeof value.confidence !== "number" || value.confidence < .95 || value.confidence > 1
-      || !supported.some(emoji => emoji === value.emoji)
-      || typeof value.evidence !== "string" || !value.evidence.trim() || !text.includes(value.evidence)) return none("not_positive_closure");
-    return { kind: "reaction", emoji: value.emoji, reason: "contextual_positive_closure" };
+    const emoji = acceptReaction(JSON.parse(response.output_text), supported, text);
+    if (emoji === null) return none("not_positive_closure");
+    return { kind: "reaction", emoji, reason: "contextual_positive_closure" };
   } catch { return none("classification_unavailable"); }
 }
