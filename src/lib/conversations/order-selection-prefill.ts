@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
 import type { LinkedField } from "@/lib/integrations/linked-catalog";
 import type { OrderProduct } from "@/lib/products/order-products";
 
@@ -41,17 +43,19 @@ export function selectionInput(product: OrderProduct) {
   };
 }
 
-const sure = { type: "boolean" } as const;
-const evidence = { type: "string" } as const;
-const item = (properties: Record<string, unknown>) =>
-  ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
-
-export const selectionSchema = item({
-  variant: item({ id: { type: "string" }, evidence, sure }),
-  options: { type: "array", items: item({ key: { type: "string" }, value_id: { type: "string" }, evidence, sure }) },
-  addons: { type: "array", items: item({ id: { type: "string" }, evidence, sure }) },
-  fields: { type: "array", items: item({ key: { type: "string" }, value: { type: "string" }, evidence, sure }) },
+/**
+ * What the model is asked to fill, written once with Zod: each pick with its evidence and whether the model is
+ * sure. The reading stays tolerant (checkSelection keeps only sure picks that exist on the product and drops the
+ * rest one by one), so the contract only describes the shape here.
+ */
+const pick = <S extends z.ZodRawShape>(shape: S) => z.object({ ...shape, evidence: z.string(), sure: z.boolean() });
+export const selectionContract = z.object({
+  variant: pick({ id: z.string() }),
+  options: z.array(pick({ key: z.string(), value_id: z.string() })),
+  addons: z.array(pick({ id: z.string() })),
+  fields: z.array(pick({ key: z.string(), value: z.string() })),
 });
+export const selectionSchema = modelJsonSchema(selectionContract);
 
 type Raw = Record<string, unknown>;
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter((x): x is Raw => Boolean(x) && typeof x === "object") : []);

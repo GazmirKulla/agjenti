@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/generate";
 import { prompt } from "@/lib/ai/prompts/files";
@@ -112,15 +114,13 @@ function workflowFieldLabels(processes: ConversationContext["processes"]) {
   return [...labels].slice(0, 25);
 }
 
-const schema = {
-  type: "object",
-  additionalProperties: false,
-  required: [...PREFILL_FIELDS],
-  properties: Object.fromEntries(PREFILL_FIELDS.map((key) => [key, {
-    type: "object", additionalProperties: false, required: ["value", "evidence"],
-    properties: { value: { type: "string" }, evidence: { type: "string" } },
-  }])),
-};
+/**
+ * What the model is asked to fill, written once with Zod: a value and its evidence for every field. The reading
+ * stays tolerant, field by field: checkValue keeps a value only when it fits its field, and a bad field is
+ * dropped without losing the others, so the contract only describes the shape here.
+ */
+export const prefillContract = z.object(Object.fromEntries(PREFILL_FIELDS.map((key) => [key, z.object({ value: z.string(), evidence: z.string() })])));
+const schema = modelJsonSchema(prefillContract);
 
 /** Null when the conversation is not in this business. */
 export async function prefillForm(db: SupabaseClient, businessId: string, conversationId: string, kind: FormKind): Promise<Prefill | null> {
