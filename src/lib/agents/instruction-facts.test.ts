@@ -63,6 +63,7 @@ it("keeps a conflict only about a known setting, for another of its values, quot
 it("removes a statement with the blank space it leaves", () => {
   expect(withoutQuote(filiz, staff)).toBe("Je asistenti i biznesit Filiz Store.\n\nPërgjigju me ton miqësor.\n\nKlienti porosit në website dhe paguan me kartë.");
   expect(withoutQuote("A\n\nB këtu.\n\nC", "B këtu.")).toBe("A\n\nC");
+  expect(withoutQuote("A\r\n\r\nB këtu.\r\n\r\nC", "B këtu.")).toBe("A\n\nC");
   // A label left without its content goes with it.
   expect(withoutQuote("A\n\nPreferencat për stafin: Në çdo rast kur nuk di.\n\nC", "Në çdo rast kur nuk di.")).toBe("A\n\nC");
   expect(withoutQuote("A\n\nTjetër: X. Y.\n\nC", "Y.")).toBe("A\n\nTjetër: X.\n\nC");

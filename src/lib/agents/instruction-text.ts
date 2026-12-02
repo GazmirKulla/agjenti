@@ -12,10 +12,12 @@ export const reviewedSettings: Record<ReviewedSetting, { label: string; values: 
   emoji: { label: "Emoji", values: { light: "Me masë", none: "Pa emoji" } },
 };
 
-/** The instructions without one statement: the exact span and the blank space it leaves. A line left with only its
+/** The instructions without one statement: the exact span and the blank space it leaves, with "\n" line breaks. A line left with only its
  * label (text ending in ":") goes with it. Shared by the page's preview and the server, which applies the same edit
  * when the owner keeps the setting. */
-export function withoutQuote(source: string, quote: string) {
+export function withoutQuote(text: string, quote: string) {
+  // Text pasted on some systems keeps "\r\n": lines are read the same way either way.
+  const source = text.replace(/\r\n?/g, "\n");
   const at = source.indexOf(quote);
   if (at < 0) return source.trim();
   const lineStart = source.lastIndexOf("\n", at) + 1;
