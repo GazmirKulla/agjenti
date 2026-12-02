@@ -8,6 +8,11 @@ const menuLabels: Partial<Record<ModuleId, string>> = {
   activity: "Aktiviteti", reports: "Raportet", services: "Shërbimet", orders: "Porositë", bookings: "Rezervimet",
   calendar: "Kalendari", catalogs: "Katalogët", customers: "Klientët", knowledge: "Njohuritë", workflows: "Proceset",
 };
+/** What the Agent keeps doing while a section is out of the menu, and where that is switched off. */
+const whileHidden: Partial<Record<ModuleId, { text: string; href: string; link: string }>> = {
+  orders: { text: "Agjenti vazhdon të marrë porosi edhe kur Porositë nuk janë në menu.", href: "integrations", link: "Ndal porositë te Kanalet →" },
+  bookings: { text: "Agjenti vazhdon të rezervojë edhe kur Rezervimet nuk janë në menu.", href: "agents/process?tab=bookings", link: "Ndal rezervimet te Sjellja →" },
+};
 const groups: { title: string; description: string; ids: ModuleId[] }[] = [
   { title: "Kryesore", description: "Në krye të menusë.", ids: ["activity", "reports", "customers"] },
   { title: "Oferta", description: "Te Menaxhimi: çfarë shet ose ofron biznesi.", ids: ["products", "services", "catalogs"] },
@@ -30,6 +35,7 @@ export function ModulesSettingsPanel({ slug, profile, allowed, itemsLabel, provi
       label: id === "products" ? itemsLabel : menuLabels[id] ?? moduleRegistry[id].label,
       summary: moduleRegistry[id].description, details: moduleDetails[id] ?? null,
       allowed: permitted.has(id), shown: profile.navigationItems.includes(id),
+      ...(whileHidden[id] ? { whileHidden: whileHidden[id] } : {}),
     })),
   }));
   return <ModulesManager slug={slug} groups={data} provisioning={provisioning} />;

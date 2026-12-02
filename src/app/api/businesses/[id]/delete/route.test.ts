@@ -47,7 +47,7 @@ beforeEach(() => {
   mocks.getUser.mockResolvedValue({ data: { user: { id: "user-a" } } });
   mocks.admin.mockResolvedValue(true);
   mocks.maybeSingle.mockResolvedValue({
-    data: { slug: "lule" },
+    data: { slug: "lule", name: "Lule  Shop" },
     error: null,
   });
   mocks.deleteBusiness.mockResolvedValue({
@@ -74,6 +74,17 @@ describe("DELETE business API", () => {
   it("requires the exact business slug", async () => {
     const response = await request({ confirmSlug: "wrong" });
     expect(response.status).toBe(400);
+    expect(mocks.deleteBusiness).not.toHaveBeenCalled();
+  });
+
+  it("deletes when the typed name matches, with any spacing or case", async () => {
+    expect((await request({ confirmName: "lule shop" })).status).toBe(200);
+    expect(mocks.deleteBusiness).toHaveBeenCalledWith("biz-a");
+  });
+
+  it("refuses a name that is not the business's", async () => {
+    expect((await request({ confirmName: "Lule" })).status).toBe(400);
+    expect((await request({ confirmName: "" })).status).toBe(400);
     expect(mocks.deleteBusiness).not.toHaveBeenCalled();
   });
 

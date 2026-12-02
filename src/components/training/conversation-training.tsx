@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./conversation-training.css";
 import { TrainingReview } from "./training-review";
 import { stepOf, timeLeft } from "./progress";
+import { albanianDate } from "@/lib/dates/albanian-date";
+import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
 
 type Session = {
   id: string; source: "inbox" | "instagram_export"; status: "uploading" | "queued" | "running" | "ready" | "failed" | "cancelled";
@@ -15,7 +17,7 @@ type Session = {
 type State = { enabled?: boolean; lookbackDays?: number; instagramHistory?: boolean; importPeriods?: number[]; analysisLimits?: number[]; sessions: Session[]; keptMessages: number };
 
 const ACTIVE = new Set(["uploading", "queued", "running"]);
-const date = (value?: string | null) => (value ? new Date(value).toLocaleDateString("sq-AL", { day: "numeric", month: "short", year: "numeric" }) : "");
+const date = (value?: string | null) => albanianDate(value);
 const MAX_BYTES = 100 * 1024 * 1024;
 const PERIODS: Record<number, string> = { 30: "Muaji i fundit", 90: "3 muajt e fundit", 180: "6 muajt e fundit" };
 const DESTINATIONS: [string, string][] = [["style", "Stili i komunikimit"], ["example", "Shembuj realë"], ["knowledge", "Njohuri"], ["product", "Produkte"], ["service", "Shërbime"], ["profile", "Profili i biznesit"], ["workflow", "Procese"], ["gap", "Pyetje pa përgjigje"]];
@@ -119,6 +121,62 @@ export function ConversationTraining({ slug }: { slug: string }) {
   // One step is current; the ones before it are done. Prano applies a suggestion at once, so reviewing and
   // applying are one step, and the test compares the agent now with the suggestions still open.
   const step = reviewing ? 2 : active || state?.sessions.length ? 1 : 0;
+  // One import as one row: what it is, a short summary, one main action; the rest in its menu and its details.
+  const session = (s: Session) => {
+    const pct = s.progress.total ? Math.min(100, Math.round(((s.progress.done ?? 0) / s.progress.total) * 100)) : ACTIVE.has(s.status) ? 5 : 100;
+    const findings = DESTINATIONS.filter(([key]) => s.stats.suggestions?.[key]).map(([key, label]) => `${label.toLowerCase()} ${s.stats.suggestions?.[key]}`).join(", ");
+    const actions: RowMenuItem[] = [
+      ...(s.source === "inbox" && s.history?.addToInbox && !ACTIVE.has(s.status)
+        ? [{ label: busy === "retry" ? "Po nis…" : "Provo përsëri shtimin te Bisedat", disabled: disabled, onSelect: () => void retry(s.id) }] : []),
+      { label: "Fshi importin", danger: true, disabled: !!busy, onSelect: () => void remove(s.id) },
+    ];
+    const failed = s.status === "failed" || s.status === "cancelled";
+    return (
+      <li key={s.id} className={`training-session is-${s.status}`}>
+        <div className="training-session-head">
+          <b>{s.historyOnly ? "Shtimi te Bisedat (riprovim)" : s.source === "inbox" ? "Bisedat" : "Eksporti i Instagram-it"}</b>
+          <span>{date(s.created_at)}</span>
+          <span className={`training-session-state${failed ? " is-failed" : ACTIVE.has(s.status) ? " is-running" : ""}`}>{failed ? "Nuk përfundoi" : ACTIVE.has(s.status) ? "Në punë" : "Gati"}</span>
+          <RowMenu label={`Më shumë për importin e ${date(s.created_at)}`} items={actions} />
+        </div>
+        {ACTIVE.has(s.status) && (
+          <>
+            <div className="training-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
+            <p className="training-note">{s.status === "uploading" ? "Po ngarkohet…" : s.progress.label || "Në radhë…"}
+              {s.status !== "uploading" && [stepOf(s), timeLeft(s.progress)].filter(Boolean).length > 0 && ` (${[stepOf(s), timeLeft(s.progress)].filter(Boolean).join(" · ")})`}
+              {" "}Mund ta mbyllësh faqen: vazhdon vetë.</p>
+            {s.error && <p className="training-warning">{s.error}</p>}
+          </>
+        )}
+        {s.status === "ready" && (
+          <p className="training-summary">
+            {s.stats.conversations ?? 0} biseda
+            {s.stats.suggestions ? ` · ${s.stats.analysedConversations ?? 0} të lexuara nga AI · ${findings || "asgjë e re"}` : ""}
+            {s.stats.firstAt && ` · ${date(s.stats.firstAt)} – ${date(s.stats.lastAt)}`}
+          </p>
+        )}
+        {s.status === "ready" && (
+          <details className="training-details">
+            <summary>Detajet</summary>
+            <p className="training-note">
+              {s.stats.messages ?? 0} mesazhe të reja{s.stats.duplicates ? ` (${s.stats.duplicates} ishin lexuar më parë)` : ""}.
+              {" "}Klientët: {s.stats.customerMessages ?? 0} · Ti: {s.stats.ownerMessages ?? 0}{s.stats.agentMessages ? ` · Agjenti: ${s.stats.agentMessages}` : ""}.
+              {s.stats.groupConversations ? ` ${s.stats.groupConversations} biseda grupi u anashkaluan.` : ""}
+              {s.stats.skippedFiles ? ` ${s.stats.skippedFiles} skedarë nuk u lexuan.` : ""}
+              {s.stats.inbox ? ` Te Bisedat: ${s.stats.inbox.messages} mesazhe në ${s.stats.inbox.conversations} biseda (${s.stats.inbox.created} të reja).` : ""}
+            </p>
+          </details>
+        )}
+        {s.stats.styleChanges?.map((c) => <p key={c} className="training-warning">{c}</p>)}
+        {s.stats.warnings?.map((w) => <p key={w} className="training-warning">{w}</p>)}
+        {failed && <p className="training-error">{s.error || "Importi nuk përfundoi."}</p>}
+        {s.status === "ready" && s.stats.suggestions && (
+          <button type="button" className={`btn ${reviewing === s.id ? "btn-ghost" : "btn-primary"} training-delete`} onClick={() => setReviewing(reviewing === s.id ? null : s.id)}>{reviewing === s.id ? "Mbyll" : "Shqyrto çfarë mësoi"}</button>
+        )}
+        {reviewing === s.id && <TrainingReview endpoint={endpoint} sessionId={s.id} onApplied={() => void load()} />}
+      </li>
+    );
+  };
   return (
     <div className="training">
       <ol className="training-steps" aria-label="Hapat">
@@ -133,7 +191,7 @@ export function ConversationTraining({ slug }: { slug: string }) {
         <div className="training-sources">
           <div className="training-source">
             <h3>Bisedat në Agjenti</h3>
-            <p>Bisedat e Instagram-it dhe WhatsApp-it që janë tashmë te Inbox-i, edhe historia që Instagram jep për to.</p>
+            <p>Bisedat e Instagram-it dhe WhatsApp-it që janë tashmë te Bisedat, me historinë që Instagram jep për to.</p>
             <div className="training-history">
               <label className="training-owner">
                 <span>Çfarë të importohet</span>
@@ -144,18 +202,23 @@ export function ConversationTraining({ slug }: { slug: string }) {
               {state?.instagramHistory !== false && (
                 <label className="training-check">
                   <input type="checkbox" checked={addToInbox} disabled={disabled} onChange={(e) => setAddToInbox(e.target.checked)} />
-                  <span>Shtoji historinë e Instagram-it edhe te Bisedat, si mesazhe të zakonshme. Nuk u dërgohet asgjë klientëve dhe agjenti nuk u përgjigjet këtyre bisedave.</span>
+                  <span>Shto edhe historinë e Instagram-it te Bisedat. Klientët nuk marrin asgjë.</span>
                 </label>
               )}
             </div>
             <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => void fromInbox()}>
-              {busy === "inbox" ? "Po nis…" : "Lexo bisedat e Inbox-it"}
+              {busy === "inbox" ? "Po nis…" : "Lexo bisedat"}
             </button>
           </div>
           <div className="training-source">
             <h3>Historia nga Instagram</h3>
             <p>Në Instagram: <b>Cilësimet → Qendra e llogarive → Informacioni yt → Shkarko informacionin</b>. Zgjidh vetëm <b>Mesazhet</b>, formatin <b>JSON</b> (ose HTML), dhe ngarko këtu skedarin ZIP.</p>
-            <input ref={input} type="file" className="field" accept=".zip,.json,.html,.htm,application/zip,application/json,text/html" multiple disabled={disabled} onChange={(e) => choose(e.target.files)} />
+            {/* The browser's own file field speaks its language ("Choose files"); the field stays, behind an Albanian button. */}
+            <label className="training-file">
+              <input ref={input} type="file" className="sr-only" accept=".zip,.json,.html,.htm,application/zip,application/json,text/html" multiple disabled={disabled} onChange={(e) => choose(e.target.files)} />
+              <span className="btn btn-ghost">Zgjidh eksportin</span>
+              <span className="training-file-name">{files.length ? files.map((file) => file.name).join(", ") : "Asnjë skedar i zgjedhur"}</span>
+            </label>
             <label className="training-owner">
               <span>Emri i llogarisë në Instagram <em>(opsionale)</em></span>
               <input className="field" value={ownerName} maxLength={120} disabled={disabled} placeholder="P.sh. Watchmaster" onChange={(e) => setOwnerName(e.target.value)} />
@@ -186,58 +249,14 @@ export function ConversationTraining({ slug }: { slug: string }) {
       {!!state?.sessions.length && (
         <section className="training-card" aria-labelledby="training-imports">
           <h2 id="training-imports">2. Importet</h2>
-          <ul className="training-sessions">
-            {state.sessions.map((s) => {
-              const pct = s.progress.total ? Math.min(100, Math.round(((s.progress.done ?? 0) / s.progress.total) * 100)) : ACTIVE.has(s.status) ? 5 : 100;
-              return (
-                <li key={s.id} className={`training-session is-${s.status}`}>
-                  <div className="training-session-head">
-                    <b>{s.historyOnly ? "Shtimi te Bisedat (riprovim)" : s.source === "inbox" ? "Inbox-i" : "Eksporti i Instagram-it"}</b>
-                    <span>{date(s.created_at)}</span>
-                  </div>
-                  {ACTIVE.has(s.status) && (
-                    <>
-                      <div className="training-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
-                      <p className="training-note">{s.status === "uploading" ? "Po ngarkohet…" : s.progress.label || "Në radhë…"}
-                        {s.status !== "uploading" && [stepOf(s), timeLeft(s.progress)].filter(Boolean).length > 0 && ` (${[stepOf(s), timeLeft(s.progress)].filter(Boolean).join(" · ")})`}
-                        {" "}Mund ta mbyllësh faqen: vazhdon vetë.</p>
-                      {s.error && <p className="training-warning">{s.error}</p>}
-                    </>
-                  )}
-                  {s.status === "ready" && (
-                    <p className="training-note">
-                      {s.stats.conversations ?? 0} biseda, {s.stats.messages ?? 0} mesazhe të reja
-                      {s.stats.duplicates ? ` (${s.stats.duplicates} ishin lexuar më parë)` : ""}.
-                      {" "}Klientët: {s.stats.customerMessages ?? 0} · Ti: {s.stats.ownerMessages ?? 0}{s.stats.agentMessages ? ` · Agjenti: ${s.stats.agentMessages}` : ""}.
-                      {s.stats.firstAt && ` Nga ${date(s.stats.firstAt)} deri ${date(s.stats.lastAt)}.`}
-                      {s.stats.groupConversations ? ` ${s.stats.groupConversations} biseda grupi u anashkaluan.` : ""}
-                      {s.stats.skippedFiles ? ` ${s.stats.skippedFiles} skedarë nuk u lexuan.` : ""}
-                      {s.stats.inbox ? ` Te Bisedat: ${s.stats.inbox.messages} mesazhe në ${s.stats.inbox.conversations} biseda (${s.stats.inbox.created} të reja).` : ""}
-                    </p>
-                  )}
-                  {s.status === "ready" && s.stats.suggestions && (
-                    <>
-                      <p className="training-note">
-                        Agjenti lexoi {s.stats.analysedConversations ?? 0} biseda dhe gjeti:{" "}
-                        {DESTINATIONS.filter(([key]) => s.stats.suggestions?.[key]).map(([key, label]) => `${label.toLowerCase()} ${s.stats.suggestions?.[key]}`).join(", ") || "asgjë të re"}.
-                      </p>
-                      {s.stats.styleChanges?.map((c) => <p key={c} className="training-warning">{c}</p>)}
-                      <button type="button" className="btn btn-primary training-delete" onClick={() => setReviewing(reviewing === s.id ? null : s.id)}>{reviewing === s.id ? "Mbyll" : "Shqyrto çfarë mësoi"}</button>
-                    </>
-                  )}
-                  {reviewing === s.id && <TrainingReview endpoint={endpoint} sessionId={s.id} onApplied={() => void load()} />}
-                  {s.stats.warnings?.map((w) => <p key={w} className="training-warning">{w}</p>)}
-                  {(s.status === "failed" || s.status === "cancelled") && <p className="training-error">{s.error || "Importi nuk përfundoi."}</p>}
-                  {s.source === "inbox" && s.history?.addToInbox && !ACTIVE.has(s.status) && (
-                    <button type="button" className="btn btn-ghost training-delete" disabled={disabled} onClick={() => void retry(s.id)}>
-                      {busy === "retry" ? "Po nis…" : "Provo përsëri shtimin te Bisedat"}
-                    </button>
-                  )}
-                  <button type="button" className="btn btn-ghost training-delete" disabled={!!busy} onClick={() => void remove(s.id)}>Fshi</button>
-                </li>
-              );
-            })}
-          </ul>
+          {/* The newest import and any still running are shown; the older ones fold away. */}
+          <ul className="training-sessions">{state.sessions.filter((s, index) => index === 0 || ACTIVE.has(s.status)).map(session)}</ul>
+          {state.sessions.some((s, index) => index > 0 && !ACTIVE.has(s.status)) && (
+            <details className="training-older">
+              <summary>Importet e mëparshme ({state.sessions.filter((s, index) => index > 0 && !ACTIVE.has(s.status)).length})</summary>
+              <ul className="training-sessions">{state.sessions.filter((s, index) => index > 0 && !ACTIVE.has(s.status)).map(session)}</ul>
+            </details>
+          )}
           <p className="training-note">
             {state.keptMessages} mesazhe të ruajtura për trajnim.{" "}
             {state.keptMessages > 0 && !active && <button type="button" className="training-link" disabled={!!busy} onClick={() => void remove()}>Fshi të gjitha</button>}

@@ -15,14 +15,14 @@ export default async function AdvancedPage({ params }: { params: Promise<{ slug:
   if (!access) redirect("/auth/continue");
   const profile = await loadDashboardProfile(access.business.id);
   const navigation = organizeWorkspace(buildNavigationItems(profile, "desktop"));
-  const links = ["workflows", "agent-test"].flatMap(id => navigation.search.find(item => item.id === id) ?? []);
+  // Provo Agjentin is in the menu and the first steps are the "Gati për klientët" card on Kreu: only the editor is here.
+  const editor = navigation.search.find(item => item.id === "workflows");
   return <>
-    <section className={s.section}><h2>Mjete të avancuara</h2><p>Editorët dhe provat ekzistuese. Hapja e tyre nuk ndryshon dhe nuk publikon asnjë rrjedhë.</p>
+    {editor && <section className={s.section}><h2>Mjete të avancuara</h2><p>Editori i proceseve, për bizneset që vizatojnë procesin e vet. Hapja e tij nuk ndryshon dhe nuk publikon asnjë proces.</p>
       <nav className={s.links} aria-label="Mjete të avancuara">
-        {links.map(item => <Link key={item.id} href={`/b/${access.business.slug}/${item.path}`}>{item.id === "workflows" ? "Workflow Designer" : item.label} →</Link>)}
-        <Link href={`/b/${access.business.slug}/setup`}>Konfigurimi fillestar →</Link>
+        <Link href={`/b/${access.business.slug}/${editor.path}`}>Editori i proceseve →</Link>
       </nav>
-    </section>
+    </section>}
     <DeleteBusinessPanel businessId={access.business.id} slug={access.business.slug} businessName={access.business.name} redirectTo="/auth/continue"/>
   </>;
 }

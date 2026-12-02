@@ -22,7 +22,10 @@ export default async function BusinessHub({ params }: { params: Promise<{ slug: 
   // The directory includes permitted destinations even if the owner hides sidebar links.
   const items = await loadItemSetup(access.business.id);
   const navigation = organizeWorkspace(buildNavigationItems({ ...profile, navigationItems: modules }, "desktop", { products: items.names.plural }));
-  const groups = businessWorkspaceGroups(navigation);
+  // The sidebar already lists every visible section; here only the ones hidden from it, which stay reachable.
+  const hidden = new Set(profile.hiddenModules ?? []);
+  const groups = businessWorkspaceGroups(navigation).map(group => ({ ...group, items: group.items.filter(item => hidden.has(item.id as typeof profile.enabledModules[number])) }))
+    .filter(group => group.items.length);
   const summary = await loadManagementSummary(access.business.id, modules);
   const base = `/b/${access.business.slug}`;
   return <div className={s.page}>
@@ -34,18 +37,16 @@ export default async function BusinessHub({ params }: { params: Promise<{ slug: 
       </nav>
     </header>
     <ManagementSummary base={base} modules={modules} summary={summary}/>
-    <section className={s.directory} aria-labelledby="management-sections"><h2 id="management-sections">Seksionet e biznesit</h2>
-      <p>Hyr drejtpërdrejt, edhe kur një seksion është bosh ose e ke fshehur nga menuja.</p>
+    {groups.length > 0 && <section className={s.directory} aria-labelledby="management-sections"><h2 id="management-sections">Të fshehura nga menuja</h2>
+      <p>Këto seksione nuk shfaqen në menu, por të dhënat dhe Agjenti vazhdojnë t&apos;i përdorin. I shfaq përsëri te <Link className="inline-link" href={`${base}/settings/modules`}>Modulet</Link>.</p>
       <nav className={s.groups} aria-label="Menaxhimi i biznesit">{groups.map(group => <section key={group.id} className={`${s.panel} ${s.group}`}>
         <h3>{group.label}</h3><p>{group.description}</p>
         <div className={s.links}>{group.items.map(item => <Link key={item.path} href={`${base}/${item.path}`}><Icon name={item.icon} size={18}/><span>{workspaceLabel(item)}</span><span aria-hidden="true">↗</span></Link>)}</div>
       </section>)}</nav>
-    </section>
+    </section>}
     <nav className={s.utilities} aria-label="Konfigurime të tjera">
       {modules.includes("customers") && <Link href={`${base}/customers`}>Klientët →</Link>}
-      <Link href={`${base}/agents/business`}>Profili i biznesit →</Link>
       <Link href={`${base}/settings/modules`}>Përshtat menunë →</Link>
-      <Link href={`${base}/setup`}>Onboarding →</Link>
       {modules.includes("workflows") && <Link href={`${base}/workflows`}>Procesi i personalizuar (i avancuar) →</Link>}
       <Link href={`${base}/settings/advanced`}>Mjete të avancuara →</Link>
     </nav>

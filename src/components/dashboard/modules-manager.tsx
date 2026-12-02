@@ -4,7 +4,9 @@ import { useMemo, useState, useTransition } from "react";
 import { saveModules } from "@/lib/dashboard/modules/actions";
 import "./modules-manager.css";
 
-export type ModuleRow = { id: string; path: string; label: string; summary: string; details: string | null; allowed: boolean; shown: boolean };
+export type ModuleRow = { id: string; path: string; label: string; summary: string; details: string | null; allowed: boolean; shown: boolean;
+  /** Shown while the section is hidden: the Agent's own work that hiding the menu entry does not stop, and where it is stopped. */
+  whileHidden?: { text: string; href: string; link: string } };
 export type ModuleGroup = { title: string; description: string; modules: ModuleRow[] };
 
 /** The panel's sections, grouped as in the menu: switch one on or off and
@@ -51,6 +53,9 @@ export function ModulesManager({ slug, groups, provisioning }: { slug: string; g
                 <div className="modules-row-text">
                   <span className="modules-row-title">{m.label}</span>
                   <span className="modules-row-summary">{m.summary}</span>
+                  {m.whileHidden && m.allowed && !shown.has(m.id) && (
+                    <span className="modules-row-note" role="note">{m.whileHidden.text} <Link className="inline-link" href={`/b/${slug}/${m.whileHidden.href}`}>{m.whileHidden.link}</Link></span>
+                  )}
                   {m.details && (
                     <details>
                       <summary>Shiko më shumë</summary>

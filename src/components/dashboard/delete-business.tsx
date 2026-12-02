@@ -12,11 +12,13 @@ export function DeleteBusinessPanel(props: {
   embedded?: boolean;
 }) {
   const router = useRouter();
-  const [confirmSlug, setConfirmSlug] = useState("");
+  const [confirmName, setConfirmName] = useState("");
+  // Typed as the owner knows it: the business's name, spacing and case aside (the server checks it too).
+  const normalized = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("sq");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canSubmit =
-    confirmSlug.trim().toLowerCase() === props.slug && !pending;
+    normalized(confirmName) === normalized(props.businessName) && !pending;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -34,7 +36,7 @@ export function DeleteBusinessPanel(props: {
       const res = await fetch(`/api/businesses/${props.businessId}/delete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmSlug: confirmSlug.trim().toLowerCase() }),
+        body: JSON.stringify({ confirmName }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Biznesi nuk u fshi.");
@@ -58,12 +60,12 @@ export function DeleteBusinessPanel(props: {
       </p>
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="form-label">
-          Shkruaj <strong>{props.slug}</strong> për të konfirmuar
+          Shkruaj emrin e biznesit, <strong>{props.businessName}</strong>, për të konfirmuar
           <input
             className="field"
-            value={confirmSlug}
-            onChange={(e) => setConfirmSlug(e.target.value)}
-            placeholder={props.slug}
+            value={confirmName}
+            onChange={(e) => setConfirmName(e.target.value)}
+            placeholder={props.businessName}
             autoComplete="off"
             disabled={pending}
             required

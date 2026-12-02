@@ -23,7 +23,7 @@ const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1
 const html = new TextEncoder().encode("<!doctype html><title>Not a photo</title>");
 const deps = (bytes: Uint8Array | Error) => {
   const record = vi.fn(async () => undefined);
-  const upload = vi.fn(async (path: string) => ours(path));
+  const upload = vi.fn(async (path: string, _bytes: Uint8Array, _mime: string) => { void _bytes; void _mime; return ours(path); });
   const read = vi.fn(async () => { if (bytes instanceof Error) throw bytes; return { bytes, contentType: "image/jpeg" }; });
   return { record, upload, read, deps: { record, upload, read: read as unknown as typeof readPublicFile } };
 };

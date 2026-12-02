@@ -29,12 +29,13 @@ export async function POST(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let confirmSlug = "";
+  // The owner confirms by typing the business's name; older clients send its slug, which still counts.
+  const normalized = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("sq");
+  let confirmName = "", confirmSlug = "";
   try {
-    const body = (await request.json()) as { confirmSlug?: string };
-    confirmSlug = String(body.confirmSlug ?? "")
-      .trim()
-      .toLowerCase();
+    const body = (await request.json()) as { confirmName?: string; confirmSlug?: string };
+    confirmName = normalized(body.confirmName);
+    confirmSlug = normalized(body.confirmSlug);
   } catch {
     return NextResponse.json(
       { error: "Kërkesa nuk është e vlefshme." },
@@ -45,16 +46,15 @@ export async function POST(
   const service = createServiceSupabase();
   const { data: business } = await service
     .from("businesses")
-    .select("slug")
+    .select("slug,name")
     .eq("id", businessId)
     .maybeSingle();
   if (!business)
     return NextResponse.json({ error: "Biznesi nuk u gjet." }, { status: 404 });
-  if (!confirmSlug || confirmSlug !== business.slug) {
+  const confirmed = (confirmName && confirmName === normalized(business.name)) || (confirmSlug && confirmSlug === business.slug);
+  if (!confirmed) {
     return NextResponse.json(
-      {
-        error: `Shkruaj saktë adresën e biznesit (${business.slug}) për të konfirmuar fshirjen.`,
-      },
+      { error: `Shkruaj saktë emrin e biznesit (${business.name}) për të konfirmuar fshirjen.` },
       { status: 400 },
     );
   }

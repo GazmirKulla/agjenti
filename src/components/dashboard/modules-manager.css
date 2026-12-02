@@ -37,3 +37,4 @@
   .modules-savebar { bottom: 76px; flex-direction: column; align-items: stretch; }
   .modules-savebar > div { justify-content: flex-end; }
 }
+.modules-row-note { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, #f5a524 12%, transparent); color: var(--ink); font-size: 12px; line-height: 1.5; }
