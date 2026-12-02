@@ -1,0 +1,786 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: approval with review 1`] = `
+"valid → kept 812f7bb10f6e2f3d
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept 99db30648efae4e9
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept 890c6c6a9cd1b305
+prompts.p1=null → refused invalid_reply_targets
+prompts.o1=null → refused invalid_reply_targets
+answer=empty → kept ce7d2140b766b7c2
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept 2346ed0d20a26a93
+prompts.p1=empty → refused invalid_reply_targets
+prompts.o1=empty → refused invalid_reply_targets
+answer=blank → kept 6294060bc3b9ce08
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept 4ea93e0dd66e7265
+prompts.p1=blank → refused invalid_reply_targets
+prompts.o1=blank → refused invalid_reply_targets
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept 41757a6c1acda0ae
+prompts.p1=long → refused invalid_reply_targets
+prompts.o1=long → refused invalid_reply_targets
+answer=2001 → kept 79198658d981b570
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept 69ead4e4b6f08cd7
+prompts.p1=2001 → refused invalid_reply_targets
+prompts.o1=2001 → refused invalid_reply_targets
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept 8d9ce26caf6ee1f6
+prompts.p1=number → refused invalid_reply_targets
+prompts.o1=number → refused invalid_reply_targets
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept 7b9b403cc1d85e76
+prompts.p1=true → refused invalid_reply_targets
+prompts.o1=true → refused invalid_reply_targets
+answer=object → refused invalid_reply_targets
+prompts=object → refused invalid_reply_targets
+reviewLabels=object → kept 7010802cdb513fd7
+prompts.p1=object → refused invalid_reply_targets
+prompts.o1=object → refused invalid_reply_targets
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept 7569db518dfa8b7d
+prompts.p1=array → refused invalid_reply_targets
+prompts.o1=array → refused invalid_reply_targets
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?","o1":"Pyetja për o1?"}}
+prompts.p1=undefined → refused invalid_reply_targets
+prompts.o1=undefined → refused invalid_reply_targets
+answer 10000 → kept 23f8a7d3438fdebb
+prompt 2000 → kept 6c6d638ada49789e
+prompts missing one → refused invalid_reply_targets
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: everything 1`] = `
+"valid → kept cbf6eb093dd6e461
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept f415a5cca8d3012f
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept c69e1313329a7db4
+prompts.p1=null → refused invalid_reply_targets
+prompts.p2=null → refused invalid_reply_targets
+answer=empty → kept 9d86624d74a3ce82
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept 87e97acbbe9f797f
+prompts.p1=empty → refused invalid_reply_targets
+prompts.p2=empty → refused invalid_reply_targets
+answer=blank → kept 231c72932f5ee092
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept 515331ed175f39b3
+prompts.p1=blank → refused invalid_reply_targets
+prompts.p2=blank → refused invalid_reply_targets
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept c51b9b2d941862ad
+prompts.p1=long → refused invalid_reply_targets
+prompts.p2=long → refused invalid_reply_targets
+answer=2001 → kept 12f2fcdd2b9edb7b
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept cdac61fffc632d2c
+prompts.p1=2001 → refused invalid_reply_targets
+prompts.p2=2001 → refused invalid_reply_targets
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept 67c440d8aefb9adb
+prompts.p1=number → refused invalid_reply_targets
+prompts.p2=number → refused invalid_reply_targets
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept 8896fb94f07056c3
+prompts.p1=true → refused invalid_reply_targets
+prompts.p2=true → refused invalid_reply_targets
+answer=object → refused invalid_reply_targets
+prompts=object → refused invalid_reply_targets
+reviewLabels=object → kept 080b563178699bac
+prompts.p1=object → refused invalid_reply_targets
+prompts.p2=object → refused invalid_reply_targets
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept d91b95e11defec1a
+prompts.p1=array → refused invalid_reply_targets
+prompts.p2=array → refused invalid_reply_targets
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?","p2":"Pyetja për p2?"}}
+prompts.p1=undefined → refused invalid_reply_targets
+prompts.p2=undefined → refused invalid_reply_targets
+answer 10000 → kept 0d61db0000a85b24
+prompt 2000 → kept ff08c97c794fee66
+prompts missing one → refused invalid_reply_targets
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: field names like keywords 1`] = `
+"valid → kept 69cd71bf4ffe8c6b
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept 4f21465efae27e24
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept f0552d9182b3c282
+prompts.type=null → refused invalid_reply_targets
+prompts.required=null → refused invalid_reply_targets
+answer=empty → kept b2ec23abb19f4ba2
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept 1416df31348b04e6
+prompts.type=empty → refused invalid_reply_targets
+prompts.required=empty → refused invalid_reply_targets
+answer=blank → kept 45d1ec7be08fbf2f
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept a50ea822dc880953
+prompts.type=blank → refused invalid_reply_targets
+prompts.required=blank → refused invalid_reply_targets
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept 2d0b78cd8ab4de02
+prompts.type=long → refused invalid_reply_targets
+prompts.required=long → refused invalid_reply_targets
+answer=2001 → kept a091eeba756b63f9
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept 59fa0674060832a0
+prompts.type=2001 → refused invalid_reply_targets
+prompts.required=2001 → refused invalid_reply_targets
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept e600b0056512f71d
+prompts.type=number → refused invalid_reply_targets
+prompts.required=number → refused invalid_reply_targets
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept 65038ff414780285
+prompts.type=true → refused invalid_reply_targets
+prompts.required=true → refused invalid_reply_targets
+answer=object → refused invalid_reply_targets
+prompts=object → refused invalid_reply_targets
+reviewLabels=object → kept 12fca33e3d34f17f
+prompts.type=object → refused invalid_reply_targets
+prompts.required=object → refused invalid_reply_targets
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept 54117444e53ccd1e
+prompts.type=array → refused invalid_reply_targets
+prompts.required=array → refused invalid_reply_targets
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept 7b0b825f4fe6d190
+prompts.type=undefined → refused invalid_reply_targets
+prompts.required=undefined → refused invalid_reply_targets
+answer 10000 → kept fac6ed5d1504897e
+prompt 2000 → kept 73228a34142cd3c6
+prompts missing one → refused invalid_reply_targets
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: missing knowledge 1`] = `
+"valid → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept 6a9bdf9aa5964f84
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":null}
+prompts.p1=null → refused invalid_reply_targets
+answer=empty → kept {"answer":"","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":""}
+prompts.p1=empty → refused invalid_reply_targets
+answer=blank → kept {"answer":"   ","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":"   "}
+prompts.p1=blank → refused invalid_reply_targets
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept bb648aa6e8b6b3a3
+prompts.p1=long → refused invalid_reply_targets
+answer=2001 → kept 5c37550c0d572c21
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept e2b6045bd03cd606
+prompts.p1=2001 → refused invalid_reply_targets
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":5}
+prompts.p1=number → refused invalid_reply_targets
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":true}
+prompts.p1=true → refused invalid_reply_targets
+answer=object → refused invalid_reply_targets
+prompts=object → refused invalid_reply_targets
+reviewLabels=object → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+prompts.p1=object → refused invalid_reply_targets
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":[]}
+prompts.p1=array → refused invalid_reply_targets
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"}}
+prompts.p1=undefined → refused invalid_reply_targets
+answer 10000 → kept c7b03272489b2b13
+prompt 2000 → kept 06b2ef4bde297c2f
+prompts missing one → refused invalid_reply_targets
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: no targets 1`] = `
+"valid → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{},"extra":1}
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":null}
+answer=empty → kept {"answer":"","prompts":{},"reviewLabels":{}}
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":""}
+answer=blank → kept {"answer":"   ","prompts":{},"reviewLabels":{}}
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":"   "}
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept bf8a39c00cb1d191
+answer=2001 → kept 6e506a8259b3a1b9
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept 188b7f9495efa7e4
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":5}
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":true}
+answer=object → refused invalid_reply_targets
+prompts=object → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+reviewLabels=object → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":[]}
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept {"answer":"Po, e kemi.","prompts":{}}
+answer 10000 → kept d31cac99e058da77
+prompt 2000 → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+prompts missing one → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: one question 1`] = `
+"valid → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept 6a9bdf9aa5964f84
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":null}
+prompts.p1=null → refused invalid_reply_targets
+answer=empty → kept {"answer":"","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":""}
+prompts.p1=empty → refused invalid_reply_targets
+answer=blank → kept {"answer":"   ","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":"   "}
+prompts.p1=blank → refused invalid_reply_targets
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept bb648aa6e8b6b3a3
+prompts.p1=long → refused invalid_reply_targets
+answer=2001 → kept 5c37550c0d572c21
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept e2b6045bd03cd606
+prompts.p1=2001 → refused invalid_reply_targets
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":5}
+prompts.p1=number → refused invalid_reply_targets
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":true}
+prompts.p1=true → refused invalid_reply_targets
+answer=object → refused invalid_reply_targets
+prompts=object → refused invalid_reply_targets
+reviewLabels=object → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":{}}
+prompts.p1=object → refused invalid_reply_targets
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"},"reviewLabels":[]}
+prompts.p1=array → refused invalid_reply_targets
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept {"answer":"Po, e kemi.","prompts":{"p1":"Pyetja për p1?"}}
+prompts.p1=undefined → refused invalid_reply_targets
+answer 10000 → kept c7b03272489b2b13
+prompt 2000 → kept 06b2ef4bde297c2f
+prompts missing one → refused invalid_reply_targets
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > accepts and refuses as when it replaced the hand-written check: owner's answer 1`] = `
+"valid → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+null reply → refused invalid_reply_targets
+array reply → refused invalid_reply_targets
+string reply → refused invalid_reply_targets
+extra key → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{},"extra":1}
+answer=null → refused invalid_reply_targets
+prompts=null → refused invalid_reply_targets
+reviewLabels=null → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":null}
+answer=empty → kept {"answer":"","prompts":{},"reviewLabels":{}}
+prompts=empty → refused invalid_reply_targets
+reviewLabels=empty → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":""}
+answer=blank → kept {"answer":"   ","prompts":{},"reviewLabels":{}}
+prompts=blank → refused invalid_reply_targets
+reviewLabels=blank → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":"   "}
+answer=long → refused invalid_reply_targets
+prompts=long → refused invalid_reply_targets
+reviewLabels=long → kept bf8a39c00cb1d191
+answer=2001 → kept 6e506a8259b3a1b9
+prompts=2001 → refused invalid_reply_targets
+reviewLabels=2001 → kept 188b7f9495efa7e4
+answer=number → refused invalid_reply_targets
+prompts=number → refused invalid_reply_targets
+reviewLabels=number → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":5}
+answer=true → refused invalid_reply_targets
+prompts=true → refused invalid_reply_targets
+reviewLabels=true → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":true}
+answer=object → refused invalid_reply_targets
+prompts=object → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+reviewLabels=object → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+answer=array → refused invalid_reply_targets
+prompts=array → refused invalid_reply_targets
+reviewLabels=array → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":[]}
+answer=undefined → refused invalid_reply_targets
+prompts=undefined → refused invalid_reply_targets
+reviewLabels=undefined → kept {"answer":"Po, e kemi.","prompts":{}}
+answer 10000 → kept d31cac99e058da77
+prompt 2000 → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+prompts missing one → kept {"answer":"Po, e kemi.","prompts":{},"reviewLabels":{}}
+prompts extra → refused invalid_reply_targets
+no answer → refused invalid_reply_targets
+no prompts → refused invalid_reply_targets"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: approval with review 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "p1": {
+     "type": "string"
+    },
+    "o1": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "p1",
+    "o1"
+   ]
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "p1": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "phone": {
+       "type": "string"
+      },
+      "address": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "phone",
+      "address"
+     ]
+    }
+   },
+   "required": [
+    "p1"
+   ]
+  }
+ },
+ "required": [
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: everything 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "stillRelevant": {
+   "type": "boolean"
+  },
+  "unanswered": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "evidence": {
+       "type": "string"
+      },
+      "question": {
+       "type": "string"
+      },
+      "requestId": {
+       "type": [
+        "null",
+        "string"
+       ]
+      },
+      "acknowledgement": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "evidence",
+      "question",
+      "requestId",
+      "acknowledgement"
+     ]
+    }
+   ]
+  },
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "p1": {
+     "type": "string"
+    },
+    "p2": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "p1",
+    "p2"
+   ]
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "p1": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "qty": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "qty"
+     ]
+    },
+    "p2": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "size": {
+       "type": "string"
+      },
+      "color": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "size",
+      "color"
+     ]
+    }
+   },
+   "required": [
+    "p1",
+    "p2"
+   ]
+  }
+ },
+ "required": [
+  "stillRelevant",
+  "unanswered",
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: field names like keywords 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "required": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "required"
+   ]
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "properties": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "properties",
+      "type"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ]
+  }
+ },
+ "required": [
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: missing knowledge 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "unanswered": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "evidence": {
+       "type": "string"
+      },
+      "question": {
+       "type": "string"
+      },
+      "requestId": {
+       "type": [
+        "null",
+        "string"
+       ]
+      },
+      "acknowledgement": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "evidence",
+      "question",
+      "requestId",
+      "acknowledgement"
+     ]
+    }
+   ]
+  },
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "p1": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "p1"
+   ]
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {},
+   "required": []
+  }
+ },
+ "required": [
+  "unanswered",
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: no targets 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {},
+   "required": []
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {},
+   "required": []
+  }
+ },
+ "required": [
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: one question 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "p1": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "p1"
+   ]
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {},
+   "required": []
+  }
+ },
+ "required": [
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;
+
+exports[`reply contract (Zod) > gives the model the schema it was proven with: owner's answer 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "stillRelevant": {
+   "type": "boolean"
+  },
+  "answer": {
+   "type": "string"
+  },
+  "prompts": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {},
+   "required": []
+  },
+  "reviewLabels": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {},
+   "required": []
+  }
+ },
+ "required": [
+  "stillRelevant",
+  "answer",
+  "prompts",
+  "reviewLabels"
+ ]
+}"
+`;

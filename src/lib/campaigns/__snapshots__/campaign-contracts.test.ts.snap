@@ -1,0 +1,152 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`campaign drafts contract (Zod) > accepts and refuses each case as when it replaced the hand-written check 1`] = `
+"{"variants":["Oferta 1","Oferta 2","Oferta 3"]} → kept ["Oferta 1","Oferta 2","Oferta 3"]
+{"variants":["Oferta 1","Oferta 2","Oferta 3"],"more":1} → kept ["Oferta 1","Oferta 2","Oferta 3"]
+{} → refused
+{"variants":null} → refused
+{"variants":["Oferta 1","Oferta 2"]} → refused
+{"variants":["Oferta 1","Oferta 2","Oferta 3","4"]} → refused
+{"variants":["","a","b"]} → refused
+{"variants":[" ","a","b"]} → refused
+{"variants":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept ee60cf8d2fef2f46
+{"variants":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"variants":[1,"a","b"]} → refused
+"x" → refused
+[] → refused"
+`;
+
+exports[`campaign drafts contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "variants": {
+   "type": "array",
+   "minItems": 3,
+   "maxItems": 3,
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "variants"
+ ]
+}"
+`;
+
+exports[`marketing preference contract (Zod) > accepts and refuses each case as when it replaced the hand-written check 1`] = `
+"{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+null → refused
+undefined → refused
+"x" → refused
+[] → refused
+{} → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+{"hasOtherRequest":true,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me of → kept 9e8be1db5cb12243
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+{"hasOtherRequest":"false","messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me → refused
+{"hasOtherRequest":null,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me of → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+{"hasOtherRequest":false,"messageId":"m1","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me ofe → refused
+{"hasOtherRequest":false,"messageId":null,"conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c2","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":null,"decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"subscribe","evidence":"Mos me dergoni me ofe → kept 5e9c227656800452
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"subscribe","evidence":"","referenceMessageId → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"subscribe","evidence":"  ","referenceMessage → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"subscribe","evidence":"nuk e tha","reference → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"subscribe","evidence":null,"referenceMessage → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"subscribe","evidence":4,"referenceMessageId" → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"","referenceMessage → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"  ","referenceMessa → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"nuk e tha","referen → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":null,"referenceMessa → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":4,"referenceMessageI → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unchanged","evidence":"Mos me dergoni me ofe → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unchanged","evidence":"","referenceMessageId → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unchanged","evidence":"  ","referenceMessage → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unchanged","evidence":"nuk e tha","reference → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unchanged","evidence":null,"referenceMessage → kept 51b8e0e0b27f1886
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unchanged","evidence":4,"referenceMessageId" → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"ambiguous","evidence":"Mos me dergoni me ofe → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"ambiguous","evidence":"","referenceMessageId → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"ambiguous","evidence":"  ","referenceMessage → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"ambiguous","evidence":"nuk e tha","reference → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"ambiguous","evidence":null,"referenceMessage → kept 778c839e84d82b7b
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"ambiguous","evidence":4,"referenceMessageId" → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"other","evidence":"Mos me dergoni me oferta" → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"other","evidence":"","referenceMessageId":"m → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"other","evidence":"  ","referenceMessageId": → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"other","evidence":"nuk e tha","referenceMess → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"other","evidence":null,"referenceMessageId": → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"other","evidence":4,"referenceMessageId":"m1 → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":null,"evidence":"Mos me dergoni me oferta","r → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":null,"evidence":"","referenceMessageId":"m1"} → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":null,"evidence":"  ","referenceMessageId":"m1 → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":null,"evidence":"nuk e tha","referenceMessage → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":null,"evidence":null,"referenceMessageId":"m1 → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":null,"evidence":4,"referenceMessageId":"m1"} → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept b5d1bc1e4c30242b
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → kept 1b399f06e01f448d
+{"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me oferta","referenceMessage → refused
+{"hasOtherRequest":false,"conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me oferta","reference → refused
+{"hasOtherRequest":false,"messageId":"m2","decision":"unsubscribe","evidence":"Mos me dergoni me oferta","referenceMessa → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","evidence":"Mos me dergoni me oferta","referenceMessageI → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","referenceMessageId":"m1"} → refused
+{"hasOtherRequest":false,"messageId":"m2","conversationId":"c1","decision":"unsubscribe","evidence":"Mos me dergoni me o → refused"
+`;
+
+exports[`marketing preference contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "hasOtherRequest": {
+   "type": "boolean"
+  },
+  "messageId": {
+   "type": "string"
+  },
+  "conversationId": {
+   "type": "string"
+  },
+  "decision": {
+   "type": "string",
+   "enum": [
+    "subscribe",
+    "unsubscribe",
+    "unchanged",
+    "ambiguous"
+   ]
+  },
+  "evidence": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "referenceMessageId": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ },
+ "required": [
+  "hasOtherRequest",
+  "messageId",
+  "conversationId",
+  "decision",
+  "evidence",
+  "referenceMessageId"
+ ]
+}"
+`;

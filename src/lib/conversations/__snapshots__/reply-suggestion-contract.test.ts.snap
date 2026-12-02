@@ -1,0 +1,124 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`reply suggestion contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "reply": {
+   "type": "string"
+  },
+  "action": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "order",
+        "booking",
+        "customer"
+       ]
+      },
+      "reason": {
+       "type": "string"
+      },
+      "evidence": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "kind",
+      "reason",
+      "evidence"
+     ]
+    }
+   ]
+  },
+  "unanswered": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "question": {
+       "type": "string"
+      },
+      "evidence": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "question",
+      "evidence"
+     ]
+    }
+   ]
+  }
+ },
+ "required": [
+  "reply",
+  "action",
+  "unanswered"
+ ]
+}"
+`;
+
+exports[`reply suggestion contract (Zod) > keeps and drops each part as when it replaced the hand-written check 1`] = `
+"{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 1036fa929aedb9ea
+null → kept {"reply":"","action":null,"unanswered":null}
+undefined → kept {"reply":"","action":null,"unanswered":null}
+"x" → kept {"reply":"","action":null,"unanswered":null}
+[{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswe → kept {"reply":"","action":null,"unanswered":null}
+{} → kept {"reply":"","action":null,"unanswered":null}
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 1036fa929aedb9ea
+{"reply":"","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswered":{"quest → kept 692c4f1cd2cddd10
+{"reply":"  Po  ","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswered":{ → kept d8de9e9ca3fbb94b
+{"reply":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept 93ddee58a8dbe583
+{"reply":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept 692c4f1cd2cddd10
+{"reply":null,"action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswered":{"que → kept 692c4f1cd2cddd10
+{"reply":5,"action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswered":{"questi → kept 692c4f1cd2cddd10
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 1036fa929aedb9ea
+{"reply":"Po, e kemi.","action":{"kind":"booking","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unansw → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"customer","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unans → kept 04955b86011b2b4b
+{"reply":"Po, e kemi.","action":{"kind":"other","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":null,"reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswered" → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"","evidence":"dua te porosis"},"unanswered":{"question":"Sa ku → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"  ","evidence":"dua te porosis"},"unanswered":{"question":"Sa  → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":" arsye ","evidence":"dua te porosis"},"unanswered":{"question" → kept 580d916f3d3883ad
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept 5bd069441e5a9b84
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":null,"evidence":"dua te porosis"},"unanswered":{"question":"Sa  → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":""},"unanswered":{"question → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"DUA  TE POROSIS"},"unanswe → kept 683930d2f49c72c8
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"nuk e tha"},"unanswered":{ → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"xxxxxxxxxxxxxxxxxxxxxxxxxx → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":null},"unanswered":{"questi → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":null,"unanswered":{"question":"Sa kushton dërgesa në Vlorë?","evidence":"Sa kushton derg → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":[],"unanswered":{"question":"Sa kushton dërgesa në Vlorë?","evidence":"Sa kushton derges → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":[{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"}],"unansw → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":"order","unanswered":{"question":"Sa kushton dërgesa në Vlorë?","evidence":"Sa kushton d → kept f35bd46c18128341
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis","more":1}, → kept 1036fa929aedb9ea
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept ec72da7162e90a5e
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 27b3ad188f8e08a4
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept c598ee544d960366
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 48d86c34d2561101
+{"reply":"Po, e kemi.","action":{"kind":"order","reason":"Klienti do të porosisë","evidence":"dua te porosis"},"unanswer → kept 1036fa929aedb9ea"
+`;

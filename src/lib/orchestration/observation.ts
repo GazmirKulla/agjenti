@@ -1,125 +1,12 @@
-import { uuid, validDate, zonedParts } from "@/lib/calendar/model";
+import { zonedParts } from "@/lib/calendar/model";
 import { prompt } from "@/lib/ai/prompts/files";
-import { TransitionError, type AvailabilityQuery, type ConditionObservation, type CustomerCommand, type Escalation, type FactInput, type Interest, type Observation, type Snapshot, type Value } from "./contracts";
+import type { CustomerCommand, Observation, Snapshot } from "./contracts";
 import { definitionFor, type Environment } from "./transition";
 import { observationModelSchema, parseObservationZod } from "./observation-contract";
 
 /** The model's reading is checked against the Zod contract in observation-contract.ts. */
 export const parseObservation = parseObservationZod;
 export const observationSchema = observationModelSchema();
-
-type ObjectValue = Record<string, unknown>;
-function object(value: unknown): value is ObjectValue { return value !== null && typeof value === "object" && !Array.isArray(value); }
-function keys(value: ObjectValue, names: string[]) { return Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name)); }
-function text(value: unknown): value is string { return typeof value === "string" && value.length > 0 && value.length <= 4000; }
-function scalar(value: unknown): value is Value {
-  return typeof value === "string" && value.length <= 2000 || typeof value === "boolean" || typeof value === "number" && Number.isFinite(value)
-    || Array.isArray(value) && value.length <= 32 && value.every(v => typeof v === "string" && v.length <= 2000);
-}
-function reject(): never { throw new TransitionError("invalid_observation"); }
-function parseFacts(value: unknown): FactInput[] {
-  if (!Array.isArray(value) || value.length > 64) reject();
-  return value.map((fact: unknown) => {
-    if (!object(fact) || !keys(fact, ["fieldId", "value", "evidence"]) || !text(fact.fieldId) || !scalar(fact.value) || !text(fact.evidence)) reject();
-    return { fieldId: fact.fieldId, value: fact.value, evidence: fact.evidence };
-  });
-}
-/** Only a reading with a reason and a quote counts; "none" or a missing quote is no escalation. */
-function parseEscalation(value: unknown): Escalation | undefined {
-  if (value === undefined) return undefined;
-  if (!object(value) || !keys(value, ["needed", "reason", "evidence"]) || typeof value.needed !== "boolean" || typeof value.evidence !== "string"
-    || !["dissatisfied", "complaint", "not_helped", "none"].includes(String(value.reason))) reject();
-  return value.needed && value.reason !== "none" && text(value.evidence) ? { reason: value.reason as Escalation["reason"], evidence: value.evidence } : undefined;
-}
-/** Buying interest counts only with a kind, a short summary and a quote; "none" or a missing quote is no interest. */
-function parseInterest(value: unknown): Interest | undefined {
-  if (value === undefined) return undefined;
-  if (!object(value) || !keys(value, ["shown", "kind", "summary", "evidence"]) || typeof value.shown !== "boolean" || typeof value.summary !== "string"
-    || typeof value.evidence !== "string" || !["price", "availability", "contact", "purchase", "none"].includes(String(value.kind))) reject();
-  const summary = value.summary.trim().slice(0, 300);
-  return value.shown && value.kind !== "none" && text(value.evidence) && summary ? { kind: value.kind as Interest["kind"], summary, evidence: value.evidence } : undefined;
-}
-/** Reject extra authority-bearing properties, malformed references and unbounded model output. */
-/** Hand-written check replaced by the Zod contract. Kept only so observation-contract.test.ts can show both agree
- * on thousands of cases; remove it, with observationSchemaLegacy, once the contract has run live. */
-export function parseObservationLegacy(value: unknown): Observation {
-  if (!object(value) || !keys(value, ["revision", "commands", "needsClarification", ...(Object.hasOwn(value, "conditions") ? ["conditions"] : []), ...(Object.hasOwn(value, "escalation") ? ["escalation"] : []), ...(Object.hasOwn(value, "availabilityQuery") ? ["availabilityQuery"] : []), ...(Object.hasOwn(value, "interest") ? ["interest"] : [])]) || !Number.isSafeInteger(value.revision)
-    || (value.revision as number) < 0 || typeof value.needsClarification !== "boolean" || !Array.isArray(value.commands) || value.commands.length > 32) reject();
-  const commands: CustomerCommand[] = value.commands.map((command: unknown): CustomerCommand => {
-    if (!object(command) || !text(command.kind)) reject();
-    switch (command.kind) {
-      case "start":
-        if (!keys(command, ["kind", "definitionId", "versionId", "evidence", "initialFacts"]) || !text(command.definitionId) || !text(command.versionId) || !text(command.evidence)) reject();
-        return { kind: command.kind, definitionId: command.definitionId, versionId: command.versionId, evidence: command.evidence, initialFacts: parseFacts(command.initialFacts) };
-      case "offer":
-        if (!keys(command, ["kind", "definitionId", "versionId", "evidence"]) || !text(command.definitionId) || !text(command.versionId) || !text(command.evidence)) reject();
-        return { kind: command.kind, definitionId: command.definitionId, versionId: command.versionId, evidence: command.evidence };
-      case "accept_offer":
-        if (!keys(command, ["kind", "offerId", "evidence", "initialFacts"]) || !text(command.offerId) || !text(command.evidence)) reject();
-        return { kind: command.kind, offerId: command.offerId, evidence: command.evidence, initialFacts: parseFacts(command.initialFacts) };
-      case "decline_offer":
-        if (!keys(command, ["kind", "offerId", "evidence"]) || !text(command.offerId) || !text(command.evidence)) reject();
-        return { kind: command.kind, offerId: command.offerId, evidence: command.evidence };
-      case "facts": {
-        if (!keys(command, ["kind", "instanceId", "values"]) || !text(command.instanceId) || !Array.isArray(command.values) || !command.values.length || command.values.length > 64) reject();
-        const values = parseFacts(command.values);
-        return { kind: "facts", instanceId: command.instanceId, values };
-      }
-      case "approve": case "decline": case "skip_field":
-        if (!keys(command, ["kind", "instanceId", "waitId", "evidence"]) || !text(command.instanceId) || !text(command.waitId) || !text(command.evidence)) reject();
-        return { kind: command.kind, instanceId: command.instanceId, waitId: command.waitId, evidence: command.evidence };
-      case "cancel": case "resume": case "suspend":
-        if (!keys(command, ["kind", "instanceId", "evidence"]) || !text(command.instanceId) || !text(command.evidence)) reject();
-        return { kind: command.kind, instanceId: command.instanceId, evidence: command.evidence };
-      default: return reject();
-    }
-  });
-  const conditions = value.conditions ?? [];
-  if (!Array.isArray(conditions) || conditions.length > 64) reject();
-  const parsedConditions = conditions.map((c: unknown): ConditionObservation => {
-    if (!object(c) || !keys(c, ["definitionId", "versionId", "instanceId", "stepId", "outcome", "evidence"])
-      || !text(c.definitionId) || !text(c.versionId) || !(c.instanceId === null || text(c.instanceId)) || !text(c.stepId) || !text(c.evidence)
-      || (c.outcome !== "yes" && c.outcome !== "no" && c.outcome !== "unclear")) reject();
-    return { definitionId: c.definitionId, versionId: c.versionId, instanceId: c.instanceId, stepId: c.stepId, outcome: c.outcome, evidence: c.evidence };
-  });
-  const query = value.availabilityQuery;
-  let availabilityQuery: AvailabilityQuery | undefined;
-  if (query != null) {
-    if (!object(query) || !keys(query, ["definitionId", "versionId", "serviceId", "date", "evidence"]) ||
-      !text(query.definitionId) || !text(query.versionId) || !uuid(query.serviceId) || !text(query.evidence) ||
-      !(query.date === null || typeof query.date === "string" && validDate(query.date))) reject();
-    availabilityQuery = { definitionId: query.definitionId, versionId: query.versionId, serviceId: query.serviceId, date: query.date, evidence: query.evidence };
-  }
-  const escalation = parseEscalation(value.escalation);
-  const interest = parseInterest(value.interest);
-  return { revision: value.revision as number, commands, needsClarification: value.needsClarification, ...(parsedConditions.length ? { conditions: parsedConditions } : {}),
-    ...(escalation ? { escalation } : {}), ...(interest ? { interest } : {}), ...(availabilityQuery ? { availabilityQuery } : {}) };
-}
-
-const string = { type: "string" };
-const shape = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, properties, required: Object.keys(properties) });
-const evidence = { evidence: string };
-const command = (kind: string[], properties: Record<string, unknown>) => shape({ kind: { type: "string", enum: kind }, ...properties });
-const facts = { type: "array", items: shape({ fieldId: string, value: { anyOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }, { type: "array", items: string }] }, ...evidence }) };
-/** The hand-written schema the model saw before the Zod contract; the contract must produce it exactly. */
-export const observationSchemaLegacy = shape({
-  revision: { type: "integer" },
-  needsClarification: { type: "boolean" },
-  availabilityQuery: { anyOf: [{ type: "null" }, shape({ definitionId: string, versionId: string, serviceId: string, date: { type: ["string", "null"] }, ...evidence })] },
-  conditions: { type: "array", items: shape({ definitionId: string, versionId: string, instanceId: { type: ["string", "null"] }, stepId: string,
-    outcome: { type: "string", enum: ["yes", "no", "unclear"] }, ...evidence }) },
-  commands: { type: "array", items: { anyOf: [
-    command(["offer"], { definitionId: string, versionId: string, ...evidence }),
-    command(["start"], { definitionId: string, versionId: string, ...evidence, initialFacts: facts }),
-    command(["decline_offer"], { offerId: string, ...evidence }),
-    command(["accept_offer"], { offerId: string, ...evidence, initialFacts: facts }),
-    command(["facts"], { instanceId: string, values: facts }),
-    command(["approve", "decline", "skip_field"], { instanceId: string, waitId: string, ...evidence }),
-    command(["cancel", "resume", "suspend"], { instanceId: string, ...evidence }),
-  ] } },
-  escalation: shape({ needed: { type: "boolean" }, reason: { type: "string", enum: ["dissatisfied", "complaint", "not_helped", "none"] }, ...evidence }),
-  interest: shape({ shown: { type: "boolean" }, kind: { type: "string", enum: ["price", "availability", "contact", "purchase", "none"] }, summary: string, ...evidence }),
-});
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** The business's local date, time and weekday at this moment, in its IANA time zone. */

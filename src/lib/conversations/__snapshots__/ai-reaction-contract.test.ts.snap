@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`reaction decision contract (Zod) > decides each case as when it replaced the hand-written check 1`] = `
+"{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shum → kept "❤️"
+null → kept null
+undefined → kept null
+"x" → kept null
+[] → kept null
+{} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shum → kept "❤️"
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shum → kept "❤️"
+{"classification":"ongoing","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"unresolved","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"negative","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"ambiguous","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"other","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":null,"unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shum → kept "❤️"
+{"classification":"positive_closure","unresolvedWork":true,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume → kept null
+{"classification":"positive_closure","unresolvedWork":"false","emoji":"❤️","confidence":0.97,"evidence":"Faleminderit sh → kept null
+{"classification":"positive_closure","unresolvedWork":null,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume → kept null
+{"classification":"positive_closure","unresolvedWork":0,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shum → kept "❤️"
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"👍","confidence":0.97,"evidence":"Faleminderit shum → kept "👍"
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"😂","confidence":0.97,"evidence":"Faleminderit shum → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":null,"confidence":0.97,"evidence":"Faleminderit shum → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"","confidence":0.97,"evidence":"Faleminderit shume" → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":1,"confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.94,"evidence":"Faleminderit shum → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.95,"evidence":"Faleminderit shum → kept "❤️"
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":1,"evidence":"Faleminderit shume"} → kept "❤️"
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":1.01,"evidence":"Faleminderit shum → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":"1","evidence":"Faleminderit shume → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":null,"evidence":"Faleminderit shum → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":-1,"evidence":"Faleminderit shume" → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":""} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"  "} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit"} → kept "❤️"
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"faleminderit"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"nuk eshte"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":null} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":3} → kept null
+{"unresolvedWork":false,"emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","emoji":"❤️","confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"confidence":0.97,"evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","evidence":"Faleminderit shume"} → kept null
+{"classification":"positive_closure","unresolvedWork":false,"emoji":"❤️","confidence":0.97} → kept null"
+`;
+
+exports[`reaction decision contract (Zod) > gives the model the schema it was proven with for ["❤️","👍"] 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "classification": {
+   "type": "string",
+   "enum": [
+    "positive_closure",
+    "ongoing",
+    "unresolved",
+    "negative",
+    "ambiguous"
+   ]
+  },
+  "unresolvedWork": {
+   "type": "boolean"
+  },
+  "emoji": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "❤️",
+    "👍",
+    null
+   ]
+  },
+  "confidence": {
+   "type": "number"
+  },
+  "evidence": {
+   "type": "string"
+  }
+ },
+ "required": [
+  "classification",
+  "unresolvedWork",
+  "emoji",
+  "confidence",
+  "evidence"
+ ]
+}"
+`;
+
+exports[`reaction decision contract (Zod) > gives the model the schema it was proven with for ["❤️"] 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "classification": {
+   "type": "string",
+   "enum": [
+    "positive_closure",
+    "ongoing",
+    "unresolved",
+    "negative",
+    "ambiguous"
+   ]
+  },
+  "unresolvedWork": {
+   "type": "boolean"
+  },
+  "emoji": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "❤️",
+    null
+   ]
+  },
+  "confidence": {
+   "type": "number"
+  },
+  "evidence": {
+   "type": "string"
+  }
+ },
+ "required": [
+  "classification",
+  "unresolvedWork",
+  "emoji",
+  "confidence",
+  "evidence"
+ ]
+}"
+`;

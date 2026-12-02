@@ -1,107 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { canonical, propertyOrder } from "@/lib/ai/model-schema.testing";
-import { uuid } from "@/lib/calendar/model";
+import { label, readings, schemaText } from "@/lib/ai/model-schema.testing";
 import { readAutomationIntent } from "./automation-intent";
-import { actions, AssistantError, fields, proposalModelSchema, readProposal, type Action, type Proposal } from "./model";
-
-// Verbatim copies of the schema and checks before the Zod contract. Remove them once the contract has run live.
-const strings = { type: "array", maxItems: 16, items: { type: "string", maxLength: 500 } };
-const automationIntentSchema = {
-  type: ["object", "null"], additionalProperties: false,
-  required: ["requestedBehaviors", "assumptions", "clarificationQuestions"],
-  properties: {
-    requestedBehaviors: { type: "array", minItems: 1, maxItems: 16, items: {
-      type: "object", additionalProperties: false, required: ["description", "capabilityKeys"],
-      properties: { description: { type: "string", maxLength: 500 }, capabilityKeys: strings },
-    } },
-    assumptions: strings, clarificationQuestions: strings,
-  },
-};
-const legacySchema = (choices: readonly string[], workflowRepair: boolean) => ({
-  type: "object",
-  additionalProperties: false,
-  required: ["action", "id", "message", "changes", "choices", "automation", "planRelation"],
-  properties: {
-    planRelation: { type: ["string", "null"], enum: ["continue", "new", null] },
-    automation: workflowRepair ? { ...automationIntentSchema, type: "object" } : automationIntentSchema,
-    choices: {type:"array",items:{type:"string"}},
-    action: { type: "string", enum: choices },
-    id: { type: ["string", "null"] },
-    message: { type: "string" },
-    changes: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["field", "value"],
-        properties: {
-          field: { type: "string" },
-          value: { type: "string" },
-        },
-      },
-    },
-  },
-});
-type AutomationIntent = NonNullable<Proposal["automation"]>;
-function legacyAutomation(raw: unknown): AutomationIntent | undefined {
-  if (raw == null) return undefined;
-  const invalid = () => { throw new AssistantError("Propozimi i automatizimit nuk është i vlefshëm."); };
-  const list = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 16 && v.every(s => typeof s === "string" && s.trim().length > 0 && s.length <= 500);
-  if (typeof raw !== "object" || Array.isArray(raw)) return invalid();
-  const v = raw as AutomationIntent;
-  if (!Array.isArray(v.requestedBehaviors) || !v.requestedBehaviors.length || v.requestedBehaviors.length > 16 || !list(v.assumptions) || !list(v.clarificationQuestions)) return invalid();
-  for (const b of v.requestedBehaviors) {
-    if (!b || typeof b.description !== "string" || !b.description.trim() || b.description.length > 500 || !list(b.capabilityKeys)) return invalid();
-  }
-  return { requestedBehaviors: v.requestedBehaviors.map(b => ({ description: b.description, capabilityKeys: [...new Set(b.capabilityKeys)] })), assumptions: v.assumptions, clarificationQuestions: v.clarificationQuestions };
-}
-function legacyProposal(input: unknown): Proposal {
-  if (!input || typeof input !== "object")
-    throw new AssistantError(
-      "Kërkesa nuk u kuptua. Provo ta shkruash më qartë.",
-    );
-  const p = input as Proposal;
-  if (p.planRelation != null && !["continue", "new"].includes(p.planRelation)) throw new AssistantError("Lidhja me planin nuk është e vlefshme.");
-  if (
-    !actions.includes(p.action) ||
-    typeof p.message !== "string" ||
-    p.message.length > 2000 ||
-    (p.id !== null && !uuid(p.id)) ||
-    !Array.isArray(p.changes) ||
-    p.changes.length > 12
-  )
-    throw new AssistantError("Përgjigjja e asistentit nuk është e vlefshme.");
-  if(p.choices!==undefined&&(!Array.isArray(p.choices)||p.choices.length>4||p.choices.some(c=>typeof c!=="string"||!c.trim()||c.length>160))) throw new AssistantError("Zgjedhje të pavlefshme.");
-  if (p.action === "product_import" && (p.id !== null || p.changes.length > 1)) throw new AssistantError("Importi përdor vetëm CSV-në ngarkuar.");
-  const allowed = ["operation_plan", "configuration_apply"].includes(p.action) ? ["steps"] : ["operation_resume", "configuration_resume"].includes(p.action) ? ["plan_id"] : p.action === "product_import" ? ["fields"] : fields[p.action.split("_")[0]] ?? [];
-  const seen = new Set<string>();
-  for (const change of p.changes) {
-    if (
-      !change ||
-      !allowed.includes(change.field) ||
-      typeof change.value !== "string" ||
-      change.value.length > (["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft"].includes(p.action) ? 24000 : 8000) ||
-      seen.has(change.field)
-    )
-      throw new AssistantError("Asistenti propozoi një fushë të pavlefshme.");
-    seen.add(change.field);
-  }
-  if (p.action.endsWith("_update") && p.action !== "profile_update" && !p.id)
-    throw new AssistantError("Specifiko cilin element dëshiron të ndryshosh.");
-  if (p.action.endsWith("_create") && p.id)
-    throw new AssistantError(
-      "Krijimi nuk mund të ndryshojë një element ekzistues.",
-    );
-  if (p.action.startsWith("workflow_") && (p.id !== null || (!["workflow_draft", "workflow_restore"].includes(p.action) && p.changes.length > 0)))
-    throw new AssistantError("Kërkesë e pavlefshme për rrjedhën.");
-  if (p.action === "workflow_draft" && (p.changes.length !== 1 || p.changes[0]?.field !== "operations")) throw new AssistantError("Mungojnë ndryshimet e rrjedhës.");
-  if (p.action === "workflow_restore" && (p.changes.length !== 1 || p.changes[0]?.field !== "version_id" || !uuid(p.changes[0].value))) throw new AssistantError("Zgjidh një version të vlefshëm.");
-  if (p.action === "automation_plan" && (p.id !== null || p.changes.length || !legacyAutomation(p.automation)))
-    throw new AssistantError("Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.");
-  if (p.action !== "clarify" && p.action !== "automation_plan" && !p.action.startsWith("workflow_") && !["product_import"].includes(p.action) && !p.changes.length)
-    throw new AssistantError("Nuk ka ndryshime për të ruajtur.");
-  return { ...p, automation: legacyAutomation((input as Proposal).automation), requestedText: undefined };
-}
+import { actions, fields, proposalModelSchema, readProposal, type Action } from "./model";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const allowedFor = (action: Action) => ["operation_plan", "configuration_apply"].includes(action) ? ["steps"]
@@ -144,39 +44,41 @@ function cases(): unknown[] {
     { ...plan, changes: [{ field: "x", value: "y" }] }, { ...plan, id: ID });
   return out;
 }
-const outcome = (run: () => unknown) => {
-  try { return { ok: true, value: run() }; } catch (error) { return { ok: false, type: (error as Error).constructor.name, message: (error as Error).message }; }
-};
 
-describe("Assistant proposal contract (Zod) against the hand-written schema and check it replaces", () => {
+// The message is shown to the owner and sent back to the model to correct the proposal: it is part of the reading.
+const refusal = (error: Error) => `${error.constructor.name}: ${error.message}`;
+
+describe("Assistant proposal contract (Zod)", () => {
   const attempts: [string, readonly Action[], boolean][] = [
     ["every action", actions, false],
     ["workflow repair", actions.filter(action => action === "workflow_draft" || action === "clarify"), true],
     ["configuration repair", actions.filter(action => action === "configuration_apply" || action === "clarify"), false],
     ["last attempt", actions.filter(action => !["search", "workflow_load", "product_create"].includes(action)), false],
   ];
-  it.each(attempts)("gives the model the same schema: %s", (_label, choices, repair) => {
-    expect(canonical(proposalModelSchema(choices, repair))).toEqual(canonical(legacySchema(choices, repair)));
-    expect(propertyOrder(proposalModelSchema(choices, repair))).toEqual(propertyOrder(legacySchema(choices, repair)));
+  it.each(attempts)("gives the model the schema it was proven with: %s", (_label, choices, repair) => {
+    expect(schemaText(proposalModelSchema(choices, repair))).toMatchSnapshot();
     expect((proposalModelSchema(choices, repair).properties as { action: { enum: string[] } }).action.enum).toEqual([...choices]);
   });
   const all = cases();
-  it(`was checked against ${all.length} proposals`, () => { expect(all.length).toBeGreaterThan(500); });
-  it.each(all.map(value => [JSON.stringify(value)?.slice(0, 160) ?? "undefined", value]))("refuses with the same message, or keeps the same proposal: %s", (_label, value) => {
-    // The message is shown to the owner and sent back to the model to correct the proposal: it must be the same text.
-    expect(outcome(() => readProposal(structuredClone(value)))).toEqual(outcome(() => legacyProposal(structuredClone(value))));
+  it(`is checked on ${all.length} proposals`, () => { expect(all.length).toBeGreaterThan(500); });
+  it("refuses with the same message, or keeps the same proposal, as when it replaced the hand-written check", () => {
+    expect(readings(all.map(v => [label(v), v]), readProposal, refusal)).toMatchSnapshot();
   });
-  it.each(all.map(value => [JSON.stringify(value)?.slice(0, 160) ?? "undefined", (value as { automation?: unknown } | null)?.automation]))("reads the automation intent like before: %s", (_label, value) => {
-    expect(outcome(() => readAutomationIntent(structuredClone(value)))).toEqual(outcome(() => legacyAutomation(structuredClone(value))));
+  it("reads the automation intent as when it replaced the hand-written check", () => {
+    expect(readings(all.map(v => [label(v), (v as { automation?: unknown } | null)?.automation]), readAutomationIntent, refusal)).toMatchSnapshot();
   });
-  it("reaches every refusal message and many accepted proposals, so the comparison above is not empty", () => {
+  it("reaches every refusal message and many accepted proposals", () => {
     const seen = new Map<string, number>();
-    for (const value of all) { const o = outcome(() => readProposal(structuredClone(value))); const key = o.ok ? "accepted" : String(o.message); seen.set(key, (seen.get(key) ?? 0) + 1); }
+    for (const value of all) {
+      let key = "accepted";
+      try { readProposal(structuredClone(value)); } catch (error) { key = (error as Error).message; }
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
     expect(seen.size).toBe(15); // 14 messages and "accepted"
     expect(seen.get("accepted")).toBeGreaterThan(100);
   });
   it("re-reads a proposal it has already read, as the preparation step does", () => {
     const first = readProposal({ action: "automation_plan", id: null, message: "Plani.", changes: [], automation: intent });
-    expect(readProposal({ ...first, requestedText: "Kërkesa" })).toEqual(legacyProposal({ ...first, requestedText: "Kërkesa" }));
+    expect(readProposal({ ...first, requestedText: "Kërkesa" })).toEqual(first);
   });
 });

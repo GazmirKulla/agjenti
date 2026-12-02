@@ -54,7 +54,7 @@ export const observationZod = z.strictObject({
 
 /** Checks the model's reading and shapes it: "none" and quoteless escalation or interest mean nothing. */
 export function parseObservationZod(value: unknown): Observation {
-  // A null list of conditions reads as an empty one, as the hand-written check did.
+  // A null list of conditions reads as an empty one.
   const input = value && typeof value === "object" && !Array.isArray(value) && (value as { conditions?: unknown }).conditions === null
     ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "conditions")) : value;
   const parsed = observationZod.safeParse(input);

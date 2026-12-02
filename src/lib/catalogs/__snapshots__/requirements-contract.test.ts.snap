@@ -1,0 +1,1169 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`catalog requirements contract (Zod) > accepts, refuses and keeps as when it replaced the hand-written check (routing: false) 1`] = `
+"none asked → kept {"requirements":{}}
+two asked → kept {"requirements":{"brand":"Bosch","year":"2024"}}
+label not in message → kept {"requirements":{"purpose":"technical"}}
+word of message, not a label → kept {"requirements":{"category":"katalogun"}}
+neither label nor message → refused
+null → refused
+array → refused
+string → refused
+number → refused
+missing key → refused
+extra key → refused
+brand value=null evidence=null → kept {"requirements":{}}
+brand value=null evidence=empty → refused
+brand value=null evidence=blank → refused
+brand value=null evidence=in message → refused
+brand value=null evidence=label → refused
+brand value=null evidence=299 → refused
+brand value=null evidence=300 → refused
+brand value=null evidence=not quoted → refused
+brand value=null evidence=number → refused
+brand value=null evidence=true → refused
+brand value=null evidence=object → refused
+brand value=null evidence=array → refused
+brand value=null evidence=undefined → refused
+brand value=empty evidence=null → refused
+brand value=empty evidence=empty → refused
+brand value=empty evidence=blank → refused
+brand value=empty evidence=in message → refused
+brand value=empty evidence=label → refused
+brand value=empty evidence=299 → refused
+brand value=empty evidence=300 → refused
+brand value=empty evidence=not quoted → refused
+brand value=empty evidence=number → refused
+brand value=empty evidence=true → refused
+brand value=empty evidence=object → refused
+brand value=empty evidence=array → refused
+brand value=empty evidence=undefined → refused
+brand value=blank evidence=null → refused
+brand value=blank evidence=empty → refused
+brand value=blank evidence=blank → refused
+brand value=blank evidence=in message → refused
+brand value=blank evidence=label → refused
+brand value=blank evidence=299 → refused
+brand value=blank evidence=300 → refused
+brand value=blank evidence=not quoted → refused
+brand value=blank evidence=number → refused
+brand value=blank evidence=true → refused
+brand value=blank evidence=object → refused
+brand value=blank evidence=array → refused
+brand value=blank evidence=undefined → refused
+brand value=in message evidence=null → refused
+brand value=in message evidence=empty → refused
+brand value=in message evidence=blank → refused
+brand value=in message evidence=in message → kept {"requirements":{"brand":"Bosch"}}
+brand value=in message evidence=label → refused
+brand value=in message evidence=299 → refused
+brand value=in message evidence=300 → refused
+brand value=in message evidence=not quoted → refused
+brand value=in message evidence=number → refused
+brand value=in message evidence=true → refused
+brand value=in message evidence=object → refused
+brand value=in message evidence=array → refused
+brand value=in message evidence=undefined → refused
+brand value=label evidence=null → refused
+brand value=label evidence=empty → refused
+brand value=label evidence=blank → refused
+brand value=label evidence=in message → kept {"requirements":{"brand":"Makita"}}
+brand value=label evidence=label → refused
+brand value=label evidence=299 → refused
+brand value=label evidence=300 → refused
+brand value=label evidence=not quoted → refused
+brand value=label evidence=number → refused
+brand value=label evidence=true → refused
+brand value=label evidence=object → refused
+brand value=label evidence=array → refused
+brand value=label evidence=undefined → refused
+brand value=299 evidence=null → refused
+brand value=299 evidence=empty → refused
+brand value=299 evidence=blank → refused
+brand value=299 evidence=in message → refused
+brand value=299 evidence=label → refused
+brand value=299 evidence=299 → refused
+brand value=299 evidence=300 → refused
+brand value=299 evidence=not quoted → refused
+brand value=299 evidence=number → refused
+brand value=299 evidence=true → refused
+brand value=299 evidence=object → refused
+brand value=299 evidence=array → refused
+brand value=299 evidence=undefined → refused
+brand value=300 evidence=null → refused
+brand value=300 evidence=empty → refused
+brand value=300 evidence=blank → refused
+brand value=300 evidence=in message → refused
+brand value=300 evidence=label → refused
+brand value=300 evidence=299 → refused
+brand value=300 evidence=300 → refused
+brand value=300 evidence=not quoted → refused
+brand value=300 evidence=number → refused
+brand value=300 evidence=true → refused
+brand value=300 evidence=object → refused
+brand value=300 evidence=array → refused
+brand value=300 evidence=undefined → refused
+brand value=not quoted evidence=null → refused
+brand value=not quoted evidence=empty → refused
+brand value=not quoted evidence=blank → refused
+brand value=not quoted evidence=in message → refused
+brand value=not quoted evidence=label → refused
+brand value=not quoted evidence=299 → refused
+brand value=not quoted evidence=300 → refused
+brand value=not quoted evidence=not quoted → refused
+brand value=not quoted evidence=number → refused
+brand value=not quoted evidence=true → refused
+brand value=not quoted evidence=object → refused
+brand value=not quoted evidence=array → refused
+brand value=not quoted evidence=undefined → refused
+brand value=number evidence=null → refused
+brand value=number evidence=empty → refused
+brand value=number evidence=blank → refused
+brand value=number evidence=in message → refused
+brand value=number evidence=label → refused
+brand value=number evidence=299 → refused
+brand value=number evidence=300 → refused
+brand value=number evidence=not quoted → refused
+brand value=number evidence=number → refused
+brand value=number evidence=true → refused
+brand value=number evidence=object → refused
+brand value=number evidence=array → refused
+brand value=number evidence=undefined → refused
+brand value=true evidence=null → refused
+brand value=true evidence=empty → refused
+brand value=true evidence=blank → refused
+brand value=true evidence=in message → refused
+brand value=true evidence=label → refused
+brand value=true evidence=299 → refused
+brand value=true evidence=300 → refused
+brand value=true evidence=not quoted → refused
+brand value=true evidence=number → refused
+brand value=true evidence=true → refused
+brand value=true evidence=object → refused
+brand value=true evidence=array → refused
+brand value=true evidence=undefined → refused
+brand value=object evidence=null → refused
+brand value=object evidence=empty → refused
+brand value=object evidence=blank → refused
+brand value=object evidence=in message → refused
+brand value=object evidence=label → refused
+brand value=object evidence=299 → refused
+brand value=object evidence=300 → refused
+brand value=object evidence=not quoted → refused
+brand value=object evidence=number → refused
+brand value=object evidence=true → refused
+brand value=object evidence=object → refused
+brand value=object evidence=array → refused
+brand value=object evidence=undefined → refused
+brand value=array evidence=null → refused
+brand value=array evidence=empty → refused
+brand value=array evidence=blank → refused
+brand value=array evidence=in message → refused
+brand value=array evidence=label → refused
+brand value=array evidence=299 → refused
+brand value=array evidence=300 → refused
+brand value=array evidence=not quoted → refused
+brand value=array evidence=number → refused
+brand value=array evidence=true → refused
+brand value=array evidence=object → refused
+brand value=array evidence=array → refused
+brand value=array evidence=undefined → refused
+brand value=undefined evidence=null → refused
+brand value=undefined evidence=empty → refused
+brand value=undefined evidence=blank → refused
+brand value=undefined evidence=in message → refused
+brand value=undefined evidence=label → refused
+brand value=undefined evidence=299 → refused
+brand value=undefined evidence=300 → refused
+brand value=undefined evidence=not quoted → refused
+brand value=undefined evidence=number → refused
+brand value=undefined evidence=true → refused
+brand value=undefined evidence=object → refused
+brand value=undefined evidence=array → refused
+brand value=undefined evidence=undefined → refused
+brand=null → refused
+brand=string → refused
+brand=array → refused
+brand=no evidence → refused
+brand=extra → refused
+brand=undefined → refused
+capacity value=null evidence=null → kept {"requirements":{}}
+capacity value=null evidence=empty → refused
+capacity value=null evidence=blank → refused
+capacity value=null evidence=in message → refused
+capacity value=null evidence=label → refused
+capacity value=null evidence=299 → refused
+capacity value=null evidence=300 → refused
+capacity value=null evidence=not quoted → refused
+capacity value=null evidence=number → refused
+capacity value=null evidence=true → refused
+capacity value=null evidence=object → refused
+capacity value=null evidence=array → refused
+capacity value=null evidence=undefined → refused
+capacity value=empty evidence=null → refused
+capacity value=empty evidence=empty → refused
+capacity value=empty evidence=blank → refused
+capacity value=empty evidence=in message → refused
+capacity value=empty evidence=label → refused
+capacity value=empty evidence=299 → refused
+capacity value=empty evidence=300 → refused
+capacity value=empty evidence=not quoted → refused
+capacity value=empty evidence=number → refused
+capacity value=empty evidence=true → refused
+capacity value=empty evidence=object → refused
+capacity value=empty evidence=array → refused
+capacity value=empty evidence=undefined → refused
+capacity value=blank evidence=null → refused
+capacity value=blank evidence=empty → refused
+capacity value=blank evidence=blank → refused
+capacity value=blank evidence=in message → refused
+capacity value=blank evidence=label → refused
+capacity value=blank evidence=299 → refused
+capacity value=blank evidence=300 → refused
+capacity value=blank evidence=not quoted → refused
+capacity value=blank evidence=number → refused
+capacity value=blank evidence=true → refused
+capacity value=blank evidence=object → refused
+capacity value=blank evidence=array → refused
+capacity value=blank evidence=undefined → refused
+capacity value=in message evidence=null → refused
+capacity value=in message evidence=empty → refused
+capacity value=in message evidence=blank → refused
+capacity value=in message evidence=in message → kept {"requirements":{"capacity":"Bosch"}}
+capacity value=in message evidence=label → refused
+capacity value=in message evidence=299 → refused
+capacity value=in message evidence=300 → refused
+capacity value=in message evidence=not quoted → refused
+capacity value=in message evidence=number → refused
+capacity value=in message evidence=true → refused
+capacity value=in message evidence=object → refused
+capacity value=in message evidence=array → refused
+capacity value=in message evidence=undefined → refused
+capacity value=label evidence=null → refused
+capacity value=label evidence=empty → refused
+capacity value=label evidence=blank → refused
+capacity value=label evidence=in message → refused
+capacity value=label evidence=label → refused
+capacity value=label evidence=299 → refused
+capacity value=label evidence=300 → refused
+capacity value=label evidence=not quoted → refused
+capacity value=label evidence=number → refused
+capacity value=label evidence=true → refused
+capacity value=label evidence=object → refused
+capacity value=label evidence=array → refused
+capacity value=label evidence=undefined → refused
+capacity value=299 evidence=null → refused
+capacity value=299 evidence=empty → refused
+capacity value=299 evidence=blank → refused
+capacity value=299 evidence=in message → refused
+capacity value=299 evidence=label → refused
+capacity value=299 evidence=299 → refused
+capacity value=299 evidence=300 → refused
+capacity value=299 evidence=not quoted → refused
+capacity value=299 evidence=number → refused
+capacity value=299 evidence=true → refused
+capacity value=299 evidence=object → refused
+capacity value=299 evidence=array → refused
+capacity value=299 evidence=undefined → refused
+capacity value=300 evidence=null → refused
+capacity value=300 evidence=empty → refused
+capacity value=300 evidence=blank → refused
+capacity value=300 evidence=in message → refused
+capacity value=300 evidence=label → refused
+capacity value=300 evidence=299 → refused
+capacity value=300 evidence=300 → refused
+capacity value=300 evidence=not quoted → refused
+capacity value=300 evidence=number → refused
+capacity value=300 evidence=true → refused
+capacity value=300 evidence=object → refused
+capacity value=300 evidence=array → refused
+capacity value=300 evidence=undefined → refused
+capacity value=not quoted evidence=null → refused
+capacity value=not quoted evidence=empty → refused
+capacity value=not quoted evidence=blank → refused
+capacity value=not quoted evidence=in message → refused
+capacity value=not quoted evidence=label → refused
+capacity value=not quoted evidence=299 → refused
+capacity value=not quoted evidence=300 → refused
+capacity value=not quoted evidence=not quoted → refused
+capacity value=not quoted evidence=number → refused
+capacity value=not quoted evidence=true → refused
+capacity value=not quoted evidence=object → refused
+capacity value=not quoted evidence=array → refused
+capacity value=not quoted evidence=undefined → refused
+capacity value=number evidence=null → refused
+capacity value=number evidence=empty → refused
+capacity value=number evidence=blank → refused
+capacity value=number evidence=in message → refused
+capacity value=number evidence=label → refused
+capacity value=number evidence=299 → refused
+capacity value=number evidence=300 → refused
+capacity value=number evidence=not quoted → refused
+capacity value=number evidence=number → refused
+capacity value=number evidence=true → refused
+capacity value=number evidence=object → refused
+capacity value=number evidence=array → refused
+capacity value=number evidence=undefined → refused
+capacity value=true evidence=null → refused
+capacity value=true evidence=empty → refused
+capacity value=true evidence=blank → refused
+capacity value=true evidence=in message → refused
+capacity value=true evidence=label → refused
+capacity value=true evidence=299 → refused
+capacity value=true evidence=300 → refused
+capacity value=true evidence=not quoted → refused
+capacity value=true evidence=number → refused
+capacity value=true evidence=true → refused
+capacity value=true evidence=object → refused
+capacity value=true evidence=array → refused
+capacity value=true evidence=undefined → refused
+capacity value=object evidence=null → refused
+capacity value=object evidence=empty → refused
+capacity value=object evidence=blank → refused
+capacity value=object evidence=in message → refused
+capacity value=object evidence=label → refused
+capacity value=object evidence=299 → refused
+capacity value=object evidence=300 → refused
+capacity value=object evidence=not quoted → refused
+capacity value=object evidence=number → refused
+capacity value=object evidence=true → refused
+capacity value=object evidence=object → refused
+capacity value=object evidence=array → refused
+capacity value=object evidence=undefined → refused
+capacity value=array evidence=null → refused
+capacity value=array evidence=empty → refused
+capacity value=array evidence=blank → refused
+capacity value=array evidence=in message → refused
+capacity value=array evidence=label → refused
+capacity value=array evidence=299 → refused
+capacity value=array evidence=300 → refused
+capacity value=array evidence=not quoted → refused
+capacity value=array evidence=number → refused
+capacity value=array evidence=true → refused
+capacity value=array evidence=object → refused
+capacity value=array evidence=array → refused
+capacity value=array evidence=undefined → refused
+capacity value=undefined evidence=null → refused
+capacity value=undefined evidence=empty → refused
+capacity value=undefined evidence=blank → refused
+capacity value=undefined evidence=in message → refused
+capacity value=undefined evidence=label → refused
+capacity value=undefined evidence=299 → refused
+capacity value=undefined evidence=300 → refused
+capacity value=undefined evidence=not quoted → refused
+capacity value=undefined evidence=number → refused
+capacity value=undefined evidence=true → refused
+capacity value=undefined evidence=object → refused
+capacity value=undefined evidence=array → refused
+capacity value=undefined evidence=undefined → refused
+capacity=null → refused
+capacity=string → refused
+capacity=array → refused
+capacity=no evidence → refused
+capacity=extra → refused
+capacity=undefined → refused"
+`;
+
+exports[`catalog requirements contract (Zod) > accepts, refuses and keeps as when it replaced the hand-written check (routing: true) 1`] = `
+"valid → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+null → refused
+array → refused
+string → refused
+extra key → refused
+no requirements → refused
+domain=catalog → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+domain=product → kept {"routing":{"domain":"product","continuePending":false},"requirements":{}}
+domain=general → kept {"routing":{"domain":"general","continuePending":false},"requirements":{}}
+domain=other → refused
+domain= → refused
+domain=null → refused
+domain=1 → refused
+continuePending=true → kept {"routing":{"domain":"catalog","continuePending":true},"requirements":{}}
+continuePending=false → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+continuePending=true → refused
+continuePending=null → refused
+continuePending=0 → refused
+evidence= → refused
+evidence=   → refused
+evidence=Bosch → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+evidence=not in message → refused
+evidence=null → refused
+evidence=5 → refused
+requirements: none asked → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+requirements: two asked → kept 91115d8deff41b9a
+requirements: label not in message → kept ee54e4c337a872ea
+requirements: word of message, not a label → kept ac2e8de43cb905a3
+requirements: neither label nor message → refused
+requirements: null → refused
+requirements: array → refused
+requirements: string → refused
+requirements: number → refused
+requirements: missing key → refused
+requirements: extra key → refused
+requirements: brand value=null evidence=null → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+requirements: brand value=null evidence=empty → refused
+requirements: brand value=null evidence=blank → refused
+requirements: brand value=null evidence=in message → refused
+requirements: brand value=null evidence=label → refused
+requirements: brand value=null evidence=299 → refused
+requirements: brand value=null evidence=300 → refused
+requirements: brand value=null evidence=not quoted → refused
+requirements: brand value=null evidence=number → refused
+requirements: brand value=null evidence=true → refused
+requirements: brand value=null evidence=object → refused
+requirements: brand value=null evidence=array → refused
+requirements: brand value=null evidence=undefined → refused
+requirements: brand value=empty evidence=null → refused
+requirements: brand value=empty evidence=empty → refused
+requirements: brand value=empty evidence=blank → refused
+requirements: brand value=empty evidence=in message → refused
+requirements: brand value=empty evidence=label → refused
+requirements: brand value=empty evidence=299 → refused
+requirements: brand value=empty evidence=300 → refused
+requirements: brand value=empty evidence=not quoted → refused
+requirements: brand value=empty evidence=number → refused
+requirements: brand value=empty evidence=true → refused
+requirements: brand value=empty evidence=object → refused
+requirements: brand value=empty evidence=array → refused
+requirements: brand value=empty evidence=undefined → refused
+requirements: brand value=blank evidence=null → refused
+requirements: brand value=blank evidence=empty → refused
+requirements: brand value=blank evidence=blank → refused
+requirements: brand value=blank evidence=in message → refused
+requirements: brand value=blank evidence=label → refused
+requirements: brand value=blank evidence=299 → refused
+requirements: brand value=blank evidence=300 → refused
+requirements: brand value=blank evidence=not quoted → refused
+requirements: brand value=blank evidence=number → refused
+requirements: brand value=blank evidence=true → refused
+requirements: brand value=blank evidence=object → refused
+requirements: brand value=blank evidence=array → refused
+requirements: brand value=blank evidence=undefined → refused
+requirements: brand value=in message evidence=null → refused
+requirements: brand value=in message evidence=empty → refused
+requirements: brand value=in message evidence=blank → refused
+requirements: brand value=in message evidence=in message → kept f164a9d76a107061
+requirements: brand value=in message evidence=label → refused
+requirements: brand value=in message evidence=299 → refused
+requirements: brand value=in message evidence=300 → refused
+requirements: brand value=in message evidence=not quoted → refused
+requirements: brand value=in message evidence=number → refused
+requirements: brand value=in message evidence=true → refused
+requirements: brand value=in message evidence=object → refused
+requirements: brand value=in message evidence=array → refused
+requirements: brand value=in message evidence=undefined → refused
+requirements: brand value=label evidence=null → refused
+requirements: brand value=label evidence=empty → refused
+requirements: brand value=label evidence=blank → refused
+requirements: brand value=label evidence=in message → kept ab5ff3c790c62bfb
+requirements: brand value=label evidence=label → refused
+requirements: brand value=label evidence=299 → refused
+requirements: brand value=label evidence=300 → refused
+requirements: brand value=label evidence=not quoted → refused
+requirements: brand value=label evidence=number → refused
+requirements: brand value=label evidence=true → refused
+requirements: brand value=label evidence=object → refused
+requirements: brand value=label evidence=array → refused
+requirements: brand value=label evidence=undefined → refused
+requirements: brand value=299 evidence=null → refused
+requirements: brand value=299 evidence=empty → refused
+requirements: brand value=299 evidence=blank → refused
+requirements: brand value=299 evidence=in message → refused
+requirements: brand value=299 evidence=label → refused
+requirements: brand value=299 evidence=299 → refused
+requirements: brand value=299 evidence=300 → refused
+requirements: brand value=299 evidence=not quoted → refused
+requirements: brand value=299 evidence=number → refused
+requirements: brand value=299 evidence=true → refused
+requirements: brand value=299 evidence=object → refused
+requirements: brand value=299 evidence=array → refused
+requirements: brand value=299 evidence=undefined → refused
+requirements: brand value=300 evidence=null → refused
+requirements: brand value=300 evidence=empty → refused
+requirements: brand value=300 evidence=blank → refused
+requirements: brand value=300 evidence=in message → refused
+requirements: brand value=300 evidence=label → refused
+requirements: brand value=300 evidence=299 → refused
+requirements: brand value=300 evidence=300 → refused
+requirements: brand value=300 evidence=not quoted → refused
+requirements: brand value=300 evidence=number → refused
+requirements: brand value=300 evidence=true → refused
+requirements: brand value=300 evidence=object → refused
+requirements: brand value=300 evidence=array → refused
+requirements: brand value=300 evidence=undefined → refused
+requirements: brand value=not quoted evidence=null → refused
+requirements: brand value=not quoted evidence=empty → refused
+requirements: brand value=not quoted evidence=blank → refused
+requirements: brand value=not quoted evidence=in message → refused
+requirements: brand value=not quoted evidence=label → refused
+requirements: brand value=not quoted evidence=299 → refused
+requirements: brand value=not quoted evidence=300 → refused
+requirements: brand value=not quoted evidence=not quoted → refused
+requirements: brand value=not quoted evidence=number → refused
+requirements: brand value=not quoted evidence=true → refused
+requirements: brand value=not quoted evidence=object → refused
+requirements: brand value=not quoted evidence=array → refused
+requirements: brand value=not quoted evidence=undefined → refused
+requirements: brand value=number evidence=null → refused
+requirements: brand value=number evidence=empty → refused
+requirements: brand value=number evidence=blank → refused
+requirements: brand value=number evidence=in message → refused
+requirements: brand value=number evidence=label → refused
+requirements: brand value=number evidence=299 → refused
+requirements: brand value=number evidence=300 → refused
+requirements: brand value=number evidence=not quoted → refused
+requirements: brand value=number evidence=number → refused
+requirements: brand value=number evidence=true → refused
+requirements: brand value=number evidence=object → refused
+requirements: brand value=number evidence=array → refused
+requirements: brand value=number evidence=undefined → refused
+requirements: brand value=true evidence=null → refused
+requirements: brand value=true evidence=empty → refused
+requirements: brand value=true evidence=blank → refused
+requirements: brand value=true evidence=in message → refused
+requirements: brand value=true evidence=label → refused
+requirements: brand value=true evidence=299 → refused
+requirements: brand value=true evidence=300 → refused
+requirements: brand value=true evidence=not quoted → refused
+requirements: brand value=true evidence=number → refused
+requirements: brand value=true evidence=true → refused
+requirements: brand value=true evidence=object → refused
+requirements: brand value=true evidence=array → refused
+requirements: brand value=true evidence=undefined → refused
+requirements: brand value=object evidence=null → refused
+requirements: brand value=object evidence=empty → refused
+requirements: brand value=object evidence=blank → refused
+requirements: brand value=object evidence=in message → refused
+requirements: brand value=object evidence=label → refused
+requirements: brand value=object evidence=299 → refused
+requirements: brand value=object evidence=300 → refused
+requirements: brand value=object evidence=not quoted → refused
+requirements: brand value=object evidence=number → refused
+requirements: brand value=object evidence=true → refused
+requirements: brand value=object evidence=object → refused
+requirements: brand value=object evidence=array → refused
+requirements: brand value=object evidence=undefined → refused
+requirements: brand value=array evidence=null → refused
+requirements: brand value=array evidence=empty → refused
+requirements: brand value=array evidence=blank → refused
+requirements: brand value=array evidence=in message → refused
+requirements: brand value=array evidence=label → refused
+requirements: brand value=array evidence=299 → refused
+requirements: brand value=array evidence=300 → refused
+requirements: brand value=array evidence=not quoted → refused
+requirements: brand value=array evidence=number → refused
+requirements: brand value=array evidence=true → refused
+requirements: brand value=array evidence=object → refused
+requirements: brand value=array evidence=array → refused
+requirements: brand value=array evidence=undefined → refused
+requirements: brand value=undefined evidence=null → refused
+requirements: brand value=undefined evidence=empty → refused
+requirements: brand value=undefined evidence=blank → refused
+requirements: brand value=undefined evidence=in message → refused
+requirements: brand value=undefined evidence=label → refused
+requirements: brand value=undefined evidence=299 → refused
+requirements: brand value=undefined evidence=300 → refused
+requirements: brand value=undefined evidence=not quoted → refused
+requirements: brand value=undefined evidence=number → refused
+requirements: brand value=undefined evidence=true → refused
+requirements: brand value=undefined evidence=object → refused
+requirements: brand value=undefined evidence=array → refused
+requirements: brand value=undefined evidence=undefined → refused
+requirements: brand=null → refused
+requirements: brand=string → refused
+requirements: brand=array → refused
+requirements: brand=no evidence → refused
+requirements: brand=extra → refused
+requirements: brand=undefined → refused
+requirements: capacity value=null evidence=null → kept {"routing":{"domain":"catalog","continuePending":false},"requirements":{}}
+requirements: capacity value=null evidence=empty → refused
+requirements: capacity value=null evidence=blank → refused
+requirements: capacity value=null evidence=in message → refused
+requirements: capacity value=null evidence=label → refused
+requirements: capacity value=null evidence=299 → refused
+requirements: capacity value=null evidence=300 → refused
+requirements: capacity value=null evidence=not quoted → refused
+requirements: capacity value=null evidence=number → refused
+requirements: capacity value=null evidence=true → refused
+requirements: capacity value=null evidence=object → refused
+requirements: capacity value=null evidence=array → refused
+requirements: capacity value=null evidence=undefined → refused
+requirements: capacity value=empty evidence=null → refused
+requirements: capacity value=empty evidence=empty → refused
+requirements: capacity value=empty evidence=blank → refused
+requirements: capacity value=empty evidence=in message → refused
+requirements: capacity value=empty evidence=label → refused
+requirements: capacity value=empty evidence=299 → refused
+requirements: capacity value=empty evidence=300 → refused
+requirements: capacity value=empty evidence=not quoted → refused
+requirements: capacity value=empty evidence=number → refused
+requirements: capacity value=empty evidence=true → refused
+requirements: capacity value=empty evidence=object → refused
+requirements: capacity value=empty evidence=array → refused
+requirements: capacity value=empty evidence=undefined → refused
+requirements: capacity value=blank evidence=null → refused
+requirements: capacity value=blank evidence=empty → refused
+requirements: capacity value=blank evidence=blank → refused
+requirements: capacity value=blank evidence=in message → refused
+requirements: capacity value=blank evidence=label → refused
+requirements: capacity value=blank evidence=299 → refused
+requirements: capacity value=blank evidence=300 → refused
+requirements: capacity value=blank evidence=not quoted → refused
+requirements: capacity value=blank evidence=number → refused
+requirements: capacity value=blank evidence=true → refused
+requirements: capacity value=blank evidence=object → refused
+requirements: capacity value=blank evidence=array → refused
+requirements: capacity value=blank evidence=undefined → refused
+requirements: capacity value=in message evidence=null → refused
+requirements: capacity value=in message evidence=empty → refused
+requirements: capacity value=in message evidence=blank → refused
+requirements: capacity value=in message evidence=in message → kept 266904239d1d2d49
+requirements: capacity value=in message evidence=label → refused
+requirements: capacity value=in message evidence=299 → refused
+requirements: capacity value=in message evidence=300 → refused
+requirements: capacity value=in message evidence=not quoted → refused
+requirements: capacity value=in message evidence=number → refused
+requirements: capacity value=in message evidence=true → refused
+requirements: capacity value=in message evidence=object → refused
+requirements: capacity value=in message evidence=array → refused
+requirements: capacity value=in message evidence=undefined → refused
+requirements: capacity value=label evidence=null → refused
+requirements: capacity value=label evidence=empty → refused
+requirements: capacity value=label evidence=blank → refused
+requirements: capacity value=label evidence=in message → refused
+requirements: capacity value=label evidence=label → refused
+requirements: capacity value=label evidence=299 → refused
+requirements: capacity value=label evidence=300 → refused
+requirements: capacity value=label evidence=not quoted → refused
+requirements: capacity value=label evidence=number → refused
+requirements: capacity value=label evidence=true → refused
+requirements: capacity value=label evidence=object → refused
+requirements: capacity value=label evidence=array → refused
+requirements: capacity value=label evidence=undefined → refused
+requirements: capacity value=299 evidence=null → refused
+requirements: capacity value=299 evidence=empty → refused
+requirements: capacity value=299 evidence=blank → refused
+requirements: capacity value=299 evidence=in message → refused
+requirements: capacity value=299 evidence=label → refused
+requirements: capacity value=299 evidence=299 → refused
+requirements: capacity value=299 evidence=300 → refused
+requirements: capacity value=299 evidence=not quoted → refused
+requirements: capacity value=299 evidence=number → refused
+requirements: capacity value=299 evidence=true → refused
+requirements: capacity value=299 evidence=object → refused
+requirements: capacity value=299 evidence=array → refused
+requirements: capacity value=299 evidence=undefined → refused
+requirements: capacity value=300 evidence=null → refused
+requirements: capacity value=300 evidence=empty → refused
+requirements: capacity value=300 evidence=blank → refused
+requirements: capacity value=300 evidence=in message → refused
+requirements: capacity value=300 evidence=label → refused
+requirements: capacity value=300 evidence=299 → refused
+requirements: capacity value=300 evidence=300 → refused
+requirements: capacity value=300 evidence=not quoted → refused
+requirements: capacity value=300 evidence=number → refused
+requirements: capacity value=300 evidence=true → refused
+requirements: capacity value=300 evidence=object → refused
+requirements: capacity value=300 evidence=array → refused
+requirements: capacity value=300 evidence=undefined → refused
+requirements: capacity value=not quoted evidence=null → refused
+requirements: capacity value=not quoted evidence=empty → refused
+requirements: capacity value=not quoted evidence=blank → refused
+requirements: capacity value=not quoted evidence=in message → refused
+requirements: capacity value=not quoted evidence=label → refused
+requirements: capacity value=not quoted evidence=299 → refused
+requirements: capacity value=not quoted evidence=300 → refused
+requirements: capacity value=not quoted evidence=not quoted → refused
+requirements: capacity value=not quoted evidence=number → refused
+requirements: capacity value=not quoted evidence=true → refused
+requirements: capacity value=not quoted evidence=object → refused
+requirements: capacity value=not quoted evidence=array → refused
+requirements: capacity value=not quoted evidence=undefined → refused
+requirements: capacity value=number evidence=null → refused
+requirements: capacity value=number evidence=empty → refused
+requirements: capacity value=number evidence=blank → refused
+requirements: capacity value=number evidence=in message → refused
+requirements: capacity value=number evidence=label → refused
+requirements: capacity value=number evidence=299 → refused
+requirements: capacity value=number evidence=300 → refused
+requirements: capacity value=number evidence=not quoted → refused
+requirements: capacity value=number evidence=number → refused
+requirements: capacity value=number evidence=true → refused
+requirements: capacity value=number evidence=object → refused
+requirements: capacity value=number evidence=array → refused
+requirements: capacity value=number evidence=undefined → refused
+requirements: capacity value=true evidence=null → refused
+requirements: capacity value=true evidence=empty → refused
+requirements: capacity value=true evidence=blank → refused
+requirements: capacity value=true evidence=in message → refused
+requirements: capacity value=true evidence=label → refused
+requirements: capacity value=true evidence=299 → refused
+requirements: capacity value=true evidence=300 → refused
+requirements: capacity value=true evidence=not quoted → refused
+requirements: capacity value=true evidence=number → refused
+requirements: capacity value=true evidence=true → refused
+requirements: capacity value=true evidence=object → refused
+requirements: capacity value=true evidence=array → refused
+requirements: capacity value=true evidence=undefined → refused
+requirements: capacity value=object evidence=null → refused
+requirements: capacity value=object evidence=empty → refused
+requirements: capacity value=object evidence=blank → refused
+requirements: capacity value=object evidence=in message → refused
+requirements: capacity value=object evidence=label → refused
+requirements: capacity value=object evidence=299 → refused
+requirements: capacity value=object evidence=300 → refused
+requirements: capacity value=object evidence=not quoted → refused
+requirements: capacity value=object evidence=number → refused
+requirements: capacity value=object evidence=true → refused
+requirements: capacity value=object evidence=object → refused
+requirements: capacity value=object evidence=array → refused
+requirements: capacity value=object evidence=undefined → refused
+requirements: capacity value=array evidence=null → refused
+requirements: capacity value=array evidence=empty → refused
+requirements: capacity value=array evidence=blank → refused
+requirements: capacity value=array evidence=in message → refused
+requirements: capacity value=array evidence=label → refused
+requirements: capacity value=array evidence=299 → refused
+requirements: capacity value=array evidence=300 → refused
+requirements: capacity value=array evidence=not quoted → refused
+requirements: capacity value=array evidence=number → refused
+requirements: capacity value=array evidence=true → refused
+requirements: capacity value=array evidence=object → refused
+requirements: capacity value=array evidence=array → refused
+requirements: capacity value=array evidence=undefined → refused
+requirements: capacity value=undefined evidence=null → refused
+requirements: capacity value=undefined evidence=empty → refused
+requirements: capacity value=undefined evidence=blank → refused
+requirements: capacity value=undefined evidence=in message → refused
+requirements: capacity value=undefined evidence=label → refused
+requirements: capacity value=undefined evidence=299 → refused
+requirements: capacity value=undefined evidence=300 → refused
+requirements: capacity value=undefined evidence=not quoted → refused
+requirements: capacity value=undefined evidence=number → refused
+requirements: capacity value=undefined evidence=true → refused
+requirements: capacity value=undefined evidence=object → refused
+requirements: capacity value=undefined evidence=array → refused
+requirements: capacity value=undefined evidence=undefined → refused
+requirements: capacity=null → refused
+requirements: capacity=string → refused
+requirements: capacity=array → refused
+requirements: capacity=no evidence → refused
+requirements: capacity=extra → refused
+requirements: capacity=undefined → refused"
+`;
+
+exports[`catalog requirements contract (Zod) > gives the model the schema it was proven with (routing: false) 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "brand": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "year": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "category": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "industry": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "market": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "language": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "purpose": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  },
+  "capacity": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "evidence": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "evidence"
+   ]
+  }
+ },
+ "required": [
+  "brand",
+  "year",
+  "category",
+  "industry",
+  "market",
+  "language",
+  "purpose",
+  "capacity"
+ ]
+}"
+`;
+
+exports[`catalog requirements contract (Zod) > gives the model the schema it was proven with (routing: true) 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "domain": {
+   "type": "string",
+   "enum": [
+    "catalog",
+    "product",
+    "general"
+   ]
+  },
+  "continuePending": {
+   "type": "boolean"
+  },
+  "evidence": {
+   "type": "string"
+  },
+  "requirements": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "brand": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "year": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "category": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "industry": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "market": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "language": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "purpose": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    },
+    "capacity": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "value",
+      "evidence"
+     ]
+    }
+   },
+   "required": [
+    "brand",
+    "year",
+    "category",
+    "industry",
+    "market",
+    "language",
+    "purpose",
+    "capacity"
+   ]
+  }
+ },
+ "required": [
+  "domain",
+  "continuePending",
+  "evidence",
+  "requirements"
+ ]
+}"
+`;

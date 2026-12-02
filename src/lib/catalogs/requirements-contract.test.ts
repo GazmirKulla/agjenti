@@ -1,47 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { canonical, propertyOrder } from "@/lib/ai/model-schema.testing";
+import { readings, schemaText } from "@/lib/ai/model-schema.testing";
 import { questions } from "./ranking";
 import { catalogRequirementsSchema, readCatalogRequirements, type SupportedLabels } from "./requirements-contract";
-
-/** Verbatim copy of the schema retrieval.ts sent before the Zod contract. Remove it, with the check below and
- * this comparison, once the contract has run live. */
-function legacySchema(routing: boolean) {
-  const schema = {
-    type: "object", additionalProperties: false, required: Object.keys(questions),
-    properties: Object.fromEntries(Object.keys(questions).map((k) => [k, {
-      type: "object", additionalProperties: false, required: ["value", "evidence"],
-      properties: { value: { type: ["string", "null"] }, evidence: { type: ["string", "null"] } },
-    }])),
-  };
-  return routing ? { type: "object", additionalProperties: false,
-    required: ["domain", "continuePending", "evidence", "requirements"], properties: {
-      domain: { type: "string", enum: ["catalog", "product", "general"] }, continuePending: { type: "boolean" }, evidence: { type: "string" },
-      requirements: schema,
-    } } : schema;
-}
-/** Verbatim copy of retrieval.ts's check before the Zod contract, returning what it kept. */
-function legacyCheck(raw: any, message: string, supported: Record<string, string[]>, execution: boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  let routing: { domain: string; continuePending: boolean } | undefined;
-  if (execution) {
-    if (!raw || Object.keys(raw).length !== 4 || !["catalog", "product", "general"].includes(raw.domain) || typeof raw.continuePending !== "boolean"
-      || typeof raw.evidence !== "string" || !raw.evidence.trim() || !message.includes(raw.evidence)) throw new Error("invalid_catalog_routing");
-    routing = { domain: raw.domain, continuePending: raw.continuePending };
-  }
-  const r = execution ? raw.requirements : raw;
-  const keys = Object.keys(questions);
-  if (!r || Object.keys(r).length !== keys.length || Object.keys(r).some(key => !keys.includes(key))) throw new Error("invalid_requirements");
-  const extracted: Record<string, string> = {};
-  for (const k of keys) {
-    const field = r[k];
-    if (!field || Object.keys(field).length !== 2 || !Object.hasOwn(field, "value") || !Object.hasOwn(field, "evidence")) throw new Error("invalid_requirements");
-    if (field.value === null && field.evidence === null) continue;
-    if (typeof field.value !== "string" || !field.value.trim() || field.value.length >= 300
-      || typeof field.evidence !== "string" || !field.evidence.trim() || !message.includes(field.evidence)
-      || !(supported[k].includes(field.value) || message.includes(field.value))) throw new Error("invalid_requirements");
-    extracted[k] = field.value;
-  }
-  return { ...(routing ? { routing } : {}), requirements: extracted };
-}
 
 const message = "Kerkoj katalogun Bosch 2024 per Shqiperi ne shqip, material teknik";
 const supported: Record<string, string[]> = {
@@ -80,21 +40,15 @@ function routingCases(): [string, unknown][] {
   return out;
 }
 
-const outcome = (run: () => unknown) => { try { return { ok: true, value: JSON.stringify(run()) }; } catch { return { ok: false } }; };
-
-describe("catalog requirements contract (Zod) against the hand-written schema and check it replaces", () => {
-  it.each([false, true])("gives the model the same schema (routing: %s)", routing => {
-    expect(canonical(catalogRequirementsSchema(routing))).toEqual(canonical(legacySchema(routing)));
-    expect(propertyOrder(catalogRequirementsSchema(routing))).toEqual(propertyOrder(legacySchema(routing)));
+describe("catalog requirements contract (Zod)", () => {
+  it.each([false, true])("gives the model the schema it was proven with (routing: %s)", routing => {
+    expect(schemaText(catalogRequirementsSchema(routing))).toMatchSnapshot();
   });
-  const all: [string, boolean, unknown][] = [
-    ...requirementCases().map(([label, value]): [string, boolean, unknown] => [`requirements: ${label}`, false, value]),
-    ...routingCases().map(([label, value]): [string, boolean, unknown] => [`routing: ${label}`, true, value]),
-  ];
-  it(`was checked against ${all.length} readings`, () => { expect(all.length).toBeGreaterThan(500); });
-  it.each(all)("accepts, refuses and keeps exactly like before: %s", (_label, routing, value) => {
-    expect(outcome(() => readCatalogRequirements(structuredClone(value), { message, supported: supported as SupportedLabels, routing })))
-      .toEqual(outcome(() => legacyCheck(structuredClone(value), message, supported, routing)));
+  const all = [...requirementCases(), ...routingCases()];
+  it(`is checked on ${all.length} readings`, () => { expect(all.length).toBeGreaterThan(500); });
+  it.each([false, true])("accepts, refuses and keeps as when it replaced the hand-written check (routing: %s)", routing => {
+    const read = (value: unknown) => readCatalogRequirements(value, { message, supported: supported as SupportedLabels, routing });
+    expect(readings(routing ? routingCases() : requirementCases(), read)).toMatchSnapshot();
   });
   it("names the field that failed", () => {
     const error = (() => { try { readCatalogRequirements({ ...empty(), year: { value: "1999", evidence: "2024" } }, { message, supported, routing: false }); } catch (e) { return e; } })();

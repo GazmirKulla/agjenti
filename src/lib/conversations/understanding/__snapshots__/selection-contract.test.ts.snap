@@ -1,0 +1,83 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`selection contract (Zod) > accepts, refuses and keeps as when it replaced the hand-written check 1`] = `
+"none → kept []
+one → kept [{"index":0,"score":0.9,"evidence":"Paketa Parashkollore"}]
+from message → kept [{"index":0,"score":0.9,"evidence":"femije 4 vjec"}]
+fragments → kept [{"index":0,"score":0.9,"evidence":"Paketa Parashkollore … PDF me 120 faqe."}]
+fragments by line → kept e57685ec6723ae40
+one fragment invented → refused
+single fragment with ellipsis → refused
+quote of another candidate → refused
+three → kept 3d4a091dce5b8de5
+four → refused
+repeated index → refused
+null → refused
+array → refused
+string → refused
+extra key → refused
+no matches → refused
+matches null → refused
+matches object → refused
+match null → refused
+match extra → refused
+match missing → refused
+index=-1 → refused
+index=0 → kept [{"index":0,"score":0.9,"evidence":"femije"}]
+index=2 → kept [{"index":2,"score":0.9,"evidence":"femije"}]
+index=3 → refused
+index=1.5 → refused
+index=0 → refused
+index=null → refused
+index=9007199254740992 → refused
+score=-0.1 → refused
+score=0 → kept [{"index":0,"score":0,"evidence":"Paketa Parashkollore"}]
+score=0.5 → kept [{"index":0,"score":0.5,"evidence":"Paketa Parashkollore"}]
+score=1 → kept [{"index":0,"score":1,"evidence":"Paketa Parashkollore"}]
+score=1.01 → refused
+score=1 → refused
+score=null → refused
+score=Infinity → refused
+score=NaN → refused
+evidence= → refused
+evidence=   → refused
+evidence=x → refused
+evidence=5 → refused
+evidence=null → refused
+evidence=Paketa → kept [{"index":0,"score":0.9,"evidence":"Paketa"}]"
+`;
+
+exports[`selection contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "matches": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "score": {
+      "type": "number"
+     },
+     "evidence": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "score",
+     "evidence"
+    ]
+   }
+  }
+ },
+ "required": [
+  "matches"
+ ]
+}"
+`;

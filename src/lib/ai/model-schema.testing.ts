@@ -1,27 +1,30 @@
+import { createHash } from "node:crypto";
+
 /**
- * For tests: a JSON Schema with the spellings that mean the same written one way, so a schema built from a Zod
- * contract can be compared with the hand-written one it replaces. Three spellings are folded (both are accepted by
- * OpenAI strict mode): the order of keywords inside a node, the order of the required list, and a choice of plain
- * types written as `anyOf: [{type: "null"}, {type: "string"}]` instead of `type: ["null", "string"]`.
- * Property order is kept: the model writes properties in that order, so tests compare it exactly.
+ * For contract tests. When the model-output contracts moved to Zod, each was compared with the hand-written schema
+ * and check it replaced, on hundreds of cases, until it had run live. These snapshots keep what was proven then:
+ * a change to the schema the model sees, or to what a reader keeps or refuses, shows up as a snapshot difference
+ * to review instead of passing silently.
  */
-export function canonical(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(canonical);
-  if (!node || typeof node !== "object") return node;
-  const plain = (node as { anyOf?: unknown[] }).anyOf;
-  if (Object.keys(node).length === 1 && Array.isArray(plain) && plain.every(o => o && typeof o === "object" && Object.keys(o).length === 1 && typeof (o as { type?: unknown }).type === "string"))
-    return { type: plain.map(o => (o as { type: string }).type) };
-  return Object.fromEntries(Object.entries(node).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key,
-    key === "required" ? [...(value as string[])].sort()
-      : key === "properties" ? Object.fromEntries(Object.entries(value as object).map(([name, schema]) => [name, canonical(schema)]))
-        : canonical(value)]));
+
+/** The schema as the model receives it: key order matters, since the model writes properties in that order. */
+export const schemaText = (schema: unknown) => JSON.stringify(schema, null, 1);
+
+/**
+ * One line per case: what the reader kept, or why it refused. A short kept value is written as it is; a long one
+ * as a fingerprint, so a snapshot of thousands of cases stays small. `refusal` says what of an error counts (by
+ * default only that it refused).
+ */
+export function readings(cases: [string, unknown][], read: (value: unknown) => unknown, refusal: (error: Error) => string = () => ""): string {
+  return cases.map(([label, value]) => {
+    let result: string;
+    try {
+      const kept = JSON.stringify(read(structuredClone(value))) ?? "undefined";
+      result = `kept ${kept.length <= 80 ? kept : createHash("sha256").update(kept).digest("hex").slice(0, 16)}`;
+    } catch (error) { result = `refused ${refusal(error as Error)}`.trimEnd(); }
+    return `${label.slice(0, 120)} → ${result}`;
+  }).join("\n");
 }
 
-/** Every properties map's key order, depth first: what the model sees as the order to write fields in. */
-export function propertyOrder(node: unknown, at = ""): string[] {
-  if (Array.isArray(node)) return node.flatMap((child, i) => propertyOrder(child, `${at}[${i}]`));
-  if (!node || typeof node !== "object") return [];
-  return Object.entries(node).flatMap(([key, value]) => key === "properties" && value && typeof value === "object"
-    ? [`${at}: ${Object.keys(value).join(",")}`, ...Object.entries(value).flatMap(([name, child]) => propertyOrder(child, `${at}.${name}`))]
-    : propertyOrder(value, `${at}/${key}`));
-}
+/** A label for a case given only by its value. */
+export const label = (value: unknown) => JSON.stringify(value) ?? "undefined";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { observationSchemaLegacy as observationSchema, parseObservationLegacy as parseObservation } from "./observation";
+import { readings, schemaText } from "@/lib/ai/model-schema.testing";
 import { observationModelSchema, parseObservationZod } from "./observation-contract";
 
 const SERVICE = "3f2a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f01";
@@ -63,23 +63,18 @@ function edit(path: (string | number)[], change: (current: unknown) => unknown) 
   if (next === REMOVE) delete (node as Record<string, unknown>)[last as string]; else (node as Record<string, unknown>)[last as string] = next;
   return root;
 }
-const outcome = (parse: (value: unknown) => unknown, value: unknown) => {
-  try { return { ok: true, value: JSON.stringify(parse(structuredClone(value))) }; }
-  catch (error) { return { ok: false, code: (error as { code?: string }).code ?? String(error) }; }
-};
-
-describe("observation contract (Zod) against the hand-written check it replaces", () => {
-  it("gives the model exactly today's schema, key order included", () => {
-    expect(JSON.stringify(observationModelSchema())).toBe(JSON.stringify(observationSchema));
+describe("observation contract (Zod)", () => {
+  it("gives the model the schema it was proven with, key order included", () => {
+    expect(schemaText(observationModelSchema())).toMatchSnapshot();
   });
 
   const cases = mutations();
-  it(`was checked against ${cases.length} cases, valid and broken`, () => { expect(cases.length).toBeGreaterThan(500); });
-  it.each(cases)("accepts and rejects exactly like today: %s", (_label, value) => {
-    expect(outcome(parseObservationZod, value)).toEqual(outcome(parseObservation, value));
+  it(`is checked on ${cases.length} cases, valid and broken`, () => { expect(cases.length).toBeGreaterThan(500); });
+  it("accepts and rejects as when it replaced the hand-written check", () => {
+    expect(readings(cases, parseObservationZod, error => (error as { code?: string }).code ?? error.message)).toMatchSnapshot();
   });
 
-  it("names the field that failed, which today's check does not", () => {
+  it("names the field that failed", () => {
     const value = edit(["commands", 5, "waitId"], () => "");
     const error = (() => { try { parseObservationZod(value); } catch (e) { return e as { code: string; path: string }; } })();
     expect(error).toMatchObject({ code: "invalid_observation", path: "commands.5.waitId" });

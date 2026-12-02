@@ -1,0 +1,260 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`configuration review contract (Zod) > accepts and refuses each case as when it replaced the hand-written check 1`] = `
+"null → refused
+undefined → refused
+"x" → refused
+3 → refused
+[] → refused
+{} → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → kept 2771faef9a2cf54d
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → kept 2771faef9a2cf54d
+{"remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orarin"},{"step":1 → refused
+{"question":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orarin"},{"step":1,"withinR → refused
+{"question":"","remainingQuestion":""} → refused
+{"question":"","remainingQuestion":"","steps":[]} → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":1,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → kept 520a9cc15d20b6a0
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → kept 2771faef9a2cf54d
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → refused
+{"question":"","remainingQuestion":"","steps":"x"} → refused
+{"question":"","remainingQuestion":"","steps":null} → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → kept 2771faef9a2cf54d
+{"question":"Cilin orar?","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"N → kept 2c701498d330611b
+{"question":null,"remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho or → refused
+{"question":3,"remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orari → refused
+{"question":"","remainingQuestion":"","steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho orar → kept 2771faef9a2cf54d
+{"question":"","remainingQuestion":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept b8ad15a0e71452ff
+{"question":"","remainingQuestion":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"question":"","remainingQuestion":null,"steps":[{"step":0,"withinRequest":true,"factsGrounded":true,"quote":"Ndrysho or → refused"
+`;
+
+exports[`configuration review contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "question": {
+   "type": "string"
+  },
+  "remainingQuestion": {
+   "type": "string"
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "step": {
+      "type": "integer"
+     },
+     "withinRequest": {
+      "type": "boolean"
+     },
+     "factsGrounded": {
+      "type": "boolean"
+     },
+     "quote": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "withinRequest",
+     "factsGrounded",
+     "quote"
+    ]
+   },
+   "maxItems": 16
+  }
+ },
+ "required": [
+  "question",
+  "remainingQuestion",
+  "steps"
+ ]
+}"
+`;
+
+exports[`report chart request contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "range": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "enum": [
+    7,
+    30,
+    90,
+    null
+   ]
+  },
+  "kind": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "line",
+    "bar",
+    null
+   ]
+  },
+  "evidence": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ },
+ "required": [
+  "range",
+  "kind",
+  "evidence"
+ ]
+}"
+`;
+
+exports[`report chart request contract (Zod) > reads each case as when it replaced the hand-written check 1`] = `
+"null → kept null
+undefined → kept null
+"x" → kept null
+3 → kept null
+[] → kept null
+{} → kept null
+{"range":30,"kind":"line","evidence":"30 ditet","more":1} → kept null
+{"range":30,"kind":"line"} → kept null
+{"range":7,"kind":"line","evidence":"30 ditet"} → kept {"range":7,"kind":"line"}
+{"range":7,"kind":"line","evidence":""} → kept null
+{"range":7,"kind":"line","evidence":" "} → kept null
+{"range":7,"kind":"line","evidence":"javen"} → kept null
+{"range":7,"kind":"line","evidence":null} → kept null
+{"range":7,"kind":"bar","evidence":"30 ditet"} → kept {"range":7,"kind":"bar"}
+{"range":7,"kind":"bar","evidence":""} → kept null
+{"range":7,"kind":"bar","evidence":" "} → kept null
+{"range":7,"kind":"bar","evidence":"javen"} → kept null
+{"range":7,"kind":"bar","evidence":null} → kept null
+{"range":7,"kind":"pie","evidence":"30 ditet"} → kept null
+{"range":7,"kind":"pie","evidence":""} → kept null
+{"range":7,"kind":"pie","evidence":" "} → kept null
+{"range":7,"kind":"pie","evidence":"javen"} → kept null
+{"range":7,"kind":"pie","evidence":null} → kept null
+{"range":7,"kind":null,"evidence":"30 ditet"} → kept null
+{"range":7,"kind":null,"evidence":""} → kept null
+{"range":7,"kind":null,"evidence":" "} → kept null
+{"range":7,"kind":null,"evidence":"javen"} → kept null
+{"range":7,"kind":null,"evidence":null} → kept null
+{"range":30,"kind":"line","evidence":"30 ditet"} → kept {"range":30,"kind":"line"}
+{"range":30,"kind":"line","evidence":""} → kept null
+{"range":30,"kind":"line","evidence":" "} → kept null
+{"range":30,"kind":"line","evidence":"javen"} → kept null
+{"range":30,"kind":"line","evidence":null} → kept null
+{"range":30,"kind":"bar","evidence":"30 ditet"} → kept {"range":30,"kind":"bar"}
+{"range":30,"kind":"bar","evidence":""} → kept null
+{"range":30,"kind":"bar","evidence":" "} → kept null
+{"range":30,"kind":"bar","evidence":"javen"} → kept null
+{"range":30,"kind":"bar","evidence":null} → kept null
+{"range":30,"kind":"pie","evidence":"30 ditet"} → kept null
+{"range":30,"kind":"pie","evidence":""} → kept null
+{"range":30,"kind":"pie","evidence":" "} → kept null
+{"range":30,"kind":"pie","evidence":"javen"} → kept null
+{"range":30,"kind":"pie","evidence":null} → kept null
+{"range":30,"kind":null,"evidence":"30 ditet"} → kept null
+{"range":30,"kind":null,"evidence":""} → kept null
+{"range":30,"kind":null,"evidence":" "} → kept null
+{"range":30,"kind":null,"evidence":"javen"} → kept null
+{"range":30,"kind":null,"evidence":null} → kept null
+{"range":90,"kind":"line","evidence":"30 ditet"} → kept {"range":90,"kind":"line"}
+{"range":90,"kind":"line","evidence":""} → kept null
+{"range":90,"kind":"line","evidence":" "} → kept null
+{"range":90,"kind":"line","evidence":"javen"} → kept null
+{"range":90,"kind":"line","evidence":null} → kept null
+{"range":90,"kind":"bar","evidence":"30 ditet"} → kept {"range":90,"kind":"bar"}
+{"range":90,"kind":"bar","evidence":""} → kept null
+{"range":90,"kind":"bar","evidence":" "} → kept null
+{"range":90,"kind":"bar","evidence":"javen"} → kept null
+{"range":90,"kind":"bar","evidence":null} → kept null
+{"range":90,"kind":"pie","evidence":"30 ditet"} → kept null
+{"range":90,"kind":"pie","evidence":""} → kept null
+{"range":90,"kind":"pie","evidence":" "} → kept null
+{"range":90,"kind":"pie","evidence":"javen"} → kept null
+{"range":90,"kind":"pie","evidence":null} → kept null
+{"range":90,"kind":null,"evidence":"30 ditet"} → kept null
+{"range":90,"kind":null,"evidence":""} → kept null
+{"range":90,"kind":null,"evidence":" "} → kept null
+{"range":90,"kind":null,"evidence":"javen"} → kept null
+{"range":90,"kind":null,"evidence":null} → kept null
+{"range":14,"kind":"line","evidence":"30 ditet"} → kept null
+{"range":14,"kind":"line","evidence":""} → kept null
+{"range":14,"kind":"line","evidence":" "} → kept null
+{"range":14,"kind":"line","evidence":"javen"} → kept null
+{"range":14,"kind":"line","evidence":null} → kept null
+{"range":14,"kind":"bar","evidence":"30 ditet"} → kept null
+{"range":14,"kind":"bar","evidence":""} → kept null
+{"range":14,"kind":"bar","evidence":" "} → kept null
+{"range":14,"kind":"bar","evidence":"javen"} → kept null
+{"range":14,"kind":"bar","evidence":null} → kept null
+{"range":14,"kind":"pie","evidence":"30 ditet"} → kept null
+{"range":14,"kind":"pie","evidence":""} → kept null
+{"range":14,"kind":"pie","evidence":" "} → kept null
+{"range":14,"kind":"pie","evidence":"javen"} → kept null
+{"range":14,"kind":"pie","evidence":null} → kept null
+{"range":14,"kind":null,"evidence":"30 ditet"} → kept null
+{"range":14,"kind":null,"evidence":""} → kept null
+{"range":14,"kind":null,"evidence":" "} → kept null
+{"range":14,"kind":null,"evidence":"javen"} → kept null
+{"range":14,"kind":null,"evidence":null} → kept null
+{"range":"30","kind":"line","evidence":"30 ditet"} → kept null
+{"range":"30","kind":"line","evidence":""} → kept null
+{"range":"30","kind":"line","evidence":" "} → kept null
+{"range":"30","kind":"line","evidence":"javen"} → kept null
+{"range":"30","kind":"line","evidence":null} → kept null
+{"range":"30","kind":"bar","evidence":"30 ditet"} → kept null
+{"range":"30","kind":"bar","evidence":""} → kept null
+{"range":"30","kind":"bar","evidence":" "} → kept null
+{"range":"30","kind":"bar","evidence":"javen"} → kept null
+{"range":"30","kind":"bar","evidence":null} → kept null
+{"range":"30","kind":"pie","evidence":"30 ditet"} → kept null
+{"range":"30","kind":"pie","evidence":""} → kept null
+{"range":"30","kind":"pie","evidence":" "} → kept null
+{"range":"30","kind":"pie","evidence":"javen"} → kept null
+{"range":"30","kind":"pie","evidence":null} → kept null
+{"range":"30","kind":null,"evidence":"30 ditet"} → kept null
+{"range":"30","kind":null,"evidence":""} → kept null
+{"range":"30","kind":null,"evidence":" "} → kept null
+{"range":"30","kind":null,"evidence":"javen"} → kept null
+{"range":"30","kind":null,"evidence":null} → kept null
+{"range":null,"kind":"line","evidence":"30 ditet"} → kept null
+{"range":null,"kind":"line","evidence":""} → kept null
+{"range":null,"kind":"line","evidence":" "} → kept null
+{"range":null,"kind":"line","evidence":"javen"} → kept null
+{"range":null,"kind":"line","evidence":null} → kept null
+{"range":null,"kind":"bar","evidence":"30 ditet"} → kept null
+{"range":null,"kind":"bar","evidence":""} → kept null
+{"range":null,"kind":"bar","evidence":" "} → kept null
+{"range":null,"kind":"bar","evidence":"javen"} → kept null
+{"range":null,"kind":"bar","evidence":null} → kept null
+{"range":null,"kind":"pie","evidence":"30 ditet"} → kept null
+{"range":null,"kind":"pie","evidence":""} → kept null
+{"range":null,"kind":"pie","evidence":" "} → kept null
+{"range":null,"kind":"pie","evidence":"javen"} → kept null
+{"range":null,"kind":"pie","evidence":null} → kept null
+{"range":null,"kind":null,"evidence":"30 ditet"} → kept null
+{"range":null,"kind":null,"evidence":""} → kept null
+{"range":null,"kind":null,"evidence":" "} → kept null
+{"range":null,"kind":null,"evidence":"javen"} → kept null
+{"range":null,"kind":null,"evidence":null} → kept null"
+`;

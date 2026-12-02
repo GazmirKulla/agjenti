@@ -1,31 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canonical } from "@/lib/ai/model-schema.testing";
+import { readings, schemaText } from "@/lib/ai/model-schema.testing";
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
-
-/** Verbatim copy of the schema respond.ts sent before the Zod contract. Remove it, with the check below and this
- * comparison once the contract has run live. */
-function legacySchema(spec: ReplySpec) {
-  const targets = spec.targets, reviews = new Map(spec.reviews.map(([id, lines]) => [id, lines.map(line => ({ id: line }))]));
-  const input = { missing: spec.missing, resume: spec.resume };
-  return { type: "object", additionalProperties: false,
-    required: ["answer", "prompts", "reviewLabels", ...(input.missing ? ["unanswered"] : []), ...(input.resume ? ["stillRelevant"] : [])], properties: {
-      ...(input.resume ? { stillRelevant: { type: "boolean" } } : {}),
-      ...(input.missing ? { unanswered: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["evidence", "question", "requestId", "acknowledgement"], properties: {
-        evidence: { type: "string" }, question: { type: "string" }, requestId: { anyOf: [{ type: "null" }, { type: "string" }] }, acknowledgement: { type: "string" } } }] } } : {}),
-      answer: { type: "string" }, prompts: { type: "object", additionalProperties: false, required: targets,
-        properties: Object.fromEntries(targets.map(id => [id, { type: "string" }])) },
-      reviewLabels: { type: "object", additionalProperties: false, required: [...reviews.keys()],
-        properties: Object.fromEntries([...reviews].map(([id, lines]) => [id, { type: "object", additionalProperties: false,
-          required: lines.map(l => l.id), properties: Object.fromEntries(lines.map(l => [l.id, { type: "string" }])) }])) },
-    } };
-}
-/** Verbatim copy of respond.ts's check before the Zod contract. */
-function legacyCheck(targets: string[], parsed: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (!parsed || typeof parsed.answer !== "string" || parsed.answer.length > 10000 || !parsed.prompts || typeof parsed.prompts !== "object" || Array.isArray(parsed.prompts)
-    || Object.keys(parsed.prompts).length !== targets.length
-    || targets.some(id => !Object.hasOwn(parsed.prompts, id) || typeof parsed.prompts[id] !== "string" || !parsed.prompts[id].trim() || parsed.prompts[id].length > 2000)) throw new Error("invalid_reply_targets");
-  return parsed;
-}
 
 const SPECS: [string, ReplySpec][] = [
   ["no targets", { targets: [], reviews: [], missing: false, resume: false }],
@@ -55,18 +30,14 @@ function cases(spec: ReplySpec): [string, unknown][] {
   out.push(["no answer", without("answer")], ["no prompts", without("prompts")]);
   return out;
 }
-const outcome = (run: () => unknown) => { try { return { ok: true, value: JSON.stringify(run()) }; } catch (error) { return { ok: false, message: (error as Error).message }; } };
-
-describe("reply contract (Zod) against the hand-written schema and check it replaces", () => {
-  it.each(SPECS)("gives the model the same schema: %s", (_label, spec) => {
-    expect(canonical(replyModelSchema(spec))).toEqual(canonical(legacySchema(spec)));
-    expect(JSON.stringify(Object.keys((replyModelSchema(spec) as { properties: object }).properties)))
-      .toBe(JSON.stringify(Object.keys(legacySchema(spec).properties)));
+describe("reply contract (Zod)", () => {
+  it.each(SPECS)("gives the model the schema it was proven with: %s", (_label, spec) => {
+    expect(schemaText(replyModelSchema(spec))).toMatchSnapshot();
   });
   const all = SPECS.flatMap(([name, spec]) => cases(spec).map(([label, value]): [string, ReplySpec, unknown] => [`${name}: ${label}`, spec, value]));
-  it(`was checked against ${all.length} replies`, () => { expect(all.length).toBeGreaterThan(200); });
-  it.each(all)("accepts and refuses exactly like before: %s", (_label, spec, value) => {
-    expect(outcome(() => checkReply(spec, structuredClone(value)))).toEqual(outcome(() => legacyCheck(spec.targets, structuredClone(value))));
+  it(`is checked on ${all.length} replies`, () => { expect(all.length).toBeGreaterThan(200); });
+  it.each(SPECS)("accepts and refuses as when it replaced the hand-written check: %s", (_name, spec) => {
+    expect(readings(cases(spec), value => checkReply(spec, value), error => error.message)).toMatchSnapshot();
   });
   it("names the prompt that failed", () => {
     const error = (() => { try { checkReply(SPECS[2][1], { answer: "", prompts: { p1: "?", o1: " " }, reviewLabels: {} }); } catch (e) { return e; } })();

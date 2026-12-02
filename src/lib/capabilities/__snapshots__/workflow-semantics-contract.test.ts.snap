@@ -1,0 +1,116 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`workflow semantic review contract (Zod) > accepts, refuses and keeps each case as when it replaced the hand-written check 1`] = `
+"null → refused invalid_workflow_semantic_review
+undefined → refused invalid_workflow_semantic_review
+"x" → refused invalid_workflow_semantic_review
+[] → refused invalid_workflow_semantic_review
+{} → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → kept f761bfb340ee69ad
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → kept f761bfb340ee69ad
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"evidence":[{"scope":"runtime","sourceId":"request","quote":"dergo email","capabilityKey":"email.send"},{"scope":"runti → refused invalid_workflow_semantic_review
+{"behaviors":[],"evidence":[{"scope":"runtime","sourceId":"request","quote":"dergo email","capabilityKey":"email.send"}, → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"}],"evidence":[{"scope":"runtime","sourceId":"request"," → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":1,"scope":"authoring","quote":"konfirmimit"},{"index":0,"scope":"runtime","quote":"Dergo email"}] → kept f761bfb340ee69ad
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":0,"scope":"runtime","quote":"Dergo email"}]," → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":2,"scope":"runtime","quote":"Dergo email"}]," → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":-1,"scope":"runtime","quote":"Dergo email"}], → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"other","quote":"konfirmimit"}],"ev → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"runtime","quote":"Dergo email"}]," → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"runtime","quote":" "}],"evidence": → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},null],"evidence":[{"scope":"runtime","sourceId":"reque → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"runtime","quote":"konfirmimit","mo → kept 67d7104e92ab3b6a
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"runtime","quote":"konfirmimit"},{" → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → kept 3d49452649dbae80
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → kept ae29ab7c8b367fa4
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → kept 3d49452649dbae80
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → kept 010c48aa690f91da
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review
+{"behaviors":[{"index":0,"scope":"runtime","quote":"Dergo email"},{"index":1,"scope":"authoring","quote":"konfirmimit"}] → refused invalid_workflow_semantic_review"
+`;
+
+exports[`workflow semantic review contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "behaviors": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "authoring",
+       "runtime"
+      ]
+     },
+     "quote": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "scope",
+     "quote"
+    ]
+   },
+   "maxItems": 16
+  },
+  "evidence": {
+   "type": "array",
+   "maxItems": 64,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "scope": {
+      "type": "string",
+      "enum": [
+       "authoring",
+       "runtime"
+      ]
+     },
+     "sourceId": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     },
+     "capabilityKey": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "scope",
+     "sourceId",
+     "quote",
+     "capabilityKey"
+    ]
+   }
+  }
+ },
+ "required": [
+  "behaviors",
+  "evidence"
+ ]
+}"
+`;

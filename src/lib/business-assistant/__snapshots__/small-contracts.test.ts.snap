@@ -1,0 +1,257 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`briefing intent contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "period": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "today",
+    "yesterday",
+    "week",
+    null
+   ]
+  },
+  "evidence": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ },
+ "required": [
+  "period",
+  "evidence"
+ ]
+}"
+`;
+
+exports[`briefing intent contract (Zod) > reads each case as when it replaced the hand-written check 1`] = `
+"null → kept null
+undefined → kept null
+"x" → kept null
+3 → kept null
+[] → kept null
+{} → kept null
+{"period":"today","evidence":"permbledhje te dites"} → kept "today"
+{"period":"today","evidence":"permbledhje te dites","more":1} → kept null
+{"evidence":"permbledhje te dites"} → kept null
+{"period":"today"} → kept null
+{"period":"today","evidence":"permbledhje"} → kept "today"
+{"period":"today","evidence":""} → kept null
+{"period":"today","evidence":" "} → kept null
+{"period":"today","evidence":"javes"} → kept null
+{"period":"today","evidence":null} → kept null
+{"period":"yesterday","evidence":"permbledhje"} → kept "yesterday"
+{"period":"yesterday","evidence":""} → kept null
+{"period":"yesterday","evidence":" "} → kept null
+{"period":"yesterday","evidence":"javes"} → kept null
+{"period":"yesterday","evidence":null} → kept null
+{"period":"week","evidence":"permbledhje"} → kept "week"
+{"period":"week","evidence":""} → kept null
+{"period":"week","evidence":" "} → kept null
+{"period":"week","evidence":"javes"} → kept null
+{"period":"week","evidence":null} → kept null
+{"period":"month","evidence":"permbledhje"} → kept null
+{"period":"month","evidence":""} → kept null
+{"period":"month","evidence":" "} → kept null
+{"period":"month","evidence":"javes"} → kept null
+{"period":"month","evidence":null} → kept null
+{"period":"","evidence":"permbledhje"} → kept null
+{"period":"","evidence":""} → kept null
+{"period":"","evidence":" "} → kept null
+{"period":"","evidence":"javes"} → kept null
+{"period":"","evidence":null} → kept null
+{"period":null,"evidence":"permbledhje"} → kept null
+{"period":null,"evidence":""} → kept null
+{"period":null,"evidence":" "} → kept null
+{"period":null,"evidence":"javes"} → kept null
+{"period":null,"evidence":null} → kept null
+{"period":1,"evidence":"permbledhje"} → kept null
+{"period":1,"evidence":""} → kept null
+{"period":1,"evidence":" "} → kept null
+{"period":1,"evidence":"javes"} → kept null
+{"period":1,"evidence":null} → kept null"
+`;
+
+exports[`request relation contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "relation": {
+   "type": "string",
+   "enum": [
+    "independent",
+    "related",
+    "uncertain"
+   ]
+  },
+  "evidence": {
+   "type": "string"
+  }
+ },
+ "required": [
+  "relation",
+  "evidence"
+ ]
+}"
+`;
+
+exports[`request relation contract (Zod) > reads each case as when it replaced the hand-written check 1`] = `
+"null → kept false
+undefined → kept false
+"x" → kept false
+3 → kept false
+[] → kept false
+{} → kept false
+{"relation":"independent","evidence":"shtoj nje produkt"} → kept true
+{"relation":"independent","evidence":"shtoj nje produkt","more":1} → kept false
+{"evidence":"shtoj nje produkt"} → kept false
+{"relation":"independent"} → kept false
+{"relation":"independent","evidence":"produkt"} → kept true
+{"relation":"independent","evidence":""} → kept false
+{"relation":"independent","evidence":"  "} → kept false
+{"relation":"independent","evidence":"fshij"} → kept false
+{"relation":"independent","evidence":null} → kept false
+{"relation":"independent","evidence":2} → kept false
+{"relation":"related","evidence":"produkt"} → kept false
+{"relation":"related","evidence":""} → kept false
+{"relation":"related","evidence":"  "} → kept false
+{"relation":"related","evidence":"fshij"} → kept false
+{"relation":"related","evidence":null} → kept false
+{"relation":"related","evidence":2} → kept false
+{"relation":"uncertain","evidence":"produkt"} → kept false
+{"relation":"uncertain","evidence":""} → kept false
+{"relation":"uncertain","evidence":"  "} → kept false
+{"relation":"uncertain","evidence":"fshij"} → kept false
+{"relation":"uncertain","evidence":null} → kept false
+{"relation":"uncertain","evidence":2} → kept false
+{"relation":"other","evidence":"produkt"} → kept false
+{"relation":"other","evidence":""} → kept false
+{"relation":"other","evidence":"  "} → kept false
+{"relation":"other","evidence":"fshij"} → kept false
+{"relation":"other","evidence":null} → kept false
+{"relation":"other","evidence":2} → kept false
+{"relation":null,"evidence":"produkt"} → kept false
+{"relation":null,"evidence":""} → kept false
+{"relation":null,"evidence":"  "} → kept false
+{"relation":null,"evidence":"fshij"} → kept false
+{"relation":null,"evidence":null} → kept false
+{"relation":null,"evidence":2} → kept false"
+`;
+
+exports[`workflow request contract (Zod) > accepts and refuses each case as when it replaced the hand-written check 1`] = `
+"null → refused
+undefined → refused
+"x" → refused
+3 → refused
+[] → refused
+{} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept 75cb5f04695b8046
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4,"more":1} → kept 75cb5f04695b8046
+{"quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1"} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept 75cb5f04695b8046
+{"mode":"publish","quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → kept 0a7cc2a910e2cc4b
+{"mode":"publish","quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"publish","quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":"draft","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept d396b3b0a1b150cb
+{"mode":"draft","quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → kept 9d7c90c9e42f11a2
+{"mode":"draft","quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → refused
+{"mode":"draft","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"draft","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"draft","quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":"preview","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept 7129de44d9d2b0c9
+{"mode":"preview","quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → kept 30d6cdba074f5266
+{"mode":"preview","quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → refused
+{"mode":"preview","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"preview","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"preview","quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":"read","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept b1ce80907b1ab864
+{"mode":"read","quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → kept d25cc031a9ee0815
+{"mode":"read","quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → refused
+{"mode":"read","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"read","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"read","quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":"clarify","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept 8d36e354da366ca8
+{"mode":"clarify","quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → kept 1516ac53a616daf7
+{"mode":"clarify","quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → kept 34330875fb7cb4a1
+{"mode":"clarify","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept dc68d4245c654e81
+{"mode":"clarify","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"clarify","quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":"delete","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"delete","quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → refused
+{"mode":"delete","quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → refused
+{"mode":"delete","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"delete","quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":"delete","quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":null,"quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":null,"quote":"Publikoje procesin","question":"  ","candidateHash":"h1","revision":4} → refused
+{"mode":null,"quote":"Publikoje procesin","question":"Cilin proces?","candidateHash":"h1","revision":4} → refused
+{"mode":null,"quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":null,"quote":"Publikoje procesin","question":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused
+{"mode":null,"quote":"Publikoje procesin","question":null,"candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":"","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":" ","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":"Publikoje","question":"","candidateHash":"h1","revision":4} → kept cc4960ad22370da2
+{"mode":"publish","quote":"Fshije","question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":null,"question":"","candidateHash":"h1","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept 75cb5f04695b8046
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h2","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"","revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":null,"revision":4} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4} → kept 75cb5f04695b8046
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":3} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":4.5} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":"4"} → refused
+{"mode":"publish","quote":"Publikoje procesin","question":"","candidateHash":"h1","revision":null} → refused"
+`;
+
+exports[`workflow request contract (Zod) > gives the model the schema it was proven with 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "mode": {
+   "type": "string",
+   "enum": [
+    "publish",
+    "draft",
+    "preview",
+    "read",
+    "clarify"
+   ]
+  },
+  "quote": {
+   "type": "string"
+  },
+  "question": {
+   "type": "string"
+  },
+  "candidateHash": {
+   "type": "string"
+  },
+  "revision": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "mode",
+  "quote",
+  "question",
+  "candidateHash",
+  "revision"
+ ]
+}"
+`;

@@ -1,0 +1,1647 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Assistant proposal contract (Zod) > gives the model the schema it was proven with: configuration repair 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "planRelation": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "continue",
+    "new",
+    null
+   ]
+  },
+  "automation": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "requestedBehaviors": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "description": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "capabilityKeys": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+         "type": "string",
+         "maxLength": 500
+        }
+       }
+      },
+      "required": [
+       "description",
+       "capabilityKeys"
+      ]
+     }
+    },
+    "assumptions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "clarificationQuestions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "required": [
+    "requestedBehaviors",
+    "assumptions",
+    "clarificationQuestions"
+   ]
+  },
+  "choices": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "action": {
+   "type": "string",
+   "enum": [
+    "configuration_apply",
+    "clarify"
+   ]
+  },
+  "id": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "message": {
+   "type": "string"
+  },
+  "changes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "value"
+    ]
+   }
+  }
+ },
+ "required": [
+  "planRelation",
+  "automation",
+  "choices",
+  "action",
+  "id",
+  "message",
+  "changes"
+ ]
+}"
+`;
+
+exports[`Assistant proposal contract (Zod) > gives the model the schema it was proven with: every action 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "planRelation": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "continue",
+    "new",
+    null
+   ]
+  },
+  "automation": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "requestedBehaviors": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "description": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "capabilityKeys": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+         "type": "string",
+         "maxLength": 500
+        }
+       }
+      },
+      "required": [
+       "description",
+       "capabilityKeys"
+      ]
+     }
+    },
+    "assumptions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "clarificationQuestions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "required": [
+    "requestedBehaviors",
+    "assumptions",
+    "clarificationQuestions"
+   ]
+  },
+  "choices": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "action": {
+   "type": "string",
+   "enum": [
+    "operation",
+    "operation_plan",
+    "operation_resume",
+    "automation_plan",
+    "configuration_apply",
+    "configuration_resume",
+    "workflow_load",
+    "workflow_read",
+    "workflow_catalog",
+    "workflow_draft",
+    "workflow_restore",
+    "workflow_publish",
+    "workflow_enable",
+    "workflow_disable",
+    "clarify",
+    "search",
+    "product_import",
+    "product_create",
+    "product_update",
+    "service_create",
+    "service_update",
+    "knowledge_create",
+    "knowledge_update",
+    "profile_update",
+    "agent_update",
+    "availability",
+    "booking_create",
+    "booking_update"
+   ]
+  },
+  "id": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "message": {
+   "type": "string"
+  },
+  "changes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "value"
+    ]
+   }
+  }
+ },
+ "required": [
+  "planRelation",
+  "automation",
+  "choices",
+  "action",
+  "id",
+  "message",
+  "changes"
+ ]
+}"
+`;
+
+exports[`Assistant proposal contract (Zod) > gives the model the schema it was proven with: last attempt 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "planRelation": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "continue",
+    "new",
+    null
+   ]
+  },
+  "automation": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "requestedBehaviors": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "description": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "capabilityKeys": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+         "type": "string",
+         "maxLength": 500
+        }
+       }
+      },
+      "required": [
+       "description",
+       "capabilityKeys"
+      ]
+     }
+    },
+    "assumptions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "clarificationQuestions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "required": [
+    "requestedBehaviors",
+    "assumptions",
+    "clarificationQuestions"
+   ]
+  },
+  "choices": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "action": {
+   "type": "string",
+   "enum": [
+    "operation",
+    "operation_plan",
+    "operation_resume",
+    "automation_plan",
+    "configuration_apply",
+    "configuration_resume",
+    "workflow_read",
+    "workflow_catalog",
+    "workflow_draft",
+    "workflow_restore",
+    "workflow_publish",
+    "workflow_enable",
+    "workflow_disable",
+    "clarify",
+    "product_import",
+    "product_update",
+    "service_create",
+    "service_update",
+    "knowledge_create",
+    "knowledge_update",
+    "profile_update",
+    "agent_update",
+    "availability",
+    "booking_create",
+    "booking_update"
+   ]
+  },
+  "id": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "message": {
+   "type": "string"
+  },
+  "changes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "value"
+    ]
+   }
+  }
+ },
+ "required": [
+  "planRelation",
+  "automation",
+  "choices",
+  "action",
+  "id",
+  "message",
+  "changes"
+ ]
+}"
+`;
+
+exports[`Assistant proposal contract (Zod) > gives the model the schema it was proven with: workflow repair 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "planRelation": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "continue",
+    "new",
+    null
+   ]
+  },
+  "automation": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "requestedBehaviors": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "description": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "capabilityKeys": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+         "type": "string",
+         "maxLength": 500
+        }
+       }
+      },
+      "required": [
+       "description",
+       "capabilityKeys"
+      ]
+     }
+    },
+    "assumptions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "clarificationQuestions": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "required": [
+    "requestedBehaviors",
+    "assumptions",
+    "clarificationQuestions"
+   ]
+  },
+  "choices": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "action": {
+   "type": "string",
+   "enum": [
+    "workflow_draft",
+    "clarify"
+   ]
+  },
+  "id": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "message": {
+   "type": "string"
+  },
+  "changes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "value"
+    ]
+   }
+  }
+ },
+ "required": [
+  "planRelation",
+  "automation",
+  "choices",
+  "action",
+  "id",
+  "message",
+  "changes"
+ ]
+}"
+`;
+
+exports[`Assistant proposal contract (Zod) > reads the automation intent as when it replaced the hand-written check 1`] = `
+"null → kept undefined
+undefined → kept undefined
+0 → kept undefined
+"" → kept undefined
+"x" → kept undefined
+true → kept undefined
+[] → kept undefined
+[{"action":"clarify"}] → kept undefined
+{} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"}]} → kept undefined
+{"action":"operation","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"key","val → kept undefined
+{"action":"operation","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"key","value":"x"}]} → kept undefined
+{"action":"operation","message":"Në rregull.","changes":[{"field":"key","value":"x"}]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"},{"field":"key","value":"x → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"},{"field":"input","value": → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":5}]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x","more":1}]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"}],"automation":{"requested → kept ce83bda18c52cde0
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"}],"automation":{"requested → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"operation_plan","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"step → kept undefined
+{"action":"operation_plan","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"operation_plan","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"},{"field":"steps"," → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":5}]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x","more":1}]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation":{"re → kept ce83bda18c52cde0
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation":{"re → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"operation_resume","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"pl → kept undefined
+{"action":"operation_resume","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"operation_resume","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"},{"field":"plan → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":5}]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x","more":1}]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automation": → kept ce83bda18c52cde0
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automation": → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"automation_plan","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[]} → kept undefined
+{"action":"automation_plan","id":"not-a-uuid","message":"Në rregull.","changes":[]} → kept undefined
+{"action":"automation_plan","message":"Në rregull.","changes":[]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","v → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[{"descrip → kept ce83bda18c52cde0
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[]}} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"configuration_apply","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field": → kept undefined
+{"action":"configuration_apply","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"configuration_apply","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"},{"field":"ste → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":5}]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x","more":1}]} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"} → kept undefined
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation" → kept ce83bda18c52cde0
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"configuration_resume","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field" → kept undefined
+{"action":"configuration_resume","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"configuration_resume","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"},{"field":" → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":5}]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x","more":1}]} → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxx → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxx → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid" → kept undefined
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automati → kept ce83bda18c52cde0
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automati → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_load","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"opera → kept undefined
+{"action":"workflow_load","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_load","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"oper → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"vers → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → kept ce83bda18c52cde0
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_read","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"opera → kept undefined
+{"action":"workflow_read","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_read","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"oper → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"vers → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → kept ce83bda18c52cde0
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_catalog","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → kept undefined
+{"action":"workflow_catalog","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_catalog","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"o → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"v → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → kept ce83bda18c52cde0
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"}]} → kept undefined
+{"action":"workflow_draft","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"oper → kept undefined
+{"action":"workflow_draft","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"[]"}]} → kept undefined
+{"action":"workflow_draft","message":"Në rregull.","changes":[{"field":"operations","value":"[]"}]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"},{"field":"op → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"},{"field":"ve → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"[]"}]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]","more":1}]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"}],"automation → kept ce83bda18c52cde0
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"}],"automation → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → kept undefined
+{"action":"workflow_restore","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → kept undefined
+{"action":"workflow_restore","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"1111111 → kept undefined
+{"action":"workflow_restore","message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4111-8111-1 → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"11111111-1111-411 → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → kept ce83bda18c52cde0
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_publish","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → kept undefined
+{"action":"workflow_publish","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_publish","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"o → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"v → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → kept ce83bda18c52cde0
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_enable","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"ope → kept undefined
+{"action":"workflow_enable","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_enable","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"op → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"ve → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation → kept ce83bda18c52cde0
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_disable","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → kept undefined
+{"action":"workflow_disable","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_disable","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"o → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"v → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → kept ce83bda18c52cde0
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"clarify","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[]} → kept undefined
+{"action":"clarify","id":"not-a-uuid","message":"Në rregull.","changes":[]} → kept undefined
+{"action":"clarify","message":"Në rregull.","changes":[]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","value":"x → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[{"description":"D → kept ce83bda18c52cde0
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[]}} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"}]} → kept undefined
+{"action":"search","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"kind","value → kept undefined
+{"action":"search","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"kind","value":"x"}]} → kept undefined
+{"action":"search","message":"Në rregull.","changes":[{"field":"kind","value":"x"}]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"},{"field":"kind","value":"x" → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"},{"field":"query","value":"x → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":5}]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x","more":1}]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"}],"automation":{"requestedBe → kept ce83bda18c52cde0
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"}],"automation":{"requestedBe → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → kept undefined
+{"action":"product_import","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"fiel → kept undefined
+{"action":"product_import","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → kept undefined
+{"action":"product_import","message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"},{"field":"fields" → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":5}]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x","more":1}]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"xxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"xxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}],"automation":{"r → kept ce83bda18c52cde0
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}],"automation":{"r → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"product_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept undefined
+{"action":"product_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"product_create","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept ce83bda18c52cde0
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"product_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept undefined
+{"action":"product_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"product_update","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept ce83bda18c52cde0
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"service_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept undefined
+{"action":"service_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"service_create","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept ce83bda18c52cde0
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"service_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept undefined
+{"action":"service_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"service_update","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept ce83bda18c52cde0
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept undefined
+{"action":"knowledge_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"ti → kept undefined
+{"action":"knowledge_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept undefined
+{"action":"knowledge_create","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"title" → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"body", → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":5}]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x","more":1}]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → kept ce83bda18c52cde0
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept undefined
+{"action":"knowledge_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"ti → kept undefined
+{"action":"knowledge_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept undefined
+{"action":"knowledge_update","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"title" → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"body", → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":5}]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x","more":1}]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → kept ce83bda18c52cde0
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"profile_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept undefined
+{"action":"profile_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"profile_update","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept ce83bda18c52cde0
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → kept undefined
+{"action":"agent_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"instru → kept undefined
+{"action":"agent_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → kept undefined
+{"action":"agent_update","message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"},{"field":"ins → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":5}]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x","more":1}]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}],"automation" → kept ce83bda18c52cde0
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}],"automation" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"availability","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"servic → kept undefined
+{"action":"availability","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"availability","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"servi → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"date" → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":5}]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x","more":1}]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation":{ → kept ce83bda18c52cde0
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation":{ → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"booking_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"serv → kept undefined
+{"action":"booking_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"booking_create","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"ser → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"cus → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":5}]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x","more":1}]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → kept ce83bda18c52cde0
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"booking_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"serv → kept undefined
+{"action":"booking_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"booking_update","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"ser → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"cus → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[null]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":["x"]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":5}]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x","more":1}]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → kept undefined
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → kept ce83bda18c52cde0
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_create","id":null,"message":"","changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept undefined
+{"action":"product_create","id":null,"message":null,"changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":"product_create","id":null,"message":5,"changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"cont → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"new" → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":null} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"othe → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":""} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":1} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":null} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":[]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["Po","Jo" → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["a","b"," → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["a","b"," → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":[""]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["  "]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["xxxxxxxx → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["xxxxxxxx → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":[1]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":"Po"} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":null} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":"x"} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":{}} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"f0","value":"x"},{"field":"f1","value":"x"}, → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"x"},{"field":"name","value":" → kept undefined
+{"action":"delete_all","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":null,"id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → kept undefined
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"more":1,"requestedT → kept undefined
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept ce83bda18c52cde0
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":null} → kept undefined
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[]} → kept undefined
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":"x"} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":[]} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{}} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept ce83bda18c52cde0
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[],"assumptions → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept e5ad6933b79f4485
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[null],"assumpt → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 24ff95a681fcb3c3
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 3a8a4890cd88a747
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept ce83bda18c52cde0
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[{"field":"x","value":"y"}],"automation":{"requestedB → kept ce83bda18c52cde0
+{"action":"automation_plan","id":"11111111-1111-4111-8111-111111111111","message":"Plani.","changes":[],"automation":{"r → kept ce83bda18c52cde0"
+`;
+
+exports[`Assistant proposal contract (Zod) > refuses with the same message, or keeps the same proposal, as when it replaced the hand-written check 1`] = `
+"null → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qartë.
+undefined → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qartë.
+0 → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qartë.
+"" → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qartë.
+"x" → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qartë.
+true → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qartë.
+[] → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+[{"action":"clarify"}] → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"}]} → kept f3a3468b37261e56
+{"action":"operation","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"key","val → kept 0bae1539dbce7693
+{"action":"operation","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"key","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation","message":"Në rregull.","changes":[{"field":"key","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"},{"field":"key","value":"x → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"},{"field":"input","value": → kept 625eac7579490bc0
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x","more":1}]} → kept 7249647806914cd6
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept 42a1375e77cb697c
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"}],"automation":{"requested → kept 74494fa26f5f6bdf
+{"action":"operation","id":null,"message":"Në rregull.","changes":[{"field":"key","value":"x"}],"automation":{"requested → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept 9739634136c416d6
+{"action":"operation_plan","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"step → kept 7395dff80c3ba36b
+{"action":"operation_plan","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation_plan","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"},{"field":"steps"," → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept 9739634136c416d6
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x","more":1}]} → kept 4f362fa481d1a2ca
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxxxxxxx → kept c1e6e6c93e61ac88
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation":{"re → kept ce361c59721dfd22
+{"action":"operation_plan","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation":{"re → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept 86d0a3095a7896f6
+{"action":"operation_resume","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"pl → kept 0f4cb05bfcd8ee71
+{"action":"operation_resume","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation_resume","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"},{"field":"plan → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept 86d0a3095a7896f6
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x","more":1}]} → kept 07cbd614dc0e25e8
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automation": → kept 07ea323ef5bbc82e
+{"action":"operation_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automation": → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.
+{"action":"automation_plan","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[]} → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.
+{"action":"automation_plan","id":"not-a-uuid","message":"Në rregull.","changes":[]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"automation_plan","message":"Në rregull.","changes":[]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","v → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[{"descrip → kept 41c5e163dc24e897
+{"action":"automation_plan","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[]}} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept da5257f13d28a195
+{"action":"configuration_apply","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field": → kept 2112ea9ca5281bea
+{"action":"configuration_apply","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"configuration_apply","message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"},{"field":"ste → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}]} → kept da5257f13d28a195
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x","more":1}]} → kept af0e3558dfcc59ad
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxx → kept ce8767fa0881cd61
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation" → kept 686df05f6609a3be
+{"action":"configuration_apply","id":null,"message":"Në rregull.","changes":[{"field":"steps","value":"x"}],"automation" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept 5183283baa265236
+{"action":"configuration_resume","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field" → kept de61b9453e320227
+{"action":"configuration_resume","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"configuration_resume","message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"},{"field":" → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}]} → kept 5183283baa265236
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x","more":1}]} → kept 6a61c6a368393f7e
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxx → kept 67f28b58acb42e58
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"xxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid" → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automati → kept cd89fb88fa5a2226
+{"action":"configuration_resume","id":null,"message":"Në rregull.","changes":[{"field":"plan_id","value":"x"}],"automati → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_load","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"opera → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_load","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_load","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"workflow_load","id":null,"message":"Në rregull.","changes":[]}
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"oper → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"vers → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_load","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"opera → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_read","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"workflow_read","id":null,"message":"Në rregull.","changes":[]}
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"oper → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"vers → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_read","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation": → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_catalog","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[]}
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"o → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"v → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_catalog","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"}]} → kept bf5190226e863ad1
+{"action":"workflow_draft","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"oper → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_draft","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"[]"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_draft","message":"Në rregull.","changes":[{"field":"operations","value":"[]"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Mungojnë ndryshimet e rrjedhës.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"},{"field":"op → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"},{"field":"ve → refused AssistantError: Mungojnë ndryshimet e rrjedhës.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"[]"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]","more":1}]} → kept deab6588a2fbea92
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxx → kept d46ccbcf47c2f371
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Mungojnë ndryshimet e rrjedhës.
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"}],"automation → kept d39704f09e37aace
+{"action":"workflow_draft","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"[]"}],"automation → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_restore","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_restore","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"1111111 → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_restore","message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4111-8111-1 → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"11111111-1111-411 → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_restore","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"11111111-1111-4 → refused AssistantError: Zgjidh një version të vlefshëm.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_publish","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_publish","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_publish","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[]}
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"o → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"v → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_publish","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"ope → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_enable","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[]}
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"op → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"ve → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_enable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automation → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"op → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_disable","message":"Në rregull.","changes":[{"field":"operations","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[]}
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"o → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"},{"field":"v → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x","more":1}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"xxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"workflow_disable","id":null,"message":"Në rregull.","changes":[{"field":"operations","value":"x"}],"automatio → refused AssistantError: Kërkesë e pavlefshme për rrjedhën.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"clarify","id":null,"message":"Në rregull.","changes":[]}
+{"action":"clarify","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[]} → kept f18a3d9841397f71
+{"action":"clarify","id":"not-a-uuid","message":"Në rregull.","changes":[]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"clarify","message":"Në rregull.","changes":[]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"clarify","id":null,"message":"Në rregull.","changes":[]}
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","value":"x → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"clarify","id":null,"message":"Në rregull.","changes":[]}
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[{"description":"D → kept 11c331b033ba1ea8
+{"action":"clarify","id":null,"message":"Në rregull.","changes":[],"automation":{"requestedBehaviors":[]}} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"}]} → kept 68a66700d43650c8
+{"action":"search","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"kind","value → kept 68c22fb4274844ad
+{"action":"search","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"kind","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"search","message":"Në rregull.","changes":[{"field":"kind","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"},{"field":"kind","value":"x" → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"},{"field":"query","value":"x → kept 937d0575ba61e072
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x","more":1}]} → kept 6270ab48a2430edf
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"}],"automation":{"requestedBe → kept 4c4c4e93c592138f
+{"action":"search","id":null,"message":"Në rregull.","changes":[{"field":"kind","value":"x"}],"automation":{"requestedBe → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → kept 7ccadc6dbdc29e75
+{"action":"product_import","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"fiel → refused AssistantError: Importi përdor vetëm CSV-në ngarkuar.
+{"action":"product_import","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_import","message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[]} → kept {"action":"product_import","id":null,"message":"Në rregull.","changes":[]}
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"},{"field":"fields" → refused AssistantError: Importi përdor vetëm CSV-në ngarkuar.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}]} → kept 7ccadc6dbdc29e75
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x","more":1}]} → kept b009e121ceb76733
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"xxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"xxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}],"automation":{"r → kept 3303f712d1977cc3
+{"action":"product_import","id":null,"message":"Në rregull.","changes":[{"field":"fields","value":"x"}],"automation":{"r → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept ce0fced89ecb42fc
+{"action":"product_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → refused AssistantError: Krijimi nuk mund të ndryshojë një element ekzistues.
+{"action":"product_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → kept b0a83c43d446e75c
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept c4f98f696adcd277
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept 0f8b07758ff88806
+{"action":"product_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"product_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept f9b83ef23ee01db6
+{"action":"product_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_update","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"product_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept 8b60ece6324d86c4
+{"action":"service_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → refused AssistantError: Krijimi nuk mund të ndryshojë një element ekzistues.
+{"action":"service_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"service_create","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → kept dd9fe4bea3319c87
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept 21b76c3e8f8f3389
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept e98a9701dcc06347
+{"action":"service_create","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"service_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept e5ffc6fd7c58ca1b
+{"action":"service_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"service_update","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"descripti → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"service_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → kept 27aa2166c1e36a9c
+{"action":"knowledge_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"ti → refused AssistantError: Krijimi nuk mund të ndryshojë një element ekzistues.
+{"action":"knowledge_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"knowledge_create","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"title" → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"body", → kept c6bf732fe02834a4
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x","more":1}]} → kept 965ab9214ad86977
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → kept e54f13fde8969329
+{"action":"knowledge_create","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"knowledge_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"ti → kept ce852cc2572488a4
+{"action":"knowledge_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"knowledge_update","message":"Në rregull.","changes":[{"field":"title","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"title" → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"},{"field":"body", → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x","more":1}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"xxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"knowledge_update","id":null,"message":"Në rregull.","changes":[{"field":"title","value":"x"}],"automation":{" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept 19c180c89dd9b349
+{"action":"profile_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"name → kept ad281648d0c98335
+{"action":"profile_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"profile_update","message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"},{"field":"name","va → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}]} → kept 19c180c89dd9b349
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x","more":1}]} → kept f5adf5f1fbe5918f
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"xxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → kept a626823603b6cee5
+{"action":"profile_update","id":null,"message":"Në rregull.","changes":[{"field":"name","value":"x"}],"automation":{"req → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"agent_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"instru → kept e5b4fb0a435d6d8f
+{"action":"agent_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"agent_update","message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"},{"field":"ins → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x","more":1}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}],"automation" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"agent_update","id":null,"message":"Në rregull.","changes":[{"field":"instructions","value":"x"}],"automation" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept b06a75d5099ba84d
+{"action":"availability","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"servic → kept 9fd4e5d5fb900d56
+{"action":"availability","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"availability","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"servi → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"date" → kept 601467180ed0d33f
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x","more":1}]} → kept c705ad596cf7757a
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation":{ → kept a84a172b161246f1
+{"action":"availability","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation":{ → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → kept c18e2e5210108c09
+{"action":"booking_create","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"serv → refused AssistantError: Krijimi nuk mund të ndryshojë një element ekzistues.
+{"action":"booking_create","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"booking_create","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Nuk ka ndryshime për të ruajtur.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"ser → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"cus → kept 069f30aae843cd3b
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x","more":1}]} → kept 3a98669c52101c7e
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → kept df2b22eb02edc58f
+{"action":"booking_create","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"booking_update","id":"11111111-1111-4111-8111-111111111111","message":"Në rregull.","changes":[{"field":"serv → kept 44cd331780468668
+{"action":"booking_update","id":"not-a-uuid","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"booking_update","message":"Në rregull.","changes":[{"field":"service_id","value":"x"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"ser → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"},{"field":"cus → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"invented","value":"x"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[null]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":["x"]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":5}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x","more":1}]} → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"xxxxxxxxxxxxxxxxx → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"version_id","value":"not-a-uuid"}]} → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
+{"action":"product_create","id":null,"message":"","changes":[{"field":"name","value":"Bluzë"}]} → kept 6c58212529a2701e
+{"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept e2ea80192ac848bf
+{"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":null,"changes":[{"field":"name","value":"Bluzë"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":5,"changes":[{"field":"name","value":"Bluzë"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"cont → kept 01bab36e340a5a5f
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"new" → kept 726ee81460e98f9e
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":null} → kept b9478c4a4eca4146
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → kept c52c3c1b7c25d085
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"othe → refused AssistantError: Lidhja me planin nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":""} → refused AssistantError: Lidhja me planin nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":1} → refused AssistantError: Lidhja me planin nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → kept c52c3c1b7c25d085
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":null} → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":[]} → kept d133cf983e94660d
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["Po","Jo" → kept 7606c164f2e02161
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["a","b"," → kept d40b25cef7463a54
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["a","b"," → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":[""]} → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["  "]} → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["xxxxxxxx → kept f110a109e43651b5
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":["xxxxxxxx → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":[1]} → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"choices":"Po"} → refused AssistantError: Zgjedhje të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":null} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":"x"} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":{}} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"f0","value":"x"},{"field":"f1","value":"x"}, → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"x"},{"field":"name","value":" → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"delete_all","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":null,"id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"more":1,"requestedT → kept cd8de2efbb1b5808
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 841de4f2f0cc8798
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":null} → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[]} → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":"x"} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":[]} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{}} → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 841de4f2f0cc8798
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[],"assumptions → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 4dd3269fba7fcad3
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[null],"assumpt → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept ecb6a473e0672356
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 9422219a75ba4d39
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → refused AssistantError: Propozimi i automatizimit nuk është i vlefshëm.
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[],"automation":{"requestedBehaviors":[{"description" → kept 841de4f2f0cc8798
+{"action":"automation_plan","id":null,"message":"Plani.","changes":[{"field":"x","value":"y"}],"automation":{"requestedB → refused AssistantError: Asistenti propozoi një fushë të pavlefshme.
+{"action":"automation_plan","id":"11111111-1111-4111-8111-111111111111","message":"Plani.","changes":[],"automation":{"r → refused AssistantError: Plani kërkon qëllimin e strukturuar, pa ndryshime për ekzekutim."
+`;

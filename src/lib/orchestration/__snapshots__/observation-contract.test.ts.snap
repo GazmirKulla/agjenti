@@ -1,0 +1,2863 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`observation contract (Zod) > accepts and rejects as when it replaced the hand-written check 1`] = `
+"valid → kept 3a8bb6030d1e959e
+revision=null → refused invalid_observation
+revision=undefined → refused invalid_observation
+revision=empty → refused invalid_observation
+revision=blank → refused invalid_observation
+revision=long → refused invalid_observation
+revision=2001 → refused invalid_observation
+revision=neg → refused invalid_observation
+revision=float → refused invalid_observation
+revision=zero → kept 03079bd6892c043d
+revision=big → refused invalid_observation
+revision=NaN → refused invalid_observation
+revision=inf → refused invalid_observation
+revision=true → refused invalid_observation
+revision=false → refused invalid_observation
+revision=object → refused invalid_observation
+revision=array → refused invalid_observation
+revision=strings → refused invalid_observation
+revision=none → refused invalid_observation
+revision=unknown → refused invalid_observation
+revision=uuid7 → refused invalid_observation
+revision=badDate → refused invalid_observation
+revision=date → refused invalid_observation
+revision=uuid → refused invalid_observation
+revision removed → refused invalid_observation
+needsClarification=null → refused invalid_observation
+needsClarification=undefined → refused invalid_observation
+needsClarification=empty → refused invalid_observation
+needsClarification=blank → refused invalid_observation
+needsClarification=long → refused invalid_observation
+needsClarification=2001 → refused invalid_observation
+needsClarification=neg → refused invalid_observation
+needsClarification=float → refused invalid_observation
+needsClarification=zero → refused invalid_observation
+needsClarification=big → refused invalid_observation
+needsClarification=NaN → refused invalid_observation
+needsClarification=inf → refused invalid_observation
+needsClarification=true → kept 7b287efde1eddda6
+needsClarification=false → kept 3a8bb6030d1e959e
+needsClarification=object → refused invalid_observation
+needsClarification=array → refused invalid_observation
+needsClarification=strings → refused invalid_observation
+needsClarification=none → refused invalid_observation
+needsClarification=unknown → refused invalid_observation
+needsClarification=uuid7 → refused invalid_observation
+needsClarification=badDate → refused invalid_observation
+needsClarification=date → refused invalid_observation
+needsClarification=uuid → refused invalid_observation
+needsClarification removed → refused invalid_observation
+availabilityQuery=null → kept 30841acae40a046d
+availabilityQuery=undefined → kept 30841acae40a046d
+availabilityQuery=empty → refused invalid_observation
+availabilityQuery=blank → refused invalid_observation
+availabilityQuery=long → refused invalid_observation
+availabilityQuery=2001 → refused invalid_observation
+availabilityQuery=neg → refused invalid_observation
+availabilityQuery=float → refused invalid_observation
+availabilityQuery=zero → refused invalid_observation
+availabilityQuery=big → refused invalid_observation
+availabilityQuery=NaN → refused invalid_observation
+availabilityQuery=inf → refused invalid_observation
+availabilityQuery=true → refused invalid_observation
+availabilityQuery=false → refused invalid_observation
+availabilityQuery=object → refused invalid_observation
+availabilityQuery=array → refused invalid_observation
+availabilityQuery=strings → refused invalid_observation
+availabilityQuery=none → refused invalid_observation
+availabilityQuery=unknown → refused invalid_observation
+availabilityQuery=uuid7 → refused invalid_observation
+availabilityQuery=badDate → refused invalid_observation
+availabilityQuery=date → refused invalid_observation
+availabilityQuery=uuid → refused invalid_observation
+availabilityQuery removed → kept 30841acae40a046d
+conditions=null → kept 0146eb18a625896d
+conditions=undefined → kept 0146eb18a625896d
+conditions=empty → refused invalid_observation
+conditions=blank → refused invalid_observation
+conditions=long → refused invalid_observation
+conditions=2001 → refused invalid_observation
+conditions=neg → refused invalid_observation
+conditions=float → refused invalid_observation
+conditions=zero → refused invalid_observation
+conditions=big → refused invalid_observation
+conditions=NaN → refused invalid_observation
+conditions=inf → refused invalid_observation
+conditions=true → refused invalid_observation
+conditions=false → refused invalid_observation
+conditions=object → refused invalid_observation
+conditions=array → kept 0146eb18a625896d
+conditions=strings → refused invalid_observation
+conditions=none → refused invalid_observation
+conditions=unknown → refused invalid_observation
+conditions=uuid7 → refused invalid_observation
+conditions=badDate → refused invalid_observation
+conditions=date → refused invalid_observation
+conditions=uuid → refused invalid_observation
+conditions removed → kept 0146eb18a625896d
+commands=null → refused invalid_observation
+commands=undefined → refused invalid_observation
+commands=empty → refused invalid_observation
+commands=blank → refused invalid_observation
+commands=long → refused invalid_observation
+commands=2001 → refused invalid_observation
+commands=neg → refused invalid_observation
+commands=float → refused invalid_observation
+commands=zero → refused invalid_observation
+commands=big → refused invalid_observation
+commands=NaN → refused invalid_observation
+commands=inf → refused invalid_observation
+commands=true → refused invalid_observation
+commands=false → refused invalid_observation
+commands=object → refused invalid_observation
+commands=array → kept cde96641e388c7cc
+commands=strings → refused invalid_observation
+commands=none → refused invalid_observation
+commands=unknown → refused invalid_observation
+commands=uuid7 → refused invalid_observation
+commands=badDate → refused invalid_observation
+commands=date → refused invalid_observation
+commands=uuid → refused invalid_observation
+commands removed → refused invalid_observation
+escalation=null → refused invalid_observation
+escalation=undefined → kept 6ca765c9417cf962
+escalation=empty → refused invalid_observation
+escalation=blank → refused invalid_observation
+escalation=long → refused invalid_observation
+escalation=2001 → refused invalid_observation
+escalation=neg → refused invalid_observation
+escalation=float → refused invalid_observation
+escalation=zero → refused invalid_observation
+escalation=big → refused invalid_observation
+escalation=NaN → refused invalid_observation
+escalation=inf → refused invalid_observation
+escalation=true → refused invalid_observation
+escalation=false → refused invalid_observation
+escalation=object → refused invalid_observation
+escalation=array → refused invalid_observation
+escalation=strings → refused invalid_observation
+escalation=none → refused invalid_observation
+escalation=unknown → refused invalid_observation
+escalation=uuid7 → refused invalid_observation
+escalation=badDate → refused invalid_observation
+escalation=date → refused invalid_observation
+escalation=uuid → refused invalid_observation
+escalation removed → kept 6ca765c9417cf962
+interest=null → refused invalid_observation
+interest=undefined → kept e80e6c9a8c66e01f
+interest=empty → refused invalid_observation
+interest=blank → refused invalid_observation
+interest=long → refused invalid_observation
+interest=2001 → refused invalid_observation
+interest=neg → refused invalid_observation
+interest=float → refused invalid_observation
+interest=zero → refused invalid_observation
+interest=big → refused invalid_observation
+interest=NaN → refused invalid_observation
+interest=inf → refused invalid_observation
+interest=true → refused invalid_observation
+interest=false → refused invalid_observation
+interest=object → refused invalid_observation
+interest=array → refused invalid_observation
+interest=strings → refused invalid_observation
+interest=none → refused invalid_observation
+interest=unknown → refused invalid_observation
+interest=uuid7 → refused invalid_observation
+interest=badDate → refused invalid_observation
+interest=date → refused invalid_observation
+interest=uuid → refused invalid_observation
+interest removed → kept e80e6c9a8c66e01f
+ +extra → refused invalid_observation
+availabilityQuery.definitionId=null → refused invalid_observation
+availabilityQuery.definitionId=undefined → refused invalid_observation
+availabilityQuery.definitionId=empty → refused invalid_observation
+availabilityQuery.definitionId=blank → kept 8bc805bad6346740
+availabilityQuery.definitionId=long → refused invalid_observation
+availabilityQuery.definitionId=2001 → kept eff098be025b813e
+availabilityQuery.definitionId=neg → refused invalid_observation
+availabilityQuery.definitionId=float → refused invalid_observation
+availabilityQuery.definitionId=zero → refused invalid_observation
+availabilityQuery.definitionId=big → refused invalid_observation
+availabilityQuery.definitionId=NaN → refused invalid_observation
+availabilityQuery.definitionId=inf → refused invalid_observation
+availabilityQuery.definitionId=true → refused invalid_observation
+availabilityQuery.definitionId=false → refused invalid_observation
+availabilityQuery.definitionId=object → refused invalid_observation
+availabilityQuery.definitionId=array → refused invalid_observation
+availabilityQuery.definitionId=strings → refused invalid_observation
+availabilityQuery.definitionId=none → kept 1afdc4436c1a5a4c
+availabilityQuery.definitionId=unknown → kept 660529fe6df66378
+availabilityQuery.definitionId=uuid7 → kept d89e4b8f5b5e8506
+availabilityQuery.definitionId=badDate → kept cd4a1a69b69b3712
+availabilityQuery.definitionId=date → kept 685c99d286633abf
+availabilityQuery.definitionId=uuid → kept c0cc2506db294687
+availabilityQuery.definitionId removed → refused invalid_observation
+availabilityQuery.versionId=null → refused invalid_observation
+availabilityQuery.versionId=undefined → refused invalid_observation
+availabilityQuery.versionId=empty → refused invalid_observation
+availabilityQuery.versionId=blank → kept 412b36c1b945fefd
+availabilityQuery.versionId=long → refused invalid_observation
+availabilityQuery.versionId=2001 → kept a540d1be0b55d46a
+availabilityQuery.versionId=neg → refused invalid_observation
+availabilityQuery.versionId=float → refused invalid_observation
+availabilityQuery.versionId=zero → refused invalid_observation
+availabilityQuery.versionId=big → refused invalid_observation
+availabilityQuery.versionId=NaN → refused invalid_observation
+availabilityQuery.versionId=inf → refused invalid_observation
+availabilityQuery.versionId=true → refused invalid_observation
+availabilityQuery.versionId=false → refused invalid_observation
+availabilityQuery.versionId=object → refused invalid_observation
+availabilityQuery.versionId=array → refused invalid_observation
+availabilityQuery.versionId=strings → refused invalid_observation
+availabilityQuery.versionId=none → kept 545788a6a75cf8d5
+availabilityQuery.versionId=unknown → kept 85d755f577180e01
+availabilityQuery.versionId=uuid7 → kept c61417d714a8e8e8
+availabilityQuery.versionId=badDate → kept 659528152feff53e
+availabilityQuery.versionId=date → kept 68d157836e0561db
+availabilityQuery.versionId=uuid → kept bae969bdc4cc883a
+availabilityQuery.versionId removed → refused invalid_observation
+availabilityQuery.serviceId=null → refused invalid_observation
+availabilityQuery.serviceId=undefined → refused invalid_observation
+availabilityQuery.serviceId=empty → refused invalid_observation
+availabilityQuery.serviceId=blank → refused invalid_observation
+availabilityQuery.serviceId=long → refused invalid_observation
+availabilityQuery.serviceId=2001 → refused invalid_observation
+availabilityQuery.serviceId=neg → refused invalid_observation
+availabilityQuery.serviceId=float → refused invalid_observation
+availabilityQuery.serviceId=zero → refused invalid_observation
+availabilityQuery.serviceId=big → refused invalid_observation
+availabilityQuery.serviceId=NaN → refused invalid_observation
+availabilityQuery.serviceId=inf → refused invalid_observation
+availabilityQuery.serviceId=true → refused invalid_observation
+availabilityQuery.serviceId=false → refused invalid_observation
+availabilityQuery.serviceId=object → refused invalid_observation
+availabilityQuery.serviceId=array → refused invalid_observation
+availabilityQuery.serviceId=strings → refused invalid_observation
+availabilityQuery.serviceId=none → refused invalid_observation
+availabilityQuery.serviceId=unknown → refused invalid_observation
+availabilityQuery.serviceId=uuid7 → refused invalid_observation
+availabilityQuery.serviceId=badDate → refused invalid_observation
+availabilityQuery.serviceId=date → refused invalid_observation
+availabilityQuery.serviceId=uuid → kept 3a8bb6030d1e959e
+availabilityQuery.serviceId removed → refused invalid_observation
+availabilityQuery.date=null → kept fea937c4226736a5
+availabilityQuery.date=undefined → refused invalid_observation
+availabilityQuery.date=empty → refused invalid_observation
+availabilityQuery.date=blank → refused invalid_observation
+availabilityQuery.date=long → refused invalid_observation
+availabilityQuery.date=2001 → refused invalid_observation
+availabilityQuery.date=neg → refused invalid_observation
+availabilityQuery.date=float → refused invalid_observation
+availabilityQuery.date=zero → refused invalid_observation
+availabilityQuery.date=big → refused invalid_observation
+availabilityQuery.date=NaN → refused invalid_observation
+availabilityQuery.date=inf → refused invalid_observation
+availabilityQuery.date=true → refused invalid_observation
+availabilityQuery.date=false → refused invalid_observation
+availabilityQuery.date=object → refused invalid_observation
+availabilityQuery.date=array → refused invalid_observation
+availabilityQuery.date=strings → refused invalid_observation
+availabilityQuery.date=none → refused invalid_observation
+availabilityQuery.date=unknown → refused invalid_observation
+availabilityQuery.date=uuid7 → refused invalid_observation
+availabilityQuery.date=badDate → refused invalid_observation
+availabilityQuery.date=date → kept 5b5b986a0aa6d975
+availabilityQuery.date=uuid → refused invalid_observation
+availabilityQuery.date removed → refused invalid_observation
+availabilityQuery.evidence=null → refused invalid_observation
+availabilityQuery.evidence=undefined → refused invalid_observation
+availabilityQuery.evidence=empty → refused invalid_observation
+availabilityQuery.evidence=blank → kept b57f53224e733381
+availabilityQuery.evidence=long → refused invalid_observation
+availabilityQuery.evidence=2001 → kept 4b7d1ca8bdc99bde
+availabilityQuery.evidence=neg → refused invalid_observation
+availabilityQuery.evidence=float → refused invalid_observation
+availabilityQuery.evidence=zero → refused invalid_observation
+availabilityQuery.evidence=big → refused invalid_observation
+availabilityQuery.evidence=NaN → refused invalid_observation
+availabilityQuery.evidence=inf → refused invalid_observation
+availabilityQuery.evidence=true → refused invalid_observation
+availabilityQuery.evidence=false → refused invalid_observation
+availabilityQuery.evidence=object → refused invalid_observation
+availabilityQuery.evidence=array → refused invalid_observation
+availabilityQuery.evidence=strings → refused invalid_observation
+availabilityQuery.evidence=none → kept fb7bdc2ab426e9da
+availabilityQuery.evidence=unknown → kept 498bf29ad3153831
+availabilityQuery.evidence=uuid7 → kept 620ecb45d41d51c9
+availabilityQuery.evidence=badDate → kept 07c3845093f0dfc6
+availabilityQuery.evidence=date → kept 3dfabf9d9890690f
+availabilityQuery.evidence=uuid → kept 078103ba6ff6b503
+availabilityQuery.evidence removed → refused invalid_observation
+availabilityQuery +extra → refused invalid_observation
+conditions.0=null → refused invalid_observation
+conditions.0=undefined → refused invalid_observation
+conditions.0=empty → refused invalid_observation
+conditions.0=blank → refused invalid_observation
+conditions.0=long → refused invalid_observation
+conditions.0=2001 → refused invalid_observation
+conditions.0=neg → refused invalid_observation
+conditions.0=float → refused invalid_observation
+conditions.0=zero → refused invalid_observation
+conditions.0=big → refused invalid_observation
+conditions.0=NaN → refused invalid_observation
+conditions.0=inf → refused invalid_observation
+conditions.0=true → refused invalid_observation
+conditions.0=false → refused invalid_observation
+conditions.0=object → refused invalid_observation
+conditions.0=array → refused invalid_observation
+conditions.0=strings → refused invalid_observation
+conditions.0=none → refused invalid_observation
+conditions.0=unknown → refused invalid_observation
+conditions.0=uuid7 → refused invalid_observation
+conditions.0=badDate → refused invalid_observation
+conditions.0=date → refused invalid_observation
+conditions.0=uuid → refused invalid_observation
+conditions x65 → refused invalid_observation
+conditions x33 → kept 515f0654574a8fe8
+conditions empty → kept 0146eb18a625896d
+conditions.0.definitionId=null → refused invalid_observation
+conditions.0.definitionId=undefined → refused invalid_observation
+conditions.0.definitionId=empty → refused invalid_observation
+conditions.0.definitionId=blank → kept 65e19c3b62d72b41
+conditions.0.definitionId=long → refused invalid_observation
+conditions.0.definitionId=2001 → kept c592cc6c7d2d5dd8
+conditions.0.definitionId=neg → refused invalid_observation
+conditions.0.definitionId=float → refused invalid_observation
+conditions.0.definitionId=zero → refused invalid_observation
+conditions.0.definitionId=big → refused invalid_observation
+conditions.0.definitionId=NaN → refused invalid_observation
+conditions.0.definitionId=inf → refused invalid_observation
+conditions.0.definitionId=true → refused invalid_observation
+conditions.0.definitionId=false → refused invalid_observation
+conditions.0.definitionId=object → refused invalid_observation
+conditions.0.definitionId=array → refused invalid_observation
+conditions.0.definitionId=strings → refused invalid_observation
+conditions.0.definitionId=none → kept add1466d7025cc81
+conditions.0.definitionId=unknown → kept 624925c05711fe6e
+conditions.0.definitionId=uuid7 → kept 6b329b047c690aae
+conditions.0.definitionId=badDate → kept a255054b372c0195
+conditions.0.definitionId=date → kept adb74df0c47fec1d
+conditions.0.definitionId=uuid → kept 30ad9496a6fe5fed
+conditions.0.definitionId removed → refused invalid_observation
+conditions.0.versionId=null → refused invalid_observation
+conditions.0.versionId=undefined → refused invalid_observation
+conditions.0.versionId=empty → refused invalid_observation
+conditions.0.versionId=blank → kept f561695e09aba44b
+conditions.0.versionId=long → refused invalid_observation
+conditions.0.versionId=2001 → kept 6be8979da1ed8bc0
+conditions.0.versionId=neg → refused invalid_observation
+conditions.0.versionId=float → refused invalid_observation
+conditions.0.versionId=zero → refused invalid_observation
+conditions.0.versionId=big → refused invalid_observation
+conditions.0.versionId=NaN → refused invalid_observation
+conditions.0.versionId=inf → refused invalid_observation
+conditions.0.versionId=true → refused invalid_observation
+conditions.0.versionId=false → refused invalid_observation
+conditions.0.versionId=object → refused invalid_observation
+conditions.0.versionId=array → refused invalid_observation
+conditions.0.versionId=strings → refused invalid_observation
+conditions.0.versionId=none → kept ba8d1cb030171220
+conditions.0.versionId=unknown → kept 3981a949195c467e
+conditions.0.versionId=uuid7 → kept bc59e19897d2ba6b
+conditions.0.versionId=badDate → kept 4857a51a5cfa08b8
+conditions.0.versionId=date → kept 6a33146146638d9e
+conditions.0.versionId=uuid → kept e2d08bdca43a6f15
+conditions.0.versionId removed → refused invalid_observation
+conditions.0.instanceId=null → kept 3a8bb6030d1e959e
+conditions.0.instanceId=undefined → refused invalid_observation
+conditions.0.instanceId=empty → refused invalid_observation
+conditions.0.instanceId=blank → kept 84173a08525402a4
+conditions.0.instanceId=long → refused invalid_observation
+conditions.0.instanceId=2001 → kept bea837e5a292cb39
+conditions.0.instanceId=neg → refused invalid_observation
+conditions.0.instanceId=float → refused invalid_observation
+conditions.0.instanceId=zero → refused invalid_observation
+conditions.0.instanceId=big → refused invalid_observation
+conditions.0.instanceId=NaN → refused invalid_observation
+conditions.0.instanceId=inf → refused invalid_observation
+conditions.0.instanceId=true → refused invalid_observation
+conditions.0.instanceId=false → refused invalid_observation
+conditions.0.instanceId=object → refused invalid_observation
+conditions.0.instanceId=array → refused invalid_observation
+conditions.0.instanceId=strings → refused invalid_observation
+conditions.0.instanceId=none → kept a3f8711f1e245fbf
+conditions.0.instanceId=unknown → kept c02a8d12bd964e2f
+conditions.0.instanceId=uuid7 → kept 4f76acf2561a4547
+conditions.0.instanceId=badDate → kept 4db529e356613574
+conditions.0.instanceId=date → kept 4a483a327621feaf
+conditions.0.instanceId=uuid → kept 8dfb04911e9b7550
+conditions.0.instanceId removed → refused invalid_observation
+conditions.0.stepId=null → refused invalid_observation
+conditions.0.stepId=undefined → refused invalid_observation
+conditions.0.stepId=empty → refused invalid_observation
+conditions.0.stepId=blank → kept 28eb2f9d56bd346a
+conditions.0.stepId=long → refused invalid_observation
+conditions.0.stepId=2001 → kept e356a2723a2716b8
+conditions.0.stepId=neg → refused invalid_observation
+conditions.0.stepId=float → refused invalid_observation
+conditions.0.stepId=zero → refused invalid_observation
+conditions.0.stepId=big → refused invalid_observation
+conditions.0.stepId=NaN → refused invalid_observation
+conditions.0.stepId=inf → refused invalid_observation
+conditions.0.stepId=true → refused invalid_observation
+conditions.0.stepId=false → refused invalid_observation
+conditions.0.stepId=object → refused invalid_observation
+conditions.0.stepId=array → refused invalid_observation
+conditions.0.stepId=strings → refused invalid_observation
+conditions.0.stepId=none → kept 48e3503499b30b3b
+conditions.0.stepId=unknown → kept 42ce5acd4baef68f
+conditions.0.stepId=uuid7 → kept fdc80c595625c389
+conditions.0.stepId=badDate → kept 63c8baf818e78766
+conditions.0.stepId=date → kept b81c2a7235950350
+conditions.0.stepId=uuid → kept b8a2e2afb2bdc6c0
+conditions.0.stepId removed → refused invalid_observation
+conditions.0.outcome=null → refused invalid_observation
+conditions.0.outcome=undefined → refused invalid_observation
+conditions.0.outcome=empty → refused invalid_observation
+conditions.0.outcome=blank → refused invalid_observation
+conditions.0.outcome=long → refused invalid_observation
+conditions.0.outcome=2001 → refused invalid_observation
+conditions.0.outcome=neg → refused invalid_observation
+conditions.0.outcome=float → refused invalid_observation
+conditions.0.outcome=zero → refused invalid_observation
+conditions.0.outcome=big → refused invalid_observation
+conditions.0.outcome=NaN → refused invalid_observation
+conditions.0.outcome=inf → refused invalid_observation
+conditions.0.outcome=true → refused invalid_observation
+conditions.0.outcome=false → refused invalid_observation
+conditions.0.outcome=object → refused invalid_observation
+conditions.0.outcome=array → refused invalid_observation
+conditions.0.outcome=strings → refused invalid_observation
+conditions.0.outcome=none → refused invalid_observation
+conditions.0.outcome=unknown → refused invalid_observation
+conditions.0.outcome=uuid7 → refused invalid_observation
+conditions.0.outcome=badDate → refused invalid_observation
+conditions.0.outcome=date → refused invalid_observation
+conditions.0.outcome=uuid → refused invalid_observation
+conditions.0.outcome removed → refused invalid_observation
+conditions.0.evidence=null → refused invalid_observation
+conditions.0.evidence=undefined → refused invalid_observation
+conditions.0.evidence=empty → refused invalid_observation
+conditions.0.evidence=blank → kept 6cce8a23daf23ec2
+conditions.0.evidence=long → refused invalid_observation
+conditions.0.evidence=2001 → kept 7dab09cd0d8097c8
+conditions.0.evidence=neg → refused invalid_observation
+conditions.0.evidence=float → refused invalid_observation
+conditions.0.evidence=zero → refused invalid_observation
+conditions.0.evidence=big → refused invalid_observation
+conditions.0.evidence=NaN → refused invalid_observation
+conditions.0.evidence=inf → refused invalid_observation
+conditions.0.evidence=true → refused invalid_observation
+conditions.0.evidence=false → refused invalid_observation
+conditions.0.evidence=object → refused invalid_observation
+conditions.0.evidence=array → refused invalid_observation
+conditions.0.evidence=strings → refused invalid_observation
+conditions.0.evidence=none → kept af278de46cbd3c33
+conditions.0.evidence=unknown → kept 1be3f21b3cd2d0c7
+conditions.0.evidence=uuid7 → kept 040f16acc25df463
+conditions.0.evidence=badDate → kept e18f4b881613dc76
+conditions.0.evidence=date → kept 8383d9091985b809
+conditions.0.evidence=uuid → kept 5e3ea00a2742ba66
+conditions.0.evidence removed → refused invalid_observation
+conditions.0 +extra → refused invalid_observation
+commands.0=null → refused invalid_observation
+commands.0=undefined → refused invalid_observation
+commands.0=empty → refused invalid_observation
+commands.0=blank → refused invalid_observation
+commands.0=long → refused invalid_observation
+commands.0=2001 → refused invalid_observation
+commands.0=neg → refused invalid_observation
+commands.0=float → refused invalid_observation
+commands.0=zero → refused invalid_observation
+commands.0=big → refused invalid_observation
+commands.0=NaN → refused invalid_observation
+commands.0=inf → refused invalid_observation
+commands.0=true → refused invalid_observation
+commands.0=false → refused invalid_observation
+commands.0=object → refused invalid_observation
+commands.0=array → refused invalid_observation
+commands.0=strings → refused invalid_observation
+commands.0=none → refused invalid_observation
+commands.0=unknown → refused invalid_observation
+commands.0=uuid7 → refused invalid_observation
+commands.0=badDate → refused invalid_observation
+commands.0=date → refused invalid_observation
+commands.0=uuid → refused invalid_observation
+commands.1=null → refused invalid_observation
+commands.1=undefined → refused invalid_observation
+commands.1=empty → refused invalid_observation
+commands.1=blank → refused invalid_observation
+commands.1=long → refused invalid_observation
+commands.1=2001 → refused invalid_observation
+commands.1=neg → refused invalid_observation
+commands.1=float → refused invalid_observation
+commands.1=zero → refused invalid_observation
+commands.1=big → refused invalid_observation
+commands.1=NaN → refused invalid_observation
+commands.1=inf → refused invalid_observation
+commands.1=true → refused invalid_observation
+commands.1=false → refused invalid_observation
+commands.1=object → refused invalid_observation
+commands.1=array → refused invalid_observation
+commands.1=strings → refused invalid_observation
+commands.1=none → refused invalid_observation
+commands.1=unknown → refused invalid_observation
+commands.1=uuid7 → refused invalid_observation
+commands.1=badDate → refused invalid_observation
+commands.1=date → refused invalid_observation
+commands.1=uuid → refused invalid_observation
+commands.2=null → refused invalid_observation
+commands.2=undefined → refused invalid_observation
+commands.2=empty → refused invalid_observation
+commands.2=blank → refused invalid_observation
+commands.2=long → refused invalid_observation
+commands.2=2001 → refused invalid_observation
+commands.2=neg → refused invalid_observation
+commands.2=float → refused invalid_observation
+commands.2=zero → refused invalid_observation
+commands.2=big → refused invalid_observation
+commands.2=NaN → refused invalid_observation
+commands.2=inf → refused invalid_observation
+commands.2=true → refused invalid_observation
+commands.2=false → refused invalid_observation
+commands.2=object → refused invalid_observation
+commands.2=array → refused invalid_observation
+commands.2=strings → refused invalid_observation
+commands.2=none → refused invalid_observation
+commands.2=unknown → refused invalid_observation
+commands.2=uuid7 → refused invalid_observation
+commands.2=badDate → refused invalid_observation
+commands.2=date → refused invalid_observation
+commands.2=uuid → refused invalid_observation
+commands.3=null → refused invalid_observation
+commands.3=undefined → refused invalid_observation
+commands.3=empty → refused invalid_observation
+commands.3=blank → refused invalid_observation
+commands.3=long → refused invalid_observation
+commands.3=2001 → refused invalid_observation
+commands.3=neg → refused invalid_observation
+commands.3=float → refused invalid_observation
+commands.3=zero → refused invalid_observation
+commands.3=big → refused invalid_observation
+commands.3=NaN → refused invalid_observation
+commands.3=inf → refused invalid_observation
+commands.3=true → refused invalid_observation
+commands.3=false → refused invalid_observation
+commands.3=object → refused invalid_observation
+commands.3=array → refused invalid_observation
+commands.3=strings → refused invalid_observation
+commands.3=none → refused invalid_observation
+commands.3=unknown → refused invalid_observation
+commands.3=uuid7 → refused invalid_observation
+commands.3=badDate → refused invalid_observation
+commands.3=date → refused invalid_observation
+commands.3=uuid → refused invalid_observation
+commands.4=null → refused invalid_observation
+commands.4=undefined → refused invalid_observation
+commands.4=empty → refused invalid_observation
+commands.4=blank → refused invalid_observation
+commands.4=long → refused invalid_observation
+commands.4=2001 → refused invalid_observation
+commands.4=neg → refused invalid_observation
+commands.4=float → refused invalid_observation
+commands.4=zero → refused invalid_observation
+commands.4=big → refused invalid_observation
+commands.4=NaN → refused invalid_observation
+commands.4=inf → refused invalid_observation
+commands.4=true → refused invalid_observation
+commands.4=false → refused invalid_observation
+commands.4=object → refused invalid_observation
+commands.4=array → refused invalid_observation
+commands.4=strings → refused invalid_observation
+commands.4=none → refused invalid_observation
+commands.4=unknown → refused invalid_observation
+commands.4=uuid7 → refused invalid_observation
+commands.4=badDate → refused invalid_observation
+commands.4=date → refused invalid_observation
+commands.4=uuid → refused invalid_observation
+commands.5=null → refused invalid_observation
+commands.5=undefined → refused invalid_observation
+commands.5=empty → refused invalid_observation
+commands.5=blank → refused invalid_observation
+commands.5=long → refused invalid_observation
+commands.5=2001 → refused invalid_observation
+commands.5=neg → refused invalid_observation
+commands.5=float → refused invalid_observation
+commands.5=zero → refused invalid_observation
+commands.5=big → refused invalid_observation
+commands.5=NaN → refused invalid_observation
+commands.5=inf → refused invalid_observation
+commands.5=true → refused invalid_observation
+commands.5=false → refused invalid_observation
+commands.5=object → refused invalid_observation
+commands.5=array → refused invalid_observation
+commands.5=strings → refused invalid_observation
+commands.5=none → refused invalid_observation
+commands.5=unknown → refused invalid_observation
+commands.5=uuid7 → refused invalid_observation
+commands.5=badDate → refused invalid_observation
+commands.5=date → refused invalid_observation
+commands.5=uuid → refused invalid_observation
+commands.6=null → refused invalid_observation
+commands.6=undefined → refused invalid_observation
+commands.6=empty → refused invalid_observation
+commands.6=blank → refused invalid_observation
+commands.6=long → refused invalid_observation
+commands.6=2001 → refused invalid_observation
+commands.6=neg → refused invalid_observation
+commands.6=float → refused invalid_observation
+commands.6=zero → refused invalid_observation
+commands.6=big → refused invalid_observation
+commands.6=NaN → refused invalid_observation
+commands.6=inf → refused invalid_observation
+commands.6=true → refused invalid_observation
+commands.6=false → refused invalid_observation
+commands.6=object → refused invalid_observation
+commands.6=array → refused invalid_observation
+commands.6=strings → refused invalid_observation
+commands.6=none → refused invalid_observation
+commands.6=unknown → refused invalid_observation
+commands.6=uuid7 → refused invalid_observation
+commands.6=badDate → refused invalid_observation
+commands.6=date → refused invalid_observation
+commands.6=uuid → refused invalid_observation
+commands.7=null → refused invalid_observation
+commands.7=undefined → refused invalid_observation
+commands.7=empty → refused invalid_observation
+commands.7=blank → refused invalid_observation
+commands.7=long → refused invalid_observation
+commands.7=2001 → refused invalid_observation
+commands.7=neg → refused invalid_observation
+commands.7=float → refused invalid_observation
+commands.7=zero → refused invalid_observation
+commands.7=big → refused invalid_observation
+commands.7=NaN → refused invalid_observation
+commands.7=inf → refused invalid_observation
+commands.7=true → refused invalid_observation
+commands.7=false → refused invalid_observation
+commands.7=object → refused invalid_observation
+commands.7=array → refused invalid_observation
+commands.7=strings → refused invalid_observation
+commands.7=none → refused invalid_observation
+commands.7=unknown → refused invalid_observation
+commands.7=uuid7 → refused invalid_observation
+commands.7=badDate → refused invalid_observation
+commands.7=date → refused invalid_observation
+commands.7=uuid → refused invalid_observation
+commands.8=null → refused invalid_observation
+commands.8=undefined → refused invalid_observation
+commands.8=empty → refused invalid_observation
+commands.8=blank → refused invalid_observation
+commands.8=long → refused invalid_observation
+commands.8=2001 → refused invalid_observation
+commands.8=neg → refused invalid_observation
+commands.8=float → refused invalid_observation
+commands.8=zero → refused invalid_observation
+commands.8=big → refused invalid_observation
+commands.8=NaN → refused invalid_observation
+commands.8=inf → refused invalid_observation
+commands.8=true → refused invalid_observation
+commands.8=false → refused invalid_observation
+commands.8=object → refused invalid_observation
+commands.8=array → refused invalid_observation
+commands.8=strings → refused invalid_observation
+commands.8=none → refused invalid_observation
+commands.8=unknown → refused invalid_observation
+commands.8=uuid7 → refused invalid_observation
+commands.8=badDate → refused invalid_observation
+commands.8=date → refused invalid_observation
+commands.8=uuid → refused invalid_observation
+commands.9=null → refused invalid_observation
+commands.9=undefined → refused invalid_observation
+commands.9=empty → refused invalid_observation
+commands.9=blank → refused invalid_observation
+commands.9=long → refused invalid_observation
+commands.9=2001 → refused invalid_observation
+commands.9=neg → refused invalid_observation
+commands.9=float → refused invalid_observation
+commands.9=zero → refused invalid_observation
+commands.9=big → refused invalid_observation
+commands.9=NaN → refused invalid_observation
+commands.9=inf → refused invalid_observation
+commands.9=true → refused invalid_observation
+commands.9=false → refused invalid_observation
+commands.9=object → refused invalid_observation
+commands.9=array → refused invalid_observation
+commands.9=strings → refused invalid_observation
+commands.9=none → refused invalid_observation
+commands.9=unknown → refused invalid_observation
+commands.9=uuid7 → refused invalid_observation
+commands.9=badDate → refused invalid_observation
+commands.9=date → refused invalid_observation
+commands.9=uuid → refused invalid_observation
+commands.10=null → refused invalid_observation
+commands.10=undefined → refused invalid_observation
+commands.10=empty → refused invalid_observation
+commands.10=blank → refused invalid_observation
+commands.10=long → refused invalid_observation
+commands.10=2001 → refused invalid_observation
+commands.10=neg → refused invalid_observation
+commands.10=float → refused invalid_observation
+commands.10=zero → refused invalid_observation
+commands.10=big → refused invalid_observation
+commands.10=NaN → refused invalid_observation
+commands.10=inf → refused invalid_observation
+commands.10=true → refused invalid_observation
+commands.10=false → refused invalid_observation
+commands.10=object → refused invalid_observation
+commands.10=array → refused invalid_observation
+commands.10=strings → refused invalid_observation
+commands.10=none → refused invalid_observation
+commands.10=unknown → refused invalid_observation
+commands.10=uuid7 → refused invalid_observation
+commands.10=badDate → refused invalid_observation
+commands.10=date → refused invalid_observation
+commands.10=uuid → refused invalid_observation
+commands x65 → refused invalid_observation
+commands x33 → refused invalid_observation
+commands empty → kept cde96641e388c7cc
+commands.0.kind=null → refused invalid_observation
+commands.0.kind=undefined → refused invalid_observation
+commands.0.kind=empty → refused invalid_observation
+commands.0.kind=blank → refused invalid_observation
+commands.0.kind=long → refused invalid_observation
+commands.0.kind=2001 → refused invalid_observation
+commands.0.kind=neg → refused invalid_observation
+commands.0.kind=float → refused invalid_observation
+commands.0.kind=zero → refused invalid_observation
+commands.0.kind=big → refused invalid_observation
+commands.0.kind=NaN → refused invalid_observation
+commands.0.kind=inf → refused invalid_observation
+commands.0.kind=true → refused invalid_observation
+commands.0.kind=false → refused invalid_observation
+commands.0.kind=object → refused invalid_observation
+commands.0.kind=array → refused invalid_observation
+commands.0.kind=strings → refused invalid_observation
+commands.0.kind=none → refused invalid_observation
+commands.0.kind=unknown → refused invalid_observation
+commands.0.kind=uuid7 → refused invalid_observation
+commands.0.kind=badDate → refused invalid_observation
+commands.0.kind=date → refused invalid_observation
+commands.0.kind=uuid → refused invalid_observation
+commands.0.kind removed → refused invalid_observation
+commands.0.definitionId=null → refused invalid_observation
+commands.0.definitionId=undefined → refused invalid_observation
+commands.0.definitionId=empty → refused invalid_observation
+commands.0.definitionId=blank → kept 4ebc29218c42f447
+commands.0.definitionId=long → refused invalid_observation
+commands.0.definitionId=2001 → kept 5952ee45fd4959e8
+commands.0.definitionId=neg → refused invalid_observation
+commands.0.definitionId=float → refused invalid_observation
+commands.0.definitionId=zero → refused invalid_observation
+commands.0.definitionId=big → refused invalid_observation
+commands.0.definitionId=NaN → refused invalid_observation
+commands.0.definitionId=inf → refused invalid_observation
+commands.0.definitionId=true → refused invalid_observation
+commands.0.definitionId=false → refused invalid_observation
+commands.0.definitionId=object → refused invalid_observation
+commands.0.definitionId=array → refused invalid_observation
+commands.0.definitionId=strings → refused invalid_observation
+commands.0.definitionId=none → kept 846a9d9961a3cb91
+commands.0.definitionId=unknown → kept b2f675773cd40d8d
+commands.0.definitionId=uuid7 → kept eabd54b136b1f8cd
+commands.0.definitionId=badDate → kept 21daa47ce72bb9ee
+commands.0.definitionId=date → kept 55c6649c214b4f78
+commands.0.definitionId=uuid → kept 4d2be09c21911f15
+commands.0.definitionId removed → refused invalid_observation
+commands.0.versionId=null → refused invalid_observation
+commands.0.versionId=undefined → refused invalid_observation
+commands.0.versionId=empty → refused invalid_observation
+commands.0.versionId=blank → kept 0f8820032c7b9970
+commands.0.versionId=long → refused invalid_observation
+commands.0.versionId=2001 → kept 1d3d11d548d0a7f7
+commands.0.versionId=neg → refused invalid_observation
+commands.0.versionId=float → refused invalid_observation
+commands.0.versionId=zero → refused invalid_observation
+commands.0.versionId=big → refused invalid_observation
+commands.0.versionId=NaN → refused invalid_observation
+commands.0.versionId=inf → refused invalid_observation
+commands.0.versionId=true → refused invalid_observation
+commands.0.versionId=false → refused invalid_observation
+commands.0.versionId=object → refused invalid_observation
+commands.0.versionId=array → refused invalid_observation
+commands.0.versionId=strings → refused invalid_observation
+commands.0.versionId=none → kept f2b17f0b0e8fef3f
+commands.0.versionId=unknown → kept 22a00c707adc2235
+commands.0.versionId=uuid7 → kept 2d53295301071b2e
+commands.0.versionId=badDate → kept e988d011ba891c27
+commands.0.versionId=date → kept 063b9de436a2f0ba
+commands.0.versionId=uuid → kept f1c229064fa103e2
+commands.0.versionId removed → refused invalid_observation
+commands.0.evidence=null → refused invalid_observation
+commands.0.evidence=undefined → refused invalid_observation
+commands.0.evidence=empty → refused invalid_observation
+commands.0.evidence=blank → kept 26113a0bd0085664
+commands.0.evidence=long → refused invalid_observation
+commands.0.evidence=2001 → kept 3907c52561fff46f
+commands.0.evidence=neg → refused invalid_observation
+commands.0.evidence=float → refused invalid_observation
+commands.0.evidence=zero → refused invalid_observation
+commands.0.evidence=big → refused invalid_observation
+commands.0.evidence=NaN → refused invalid_observation
+commands.0.evidence=inf → refused invalid_observation
+commands.0.evidence=true → refused invalid_observation
+commands.0.evidence=false → refused invalid_observation
+commands.0.evidence=object → refused invalid_observation
+commands.0.evidence=array → refused invalid_observation
+commands.0.evidence=strings → refused invalid_observation
+commands.0.evidence=none → kept 9e11594133f953df
+commands.0.evidence=unknown → kept 7932c93a60a8b9de
+commands.0.evidence=uuid7 → kept ac3060470bbc3978
+commands.0.evidence=badDate → kept e54c0e9bffd772ca
+commands.0.evidence=date → kept 841f5bc8d62efeef
+commands.0.evidence=uuid → kept 98b5e6b53cff0444
+commands.0.evidence removed → refused invalid_observation
+commands.0 +extra → refused invalid_observation
+commands.1.kind=null → refused invalid_observation
+commands.1.kind=undefined → refused invalid_observation
+commands.1.kind=empty → refused invalid_observation
+commands.1.kind=blank → refused invalid_observation
+commands.1.kind=long → refused invalid_observation
+commands.1.kind=2001 → refused invalid_observation
+commands.1.kind=neg → refused invalid_observation
+commands.1.kind=float → refused invalid_observation
+commands.1.kind=zero → refused invalid_observation
+commands.1.kind=big → refused invalid_observation
+commands.1.kind=NaN → refused invalid_observation
+commands.1.kind=inf → refused invalid_observation
+commands.1.kind=true → refused invalid_observation
+commands.1.kind=false → refused invalid_observation
+commands.1.kind=object → refused invalid_observation
+commands.1.kind=array → refused invalid_observation
+commands.1.kind=strings → refused invalid_observation
+commands.1.kind=none → refused invalid_observation
+commands.1.kind=unknown → refused invalid_observation
+commands.1.kind=uuid7 → refused invalid_observation
+commands.1.kind=badDate → refused invalid_observation
+commands.1.kind=date → refused invalid_observation
+commands.1.kind=uuid → refused invalid_observation
+commands.1.kind removed → refused invalid_observation
+commands.1.definitionId=null → refused invalid_observation
+commands.1.definitionId=undefined → refused invalid_observation
+commands.1.definitionId=empty → refused invalid_observation
+commands.1.definitionId=blank → kept 77cefed128e1736d
+commands.1.definitionId=long → refused invalid_observation
+commands.1.definitionId=2001 → kept 8e647c90b7ea9951
+commands.1.definitionId=neg → refused invalid_observation
+commands.1.definitionId=float → refused invalid_observation
+commands.1.definitionId=zero → refused invalid_observation
+commands.1.definitionId=big → refused invalid_observation
+commands.1.definitionId=NaN → refused invalid_observation
+commands.1.definitionId=inf → refused invalid_observation
+commands.1.definitionId=true → refused invalid_observation
+commands.1.definitionId=false → refused invalid_observation
+commands.1.definitionId=object → refused invalid_observation
+commands.1.definitionId=array → refused invalid_observation
+commands.1.definitionId=strings → refused invalid_observation
+commands.1.definitionId=none → kept 276f2eae87e8391d
+commands.1.definitionId=unknown → kept a24e8448bdc5da3d
+commands.1.definitionId=uuid7 → kept 8d89a212c099012c
+commands.1.definitionId=badDate → kept 544073fb9d6a2f6f
+commands.1.definitionId=date → kept de7b9f5a519ff9ff
+commands.1.definitionId=uuid → kept b193b1e9b002d12d
+commands.1.definitionId removed → refused invalid_observation
+commands.1.versionId=null → refused invalid_observation
+commands.1.versionId=undefined → refused invalid_observation
+commands.1.versionId=empty → refused invalid_observation
+commands.1.versionId=blank → kept e12d43a7cf276b59
+commands.1.versionId=long → refused invalid_observation
+commands.1.versionId=2001 → kept 0c0560f2cbcab354
+commands.1.versionId=neg → refused invalid_observation
+commands.1.versionId=float → refused invalid_observation
+commands.1.versionId=zero → refused invalid_observation
+commands.1.versionId=big → refused invalid_observation
+commands.1.versionId=NaN → refused invalid_observation
+commands.1.versionId=inf → refused invalid_observation
+commands.1.versionId=true → refused invalid_observation
+commands.1.versionId=false → refused invalid_observation
+commands.1.versionId=object → refused invalid_observation
+commands.1.versionId=array → refused invalid_observation
+commands.1.versionId=strings → refused invalid_observation
+commands.1.versionId=none → kept 3bac90f1a191deff
+commands.1.versionId=unknown → kept 8df3928f7cce6d38
+commands.1.versionId=uuid7 → kept 92ab43eee45cabe8
+commands.1.versionId=badDate → kept fdf52b2e61c6df9b
+commands.1.versionId=date → kept fe85f5de77841fef
+commands.1.versionId=uuid → kept 625a3ddb9652ddc4
+commands.1.versionId removed → refused invalid_observation
+commands.1.evidence=null → refused invalid_observation
+commands.1.evidence=undefined → refused invalid_observation
+commands.1.evidence=empty → refused invalid_observation
+commands.1.evidence=blank → kept b3c7aa56714ca904
+commands.1.evidence=long → refused invalid_observation
+commands.1.evidence=2001 → kept 6e09f91d56cabada
+commands.1.evidence=neg → refused invalid_observation
+commands.1.evidence=float → refused invalid_observation
+commands.1.evidence=zero → refused invalid_observation
+commands.1.evidence=big → refused invalid_observation
+commands.1.evidence=NaN → refused invalid_observation
+commands.1.evidence=inf → refused invalid_observation
+commands.1.evidence=true → refused invalid_observation
+commands.1.evidence=false → refused invalid_observation
+commands.1.evidence=object → refused invalid_observation
+commands.1.evidence=array → refused invalid_observation
+commands.1.evidence=strings → refused invalid_observation
+commands.1.evidence=none → kept 899a334372443c65
+commands.1.evidence=unknown → kept 2b5f40dd67676bc0
+commands.1.evidence=uuid7 → kept 86fa9a4de1ea4ee4
+commands.1.evidence=badDate → kept 50f00b02f67eca1f
+commands.1.evidence=date → kept 2bc1102571e5866b
+commands.1.evidence=uuid → kept 8fe18880bee7c074
+commands.1.evidence removed → refused invalid_observation
+commands.1.initialFacts=null → refused invalid_observation
+commands.1.initialFacts=undefined → refused invalid_observation
+commands.1.initialFacts=empty → refused invalid_observation
+commands.1.initialFacts=blank → refused invalid_observation
+commands.1.initialFacts=long → refused invalid_observation
+commands.1.initialFacts=2001 → refused invalid_observation
+commands.1.initialFacts=neg → refused invalid_observation
+commands.1.initialFacts=float → refused invalid_observation
+commands.1.initialFacts=zero → refused invalid_observation
+commands.1.initialFacts=big → refused invalid_observation
+commands.1.initialFacts=NaN → refused invalid_observation
+commands.1.initialFacts=inf → refused invalid_observation
+commands.1.initialFacts=true → refused invalid_observation
+commands.1.initialFacts=false → refused invalid_observation
+commands.1.initialFacts=object → refused invalid_observation
+commands.1.initialFacts=array → kept 5f00ed5ea8aa81a0
+commands.1.initialFacts=strings → refused invalid_observation
+commands.1.initialFacts=none → refused invalid_observation
+commands.1.initialFacts=unknown → refused invalid_observation
+commands.1.initialFacts=uuid7 → refused invalid_observation
+commands.1.initialFacts=badDate → refused invalid_observation
+commands.1.initialFacts=date → refused invalid_observation
+commands.1.initialFacts=uuid → refused invalid_observation
+commands.1.initialFacts removed → refused invalid_observation
+commands.1 +extra → refused invalid_observation
+commands.1.initialFacts.0=null → refused invalid_observation
+commands.1.initialFacts.0=undefined → refused invalid_observation
+commands.1.initialFacts.0=empty → refused invalid_observation
+commands.1.initialFacts.0=blank → refused invalid_observation
+commands.1.initialFacts.0=long → refused invalid_observation
+commands.1.initialFacts.0=2001 → refused invalid_observation
+commands.1.initialFacts.0=neg → refused invalid_observation
+commands.1.initialFacts.0=float → refused invalid_observation
+commands.1.initialFacts.0=zero → refused invalid_observation
+commands.1.initialFacts.0=big → refused invalid_observation
+commands.1.initialFacts.0=NaN → refused invalid_observation
+commands.1.initialFacts.0=inf → refused invalid_observation
+commands.1.initialFacts.0=true → refused invalid_observation
+commands.1.initialFacts.0=false → refused invalid_observation
+commands.1.initialFacts.0=object → refused invalid_observation
+commands.1.initialFacts.0=array → refused invalid_observation
+commands.1.initialFacts.0=strings → refused invalid_observation
+commands.1.initialFacts.0=none → refused invalid_observation
+commands.1.initialFacts.0=unknown → refused invalid_observation
+commands.1.initialFacts.0=uuid7 → refused invalid_observation
+commands.1.initialFacts.0=badDate → refused invalid_observation
+commands.1.initialFacts.0=date → refused invalid_observation
+commands.1.initialFacts.0=uuid → refused invalid_observation
+commands.1.initialFacts.1=null → refused invalid_observation
+commands.1.initialFacts.1=undefined → refused invalid_observation
+commands.1.initialFacts.1=empty → refused invalid_observation
+commands.1.initialFacts.1=blank → refused invalid_observation
+commands.1.initialFacts.1=long → refused invalid_observation
+commands.1.initialFacts.1=2001 → refused invalid_observation
+commands.1.initialFacts.1=neg → refused invalid_observation
+commands.1.initialFacts.1=float → refused invalid_observation
+commands.1.initialFacts.1=zero → refused invalid_observation
+commands.1.initialFacts.1=big → refused invalid_observation
+commands.1.initialFacts.1=NaN → refused invalid_observation
+commands.1.initialFacts.1=inf → refused invalid_observation
+commands.1.initialFacts.1=true → refused invalid_observation
+commands.1.initialFacts.1=false → refused invalid_observation
+commands.1.initialFacts.1=object → refused invalid_observation
+commands.1.initialFacts.1=array → refused invalid_observation
+commands.1.initialFacts.1=strings → refused invalid_observation
+commands.1.initialFacts.1=none → refused invalid_observation
+commands.1.initialFacts.1=unknown → refused invalid_observation
+commands.1.initialFacts.1=uuid7 → refused invalid_observation
+commands.1.initialFacts.1=badDate → refused invalid_observation
+commands.1.initialFacts.1=date → refused invalid_observation
+commands.1.initialFacts.1=uuid → refused invalid_observation
+commands.1.initialFacts.2=null → refused invalid_observation
+commands.1.initialFacts.2=undefined → refused invalid_observation
+commands.1.initialFacts.2=empty → refused invalid_observation
+commands.1.initialFacts.2=blank → refused invalid_observation
+commands.1.initialFacts.2=long → refused invalid_observation
+commands.1.initialFacts.2=2001 → refused invalid_observation
+commands.1.initialFacts.2=neg → refused invalid_observation
+commands.1.initialFacts.2=float → refused invalid_observation
+commands.1.initialFacts.2=zero → refused invalid_observation
+commands.1.initialFacts.2=big → refused invalid_observation
+commands.1.initialFacts.2=NaN → refused invalid_observation
+commands.1.initialFacts.2=inf → refused invalid_observation
+commands.1.initialFacts.2=true → refused invalid_observation
+commands.1.initialFacts.2=false → refused invalid_observation
+commands.1.initialFacts.2=object → refused invalid_observation
+commands.1.initialFacts.2=array → refused invalid_observation
+commands.1.initialFacts.2=strings → refused invalid_observation
+commands.1.initialFacts.2=none → refused invalid_observation
+commands.1.initialFacts.2=unknown → refused invalid_observation
+commands.1.initialFacts.2=uuid7 → refused invalid_observation
+commands.1.initialFacts.2=badDate → refused invalid_observation
+commands.1.initialFacts.2=date → refused invalid_observation
+commands.1.initialFacts.2=uuid → refused invalid_observation
+commands.1.initialFacts.3=null → refused invalid_observation
+commands.1.initialFacts.3=undefined → refused invalid_observation
+commands.1.initialFacts.3=empty → refused invalid_observation
+commands.1.initialFacts.3=blank → refused invalid_observation
+commands.1.initialFacts.3=long → refused invalid_observation
+commands.1.initialFacts.3=2001 → refused invalid_observation
+commands.1.initialFacts.3=neg → refused invalid_observation
+commands.1.initialFacts.3=float → refused invalid_observation
+commands.1.initialFacts.3=zero → refused invalid_observation
+commands.1.initialFacts.3=big → refused invalid_observation
+commands.1.initialFacts.3=NaN → refused invalid_observation
+commands.1.initialFacts.3=inf → refused invalid_observation
+commands.1.initialFacts.3=true → refused invalid_observation
+commands.1.initialFacts.3=false → refused invalid_observation
+commands.1.initialFacts.3=object → refused invalid_observation
+commands.1.initialFacts.3=array → refused invalid_observation
+commands.1.initialFacts.3=strings → refused invalid_observation
+commands.1.initialFacts.3=none → refused invalid_observation
+commands.1.initialFacts.3=unknown → refused invalid_observation
+commands.1.initialFacts.3=uuid7 → refused invalid_observation
+commands.1.initialFacts.3=badDate → refused invalid_observation
+commands.1.initialFacts.3=date → refused invalid_observation
+commands.1.initialFacts.3=uuid → refused invalid_observation
+commands.1.initialFacts x65 → refused invalid_observation
+commands.1.initialFacts x33 → kept 04957bc4e012aab9
+commands.1.initialFacts empty → kept 5f00ed5ea8aa81a0
+commands.1.initialFacts.0.fieldId=null → refused invalid_observation
+commands.1.initialFacts.0.fieldId=undefined → refused invalid_observation
+commands.1.initialFacts.0.fieldId=empty → refused invalid_observation
+commands.1.initialFacts.0.fieldId=blank → kept de6a989523784b09
+commands.1.initialFacts.0.fieldId=long → refused invalid_observation
+commands.1.initialFacts.0.fieldId=2001 → kept 31fc2349359c3b54
+commands.1.initialFacts.0.fieldId=neg → refused invalid_observation
+commands.1.initialFacts.0.fieldId=float → refused invalid_observation
+commands.1.initialFacts.0.fieldId=zero → refused invalid_observation
+commands.1.initialFacts.0.fieldId=big → refused invalid_observation
+commands.1.initialFacts.0.fieldId=NaN → refused invalid_observation
+commands.1.initialFacts.0.fieldId=inf → refused invalid_observation
+commands.1.initialFacts.0.fieldId=true → refused invalid_observation
+commands.1.initialFacts.0.fieldId=false → refused invalid_observation
+commands.1.initialFacts.0.fieldId=object → refused invalid_observation
+commands.1.initialFacts.0.fieldId=array → refused invalid_observation
+commands.1.initialFacts.0.fieldId=strings → refused invalid_observation
+commands.1.initialFacts.0.fieldId=none → kept 74053f390bf047ce
+commands.1.initialFacts.0.fieldId=unknown → kept f745cc12bb4414bc
+commands.1.initialFacts.0.fieldId=uuid7 → kept 3ec15166ec45e66e
+commands.1.initialFacts.0.fieldId=badDate → kept c2cc9eccce2b89ad
+commands.1.initialFacts.0.fieldId=date → kept a99d78a1d58efd96
+commands.1.initialFacts.0.fieldId=uuid → kept 6fd831d0527913e1
+commands.1.initialFacts.0.fieldId removed → refused invalid_observation
+commands.1.initialFacts.0.value=null → refused invalid_observation
+commands.1.initialFacts.0.value=undefined → refused invalid_observation
+commands.1.initialFacts.0.value=empty → kept a9c58c5dc0bafb7c
+commands.1.initialFacts.0.value=blank → kept e7ce6aa67a4f0e68
+commands.1.initialFacts.0.value=long → refused invalid_observation
+commands.1.initialFacts.0.value=2001 → refused invalid_observation
+commands.1.initialFacts.0.value=neg → kept b1cec1405359e55b
+commands.1.initialFacts.0.value=float → kept d1239b925490758e
+commands.1.initialFacts.0.value=zero → kept 72b859bb3cdca9a3
+commands.1.initialFacts.0.value=big → kept 860d37623eea3f82
+commands.1.initialFacts.0.value=NaN → refused invalid_observation
+commands.1.initialFacts.0.value=inf → refused invalid_observation
+commands.1.initialFacts.0.value=true → kept e6e828a2c4425e2e
+commands.1.initialFacts.0.value=false → kept 2f690914c850d4a3
+commands.1.initialFacts.0.value=object → refused invalid_observation
+commands.1.initialFacts.0.value=array → kept 7dc12ad2e41c9c1b
+commands.1.initialFacts.0.value=strings → kept 58523581bb307686
+commands.1.initialFacts.0.value=none → kept 6dce690f4e6b2684
+commands.1.initialFacts.0.value=unknown → kept 7d691143c1e4d5ae
+commands.1.initialFacts.0.value=uuid7 → kept 29bc295dfe5d54da
+commands.1.initialFacts.0.value=badDate → kept 5b68f9c9e1d48794
+commands.1.initialFacts.0.value=date → kept 4aba526038da1894
+commands.1.initialFacts.0.value=uuid → kept acf630e880951ab1
+commands.1.initialFacts.0.value removed → refused invalid_observation
+commands.1.initialFacts.0.evidence=null → refused invalid_observation
+commands.1.initialFacts.0.evidence=undefined → refused invalid_observation
+commands.1.initialFacts.0.evidence=empty → refused invalid_observation
+commands.1.initialFacts.0.evidence=blank → kept 2fa2d3e6a1599733
+commands.1.initialFacts.0.evidence=long → refused invalid_observation
+commands.1.initialFacts.0.evidence=2001 → kept 4560dc8120b80f87
+commands.1.initialFacts.0.evidence=neg → refused invalid_observation
+commands.1.initialFacts.0.evidence=float → refused invalid_observation
+commands.1.initialFacts.0.evidence=zero → refused invalid_observation
+commands.1.initialFacts.0.evidence=big → refused invalid_observation
+commands.1.initialFacts.0.evidence=NaN → refused invalid_observation
+commands.1.initialFacts.0.evidence=inf → refused invalid_observation
+commands.1.initialFacts.0.evidence=true → refused invalid_observation
+commands.1.initialFacts.0.evidence=false → refused invalid_observation
+commands.1.initialFacts.0.evidence=object → refused invalid_observation
+commands.1.initialFacts.0.evidence=array → refused invalid_observation
+commands.1.initialFacts.0.evidence=strings → refused invalid_observation
+commands.1.initialFacts.0.evidence=none → kept 5f65d97003b8984f
+commands.1.initialFacts.0.evidence=unknown → kept 304113ec6e36b15e
+commands.1.initialFacts.0.evidence=uuid7 → kept d5504aa261625cb4
+commands.1.initialFacts.0.evidence=badDate → kept b6007cb104be4e73
+commands.1.initialFacts.0.evidence=date → kept faf6ea7872048708
+commands.1.initialFacts.0.evidence=uuid → kept d50ca490cbf9925e
+commands.1.initialFacts.0.evidence removed → refused invalid_observation
+commands.1.initialFacts.0 +extra → refused invalid_observation
+commands.1.initialFacts.1.fieldId=null → refused invalid_observation
+commands.1.initialFacts.1.fieldId=undefined → refused invalid_observation
+commands.1.initialFacts.1.fieldId=empty → refused invalid_observation
+commands.1.initialFacts.1.fieldId=blank → kept c1751a06174290fd
+commands.1.initialFacts.1.fieldId=long → refused invalid_observation
+commands.1.initialFacts.1.fieldId=2001 → kept 96f17b570dd21b94
+commands.1.initialFacts.1.fieldId=neg → refused invalid_observation
+commands.1.initialFacts.1.fieldId=float → refused invalid_observation
+commands.1.initialFacts.1.fieldId=zero → refused invalid_observation
+commands.1.initialFacts.1.fieldId=big → refused invalid_observation
+commands.1.initialFacts.1.fieldId=NaN → refused invalid_observation
+commands.1.initialFacts.1.fieldId=inf → refused invalid_observation
+commands.1.initialFacts.1.fieldId=true → refused invalid_observation
+commands.1.initialFacts.1.fieldId=false → refused invalid_observation
+commands.1.initialFacts.1.fieldId=object → refused invalid_observation
+commands.1.initialFacts.1.fieldId=array → refused invalid_observation
+commands.1.initialFacts.1.fieldId=strings → refused invalid_observation
+commands.1.initialFacts.1.fieldId=none → kept ac7d8cdc844f17d2
+commands.1.initialFacts.1.fieldId=unknown → kept 1d664ea0b3c350ec
+commands.1.initialFacts.1.fieldId=uuid7 → kept e5b8da9282c26c0c
+commands.1.initialFacts.1.fieldId=badDate → kept e9f5ff3cc48ab5c5
+commands.1.initialFacts.1.fieldId=date → kept de7fe5ed92e37051
+commands.1.initialFacts.1.fieldId=uuid → kept 0b8766b5eac53bd9
+commands.1.initialFacts.1.fieldId removed → refused invalid_observation
+commands.1.initialFacts.1.value=null → refused invalid_observation
+commands.1.initialFacts.1.value=undefined → refused invalid_observation
+commands.1.initialFacts.1.value=empty → kept ee5a278a0be8823e
+commands.1.initialFacts.1.value=blank → kept 024b5568da424403
+commands.1.initialFacts.1.value=long → refused invalid_observation
+commands.1.initialFacts.1.value=2001 → refused invalid_observation
+commands.1.initialFacts.1.value=neg → kept d08f7bf90fa77078
+commands.1.initialFacts.1.value=float → kept 748718682a477081
+commands.1.initialFacts.1.value=zero → kept 08c74b07c9bc5083
+commands.1.initialFacts.1.value=big → kept 79a0fdd6c5474bac
+commands.1.initialFacts.1.value=NaN → refused invalid_observation
+commands.1.initialFacts.1.value=inf → refused invalid_observation
+commands.1.initialFacts.1.value=true → kept 840ea86beddf618a
+commands.1.initialFacts.1.value=false → kept 90580ef06056f39a
+commands.1.initialFacts.1.value=object → refused invalid_observation
+commands.1.initialFacts.1.value=array → kept dc1ba4a830c068bc
+commands.1.initialFacts.1.value=strings → kept 07d7210699c2e4c5
+commands.1.initialFacts.1.value=none → kept 1c7d4d512127117d
+commands.1.initialFacts.1.value=unknown → kept 5269d6329e078820
+commands.1.initialFacts.1.value=uuid7 → kept 81a21aa82a527a88
+commands.1.initialFacts.1.value=badDate → kept e3a701f9709e367a
+commands.1.initialFacts.1.value=date → kept 08a037a2a72ccdaf
+commands.1.initialFacts.1.value=uuid → kept e324a53ecd931a5e
+commands.1.initialFacts.1.value removed → refused invalid_observation
+commands.1.initialFacts.1.evidence=null → refused invalid_observation
+commands.1.initialFacts.1.evidence=undefined → refused invalid_observation
+commands.1.initialFacts.1.evidence=empty → refused invalid_observation
+commands.1.initialFacts.1.evidence=blank → kept 9be770fde9397a3f
+commands.1.initialFacts.1.evidence=long → refused invalid_observation
+commands.1.initialFacts.1.evidence=2001 → kept f66d6c4c96715195
+commands.1.initialFacts.1.evidence=neg → refused invalid_observation
+commands.1.initialFacts.1.evidence=float → refused invalid_observation
+commands.1.initialFacts.1.evidence=zero → refused invalid_observation
+commands.1.initialFacts.1.evidence=big → refused invalid_observation
+commands.1.initialFacts.1.evidence=NaN → refused invalid_observation
+commands.1.initialFacts.1.evidence=inf → refused invalid_observation
+commands.1.initialFacts.1.evidence=true → refused invalid_observation
+commands.1.initialFacts.1.evidence=false → refused invalid_observation
+commands.1.initialFacts.1.evidence=object → refused invalid_observation
+commands.1.initialFacts.1.evidence=array → refused invalid_observation
+commands.1.initialFacts.1.evidence=strings → refused invalid_observation
+commands.1.initialFacts.1.evidence=none → kept 5418ccce17f4466f
+commands.1.initialFacts.1.evidence=unknown → kept d8074aa4f0e588a7
+commands.1.initialFacts.1.evidence=uuid7 → kept 7b3e1d03ad137929
+commands.1.initialFacts.1.evidence=badDate → kept 6f78c1a10c0b3fef
+commands.1.initialFacts.1.evidence=date → kept c7628bba4cea8a0d
+commands.1.initialFacts.1.evidence=uuid → kept 53c6fe23399d8fb4
+commands.1.initialFacts.1.evidence removed → refused invalid_observation
+commands.1.initialFacts.1 +extra → refused invalid_observation
+commands.1.initialFacts.2.fieldId=null → refused invalid_observation
+commands.1.initialFacts.2.fieldId=undefined → refused invalid_observation
+commands.1.initialFacts.2.fieldId=empty → refused invalid_observation
+commands.1.initialFacts.2.fieldId=blank → kept 257fbdd857131699
+commands.1.initialFacts.2.fieldId=long → refused invalid_observation
+commands.1.initialFacts.2.fieldId=2001 → kept 956c6f117fd97e0d
+commands.1.initialFacts.2.fieldId=neg → refused invalid_observation
+commands.1.initialFacts.2.fieldId=float → refused invalid_observation
+commands.1.initialFacts.2.fieldId=zero → refused invalid_observation
+commands.1.initialFacts.2.fieldId=big → refused invalid_observation
+commands.1.initialFacts.2.fieldId=NaN → refused invalid_observation
+commands.1.initialFacts.2.fieldId=inf → refused invalid_observation
+commands.1.initialFacts.2.fieldId=true → refused invalid_observation
+commands.1.initialFacts.2.fieldId=false → refused invalid_observation
+commands.1.initialFacts.2.fieldId=object → refused invalid_observation
+commands.1.initialFacts.2.fieldId=array → refused invalid_observation
+commands.1.initialFacts.2.fieldId=strings → refused invalid_observation
+commands.1.initialFacts.2.fieldId=none → kept 92d8a86443b33158
+commands.1.initialFacts.2.fieldId=unknown → kept d83ccfd4d480411d
+commands.1.initialFacts.2.fieldId=uuid7 → kept b517a7d7c20b9be0
+commands.1.initialFacts.2.fieldId=badDate → kept 0cb7b5c7aece0fd5
+commands.1.initialFacts.2.fieldId=date → kept 57e79ec83746da16
+commands.1.initialFacts.2.fieldId=uuid → kept e632296822def9a9
+commands.1.initialFacts.2.fieldId removed → refused invalid_observation
+commands.1.initialFacts.2.value=null → refused invalid_observation
+commands.1.initialFacts.2.value=undefined → refused invalid_observation
+commands.1.initialFacts.2.value=empty → kept 8f62cff94cffe68f
+commands.1.initialFacts.2.value=blank → kept 853904de837bef6d
+commands.1.initialFacts.2.value=long → refused invalid_observation
+commands.1.initialFacts.2.value=2001 → refused invalid_observation
+commands.1.initialFacts.2.value=neg → kept 74156e6f8e2a3b55
+commands.1.initialFacts.2.value=float → kept ed1feda7d594153a
+commands.1.initialFacts.2.value=zero → kept 82de051c2013a4f9
+commands.1.initialFacts.2.value=big → kept 2d125ae26d1cdf64
+commands.1.initialFacts.2.value=NaN → refused invalid_observation
+commands.1.initialFacts.2.value=inf → refused invalid_observation
+commands.1.initialFacts.2.value=true → kept 3a8bb6030d1e959e
+commands.1.initialFacts.2.value=false → kept 0843ded8a29f90f9
+commands.1.initialFacts.2.value=object → refused invalid_observation
+commands.1.initialFacts.2.value=array → kept e392f82056e3ca3a
+commands.1.initialFacts.2.value=strings → kept b60137994b48d125
+commands.1.initialFacts.2.value=none → kept 0d3e8522357e3ff5
+commands.1.initialFacts.2.value=unknown → kept f2ea6d53eca72a65
+commands.1.initialFacts.2.value=uuid7 → kept 500dd15b3f6a30b6
+commands.1.initialFacts.2.value=badDate → kept 40407312fe6ccdba
+commands.1.initialFacts.2.value=date → kept c3b1e12bbff83748
+commands.1.initialFacts.2.value=uuid → kept 78cb9382d0eab69f
+commands.1.initialFacts.2.value removed → refused invalid_observation
+commands.1.initialFacts.2.evidence=null → refused invalid_observation
+commands.1.initialFacts.2.evidence=undefined → refused invalid_observation
+commands.1.initialFacts.2.evidence=empty → refused invalid_observation
+commands.1.initialFacts.2.evidence=blank → kept 759269bef8215f08
+commands.1.initialFacts.2.evidence=long → refused invalid_observation
+commands.1.initialFacts.2.evidence=2001 → kept c2fac4b1499d48e5
+commands.1.initialFacts.2.evidence=neg → refused invalid_observation
+commands.1.initialFacts.2.evidence=float → refused invalid_observation
+commands.1.initialFacts.2.evidence=zero → refused invalid_observation
+commands.1.initialFacts.2.evidence=big → refused invalid_observation
+commands.1.initialFacts.2.evidence=NaN → refused invalid_observation
+commands.1.initialFacts.2.evidence=inf → refused invalid_observation
+commands.1.initialFacts.2.evidence=true → refused invalid_observation
+commands.1.initialFacts.2.evidence=false → refused invalid_observation
+commands.1.initialFacts.2.evidence=object → refused invalid_observation
+commands.1.initialFacts.2.evidence=array → refused invalid_observation
+commands.1.initialFacts.2.evidence=strings → refused invalid_observation
+commands.1.initialFacts.2.evidence=none → kept 155988c0a9d25e57
+commands.1.initialFacts.2.evidence=unknown → kept 674c73eadb2aab7d
+commands.1.initialFacts.2.evidence=uuid7 → kept 56393a18c7b82816
+commands.1.initialFacts.2.evidence=badDate → kept e4cc3e737d6bd023
+commands.1.initialFacts.2.evidence=date → kept 7e97a19488c3fcc5
+commands.1.initialFacts.2.evidence=uuid → kept 0be95290ee178560
+commands.1.initialFacts.2.evidence removed → refused invalid_observation
+commands.1.initialFacts.2 +extra → refused invalid_observation
+commands.1.initialFacts.3.fieldId=null → refused invalid_observation
+commands.1.initialFacts.3.fieldId=undefined → refused invalid_observation
+commands.1.initialFacts.3.fieldId=empty → refused invalid_observation
+commands.1.initialFacts.3.fieldId=blank → kept d092fce7be698cbb
+commands.1.initialFacts.3.fieldId=long → refused invalid_observation
+commands.1.initialFacts.3.fieldId=2001 → kept d62e811271d1cad6
+commands.1.initialFacts.3.fieldId=neg → refused invalid_observation
+commands.1.initialFacts.3.fieldId=float → refused invalid_observation
+commands.1.initialFacts.3.fieldId=zero → refused invalid_observation
+commands.1.initialFacts.3.fieldId=big → refused invalid_observation
+commands.1.initialFacts.3.fieldId=NaN → refused invalid_observation
+commands.1.initialFacts.3.fieldId=inf → refused invalid_observation
+commands.1.initialFacts.3.fieldId=true → refused invalid_observation
+commands.1.initialFacts.3.fieldId=false → refused invalid_observation
+commands.1.initialFacts.3.fieldId=object → refused invalid_observation
+commands.1.initialFacts.3.fieldId=array → refused invalid_observation
+commands.1.initialFacts.3.fieldId=strings → refused invalid_observation
+commands.1.initialFacts.3.fieldId=none → kept a9fa722458d8dc02
+commands.1.initialFacts.3.fieldId=unknown → kept fb395a15d14ecd50
+commands.1.initialFacts.3.fieldId=uuid7 → kept dc960488c4c6a678
+commands.1.initialFacts.3.fieldId=badDate → kept 717d81fa55bc38a8
+commands.1.initialFacts.3.fieldId=date → kept 03afa94ae6f5c709
+commands.1.initialFacts.3.fieldId=uuid → kept 519fa1c6f6084d2b
+commands.1.initialFacts.3.fieldId removed → refused invalid_observation
+commands.1.initialFacts.3.value=null → refused invalid_observation
+commands.1.initialFacts.3.value=undefined → refused invalid_observation
+commands.1.initialFacts.3.value=empty → kept 15bd0f65381c9ac6
+commands.1.initialFacts.3.value=blank → kept cadd2debaabdb8af
+commands.1.initialFacts.3.value=long → refused invalid_observation
+commands.1.initialFacts.3.value=2001 → refused invalid_observation
+commands.1.initialFacts.3.value=neg → kept 31c77d7f8ee7d32a
+commands.1.initialFacts.3.value=float → kept 588411f99c3e5927
+commands.1.initialFacts.3.value=zero → kept 346f2b21aa874f8c
+commands.1.initialFacts.3.value=big → kept e42513b702e30044
+commands.1.initialFacts.3.value=NaN → refused invalid_observation
+commands.1.initialFacts.3.value=inf → refused invalid_observation
+commands.1.initialFacts.3.value=true → kept 125940ed0e113971
+commands.1.initialFacts.3.value=false → kept 916b29cd78d4b683
+commands.1.initialFacts.3.value=object → refused invalid_observation
+commands.1.initialFacts.3.value=array → kept 65fd1e2789160358
+commands.1.initialFacts.3.value=strings → kept 8af2bb5b1fcbd9f2
+commands.1.initialFacts.3.value=none → kept 880afd1148ccef91
+commands.1.initialFacts.3.value=unknown → kept c03d79e3a0a57f6e
+commands.1.initialFacts.3.value=uuid7 → kept 03f2f5b958962fbb
+commands.1.initialFacts.3.value=badDate → kept fae4838f7bb8feaf
+commands.1.initialFacts.3.value=date → kept bc428b00354e0ddc
+commands.1.initialFacts.3.value=uuid → kept 274ea7a4ba7ab89a
+commands.1.initialFacts.3.value removed → refused invalid_observation
+commands.1.initialFacts.3.evidence=null → refused invalid_observation
+commands.1.initialFacts.3.evidence=undefined → refused invalid_observation
+commands.1.initialFacts.3.evidence=empty → refused invalid_observation
+commands.1.initialFacts.3.evidence=blank → kept 213e52c0b2f5ca2e
+commands.1.initialFacts.3.evidence=long → refused invalid_observation
+commands.1.initialFacts.3.evidence=2001 → kept 81b103a777365a51
+commands.1.initialFacts.3.evidence=neg → refused invalid_observation
+commands.1.initialFacts.3.evidence=float → refused invalid_observation
+commands.1.initialFacts.3.evidence=zero → refused invalid_observation
+commands.1.initialFacts.3.evidence=big → refused invalid_observation
+commands.1.initialFacts.3.evidence=NaN → refused invalid_observation
+commands.1.initialFacts.3.evidence=inf → refused invalid_observation
+commands.1.initialFacts.3.evidence=true → refused invalid_observation
+commands.1.initialFacts.3.evidence=false → refused invalid_observation
+commands.1.initialFacts.3.evidence=object → refused invalid_observation
+commands.1.initialFacts.3.evidence=array → refused invalid_observation
+commands.1.initialFacts.3.evidence=strings → refused invalid_observation
+commands.1.initialFacts.3.evidence=none → kept cc0b5e5da9db7207
+commands.1.initialFacts.3.evidence=unknown → kept 069d593fdbde8bea
+commands.1.initialFacts.3.evidence=uuid7 → kept 8d12c161f39fa1bf
+commands.1.initialFacts.3.evidence=badDate → kept 7ded0e1abf27bfd3
+commands.1.initialFacts.3.evidence=date → kept 065a560dbb46cbe8
+commands.1.initialFacts.3.evidence=uuid → kept eb0bd9db278da4a9
+commands.1.initialFacts.3.evidence removed → refused invalid_observation
+commands.1.initialFacts.3 +extra → refused invalid_observation
+commands.1.initialFacts.3.value.0=null → refused invalid_observation
+commands.1.initialFacts.3.value.0=undefined → refused invalid_observation
+commands.1.initialFacts.3.value.0=empty → kept 37dc15f3d1edeb60
+commands.1.initialFacts.3.value.0=blank → kept c008e835b395d3bb
+commands.1.initialFacts.3.value.0=long → refused invalid_observation
+commands.1.initialFacts.3.value.0=2001 → refused invalid_observation
+commands.1.initialFacts.3.value.0=neg → refused invalid_observation
+commands.1.initialFacts.3.value.0=float → refused invalid_observation
+commands.1.initialFacts.3.value.0=zero → refused invalid_observation
+commands.1.initialFacts.3.value.0=big → refused invalid_observation
+commands.1.initialFacts.3.value.0=NaN → refused invalid_observation
+commands.1.initialFacts.3.value.0=inf → refused invalid_observation
+commands.1.initialFacts.3.value.0=true → refused invalid_observation
+commands.1.initialFacts.3.value.0=false → refused invalid_observation
+commands.1.initialFacts.3.value.0=object → refused invalid_observation
+commands.1.initialFacts.3.value.0=array → refused invalid_observation
+commands.1.initialFacts.3.value.0=strings → refused invalid_observation
+commands.1.initialFacts.3.value.0=none → kept aed12cb877952e45
+commands.1.initialFacts.3.value.0=unknown → kept 236e075616463d8a
+commands.1.initialFacts.3.value.0=uuid7 → kept 5825522142a6d6cf
+commands.1.initialFacts.3.value.0=badDate → kept 4c6d614d1ddd9109
+commands.1.initialFacts.3.value.0=date → kept e6a0ad5095821843
+commands.1.initialFacts.3.value.0=uuid → kept 4bd48932c0f5929d
+commands.1.initialFacts.3.value.1=null → refused invalid_observation
+commands.1.initialFacts.3.value.1=undefined → refused invalid_observation
+commands.1.initialFacts.3.value.1=empty → kept 3103789ef65786b3
+commands.1.initialFacts.3.value.1=blank → kept 6bb53ad6f6f80b13
+commands.1.initialFacts.3.value.1=long → refused invalid_observation
+commands.1.initialFacts.3.value.1=2001 → refused invalid_observation
+commands.1.initialFacts.3.value.1=neg → refused invalid_observation
+commands.1.initialFacts.3.value.1=float → refused invalid_observation
+commands.1.initialFacts.3.value.1=zero → refused invalid_observation
+commands.1.initialFacts.3.value.1=big → refused invalid_observation
+commands.1.initialFacts.3.value.1=NaN → refused invalid_observation
+commands.1.initialFacts.3.value.1=inf → refused invalid_observation
+commands.1.initialFacts.3.value.1=true → refused invalid_observation
+commands.1.initialFacts.3.value.1=false → refused invalid_observation
+commands.1.initialFacts.3.value.1=object → refused invalid_observation
+commands.1.initialFacts.3.value.1=array → refused invalid_observation
+commands.1.initialFacts.3.value.1=strings → refused invalid_observation
+commands.1.initialFacts.3.value.1=none → kept 61dcad536be34faa
+commands.1.initialFacts.3.value.1=unknown → kept 7997483ccd92e238
+commands.1.initialFacts.3.value.1=uuid7 → kept 67cb09a634c9a8b9
+commands.1.initialFacts.3.value.1=badDate → kept a2540df4e180457f
+commands.1.initialFacts.3.value.1=date → kept 3b281ba6ff55d5f6
+commands.1.initialFacts.3.value.1=uuid → kept b6b54017b579f769
+commands.1.initialFacts.3.value x65 → refused invalid_observation
+commands.1.initialFacts.3.value x33 → refused invalid_observation
+commands.1.initialFacts.3.value empty → kept 65fd1e2789160358
+commands.2.kind=null → refused invalid_observation
+commands.2.kind=undefined → refused invalid_observation
+commands.2.kind=empty → refused invalid_observation
+commands.2.kind=blank → refused invalid_observation
+commands.2.kind=long → refused invalid_observation
+commands.2.kind=2001 → refused invalid_observation
+commands.2.kind=neg → refused invalid_observation
+commands.2.kind=float → refused invalid_observation
+commands.2.kind=zero → refused invalid_observation
+commands.2.kind=big → refused invalid_observation
+commands.2.kind=NaN → refused invalid_observation
+commands.2.kind=inf → refused invalid_observation
+commands.2.kind=true → refused invalid_observation
+commands.2.kind=false → refused invalid_observation
+commands.2.kind=object → refused invalid_observation
+commands.2.kind=array → refused invalid_observation
+commands.2.kind=strings → refused invalid_observation
+commands.2.kind=none → refused invalid_observation
+commands.2.kind=unknown → refused invalid_observation
+commands.2.kind=uuid7 → refused invalid_observation
+commands.2.kind=badDate → refused invalid_observation
+commands.2.kind=date → refused invalid_observation
+commands.2.kind=uuid → refused invalid_observation
+commands.2.kind removed → refused invalid_observation
+commands.2.offerId=null → refused invalid_observation
+commands.2.offerId=undefined → refused invalid_observation
+commands.2.offerId=empty → refused invalid_observation
+commands.2.offerId=blank → kept 18f7719b89d7b56c
+commands.2.offerId=long → refused invalid_observation
+commands.2.offerId=2001 → kept b41e26250620a22e
+commands.2.offerId=neg → refused invalid_observation
+commands.2.offerId=float → refused invalid_observation
+commands.2.offerId=zero → refused invalid_observation
+commands.2.offerId=big → refused invalid_observation
+commands.2.offerId=NaN → refused invalid_observation
+commands.2.offerId=inf → refused invalid_observation
+commands.2.offerId=true → refused invalid_observation
+commands.2.offerId=false → refused invalid_observation
+commands.2.offerId=object → refused invalid_observation
+commands.2.offerId=array → refused invalid_observation
+commands.2.offerId=strings → refused invalid_observation
+commands.2.offerId=none → kept a3067136cb823216
+commands.2.offerId=unknown → kept 1fc27c837d1516d5
+commands.2.offerId=uuid7 → kept 07e9842da029786d
+commands.2.offerId=badDate → kept 539bb6df302f34b4
+commands.2.offerId=date → kept 313543c3d13a51a1
+commands.2.offerId=uuid → kept f01eb7b488eff784
+commands.2.offerId removed → refused invalid_observation
+commands.2.evidence=null → refused invalid_observation
+commands.2.evidence=undefined → refused invalid_observation
+commands.2.evidence=empty → refused invalid_observation
+commands.2.evidence=blank → kept febc96112e75979d
+commands.2.evidence=long → refused invalid_observation
+commands.2.evidence=2001 → kept 4728596ad05a2645
+commands.2.evidence=neg → refused invalid_observation
+commands.2.evidence=float → refused invalid_observation
+commands.2.evidence=zero → refused invalid_observation
+commands.2.evidence=big → refused invalid_observation
+commands.2.evidence=NaN → refused invalid_observation
+commands.2.evidence=inf → refused invalid_observation
+commands.2.evidence=true → refused invalid_observation
+commands.2.evidence=false → refused invalid_observation
+commands.2.evidence=object → refused invalid_observation
+commands.2.evidence=array → refused invalid_observation
+commands.2.evidence=strings → refused invalid_observation
+commands.2.evidence=none → kept 78a1c710c19a5fc2
+commands.2.evidence=unknown → kept fa0f140a3fddbcc2
+commands.2.evidence=uuid7 → kept d36239072500be77
+commands.2.evidence=badDate → kept 458c4f2294a4260c
+commands.2.evidence=date → kept cb162d4612d05632
+commands.2.evidence=uuid → kept 1c00ffa973c596c5
+commands.2.evidence removed → refused invalid_observation
+commands.2 +extra → refused invalid_observation
+commands.3.kind=null → refused invalid_observation
+commands.3.kind=undefined → refused invalid_observation
+commands.3.kind=empty → refused invalid_observation
+commands.3.kind=blank → refused invalid_observation
+commands.3.kind=long → refused invalid_observation
+commands.3.kind=2001 → refused invalid_observation
+commands.3.kind=neg → refused invalid_observation
+commands.3.kind=float → refused invalid_observation
+commands.3.kind=zero → refused invalid_observation
+commands.3.kind=big → refused invalid_observation
+commands.3.kind=NaN → refused invalid_observation
+commands.3.kind=inf → refused invalid_observation
+commands.3.kind=true → refused invalid_observation
+commands.3.kind=false → refused invalid_observation
+commands.3.kind=object → refused invalid_observation
+commands.3.kind=array → refused invalid_observation
+commands.3.kind=strings → refused invalid_observation
+commands.3.kind=none → refused invalid_observation
+commands.3.kind=unknown → refused invalid_observation
+commands.3.kind=uuid7 → refused invalid_observation
+commands.3.kind=badDate → refused invalid_observation
+commands.3.kind=date → refused invalid_observation
+commands.3.kind=uuid → refused invalid_observation
+commands.3.kind removed → refused invalid_observation
+commands.3.offerId=null → refused invalid_observation
+commands.3.offerId=undefined → refused invalid_observation
+commands.3.offerId=empty → refused invalid_observation
+commands.3.offerId=blank → kept 14d1afe57bab0aae
+commands.3.offerId=long → refused invalid_observation
+commands.3.offerId=2001 → kept 61d94aaf74ae1906
+commands.3.offerId=neg → refused invalid_observation
+commands.3.offerId=float → refused invalid_observation
+commands.3.offerId=zero → refused invalid_observation
+commands.3.offerId=big → refused invalid_observation
+commands.3.offerId=NaN → refused invalid_observation
+commands.3.offerId=inf → refused invalid_observation
+commands.3.offerId=true → refused invalid_observation
+commands.3.offerId=false → refused invalid_observation
+commands.3.offerId=object → refused invalid_observation
+commands.3.offerId=array → refused invalid_observation
+commands.3.offerId=strings → refused invalid_observation
+commands.3.offerId=none → kept f35ceb6a2463d6da
+commands.3.offerId=unknown → kept 6841dc2f2a2c9461
+commands.3.offerId=uuid7 → kept b13f27ba7f7dddd7
+commands.3.offerId=badDate → kept dab6bd7d6a4de7a5
+commands.3.offerId=date → kept e6096fbfd9f9e4e2
+commands.3.offerId=uuid → kept 37e44195e9b0156a
+commands.3.offerId removed → refused invalid_observation
+commands.3.evidence=null → refused invalid_observation
+commands.3.evidence=undefined → refused invalid_observation
+commands.3.evidence=empty → refused invalid_observation
+commands.3.evidence=blank → kept a177f62ce5c5f4a1
+commands.3.evidence=long → refused invalid_observation
+commands.3.evidence=2001 → kept 549b5ec9f19ff9ff
+commands.3.evidence=neg → refused invalid_observation
+commands.3.evidence=float → refused invalid_observation
+commands.3.evidence=zero → refused invalid_observation
+commands.3.evidence=big → refused invalid_observation
+commands.3.evidence=NaN → refused invalid_observation
+commands.3.evidence=inf → refused invalid_observation
+commands.3.evidence=true → refused invalid_observation
+commands.3.evidence=false → refused invalid_observation
+commands.3.evidence=object → refused invalid_observation
+commands.3.evidence=array → refused invalid_observation
+commands.3.evidence=strings → refused invalid_observation
+commands.3.evidence=none → kept cb079ef8b3b431a2
+commands.3.evidence=unknown → kept be1a842c115f5ce5
+commands.3.evidence=uuid7 → kept 3384c3c0a68ae728
+commands.3.evidence=badDate → kept 341d26d8b017cc6c
+commands.3.evidence=date → kept e4708ff731ae7364
+commands.3.evidence=uuid → kept 01083aea7a286160
+commands.3.evidence removed → refused invalid_observation
+commands.3.initialFacts=null → refused invalid_observation
+commands.3.initialFacts=undefined → refused invalid_observation
+commands.3.initialFacts=empty → refused invalid_observation
+commands.3.initialFacts=blank → refused invalid_observation
+commands.3.initialFacts=long → refused invalid_observation
+commands.3.initialFacts=2001 → refused invalid_observation
+commands.3.initialFacts=neg → refused invalid_observation
+commands.3.initialFacts=float → refused invalid_observation
+commands.3.initialFacts=zero → refused invalid_observation
+commands.3.initialFacts=big → refused invalid_observation
+commands.3.initialFacts=NaN → refused invalid_observation
+commands.3.initialFacts=inf → refused invalid_observation
+commands.3.initialFacts=true → refused invalid_observation
+commands.3.initialFacts=false → refused invalid_observation
+commands.3.initialFacts=object → refused invalid_observation
+commands.3.initialFacts=array → kept 3a8bb6030d1e959e
+commands.3.initialFacts=strings → refused invalid_observation
+commands.3.initialFacts=none → refused invalid_observation
+commands.3.initialFacts=unknown → refused invalid_observation
+commands.3.initialFacts=uuid7 → refused invalid_observation
+commands.3.initialFacts=badDate → refused invalid_observation
+commands.3.initialFacts=date → refused invalid_observation
+commands.3.initialFacts=uuid → refused invalid_observation
+commands.3.initialFacts removed → refused invalid_observation
+commands.3 +extra → refused invalid_observation
+commands.3.initialFacts x65 → refused invalid_observation
+commands.3.initialFacts x33 → refused invalid_observation
+commands.3.initialFacts empty → kept 3a8bb6030d1e959e
+commands.4.kind=null → refused invalid_observation
+commands.4.kind=undefined → refused invalid_observation
+commands.4.kind=empty → refused invalid_observation
+commands.4.kind=blank → refused invalid_observation
+commands.4.kind=long → refused invalid_observation
+commands.4.kind=2001 → refused invalid_observation
+commands.4.kind=neg → refused invalid_observation
+commands.4.kind=float → refused invalid_observation
+commands.4.kind=zero → refused invalid_observation
+commands.4.kind=big → refused invalid_observation
+commands.4.kind=NaN → refused invalid_observation
+commands.4.kind=inf → refused invalid_observation
+commands.4.kind=true → refused invalid_observation
+commands.4.kind=false → refused invalid_observation
+commands.4.kind=object → refused invalid_observation
+commands.4.kind=array → refused invalid_observation
+commands.4.kind=strings → refused invalid_observation
+commands.4.kind=none → refused invalid_observation
+commands.4.kind=unknown → refused invalid_observation
+commands.4.kind=uuid7 → refused invalid_observation
+commands.4.kind=badDate → refused invalid_observation
+commands.4.kind=date → refused invalid_observation
+commands.4.kind=uuid → refused invalid_observation
+commands.4.kind removed → refused invalid_observation
+commands.4.instanceId=null → refused invalid_observation
+commands.4.instanceId=undefined → refused invalid_observation
+commands.4.instanceId=empty → refused invalid_observation
+commands.4.instanceId=blank → kept 949569ab8400427a
+commands.4.instanceId=long → refused invalid_observation
+commands.4.instanceId=2001 → kept 4fddb5cf4da720fa
+commands.4.instanceId=neg → refused invalid_observation
+commands.4.instanceId=float → refused invalid_observation
+commands.4.instanceId=zero → refused invalid_observation
+commands.4.instanceId=big → refused invalid_observation
+commands.4.instanceId=NaN → refused invalid_observation
+commands.4.instanceId=inf → refused invalid_observation
+commands.4.instanceId=true → refused invalid_observation
+commands.4.instanceId=false → refused invalid_observation
+commands.4.instanceId=object → refused invalid_observation
+commands.4.instanceId=array → refused invalid_observation
+commands.4.instanceId=strings → refused invalid_observation
+commands.4.instanceId=none → kept 3b215b479046e2d3
+commands.4.instanceId=unknown → kept c61505eb2083b915
+commands.4.instanceId=uuid7 → kept 517c09b4b46ab6da
+commands.4.instanceId=badDate → kept bb93b6fc0c444891
+commands.4.instanceId=date → kept ef2006db1ae272f6
+commands.4.instanceId=uuid → kept 77a1f13043704947
+commands.4.instanceId removed → refused invalid_observation
+commands.4.values=null → refused invalid_observation
+commands.4.values=undefined → refused invalid_observation
+commands.4.values=empty → refused invalid_observation
+commands.4.values=blank → refused invalid_observation
+commands.4.values=long → refused invalid_observation
+commands.4.values=2001 → refused invalid_observation
+commands.4.values=neg → refused invalid_observation
+commands.4.values=float → refused invalid_observation
+commands.4.values=zero → refused invalid_observation
+commands.4.values=big → refused invalid_observation
+commands.4.values=NaN → refused invalid_observation
+commands.4.values=inf → refused invalid_observation
+commands.4.values=true → refused invalid_observation
+commands.4.values=false → refused invalid_observation
+commands.4.values=object → refused invalid_observation
+commands.4.values=array → refused invalid_observation
+commands.4.values=strings → refused invalid_observation
+commands.4.values=none → refused invalid_observation
+commands.4.values=unknown → refused invalid_observation
+commands.4.values=uuid7 → refused invalid_observation
+commands.4.values=badDate → refused invalid_observation
+commands.4.values=date → refused invalid_observation
+commands.4.values=uuid → refused invalid_observation
+commands.4.values removed → refused invalid_observation
+commands.4 +extra → refused invalid_observation
+commands.4.values.0=null → refused invalid_observation
+commands.4.values.0=undefined → refused invalid_observation
+commands.4.values.0=empty → refused invalid_observation
+commands.4.values.0=blank → refused invalid_observation
+commands.4.values.0=long → refused invalid_observation
+commands.4.values.0=2001 → refused invalid_observation
+commands.4.values.0=neg → refused invalid_observation
+commands.4.values.0=float → refused invalid_observation
+commands.4.values.0=zero → refused invalid_observation
+commands.4.values.0=big → refused invalid_observation
+commands.4.values.0=NaN → refused invalid_observation
+commands.4.values.0=inf → refused invalid_observation
+commands.4.values.0=true → refused invalid_observation
+commands.4.values.0=false → refused invalid_observation
+commands.4.values.0=object → refused invalid_observation
+commands.4.values.0=array → refused invalid_observation
+commands.4.values.0=strings → refused invalid_observation
+commands.4.values.0=none → refused invalid_observation
+commands.4.values.0=unknown → refused invalid_observation
+commands.4.values.0=uuid7 → refused invalid_observation
+commands.4.values.0=badDate → refused invalid_observation
+commands.4.values.0=date → refused invalid_observation
+commands.4.values.0=uuid → refused invalid_observation
+commands.4.values x65 → refused invalid_observation
+commands.4.values x33 → kept 79b103595ef60727
+commands.4.values empty → refused invalid_observation
+commands.4.values.0.fieldId=null → refused invalid_observation
+commands.4.values.0.fieldId=undefined → refused invalid_observation
+commands.4.values.0.fieldId=empty → refused invalid_observation
+commands.4.values.0.fieldId=blank → kept 255d69a5a68e04e9
+commands.4.values.0.fieldId=long → refused invalid_observation
+commands.4.values.0.fieldId=2001 → kept c016115db59e9356
+commands.4.values.0.fieldId=neg → refused invalid_observation
+commands.4.values.0.fieldId=float → refused invalid_observation
+commands.4.values.0.fieldId=zero → refused invalid_observation
+commands.4.values.0.fieldId=big → refused invalid_observation
+commands.4.values.0.fieldId=NaN → refused invalid_observation
+commands.4.values.0.fieldId=inf → refused invalid_observation
+commands.4.values.0.fieldId=true → refused invalid_observation
+commands.4.values.0.fieldId=false → refused invalid_observation
+commands.4.values.0.fieldId=object → refused invalid_observation
+commands.4.values.0.fieldId=array → refused invalid_observation
+commands.4.values.0.fieldId=strings → refused invalid_observation
+commands.4.values.0.fieldId=none → kept 2b0e5567839dce1f
+commands.4.values.0.fieldId=unknown → kept 01c6ed738453392e
+commands.4.values.0.fieldId=uuid7 → kept 184848651b41c42d
+commands.4.values.0.fieldId=badDate → kept 479b2072c9bb8d3b
+commands.4.values.0.fieldId=date → kept c27dca88c97b4f4d
+commands.4.values.0.fieldId=uuid → kept 2afe1465cdebb172
+commands.4.values.0.fieldId removed → refused invalid_observation
+commands.4.values.0.value=null → refused invalid_observation
+commands.4.values.0.value=undefined → refused invalid_observation
+commands.4.values.0.value=empty → kept 94d5e581d22659ee
+commands.4.values.0.value=blank → kept 20c69aa08bfa8ccc
+commands.4.values.0.value=long → refused invalid_observation
+commands.4.values.0.value=2001 → refused invalid_observation
+commands.4.values.0.value=neg → kept 9ca5aace1e298df4
+commands.4.values.0.value=float → kept 1eeff69ef0161faf
+commands.4.values.0.value=zero → kept f6161a1f681e772a
+commands.4.values.0.value=big → kept bd4c53b15fdc4af4
+commands.4.values.0.value=NaN → refused invalid_observation
+commands.4.values.0.value=inf → refused invalid_observation
+commands.4.values.0.value=true → kept de6e36d5720d99de
+commands.4.values.0.value=false → kept 962773351c49c544
+commands.4.values.0.value=object → refused invalid_observation
+commands.4.values.0.value=array → kept 334752ffa6f9f0f9
+commands.4.values.0.value=strings → kept f645776d47782855
+commands.4.values.0.value=none → kept 6400fc8f2ddb571f
+commands.4.values.0.value=unknown → kept 6d6bdebcdf29c838
+commands.4.values.0.value=uuid7 → kept 94e50ecdf1bccbfa
+commands.4.values.0.value=badDate → kept d2885dd5256f91a6
+commands.4.values.0.value=date → kept 7f74f8ec74dd400c
+commands.4.values.0.value=uuid → kept cf4b492c281b1a5d
+commands.4.values.0.value removed → refused invalid_observation
+commands.4.values.0.evidence=null → refused invalid_observation
+commands.4.values.0.evidence=undefined → refused invalid_observation
+commands.4.values.0.evidence=empty → refused invalid_observation
+commands.4.values.0.evidence=blank → kept 148e58671c8236c8
+commands.4.values.0.evidence=long → refused invalid_observation
+commands.4.values.0.evidence=2001 → kept e4aecb3eb2eebaac
+commands.4.values.0.evidence=neg → refused invalid_observation
+commands.4.values.0.evidence=float → refused invalid_observation
+commands.4.values.0.evidence=zero → refused invalid_observation
+commands.4.values.0.evidence=big → refused invalid_observation
+commands.4.values.0.evidence=NaN → refused invalid_observation
+commands.4.values.0.evidence=inf → refused invalid_observation
+commands.4.values.0.evidence=true → refused invalid_observation
+commands.4.values.0.evidence=false → refused invalid_observation
+commands.4.values.0.evidence=object → refused invalid_observation
+commands.4.values.0.evidence=array → refused invalid_observation
+commands.4.values.0.evidence=strings → refused invalid_observation
+commands.4.values.0.evidence=none → kept ca29a1a23fb9a690
+commands.4.values.0.evidence=unknown → kept b20e82e45aa66a5b
+commands.4.values.0.evidence=uuid7 → kept fc9a69daca109978
+commands.4.values.0.evidence=badDate → kept d13842593f71ebbc
+commands.4.values.0.evidence=date → kept 3cc9705dc07e5a5a
+commands.4.values.0.evidence=uuid → kept 90a5d7ac3c2d37f2
+commands.4.values.0.evidence removed → refused invalid_observation
+commands.4.values.0 +extra → refused invalid_observation
+commands.5.kind=null → refused invalid_observation
+commands.5.kind=undefined → refused invalid_observation
+commands.5.kind=empty → refused invalid_observation
+commands.5.kind=blank → refused invalid_observation
+commands.5.kind=long → refused invalid_observation
+commands.5.kind=2001 → refused invalid_observation
+commands.5.kind=neg → refused invalid_observation
+commands.5.kind=float → refused invalid_observation
+commands.5.kind=zero → refused invalid_observation
+commands.5.kind=big → refused invalid_observation
+commands.5.kind=NaN → refused invalid_observation
+commands.5.kind=inf → refused invalid_observation
+commands.5.kind=true → refused invalid_observation
+commands.5.kind=false → refused invalid_observation
+commands.5.kind=object → refused invalid_observation
+commands.5.kind=array → refused invalid_observation
+commands.5.kind=strings → refused invalid_observation
+commands.5.kind=none → refused invalid_observation
+commands.5.kind=unknown → refused invalid_observation
+commands.5.kind=uuid7 → refused invalid_observation
+commands.5.kind=badDate → refused invalid_observation
+commands.5.kind=date → refused invalid_observation
+commands.5.kind=uuid → refused invalid_observation
+commands.5.kind removed → refused invalid_observation
+commands.5.instanceId=null → refused invalid_observation
+commands.5.instanceId=undefined → refused invalid_observation
+commands.5.instanceId=empty → refused invalid_observation
+commands.5.instanceId=blank → kept 6b1bf50c691b07b8
+commands.5.instanceId=long → refused invalid_observation
+commands.5.instanceId=2001 → kept 16f5a447f01f3382
+commands.5.instanceId=neg → refused invalid_observation
+commands.5.instanceId=float → refused invalid_observation
+commands.5.instanceId=zero → refused invalid_observation
+commands.5.instanceId=big → refused invalid_observation
+commands.5.instanceId=NaN → refused invalid_observation
+commands.5.instanceId=inf → refused invalid_observation
+commands.5.instanceId=true → refused invalid_observation
+commands.5.instanceId=false → refused invalid_observation
+commands.5.instanceId=object → refused invalid_observation
+commands.5.instanceId=array → refused invalid_observation
+commands.5.instanceId=strings → refused invalid_observation
+commands.5.instanceId=none → kept 0d957929b5aea8ae
+commands.5.instanceId=unknown → kept 565ea6bbe63486b5
+commands.5.instanceId=uuid7 → kept 08fb5dec12e72409
+commands.5.instanceId=badDate → kept 78febfd4f293c417
+commands.5.instanceId=date → kept b54300a628242b59
+commands.5.instanceId=uuid → kept 186f6bb3d667cdb5
+commands.5.instanceId removed → refused invalid_observation
+commands.5.waitId=null → refused invalid_observation
+commands.5.waitId=undefined → refused invalid_observation
+commands.5.waitId=empty → refused invalid_observation
+commands.5.waitId=blank → kept 0570ff09f9fe2159
+commands.5.waitId=long → refused invalid_observation
+commands.5.waitId=2001 → kept 9941cdf3115c8f84
+commands.5.waitId=neg → refused invalid_observation
+commands.5.waitId=float → refused invalid_observation
+commands.5.waitId=zero → refused invalid_observation
+commands.5.waitId=big → refused invalid_observation
+commands.5.waitId=NaN → refused invalid_observation
+commands.5.waitId=inf → refused invalid_observation
+commands.5.waitId=true → refused invalid_observation
+commands.5.waitId=false → refused invalid_observation
+commands.5.waitId=object → refused invalid_observation
+commands.5.waitId=array → refused invalid_observation
+commands.5.waitId=strings → refused invalid_observation
+commands.5.waitId=none → kept 46e9e7979c4f4041
+commands.5.waitId=unknown → kept 71eb7ccb0b016017
+commands.5.waitId=uuid7 → kept 4ff1bf6f978fc4cc
+commands.5.waitId=badDate → kept a22625088258b511
+commands.5.waitId=date → kept 69f1a546784c8083
+commands.5.waitId=uuid → kept 65b750475c5ca171
+commands.5.waitId removed → refused invalid_observation
+commands.5.evidence=null → refused invalid_observation
+commands.5.evidence=undefined → refused invalid_observation
+commands.5.evidence=empty → refused invalid_observation
+commands.5.evidence=blank → kept 95ab3a399cf21b7d
+commands.5.evidence=long → refused invalid_observation
+commands.5.evidence=2001 → kept 0ae66b8f8f1e6fc5
+commands.5.evidence=neg → refused invalid_observation
+commands.5.evidence=float → refused invalid_observation
+commands.5.evidence=zero → refused invalid_observation
+commands.5.evidence=big → refused invalid_observation
+commands.5.evidence=NaN → refused invalid_observation
+commands.5.evidence=inf → refused invalid_observation
+commands.5.evidence=true → refused invalid_observation
+commands.5.evidence=false → refused invalid_observation
+commands.5.evidence=object → refused invalid_observation
+commands.5.evidence=array → refused invalid_observation
+commands.5.evidence=strings → refused invalid_observation
+commands.5.evidence=none → kept 4a70152832252d1e
+commands.5.evidence=unknown → kept 8395004ed0fcd99b
+commands.5.evidence=uuid7 → kept cf7d8004d2c82145
+commands.5.evidence=badDate → kept 977eda5bba218679
+commands.5.evidence=date → kept bf6e0354879e6eb2
+commands.5.evidence=uuid → kept aa5becbe34d0779f
+commands.5.evidence removed → refused invalid_observation
+commands.5 +extra → refused invalid_observation
+commands.6.kind=null → refused invalid_observation
+commands.6.kind=undefined → refused invalid_observation
+commands.6.kind=empty → refused invalid_observation
+commands.6.kind=blank → refused invalid_observation
+commands.6.kind=long → refused invalid_observation
+commands.6.kind=2001 → refused invalid_observation
+commands.6.kind=neg → refused invalid_observation
+commands.6.kind=float → refused invalid_observation
+commands.6.kind=zero → refused invalid_observation
+commands.6.kind=big → refused invalid_observation
+commands.6.kind=NaN → refused invalid_observation
+commands.6.kind=inf → refused invalid_observation
+commands.6.kind=true → refused invalid_observation
+commands.6.kind=false → refused invalid_observation
+commands.6.kind=object → refused invalid_observation
+commands.6.kind=array → refused invalid_observation
+commands.6.kind=strings → refused invalid_observation
+commands.6.kind=none → refused invalid_observation
+commands.6.kind=unknown → refused invalid_observation
+commands.6.kind=uuid7 → refused invalid_observation
+commands.6.kind=badDate → refused invalid_observation
+commands.6.kind=date → refused invalid_observation
+commands.6.kind=uuid → refused invalid_observation
+commands.6.kind removed → refused invalid_observation
+commands.6.instanceId=null → refused invalid_observation
+commands.6.instanceId=undefined → refused invalid_observation
+commands.6.instanceId=empty → refused invalid_observation
+commands.6.instanceId=blank → kept bfe44263d8e8cf8f
+commands.6.instanceId=long → refused invalid_observation
+commands.6.instanceId=2001 → kept 505b99c5a0153351
+commands.6.instanceId=neg → refused invalid_observation
+commands.6.instanceId=float → refused invalid_observation
+commands.6.instanceId=zero → refused invalid_observation
+commands.6.instanceId=big → refused invalid_observation
+commands.6.instanceId=NaN → refused invalid_observation
+commands.6.instanceId=inf → refused invalid_observation
+commands.6.instanceId=true → refused invalid_observation
+commands.6.instanceId=false → refused invalid_observation
+commands.6.instanceId=object → refused invalid_observation
+commands.6.instanceId=array → refused invalid_observation
+commands.6.instanceId=strings → refused invalid_observation
+commands.6.instanceId=none → kept 4f6563c82b757c54
+commands.6.instanceId=unknown → kept 5289ae3b7fb7943d
+commands.6.instanceId=uuid7 → kept 7a3f94af52a786d2
+commands.6.instanceId=badDate → kept 28abaf9c8683a90c
+commands.6.instanceId=date → kept 6d82cda582fe2f23
+commands.6.instanceId=uuid → kept 376aebc2af94ecaa
+commands.6.instanceId removed → refused invalid_observation
+commands.6.waitId=null → refused invalid_observation
+commands.6.waitId=undefined → refused invalid_observation
+commands.6.waitId=empty → refused invalid_observation
+commands.6.waitId=blank → kept f8947331e19f5313
+commands.6.waitId=long → refused invalid_observation
+commands.6.waitId=2001 → kept 8a8a2ca9bf99b09b
+commands.6.waitId=neg → refused invalid_observation
+commands.6.waitId=float → refused invalid_observation
+commands.6.waitId=zero → refused invalid_observation
+commands.6.waitId=big → refused invalid_observation
+commands.6.waitId=NaN → refused invalid_observation
+commands.6.waitId=inf → refused invalid_observation
+commands.6.waitId=true → refused invalid_observation
+commands.6.waitId=false → refused invalid_observation
+commands.6.waitId=object → refused invalid_observation
+commands.6.waitId=array → refused invalid_observation
+commands.6.waitId=strings → refused invalid_observation
+commands.6.waitId=none → kept 88955216b7945cb3
+commands.6.waitId=unknown → kept 1bf1093723be7c84
+commands.6.waitId=uuid7 → kept 174716e1576f444b
+commands.6.waitId=badDate → kept 4f8c5020918286c4
+commands.6.waitId=date → kept ca589130a6050c43
+commands.6.waitId=uuid → kept be75c92350f06644
+commands.6.waitId removed → refused invalid_observation
+commands.6.evidence=null → refused invalid_observation
+commands.6.evidence=undefined → refused invalid_observation
+commands.6.evidence=empty → refused invalid_observation
+commands.6.evidence=blank → kept eb6107ee78aa6c77
+commands.6.evidence=long → refused invalid_observation
+commands.6.evidence=2001 → kept a44843c8669531d0
+commands.6.evidence=neg → refused invalid_observation
+commands.6.evidence=float → refused invalid_observation
+commands.6.evidence=zero → refused invalid_observation
+commands.6.evidence=big → refused invalid_observation
+commands.6.evidence=NaN → refused invalid_observation
+commands.6.evidence=inf → refused invalid_observation
+commands.6.evidence=true → refused invalid_observation
+commands.6.evidence=false → refused invalid_observation
+commands.6.evidence=object → refused invalid_observation
+commands.6.evidence=array → refused invalid_observation
+commands.6.evidence=strings → refused invalid_observation
+commands.6.evidence=none → kept ea38bb2fcda57be2
+commands.6.evidence=unknown → kept 69a96b7c67b16caf
+commands.6.evidence=uuid7 → kept 376a0dfa7420ee04
+commands.6.evidence=badDate → kept aa164e6f3225bdc7
+commands.6.evidence=date → kept 0959672e81b6845d
+commands.6.evidence=uuid → kept f2c20a6d57540bec
+commands.6.evidence removed → refused invalid_observation
+commands.6 +extra → refused invalid_observation
+commands.7.kind=null → refused invalid_observation
+commands.7.kind=undefined → refused invalid_observation
+commands.7.kind=empty → refused invalid_observation
+commands.7.kind=blank → refused invalid_observation
+commands.7.kind=long → refused invalid_observation
+commands.7.kind=2001 → refused invalid_observation
+commands.7.kind=neg → refused invalid_observation
+commands.7.kind=float → refused invalid_observation
+commands.7.kind=zero → refused invalid_observation
+commands.7.kind=big → refused invalid_observation
+commands.7.kind=NaN → refused invalid_observation
+commands.7.kind=inf → refused invalid_observation
+commands.7.kind=true → refused invalid_observation
+commands.7.kind=false → refused invalid_observation
+commands.7.kind=object → refused invalid_observation
+commands.7.kind=array → refused invalid_observation
+commands.7.kind=strings → refused invalid_observation
+commands.7.kind=none → refused invalid_observation
+commands.7.kind=unknown → refused invalid_observation
+commands.7.kind=uuid7 → refused invalid_observation
+commands.7.kind=badDate → refused invalid_observation
+commands.7.kind=date → refused invalid_observation
+commands.7.kind=uuid → refused invalid_observation
+commands.7.kind removed → refused invalid_observation
+commands.7.instanceId=null → refused invalid_observation
+commands.7.instanceId=undefined → refused invalid_observation
+commands.7.instanceId=empty → refused invalid_observation
+commands.7.instanceId=blank → kept 41d986b9a23a46a4
+commands.7.instanceId=long → refused invalid_observation
+commands.7.instanceId=2001 → kept a4d66a05962b3156
+commands.7.instanceId=neg → refused invalid_observation
+commands.7.instanceId=float → refused invalid_observation
+commands.7.instanceId=zero → refused invalid_observation
+commands.7.instanceId=big → refused invalid_observation
+commands.7.instanceId=NaN → refused invalid_observation
+commands.7.instanceId=inf → refused invalid_observation
+commands.7.instanceId=true → refused invalid_observation
+commands.7.instanceId=false → refused invalid_observation
+commands.7.instanceId=object → refused invalid_observation
+commands.7.instanceId=array → refused invalid_observation
+commands.7.instanceId=strings → refused invalid_observation
+commands.7.instanceId=none → kept 827597e34803b090
+commands.7.instanceId=unknown → kept c9ce0e96d49e97b9
+commands.7.instanceId=uuid7 → kept ab90625b8c4ba798
+commands.7.instanceId=badDate → kept a663aa3b3913e166
+commands.7.instanceId=date → kept 7224ec836e2450e0
+commands.7.instanceId=uuid → kept 9dce62e4626dc174
+commands.7.instanceId removed → refused invalid_observation
+commands.7.waitId=null → refused invalid_observation
+commands.7.waitId=undefined → refused invalid_observation
+commands.7.waitId=empty → refused invalid_observation
+commands.7.waitId=blank → kept cc27a0c733a68c2a
+commands.7.waitId=long → refused invalid_observation
+commands.7.waitId=2001 → kept f0c7e8fdf13ed06c
+commands.7.waitId=neg → refused invalid_observation
+commands.7.waitId=float → refused invalid_observation
+commands.7.waitId=zero → refused invalid_observation
+commands.7.waitId=big → refused invalid_observation
+commands.7.waitId=NaN → refused invalid_observation
+commands.7.waitId=inf → refused invalid_observation
+commands.7.waitId=true → refused invalid_observation
+commands.7.waitId=false → refused invalid_observation
+commands.7.waitId=object → refused invalid_observation
+commands.7.waitId=array → refused invalid_observation
+commands.7.waitId=strings → refused invalid_observation
+commands.7.waitId=none → kept 2f79e9015c1e0121
+commands.7.waitId=unknown → kept b2ba4d95e337274d
+commands.7.waitId=uuid7 → kept 578aafe394bffee9
+commands.7.waitId=badDate → kept 112579c1a6c4effb
+commands.7.waitId=date → kept ce2e5f0beb820fee
+commands.7.waitId=uuid → kept 595f19519699a824
+commands.7.waitId removed → refused invalid_observation
+commands.7.evidence=null → refused invalid_observation
+commands.7.evidence=undefined → refused invalid_observation
+commands.7.evidence=empty → refused invalid_observation
+commands.7.evidence=blank → kept 6b08a6a8225b9210
+commands.7.evidence=long → refused invalid_observation
+commands.7.evidence=2001 → kept 92ead40591b01bea
+commands.7.evidence=neg → refused invalid_observation
+commands.7.evidence=float → refused invalid_observation
+commands.7.evidence=zero → refused invalid_observation
+commands.7.evidence=big → refused invalid_observation
+commands.7.evidence=NaN → refused invalid_observation
+commands.7.evidence=inf → refused invalid_observation
+commands.7.evidence=true → refused invalid_observation
+commands.7.evidence=false → refused invalid_observation
+commands.7.evidence=object → refused invalid_observation
+commands.7.evidence=array → refused invalid_observation
+commands.7.evidence=strings → refused invalid_observation
+commands.7.evidence=none → kept 8a11c7580daa6749
+commands.7.evidence=unknown → kept 0413f59f01b30128
+commands.7.evidence=uuid7 → kept f561866e132dd147
+commands.7.evidence=badDate → kept a52e56d3bd173a76
+commands.7.evidence=date → kept 79f9cb983f815fbd
+commands.7.evidence=uuid → kept e4fa0bd7e8b0a438
+commands.7.evidence removed → refused invalid_observation
+commands.7 +extra → refused invalid_observation
+commands.8.kind=null → refused invalid_observation
+commands.8.kind=undefined → refused invalid_observation
+commands.8.kind=empty → refused invalid_observation
+commands.8.kind=blank → refused invalid_observation
+commands.8.kind=long → refused invalid_observation
+commands.8.kind=2001 → refused invalid_observation
+commands.8.kind=neg → refused invalid_observation
+commands.8.kind=float → refused invalid_observation
+commands.8.kind=zero → refused invalid_observation
+commands.8.kind=big → refused invalid_observation
+commands.8.kind=NaN → refused invalid_observation
+commands.8.kind=inf → refused invalid_observation
+commands.8.kind=true → refused invalid_observation
+commands.8.kind=false → refused invalid_observation
+commands.8.kind=object → refused invalid_observation
+commands.8.kind=array → refused invalid_observation
+commands.8.kind=strings → refused invalid_observation
+commands.8.kind=none → refused invalid_observation
+commands.8.kind=unknown → refused invalid_observation
+commands.8.kind=uuid7 → refused invalid_observation
+commands.8.kind=badDate → refused invalid_observation
+commands.8.kind=date → refused invalid_observation
+commands.8.kind=uuid → refused invalid_observation
+commands.8.kind removed → refused invalid_observation
+commands.8.instanceId=null → refused invalid_observation
+commands.8.instanceId=undefined → refused invalid_observation
+commands.8.instanceId=empty → refused invalid_observation
+commands.8.instanceId=blank → kept 381f13b6d59d6fa7
+commands.8.instanceId=long → refused invalid_observation
+commands.8.instanceId=2001 → kept c147c8b00d7e6fa9
+commands.8.instanceId=neg → refused invalid_observation
+commands.8.instanceId=float → refused invalid_observation
+commands.8.instanceId=zero → refused invalid_observation
+commands.8.instanceId=big → refused invalid_observation
+commands.8.instanceId=NaN → refused invalid_observation
+commands.8.instanceId=inf → refused invalid_observation
+commands.8.instanceId=true → refused invalid_observation
+commands.8.instanceId=false → refused invalid_observation
+commands.8.instanceId=object → refused invalid_observation
+commands.8.instanceId=array → refused invalid_observation
+commands.8.instanceId=strings → refused invalid_observation
+commands.8.instanceId=none → kept 44e5298e10d8c4bc
+commands.8.instanceId=unknown → kept 75788f96d83fab3c
+commands.8.instanceId=uuid7 → kept d2a58daf62a33cf3
+commands.8.instanceId=badDate → kept a9de9687b3be8043
+commands.8.instanceId=date → kept f3072b331601d800
+commands.8.instanceId=uuid → kept 8d13b2c91f839b8a
+commands.8.instanceId removed → refused invalid_observation
+commands.8.evidence=null → refused invalid_observation
+commands.8.evidence=undefined → refused invalid_observation
+commands.8.evidence=empty → refused invalid_observation
+commands.8.evidence=blank → kept 005f1d3c7533d775
+commands.8.evidence=long → refused invalid_observation
+commands.8.evidence=2001 → kept 5bf3c0507f8a8497
+commands.8.evidence=neg → refused invalid_observation
+commands.8.evidence=float → refused invalid_observation
+commands.8.evidence=zero → refused invalid_observation
+commands.8.evidence=big → refused invalid_observation
+commands.8.evidence=NaN → refused invalid_observation
+commands.8.evidence=inf → refused invalid_observation
+commands.8.evidence=true → refused invalid_observation
+commands.8.evidence=false → refused invalid_observation
+commands.8.evidence=object → refused invalid_observation
+commands.8.evidence=array → refused invalid_observation
+commands.8.evidence=strings → refused invalid_observation
+commands.8.evidence=none → kept d53ea5d6f863d49f
+commands.8.evidence=unknown → kept 750baa26703c2c65
+commands.8.evidence=uuid7 → kept 0aadbe82033789a8
+commands.8.evidence=badDate → kept 1a06b4ead350f081
+commands.8.evidence=date → kept 3a70a100b43d9737
+commands.8.evidence=uuid → kept 555f7338b444aa2f
+commands.8.evidence removed → refused invalid_observation
+commands.8 +extra → refused invalid_observation
+commands.9.kind=null → refused invalid_observation
+commands.9.kind=undefined → refused invalid_observation
+commands.9.kind=empty → refused invalid_observation
+commands.9.kind=blank → refused invalid_observation
+commands.9.kind=long → refused invalid_observation
+commands.9.kind=2001 → refused invalid_observation
+commands.9.kind=neg → refused invalid_observation
+commands.9.kind=float → refused invalid_observation
+commands.9.kind=zero → refused invalid_observation
+commands.9.kind=big → refused invalid_observation
+commands.9.kind=NaN → refused invalid_observation
+commands.9.kind=inf → refused invalid_observation
+commands.9.kind=true → refused invalid_observation
+commands.9.kind=false → refused invalid_observation
+commands.9.kind=object → refused invalid_observation
+commands.9.kind=array → refused invalid_observation
+commands.9.kind=strings → refused invalid_observation
+commands.9.kind=none → refused invalid_observation
+commands.9.kind=unknown → refused invalid_observation
+commands.9.kind=uuid7 → refused invalid_observation
+commands.9.kind=badDate → refused invalid_observation
+commands.9.kind=date → refused invalid_observation
+commands.9.kind=uuid → refused invalid_observation
+commands.9.kind removed → refused invalid_observation
+commands.9.instanceId=null → refused invalid_observation
+commands.9.instanceId=undefined → refused invalid_observation
+commands.9.instanceId=empty → refused invalid_observation
+commands.9.instanceId=blank → kept 1df0b974af90c96d
+commands.9.instanceId=long → refused invalid_observation
+commands.9.instanceId=2001 → kept 9bf454e7115e2ca1
+commands.9.instanceId=neg → refused invalid_observation
+commands.9.instanceId=float → refused invalid_observation
+commands.9.instanceId=zero → refused invalid_observation
+commands.9.instanceId=big → refused invalid_observation
+commands.9.instanceId=NaN → refused invalid_observation
+commands.9.instanceId=inf → refused invalid_observation
+commands.9.instanceId=true → refused invalid_observation
+commands.9.instanceId=false → refused invalid_observation
+commands.9.instanceId=object → refused invalid_observation
+commands.9.instanceId=array → refused invalid_observation
+commands.9.instanceId=strings → refused invalid_observation
+commands.9.instanceId=none → kept 3c6bab884265fbd9
+commands.9.instanceId=unknown → kept b2bd5a0da70983f3
+commands.9.instanceId=uuid7 → kept 70706b55eeeb7721
+commands.9.instanceId=badDate → kept 41f20877c04359f6
+commands.9.instanceId=date → kept 0a415446eb6621a7
+commands.9.instanceId=uuid → kept d74da6630bb274f1
+commands.9.instanceId removed → refused invalid_observation
+commands.9.evidence=null → refused invalid_observation
+commands.9.evidence=undefined → refused invalid_observation
+commands.9.evidence=empty → refused invalid_observation
+commands.9.evidence=blank → kept ba8e702eaec59a92
+commands.9.evidence=long → refused invalid_observation
+commands.9.evidence=2001 → kept f83ef366a3fd7b21
+commands.9.evidence=neg → refused invalid_observation
+commands.9.evidence=float → refused invalid_observation
+commands.9.evidence=zero → refused invalid_observation
+commands.9.evidence=big → refused invalid_observation
+commands.9.evidence=NaN → refused invalid_observation
+commands.9.evidence=inf → refused invalid_observation
+commands.9.evidence=true → refused invalid_observation
+commands.9.evidence=false → refused invalid_observation
+commands.9.evidence=object → refused invalid_observation
+commands.9.evidence=array → refused invalid_observation
+commands.9.evidence=strings → refused invalid_observation
+commands.9.evidence=none → kept 9fa1f029d5fed025
+commands.9.evidence=unknown → kept 5c576e698fd9a25b
+commands.9.evidence=uuid7 → kept 8a99224a08d8285d
+commands.9.evidence=badDate → kept 9b50d4607ac0c56c
+commands.9.evidence=date → kept e4093fcf8a0a1044
+commands.9.evidence=uuid → kept 651d06f402d9ba3f
+commands.9.evidence removed → refused invalid_observation
+commands.9 +extra → refused invalid_observation
+commands.10.kind=null → refused invalid_observation
+commands.10.kind=undefined → refused invalid_observation
+commands.10.kind=empty → refused invalid_observation
+commands.10.kind=blank → refused invalid_observation
+commands.10.kind=long → refused invalid_observation
+commands.10.kind=2001 → refused invalid_observation
+commands.10.kind=neg → refused invalid_observation
+commands.10.kind=float → refused invalid_observation
+commands.10.kind=zero → refused invalid_observation
+commands.10.kind=big → refused invalid_observation
+commands.10.kind=NaN → refused invalid_observation
+commands.10.kind=inf → refused invalid_observation
+commands.10.kind=true → refused invalid_observation
+commands.10.kind=false → refused invalid_observation
+commands.10.kind=object → refused invalid_observation
+commands.10.kind=array → refused invalid_observation
+commands.10.kind=strings → refused invalid_observation
+commands.10.kind=none → refused invalid_observation
+commands.10.kind=unknown → refused invalid_observation
+commands.10.kind=uuid7 → refused invalid_observation
+commands.10.kind=badDate → refused invalid_observation
+commands.10.kind=date → refused invalid_observation
+commands.10.kind=uuid → refused invalid_observation
+commands.10.kind removed → refused invalid_observation
+commands.10.instanceId=null → refused invalid_observation
+commands.10.instanceId=undefined → refused invalid_observation
+commands.10.instanceId=empty → refused invalid_observation
+commands.10.instanceId=blank → kept f81debd6ecb3f3d8
+commands.10.instanceId=long → refused invalid_observation
+commands.10.instanceId=2001 → kept f9935dd1b2f64c31
+commands.10.instanceId=neg → refused invalid_observation
+commands.10.instanceId=float → refused invalid_observation
+commands.10.instanceId=zero → refused invalid_observation
+commands.10.instanceId=big → refused invalid_observation
+commands.10.instanceId=NaN → refused invalid_observation
+commands.10.instanceId=inf → refused invalid_observation
+commands.10.instanceId=true → refused invalid_observation
+commands.10.instanceId=false → refused invalid_observation
+commands.10.instanceId=object → refused invalid_observation
+commands.10.instanceId=array → refused invalid_observation
+commands.10.instanceId=strings → refused invalid_observation
+commands.10.instanceId=none → kept 0d3d4a2274e025d8
+commands.10.instanceId=unknown → kept c625a37d624ae8ee
+commands.10.instanceId=uuid7 → kept 61b0e4ea8c8ec887
+commands.10.instanceId=badDate → kept 5dda0aca0e8947ae
+commands.10.instanceId=date → kept 1a7f5000397b2623
+commands.10.instanceId=uuid → kept bd94297c683e20a3
+commands.10.instanceId removed → refused invalid_observation
+commands.10.evidence=null → refused invalid_observation
+commands.10.evidence=undefined → refused invalid_observation
+commands.10.evidence=empty → refused invalid_observation
+commands.10.evidence=blank → kept 6ec8f8a1158199ff
+commands.10.evidence=long → refused invalid_observation
+commands.10.evidence=2001 → kept a2092a423b5728f3
+commands.10.evidence=neg → refused invalid_observation
+commands.10.evidence=float → refused invalid_observation
+commands.10.evidence=zero → refused invalid_observation
+commands.10.evidence=big → refused invalid_observation
+commands.10.evidence=NaN → refused invalid_observation
+commands.10.evidence=inf → refused invalid_observation
+commands.10.evidence=true → refused invalid_observation
+commands.10.evidence=false → refused invalid_observation
+commands.10.evidence=object → refused invalid_observation
+commands.10.evidence=array → refused invalid_observation
+commands.10.evidence=strings → refused invalid_observation
+commands.10.evidence=none → kept 5cbeb30a21b58545
+commands.10.evidence=unknown → kept c9cb7d6bcb836bbd
+commands.10.evidence=uuid7 → kept c110a1635bee8968
+commands.10.evidence=badDate → kept 30156214d41642ac
+commands.10.evidence=date → kept 7f51d48ae35c9a2e
+commands.10.evidence=uuid → kept c42e1c3a6cefb268
+commands.10.evidence removed → refused invalid_observation
+commands.10 +extra → refused invalid_observation
+escalation.needed=null → refused invalid_observation
+escalation.needed=undefined → refused invalid_observation
+escalation.needed=empty → refused invalid_observation
+escalation.needed=blank → refused invalid_observation
+escalation.needed=long → refused invalid_observation
+escalation.needed=2001 → refused invalid_observation
+escalation.needed=neg → refused invalid_observation
+escalation.needed=float → refused invalid_observation
+escalation.needed=zero → refused invalid_observation
+escalation.needed=big → refused invalid_observation
+escalation.needed=NaN → refused invalid_observation
+escalation.needed=inf → refused invalid_observation
+escalation.needed=true → kept 3a8bb6030d1e959e
+escalation.needed=false → kept 6ca765c9417cf962
+escalation.needed=object → refused invalid_observation
+escalation.needed=array → refused invalid_observation
+escalation.needed=strings → refused invalid_observation
+escalation.needed=none → refused invalid_observation
+escalation.needed=unknown → refused invalid_observation
+escalation.needed=uuid7 → refused invalid_observation
+escalation.needed=badDate → refused invalid_observation
+escalation.needed=date → refused invalid_observation
+escalation.needed=uuid → refused invalid_observation
+escalation.needed removed → refused invalid_observation
+escalation.reason=null → refused invalid_observation
+escalation.reason=undefined → refused invalid_observation
+escalation.reason=empty → refused invalid_observation
+escalation.reason=blank → refused invalid_observation
+escalation.reason=long → refused invalid_observation
+escalation.reason=2001 → refused invalid_observation
+escalation.reason=neg → refused invalid_observation
+escalation.reason=float → refused invalid_observation
+escalation.reason=zero → refused invalid_observation
+escalation.reason=big → refused invalid_observation
+escalation.reason=NaN → refused invalid_observation
+escalation.reason=inf → refused invalid_observation
+escalation.reason=true → refused invalid_observation
+escalation.reason=false → refused invalid_observation
+escalation.reason=object → refused invalid_observation
+escalation.reason=array → refused invalid_observation
+escalation.reason=strings → refused invalid_observation
+escalation.reason=none → kept 6ca765c9417cf962
+escalation.reason=unknown → refused invalid_observation
+escalation.reason=uuid7 → refused invalid_observation
+escalation.reason=badDate → refused invalid_observation
+escalation.reason=date → refused invalid_observation
+escalation.reason=uuid → refused invalid_observation
+escalation.reason removed → refused invalid_observation
+escalation.evidence=null → refused invalid_observation
+escalation.evidence=undefined → refused invalid_observation
+escalation.evidence=empty → kept 6ca765c9417cf962
+escalation.evidence=blank → kept 8c5a78bbf172a72f
+escalation.evidence=long → kept 6ca765c9417cf962
+escalation.evidence=2001 → kept c82abcde3dd0aa18
+escalation.evidence=neg → refused invalid_observation
+escalation.evidence=float → refused invalid_observation
+escalation.evidence=zero → refused invalid_observation
+escalation.evidence=big → refused invalid_observation
+escalation.evidence=NaN → refused invalid_observation
+escalation.evidence=inf → refused invalid_observation
+escalation.evidence=true → refused invalid_observation
+escalation.evidence=false → refused invalid_observation
+escalation.evidence=object → refused invalid_observation
+escalation.evidence=array → refused invalid_observation
+escalation.evidence=strings → refused invalid_observation
+escalation.evidence=none → kept c4dfcc5770d1686f
+escalation.evidence=unknown → kept 0425a24a3bacef26
+escalation.evidence=uuid7 → kept 435ec77fdbb35058
+escalation.evidence=badDate → kept c6a9b83c33f935cf
+escalation.evidence=date → kept 4b8548cfac7a398a
+escalation.evidence=uuid → kept fd5f0dcf14105064
+escalation.evidence removed → refused invalid_observation
+escalation +extra → refused invalid_observation
+interest.shown=null → refused invalid_observation
+interest.shown=undefined → refused invalid_observation
+interest.shown=empty → refused invalid_observation
+interest.shown=blank → refused invalid_observation
+interest.shown=long → refused invalid_observation
+interest.shown=2001 → refused invalid_observation
+interest.shown=neg → refused invalid_observation
+interest.shown=float → refused invalid_observation
+interest.shown=zero → refused invalid_observation
+interest.shown=big → refused invalid_observation
+interest.shown=NaN → refused invalid_observation
+interest.shown=inf → refused invalid_observation
+interest.shown=true → kept 3a8bb6030d1e959e
+interest.shown=false → kept e80e6c9a8c66e01f
+interest.shown=object → refused invalid_observation
+interest.shown=array → refused invalid_observation
+interest.shown=strings → refused invalid_observation
+interest.shown=none → refused invalid_observation
+interest.shown=unknown → refused invalid_observation
+interest.shown=uuid7 → refused invalid_observation
+interest.shown=badDate → refused invalid_observation
+interest.shown=date → refused invalid_observation
+interest.shown=uuid → refused invalid_observation
+interest.shown removed → refused invalid_observation
+interest.kind=null → refused invalid_observation
+interest.kind=undefined → refused invalid_observation
+interest.kind=empty → refused invalid_observation
+interest.kind=blank → refused invalid_observation
+interest.kind=long → refused invalid_observation
+interest.kind=2001 → refused invalid_observation
+interest.kind=neg → refused invalid_observation
+interest.kind=float → refused invalid_observation
+interest.kind=zero → refused invalid_observation
+interest.kind=big → refused invalid_observation
+interest.kind=NaN → refused invalid_observation
+interest.kind=inf → refused invalid_observation
+interest.kind=true → refused invalid_observation
+interest.kind=false → refused invalid_observation
+interest.kind=object → refused invalid_observation
+interest.kind=array → refused invalid_observation
+interest.kind=strings → refused invalid_observation
+interest.kind=none → kept e80e6c9a8c66e01f
+interest.kind=unknown → refused invalid_observation
+interest.kind=uuid7 → refused invalid_observation
+interest.kind=badDate → refused invalid_observation
+interest.kind=date → refused invalid_observation
+interest.kind=uuid → refused invalid_observation
+interest.kind removed → refused invalid_observation
+interest.summary=null → refused invalid_observation
+interest.summary=undefined → refused invalid_observation
+interest.summary=empty → kept e80e6c9a8c66e01f
+interest.summary=blank → kept e80e6c9a8c66e01f
+interest.summary=long → kept 6e7a44c84af91ee5
+interest.summary=2001 → kept 6e7a44c84af91ee5
+interest.summary=neg → refused invalid_observation
+interest.summary=float → refused invalid_observation
+interest.summary=zero → refused invalid_observation
+interest.summary=big → refused invalid_observation
+interest.summary=NaN → refused invalid_observation
+interest.summary=inf → refused invalid_observation
+interest.summary=true → refused invalid_observation
+interest.summary=false → refused invalid_observation
+interest.summary=object → refused invalid_observation
+interest.summary=array → refused invalid_observation
+interest.summary=strings → refused invalid_observation
+interest.summary=none → kept c89b6f4a91768659
+interest.summary=unknown → kept 47c60881dec0b3c0
+interest.summary=uuid7 → kept 103592d4f78ce661
+interest.summary=badDate → kept 0dbdaaa6d3b3f677
+interest.summary=date → kept 214369113c383492
+interest.summary=uuid → kept bd309b8722877381
+interest.summary removed → refused invalid_observation
+interest.evidence=null → refused invalid_observation
+interest.evidence=undefined → refused invalid_observation
+interest.evidence=empty → kept e80e6c9a8c66e01f
+interest.evidence=blank → kept 6f52dc097af41692
+interest.evidence=long → kept e80e6c9a8c66e01f
+interest.evidence=2001 → kept 7491c8899ba3ddb6
+interest.evidence=neg → refused invalid_observation
+interest.evidence=float → refused invalid_observation
+interest.evidence=zero → refused invalid_observation
+interest.evidence=big → refused invalid_observation
+interest.evidence=NaN → refused invalid_observation
+interest.evidence=inf → refused invalid_observation
+interest.evidence=true → refused invalid_observation
+interest.evidence=false → refused invalid_observation
+interest.evidence=object → refused invalid_observation
+interest.evidence=array → refused invalid_observation
+interest.evidence=strings → refused invalid_observation
+interest.evidence=none → kept dea35d11ab64d2cd
+interest.evidence=unknown → kept d7818f3bb98133e8
+interest.evidence=uuid7 → kept 40e4295e0eb02046
+interest.evidence=badDate → kept 2890b8ec10760a0d
+interest.evidence=date → kept 8b10db90fe038efb
+interest.evidence=uuid → kept c6e4f296337838b4
+interest.evidence removed → refused invalid_observation
+interest +extra → refused invalid_observation"
+`;
+
+exports[`observation contract (Zod) > gives the model the schema it was proven with, key order included 1`] = `
+"{
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "revision": {
+   "type": "integer"
+  },
+  "needsClarification": {
+   "type": "boolean"
+  },
+  "availabilityQuery": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "definitionId": {
+       "type": "string"
+      },
+      "versionId": {
+       "type": "string"
+      },
+      "serviceId": {
+       "type": "string"
+      },
+      "date": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "evidence": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "definitionId",
+      "versionId",
+      "serviceId",
+      "date",
+      "evidence"
+     ]
+    }
+   ]
+  },
+  "conditions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "definitionId": {
+      "type": "string"
+     },
+     "versionId": {
+      "type": "string"
+     },
+     "instanceId": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stepId": {
+      "type": "string"
+     },
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "yes",
+       "no",
+       "unclear"
+      ]
+     },
+     "evidence": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "definitionId",
+     "versionId",
+     "instanceId",
+     "stepId",
+     "outcome",
+     "evidence"
+    ]
+   }
+  },
+  "commands": {
+   "type": "array",
+   "items": {
+    "anyOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "offer"
+        ]
+       },
+       "definitionId": {
+        "type": "string"
+       },
+       "versionId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "definitionId",
+       "versionId",
+       "evidence"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "start"
+        ]
+       },
+       "definitionId": {
+        "type": "string"
+       },
+       "versionId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       },
+       "initialFacts": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "fieldId": {
+           "type": "string"
+          },
+          "value": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "number"
+            },
+            {
+             "type": "boolean"
+            },
+            {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           ]
+          },
+          "evidence": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "fieldId",
+          "value",
+          "evidence"
+         ]
+        }
+       }
+      },
+      "required": [
+       "kind",
+       "definitionId",
+       "versionId",
+       "evidence",
+       "initialFacts"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "decline_offer"
+        ]
+       },
+       "offerId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "offerId",
+       "evidence"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "accept_offer"
+        ]
+       },
+       "offerId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       },
+       "initialFacts": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "fieldId": {
+           "type": "string"
+          },
+          "value": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "number"
+            },
+            {
+             "type": "boolean"
+            },
+            {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           ]
+          },
+          "evidence": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "fieldId",
+          "value",
+          "evidence"
+         ]
+        }
+       }
+      },
+      "required": [
+       "kind",
+       "offerId",
+       "evidence",
+       "initialFacts"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "facts"
+        ]
+       },
+       "instanceId": {
+        "type": "string"
+       },
+       "values": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "fieldId": {
+           "type": "string"
+          },
+          "value": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "number"
+            },
+            {
+             "type": "boolean"
+            },
+            {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           ]
+          },
+          "evidence": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "fieldId",
+          "value",
+          "evidence"
+         ]
+        }
+       }
+      },
+      "required": [
+       "kind",
+       "instanceId",
+       "values"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "approve",
+         "decline",
+         "skip_field"
+        ]
+       },
+       "instanceId": {
+        "type": "string"
+       },
+       "waitId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "instanceId",
+       "waitId",
+       "evidence"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "cancel",
+         "resume",
+         "suspend"
+        ]
+       },
+       "instanceId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "instanceId",
+       "evidence"
+      ]
+     }
+    ]
+   }
+  },
+  "escalation": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "needed": {
+     "type": "boolean"
+    },
+    "reason": {
+     "type": "string",
+     "enum": [
+      "dissatisfied",
+      "complaint",
+      "not_helped",
+      "none"
+     ]
+    },
+    "evidence": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "needed",
+    "reason",
+    "evidence"
+   ]
+  },
+  "interest": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "shown": {
+     "type": "boolean"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "price",
+      "availability",
+      "contact",
+      "purchase",
+      "none"
+     ]
+    },
+    "summary": {
+     "type": "string"
+    },
+    "evidence": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "shown",
+    "kind",
+    "summary",
+    "evidence"
+   ]
+  }
+ },
+ "required": [
+  "revision",
+  "needsClarification",
+  "availabilityQuery",
+  "conditions",
+  "commands",
+  "escalation",
+  "interest"
+ ]
+}"
+`;
