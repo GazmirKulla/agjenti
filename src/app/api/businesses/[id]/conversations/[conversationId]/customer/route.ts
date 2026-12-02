@@ -5,6 +5,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { isPlatformAdmin } from "@/lib/tenant/access";
 import { readProcessProfile } from "@/lib/conversations/profile";
 import type { ConversationStatePayload } from "@/lib/workflows/engine";
+import { validValue } from "@/lib/workflows/context";
 
 async function canAccess(userId: string, businessId: string) {
 	if (await isPlatformAdmin(userId)) return true;
@@ -45,11 +46,15 @@ export async function POST(
 		);
 	}
 
-	let body: { name?: string; phone?: string } = {};
-	try {
-		body = (await request.json()) as { name?: string; phone?: string };
-	} catch {
-		body = {};
+	// A missing or unreadable body links the customer from what the agent already collected.
+	const raw = (await request.json().catch(() => null)) as { name?: unknown; phone?: unknown } | null;
+	const input = raw && typeof raw === "object" ? raw : {};
+	if ((input.name !== undefined && typeof input.name !== "string") || (input.phone !== undefined && typeof input.phone !== "string")) {
+		return NextResponse.json({ error: "Kërkesa nuk është e vlefshme." }, { status: 400 });
+	}
+	const body = { name: input.name?.trim().slice(0, 200), phone: input.phone?.trim() };
+	if (body.phone && !validValue(body.phone, "phone")) {
+		return NextResponse.json({ error: "Numri i telefonit nuk është i vlefshëm." }, { status: 400 });
 	}
 
 	const { data: stateRow } = await service

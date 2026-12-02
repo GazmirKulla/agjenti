@@ -15,7 +15,7 @@ it.each([
   ['Propose une modification sans la publier', 'preview'],
   ['Po, atë tjetrin', 'clarify'],
 ])('validates referenced semantic evidence: %s', async (request, mode) => {
-  create.mockResolvedValue({ output_text: JSON.stringify({ mode, quote: request, question: mode === 'clarify' ? 'Cilin propozim?' : '', candidateHash: visualGraphHash(graph), revision: 4 }) });
+  create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ mode, quote: request, question: mode === 'clarify' ? 'Cilin propozim?' : '', candidateHash: visualGraphHash(graph), revision: 4 }) });
   const result = await reviewWorkflowRequest(request, [{ role: 'assistant', content: 'Context only' }], graph, graph, 4);
   expect(result.mode).toBe(mode);
   expect(result.expires).toBeGreaterThan(Date.now());
@@ -25,7 +25,7 @@ it.each([
 it('rejects invented evidence and foreign or stale snapshots', async () => {
   const valid = { mode: 'publish', quote: 'Change', question: '', candidateHash: visualGraphHash(graph), revision: 4 };
   for (const invalid of [{ quote: 'Publish everything' }, { candidateHash: 'other' }, { revision: 3 }, { mode: 'unknown' }, { question: 'Which one?' }]) {
-    create.mockResolvedValue({ output_text: JSON.stringify({ ...valid, ...invalid }) });
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ ...valid, ...invalid }) });
     await expect(reviewWorkflowRequest('Change', [], graph, graph, 4)).rejects.toThrow();
   }
 });

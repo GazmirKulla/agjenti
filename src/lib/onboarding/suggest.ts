@@ -47,7 +47,7 @@ export async function suggestProfileAnswers(businessId: string): Promise<Record<
   const questions = view.items.map((item) => ({ field: item.field, title: item.title, kind: item.kind, options: item.options }));
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 45000, maxRetries: 0 });
   const result = await client.responses.create({
-    model: modelFor("assistant"), store: false,
+    model: modelFor("assistant"), store: false, max_output_tokens: 8000,
     instructions: prompt("burimet/plotesimi-i-profilit"),
     input: JSON.stringify({
       questions,
@@ -60,5 +60,6 @@ export async function suggestProfileAnswers(businessId: string): Promise<Record<
         properties: { field: { type: "string" }, values: { type: "array", items: { type: "string" } }, text: { type: "string" } } } } },
     } } },
   });
+  if (result.status !== "completed") throw new Error("suggestions_incomplete");
   return validSuggestions(view.items, JSON.parse(result.output_text));
 }

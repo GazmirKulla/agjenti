@@ -10,7 +10,7 @@ import { planRequest, type Access } from "./service";
 import { upgradeVisualGraph, validateVisualGraph } from "@/lib/workflows/visual/model";
 import { applyWorkflowOperations } from "./workflow";
 const access: Access = { userId: "user", businessId: "business", modules: ["workflows"], catalogSource: "internal" };
-const respond = (action: string, changes: {field:string;value:string}[] = []) => ({ output_text: JSON.stringify({action,id:null,message:"Kontrollo",changes, automation: action === "workflow_draft" ? { requestedBehaviors: [{ description: "Ndrysho rrjedhën", capabilityKeys: [] }], assumptions: [], clarificationQuestions: [] } : null}) });
+const respond = (action: string, changes: {field:string;value:string}[] = []) => ({ status: "completed", output_text: JSON.stringify({action,id:null,message:"Kontrollo",changes, automation: action === "workflow_draft" ? { requestedBehaviors: [{ description: "Ndrysho rrjedhën", capabilityKeys: [] }], assumptions: [], clarificationQuestions: [] } : null}) });
 beforeEach(() => {
   vi.resetAllMocks();
   m.assess.mockResolvedValue([]);
@@ -125,14 +125,14 @@ it("allows inheritance inspection with a dirty selected branch, without treating
 });
 
 it("requires structured intent from the live planner before preparing draft mutations", async () => {
-  m.response.mockResolvedValue({ output_text: JSON.stringify({ action: "workflow_draft", id: null, message: "Test", changes: [{ field: "operations", value: '[{"op":"rename","name":"Test"}]' }], automation: null }) });
+  m.response.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "workflow_draft", id: null, message: "Test", changes: [{ field: "operations", value: '[{"op":"rename","name":"Test"}]' }], automation: null }) });
   await expect(planRequest(access, "Ndrysho", [], { page: "workflows", entryPoint: "contextual" })).rejects.toThrow("korrigjimit automatik");
   expect(m.prepare).not.toHaveBeenCalled();
 });
 
 it("returns a structured partial explanation from clarify and does not issue a token", async () => {
   m.assess.mockResolvedValue(["product.search", "product.recommend"].map(capabilityKey => ({ capabilityKey, status: "ready", missingRequirements: [], reasonCode: "configured" })));
-  m.response.mockResolvedValue({ output_text: JSON.stringify({ action: "clarify", id: null, message: "Done", changes: [],
+  m.response.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "clarify", id: null, message: "Done", changes: [],
     automation: { requestedBehaviors: [{ description: "Katalogu", capabilityKeys: ["product.search", "product.recommend", "inventory.check", "back_in_stock.notify"] }], assumptions: [], clarificationQuestions: [] } }) });
   const result = await planRequest(access, "Check inventory and notify when back in stock", [], { page: "workflows", entryPoint: "contextual" });
   expect(result.automation?.unsupportedActions).toEqual(["inventory.check", "back_in_stock.notify"]);
@@ -143,7 +143,7 @@ it("returns a structured partial explanation from clarify and does not issue a t
 });
 
 it("marks a clarification about a new objective so persistence drops the old active plan", async () => {
-  m.response.mockResolvedValue({ output_text: JSON.stringify({ action: "clarify", id: null, message: "Cilin takim?", changes: [], choices: [], automation: null, planRelation: "new" }) });
+  m.response.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "clarify", id: null, message: "Cilin takim?", changes: [], choices: [], automation: null, planRelation: "new" }) });
   const result = await planRequest(access, "Dua të ndryshoj një takim", [], { page: "home", entryPoint: "home" }, undefined, [], undefined, {
     version: 1, request: "Old objective", preview: { title: "Old", fields: [] },
   });
@@ -153,7 +153,7 @@ it("marks a clarification about a new objective so persistence drops the old act
 
 it("repairs missing structured intent without asking the owner to repeat the request", async () => {
   const changes = [{ field: "operations", value: JSON.stringify([{ op: "remove_process", id: "product" }]) }];
-  m.response.mockResolvedValueOnce({ output_text: JSON.stringify({ action: "workflow_draft", id: null, message: "Hiq", changes, automation: null }) })
+  m.response.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: "workflow_draft", id: null, message: "Hiq", changes, automation: null }) })
     .mockResolvedValueOnce(respond("workflow_draft", changes));
   await planRequest(access, "Hiq pjesën e porosive, nuk kemi produkte", [], { page: "workflows", entryPoint: "contextual" });
   expect(m.response).toHaveBeenCalledTimes(2);
@@ -170,7 +170,7 @@ it("repairs broken wiring against the original graph, not the failed patch", asy
   expect(m.prepare).toHaveBeenCalledTimes(1);
 });
 it("repairs malformed structured intent before producing a preview", async () => {
-  m.response.mockResolvedValueOnce({ output_text: JSON.stringify({ action: "workflow_draft", id: null, message: "Hiq", changes: [], automation: {} }) })
+  m.response.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: "workflow_draft", id: null, message: "Hiq", changes: [], automation: {} }) })
     .mockResolvedValueOnce(respond("workflow_draft", [{ field: "operations", value: '[{"op":"remove_process","id":"product"}]' }]));
   await planRequest(access, "Remove orders", [], { page: "workflows", entryPoint: "contextual" });
   expect(m.response).toHaveBeenCalledTimes(2);

@@ -47,6 +47,7 @@ async function performReview(request: string, history: {role: string; content: s
       }}},
     }}}},
   });
+  if (response.status !== "completed") throw new ConfigurationReviewFailure("Verifikimi i konfigurimit nuk përfundoi.", "incomplete_review");
   let value;
   try { value = JSON.parse(response.output_text); } catch { throw invalid(); }
   if (!value || !Array.isArray(value.steps) || value.steps.length !== steps.length || typeof value.question !== "string" || typeof value.remainingQuestion !== "string" || value.remainingQuestion.length > 1000) throw invalid();

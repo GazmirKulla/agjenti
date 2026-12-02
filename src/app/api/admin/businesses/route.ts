@@ -15,11 +15,11 @@ export async function POST(request: Request) {
   if (!user || !(await isPlatformAdmin(user.id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const body = (await request.json()) as {
-    name?: string;
-    auto_reply?: boolean;
-  };
-  const name = body.name?.trim();
+  const body = (await request.json().catch(() => null)) as { name?: unknown; auto_reply?: unknown } | null;
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Kërkesa nuk është e vlefshme." }, { status: 400 });
+  }
+  const name = typeof body.name === "string" ? body.name.trim() : "";
   const base = name ? slugifyBusinessName(name) : null;
   if (!name || !base) {
     return NextResponse.json(

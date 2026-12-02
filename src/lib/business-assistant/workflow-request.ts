@@ -25,6 +25,7 @@ export async function reviewWorkflowRequest(request: string, history: { role: st
       },
     } } },
   });
+  if (response.status !== "completed") throw new AssistantError("Verifikimi i kërkesës nuk u përfundua. Propozimi nuk u aplikua.");
   const v = JSON.parse(response.output_text);
   if (!v || !["publish", "draft", "preview", "read", "clarify"].includes(v.mode) || typeof v.quote !== "string" || !v.quote.trim() || !request.includes(v.quote)
     || typeof v.question !== "string" || v.question.length > 1000 || v.candidateHash !== candidateHash || v.revision !== revision

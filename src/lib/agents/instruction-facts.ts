@@ -114,8 +114,9 @@ export async function proposeInstructionSplit(instructions: string, current?: Cu
     values: Object.entries(reviewedSettings[key].values).map(([value, meaning]) => ({ value, meaning })) })) : [];
   const input = JSON.stringify({ instructions, settings });
   const read = async (prompt: string, name: string, schema: Record<string, unknown>) => {
-    const result = await client.responses.create({ model: modelFor("assistant"), store: false, instructions: prompt, input,
+    const result = await client.responses.create({ model: modelFor("assistant"), store: false, max_output_tokens: 12000, instructions: prompt, input,
       text: { format: { type: "json_schema", name, strict: true, schema } } });
+    if (result.status !== "completed") throw Error("Kontrolli nuk u përfundua. Provo përsëri.");
     try { return JSON.parse(result.output_text) as Record<string, unknown>; } catch { throw Error("Kontrolli nuk u krye. Provo përsëri."); }
   };
   const [split, against] = await Promise.all([

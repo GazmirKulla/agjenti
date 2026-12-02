@@ -153,7 +153,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
   if (lines.length && process.env.OPENAI_API_KEY) {
     const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 40_000, maxRetries: 0 });
     const result = await client.responses.create({
-      model: modelFor("assistant"), store: false,
+      model: modelFor("assistant"), store: false, max_output_tokens: 4000,
       instructions: prompt("agjenti-i-klienteve/plotesimi-i-formave"),
       input: JSON.stringify({
         form: kind,
@@ -168,6 +168,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
       }),
       text: { format: { type: "json_schema", name: "form_prefill", strict: true, schema } },
     });
+    if (result.status !== "completed") throw new Error("prefill_incomplete");
     const raw = JSON.parse(result.output_text) as Record<string, { value?: unknown; evidence?: unknown }>;
     for (const key of FORM_FIELDS[kind]) {
       const value = checkValue(key, raw[key]?.value, { products: catalog, services, today });
@@ -206,11 +207,12 @@ async function pickSelection(db: SupabaseClient, businessId: string, productId: 
   if (!hasChoices(product) || !input.lines.length || !process.env.OPENAI_API_KEY || left < 5_000) return { product, selection: null };
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: left, maxRetries: 0 });
   const result = await client.responses.create({
-    model: modelFor("assistant"), store: false,
+    model: modelFor("assistant"), store: false, max_output_tokens: 4000,
     instructions: prompt("agjenti-i-klienteve/zgjedhjet-e-porosise"),
     input: JSON.stringify({ today: input.today, ...selectionInput(product), conversation: input.lines.join("\n") }),
     text: { format: { type: "json_schema", name: "order_selection", strict: true, schema: selectionSchema } },
   });
+  if (result.status !== "completed") throw new Error("selection_incomplete");
   const selection = checkSelection(product, JSON.parse(result.output_text));
   return { product, selection: emptySelection(selection) ? null : selection };
 }

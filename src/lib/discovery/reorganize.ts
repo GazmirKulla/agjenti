@@ -92,7 +92,7 @@ export async function reorganizeKnowledge(businessId: string, jobId: string, job
   try {
     const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60000, maxRetries: 0 });
     const result = await client.responses.create({
-      model: modelFor("assistant"), store: false,
+      model: modelFor("assistant"), store: false, max_output_tokens: 16000,
       instructions: prompt("burimet/riorganizimi-i-njohurive"),
       input: JSON.stringify({ instagramBio: bio, websiteDescription: description, entries: input }),
       text: { format: { type: "json_schema", name: "organized_knowledge", strict: true, schema: {
@@ -101,6 +101,7 @@ export async function reorganizeKnowledge(businessId: string, jobId: string, job
           properties: { title: { type: "string" }, body: { type: "string" }, source: { type: "string", enum: ["instagram", "website", "both"] }, from: { type: "array", items: { type: "integer" } } } } } },
       } } },
     });
+    if (result.status !== "completed") throw new Error("reorganize_incomplete");
     const entities = itemsToEntities(parseItems(JSON.parse(result.output_text)), undefined, origins);
     if (!entities.length) return null;
     // The earlier proposal is replaced by the merged list.

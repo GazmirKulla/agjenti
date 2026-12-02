@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isPlatformAdmin } from "@/lib/tenant/access";
+import { validValue } from "@/lib/workflows/context";
 
 export async function POST(
 	request: Request,
@@ -15,9 +16,13 @@ export async function POST(
 	if (!user || !(await isPlatformAdmin(user.id))) {
 		return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 	}
-	const body = (await request.json()) as { email?: string; role?: string };
-	const email = body.email?.trim().toLowerCase();
+	const body = (await request.json().catch(() => null)) as { email?: unknown; role?: unknown } | null;
+	if (!body || typeof body !== "object") {
+		return NextResponse.json({ error: "Kërkesa nuk është e vlefshme." }, { status: 400 });
+	}
+	const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
 	if (!email) return NextResponse.json({ error: "Mungon email." }, { status: 400 });
+	if (!validValue(email, "email")) return NextResponse.json({ error: "Email nuk është i vlefshëm." }, { status: 400 });
 	const service = createServiceSupabase();
 	const { data: profile } = await service.from("profiles").select("id").eq("email", email).maybeSingle();
 	if (!profile) {

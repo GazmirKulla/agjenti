@@ -24,7 +24,7 @@ import { blockCaption } from "./blocks";
 
 const access = { businessId: "business", userId: "owner", modules: ["products"], catalogSource: "internal" };
 const context = { page: "products", entryPoint: "contextual" as const, searchQuery: "", filters: { status: "all" } };
-const reply = (proposal: Record<string, unknown>) => ({ output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null, message: "", ...proposal }) });
+const reply = (proposal: Record<string, unknown>) => ({ status: "completed", output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null, message: "", ...proposal }) });
 const inputOf = (call: number) => JSON.parse(m.model.mock.calls[call][0].input);
 const wrappedSearch = { action: "operation", changes: [{ field: "key", value: "search" }, { field: "input", value: "{\"kind\":\"product\"}" }] };
 const search = { action: "search", changes: [{ field: "kind", value: "product" }, { field: "filters", value: JSON.stringify([{ field: "faqe", op: "gt", value: 60 }]) }] };

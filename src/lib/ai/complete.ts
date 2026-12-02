@@ -17,7 +17,8 @@ export async function completeText(params: {
     };
   }
   try {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    // The owner waits on this: a bounded wait and no hidden retries (SDK defaults are 10 minutes and 2 retries).
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 0 });
     const response = await client.responses.create({
       model: modelFor("assistant"),
       instructions: params.instructions,

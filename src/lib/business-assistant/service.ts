@@ -501,6 +501,7 @@ export async function planRequest(
           },
         },
       });
+      if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
       rawProposal = JSON.parse(response.output_text);
       proposal = readProposal(rawProposal);
       proposal.requestedText = text;

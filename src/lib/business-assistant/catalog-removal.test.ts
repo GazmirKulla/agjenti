@@ -26,7 +26,7 @@ it.each(["Hiq çdo produkt nga katalogu", "Fshi të gjitha produktet", "Delete a
       range: async () => ({ data: [], error: null }) };
     return q;
   });
-  m.model.mockResolvedValue({ output_text: JSON.stringify({ action: "operation", id: null, message: "Janë 13 produkte", planRelation: "new", changes: [
+  m.model.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "operation", id: null, message: "Janë 13 produkte", planRelation: "new", changes: [
     { field: "key", value: "product.remove" }, { field: "input", value: JSON.stringify({ scope: "all" }) },
   ] }) });
   const result = await planRequest(access, text, [], context);

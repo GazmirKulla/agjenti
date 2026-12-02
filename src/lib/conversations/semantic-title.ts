@@ -19,6 +19,7 @@ export async function semanticConversationTitle(businessId: string, messages: Me
         },
       } } },
     }));
+    if (response.status !== "completed") throw new Error("incomplete");
     const value = JSON.parse(response.output_text);
     if (value?.title === null) {
       await recordSystem("assistant.conversation_title", "deferred", { businessId, reason: "topic:unclear" });
@@ -29,8 +30,9 @@ export async function semanticConversationTitle(businessId: string, messages: Me
       typeof value.quote !== "string" || !value.quote.trim() || !input[value.message].content.includes(value.quote))
       throw new Error("invalid_title");
     return value.title.trim();
-  } catch {
-    await recordSystem("assistant.conversation_title", "failed", { businessId, reason: "generation:unavailable_or_invalid" });
+  } catch (error) {
+    const reason = error instanceof Error && error.message === "incomplete" ? "generation:incomplete" : "generation:unavailable_or_invalid";
+    await recordSystem("assistant.conversation_title", "failed", { businessId, reason });
     return null;
   }
 }

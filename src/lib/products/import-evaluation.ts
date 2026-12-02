@@ -28,6 +28,7 @@ export async function evaluateImport(access: Access, source: string, options: Im
   const result = await client.responses.create({
     model: modelFor("assistant"),
     store: false,
+    max_output_tokens: 8000,
     instructions: CSV_IMPORT_REVIEW_PROMPT(),
     input: JSON.stringify({
       headers: csv.headers.map((title, index) => ({ index, title })),
@@ -48,6 +49,7 @@ export async function evaluateImport(access: Access, source: string, options: Im
     } } },
   });
   let parsed: { advice?: unknown; missing_price?: unknown; columns?: { index: unknown; use: unknown; field_key: unknown; label: unknown; unit: unknown; blank_values: unknown }[] };
+  if (result.status !== "completed") throw Error("Agjenti nuk e përfundoi planin e leximit. Provo përsëri ose lidh kolonat vetë.");
   try { parsed = JSON.parse(result.output_text); } catch { throw Error("Agjenti nuk ktheu një plan të lexueshëm. Provo përsëri ose lidh kolonat vetë."); }
   const proposed = (Array.isArray(parsed.columns) ? parsed.columns : []).map(c => ({ index: c.index, use: c.use, fieldKey: c.field_key, label: c.label, unit: c.unit, blank: c.blank_values }));
   // Known columns come first, so a proposal for the same column or the same import field yields to them.

@@ -26,7 +26,7 @@ const intent = (keys: string[], questions: string[] = []) => ({
   assumptions: [], clarificationQuestions: questions,
 });
 function respond(keys: string[], questions: string[] = []) {
-  m.response.mockResolvedValue({ output_text: JSON.stringify({ action: "automation_plan", id: null, changes: [],
+  m.response.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "automation_plan", id: null, changes: [],
     message: "Gjithçka u aktivizua dhe u publikua", automation: intent(keys, questions), readiness: "READY", approved: true }) });
 }
 const request = (body: unknown) => new Request("http://localhost/api/business-assistant?slug=synthetic", {
@@ -81,7 +81,7 @@ const plannerCall = () => m.response.mock.calls.map(c => c[0]).find(c => c?.text
 it.each([undefined, "Luna", "Migo", "D'Art"])("uses the personal name %s in the real owner planner, separately from business data", async name => {
   m.profile.mockResolvedValue({ enabledModules: ["settings"] });
   fixtures.businesses = { data: [{ id: "tenant-a", name: "Filiz Studio" }] };
-  m.response.mockResolvedValue({ output_text: JSON.stringify({ action: "clarify", id: null, changes: [], message: "Përgjigje sintetike." }) });
+  m.response.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "clarify", id: null, changes: [], message: "Përgjigje sintetike." }) });
   const response = await POST(request({ mode: "plan", text: "Si e ke emrin?", assistantName: name,
     history: [{ role: "assistant", content: 'Unë jam Agjenti "Filiz Studio".' }] }));
   expect(response.status).toBe(200);
@@ -180,7 +180,7 @@ it("keeps ambiguous goals blocked and asks only the supplied unresolved decision
 });
 
 it("does not treat an unmapped behavior as ready", async () => {
-  m.response.mockResolvedValue({ output_text: JSON.stringify({ action: "automation_plan", id: null, changes: [], message: "Gati", automation: {
+  m.response.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: "automation_plan", id: null, changes: [], message: "Gati", automation: {
     requestedBehaviors: [{ description: "Bëj diçka tjetër", capabilityKeys: [] }], assumptions: [], clarificationQuestions: [],
   } }) });
   const result = await plan(); expect(result.steps[0]).toMatchObject({ readiness: "BLOCKED", supported: false, requiredCapability: null });

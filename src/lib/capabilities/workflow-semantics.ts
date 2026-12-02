@@ -31,11 +31,13 @@ export async function reviewWorkflowSemantics(request: string, graph?: VisualGra
     const reason = error instanceof Error && error.name === "APIConnectionTimeoutError" ? "timeout"
       : status === 429 ? "rate_limit" : status === 401 || status === 403 ? "provider_access"
       : status && status >= 500 ? "provider_unavailable"
+      : error instanceof Error && error.message === "incomplete_response" ? "incomplete"
       : error instanceof SyntaxError || error instanceof Error && error.message.startsWith("invalid_") ? "invalid_response" : "unavailable";
     // Do not log owner instructions, API keys, provider bodies or customer data.
     console.warn("workflow_semantic_review_failed", { reason, status });
     throw new WorkflowSemanticReviewError(reason, reason === "timeout" ? "Verifikimi me AI tejkaloi kohën pas riprovimit. Provo përsëri; versioni aktiv ruhet."
-      : reason === "invalid_response" ? "Përgjigjja e verifikimit me AI nuk kaloi validimin. Propozimi nuk u publikua."
+      : reason === "incomplete" ? "Verifikimi me AI nuk u përfundua. Provo përsëri; propozimi nuk u publikua."
+      : reason === "invalid_response" ?"Përgjigjja e verifikimit me AI nuk kaloi validimin. Propozimi nuk u publikua."
       : reason === "rate_limit" ? "Shërbimi AI ka arritur kufirin e kërkesave. Provo përsëri pas pak."
       : reason === "provider_access" ? "Shërbimi AI refuzoi qasjen. Kontrollo konfigurimin e tij; ky nuk është gabim i lejeve të biznesit."
       : "Shërbimi i verifikimit me AI nuk është i disponueshëm. Propozimi nuk u publikua.");
@@ -63,6 +65,7 @@ async function performReview(request: string, graph?: VisualGraph, behaviors: { 
       } } },
     } } },
   });
+  if (response.status !== "completed") throw new Error("incomplete_response");
   const value = JSON.parse(response.output_text);
   if (!value || !Array.isArray(value.evidence) || value.evidence.length > 64) throw new Error("invalid_workflow_semantic_review");
   if (!Array.isArray(value.behaviors) || value.behaviors.length !== behaviors.length) throw new Error("invalid_behavior_scopes");
