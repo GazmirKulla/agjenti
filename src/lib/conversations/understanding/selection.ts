@@ -2,32 +2,16 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { AsyncLocalStorage } from "node:async_hooks";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/agents/model";
+import { readSelection, selectionModelSchema, type SemanticCandidate } from "./selection-contract";
 
 /** Prompt text: prompts/agjenti-i-klienteve/njohja-e-produktit (identity) dhe zgjedhja-e-njohurive.md */
 export const SEMANTIC_SELECTION_PROMPT = (kind: string) => prompt(kind === "identity" ? "agjenti-i-klienteve/njohja-e-produktit" : "agjenti-i-klienteve/zgjedhja-e-njohurive");
 
-export type SemanticCandidate = { title: string; body?: string };
+export type { SemanticCandidate };
 export type SemanticSelection = { index: number; score: number; evidence: string };
 export class SelectionUnavailable extends Error {
   constructor() { super("Nuk u verifikua kuptimi i kërkesës. Progresi është ruajtur; provo përsëri."); }
 }
-const schema = { type: "object", additionalProperties: false, required: ["matches"], properties: {
-  matches: { type: "array", items: { type: "object", additionalProperties: false, required: ["index", "score", "evidence"], properties: {
-    index: { type: "integer" }, score: { type: "number" }, evidence: { type: "string" },
-  } } },
-} };
-
-/** Evidence must be verbatim server-known text: from the message, or from the candidate it selects (models quote
- * either). Models quote a longer passage as fragments joined by an ellipsis or a line break (a heading and its text);
- * every fragment must then be verbatim. Text found in neither, or only in another candidate, is invented and fails
- * the whole read. */
-function quoted(evidence: string, message: string, candidate: SemanticCandidate) {
-  const known = (text: string) => message.includes(text) || candidate.title.includes(text) || (candidate.body ?? "").includes(text);
-  if (known(evidence)) return true;
-  const fragments = evidence.split(/\u2026|\.\.\.|\n/).map(fragment => fragment.trim()).filter(Boolean);
-  return fragments.length > 1 && fragments.every(known);
-}
-
 /** Candidate positions refer only to this server-provided read. Selection never
  * creates an ID, proves completeness or authorizes an effect. All batches must
  * succeed: an unread batch may contain another equally plausible identity. */
@@ -45,19 +29,11 @@ async function executeSelection(kind: "identity" | "relevance", entries: readonl
         instructions: SEMANTIC_SELECTION_PROMPT(kind),
         // Candidates before the message: the same business data forms a stable prefix the provider can cache.
         input: JSON.stringify({ candidates: batch.map((entry, index) => ({ index, title: entry.title.slice(0, 1000), ...(entry.body === undefined ? {} : { body: entry.body.slice(0, 3000) }) })), message }),
-        text: { format: { type: "json_schema", name: "semantic_selection", strict: true, schema } },
+        text: { format: { type: "json_schema", name: "semantic_selection", strict: true, schema: selectionModelSchema() } },
       }, deadline === undefined ? undefined : { timeout: Math.max(1, deadline - Date.now()) });
       if (response.status !== "completed") throw new SelectionUnavailable();
-      const raw = JSON.parse(response.output_text);
-      if (!raw || Object.keys(raw).length !== 1 || !Array.isArray(raw.matches) || raw.matches.length > batch.length) throw new SelectionUnavailable();
-      const seen = new Set<number>();
-      for (const match of raw.matches) {
-        if (!match || Object.keys(match).length !== 3 || !Number.isInteger(match.index) || match.index < 0 || match.index >= batch.length || seen.has(match.index)
-          || typeof match.score !== "number" || !Number.isFinite(match.score) || match.score < 0 || match.score > 1
-          || typeof match.evidence !== "string" || !match.evidence.trim() || !quoted(match.evidence, message, batch[match.index])) throw new SelectionUnavailable();
-        seen.add(match.index);
+      for (const match of readSelection(JSON.parse(response.output_text), batch, message))
         matches.push({ index: start + match.index, score: match.score, evidence: match.evidence });
-      }
     };
     // Independent read-only batches share one deadline and publish no partial selection.
     for (let start = 0; start < entries.length; start += 400)
