@@ -4862,13 +4862,11 @@ div.chat-knowledge-used a { color: inherit; text-decoration: underline; text-und
 .agent-status { display: grid; gap: 4px; }
 .agent-status h2 { margin: 0 0 2px; font-size: 15px; font-weight: 650; }
 .agent-status > p { margin: 0; font-size: 12px; line-height: 1.5; }
-.agent-status-line { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 13px; color: var(--ink-muted); }
-.agent-status-line.is-live { color: var(--ink); font-weight: 600; }
-.agent-status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--warning, #d97706); }
-.agent-status-line.is-live .agent-status-dot { background: var(--success, #16a34a); }
 .agent-status-row { border-top: 1px solid var(--line); }
 .agent-status-row .toggle-label { padding: 10px 0; }
-.agent-status-rename-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.agent-status-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 10px 0; font-size: 14px; }
+.agent-status-name .field { flex: 1; min-width: 0; }
+.agent-status-rename-link { flex-shrink: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .agent-status-rename { display: flex; gap: 6px; padding: 10px 0; }
 .agent-status-rename .field { flex: 1; min-width: 0; }
 .instruction-facts-link { color: var(--accent); font-weight: 600; }

@@ -6,8 +6,9 @@ import { setAutoReply } from "@/lib/setup/auto-reply-actions";
 export type StatusAgent = { id: string; name: string; instructions: string; is_active: boolean; updated_at: string };
 
 /**
- * Whether the agent answers customers, in two switches that save at once: the agent itself (one active per
- * business) and the business's automatic replies. The agent's name is changed in place.
+ * Whether the Agent answers customers: one switch. Turning it on activates the agent when none is active and turns
+ * on the business's automatic replies; turning it off only turns the replies off, so the agent stays as it is.
+ * With two agents the owner picks which one answers. The agent's name is changed in place.
  */
 export function AgentStatusCard({ slug, agents, autoReply, save }: {
   slug: string; agents: StatusAgent[]; autoReply: boolean;
@@ -16,67 +17,76 @@ export function AgentStatusCard({ slug, agents, autoReply, save }: {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const active = agents.find(agent => agent.is_active);
+  const shown = active ?? agents[0];
   const live = Boolean(active) && autoReply;
 
-  function saveAgent(agent: StatusAgent, change: { name?: string; is_active?: boolean }, done: string) {
+  async function saveAgent(agent: StatusAgent, change: { name?: string; is_active?: boolean }) {
     const form = new FormData();
     form.set("id", agent.id);
     form.set("updated_at", agent.updated_at);
     form.set("name", change.name ?? agent.name);
     form.set("instructions", agent.instructions);
     if (change.is_active ?? agent.is_active) form.set("is_active", "on");
+    const result = await save(form).catch(() => ({ error: "Ndryshimi nuk u ruajt." }));
+    return result?.error;
+  }
+
+  function run(task: () => Promise<string | undefined>, done: string) {
     setMessage(null);
     start(async () => {
-      const result = await save(form).catch(() => ({ error: "Ndryshimi nuk u ruajt." }));
-      if (result?.error) setMessage({ text: result.error, error: true });
-      else { setMessage({ text: done }); setRenaming(null); router.refresh(); }
+      const error = await task();
+      if (error) setMessage({ text: error, error: true });
+      else { setMessage({ text: done }); setRenaming(false); router.refresh(); }
     });
   }
 
-  function changeReplies(enabled: boolean) {
-    setMessage(null);
-    start(async () => {
-      const result: { error?: string; success?: string } = await setAutoReply(slug, enabled).catch(() => ({ error: "Ndryshimi nuk u ruajt." }));
-      if (result.error) setMessage({ text: result.error, error: true });
-      else { setMessage({ text: result.success ?? "U ruajt." }); router.refresh(); }
-    });
+  function changeLive(on: boolean) {
+    run(async () => {
+      if (on && !active) {
+        const error = await saveAgent(shown, { is_active: true });
+        if (error) return error;
+      }
+      if (on === autoReply) return undefined;
+      const result: { error?: string } = await setAutoReply(slug, on).catch(() => ({ error: "Ndryshimi nuk u ruajt." }));
+      return result.error;
+    }, on ? "Agjenti tani u përgjigjet klientëve vetë." : "Agjenti nuk u përgjigjet më klientëve. Bisedat i menaxhon ti.");
   }
 
   return <section className="panel section-pad agent-status" aria-labelledby="agent-status-title" aria-busy={pending}>
     <h2 id="agent-status-title">Agjenti</h2>
-    <p className={`agent-status-line ${live ? "is-live" : ""}`}>
-      <span className="agent-status-dot" aria-hidden="true" />
-      {live ? "U përgjigjet klientëve vetë" : "Nuk u përgjigjet klientëve: ndiz të dy çelësat"}
-    </p>
-    {agents.map(agent => <div key={agent.id} className="agent-status-row">
-      {renaming === agent.id ? <form className="agent-status-rename" onSubmit={e => {
-        e.preventDefault();
-        const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
-        if (name) saveAgent(agent, { name }, "Emri u ruajt.");
-      }}>
-        <input name="name" className="field" aria-label="Emri i agjentit" defaultValue={agent.name} required autoFocus disabled={pending} />
-        <button className="btn btn-primary" type="submit" disabled={pending}>Ruaj</button>
-        <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => setRenaming(null)}>Anulo</button>
-      </form> : <label className="toggle-label">
-        <span>
-          {agent.name}
-          <small><button type="button" className="agent-status-rename-link" disabled={pending} onClick={e => { e.preventDefault(); setRenaming(agent.id); }}>Ndrysho emrin</button></small>
-        </span>
-        <input className="switch-input" type="checkbox" checked={agent.is_active} disabled={pending} aria-label={`${agent.name} aktiv`}
-          onChange={e => saveAgent(agent, { is_active: e.target.checked }, e.target.checked ? "Agjenti u aktivizua." : "Agjenti u çaktivizua.")} />
-      </label>}
-    </div>)}
     <div className="agent-status-row">
       <label className="toggle-label">
         <span>
-          Përgjigjet automatike
+          Agjenti u përgjigjet klientëve
           <small>Në Instagram dhe WhatsApp</small>
         </span>
-        <input className="switch-input" type="checkbox" checked={autoReply} disabled={pending} aria-label="Përgjigjet automatike"
-          onChange={e => changeReplies(e.target.checked)} />
+        <input className="switch-input" type="checkbox" checked={live} disabled={pending} aria-label="Agjenti u përgjigjet klientëve"
+          onChange={e => changeLive(e.target.checked)} />
       </label>
+    </div>
+    <div className="agent-status-row">
+      {renaming ? <form className="agent-status-rename" onSubmit={e => {
+        e.preventDefault();
+        const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+        if (name) run(() => saveAgent(shown, { name }), "Emri u ruajt.");
+      }}>
+        <input name="name" className="field" aria-label="Emri i agjentit" defaultValue={shown.name} required autoFocus disabled={pending} />
+        <button className="btn btn-primary" type="submit" disabled={pending}>Ruaj</button>
+        <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => setRenaming(false)}>Anulo</button>
+      </form> : <p className="agent-status-name">
+        {agents.length > 1
+          ? <select className="field" aria-label="Agjenti që përgjigjet" value={shown.id} disabled={pending}
+            onChange={e => {
+              const agent = agents.find(item => item.id === e.target.value);
+              if (agent) run(() => saveAgent(agent, { is_active: true }), `${agent.name} tani përgjigjet.`);
+            }}>
+            {agents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+          </select>
+          : <span>{shown.name}</span>}
+        <button type="button" className="agent-status-rename-link" disabled={pending} onClick={() => setRenaming(true)}>Ndrysho emrin</button>
+      </p>}
     </div>
     {message && <p className={message.error ? "form-feedback-error" : "muted-copy"} role={message.error ? "alert" : "status"}>{message.text}</p>}
   </section>;

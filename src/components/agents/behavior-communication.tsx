@@ -50,13 +50,15 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
       const id = String(formData.get("id") ?? "");
       const proposal = await prepareManagedAgent(acc.business.id, { ...(id ? { id } : {}),
         name: String(formData.get("name") ?? ""), instructions: String(formData.get("instructions") ?? ""), is_active: formData.get("is_active") === "on" });
+      // A new agent is active when no other agent is: whether it answers is the automatic-replies switch.
+      if (!id && !proposal.active.length) proposal.values.is_active = true;
       if (id && proposal.before?.updated_at !== formData.get("updated_at")) return { error: "Agjenti ndryshoi. Rifresko faqen përpara ruajtjes." };
       await saveManagedAgent(acc.business.id, session.id, proposal);
     } catch (error) { return { error: (error as Error).message }; }
     revalidatePath(`/b/${slug}`, "layout");
   }
 
-  // Creating an agent; an existing one is renamed and switched on or off in AgentStatusCard.
+  // Creating an agent; an existing one is renamed, and turned on or off for customers, in AgentStatusCard.
   const agentForm = () => (
     <ActionForm action={save} className="grid gap-5">
       <label className="form-label">
@@ -74,13 +76,6 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
         />
         <p className="muted-copy">Shkruaji udhëzimet këtu ose kërkoja Agjentit t’i përditësojë me tekst ose audio.</p>
       </div>
-      <label className="toggle-label">
-        <span>
-          Agjenti aktiv
-          <small>Vetëm një agjent mund të jetë aktiv për biznes.</small>
-        </span>
-        <input className="switch-input" type="checkbox" name="is_active" />
-      </label>
       <button className="btn btn-primary w-fit" type="submit">Krijo agjentin</button>
     </ActionForm>
   );

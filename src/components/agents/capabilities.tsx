@@ -112,7 +112,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
 
     {show.has("handoff") && card("handoff", titles.handoff, [
       part("reply", "Mesazhi kur ia kalon stafit",
-        agent.error || !agent.data ? <p className="muted-copy">Agjenti aktiv nuk u gjet. Krijoje ose aktivizoje te <Link className="inline-link" href={`${base}/agents`}>Udhëzimet</Link>.</p>
+        agent.error || !agent.data ? <p className="muted-copy">Agjenti nuk është aktiv. Ndize te <Link className="inline-link" href={`${base}/agents/process`}>Sjellja</Link>, me çelësin «Agjenti u përgjigjet klientëve».</p>
           : <HandoffMessageForm slug={slug} message={handoffMessage} updatedAt={agent.data.updated_at} fallback={defaultHandoffMessage} />),
       <AgentBehaviorSetting key="escalation" slug={slug} kind="escalation" value={behavior.escalation} />,
       <AgentBehaviorSetting key="missingKnowledge" slug={slug} kind="missingKnowledge" value={behavior.missingKnowledge} />,

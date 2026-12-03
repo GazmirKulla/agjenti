@@ -18,7 +18,7 @@ export async function saveHandoffMessage(slug: string, message: string, seenUpda
     const businessId = access.business.id;
     const { data: agent, error } = await createServiceSupabase().from("ai_agents").select("id,updated_at")
       .eq("business_id", businessId).eq("is_active", true).maybeSingle();
-    if (error || !agent) return { error: "Agjenti aktiv nuk u gjet. Krijoje ose aktivizoje te Udhëzimet." };
+    if (error || !agent) return { error: "Agjenti nuk është aktiv. Ndize te Sjellja, me çelësin «Agjenti u përgjigjet klientëve»." };
     if (agent.updated_at !== seenUpdatedAt) return { error: "Konfigurimi i Agjentit ndryshoi. Rifresko faqen përpara ruajtjes." };
     const result = await saveCommunicationConfiguration(businessId, user.id,
       await prepareCommunicationConfiguration(businessId, { id: agent.id, mode: "apply", communication: { handoffMessage: message } }));
