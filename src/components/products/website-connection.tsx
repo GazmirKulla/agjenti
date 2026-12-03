@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
 import { getDashboardTranslator } from "@/lib/dashboard/language/server";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readWebsiteCatalogUrl } from "@/lib/integrations/website-connection";
 
 /**
  * The business website on Produktet, as one thin row above the list so the products stay in view.
@@ -11,8 +11,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
  */
 export async function WebsiteConnection({ slug, businessId, linkedCount }: { slug: string; businessId: string; linkedCount: number }) {
   const t = await getDashboardTranslator();
-  const { data, error } = await createServiceSupabase()
-    .from("integrations").select("catalog_url").eq("business_id", businessId).eq("kind", "http").maybeSingle();
+  const { data, error } = await readWebsiteCatalogUrl(businessId);
   const url = data?.catalog_url?.trim() || null;
   const host = url ? (() => { try { return new URL(url).host; } catch { return url; } })() : null;
   const settings = `/b/${slug}/products?detail=website`;

@@ -7,7 +7,7 @@ import { IntegrationAccountPanel } from "@/components/dashboard/integration-acco
 import { SecretReveal } from "@/components/dashboard/secret-reveal";
 import { redirect } from "next/navigation";
 import { decryptSecret } from "@/lib/crypto/tokens";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readInstagramCaptures, readInstagramConnection } from "@/lib/instagram/account-reads";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { capturedInstagramProfile } from "@/lib/instagram/captured-profile";
 import { isRejectedTokenError, TOKEN_REJECTED_NOTE } from "@/lib/channels/health";
@@ -27,25 +27,10 @@ export default async function InstagramAccountDetails({
   if (!user) redirect("/login");
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) redirect("/auth/continue");
-  const supabase = createServiceSupabase();
-  const { data: conn, error: loadError } = await supabase
-    .from("instagram_connections")
-    .select(
-      "id,discovery_generation,username,ig_user_id,status,expires_at,last_error,refreshed_at,access_token_ciphertext",
-    )
-    .eq("business_id", access.business.id)
-    .neq("status", "disconnected")
-    .maybeSingle();
+  const { data: conn, error: loadError } = await readInstagramConnection(access.business.id);
   if (loadError) throw new Error(t("Nuk u ngarkua lidhja Instagram."));
 
-  const [discovery, captures] = conn ? await Promise.all([
-    supabase.from("business_discovery").select("source_profile")
-      .eq("business_id", access.business.id).maybeSingle(),
-    supabase.from("business_discovery_jobs").select("source,input,profile:checkpoint->profile")
-      .eq("business_id", access.business.id).eq("source", "instagram")
-      .eq("input->>connectionId", conn.id).eq("input->>generation", conn.discovery_generation)
-      .order("created_at", { ascending: false }).limit(24),
-  ]) : [null, null];
+  const [discovery, captures] = conn ? await readInstagramCaptures(access.business.id, conn) : [null, null];
   // Metadata is optional: connection management must still work before the
   // discovery tables are installed or when no analysis has been captured yet.
   const profile = capturedInstagramProfile(conn,

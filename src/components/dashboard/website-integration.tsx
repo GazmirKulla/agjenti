@@ -9,8 +9,8 @@ import styles from "./website-integration.module.css";
 import { WebsiteSpecifications, developerPrompt } from "@/components/dashboard/website-specifications";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { decryptSecret, encryptSecret } from "@/lib/crypto/tokens";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { decryptSecret } from "@/lib/crypto/tokens";
+import { disconnectWebsiteIntegration, readWebsiteIntegration, saveWebsiteIntegration } from "@/lib/integrations/website-connection";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 
 function parseOptionalUrl(value: string): string | null | { error: string } {
@@ -55,41 +55,8 @@ export async function WebsiteIntegration({ slug }: { slug: string }) {
     if (apiSecret && apiSecret.length < 16)
       return { error: "API key duhet të ketë të paktën 16 karaktere." };
 
-    const db = createServiceSupabase();
-    const { data: existing, error: existingError } = await db
-      .from("integrations")
-      .select("secret_ciphertext")
-      .eq("business_id", acc.business.id)
-      .eq("kind", "http")
-      .maybeSingle();
-
-    if (existingError) return { error: "Nuk u lexua lidhja ekzistuese." };
-
-    const secretCiphertext = apiSecret
-      ? encryptSecret(apiSecret)
-      : (existing?.secret_ciphertext ?? null);
-    if (!secretCiphertext)
-      return { error: "Vendos API key për katalogun e jashtëm." };
-
-    await db
-      .from("integrations")
-      .upsert(
-        {
-          business_id: acc.business.id,
-          kind: "http",
-          catalog_url: catalogUrl,
-          orders_url: ordersUrl,
-          secret_ciphertext: secretCiphertext,
-        },
-        { onConflict: "business_id,kind" },
-      )
-      .throwOnError();
-
-    await db
-      .from("businesses")
-      .update({ catalog_source: "external" })
-      .eq("id", acc.business.id)
-      .throwOnError();
+    const failed = await saveWebsiteIntegration(acc.business.id, { catalogUrl, ordersUrl, apiSecret });
+    if (failed) return failed;
 
     revalidatePath(`/b/${slug}`, "layout");
     return { success: "Lidhja me katalogun e jashtëm u ruajt." };
@@ -101,29 +68,12 @@ export async function WebsiteIntegration({ slug }: { slug: string }) {
     if (!session) return { error: "Sesioni ka skaduar. Hyr përsëri." };
     const acc = await requireBusinessAccess(session.id, slug);
     if (!acc) return { error: "Nuk ke qasje në këtë biznes." };
-    const db = createServiceSupabase();
-    await db
-      .from("integrations")
-      .delete()
-      .eq("business_id", acc.business.id)
-      .eq("kind", "http")
-      .throwOnError();
-    await db
-      .from("businesses")
-      .update({ catalog_source: "internal" })
-      .eq("id", acc.business.id)
-      .throwOnError();
+    await disconnectWebsiteIntegration(acc.business.id);
     revalidatePath(`/b/${slug}`, "layout");
     return { success: "Lidhja me katalogun e jashtëm u shkëput." };
   }
 
-  const { data: integration, error: integrationError } =
-    await createServiceSupabase()
-      .from("integrations")
-      .select("catalog_url,orders_url,secret_ciphertext")
-      .eq("business_id", access.business.id)
-      .eq("kind", "http")
-      .maybeSingle();
+  const { data: integration, error: integrationError } = await readWebsiteIntegration(access.business.id);
   if (integrationError) throw new Error(t("Nuk u ngarkua integrimi i biznesit."));
 
   const linked = Boolean(integration?.catalog_url?.trim());

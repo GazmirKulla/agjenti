@@ -2,7 +2,7 @@ import { LocalizedStatusBadge } from "@/components/dashboard/language";
 import { getDashboardTranslator } from "@/lib/dashboard/language/server";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readWhatsAppConnection } from "@/lib/whatsapp/connection";
 import { IntegrationAccountPanel } from "@/components/dashboard/integration-account-panel";
 import styles from "@/components/dashboard/integration-card.module.css";
 import { WhatsAppConnect } from "@/components/whatsapp/connect";
@@ -14,8 +14,7 @@ export default async function WhatsAppAccountDetails({ params }: { params: Promi
   if (!user) redirect("/login");
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) redirect("/auth/continue");
-  const { data: connection, error } = await createServiceSupabase().from("whatsapp_connections")
-    .select("display_phone_number,verified_name,status,last_error").eq("business_id", access.business.id).maybeSingle();
+  const { data: connection, error } = await readWhatsAppConnection(access.business.id);
   if (error) throw new Error(t("Nuk u ngarkua lidhja WhatsApp."));
   return <IntegrationAccountPanel name="WhatsApp" status={connection?.status ?? "disconnected"}>
     <div className={styles.accountIdentity}>
