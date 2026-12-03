@@ -37,7 +37,17 @@ module.exports = {
 				dependencyTypesNot: ["type-only"],
 			},
 		},
-	{
+		{
+			name: "model-through-port",
+			comment: "Models are called through src/lib/ai/model.ts (structured, text), which sets the schema, the timeout without retries, the status check, validation and metering the same way everywhere. Only src/lib/ai talks to the OpenAI SDK. Types from the SDK stay allowed.",
+			severity: "error",
+			from: { path: "^src/", pathNot: `^src/lib/ai/|${tests}` },
+			to: {
+				path: "^src/lib/ai/openai\\.ts$|node_modules/openai/",
+				dependencyTypesNot: ["type-only"],
+			},
+		},
+		{
 			name: "prod-not-to-tests",
 			comment: "Production code must not import tests or test helpers.",
 			severity: "error",
