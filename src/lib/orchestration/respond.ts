@@ -70,7 +70,7 @@ export async function composeProcessReply(input: {
   /** Present: no new message; the owner answered what the customer asked earlier, and the reply decides from the
    * conversation whether the customer still needs it. */
   resume?: ResumeContext;
-}): Promise<{ reply: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+}): Promise<{ reply: string; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -99,10 +99,12 @@ export async function composeProcessReply(input: {
   // The owner's instructions, communication and training go in the instructions with their authority; the input
   // keeps only data (sources, documents, history), so a sentence in a website, PDF or message cannot read as a rule.
   const { instructions: owner, communication, training, ...business } = input.context;
-  const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume };
+  const policy = communication ? parseCommunicationPolicy(communication) : undefined;
+  const sendsPhotos = (policy?.productPhotos ?? "send") === "send";
+  const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(communication ? parseCommunicationPolicy(communication) : undefined)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}`,
+    instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
@@ -128,10 +130,13 @@ export async function composeProcessReply(input: {
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
+  // Only a product the server supplied for this reply: the model names it, the server decides which photos go.
+  const morePhotosOf = sendsPhotos && typeof parsed.morePhotos === "string"
+    ? catalogRows(input.context.products).find(row => row.id === parsed.morePhotos)?.id : undefined;
   // Live values and the arithmetic over them are written by the server; a slot it cannot fill fails the reply.
   const live = renderLiveSlots(catalog.reply, input.context.liveFacts ?? []);
   const rendered = { ...catalog, reply: live.text };
-  return { reply: rendered.reply, ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
+  return { reply: rendered.reply, ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 

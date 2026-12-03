@@ -12,7 +12,7 @@
 export type CapabilityStatus = "po" | "pjes" | "jo";
 export type CapabilityModule = { name: string; items: [CapabilityStatus, string][] };
 
-export const capabilityReportUpdated = "2026-12-02";
+export const capabilityReportUpdated = "2026-12-03";
 
 export const customerCapabilities: CapabilityModule[] = [
   {
@@ -82,6 +82,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["pjes", "Emri, çmimi, detajet, variantet: emri dhe çmimi vijnë nga serveri; detajet i shkruan modeli, dhe në një listë me disa produkte mund t'i ngatërrojë mes tyre (live më 30 nëntor te Filiz Store: “Paketa Kreative 5+” mori faqet dhe moshën e një produkti tjetër; pyetur drejtpërdrejt, u përgjigj saktë)"],
       ["po", "Numëron, gjen më të lirin dhe më të shtrenjtin"],
       ["po", "Dërgon foton e produktit. Deri më 2 dhjetor produktet e marra nga Instagram-i mbanin lidhjen e Instagram-it, që skadon (403), dhe Agjenti dërgonte lidhje të vdekura; tani çdo foto nga jashtë (Instagram, website, CSV, katalog i lidhur) ruhet në hapësirën e platformës kur importohet, dhe “Merr produktet nga Instagram” rregullon fotot e produkteve të importuara më parë. Provuar live më 2 dhjetor te Filiz Store: skanimi rregulloi 3 foto (200, JPEG nga hapësira e platformës) dhe pyetja “Sa kushton libri i alfabeti?” mori përgjigjen me foton e produktit në Instagram"],
+      ["pjes", "Disa foto për produkt (deri në 12), secila me titull; e para është kopertina. Agjenti i njeh titujt, dërgon kopertinën kur sugjeron produktin dhe, kur klienti kërkon më shumë foto, dërgon deri në 5 të tjera që s'janë dërguar ende në bisedë (serveri i zgjedh, databaza verifikon që janë të produktit). 3 dhjetor, provuar me teste lokale, ende jo live"],
       ["po", "Gjendja e stokut"],
       ["po", "Njeh produktin nga një postim i shpërndarë"],
       ["pjes", "Gjen produktin sipas nevojës: vetëm 20 më të përshtatshmit, pa filtër çmimi, jo përtej 1000 produkteve"],

@@ -97,7 +97,7 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             // Committed just now (never on a replay): what this turn started and ended.
             await recordCapabilityEvents(turnEvents(job, turn, gapMessage));
             job.reply = turn.reply;
-            job.reply_media = turn.productPhotos?.length ? await attachReplyMedia(job, turn.productPhotos.map(photo => photo.productId)) : null;
+            job.reply_media = turn.productPhotos?.length ? await attachReplyMedia(job, turn.productPhotos.map(photo => ({ productId: photo.productId, url: photo.url }))) : null;
         }
         job.conversation_id = conversationId;
         job.process_runtime = true;
@@ -113,10 +113,13 @@ export function replyMedia(value: unknown): WorkflowJob["reply_media"] {
         && item.kind === "image" && typeof item.productId === "string" && typeof item.url === "string" && /^https:\/\/\S+$/.test(item.url));
     return items.length === value.length ? items : null;
 }
-/** The database re-reads each photo from the business's active products. Without its confirmation the reply goes as text. */
-async function attachReplyMedia(job: WorkflowJob, productIds: string[]) {
+/**
+ * The database checks each photo is one of that active product's own photos. Without its confirmation the reply
+ * goes as text.
+ */
+async function attachReplyMedia(job: WorkflowJob, photos: { productId: string; url: string }[]) {
     const { data, error } = await createServiceSupabase().rpc("attach_workflow_reply_media", {
-        p_business: job.business_id, p_job: job.id, p_token: job.lease_token, p_products: productIds.slice(0, MAX_REPLY_PHOTOS),
+        p_business: job.business_id, p_job: job.id, p_token: job.lease_token, p_products: photos.slice(0, MAX_REPLY_PHOTOS),
     });
     return error ? null : replyMedia(data);
 }

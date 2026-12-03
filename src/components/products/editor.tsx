@@ -11,7 +11,8 @@ import {
   createProduct,
   updateProduct,
 } from "@/lib/products/actions";
-import { ProductPhoto } from "./product-photo";
+import { ProductPhotos } from "./product-photo";
+import { productPhotos } from "@/lib/products/photos";
 import type { ProductRow, Option } from "@/lib/products/catalog";
 import { usePageAssistantContext } from "@/components/business-assistant/workspace";
 export function ProductEditor({
@@ -151,8 +152,8 @@ export function ProductEditor({
         </fieldset>
         <aside className="product-side">
           <div id="product-photo">
-            <ProductPhoto slug={slug} initial={initial?.image_url ?? ""} name={preview.name}
-              onChange={image => setPreview(current => ({ ...current, image }))} />
+            <ProductPhotos slug={slug} initial={initial ? productPhotos(initial) : []} name={preview.name}
+              onChange={photos => setPreview(current => ({ ...current, image: photos[0]?.url ?? "" }))} />
           </div>
           <section className="panel section-pad">
             <h2>Gati për Agjentin</h2>

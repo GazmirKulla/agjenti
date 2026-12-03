@@ -410,7 +410,7 @@ export function AgentTestChat({ slug, businessName, userId, configurationDraft, 
               ? <p className="chat-receipt" role="status"><Icon name="knowledge" size={14}/> Agjenti nuk i shkroi klientit: njohuritë nuk e kanë përgjigjen{entry.result.knowledgeGap ? ` (“${entry.result.knowledgeGap.question}”)` : ""}, dhe pret përgjigjen tënde.{real ? " Pyetja u shfaq te Kreu." : " Në një bisedë të vërtetë pyetja do të shfaqej te Kreu."}</p>
               : <div className="agent-test-bubble agent"><span className="chat-agent-avatar"><Icon name="spark" size={19}/></span><ChatMessage text={entry.result.reply}/></div>}
             {!!entry.result.productPhotos?.length && <div className="agent-test-photos" aria-label="Fotot e produkteve që do të dërgoheshin">
-              {entry.result.productPhotos.map(photo => <a key={photo.productId} className="chat-attachment" href={photo.url} target="_blank" rel="noopener noreferrer"><Image src={photo.url} width={180} height={180} unoptimized alt="Foto e produktit" className="rounded-lg object-contain" referrerPolicy="no-referrer"/></a>)}
+              {entry.result.productPhotos.map(photo => <a key={photo.url} className="chat-attachment" href={photo.url} target="_blank" rel="noopener noreferrer"><Image src={photo.url} width={180} height={180} unoptimized alt="Foto e produktit" className="rounded-lg object-contain" referrerPolicy="no-referrer"/></a>)}
               <small className="chat-receipt">Simulim: në Instagram dhe WhatsApp këto foto dërgohen pas përgjigjes.</small>
             </div>}
             {knowledge && <TestActionsUsed actions={entry.result.externalActions} />}

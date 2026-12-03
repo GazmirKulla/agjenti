@@ -4,34 +4,40 @@ import { splitInstagramText } from "@/lib/instagram/split-text";
 import type { SendInstagramResult } from "@/lib/instagram/send";
 import type { PartObserver } from "./delivery-status";
 import { channelAdapter, type MessagingChannel } from "./channel";
+import { productPhotos } from "@/lib/products/photos";
 
 /** At most this many product photos follow one reply. */
-export const MAX_REPLY_PHOTOS = 3;
+export const MAX_REPLY_PHOTOS = 5;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sendableUrl = (value: unknown): value is string => typeof value === "string" && /^https:\/\/\S+$/.test(value.trim()) && value.trim().length <= 2000;
 
 export type ReplyProductPhoto = { productId: string; url: string };
 
 /**
- * The photos of the products a reply presented through catalog slots, in the reply's order: only active
- * products of this business with a stored https photo, not already sent in this conversation, at most
- * MAX_REPLY_PHOTOS. The business can turn this off in the agent's communication settings. This is a
- * proposal: the queue re-reads every photo from the products table before anything is sent.
+ * The photos that follow a reply, in order: when the customer asked for more photos of one product (galleryOf),
+ * that product's photos first, then the cover of each other product the reply presented through catalog slots.
+ * Only active products of this business with a stored https photo, not already sent in this conversation, at most
+ * MAX_REPLY_PHOTOS. The business can turn this off in the agent's communication settings. This is a proposal: the
+ * queue re-reads every photo from the products table before anything is sent.
  */
 export async function replyProductPhotos(input: {
-  businessId: string; productIds: readonly string[]; communication?: unknown; conversationId?: string | null;
+  businessId: string; productIds: readonly string[]; communication?: unknown; conversationId?: string | null; galleryOf?: string | null;
 }): Promise<ReplyProductPhoto[]> {
   const policy = input.communication ? parseCommunicationPolicy(input.communication) : defaultCommunicationPolicy;
-  const ids = [...new Set(input.productIds)].filter(id => uuid.test(id));
+  const gallery = input.galleryOf && uuid.test(input.galleryOf) ? input.galleryOf : null;
+  const ids = [...new Set([...(gallery ? [gallery] : []), ...input.productIds])].filter(id => uuid.test(id));
   if (policy.productPhotos !== "send" || !ids.length) return [];
   const db = createServiceSupabase();
-  const [products, sent] = await Promise.all([
-    db.from("products").select("id,image_url").eq("business_id", input.businessId).in("id", ids).eq("is_active", true).is("archived_at", null),
+  const read = (columns: string) => db.from("products").select(columns).eq("business_id", input.businessId).in("id", ids).eq("is_active", true).is("archived_at", null);
+  const [counted, sent] = await Promise.all([
+    read("id,image_url,photos"),
     input.conversationId
       ? db.from("messages").select("media").eq("business_id", input.businessId).eq("conversation_id", input.conversationId)
         .eq("direction", "outbound").not("media", "is", null).order("created_at", { ascending: false }).limit(200)
       : Promise.resolve({ data: [] as { media: unknown }[], error: null }),
   ]);
+  // Before the gallery migration the column is absent: the cover alone.
+  const products = (counted.error ? await read("id,image_url") : counted) as unknown as { data: { id: string; image_url: string | null; photos?: unknown }[] | null; error: unknown };
   // Photos only add to a reply whose text already names the products and prices; without a confirmed
   // read the reply goes as text.
   if (products.error || sent.error) return [];
@@ -39,11 +45,15 @@ export async function replyProductPhotos(input: {
     .map(item => item && typeof item === "object" ? (item as { sourceUrl?: unknown }).sourceUrl : null)
     .filter((url): url is string => typeof url === "string"));
   const photos: ReplyProductPhoto[] = [];
+  const add = (productId: string, url: unknown) => {
+    if (photos.length >= MAX_REPLY_PHOTOS || !sendableUrl(url) || already.has(url.trim()) || photos.some(photo => photo.url === url.trim())) return;
+    photos.push({ productId, url: url.trim() });
+  };
   for (const id of ids) {
-    const url = (products.data ?? []).find(row => row.id === id)?.image_url;
-    if (!sendableUrl(url) || already.has(url.trim()) || photos.some(photo => photo.url === url.trim())) continue;
-    photos.push({ productId: id, url: url.trim() });
-    if (photos.length === MAX_REPLY_PHOTOS) break;
+    const row = (products.data ?? []).find(item => item.id === id);
+    if (!row) continue;
+    if (id === gallery) for (const photo of productPhotos(row)) add(id, photo.url);
+    else add(id, row.image_url);
   }
   return photos;
 }

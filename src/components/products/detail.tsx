@@ -16,6 +16,7 @@ import { countsStock, effectiveQuantity, stockCustomerSentence, stockDeductLabel
 import { BackLink } from "@/components/dashboard/ui";
 import { OrderPreviewPanel } from "./order-preview-panel";
 import { formatDate } from "./format-date";
+import { productPhotos } from "@/lib/products/photos";
 import { ProductEditor } from "./editor";
 import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
 import type { FieldUsage } from "@/lib/items/field-visibility";
@@ -66,6 +67,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   });
   const label = (options: Record<string, string>) =>
     Object.entries(options).map(([key, value]) => `${choices.find(f => f.key === key)?.label ?? key}: ${value}`).join(" · ");
+  const photos = productPhotos(product);
   const readiness = productReadiness({ ...product, name: product.name, description: product.description, image: product.image_url,
     details: filledFields(fieldsOf(kindId, extra).map(f => f.key), values),
     // The agent's own process takes every public product's orders; no workflow is linked to a product.
@@ -238,11 +240,17 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
           <section className="panel product-detail-card">
             <div className="product-detail-card-head">
               <h2>Foto</h2>
-              <Link className="btn btn-ghost" href={edit("#product-media")}><Icon name="edit" size={15} /> {product.image_url ? "Ndrysho foton" : "Shto foto"}</Link>
+              <Link className="btn btn-ghost" href={edit("#product-media")}><Icon name="edit" size={15} /> {photos.length ? "Ndrysho fotot" : "Shto foto"}</Link>
             </div>
-            <div className="product-detail-media">
-              {product.image_url ? <img src={product.image_url} alt={product.name} /> : <span><Icon name="image" size={36} /><small>Ende pa foto</small></span>}
-            </div>
+            {photos.length ? <ol className="product-detail-gallery">
+              {photos.map((photo, index) => <li key={photo.url}>
+                <div className="product-detail-media">
+                  <img src={photo.url} alt={photo.title || product.name} />
+                  {index === 0 && <span className="product-photo-cover">Kopertina</span>}
+                </div>
+                <p>{photo.title || <span className="muted-copy">Pa titull</span>}</p>
+              </li>)}
+            </ol> : <div className="product-detail-media"><span><Icon name="image" size={36} /><small>Ende pa foto</small></span></div>}
           </section>
         </div>
       )}

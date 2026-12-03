@@ -3,6 +3,9 @@
  * per server notice the reply answers (targets), one label per review line, and the optional readings for a
  * question the sources do not answer (missing) and for an owner's answer to an earlier question (resume).
  *
+ * morePhotos (only when the business sends product photos) names the catalog product whose further photos the
+ * customer asked for; the server checks it against the products it supplied and decides which photos are sent.
+ *
  * The answer and the prompts are required: a reply without them is refused whole. The other fields are read
  * tolerantly by respond.ts (a malformed label falls back to the field's own label, a malformed reading is
  * dropped), so the contract only describes them to the model and does not check them.
@@ -16,6 +19,8 @@ export type ReplySpec = {
   reviews: [string, string[]][];
   missing: boolean;
   resume: boolean;
+  /** Present and true: the business sends product photos, and the reply may name one product whose further photos the customer asked to see. */
+  photos?: boolean;
 };
 
 const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
@@ -28,6 +33,7 @@ const requiredPart = (spec: ReplySpec) => ({
 function replyContract(spec: ReplySpec) {
   return z.object({
     ...(spec.resume ? { stillRelevant: z.boolean() } : {}),
+    ...(spec.photos ? { morePhotos: z.union([z.null(), z.string()]) } : {}),
     ...(spec.missing ? { unanswered: z.union([z.null(), z.object({
       evidence: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]), acknowledgement: z.string(),
     })]) } : {}),

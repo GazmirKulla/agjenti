@@ -44,9 +44,10 @@ export type FinishedTurn = {
  */
 export async function turnResult(turn: FinishedTurn): Promise<AgentTurnResult> {
   const { state, env, versions, composed, editorStep } = turn;
-  const productPhotos = composed.presented?.kind === "product"
-    ? await replyProductPhotos({ businessId: turn.businessId, productIds: composed.presented.items.map(item => item.id), communication: turn.communication,
-      conversationId: turn.mode === "live" ? turn.conversationId : null })
+  const presentedIds = composed.presented?.kind === "product" ? composed.presented.items.map(item => item.id) : [];
+  const productPhotos = presentedIds.length || composed.morePhotosOf
+    ? await replyProductPhotos({ businessId: turn.businessId, productIds: presentedIds, communication: turn.communication,
+      conversationId: turn.mode === "live" ? turn.conversationId : null, galleryOf: composed.morePhotosOf ?? null })
     : [];
   const active = state.focusId ? state.instances[state.focusId] : Object.values(state.instances).at(-1);
   const definition = active ? definitionFor(state, active, env) : undefined;

@@ -7,6 +7,8 @@ export type ProductRow = {
   description: string | null;
   sku: string | null;
   image_url: string | null;
+  /** The gallery in order, each photo with its title; the first is the cover (image_url). */
+  photos?: import("./photos").ProductPhoto[];
   source: string;
   external_id: string | null;
   price_amount: number | null;
@@ -32,7 +34,7 @@ export type ProductRow = {
   created_at?: string;
   updated_at?: string;
 };
-export const productCatalogColumns = "id,name,description,sku,image_url,source,external_id,price_amount,price_mode,price_max,price_unit,currency,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at";
+export const productCatalogColumns = "id,name,description,sku,image_url,photos,source,external_id,price_amount,price_mode,price_max,price_unit,currency,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at";
 export type Option = { id: string; name: string; description?: string | null; businessWorkflow?: BusinessWorkflow };
 /** Comes from the business website's catalog (linked there), not added here. */
 export function fromWebsite(p: Pick<ProductRow, "source" | "external_id">) {

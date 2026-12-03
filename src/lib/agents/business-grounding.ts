@@ -7,6 +7,7 @@ import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceDetails, choiceLists, variantDetails, type ProductVariant } from "@/lib/products/variants";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
+import { productPhotos } from "@/lib/products/photos";
 import { defaultStockSettings, effectiveQuantity, productStockFact, readStockSettings, stockFact, type StockSettings } from "@/lib/products/stock";
 
 export type ReadStatus = "complete" | "partial" | "no_match" | "unavailable" | "unsupported" | "unverified";
@@ -34,12 +35,15 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** Only for counted stock, already limited by the business's display setting: "në gjendje", "ka mbaruar"… Never a raw count unless the business shows exact counts. */
   stock?: string;
   /** Present only when the owner keeps the product for information only: the agent never takes an order for it. */
-  ordering?: "information_only" };
+  ordering?: "information_only";
+  /** The product's photos in order, by their titles, e.g. "1. Kopertina: Bllokues automatik; 2. Rezistent ndaj ujit – IP67". */
+  photos?: string };
 const baseProductColumns = "id,name,sku,description,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
-const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec`;
+const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos`;
 type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings };
 const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings };
-type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown };
+type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown;
+  image_url?: string | null; photos?: unknown };
 /** A linked product's paid extras in words, with the variants each is offered for. */
 function extraDetails(spec: unknown, variants: ProductVariant[], currency: string): string {
   const addons = spec && typeof spec === "object" && Array.isArray((spec as { addons?: unknown }).addons) ? (spec as { addons: { name?: unknown; price?: unknown; appliesToVariants?: unknown }[] }).addons : [];
@@ -52,7 +56,10 @@ function extraDetails(spec: unknown, variants: ProductVariant[], currency: strin
 /** Turns the stored kind fields, the business's own fields and the variants into words the agent can match a request against. */
 function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: string; attributes?: unknown; availability?: string }, extras: Extras = noExtras): GroundedProduct {
   // The raw count never reaches the agent: only the fact the business lets customers know.
-  const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, external_spec, ...rest } = row;
+  const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, external_spec, image_url, photos: gallery, ...rest } = row;
+  // The agent knows which photos exist by their titles; it never sees a link (the server sends them).
+  const pictures = productPhotos({ photos: gallery, image_url });
+  const photos = pictures.length ? pictures.map((photo, index) => `${index + 1}. ${index === 0 ? "Kopertina" : "Foto"}${photo.title ? `: ${photo.title}` : ""}`).join("; ") : "";
   const counted = { source, stock_mode, stock_quantity };
   const details = attributeDetails(item_kind ?? "product", attributes, attributeFields(extras.fields));
   const own = extras.variants.get(row.id) ?? [];
@@ -64,7 +71,7 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
   return { ...rest, ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
-    ...(agent_orders === false ? { ordering: "information_only" as const } : {}) };
+    ...(agent_orders === false ? { ordering: "information_only" as const } : {}), ...(photos ? { photos } : {}) };
 }
 /**
  * One product exactly as the agent reads it (the same projection as a live reply), for the owner's

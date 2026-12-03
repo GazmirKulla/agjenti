@@ -3,12 +3,15 @@ import { askFields, attributeFields, variantFields, type BusinessField } from "@
 import { MAX_CHOICES, parseVariants, splitChoices, type ProductVariant } from "./variants";
 import { MAX_PRICE, priceMode, type PriceMode } from "./pricing";
 import { parseStockQuantity, stockModes, type StockMode } from "./stock";
+import { parseProductPhotos, type ProductPhoto } from "./photos";
 
 export type ParsedProductFields = {
   name: string;
   description: string | null;
   sku: string | null;
   imageUrl: string | null;
+  /** The ordered gallery with titles; null when the form does not carry it (keep what is stored, or use imageUrl). */
+  photos: ProductPhoto[] | null;
   price: number | null;
   /** Null when the form does not carry the price mode: keep what is stored. */
   priceMode: PriceMode | null;
@@ -79,6 +82,15 @@ export function parseProductForm(
     }
   }
 
+  // The gallery, when the form carries it, decides the cover: image_url is its first photo.
+  let photos: ProductPhoto[] | null = null;
+  if (form.has("photos_json")) {
+    const parsedPhotos = parseProductPhotos(String(form.get("photos_json")));
+    if ("error" in parsedPhotos) return parsedPhotos;
+    photos = parsedPhotos.photos;
+    imageUrl = photos[0]?.url ?? null;
+  }
+
   const mode = form.has("price_mode") ? priceMode(form.get("price_mode")) : null;
   const amount = (key: string) => {
     const text = String(form.get(key) ?? "").trim().replace(",", ".");
@@ -143,6 +155,7 @@ export function parseProductForm(
     description,
     sku,
     imageUrl,
+    photos,
     price,
     priceMode: mode,
     priceMax,

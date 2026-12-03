@@ -230,7 +230,7 @@ it("never extends the Instagram AI window even if a send lease is granted", asyn
  await runWorkflowQueue(); expect(m.send).not.toHaveBeenCalled();
 });
 const photoProduct = "00000000-0000-4000-8000-000000004201";
-it("fixes the presented product photos in the database after the reply commit, passing only product ids", async () => {
+it("fixes the reply photos in the database after the reply commit, which checks each belongs to its product", async () => {
     const queued = { ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage };
     const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
     const fixed = [{ kind: "image", productId: photoProduct, url: "https://cdn.test/a.jpg" }];
@@ -238,7 +238,7 @@ it("fixes the presented product photos in the database after the reply commit, p
     const turn = { nextState: { runtime: state }, reply: "Ja", productPhotos: [{ productId: photoProduct, url: "https://model-or-stale.test/x.jpg" }],
         processCheckpoint: { event: { id: "event", actor: "customer", businessId: business, conversationId: "conversation", message: "Start" }, expectedRevision: 4, targetIds: [] } } as unknown as AgentTurnResult;
     await prepareWorkflowReply(queued, "conversation", 4, turn);
-    expect(m.rpc).toHaveBeenLastCalledWith("attach_workflow_reply_media", { p_business: business, p_job: 1, p_token: "lease", p_products: [photoProduct] });
+    expect(m.rpc).toHaveBeenLastCalledWith("attach_workflow_reply_media", { p_business: business, p_job: 1, p_token: "lease", p_products: [{ productId: photoProduct, url: "https://model-or-stale.test/x.jpg" }] });
     expect(queued).toMatchObject({ status: "prepared", reply_media: fixed });
 });
 it("sends the reply as text when the database does not confirm the photos", async () => {

@@ -30,6 +30,20 @@ import type { ParsedStock } from "./parse";
 import { keepProductPhoto, keepProductPhotos } from "./photo-copy";
 import { raisedCode } from "@/lib/supabase/errors";
 
+type ParsedProduct = Exclude<ReturnType<typeof parseProductForm>, { error: string }>;
+
+/**
+ * Photos from outside are kept in the platform's storage before they are saved (an Instagram link expires): the
+ * single photo, or every photo of the gallery with its title, whose first photo is the cover.
+ */
+async function keepParsedPhotos(businessId: string, parsed: ParsedProduct) {
+  if (!parsed.photos) { parsed.imageUrl = await keepProductPhoto(businessId, parsed.imageUrl); return; }
+  const kept = await keepProductPhotos(businessId, parsed.photos.map(photo => photo.url));
+  parsed.photos = parsed.photos.map((photo, index) => ({ ...photo, url: kept[index] ?? photo.url }))
+    .filter((photo, index, all) => all.findIndex(other => other.url === photo.url) === index);
+  parsed.imageUrl = parsed.photos[0]?.url ?? null;
+}
+
 function rowFromParsed(
   businessId: string,
   parsed: Exclude<ReturnType<typeof parseProductForm>, { error: string }>,
@@ -41,6 +55,7 @@ function rowFromParsed(
     description: parsed.description,
     sku: parsed.sku,
     image_url: parsed.imageUrl,
+    ...(parsed.photos ? { photos: parsed.photos } : {}),
     price_amount: parsed.price,
     ...(parsed.priceMode ? { price_mode: parsed.priceMode, price_max: parsed.priceMax, price_unit: parsed.priceUnit } : {}),
     currency: parsed.currency,
@@ -62,7 +77,7 @@ export async function createProduct(
   const parsed = parseProductForm(form, { fields: (await loadItemSetup(access.business.id)).fields });
   if ("error" in parsed) return parsed;
   // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
-  parsed.imageUrl = await keepProductPhoto(access.business.id, parsed.imageUrl);
+  await keepParsedPhotos(access.business.id, parsed);
   if (form.get("save_mode") === "draft") parsed.isActive = false;
   if (parsed.isActive) {
     try { await requireCatalogActivation(access.business.id, [rowFromParsed(access.business.id, parsed)]); }
@@ -104,7 +119,7 @@ export async function updateProduct(
   const parsed = parseProductForm(form, { fields: (await loadItemSetup(access.business.id)).fields });
   if ("error" in parsed) return parsed;
   // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
-  parsed.imageUrl = await keepProductPhoto(access.business.id, parsed.imageUrl);
+  await keepParsedPhotos(access.business.id, parsed);
   if (form.get("save_mode") === "draft") parsed.isActive = false;
   if (parsed.isActive) {
     try { await requireCatalogActivation(access.business.id, [rowFromParsed(access.business.id, parsed)]); }
@@ -158,7 +173,7 @@ export async function linkExternalProduct(actor: CommandActor, form: FormData) {
   const parsed = parseProductForm(form);
   if ("error" in parsed) return parsed;
   // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
-  parsed.imageUrl = await keepProductPhoto(access.business.id, parsed.imageUrl);
+  await keepParsedPhotos(access.business.id, parsed);
 
   const db = createServiceSupabase();
   const { data: existing, error: existingError } = await db
