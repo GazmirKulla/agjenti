@@ -20,6 +20,7 @@ import { prepareCommunicationConfiguration } from "@/lib/agents/communication-co
 import { prepareProductRemoval, executeProductRemoval, type RemovalRow } from "@/lib/products/removal";
 import { OperationError } from "./error";
 import { applyDeliveryChange, DeliveryChangeError, prepareDeliveryChange, type PreparedDeliveryChange } from "@/lib/orders/delivery-change";
+import { attemptOutcome, createShipment, prepareShipment, ShipmentError, type PreparedShipment } from "@/lib/couriers/shipments";
 import { saveBusinessService } from "@/lib/services/commands";
 import { serviceColumns, parseService } from "@/lib/services/model";
 import { parseProductForm } from "@/lib/products/parse";
@@ -214,6 +215,12 @@ const readers: Partial<Record<OperationKey, Reader>> = {
       return { snapshot: { delivery: prepared }, subject: prepared.orderNumber ? `Porosia #${prepared.orderNumber}` : "Porosia" };
     } catch (error) { throw new OperationError(error instanceof DeliveryChangeError ? error.message : "Porosia nuk u lexua. Provo përsëri."); }
   },
+  "order.ship": async (businessId, _userId, input) => {
+    try {
+      const prepared = await prepareShipment(businessId, input);
+      return { snapshot: { shipment: prepared }, subject: `Porosia #${prepared.orderNumber}` };
+    } catch (error) { throw new OperationError(error instanceof ShipmentError ? error.message : "Porosia nuk u lexua. Provo përsëri."); }
+  },
   "attention.configure": async (businessId, userId, input) => {
     if (typeof input.enabled !== "boolean") throw Error("Specifiko Po ose Jo për njoftimet.");
     const current = await createServiceSupabase().from("business_attention_preferences").select("enabled").eq("business_id", businessId).eq("user_id", userId).maybeSingle();
@@ -324,6 +331,10 @@ export async function prepareOperation(businessId: string, userId: string, key: 
   if (operation === "order.delivery") {
     preview.fields = (snapshot.delivery as PreparedDeliveryChange).lines;
     preview.notice = "Tarifa dhe totali llogariten nga serveri sipas Dorëzimit dhe pagesës. Nëse porosia është te webi i biznesit, ndryshon vetëm kur webi e pranon.";
+  }
+  if (operation === "order.ship") {
+    preview.fields = (snapshot.shipment as PreparedShipment).lines.map(line => ({ label: line.label, before: "—", after: line.value }));
+    preview.notice = "Pakoja krijohet te llogaria Elite Post e biznesit dhe merr kodin e gjurmimit. Nuk krijohet dy herë: nëse Elite Post nuk përgjigjet qartë, kontrolloje atje para se ta provosh sërish.";
   }
   const requestId = randomUUID();
   if (configurationKeys.has(operation)) snapshot = await reviewConfiguration(businessId, operation, input, snapshot, requestId, preview);
@@ -446,6 +457,19 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
   } else if (key === "order.delivery") {
     try { return await applyDeliveryChange(businessId, userId, before.delivery as PreparedDeliveryChange, prepared.requestId); }
     catch (error) { throw new OperationError(error instanceof Error ? error.message : "Dorëzimi nuk u ndryshua."); }
+  } else if (key === "order.ship") {
+    const shown = before.shipment as PreparedShipment;
+    try {
+      // A retry of this confirmation returns its attempt; otherwise the parcel must still be the one the owner saw.
+      let outcome = await attemptOutcome(businessId, shown.orderId, prepared.requestId);
+      if (!outcome) {
+        const fresh = await prepareShipment(businessId, { orderId: shown.orderId, cashOnDelivery: shown.cod, weight: shown.package.weight, notes: shown.package.r_notes });
+        if (fresh.updatedAt !== shown.updatedAt || JSON.stringify(fresh.package) !== JSON.stringify(shown.package))
+          throw new ShipmentError("Porosia ose llogaria e korrierit ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
+        outcome = await createShipment(businessId, userId, fresh, prepared.requestId);
+      }
+      return { message: outcome.warning ? `${outcome.message} ${outcome.warning}` : outcome.message, path: "orders" };
+    } catch (error) { throw new OperationError(error instanceof Error ? error.message : "Dërgesa nuk u krijua."); }
   } else if (key === "order.submit") {
     const receipt = await submitConfirmedOrder({ businessId, userId, conversationId: String(input.conversationId), expectedRevision: Number(before.stateRevision) });
     return { message: `Rezultati i porosisë: ${receipt.status}.`, path: "orders" };

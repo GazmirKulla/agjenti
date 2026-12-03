@@ -15,7 +15,7 @@ export function orderStatusAdapter(scope?: { businessId: string; conversationId:
       try {
         const orders = await ownOrders(scope.businessId, identity);
         if (!orders) return { status: "failed", output: { code: "customer_identity_unverified" } };
-        return { status: "succeeded", output: { orders: JSON.stringify(orders), limit: 6, trackingAvailable: false } };
+        return { status: "succeeded", output: { orders: JSON.stringify(orders), limit: 6, trackingAvailable: orders.some(order => order.shipment) } };
       } catch { return { status: "failed", output: { code: "order_status_unavailable" } }; }
     },
     async reconcile(_action, context): Promise<EffectResult | null> {
@@ -26,7 +26,7 @@ export function orderStatusAdapter(scope?: { businessId: string; conversationId:
         if (!identity || identity.conversationId !== scope.conversationId) return { status: "failed", output: { code: "customer_identity_unverified" } };
         const orders = await ownOrders(scope.businessId, identity);
         if (!orders) return { status: "failed", output: { code: "customer_identity_unverified" } };
-        return { status: "succeeded", output: { orders: JSON.stringify(orders), limit: 6, trackingAvailable: false } };
+        return { status: "succeeded", output: { orders: JSON.stringify(orders), limit: 6, trackingAvailable: orders.some(order => order.shipment) } };
       } catch { return null; }
     },
     async simulate() {

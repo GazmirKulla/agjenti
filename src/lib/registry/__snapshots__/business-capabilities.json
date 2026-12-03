@@ -433,6 +433,17 @@
       ],
       "description": "Change how an existing order is delivered and paid, after it was placed: orderNumber is the order's permanent number; method, zone and payment are labels (or ids) from Cilësimet → Dorëzimi dhe pagesa, each omitted one stays as the order has it; fields holds the method's details to change (city, address, zip, floor, landmark, email, note, country), the others kept from the order. The server computes the fee and the new total and shows them before confirmation. An order on the business website changes only when the website accepts it. Never use it for a new order or to change the items."
     },
+    "order.ship": {
+      "title": "Krijo dërgesën te korrieri",
+      "module": "orders",
+      "fields": [
+        "orderNumber",
+        "cashOnDelivery",
+        "weight",
+        "notes"
+      ],
+      "description": "Create the parcel of a registered order at the business's own Elite Post account (Cilësimet → Dorëzimi dhe pagesa) and get its tracking code. orderNumber is the order's permanent number. The recipient, phone and address come from the order as saved. cashOnDelivery is the amount the courier collects: omit it to use the order's payment (its total when paid on delivery, 0 when paid otherwise); state it only when the owner says it, and it is required when the order has no saved payment. weight in kg and notes for the courier are optional. Never for an order on the business website (the website ships those) and never twice: an attempt without a clear answer must be checked at Elite Post first."
+    },
     "order.submit": {
       "title": "Dërgo porosinë e konfirmuar",
       "module": "orders",
@@ -541,6 +552,7 @@
     "assistant.conversation.pause",
     "assistant.order.reconcile",
     "assistant.order.delivery",
+    "assistant.order.ship",
     "assistant.order.submit"
   ],
   "assistant": {
@@ -1771,6 +1783,24 @@
       "agent": "assistant",
       "module": "orders",
       "label": "Ndrysho dërgesën e porosisë",
+      "entry": "requested",
+      "exits": {
+        "proposed": "neutral",
+        "answered": "neutral",
+        "clarified": "neutral",
+        "refused": "failure",
+        "failed": "failure",
+        "executed": "success",
+        "execution_failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/tracking/assistant-events.ts"
+      ]
+    },
+    "assistant.order.ship": {
+      "agent": "assistant",
+      "module": "orders",
+      "label": "Krijo dërgesën te korrieri",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

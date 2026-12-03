@@ -5,6 +5,9 @@ import { refusalText } from "@/lib/orders/dispatch-detail";
 import { orderDelivery } from "@/lib/customers/contact";
 import { OrderEditor } from "@/components/dashboard/order-editor";
 import { WebsiteStatusControl } from "@/components/dashboard/website-status-control";
+import { ShipmentControl } from "@/components/dashboard/shipment-control";
+import { readCourierAccount } from "@/lib/couriers/accounts";
+import { readShipments, type ShipmentView } from "@/lib/couriers/shipments";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { OrderOutputPhotos } from "@/components/dashboard/order-output-photos";
 import { Icon } from "@/components/dashboard/icon";
@@ -80,6 +83,11 @@ export default async function OrdersPage({
   if (error) throw new Error("Nuk u ngarkuan porositë.");
   // What each order took from or gave back to counted stock, shown with the order.
   const movements = await loadOrderStockMovements(access.business.id, (orders ?? []).map(o => o.id));
+  // The business's own courier (Elite Post) and each order's parcel there; orders on the website are shipped by it.
+  const [courier, shipments] = await Promise.all([
+    readCourierAccount(access.business.id).catch(() => null),
+    readShipments(access.business.id, (orders ?? []).filter(o => !o.external_system).map(o => o.id)).catch(() => new Map<string, ShipmentView>()),
+  ]);
   // Whether the agent registers a confirmed order or only collects it for staff (server-owned policy).
   const policy = await createServiceSupabase().from("business_automation_policies").select("local_orders").eq("business_id", access.business.id).maybeSingle();
   const localOrders = policy.error ? null : policy.data?.local_orders === true;
@@ -175,6 +183,12 @@ export default async function OrdersPage({
                 </header>
                 {o.status === "failed" && <p className="order-failure" role="note"><strong>Pse dështoi:</strong> {refusal ?? "Shkaku nuk u ruajt (porosi e vjetër). Kontrollo porosinë te webi i biznesit."}</p>}
                 {o.status === "pending_reconciliation" && <p className="order-failure" role="note"><strong>Për verifikim:</strong> kontrollo në sistemin e jashtëm nëse porosia është pranuar. Mos e ridërgo: një timeout nuk provon dështim.</p>}
+                {!o.external_system && (shipments.has(o.id) || (courier && (o.status === "confirmed" || o.status === "submitted"))) && (
+                  <section className="order-web" aria-label="Dërgesa te korrieri">
+                    <span className="order-web-label"><Icon name="link" size={15} /> Elite Post</span>
+                    <ShipmentControl businessId={access.business.id} orderId={o.id} initial={shipments.get(o.id) ?? null} />
+                  </section>
+                )}
                 {sent && (
                   <section className="order-web" aria-label="Statusi në webin e biznesit">
                     <span className="order-web-label"><Icon name="link" size={15} /> Webi i biznesit</span>
