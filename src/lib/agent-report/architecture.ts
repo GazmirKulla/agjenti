@@ -96,8 +96,8 @@ export const auditScores: AuditScore[] = [
     area: "Siguria", weight: 0.05, score: 6, confidence: "e ulët",
     summary: "Webhook-et dhe sekretet trajtohen mirë; izolimi mes bizneseve varet nga çdo query.",
     good: ["Nënshkrimet e Meta-s verifikohen; pagesa e POK rilexohet nga POK", "Token-at ruhen të enkriptuar", "RLS është aktive në çdo tabelë në prodhim"],
-    bad: ["253 skedarë përdorin klientin service (anashkalon RLS)", "Migrimet nuk e aktivizojnë RLS për 6 tabelat `marketing_*`", "Autorizimi i route-ave bëhet me rreth 8 mekanizma të ndryshëm", "Log-u i mesazheve hyrëse ruan 80 karakteret e para"],
-    toNine: "Lexime të kufizuara sipas biznesit në një shtresë, migrime që riprodhojnë sigurinë dhe një test për autorizimin e çdo route-i.",
+    bad: ["253 skedarë përdorin klientin service (anashkalon RLS)", "Prodhimi kishte devijuar nga migrimet: `anon` dhe çdo përdorues i regjistruar mund të thërrisnin 201 funksione `security definer` (u mbyll më 3 dhjetor, P0-2)", "Autorizimi i route-ave bëhet me rreth 8 mekanizma të ndryshëm", "Log-u i mesazheve hyrëse ruan 80 karakteret e para"],
+    toNine: "Lexime të kufizuara sipas biznesit në një shtresë, një kontroll i rregullt që prodhimi ndjek të drejtat e migrimeve dhe një test për autorizimin e çdo route-i.",
   },
   {
     area: "Shkallëzimi dhe zgjerimi", weight: 0.05, score: 5, confidence: "mesatare",
@@ -133,7 +133,7 @@ export const auditStrengths: string[] = [
 export const auditWeaknesses: string[] = [
   "Modulet nuk janë të pavarura: 42 nga 58 varen nga njëri-tjetri, sepse edhe modulet bazë importojnë kodin e domeneve.",
   "Koordinatori i bisedës është një funksion i vetëm i madh që njeh çdo domen dhe merr 38 parametra.",
-  "Izolimi mes bizneseve varet nga çdo query në 253 skedarë, dhe migrimet nuk e riprodhojnë plotësisht sigurinë e prodhimit.",
+  "Izolimi mes bizneseve varet nga çdo query në 253 skedarë, dhe të drejtat në prodhim kishin devijuar nga migrimet (funksionet u mbyllën më 3 dhjetor).",
 ];
 
 export type AuditAction = {
@@ -151,9 +151,12 @@ export const auditActions: AuditAction[] = [
   { id: "P0-1", priority: "P0", title: "Testet si portë e publikimit", status: "po", effort: "1–2 ditë", when: "Tani",
     problem: "Suita del me gabim dhe `yarn build` ekzekuton vetëm 2 skedarë testesh; nuk ka CI.",
     solution: "U rregulluan 3 mock-et e Supabase dhe `yarn build` ekzekuton tani gjithë `yarn test`; Coolify e ekzekuton para çdo publikimi. `next build` kontrollon tipet. Një CI më vete nuk u shtua." },
-  { id: "P0-2", priority: "P0", title: "RLS në migrime", status: "jo", effort: "½ ditë", when: "Tani",
-    problem: "6 tabelat `marketing_*` nuk marrin RLS nga migrimet; në prodhim është aktive, por një databazë e re do t'i ekspozonte.",
-    solution: "Migrim që aktivizon RLS dhe heq të drejtat e `anon`, plus një kontroll që çdo tabelë publike ka RLS." },
+  { id: "P0-2", priority: "P0", title: "Funksionet e databazës vetëm për serverin", status: "po", effort: "½ ditë", when: "Kryer më 3 dhjetor",
+    problem: "Në prodhim `anon` dhe `authenticated` kishin `EXECUTE` mbi 201 funksione `security definer` që anashkalojnë RLS dhe u besojnë parametrave `p_user`/`p_business`; migrimet i mbyllnin, por prodhimi kishte devijuar. (Auditimi fillimisht shënoi gabimisht RLS-në te tabelat `marketing_*`: ato ishin të sigurta.)",
+    solution: "Migrimi `20261203120000_function_execute_server_only.sql`: `EXECUTE` vetëm për `service_role`, 4 ndihmësit e politikave RLS për `authenticated`, të drejtat e paracaktuara për funksionet e reja, dhe vetëkontroll. Aplikuar në prodhim pas një prove me `ROLLBACK`; paneli, Inbox, Asistenti dhe Shëndeti u provuan live." },
+  { id: "P0-3", priority: "P0", title: "Kontroll i rregullt i të drejtave në prodhim", status: "jo", effort: "1 ditë", when: "Tani",
+    problem: "Devijimi i të drejtave në prodhim nuk u vu re nga asgjë; një rikthim ose migrim i databazës mund ta përsërisë.",
+    solution: "Një kontroll i planifikuar (te `cron/capability-health` ose i ngjashëm) që regjistron te Shëndeti çdo funksion të hapur për `anon`/`authenticated` jashtë listës së lejuar dhe çdo tabelë pa RLS." },
   { id: "P1-1", priority: "P1", title: "Kufijtë e moduleve", status: "jo", effort: "3–5 ditë", when: "Tani (rregullat)",
     problem: "Modulet bazë importojnë kodin e domeneve dhe mbyllin rrethin e 42 moduleve.",
     solution: "Rregulla në dependency-cruiser që ndalojnë importet nga modulet bazë drejt domeneve, pastaj heqja e 8 grupeve të importeve." },

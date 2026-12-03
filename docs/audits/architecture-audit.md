@@ -462,7 +462,8 @@ Lib modules with ≥ 5 files, ranked by low cohesion and high exposure: `orders`
 | Area | Finding | Label |
 |---|---|---|
 | Multi-tenant isolation | Enforced in **application code** over the service-role client: 253 files use `createServiceSupabase`, while only 14 use the RLS-bound `createServerSupabase`. Each query must remember `.eq("business_id", …)`. One missing filter is a cross-tenant leak, and RLS will not catch it. Mitigations exist: `requireBusinessAccess`, per-route access helpers, scope checks in the coordinator, e2e tenant-integrity tests. | [V] structure; [R] leak |
-| RLS posture | Production: RLS is enabled on **every** public table (catalog query). The 6 `marketing_*` tables have RLS on and **no policies** (deny-all for anon/authenticated), yet keep `SELECT`/`INSERT` grants to `anon`. **Drift:** the migrations never enable RLS or revoke grants on those 6 tables (`supabase/migrations/20261116120000_marketing_campaigns.sql`). A database built from migrations (local e2e, disaster recovery, a new environment) would expose them to the anon key. | [V] |
+| RLS posture | Production: RLS is enabled on **every** public table, and no policy applies to `anon` or `public`, so the public key reads and writes no table. **Correction (2026-12-03, after the audit):** the first version of this row said the migrations never enable RLS on the 6 `marketing_*` tables. That was wrong: `20261116120000_marketing_campaigns.sql` does it in a `do $$` loop that the static check missed. | [V] |
+| **Function privileges (found during P0-2)** | Production had drifted from the migrations: `anon`, `authenticated` and `PUBLIC` had `EXECUTE` on all 269 of the app's own functions, 201 of them `SECURITY DEFINER`, and only 6 of those check `auth.role()`. Many take `p_user`/`p_business` as caller-supplied arguments, so the public anon key or any signed-up user could call them through PostgREST `/rpc`. A database built from the migrations opens only 4 harmless functions to `anon`. **Fixed** by `20261203120000_function_execute_server_only.sql`, applied after a `ROLLBACK` dry run: now 0 functions are open to `anon` and only the 4 RLS helpers to `authenticated`. The attack path was not exercised against production. | [V] |
 | Authorization consistency | 84 routes use at least 8 different access mechanisms. They are individually sound in the samples read, but no central policy or route-level test asserts that every route is guarded. | [V] / [R] |
 | Webhooks | Meta: HMAC SHA-256 verified. POK: the body is untrusted; the payment is re-read from the POK merchant API (`webhooks/pok/route.ts`). Partner callback: constant-time bearer comparison (`integrations/[businessId]/order-status/route.ts:26`). Good. | [V] |
 | Service-role key | Server-only; no `"use client"` file imports `supabase/service`. The browser client is used only by login, password reset and realtime. | [V] |
@@ -556,7 +557,7 @@ See `docs/audits/architecture/diagrams.md` for Mermaid versions of all seven dia
 
 **Security architecture (6.0, low confidence).**
 - **Positive:** webhook verification, encrypted tokens, server-only service key, RLS on in production, prompt-injection-resistant effect model.
-- **Negative:** tenancy depends on 253 files filtering correctly; RLS posture drifts from the migrations; authorization logic is distributed; message text in logs.
+- **Negative:** tenancy depends on 253 files filtering correctly; production privileges had drifted from the migrations (201 definer functions callable by anon, fixed 2026-12-03, nothing yet detects a new drift); authorization logic is distributed; message text in logs.
 - **For ≥ 9:** RLS-backed tenant reads (or a tenant-scoped data-access layer), migrations that reproduce production security, a route-auth inventory test, and log redaction.
 
 **Scalability & extensibility (5.0).**
@@ -592,7 +593,8 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 | # | Problem | Evidence | Proposal | Benefit | Complexity / regression risk | Effort | When |
 |---|---|---|---|---|---|---|---|
 | P0-1 | Test suite is red and not a gate | Vitest exit 1 (22 unhandled rejections from 3 files); `build` script runs 2 test files; no CI | Fix the 3 Supabase mocks; add `yarn test` (+ `tsc --noEmit`) to `build` or to a CI workflow | Regressions are caught before deploy | Low / low | 1–2 d | **Now** |
-| P0-2 | Security posture not reproducible from migrations | Production RLS on with deny-all; migration `20261116120000_marketing_campaigns.sql` never enables RLS or revokes `anon` grants on 6 tables | Add a migration that enables RLS and revokes `anon`/`authenticated` on those tables (a no-op in production); add a test or SQL check that every public table has RLS | A fresh or recovered database is safe | Low / low | 0.5 d | **Now** |
+| P0-2 | **Done 2026-12-03.** *Originally: RLS in migrations for `marketing_*` (wrong: those tables were protected).* Real problem found: 201 `SECURITY DEFINER` functions executable by `anon`/`authenticated` in production | `has_function_privilege` on production; function bodies trust `p_user` | `20261203120000_function_execute_server_only.sql`: `EXECUTE` to `service_role` only, 4 policy helpers to `authenticated`, default privileges, self-check | Closes direct `/rpc` access with the public key or a self-registered account | Low / low (all app RPCs use the service client) | 0.5 d | Done |
+| P0-3 | Nothing detects privilege drift in production | The drift above went unnoticed | Scheduled check that records to Shëndeti any function open to `anon`/`authenticated` outside the allow-list, and any table without RLS | A future restore or manual grant is caught within a day | Low / low | 1 d | **Now** |
 
 ### P1 — High-impact improvements
 
@@ -652,7 +654,7 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 
 - This is a static analysis of `src/` at one commit. SQL functions (193 migrations) were sampled, not reviewed. The runtime coupling through RPCs is not in the graph.
 - E2E, Playwright, live-model suites and `next build` were **not** run. Coverage was **not** measured.
-- Exactly one production interaction took place: two read-only catalog queries (`pg_class` privileges and RLS flags, `pg_policies` for `marketing_*`). No business rows were read and nothing was written.
+- Production interactions: read-only catalog queries (`pg_class`, `pg_policies`, `pg_proc` privileges and function definitions, `pg_default_acl`); no business rows were read. During P0-2, with the owner's approval, one migration was dry-run with `ROLLBACK` and then applied. No function was called with the anon key.
 - Route authorization was checked by pattern search plus reading about 10 routes, not all 84.
 - Complexity is an approximation (AST branch count), not a certified metric.
 - Module boundaries were defined as the first folder under `src/lib`, `src/components` or `src/app`. A different grouping (for example `products + items + catalogs` as one domain) would reduce some bidirectional pairs but not the 42-module SCC, which is closed by infrastructure back-edges.
@@ -674,7 +676,7 @@ The kernel is. The Agent Core as a whole is not: adding a process capability req
 **Three most important architectural weaknesses:**
 1. A module-level dependency cluster (42/58 lib modules), closed by infrastructure modules importing domain code.
 2. A god-function coordinator (`processConversation`, CC 265) that holds domain-specific context and tool policy, with a 38-field parameter bag.
-3. Tenant isolation that depends on per-query discipline across 253 service-role files, with authorization spread over many helpers and RLS posture not reproducible from the migrations.
+3. Tenant isolation that depends on per-query discipline across 253 service-role files, with authorization spread over many helpers and production privileges that had drifted from the migrations (201 definer functions open to anon until 2026-12-03).
 
 **Three strongest architectural decisions:**
 1. The LLM only *observes*: Zod-validated observations with verbatim evidence; a deterministic transition decides; the server owns identities, policies and approvals.
@@ -691,7 +693,7 @@ No. The foundations are sound. What is needed are targeted structural changes (P
 - **More traffic:** 38-second synchronous turns inside the web process, and `console`-only diagnostics without correlation ids, would make incidents slow to diagnose. Scattered OpenAI calls would make provider outages, rate limits or a model switch a 35-file change.
 
 **What should be improved before introducing additional features?**
-P0-1 (green, gating test suite), P0-2 (RLS in migrations), P1-1 (module-boundary rules, at least preventing new back-edges), and P1-4's route-auth inventory test. P1-2 should precede the next new *process* domain.
+P0-1 (green, gating test suite, done), P0-2 (server-only database functions, done), P0-3 (privilege drift check), P1-1 (module-boundary rules, at least preventing new back-edges), and P1-4's route-auth inventory test. P1-2 should precede the next new *process* domain.
 
 **How far is it from a production-grade, enterprise-quality AI platform?**
 It is production-grade for its current scale and a small team. For enterprise quality it lacks:
