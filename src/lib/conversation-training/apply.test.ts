@@ -28,7 +28,8 @@ vi.mock("@/lib/supabase/service", () => ({
   }),
 }));
 
-import { applySuggestion, operationId, withStyleBlock, STYLE_START, STYLE_END, type ApplyRow } from "./apply";
+import { applySuggestion, type ApplyRow } from "./apply";
+import { operationId, withStyleBlock, STYLE_START, STYLE_END } from "./apply-model";
 import { approvable, bulkSafe, parseEdit, type ReviewRow } from "./review";
 
 const B = "2af8cfe5-5f63-47a1-baf3-959cfea49b79", U = "b8ddd7db-e48c-4db8-820e-3c9f704070e8";

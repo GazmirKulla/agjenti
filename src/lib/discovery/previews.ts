@@ -1,4 +1,10 @@
 export type ScanPreview = { id: string; title: string; excerpt: string; imageUrl: string | null };
+/** One discovery scan as the owner's setup screen shows it. */
+export type ScanJob = {
+  id: string; source: "instagram" | "website"; status: string; stage: string;
+  progress: number; error: string | null; postCount: number; imageCount: number;
+  previews?: ScanPreview[]; pageCount?: number; nextImage?: number;
+};
 
 // Expose a bounded visual preview, never the raw capture or connection data.
 export function discoveryPreviews(source: string, checkpoint: unknown): ScanPreview[] {

@@ -4,7 +4,8 @@ import { requireBusinessAccess } from "@/lib/tenant/access";
 import { PersistenceError } from "@/lib/business-assistant/persistence";
 import { continueTraining, workerOrigin } from "@/lib/conversation-training/continue";
 import { compareReplies, listTestMessages, recordTestFeedback } from "@/lib/conversation-training/compare";
-import { acceptSafe, acceptSuggestion, applyApproved, approveSafe, confirmUpload, decideSuggestion, deleteAllTraining, deleteSession, listSessions, listSuggestions, prepareUpload, retryInboxHistory, stalled, startInbox } from "@/lib/conversation-training/sessions";
+import { confirmUpload, deleteAllTraining, deleteSession, listSessions, prepareUpload, retryInboxHistory, stalled, startInbox } from "@/lib/conversation-training/sessions";
+import { acceptSafe, acceptSuggestion, applyApproved, approveSafe, decideSuggestion, listSuggestions } from "@/lib/conversation-training/suggestions";
 import { requestOrigin } from "@/lib/http/request-origin";
 
 export const runtime = "nodejs";

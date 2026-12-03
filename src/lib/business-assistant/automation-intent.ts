@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AssistantError } from "./model";
+import { AssistantError } from "./assistant-error";
 
 /** Model-authored intent only. Server assessments and approvals are separate. */
 export type AutomationIntent = {

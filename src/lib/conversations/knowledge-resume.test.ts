@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { initialSnapshot } from "@/lib/orchestration/contracts";
-import type { WorkflowJob } from "./workflow-queue";
+import type { WorkflowJob } from "./workflow-reply";
 
 const m = vi.hoisted(() => ({ rpc: vi.fn(), turn: vi.fn(), prepare: vi.fn(), events: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => {
@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => {
   } };
 } }));
 vi.mock("./process-conversation-message", () => ({ processConversationMessage: m.turn }));
-vi.mock("./workflow-queue", () => ({ prepareWorkflowReply: m.prepare }));
+vi.mock("./workflow-reply", () => ({ prepareWorkflowReply: m.prepare }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: m.events }));
 import { handleKnowledgeResume } from "./knowledge-resume";
 

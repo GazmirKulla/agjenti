@@ -4,7 +4,7 @@ import { readStoredConversationState } from "@/lib/orchestration/stored-state";
 import { inboxHistory, type InboxHistoryMessage } from "./inbox-history";
 import { isAcceptedDelivery } from "./delivery-status";
 import { processConversationMessage } from "./process-conversation-message";
-import { prepareWorkflowReply, type WorkflowJob } from "./workflow-queue";
+import { prepareWorkflowReply, type WorkflowJob } from "./workflow-reply";
 
 /** Why the database closed a wait without the Agent writing (begin_knowledge_resume), as tracking points. */
 const closedPoints: Record<string, string> = {
