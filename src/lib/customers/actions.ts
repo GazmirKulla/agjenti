@@ -4,6 +4,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 
 import type { CustomerAction } from "./types";
+import { raisedCode } from "@/lib/supabase/errors";
 const actions: CustomerAction[] = ["archive", "restore", "delete"];
 
 /** Owner or platform administrator: remove a customer from the list (restorable),
@@ -17,8 +18,8 @@ export async function manageCustomer(slug: string, customerId: string, action: C
     p_business: access.business.id, p_user: user.id, p_customer: customerId, p_action: action,
   });
   if (error) {
-    if (error.message.includes("customer_forbidden")) return { error: "Vetëm pronari i biznesit mund të heqë ose fshijë klientë." };
-    if (error.message.includes("customer_not_found")) return { error: "Klienti nuk u gjet. Rifresko faqen." };
+    if (raisedCode(error) === "customer_forbidden") return { error: "Vetëm pronari i biznesit mund të heqë ose fshijë klientë." };
+    if (raisedCode(error) === "customer_not_found") return { error: "Klienti nuk u gjet. Rifresko faqen." };
     return { error: "Veprimi nuk u krye. Provo përsëri." };
   }
   revalidatePath(`/b/${access.business.slug}/customers`);

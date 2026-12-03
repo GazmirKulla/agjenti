@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/tenant/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { invitationHash, validInvitationToken } from "@/lib/actions/provision";
 import { prefillAcceptedBusiness } from "@/lib/prospects/instagram-scan";
+import { raisedCode } from "@/lib/supabase/errors";
 export async function acceptInvitation(form: FormData) {
   const token = String(form.get("request") ?? "");
   if (!validInvitationToken(token))
@@ -17,7 +18,7 @@ export async function acceptInvitation(form: FormData) {
   );
   if (error || typeof data !== "string")
     return {
-      error: error?.message.includes("recipient_mismatch")
+      error: raisedCode(error) === "recipient_mismatch"
         ? "Hyr me emailin e ftesës dhe konfirmoje atë përpara pranimit."
         : "Ftesa ka skaduar, është anuluar ose biznesi ka tashmë pronar. Kërko një ftesë të re.",
     };

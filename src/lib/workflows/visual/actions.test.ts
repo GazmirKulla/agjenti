@@ -85,6 +85,13 @@ describe("visual workflow mutations", () => {
   });
 });
 
+it("reads the database's refusal by its exact code, not by text that mentions it", async () => {
+  m.rpc.mockResolvedValueOnce({ error: { code: "P0001", message: "stale_workflow_draft" } });
+  expect((await saveVisualWorkflow("studio", 3, starterVisualGraph())).error).not.toContain("dritare tjetër");
+  m.rpc.mockResolvedValueOnce({ error: { code: "XX000", message: "relation invalid_workflow_targets does not exist" } });
+  expect((await saveVisualWorkflow("studio", 3, starterVisualGraph())).error).not.toContain("Hiqe lidhjen");
+});
+
 
 it("blocks publishing v2 when runtime is not ready without claiming the draft was saved", async () => {
   const result=await publishVisualWorkflow("studio",3,upgradeVisualGraph(starterVisualGraph()));

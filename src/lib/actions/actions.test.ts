@@ -83,6 +83,10 @@ it("denied permissions and unconfirmed persistence never return a link", async (
   expect(mocks.rpc).not.toHaveBeenCalled();
   mocks.rpc.mockResolvedValue({ data: null, error: { message: "failed" } });
   await expect(provisionBusiness(p)).rejects.toThrow("nuk u konfirmua");
+  mocks.rpc.mockResolvedValue({ data: null, error: { message: "action_limit" } });
+  await expect(provisionBusiness(p)).rejects.toThrow("Kufiri mujor");
+  mocks.rpc.mockResolvedValue({ data: null, error: { message: "action_limit_check failed" } });
+  await expect(provisionBusiness(p)).rejects.toThrow("nuk u konfirmua");
 });
 it("simulation does not read permissions or create real data; production requires trusted conversation context", async () => {
   const p = {

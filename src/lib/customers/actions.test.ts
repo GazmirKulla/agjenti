@@ -29,6 +29,12 @@ describe("managing customers", () => {
     m.rpc.mockResolvedValue({ data: null, error: { message: "customer_forbidden" } });
     expect(await manageCustomer("shop", id, "delete")).toEqual({ error: expect.stringContaining("pronari") });
   });
+  it("recognises a missing customer by its exact code, and nothing that only mentions one", async () => {
+    m.rpc.mockResolvedValueOnce({ data: null, error: { message: "customer_not_found" } });
+    expect((await manageCustomer("shop", id, "archive")).error).toContain("nuk u gjet");
+    m.rpc.mockResolvedValueOnce({ data: null, error: { message: "permission denied: customer_forbidden check" } });
+    expect((await manageCustomer("shop", id, "delete")).error).toBe("Veprimi nuk u krye. Provo përsëri.");
+  });
   it("rejects unknown actions and ids without touching the database", async () => {
     expect((await manageCustomer("shop", "nope", "archive")).error).toBeTruthy();
     expect((await manageCustomer("shop", id, "wipe" as never)).error).toBeTruthy();

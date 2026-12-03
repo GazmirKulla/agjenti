@@ -4,6 +4,7 @@ import { encryptSecret, decryptSecret } from "@/lib/crypto/tokens";
 import { parseProvisionInput } from "./catalog";
 import { requireActionAccess } from "./access";
 import { isIsolatedExecution, refuseIsolatedEffect, assertBusinessEffectAllowed } from "@/lib/runtime/execution-context";
+import { raisedCode } from "@/lib/supabase/errors";
 export const invitationHash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export const validInvitationToken = (token: string) =>
@@ -77,7 +78,7 @@ export async function provisionBusiness(p: {
       /* Preserve the original failure; never claim persistence. */
     }
     throw new Error(
-      error?.message.includes("action_limit")
+      raisedCode(error) === "action_limit"
         ? "Kufiri mujor i këtij veprimi është arritur."
         : "Biznesi nuk u konfirmua. Riprovo të njëjtën kërkesë ose kontrollo ftesat.",
     );

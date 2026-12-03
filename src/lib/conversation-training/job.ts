@@ -10,6 +10,7 @@ import { analyseStyle, consolidate, countBy, existingData, extractBatch, finalSu
 import type { StyleStats } from "./style";
 import { addHistoryToInbox, parseAnalysisOptions, type AnalysisOptions, type HistoryOptions } from "./inbox-import";
 import { agentMessageHashes, exportThreadMessages, inboxThreadMessages, withoutDuplicates, type StoredLine, type TrainingMessage } from "./normalize";
+import { raisedCode } from "@/lib/supabase/errors";
 
 export const TRAINING_BUCKET = "conversation-training";
 /** Inbox conversations active within this many days are read, at most (the platform setting can shorten it). */
@@ -76,7 +77,7 @@ async function ingest(session: TrainingSession, messages: TrainingMessage[], sta
   for (let i = 0; i < unique.length; i += BATCH) {
     const rows = unique.slice(i, i + BATCH);
     const { data, error } = await createServiceSupabase().rpc("ingest_conversation_training_messages", { p_session: session.id, p_lease: session.lease_token, p_rows: rows });
-    if (error) throw new Error(error.message.includes("lease_expired") ? "lease_expired" : "ingest_failed");
+    if (error) throw new Error(raisedCode(error) === "lease_expired" ? "lease_expired" : "ingest_failed");
     added += Number(data ?? 0);
   }
   stats.duplicates += unique.length - added;

@@ -32,6 +32,7 @@ import { hasUnfinishedWork } from "./ai-reaction-decision";
 import {
   type ConversationStatePayload,
 } from "@/lib/workflows/engine";
+import { isUniqueViolation } from "@/lib/supabase/errors";
 
 type ConnectionRow = {
   id: string;
@@ -201,7 +202,7 @@ async function recordMetaTest(externalMessageId: string): Promise<Skipped> {
     .from("webhook_events")
     .insert({ external_event_id: externalMessageId, status: "meta_test" });
   // Meta always reuses mid "random_mid" — treat unique races as success.
-  if (webhookEventError && !webhookEventError.message.includes("duplicate key")) {
+  if (webhookEventError && !isUniqueViolation(webhookEventError)) {
     console.warn("[inbound] meta_test insert failed", { error: webhookEventError.message });
   }
   return { skipped: "meta_test" };

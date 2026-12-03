@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ role: "owner" as string | null, inserted: [] as unknown[], member: null as unknown }));
+const m = vi.hoisted(() => ({ role: "owner" as string | null, inserted: [] as unknown[], member: null as unknown, rpc: vi.fn() }));
 vi.mock("@/lib/tenant/access", () => ({ isPlatformAdmin: async () => false }));
 vi.mock("@/lib/crypto/tokens", () => ({ encryptSecret: (v: string) => `enc:${v}`, decryptSecret: (v: string) => v.slice(4) }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: (table: string) => {
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: (table: string) => {
   const q: Record<string, unknown> = {};
   Object.assign(q, { select: () => q, eq: () => q, gt: () => q, order: () => q,
     update: () => q, insert: async (row: unknown) => { m.inserted.push(row); return { error: null }; },
@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
   q.select = (columns: string) => { if (typeof columns === "string" && columns.includes("profiles!inner")) q.__member = true; return select(); };
   return q;
 } }) }));
-import { inviteMember, TeamError } from "./service";
+import { acceptMemberInvitation, inviteMember, removeMember, TeamError } from "./service";
 
 beforeEach(() => { m.role = "owner"; m.inserted = []; m.member = null; process.env.NEXT_PUBLIC_APP_URL = "https://app.test"; });
 
@@ -32,5 +32,25 @@ describe("inviting someone to the business's team", () => {
     m.role = "owner";
     await expect(inviteMember("b", "u", { email: "jo-email", role: "staff" })).rejects.toThrow("email");
     await expect(inviteMember("b", "u", { email: "a@b.co", role: "admin" })).rejects.toThrow("rolin");
+  });
+});
+
+describe("reading the database's refusals", () => {
+  it("names a team refusal only by its exact code", async () => {
+    m.rpc.mockResolvedValueOnce({ error: { message: "last_owner" } });
+    await expect(removeMember("b", "u", "m")).rejects.toThrow("të paktën një pronar");
+    m.rpc.mockResolvedValueOnce({ error: { message: "unauthorized_target" } });
+    await expect(removeMember("b", "u", "m")).rejects.toThrow("Ndryshimi nuk u ruajt");
+    m.rpc.mockResolvedValueOnce({ error: { message: "constructor" } });
+    await expect(removeMember("b", "u", "m")).rejects.toThrow("Ndryshimi nuk u ruajt");
+  });
+  it("tells an invitation's wrong email and expiry apart by their codes", async () => {
+    const token = "a".repeat(43);
+    m.rpc.mockResolvedValueOnce({ data: null, error: { message: "invitation_email_mismatch" } });
+    await expect(acceptMemberInvitation(token, "u")).rejects.toThrow("Hyr me emailin");
+    m.rpc.mockResolvedValueOnce({ data: null, error: { message: "invitation_expired" } });
+    await expect(acceptMemberInvitation(token, "u")).rejects.toThrow("ka skaduar");
+    m.rpc.mockResolvedValueOnce({ data: null, error: { message: "lease_expired" } });
+    await expect(acceptMemberInvitation(token, "u")).rejects.toThrow("nuk është më e vlefshme");
   });
 });

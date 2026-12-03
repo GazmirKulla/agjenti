@@ -10,6 +10,7 @@ import { evaluatePublicationPolicy } from "./publication-policy";
 import { reviewWorkflowPublication } from "./publication-service";
 import type { PublicationApproval, PublicationReadiness, PublicationReceipt } from "./publication-types";
 import { readinessFinding } from "@/lib/capabilities/diagnostics";
+import { raisedCode } from "@/lib/supabase/errors";
 
 export type WorkflowOperation = "draft" | "publish" | "enable" | "disable";
 /** Caller supplies server-verified identities. The RPC rechecks membership and revision atomically. */
@@ -92,10 +93,10 @@ export async function writeVisualWorkflow(
   );
   if (error)
     return {
-      ...(publication ? { publication: error.message.includes("stale_workflow") ? { ...publication, result: "BLOCKED" as const, status: "stale_proposal" as const, canPublish: false, findings: [readinessFinding("stale_revision", "Rrjedha ndryshoi gjatë publikimit. Rifresko faqen dhe kërko miratim të ri.")] } : { ...publication, result: "UNVERIFIED" as const, status: "blocked" as const, canPublish: false, findings: [readinessFinding("write_unconfirmed", "Serveri nuk konfirmoi publikimin. Rifresko historikun përpara se të provosh përsëri.")] } } : {}),
-      error: error.message.includes("stale_workflow")
+      ...(publication ? { publication: raisedCode(error) === "stale_workflow" ? { ...publication, result: "BLOCKED" as const, status: "stale_proposal" as const, canPublish: false, findings: [readinessFinding("stale_revision", "Rrjedha ndryshoi gjatë publikimit. Rifresko faqen dhe kërko miratim të ri.")] } : { ...publication, result: "UNVERIFIED" as const, status: "blocked" as const, canPublish: false, findings: [readinessFinding("write_unconfirmed", "Serveri nuk konfirmoi publikimin. Rifresko historikun përpara se të provosh përsëri.")] } } : {}),
+      error: raisedCode(error) === "stale_workflow"
         ? "Rrjedha ndryshoi në një dritare tjetër. Rifresko faqen para ruajtjes."
-        : error.message.includes("invalid_workflow_targets")
+        : raisedCode(error) === "invalid_workflow_targets"
           ? "Një produkt ose shërbim i lidhur nuk gjendet më në këtë biznes. Hiqe lidhjen e padisponueshme dhe provo përsëri."
         : ["PGRST202", "42883", "42P01"].includes(error.code)
           ? requestId

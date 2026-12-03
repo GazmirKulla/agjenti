@@ -8,6 +8,7 @@ import { autoMapAttributes, buildImportPreview, importFields, readImportCsv, typ
 import { keepProductPhotos } from "./photo-copy";
 import { linkPlanFields, planNewFields, planOptions, validatePlan, type ColumnUse, type ImportPlan } from "./import-plan";
 import type { BusinessField } from "@/lib/items/fields";
+import { isUniqueViolation, raisedCode } from "@/lib/supabase/errors";
 
 export function assertImportAccess(access: Access) {
   if (!access.modules.includes("products") || access.catalogSource !== "internal") throw Error("Importi lejohet vetëm në katalogun e brendshëm me modulin Produktet aktiv.");
@@ -121,8 +122,9 @@ export async function commitImport(access: Access, token: string) {
   const stored = rows.map((row, index) => typeof row.patch.image_url === "string" ? { ...row, patch: { ...row.patch, image_url: photos[index] } } : row);
   const { data, error } = await createServiceSupabase().rpc("apply_product_csv_import", { p_business: access.businessId, p_user: access.userId, p_id: plan.id, p_rows: stored });
   if (error) {
-    if (/invalid_variant/.test(error.message)) throw Error("Një variant ka vlera të pavlefshme (deri në 4 fusha, 60 shkronja secila). Asgjë nuk u ruajt.");
-    if (/stale|duplicate|23505/.test(`${error.message} ${error.code}`)) throw Error("Katalogu ndryshoi ose SKU-ja është zënë. Vlerëso CSV-në përsëri; grupi nuk u ruajt.");
+    const code = raisedCode(error);
+    if (code === "invalid_variants") throw Error("Një variant ka vlera të pavlefshme (deri në 4 fusha, 60 shkronja secila). Asgjë nuk u ruajt.");
+    if (code === "stale_catalog" || code === "stale_product" || code === "duplicate_product" || isUniqueViolation(error)) throw Error("Katalogu ndryshoi ose SKU-ja është zënë. Vlerëso CSV-në përsëri; grupi nuk u ruajt.");
     if (error.code === "PGRST202") throw Error("Importi pret përditësimin e databazës. Asnjë produkt nuk u ndryshua.");
     throw Error("Grupi nuk u ruajt. Provo përsëri; ndryshimet ruhen të gjitha bashkë.");
   }

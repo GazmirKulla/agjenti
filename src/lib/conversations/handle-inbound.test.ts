@@ -689,6 +689,17 @@ it("does not execute a message whose event cannot be persisted", async () => {
   await expect(handleInboundMessage(message)).rejects.toThrow();
   expect(mocks.process).not.toHaveBeenCalled();
 });
+it("treats a repeated Meta test event as recorded by its unique-violation code, and warns about any other failure", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const synthetic = { ...message, externalMessageId: "random_mid", contextMetadata: { metaDashboardTest: true } };
+  webhookInsertCode = "23505";
+  await expect(handleInboundMessage(synthetic)).resolves.toEqual({ skipped: "meta_test" });
+  expect(warn).not.toHaveBeenCalled();
+  webhookInsertCode = "XX000";
+  await expect(handleInboundMessage(synthetic)).resolves.toEqual({ skipped: "meta_test" });
+  expect(warn).toHaveBeenCalledWith("[inbound] meta_test insert failed", expect.anything());
+  warn.mockRestore();
+});
 
 it("keeps automatic replies on for advisory workflow handoffs",async()=>{
  mocks.process.mockImplementation(async input => nativeTurn(input, true, true));

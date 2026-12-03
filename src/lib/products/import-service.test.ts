@@ -42,3 +42,14 @@ it("does not issue an approval when any selected row conflicts", async () => {
   expect(preview.token).toBeUndefined();
   expect(preview.rows).toHaveLength(2);
 });
+it("reads the database's refusal of an approved import by its exact code", async () => {
+  mocks.from.mockReturnValue({select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis(),range:vi.fn().mockResolvedValue({data:[],error:null})});
+  const source = sealImportSource(access,'emri,cmimi\nI ri,790',"test.csv");
+  const { token } = await prepareImport(access, source.token, { mapping: source.mapping, fields: ["name","price_amount"] });
+  for (const [error, words] of [[{ message: "invalid_variants" }, "variant"], [{ message: "stale_catalog" }, "Katalogu ndryshoi"],
+    [{ message: "duplicate_product" }, "Katalogu ndryshoi"], [{ message: "x", code: "23505" }, "Katalogu ndryshoi"],
+    [{ message: "staleness check failed" }, "Grupi nuk u ruajt"], [{ message: "invalid_variant_rows" }, "Grupi nuk u ruajt"]] as const) {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error });
+    await expect(commitImport(access, token!)).rejects.toThrow(words);
+  }
+});

@@ -3,6 +3,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/tokens";
 import { invitationHash, validInvitationToken } from "@/lib/actions/provision";
 import { isPlatformAdmin } from "@/lib/tenant/access";
+import { raisedCode, type DatabaseError } from "@/lib/supabase/errors";
 
 /**
  * The business's team: members with a role (owner or staff) and the invitations waiting. An owner invites
@@ -75,14 +76,17 @@ export async function revokeInvitation(businessId: string, userId: string, invit
 }
 
 const errors: Record<string, string> = { last_owner: "Biznesi duhet të ketë të paktën një pronar.", unauthorized: "Vetëm pronari e ndryshon ekipin.", invalid_role: "Rol i pavlefshëm." };
-const rpcError = (message: string) => new TeamError(Object.entries(errors).find(([code]) => message.includes(code))?.[1] ?? "Ndryshimi nuk u ruajt. Provo përsëri.");
+const rpcError = (error: DatabaseError) => {
+  const code = raisedCode(error);
+  return new TeamError(code && Object.hasOwn(errors, code) ? errors[code] : "Ndryshimi nuk u ruajt. Provo përsëri.");
+};
 export async function removeMember(businessId: string, userId: string, memberId: string) {
   const { error } = await createServiceSupabase().rpc("remove_business_member", { p_business: businessId, p_user: userId, p_member: memberId });
-  if (error) throw rpcError(error.message);
+  if (error) throw rpcError(error);
 }
 export async function setMemberRole(businessId: string, userId: string, memberId: string, role: unknown) {
   const { error } = await createServiceSupabase().rpc("set_business_member_role", { p_business: businessId, p_user: userId, p_member: memberId, p_role: role });
-  if (error) throw rpcError(error.message);
+  if (error) throw rpcError(error);
 }
 
 /** Accepting a link: the signed-in person with the invited, confirmed email joins; returns the business slug. */
@@ -90,9 +94,9 @@ export async function acceptMemberInvitation(token: string, userId: string) {
   if (!validInvitationToken(token)) throw new TeamError("Ftesa nuk është e vlefshme.");
   const db = createServiceSupabase();
   const { data, error } = await db.rpc("accept_business_member_invitation", { p_token_hash: invitationHash(token), p_user: userId });
-  if (error || typeof data !== "string") throw new TeamError(error?.message.includes("email_mismatch")
+  if (error || typeof data !== "string") throw new TeamError(raisedCode(error) === "invitation_email_mismatch"
     ? "Hyr me emailin ku u dërgua ftesa (dhe konfirmoje emailin) para se ta pranosh."
-    : error?.message.includes("expired") ? "Ftesa ka skaduar. Kërko një të re." : "Ftesa nuk është më e vlefshme. Kërko një të re.");
+    : raisedCode(error) === "invitation_expired" ? "Ftesa ka skaduar. Kërko një të re." : "Ftesa nuk është më e vlefshme. Kërko një të re.");
   const { data: business } = await db.from("businesses").select("slug").eq("id", data).maybeSingle();
   return business?.slug ?? null;
 }

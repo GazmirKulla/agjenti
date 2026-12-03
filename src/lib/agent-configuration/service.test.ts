@@ -69,7 +69,8 @@ it("refuses a proposal whose objects changed after review, and parts the Assista
 it("maps every database refusal to a message that says nothing was applied, and never reports a missing receipt as success", async () => {
   const prepared = await prepareConfiguration(business, informationOnly);
   for (const [message, words] of [["stale_configuration", "Asgjë nuk u zbatua"], ["stale_configuration_target", "ndryshoi ndërkohë"],
-    ["configuration_target_missing", "nuk ekziston më"], ["network down", "Asgjë nuk u ruajt pjesërisht"]] as const) {
+    ["configuration_target_missing", "nuk ekziston më"], ["network down", "Asgjë nuk u ruajt pjesërisht"],
+    ["stale_configuration: revision 3", "Asgjë nuk u ruajt pjesërisht"], ["constructor", "Asgjë nuk u ruajt pjesërisht"]] as const) {
     m.rpc.mockResolvedValueOnce({ data: null, error: { message } });
     await expect(applyConfiguration(business, "owner", prepared, request, "owner")).rejects.toThrow(words);
   }

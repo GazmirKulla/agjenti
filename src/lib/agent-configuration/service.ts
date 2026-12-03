@@ -5,6 +5,7 @@ import { validateTrainingInput, type TrainingInput } from "@/lib/agents/training
 import { knowledgeSource } from "@/lib/knowledge/context";
 import { parseLiveSource, type LiveSource } from "@/lib/knowledge/live-source-model";
 import { parseProfile, ProfileError, readProfile, profileChanges } from "@/lib/business-profile/model";
+import { raisedCode } from "@/lib/supabase/errors";
 
 /**
  * One way to change the agent's configuration: knowledge, instructions and communication, behavior, training,
@@ -315,9 +316,9 @@ const errorMessages: Record<string, [string, ConfigurationError["code"]]> = {
   invalid_configuration_change: ["Një pjesë e ndryshimit nuk është e vlefshme. Asgjë nuk u zbatua.", "invalid"],
 };
 function databaseError(error: { message?: string; code?: string }): never {
-  // The most specific code wins (stale_configuration_target before stale_configuration).
-  const known = Object.entries(errorMessages).sort(([a], [b]) => b.length - a.length).find(([key]) => error.message?.includes(key));
-  if (known) throw new ConfigurationError(known[1][0], known[1][1]);
+  const code = raisedCode(error);
+  const known = code && Object.hasOwn(errorMessages, code) ? errorMessages[code] : undefined;
+  if (known) throw new ConfigurationError(known[0], known[1]);
   if (error.code === "23503") throw new ConfigurationError("Kjo njohuri është e lidhur me një shërbim dhe nuk mund të fshihet. Asgjë nuk u zbatua.", "invalid");
   throw new ConfigurationError("Ndryshimi nuk u zbatua. Asgjë nuk u ruajt pjesërisht; provo përsëri.", "unavailable");
 }

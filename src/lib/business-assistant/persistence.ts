@@ -15,14 +15,16 @@ import { loadSelectedContext, openTicket, type Access, type PlanResult } from ".
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { PersistenceError } from "./persistence-error";
 import { safePlanSnapshot, modelHistory, retainedPlanForReply, type PlanningPreferences, type RecoverablePlan, type ConversationView, type StoredConversation, type StoredMessage, type StoredPlan } from "./persistence-model";
+import { raisedCode, type DatabaseError } from "@/lib/supabase/errors";
 
 export { PersistenceError };
 export const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-export function storageError(message: string): never {
-  // Stable SQL error codes retained for the legacy RPC during the naming rollout.
-  if (/migo_(revision_conflict|request_conflict|busy)/.test(message)) throw new PersistenceError("Biseda ndryshoi ose po përpunohet në një dritare tjetër. Rifresko dhe rishqyrto.", 409);
-  if (/migo_not_found/.test(message)) throw new PersistenceError("Biseda nuk është më e disponueshme.", 404);
-  if (/migo_forbidden/.test(message)) throw new PersistenceError("Nuk ke më qasje në këtë biznes.", 403);
+export function storageError(error: DatabaseError): never {
+  // Codes write_assistant_conversation raises (named before the Assistant was renamed).
+  const code = raisedCode(error);
+  if (code === "migo_revision_conflict" || code === "migo_request_conflict" || code === "migo_busy") throw new PersistenceError("Biseda ndryshoi ose po përpunohet në një dritare tjetër. Rifresko dhe rishqyrto.", 409);
+  if (code === "migo_not_found") throw new PersistenceError("Biseda nuk është më e disponueshme.", 404);
+  if (code === "migo_forbidden") throw new PersistenceError("Nuk ke më qasje në këtë biznes.", 403);
   throw new PersistenceError("Historiku nuk u ruajt. Provo përsëri; mos e trajto kërkesën si të përfunduar.");
 }
 export async function writeConversation(access: Access, id: string, operation: string, revision: number | null = null, request: string | null = null, payload: unknown = {}) {
@@ -30,7 +32,7 @@ export async function writeConversation(access: Access, id: string, operation: s
     p_business: access.businessId, p_user: access.userId, p_id: id, p_operation: operation,
     p_revision: revision, p_request: request, p_payload: payload,
   });
-  if (error) storageError(error.message);
+  if (error) storageError(error);
   return data as StoredConversation & { duplicate?: boolean; conversation?: StoredConversation };
 }
 export async function readConversation(access: Access, id: string, before?: number, attempt = 0): Promise<ConversationView> {
@@ -38,15 +40,15 @@ export async function readConversation(access: Access, id: string, before?: numb
   // User JWT + real RLS, including membership revocation and private ownership.
   const db = (access.accessToken ? bearerClient(access.accessToken) : await createServerSupabase());
   const owner = await db.from("assistant_conversations").select("*").eq("id", id).eq("business_id", access.businessId).eq("owner_user_id", access.userId).maybeSingle();
-  if (owner.error) storageError(owner.error.message);
+  if (owner.error) storageError(owner.error);
   if (!owner.data) throw new PersistenceError("Biseda nuk është më e disponueshme.", 404);
   let query = db.from("assistant_messages").select("*").eq("conversation_id", id).order("seq", { ascending: false }).limit(51);
   if (before) query = query.lt("seq", before);
   const [messages, plan] = await Promise.all([query, db.from("assistant_plan_snapshots").select("revision,snapshot,preferences")
     .eq("conversation_id", id).eq("revision", owner.data.plan_revision).maybeSingle()]);
-  if (messages.error || plan.error) storageError("read_failed");
+  if (messages.error || plan.error) storageError(messages.error ?? plan.error);
   const fence = await db.from("assistant_conversations").select("revision").eq("id", id).maybeSingle();
-  if (fence.error) storageError("read_failed");
+  if (fence.error) storageError(fence.error);
   if (!fence.data) throw new PersistenceError("Biseda nuk është më e disponueshme.", 404);
   if (fence.data.revision !== owner.data.revision) {
     if (attempt >= 1) throw new PersistenceError("Biseda po ndryshon. Rifresko përsëri.", 409);
@@ -67,7 +69,7 @@ export async function listConversations(access: Access, cursor?: string) {
     query = query.or(`updated_at.lt.${parts[0]},and(updated_at.eq.${parts[0]},id.lt.${parts[1]})`);
   }
   const { data, error } = await query;
-  if (error) storageError(error.message);
+  if (error) storageError(error);
   const conversations = (data ?? []).slice(0, 20) as StoredConversation[];
   const last = conversations.at(-1);
   return { conversations, next: data && data.length > 20 && last ? Buffer.from(JSON.stringify([last.updated_at, last.id])).toString("base64url") : null };
@@ -131,7 +133,7 @@ export async function persistedTurn(
   if (started.duplicate) {
     const db = (access.accessToken ? bearerClient(access.accessToken) : await createServerSupabase());
     const previous = await db.from("assistant_messages").select("kind").eq("conversation_id", id).eq("request_id", requestId).eq("role", "assistant").maybeSingle();
-    if (previous.error) storageError(previous.error.message);
+    if (previous.error) storageError(previous.error);
     if (!previous.data || previous.data.kind === "interrupted")
       throw new PersistenceError("Kërkesa është ruajtur, por përgjigjja ende nuk është konfirmuar. Mos e dërgo sërish si veprim të ri.", 409);
     return { message: "Kjo kërkesë është trajtuar. U rikthye historia, pa përsëritur veprimin.",

@@ -22,12 +22,13 @@ async function saveStock(businessId: string, userId: string, productId: string, 
   const { error } = await createServiceSupabase().rpc("set_product_stock", { p_business: businessId, p_user: userId, p_product: productId,
     p_mode: stock.mode, p_quantity: stock.quantity, p_variants: stock.variants });
   if (!error) return {};
-  return { error: error.message.includes("stock_linked") ? "Stoku i një produkti nga uebi mbahet te uebi; këtu nuk ndryshohet."
+  return { error: raisedCode(error) === "stock_linked" ? "Stoku i një produkti nga uebi mbahet te uebi; këtu nuk ndryshohet."
     : "Produkti u ruajt, por stoku jo. Provo përsëri." };
 }
 import { requireCatalogActivation } from "./activation";
 import type { ParsedStock } from "./parse";
 import { keepProductPhoto, keepProductPhotos } from "./photo-copy";
+import { raisedCode } from "@/lib/supabase/errors";
 
 function rowFromParsed(
   businessId: string,
