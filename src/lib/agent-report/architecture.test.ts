@@ -9,7 +9,7 @@ describe("architecture audit report", () => {
       { area: "b", weight: 0.25, score: 4, confidence: "e lartë", summary: "", good: [], bad: [], toNine: "" },
     ])).toBe(7);
     expect(weightedScore()).toBe(5.75);
-    expect(averageScore(structuralScore)).toBe(6.4);
+    expect(averageScore(structuralScore)).toBe(6.8);
   });
 
   it("keeps scores in range and every action unique and counted", () => {

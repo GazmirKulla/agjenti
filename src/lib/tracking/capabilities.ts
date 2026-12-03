@@ -1,5 +1,4 @@
-import { actions } from "@/lib/business-assistant/model";
-import { operationCatalog } from "@/lib/actions/operations/catalog";
+import { assistantActions as actions, businessCapabilities } from "@/lib/registry/business-capabilities";
 import { scheduledJobCapability, scheduledJobs } from "./scheduled-jobs";
 
 export { scheduledJobCapability, scheduledJobs };
@@ -91,17 +90,18 @@ export const processToolCapability: Record<string, keyof typeof customerCapabili
 };
 
 const assistantExits = { proposed: "neutral", answered: "neutral", clarified: "neutral", refused: "failure", failed: "failure", executed: "success", execution_failed: "failure" } as const;
-const assistantModule = (key: string) => (operationCatalog as Record<string, { module?: string }>)[key]?.module ?? key.split(/[._]/)[0];
+/** The registry's capabilities the Assistant can operate, in the registry's order. */
+const operations = Object.fromEntries(Object.entries(businessCapabilities).filter(([, capability]) => "operation" in capability)) as Record<string, { title: string; module: string }>;
+const assistantModule = (key: string) => operations[key]?.module ?? key.split(/[._]/)[0];
 /** The Assistant's capabilities come from its own action and operation lists, so a new one is tracked by construction. */
 export const assistantCapabilityIds = [
   // "assistant.operation" holds an operation whose key could not be read.
   ...actions.map(action => `assistant.${action}`),
-  ...Object.keys(operationCatalog).map(key => `assistant.${key}`),
+  ...Object.keys(operations).map(key => `assistant.${key}`),
 ];
 const assistantCapabilities: Record<string, CapabilitySpec> = Object.fromEntries(assistantCapabilityIds.map(id => {
   const key = id.slice("assistant.".length);
-  const operation = (operationCatalog as Record<string, { title?: string }>)[key];
-  return [id, { agent: "assistant", module: assistantModule(key), label: operation?.title ?? key, entry: "requested", exits: assistantExits,
+  return [id, { agent: "assistant", module: assistantModule(key), label: operations[key]?.title ?? key, entry: "requested", exits: assistantExits,
     emittedBy: ["src/lib/tracking/assistant-events.ts"] } satisfies CapabilitySpec];
 }));
 

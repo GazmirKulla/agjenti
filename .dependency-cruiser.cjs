@@ -28,12 +28,12 @@ module.exports = {
 		},
 		{
 			name: "base-not-to-domain",
-			comment: "Base modules (database clients, AI client, access, tracking, execution context, crypto, http) sit under every domain; a runtime import from them into a domain ties every module together. Move the shared piece down, or let the domain pass it in.",
+			comment: "Base modules (database clients, AI client, access, tracking, execution context, crypto, http, the capability registry) sit under every domain; a runtime import from them into a domain ties every module together. Move the shared piece down, or let the domain pass it in.",
 			severity: "error",
-			from: { path: "^src/lib/(supabase|ai|tenant|tracking|runtime|crypto|http)/", pathNot: tests },
+			from: { path: "^src/lib/(supabase|ai|tenant|tracking|runtime|crypto|http|registry)/", pathNot: tests },
 			to: {
 				path: "^src/lib/",
-				pathNot: "^src/lib/(supabase|ai|tenant|tracking|runtime|crypto|http)/",
+				pathNot: "^src/lib/(supabase|ai|tenant|tracking|runtime|crypto|http|registry)/",
 				dependencyTypesNot: ["type-only"],
 			},
 		},

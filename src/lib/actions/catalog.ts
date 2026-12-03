@@ -1,31 +1,11 @@
-/** Executable actions extend the existing capability registry; policy lives in the database. */
-export const actionCatalog = {
-  "business.provision": {
-    name: "Përgatit biznes dhe krijo ftesë",
-    description:
-      "Krijon një biznes pa pronar dhe një ftesë për emailin e klientit.",
-    version: 1,
-    inputs: ["name", "email", "description"],
-    outputs: ["businessId", "invitationUrl", "expiresAt"],
-    automated: true,
-  },
-  "product.create": {
-    name: "Krijo produkt",
-    description: "Përdor formularin dhe validimin ekzistues të produkteve.",
-    version: 1,
-    inputs: ["name", "price"],
-    outputs: ["productId"],
-    automated: false,
-  },
-  "service.create": {
-    name: "Krijo shërbim",
-    description: "Përdor formularin dhe validimin ekzistues të shërbimeve.",
-    version: 1,
-    inputs: ["name"],
-    outputs: ["serviceId"],
-    automated: false,
-  },
-} as const;
+import { businessCapabilities } from "@/lib/registry/business-capabilities";
+
+type Capabilities = typeof businessCapabilities;
+type Permitted = { [K in keyof Capabilities]: Capabilities[K] extends { permission: unknown } ? K : never }[keyof Capabilities];
+/** Executable actions extend the existing capability registry; policy lives in the database. Declared in the registry. */
+export const actionCatalog = Object.fromEntries(Object.entries(businessCapabilities)
+  .flatMap(([key, capability]) => "permission" in capability ? [[key, capability.permission]] : [])) as
+  { [K in Permitted]: Capabilities[K] extends { permission: infer P } ? P : never };
 export type ActionKey = keyof typeof actionCatalog;
 export const isActionKey = (key: string): key is ActionKey =>
   Object.hasOwn(actionCatalog, key);

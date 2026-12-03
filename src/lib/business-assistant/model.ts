@@ -1,3 +1,4 @@
+import { assistantActions } from "@/lib/registry/business-capabilities";
 import { parseService } from "@/lib/services/model";
 import { instructionGuidanceNotice } from "@/lib/agents/configuration-contract";
 import { AssistantError } from "./assistant-error";
@@ -6,32 +7,7 @@ import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";
 import { localInstant, validDate, validTime, uuid } from "@/lib/calendar/model";
 
-export const actions = [
-  "operation", "operation_plan", "operation_resume",
-  "automation_plan", "configuration_apply", "configuration_resume",
-  "workflow_load",
-  "workflow_read",
-  "workflow_catalog",
-  "workflow_draft",
-  "workflow_restore",
-  "workflow_publish",
-  "workflow_enable",
-  "workflow_disable",
-  "clarify",
-  "search",
-  "product_import",
-  "product_create",
-  "product_update",
-  "service_create",
-  "service_update",
-  "knowledge_create",
-  "knowledge_update",
-  "profile_update",
-  "agent_update",
-  "availability",
-  "booking_create",
-  "booking_update",
-] as const;
+export const actions = assistantActions;
 export type Action = (typeof actions)[number];
 export type Proposal = {
   planRelation?: "continue" | "new" | null;

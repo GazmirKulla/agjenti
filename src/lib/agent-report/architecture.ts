@@ -120,12 +120,12 @@ export const auditScores: AuditScore[] = [
  * me të njëjtat skripte pa një auditim të plotë: përditëso edhe datën dhe commit-in e matjes.
  */
 export const structuralMeasuredDate = "2026-12-03";
-export const structuralMeasuredCommit = "f535afda";
+export const structuralMeasuredCommit = "27211fc8";
 export const structuralScore: { aspect: string; score: number; evidence: string }[] = [
   { aspect: "Pa rrethe mes skedarëve", score: 10, evidence: "0 rrethe në runtime, 0 importe të pazgjidhura" },
   { aspect: "Drejtimi i shtresave", score: 8, evidence: "Logjika → UI: 0 importe; komponentët → faqet: 3" },
-  { aspect: "Pa rrethe mes moduleve", score: 3, evidence: "31 nga 58 module në një grup të vetëm (ishin 42); 45 çifte me importe në të dy drejtimet (ishin 58)" },
-  { aspect: "Pastërtia e moduleve bazë", score: 8, evidence: "1 grup importesh nga modulet bazë drejt domeneve (ishin 8): `tracking` → katalogët e Asistentit, mbetet për P1-5" },
+  { aspect: "Pa rrethe mes moduleve", score: 3, evidence: "29 nga 59 module në një grup të vetëm (ishin 42); 44 çifte me importe në të dy drejtimet (ishin 58)" },
+  { aspect: "Pastërtia e moduleve bazë", score: 10, evidence: "0 importe nga modulet bazë drejt domeneve (ishin 8 grupe); `tracking` lexon regjistrin e aftësive" },
   { aspect: "Rrezja e ndikimit", score: 3, evidence: "Thellësia maksimale 36 (ishte 34); 15 skedarë arrihen secili nga ~660 nga 1,050 skedarë, pa ndryshim" },
 ];
 
@@ -164,7 +164,7 @@ export const auditActions: AuditAction[] = [
     solution: "Puna ditore `cron/capability-health` lexon `privilege_drift()` dhe regjistron te Shëndeti (Të drejtat e databazës) çdo funksion të hapur për `anon`/`authenticated` jashtë listës së lejuar, çdo tabelë pa RLS, çdo rregull për `anon` dhe të drejtat e paracaktuara për funksionet e reja." },
   { id: "P1-1", priority: "P1", title: "Kufijtë e moduleve", status: "pjes", effort: "3–5 ditë", when: "Tani (rregullat)",
     problem: "Modulet bazë importojnë kodin e domeneve dhe mbyllin rrethin e 42 moduleve.",
-    solution: "Rregulla `base-not-to-domain` dhe kontrolli i çifteve të moduleve (`yarn deps:check`) ndalojnë çdo import të ri nga modulet bazë drejt domeneve dhe çdo çift të ri modulesh që importojnë njëri-tjetrin. U hoqën importet e `ai`, `runtime` dhe `tenant` drejt domeneve: rrethi ra nga 42 në 31 module (importet në kohë ekzekutimi). Mbeten `tracking` → katalogët e Asistentit, që varen nga regjistri i vetëm i aftësive (P1-5)." },
+    solution: "Rregulla `base-not-to-domain` dhe kontrolli i çifteve të moduleve (`yarn deps:check`) ndalojnë çdo import të ri nga modulet bazë drejt domeneve dhe çdo çift të ri modulesh që importojnë njëri-tjetrin. U hoqën importet e `ai`, `runtime` dhe `tenant` drejt domeneve: rrethi ra nga 42 në 31 module (importet në kohë ekzekutimi). Me regjistrin e aftësive (P1-5) `tracking` nuk importon më domene: rregulla nuk ka më asnjë shkelje të njohur. Mbetet rrethi i 29 moduleve dhe 44 çiftet." },
   { id: "P1-2", priority: "P1", title: "Ndarja e koordinatorit", status: "po", effort: "5–8 ditë", when: "Para procesit të ri",
     problem: "`processConversation` ka 435 rreshta, kompleksitet 265 dhe njeh porositë, rezervimet dhe provizionimin.",
     solution: "Ndërfaqja `TurnDomain` dhe gjashtë domene (porosia, rezervimi, ndryshimi i rezervimit, shërbimi, statusi i porosisë, provizionimi) te `domain-list.ts`; mungesa e njohurisë te `knowledge-gap.ts` dhe rezultati te `turn-result.ts`. Koordinatori nuk importon më asgjë nga porositë apo rezervimet: 266 rreshta dhe kompleksitet 133. Sjellja u ruajt, me teste karakterizimi para zhvendosjes." },
@@ -174,9 +174,9 @@ export const auditActions: AuditAction[] = [
   { id: "P1-4", priority: "P1", title: "Mbrojtja e izolimit mes bizneseve", status: "pjes", effort: "3–4 ditë", when: "Tani",
     problem: "253 skedarë përdorin klientin service dhe secili duhet të filtrojë vetë sipas biznesit.",
     solution: "`src/app/route-access.test.ts` thotë kush mund të thërrasë secilin nga 90 route-t dhe lexon kodin që kontrolli të arrihet; rregulli `service-client-in-lib` lejon klientin service vetëm në `src/lib`. Komponentët nuk e përdorin më; mbeten 59 skedarë faqesh dhe route-sh, kalojnë kur preken." },
-  { id: "P1-5", priority: "P1", title: "Një regjistër aftësish", status: "jo", effort: "3–5 ditë", when: "Bashkë me P1-2",
+  { id: "P1-5", priority: "P1", title: "Një regjistër aftësish", status: "pjes", effort: "3–5 ditë", when: "Bashkë me P1-2",
     problem: "Katër regjistra mbivendosen; `product.create` është në dy prej tyre me fusha të ndryshme.",
-    solution: "Një regjistër si burim i vetëm; të tjerët nxirren prej tij." },
+    solution: "`lib/registry/business-capabilities.ts` deklaron një herë çdo aftësi të biznesit (titulli, moduli, leja, operacioni i Asistentit) dhe s'importon asgjë. `actionCatalog`, `operationCatalog`, veprimet e Asistentit dhe ndjekja e tyre nxirren prej tij; një test krahason me katalogët e para zhvendosjes. Mbeten `capabilityRegistry` i agjentit të klientit dhe politikat e mjeteve te orkestrimi." },
   { id: "P2-1", priority: "P2", title: "Parametrat e kthesës", status: "jo", effort: "2 ditë", when: "Bashkë me P1-2",
     problem: "`AgentTurnParams` ka 38 fusha opsionale; fushat e provave përzihen me ato të prodhimit.",
     solution: "Tipe të ndara për kthesën live dhe kthesën e izoluar." },

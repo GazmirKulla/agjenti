@@ -26,7 +26,6 @@
   "lib/business-assistant <-> lib/knowledge",
   "lib/business-assistant <-> lib/onboarding",
   "lib/business-assistant <-> lib/products",
-  "lib/business-assistant <-> lib/tracking",
   "lib/business-assistant <-> lib/workflows",
   "lib/business-intelligence <-> lib/discovery",
   "lib/business-intelligence <-> lib/onboarding",
