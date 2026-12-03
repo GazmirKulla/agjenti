@@ -69,58 +69,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/lib/business-assistant/briefing-intent.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/lib/business-assistant/configuration-review.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/lib/business-assistant/report-chart.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/lib/business-assistant/request-relation.ts",
     "to": "src/lib/ai/openai.ts",
     "unresolvedTo": "@/lib/ai/openai",
     "dependencyTypes": [
@@ -189,13 +138,10 @@
   {
     "type": "dependency",
     "from": "src/lib/business-intelligence/transcription.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
+    "to": "node_modules/openai/index.d.ts",
+    "unresolvedTo": "openai",
     "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
+      "npm",
       "import"
     ],
     "rule": {
@@ -205,24 +151,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/lib/campaigns/draft.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/lib/campaigns/preference.ts",
+    "from": "src/lib/business-intelligence/transcription.ts",
     "to": "src/lib/ai/openai.ts",
     "unresolvedTo": "@/lib/ai/openai",
     "dependencyTypes": [
@@ -307,58 +236,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/lib/conversations/ai-reaction-decision.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/lib/conversations/form-prefill.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/lib/conversations/fragment-observation.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/lib/conversations/interest-reading.ts",
     "to": "src/lib/ai/openai.ts",
     "unresolvedTo": "@/lib/ai/openai",
     "dependencyTypes": [

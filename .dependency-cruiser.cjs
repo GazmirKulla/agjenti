@@ -75,7 +75,8 @@ module.exports = {
 	],
 	options: {
 		doNotFollow: { path: "node_modules" },
-		exclude: { path: "node_modules" },
+		// The OpenAI SDK stays in the graph (not followed) so model-through-port can see who imports it.
+		exclude: { path: "node_modules/(?!openai/)" },
 		tsPreCompilationDeps: true,
 		tsConfig: { fileName: "tsconfig.json" },
 		enhancedResolveOptions: {
