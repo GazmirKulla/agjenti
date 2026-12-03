@@ -2,7 +2,8 @@ import { withWorkflowSemanticReviews } from "@/lib/capabilities/workflow-semanti
 import { visualGraphHash } from "@/lib/workflows/visual/graph-hash";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { AssistantError, type Proposal } from "./model";
-import { openTicket, type Access, type PlanResult } from "./service";
+import { openTicket, type Access } from "./ticket";
+import type { PlanResult } from "./service";
 import { executeWorkflow, prepareWorkflow, loadAssistantWorkflow } from "./workflow-service";
 import { reviewWorkflowRequest } from "./workflow-request";
 

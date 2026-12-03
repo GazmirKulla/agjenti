@@ -1,0 +1,69 @@
+import { decryptSecret } from "@/lib/crypto/tokens";
+import type { PublicationApproval } from "@/lib/workflows/visual/publication-types";
+import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types";
+import type { AutomationProposal } from "./automation-proposal";
+import { AssistantError } from "./assistant-error";
+import { moduleFor, type Action, type Row } from "./model";
+
+export type Access = {
+  /** Request-scoped user JWT for RLS reads; never persisted or included in model input. */
+  accessToken?: string;
+  userId: string;
+  businessId: string;
+  modules: string[];
+  catalogSource: string;
+};
+/** The confirmation the Assistant encrypts into a token for the owner; it opens only for the same user and business before it expires. */
+export type Ticket = {
+  publicationApproval?: PublicationApproval;
+  simulation?: SimulationBinding;
+  automation?: AutomationProposal;
+  purpose: "business-assistant-v1";
+  userId: string;
+  businessId: string;
+  expires: number;
+  action: Action;
+  id: string;
+  before: Row | null;
+  values: Row;
+  serviceVersion?: { id: string; updatedAt: string };
+};
+export function assertEnabled(access: Access, action: Action) {
+  if (action === "automation_plan") throw new AssistantError("Plani është vetëm për shqyrtim; nuk është konfirmim për ekzekutim.");
+  if (action === "clarify" || action === "configuration_apply" || action.startsWith("operation")) return; // Configuration validates each step's module server-side.
+  if (!access.modules.includes(moduleFor(action)))
+    throw new AssistantError(
+      "Ky funksion nuk është aktiv në hapësirën e biznesit.",
+    );
+  if (action.startsWith("product_") && access.catalogSource === "external")
+    throw new AssistantError(
+      "Ky katalog menaxhohet nga burimi i jashtëm. Ndrysho produktin atje.",
+    );
+}
+export function openTicket(token: string, access: Access): Ticket {
+  let t: Ticket;
+  try {
+    t = JSON.parse(decryptSecret(token));
+  } catch {
+    throw new AssistantError(
+      "Konfirmimi nuk është i vlefshëm. Përgatite kërkesën përsëri.",
+    );
+  }
+  if (
+    t.purpose !== "business-assistant-v1" ||
+    t.userId !== access.userId ||
+    t.businessId !== access.businessId ||
+    !Number.isFinite(t.expires) ||
+    t.expires <= Date.now()
+  )
+    throw new AssistantError(
+      "Konfirmimi ka skaduar ose i përket një hapësire tjetër. Përgatite kërkesën përsëri.",
+      t.action === "workflow_publish" && t.userId === access.userId && t.businessId === access.businessId
+        ? { mode: "assistant_strict", result: "BLOCKED", status: "stale_proposal", canPublish: false, canRequestApproval: false,
+          baseRevision: Number.isInteger(t.before?.revision) ? Number(t.before?.revision) : 0, candidateGraphHash: null,
+          findings: [{ code: "expired_approval", message: "Miratimi ka skaduar. Përgatite dhe kontrollo propozimin përsëri." }] }
+        : undefined,
+    );
+  assertEnabled(access, t.action);
+  return t;
+}

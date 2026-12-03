@@ -3,6 +3,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
 import { applyRequestedWorkflow } from "./workflow-apply";
+import { assertEnabled, openTicket, type Access, type Ticket } from "./ticket";
 import { configurationInstructions, workflowPlanningContract, automationInstructions, actionPlanInstructions, workflowEditorInstructions as baseWorkflowInstructions } from "./prompts";
 import { ConfigurationClarification, reviewConfigurationRequest } from "./configuration-review";
 import { parseConfigurationSteps } from "@/lib/actions/operations/configuration-policy";
@@ -31,8 +32,6 @@ export const OWNER_ASSISTANT_PROMPT = (modules: string[], external: boolean) => 
 import { applyWorkflowOperations, workflowProblems, WorkflowProposalError, type WorkflowCard } from "./workflow";
 import { automaticOnlyNodeKinds, emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualNodeKind } from "@/lib/workflows/visual/types";
-import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types";
-import type { PublicationApproval } from "@/lib/workflows/visual/publication-types";
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
@@ -44,7 +43,7 @@ import { randomUUID } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { customProcessRefusal } from "./custom-process-policy";
 import { assistantCapability, proposalOperationKey, trackAssistantExecution, trackAssistantPreparation } from "@/lib/tracking/assistant-events";
-import { encryptSecret, decryptSecret } from "@/lib/crypto/tokens";
+import { encryptSecret } from "@/lib/crypto/tokens";
 import { modelFor } from "@/lib/agents/generate";
 import { assessBusinessCapabilities, summarizeCapabilityAssessments } from "@/lib/capabilities/assessment";
 import { capabilityRegistry } from "@/lib/capabilities/registry";
@@ -70,6 +69,8 @@ import {
   type Preview,
 } from "./model";
 
+export { assertEnabled, openTicket, type Access, type Ticket };
+
 const tables: Record<string, string> = {
   product: "products",
   agent: "ai_agents",
@@ -89,67 +90,6 @@ const columns: Record<string, string> = {
 export type PlanResult = { reportChart?: boolean; saved?: boolean; outcome?: {status: string; action: string; reference: {table: string; id?: string; request_key?: string}}; configuration?: {planId: string; state: "blocked" | "completed"; completed: string[]; total: number}; replacePlan?: boolean; briefing?: import("./briefing-model").Briefing; actionPlan?: ActionPlan; automation?: AutomationProposal; productImport?: ImportSource; clarifying?: boolean; choices?: string[]; message: string; token?: string; preview?: Preview; workflow?: WorkflowCard; editableFlow?: boolean; slots?: string[]; bookingOffer?: { serviceId: string; serviceName: string; date: string; timezone: string };
   /** Cards and tables built by the server from data it read for this reply; display only. */
   blocks?: MessageBlock[] };
-export type Access = {
-  /** Request-scoped user JWT for RLS reads; never persisted or included in model input. */
-  accessToken?: string;
-  userId: string;
-  businessId: string;
-  modules: string[];
-  catalogSource: string;
-};
-export type Ticket = {
-  publicationApproval?: PublicationApproval;
-  simulation?: SimulationBinding;
-  automation?: AutomationProposal;
-  purpose: "business-assistant-v1";
-  userId: string;
-  businessId: string;
-  expires: number;
-  action: Action;
-  id: string;
-  before: Row | null;
-  values: Row;
-  serviceVersion?: { id: string; updatedAt: string };
-};
-export function assertEnabled(access: Access, action: Action) {
-  if (action === "automation_plan") throw new AssistantError("Plani është vetëm për shqyrtim; nuk është konfirmim për ekzekutim.");
-  if (action === "clarify" || action === "configuration_apply" || action.startsWith("operation")) return; // Configuration validates each step's module server-side.
-  if (!access.modules.includes(moduleFor(action)))
-    throw new AssistantError(
-      "Ky funksion nuk është aktiv në hapësirën e biznesit.",
-    );
-  if (action.startsWith("product_") && access.catalogSource === "external")
-    throw new AssistantError(
-      "Ky katalog menaxhohet nga burimi i jashtëm. Ndrysho produktin atje.",
-    );
-}
-export function openTicket(token: string, access: Access): Ticket {
-  let t: Ticket;
-  try {
-    t = JSON.parse(decryptSecret(token));
-  } catch {
-    throw new AssistantError(
-      "Konfirmimi nuk është i vlefshëm. Përgatite kërkesën përsëri.",
-    );
-  }
-  if (
-    t.purpose !== "business-assistant-v1" ||
-    t.userId !== access.userId ||
-    t.businessId !== access.businessId ||
-    !Number.isFinite(t.expires) ||
-    t.expires <= Date.now()
-  )
-    throw new AssistantError(
-      "Konfirmimi ka skaduar ose i përket një hapësire tjetër. Përgatite kërkesën përsëri.",
-      t.action === "workflow_publish" && t.userId === access.userId && t.businessId === access.businessId
-        ? { mode: "assistant_strict", result: "BLOCKED", status: "stale_proposal", canPublish: false, canRequestApproval: false,
-          baseRevision: Number.isInteger(t.before?.revision) ? Number(t.before?.revision) : 0, candidateGraphHash: null,
-          findings: [{ code: "expired_approval", message: "Miratimi ka skaduar. Përgatite dhe kontrollo propozimin përsëri." }] }
-        : undefined,
-    );
-  assertEnabled(access, t.action);
-  return t;
-}
 async function loadRow(access: Access, kind: string, id: string) {
   const db = createServiceSupabase();
   let query = db
