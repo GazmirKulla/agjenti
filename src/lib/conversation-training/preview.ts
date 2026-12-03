@@ -2,7 +2,7 @@ import type { BusinessGrounding, GroundedKnowledge, GroundedService } from "@/li
 import type { TrainingMemory } from "@/lib/agents/training/model";
 import type { AgentConfigurationPreview } from "@/lib/agents/communication-configuration";
 import { defaultCommunicationPolicy, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
-import { operationId, withStyleBlock } from "./apply";
+import { operationId, withStyleBlock } from "./apply-model";
 import type { Edit } from "./review";
 
 /** What a training session would change, held in memory for an isolated test turn:
