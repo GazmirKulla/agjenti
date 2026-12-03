@@ -285,7 +285,9 @@ async function openConversation(supabase: Db, message: NormalizedIncomingMessage
     participant_display_name: sender.displayName,
     [adapter.connection]: conn.id,
     status: "active",
-    auto_reply: Boolean(receiver.businessAutoReply),
+    // No copy of the business switch: a thread opened while replies were off must answer once they are turned on.
+    // Only a staff hand-off (paused, false) or a resume (active, true) sets the conversation's own value.
+    auto_reply: null,
     previous_conversation_id: last?.id ?? null,
     ...preview,
   }).select("id").single();

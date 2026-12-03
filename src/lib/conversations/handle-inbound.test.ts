@@ -933,13 +933,13 @@ describe("inbound steps", () => {
   });
 
   describe("the conversation", () => {
-    it("opens a new conversation with the business's policy and the sender's profile, and its live state", async () => {
+    it("opens a new conversation that follows the business switch, with the sender's profile and its live state", async () => {
       newConversation = true;
       await handleInboundMessage(message, queuedJob());
       expect(mocks.profile).toHaveBeenCalledWith("customer-ig", "fake-meta-token");
       expect(writes.find(w => w.table === "conversations" && w.operation === "insert")?.data).toMatchObject({
         business_id: "business-a", instagram_participant_id: "customer-ig", instagram_connection_id: "connection-a", channel: "instagram",
-        participant_username: "customer_ig", participant_display_name: "Klient Test", status: "active", auto_reply: true,
+        participant_username: "customer_ig", participant_display_name: "Klient Test", status: "active", auto_reply: null,
         last_message_preview: "Bluzë", unread_count: 1 });
       expect(writes.find(w => w.table === "conversation_states" && w.operation === "insert")?.data).toMatchObject({
         conversation_id: "conversation-a", business_id: "business-a", status: "in_progress", collected: initialSnapshot("business-a", "conversation-a", "live") });
