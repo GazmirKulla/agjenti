@@ -6,7 +6,8 @@ import type { InstagramBusinessProfile } from "@/lib/instagram/business-profile"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { businessProfiles } from "@/lib/onboarding/rules";
-import { DiscoveryScanDialog, type ScanJob } from "./scan-dialog";
+import { DiscoveryScanDialog } from "./scan-dialog";
+import type { ScanJob } from "@/lib/discovery/previews";
 import "./discovery.css";
 
 type Job = ScanJob & { note: string; warnings: string[]; knowledgeCount?: number; inactiveKnowledgeCount?: number; contextPrepared?: boolean; website: string | null; canResume: boolean };

@@ -6,8 +6,7 @@ import { enqueuePublicInstagram, enqueueWebsiteReview } from "./queue";
 import { connectedToAnotherBusiness, CONNECTED_ELSEWHERE_MESSAGE, EMPTY_PROFILE_MESSAGE, emptyPublicProfile, recentPublicRead } from "@/lib/instagram/account-rules";
 import { normalizeWebsite } from "./onboarding-sources";
 import { jobProgress } from "./review";
-import { discoveryPreviews } from "./previews";
-import type { ScanJob } from "@/components/setup/scan-dialog";
+import { discoveryPreviews, type ScanJob } from "./previews";
 
 /** Onboarding step 2, "Where the agent learns from":
  *  1. preview: the public Instagram profile and the website's first page, shown

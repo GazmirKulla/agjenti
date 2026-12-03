@@ -3,14 +3,9 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { IMAGE_BATCH_SIZE } from "@/lib/discovery/images";
-import type { ScanPreview } from "@/lib/discovery/previews";
+import type { ScanJob, ScanPreview } from "@/lib/discovery/previews";
 import "./scan-dialog.css";
 
-export type ScanJob = {
-  id: string; source: "instagram" | "website"; status: string; stage: string;
-  progress: number; error: string | null; postCount: number; imageCount: number;
-  previews?: ScanPreview[]; pageCount?: number; nextImage?: number;
-};
 const stageCopy: Record<string, string> = {
   capture: "Leximi i postimeve",
   text: "Leximi i teksteve",
