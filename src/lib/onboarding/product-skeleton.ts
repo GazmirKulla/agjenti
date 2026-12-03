@@ -1,6 +1,6 @@
 import OpenAI from "@/lib/ai/openai";
 import { prompt } from "@/lib/ai/prompts/files";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { value, type Draft } from "@/lib/business-intelligence/model";
 import { fieldKey, parseBusinessFields, type BusinessField } from "@/lib/items/fields";
 import type { StockMode } from "@/lib/products/stock";

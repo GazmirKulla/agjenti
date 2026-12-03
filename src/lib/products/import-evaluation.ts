@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import type { Access } from "@/lib/business-assistant/service";
 import { loadItemSetup } from "@/lib/items/business";
 import { openImportToken, prepareImport } from "./import-service";

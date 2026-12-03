@@ -44,7 +44,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { customProcessRefusal } from "./custom-process-policy";
 import { assistantCapability, proposalOperationKey, trackAssistantExecution, trackAssistantPreparation } from "@/lib/tracking/assistant-events";
 import { encryptSecret } from "@/lib/crypto/tokens";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import { assessBusinessCapabilities, summarizeCapabilityAssessments } from "@/lib/capabilities/assessment";
 import { capabilityRegistry } from "@/lib/capabilities/registry";
 import {

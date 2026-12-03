@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import type { Draft } from "@/lib/business-intelligence/model";
 
 /** Prompt text: prompts/burimet/rruga-e-klientit.md */

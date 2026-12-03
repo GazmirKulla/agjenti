@@ -1,7 +1,7 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import { createHash } from "node:crypto";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import type { Access, PlanResult } from "@/lib/business-assistant/service";
 import { persistedTurn, PersistenceError, readConversation, writeConversation, type DurableRequest } from "@/lib/business-assistant/persistence";
 import type { ConversationView } from "@/lib/business-assistant/persistence-model";

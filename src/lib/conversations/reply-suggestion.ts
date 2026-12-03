@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import OpenAI from "@/lib/ai/openai";
 import { prompt } from "@/lib/ai/prompts/files";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { agentConfigurationColumns } from "@/lib/agents/configuration";
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { communicationPolicyInstructions, parseCommunicationPolicy } from "@/lib/agents/communication-policy";

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import { prompt } from "@/lib/ai/prompts/files";
 import { zonedParts } from "@/lib/calendar/model";
 import { loadOrderProducts, type OrderProduct } from "@/lib/products/order-products";

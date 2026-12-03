@@ -11,7 +11,7 @@ import { agentConfigurationColumns, configurationRead } from "@/lib/agents/confi
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction, snapshotExternalActions } from "@/lib/runtime/execution-context";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { initialSnapshot, TransitionError, type InstanceStatus, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";

@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import type { ConversationStatePayload } from "@/lib/workflows/engine";
 import type { ConversationMessage } from "@/lib/workflows/guidance";
 import { reactionCapabilities } from "./reactions";

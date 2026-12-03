@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { z } from "zod";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 

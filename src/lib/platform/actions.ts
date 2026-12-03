@@ -4,7 +4,7 @@ import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { normalizeOnboardingSteps } from "@/lib/onboarding/model";
 import { clearModelChoiceCache, loadModelTiers, MODEL_PATTERN, verifyModel } from "@/lib/ai/model-choice";
-import { MODEL_ROLES } from "@/lib/agents/model";
+import { MODEL_ROLES } from "@/lib/ai/model-roles";
 import { normalizeLearningSettings } from "@/lib/conversation-learning/settings";
 export async function saveAppSettings(form: FormData) {
   const user = await getSessionUser();

@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { renderActionMessage } from "@/lib/actions/workflow";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { type RuntimeNotice, type Snapshot } from "./contracts";

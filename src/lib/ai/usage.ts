@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { after } from "next/server";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { roleOf } from "@/lib/agents/model";
+import { roleOf } from "@/lib/ai/model-roles";
 import { effectiveModel, requestModel, rewriteRequestModel } from "./model-choice";
 
 const scope = new AsyncLocalStorage<{ businessId?: string }>();

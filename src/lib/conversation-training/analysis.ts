@@ -1,5 +1,5 @@
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { prompt } from "@/lib/ai/prompts/files";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { CONTACT_MARKS } from "@/lib/conversation-learning/transcripts";

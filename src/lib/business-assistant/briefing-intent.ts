@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { briefingPeriods, type BriefingPeriod } from "./briefing-model";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";

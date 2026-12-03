@@ -1,5 +1,5 @@
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { type Observation, type Snapshot } from "./contracts";
 import { observationContext, observationHandles, observationInstructions, observationSchema, parseObservation, resolveObservation } from "./observation";
 import { requestMessages, type Environment } from "./transition";

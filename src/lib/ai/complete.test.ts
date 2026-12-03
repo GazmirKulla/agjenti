@@ -5,7 +5,8 @@ vi.mock("openai", () => ({
     responses = { create: mocks.create };
   },
 }));
-vi.mock("@/lib/agents/generate", () => ({
+vi.mock("@/lib/ai/model-roles", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/ai/model-roles")>(),
   agentModel: () => "test-model",
   modelFor: () => "test-model",
 }));

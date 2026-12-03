@@ -1,7 +1,7 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
 import { withAiUsage } from "@/lib/ai/usage";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { readPublicMaterial } from "@/lib/business-assistant/public-page";
 import { readablePageText } from "@/lib/products/page-extract";

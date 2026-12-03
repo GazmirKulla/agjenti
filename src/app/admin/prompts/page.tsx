@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageHeading } from "@/components/dashboard/ui";
 import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
-import { promptCatalog, PROMPT_AREAS, type PromptArea, type PromptModel } from "@/lib/ai/prompts/catalog";
+import { promptCatalog, PROMPT_AREAS, type PromptArea, type PromptModel } from "@/lib/admin/prompt-catalog";
 import "./prompts.css";
 
 export const metadata = { title: "Promptet | Agjenti.app" };

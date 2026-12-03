@@ -1,7 +1,7 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { capabilityRegistry } from "./registry";
 import { modelJsonSchema } from "@/lib/ai/model-schema";

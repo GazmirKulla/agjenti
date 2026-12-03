@@ -1,6 +1,6 @@
 import { withAiUsage } from "@/lib/ai/usage";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { prompt } from "@/lib/ai/prompts/files";
 import { recordSystem } from "@/lib/tracking/system-events";
 

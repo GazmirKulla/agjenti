@@ -1,5 +1,5 @@
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 
 export async function completeText(params: {
   instructions: string;

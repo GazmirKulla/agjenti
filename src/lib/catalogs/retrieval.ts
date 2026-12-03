@@ -2,7 +2,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import type { TraceObserver } from "@/lib/conversations/trace";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { catalogRequirementsSchema, readCatalogRequirements } from "./requirements-contract";
 import { EMBEDDING_MODEL, EMBEDDING_DIMENSIONS, type Catalog } from "./model";

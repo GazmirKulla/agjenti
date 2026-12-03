@@ -1,6 +1,6 @@
 import { communicationPolicyInstructions } from "@/lib/agents/communication-policy";
 import { trainingPrompt } from "@/lib/agents/training/model";
-import { listPromptFiles, placeholders } from "./files";
+import { listPromptFiles, placeholders } from "@/lib/ai/prompts/files";
 
 /** The admin catalog of AI prompts: the files in /prompts (what the code
  * reads) plus the two parts the code builds from each agent's settings.

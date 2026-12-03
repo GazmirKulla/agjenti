@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { fetchPublicDocument } from "@/lib/products/import-url";
 import { extractWebsite } from "@/lib/business-intelligence/ingestion";

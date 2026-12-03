@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/dashboard/action-form";
 import { Icon } from "@/components/dashboard/icon";
 import { PageHeading } from "@/components/dashboard/ui";
 import { questions } from "@/lib/onboarding/model";
-import { agentModel, MODEL_ROLES } from "@/lib/agents/model";
+import { agentModel, MODEL_ROLES } from "@/lib/ai/model-roles";
 import { loadModelTiers, MODEL_SUGGESTIONS, ROLE_LABELS } from "@/lib/ai/model-choice";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import "./settings.css";

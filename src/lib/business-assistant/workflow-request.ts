@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { visualGraphHash } from "@/lib/workflows/visual/graph-hash";
 import type { VisualGraph } from "@/lib/workflows/visual/types";
 import { AssistantError } from "./model";

@@ -1,5 +1,5 @@
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/tokens";
 
 export const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;

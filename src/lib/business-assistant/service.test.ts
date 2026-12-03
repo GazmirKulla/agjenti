@@ -18,7 +18,7 @@ vi.mock("@/lib/calendar/service", () => ({
   persistBooking: m.persist,
   bookingColumns: "id,revision",
 }));
-vi.mock("@/lib/agents/generate", () => ({ agentModel: () => "test", modelFor: () => "test" }));
+vi.mock("@/lib/ai/model-roles", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/ai/model-roles")>(), agentModel: () => "test", modelFor: () => "test" }));
 import { encryptSecret } from "@/lib/crypto/tokens";
 import {
   searchContext,

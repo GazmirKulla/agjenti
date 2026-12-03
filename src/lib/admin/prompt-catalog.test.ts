@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({}) }));
-import { promptCatalog, PROMPT_AREAS } from "./catalog";
+import { promptCatalog, PROMPT_AREAS } from "./prompt-catalog";
 import { CUSTOMER_REPLY_PROMPT } from "@/lib/orchestration/respond";
 import { OWNER_ASSISTANT_PROMPT } from "@/lib/business-assistant/service";
 import { SOURCE_EXTRACTION_PROMPT, ONBOARDING_EXTRACTION_PROMPT } from "@/lib/business-intelligence/normalization";

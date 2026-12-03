@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/generate";
+import { modelFor } from "@/lib/ai/model-roles";
 import { emptyAnswers, initialInstructions, basicInstructions, parseAnswers } from "@/lib/onboarding/model";
 import { businessCategories } from "@/lib/onboarding/categories";
 import { allowedOfferings, businessProfiles, offeringChoices, buildBusinessProfile } from "@/lib/onboarding/rules";

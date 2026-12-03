@@ -3,7 +3,7 @@ import { assistantRequestId } from "@/lib/tracking/assistant-request";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { failureCode } from "@/lib/tracking/failure";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { authenticatedReadClient } from "@/lib/auth/read-client";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { loadBusinessReport } from "@/lib/reports/service";

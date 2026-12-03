@@ -1,7 +1,7 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import { AsyncLocalStorage } from "node:async_hooks";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { readSelection, selectionModelSchema, type SemanticCandidate } from "./selection-contract";
 
 /** Prompt text: prompts/agjenti-i-klienteve/njohja-e-produktit (identity) dhe zgjedhja-e-njohurive.md */

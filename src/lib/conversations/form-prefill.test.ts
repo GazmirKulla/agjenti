@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/ai/openai", () => ({ default: class {} }));
-vi.mock("@/lib/agents/generate", () => ({ modelFor: () => "test" }));
+vi.mock("@/lib/ai/model-roles", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/ai/model-roles")>(), modelFor: () => "test" }));
 vi.mock("@/lib/orchestration/version-store", () => ({ compileProcessVersion: () => [], loadCurrentLinearVersions: async () => [] }));
 vi.mock("./context", () => ({ fieldPresentation: () => ({ label: null, missing: null }), loadConversationContext: async () => null }));
 

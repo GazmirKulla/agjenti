@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/dashboard/action-form";
 import { BusinessNameField } from "@/components/dashboard/business-name-field";
 import { DeleteBusinessPanel } from "@/components/dashboard/delete-business";
 import { loadPlatformUsage } from "@/lib/admin/usage";
-import { MODEL_ROLES } from "@/lib/agents/model";
+import { MODEL_ROLES } from "@/lib/ai/model-roles";
 import { clearModelChoiceCache, loadModelTiers, ROLE_LABELS, tierModel } from "@/lib/ai/model-choice";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { PageHeading, StatusBadge } from "@/components/dashboard/ui";

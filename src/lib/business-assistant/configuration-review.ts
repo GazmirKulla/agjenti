@@ -1,6 +1,6 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import type { ConfigurationAuthority, ConfigurationStep } from "@/lib/actions/operations/configuration-policy";
 import { AssistantError } from "./model";
 import { recordSystem } from "@/lib/tracking/system-events";

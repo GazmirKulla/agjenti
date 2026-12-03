@@ -1,7 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { withAiUsage } from "@/lib/ai/usage";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { prompt } from "@/lib/ai/prompts/files";
 import { processConversationMessage } from "@/lib/conversations/process-conversation-message";
 import { readTestSession } from "@/lib/agents/test-chat/session";

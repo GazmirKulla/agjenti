@@ -1,7 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { withAiUsage } from "@/lib/ai/usage";
 import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/agents/model";
+import { modelFor } from "@/lib/ai/model-roles";
 import { prompt } from "@/lib/ai/prompts/files";
 import { agentProfileContext, readProfile, statedSections } from "@/lib/business-profile/model";
 import type { ConfigurationRequest } from "@/lib/agent-configuration/service";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelFor, roleOf } from "@/lib/agents/model";
+import { modelFor, roleOf } from "@/lib/ai/model-roles";
 import { MODEL_PATTERN, requestModel, rewriteRequestModel, tierModel, type ModelTier } from "./model-choice";
 
 const group: ModelTier = { id: "high", label: "High", position: 2, customer_model: "gpt-5-mini", assistant_model: "gpt-5", utility_model: null };

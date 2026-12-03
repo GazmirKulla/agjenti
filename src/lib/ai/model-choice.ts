@@ -1,4 +1,4 @@
-import { agentModel, roleOf, type ModelRole } from "@/lib/agents/model";
+import { agentModel, roleOf, type ModelRole } from "@/lib/ai/model-roles";
 import { createServiceSupabase } from "@/lib/supabase/service";
 
 /** Valid OpenAI model id shape; the database enforces the same pattern. */
