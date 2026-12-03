@@ -2,17 +2,15 @@ import { getDashboardTranslator } from "@/lib/dashboard/language/server";
 import { InboxRefresh } from "./inbox-refresh";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { loadInboxPage, loadThreadConversation, loadThreadPage, type InboxRow, type ThreadConversation } from "@/lib/conversations/inbox-read";
-import { loadInboxVersion } from "@/lib/conversations/inbox-version";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import type { InboxRow, ThreadConversation } from "@/lib/conversations/inbox-read";
+import { readInboxWorkspace } from "@/lib/conversations/inbox-workspace-reads";
+import { waitingConversations, waitingInConversation } from "@/lib/knowledge/requests";
 import { ThreadClient } from "@/app/b/[slug]/inbox/[conversationId]/thread-client";
 import { getSessionUser } from "@/lib/tenant/access";
 import { ConversationPanel } from "./conversation-panel";
-import { loadConversationContext } from "@/lib/conversations/context";
 import { InboxList } from "./inbox-list";
 import type { LeadFilter } from "@/lib/leads/model";
 import { EmptyState, PageHeading } from "./ui";
-import { waitingConversations, waitingInConversation } from "@/lib/knowledge/requests";
 import { KnowledgeWait } from "@/components/learn/knowledge-wait";
 
 export async function InboxWorkspace({
@@ -32,29 +30,9 @@ export async function InboxWorkspace({
   const t = await getDashboardTranslator();
   const user = await getSessionUser();
   if (!user) notFound();
-  const db = createServiceSupabase();
   const selected = conversationId;
-  const settle = <T,>(promise: Promise<T>) =>
-    promise.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
-  // Everything this page reads, in parallel: opening a conversation waits for the slowest read, not their sum.
-  const [instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, waitingList, waitingHere] = await Promise.all([
-    db.from("instagram_connections").select("status,expires_at").eq("business_id", businessId).neq("status", "disconnected").maybeSingle(),
-    db.from("whatsapp_connections").select("status").eq("business_id", businessId).maybeSingle(),
-    settle(loadInboxPage(db, businessId, { lead })),
-    selected ? settle(loadThreadConversation(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),
-    selected ? settle(loadThreadPage(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),
-    selected ? settle(loadConversationContext(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),
-    selected
-      ? db.from("integration_logs").select("id,target,status,error,created_at").eq("business_id", businessId)
-          .order("created_at", { ascending: false }).limit(8)
-      : Promise.resolve({ data: null, error: null }),
-    // Fingerprint of what this render shows: the client refreshes only when it changes.
-    settle(loadInboxVersion(db, businessId, selected ?? null)),
-    // Where the agent understood that this customer needs a person: the message it came from, this conversation only.
-    selected
-      ? db.from("capability_events").select("point,reason,ref,created_at").eq("business_id", businessId).eq("conversation_id", selected)
-          .eq("capability", "customer.escalation").eq("mode", "live").like("ref", "message:%").order("created_at", { ascending: false }).limit(20)
-      : Promise.resolve({ data: null, error: null }),
+  const [{ instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult }, waitingList, waitingHere] = await Promise.all([
+    readInboxWorkspace(businessId, selected, lead),
     // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
     waitingConversations(businessId).catch(() => new Map<string, string | null>()),
     selected ? waitingInConversation(businessId, selected).catch(() => []) : Promise.resolve([]),

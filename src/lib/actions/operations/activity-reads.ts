@@ -1,0 +1,17 @@
+import { createServiceSupabase } from "@/lib/supabase/service";
+import type { CommandActor } from "@/lib/actions/command-actor";
+
+/** The owner's own multi-step plans and follow-up notices, newest first. The actor carries the checked access. */
+export async function readOperationActivity(actor: CommandActor) {
+  const db = createServiceSupabase();
+  const [plans, events] = await Promise.all([
+    db.from("business_operation_plans").select("id,title,state,steps,created_at,updated_at").eq("business_id", actor.business.id).eq("user_id", actor.userId).order("updated_at", { ascending: false }).limit(20),
+    db.from("business_attention_events").select("id,title,detail,href,created_at").eq("business_id", actor.business.id).eq("user_id", actor.userId).order("created_at", { ascending: false }).limit(20),
+  ]);
+  return { plans, events };
+}
+
+/** The state of each step's request, for the plans' progress. */
+export async function readOperationReceipts(actor: CommandActor, ids: string[]) {
+  return ids.length ? await createServiceSupabase().from("business_operation_receipts").select("id,state").eq("business_id", actor.business.id).eq("user_id", actor.userId).in("id", ids) : { data: [], error: null };
+}

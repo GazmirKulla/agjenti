@@ -1,6 +1,5 @@
 import { getDashboardStats } from "@/lib/dashboard/stats";
 import Link from "next/link";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import { Icon } from "./icon";
 import {
   EmptyState,
@@ -13,7 +12,7 @@ import { TrendChart } from "./trend-chart";
 import type { DashboardProfile } from "@/lib/dashboard/modules/types";
 import { legacyDashboardProfile } from "@/lib/dashboard/profile/legacy";
 import { resolveWidgets } from "@/lib/dashboard/widgets/resolver";
-import { loadBusinessLogos } from "@/lib/businesses/logo";
+import { readOverviewLogos, readOverviewRows } from "@/lib/dashboard/overview-reads";
 import { BusinessAvatar } from "./business-avatar";
 
 export async function Overview({
@@ -25,32 +24,16 @@ export async function Overview({
   dashboardProfile?: DashboardProfile;
   compact?: boolean;
 }) {
-  const db = createServiceSupabase();
   const base = business ? `/b/${business.slug}` : "/admin";
-  let recentQuery = db
-    .from("conversations")
-    .select(
-      "id,business_id,last_message_preview,status,customers(display_name,username),businesses(name,slug)",
-    )
-    .order("last_message_at", { ascending: false })
-    .limit(5);
-  if (business) recentQuery = recentQuery.eq("business_id", business.id);
-  const [stats, recentResult, businessesResult] = await Promise.all([
+  const [stats, { recentResult, businessesResult }] = await Promise.all([
     getDashboardStats(business?.id),
-    recentQuery,
-    business
-      ? Promise.resolve({ data: null, error: null })
-      : db
-          .from("businesses")
-          .select("id,name,slug,auto_reply")
-          .order("created_at", { ascending: false })
-          .limit(5),
+    readOverviewRows(business?.id),
   ]);
   if (recentResult.error || businessesResult.error)
     throw new Error("Nuk u ngarkuan të dhënat e panelit.");
   const recent = recentResult.data;
   const businesses = businessesResult.data;
-  const logos = await loadBusinessLogos(db, (businesses ?? []).map(b => b.id));
+  const logos = await readOverviewLogos((businesses ?? []).map(b => b.id));
   const { agents, paused, trend } = stats;
   const widgets = resolveWidgets(dashboardProfile, stats, {
     business: Boolean(business),
