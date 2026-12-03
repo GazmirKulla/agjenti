@@ -1,6 +1,5 @@
 import { prompt } from "@/lib/ai/prompts/files";
-import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/ai/model-roles";
+import { structured } from "@/lib/ai/model";
 import { briefingPeriods, type BriefingPeriod } from "./briefing-model";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";
@@ -23,13 +22,7 @@ export const BRIEFING_INTENT_PROMPT = () => prompt("asistenti/permbledhja-e-peri
 /** Read-only semantic shortcut. All other requests retain the existing assistant path. */
 export async function briefingQuestion(text: string): Promise<BriefingPeriod | null> {
   if (!text.trim() || !process.env.OPENAI_API_KEY?.trim()) return null;
-  try {
-    const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 5000, maxRetries: 0 }).responses.create({
-      model: modelFor("utility"), store: false, max_output_tokens: 150,
-      instructions: BRIEFING_INTENT_PROMPT(),
-      input: text,
-      text: { format: { type: "json_schema", name: "briefing_intent", strict: true, schema: briefingSchema } },
-    });
-    return readBriefingIntent(JSON.parse(response.output_text), text);
-  } catch { return null; }
+  const read = await structured({ role: "utility", name: "briefing_intent", schema: briefingContract, timeoutMs: 5000, maxOutputTokens: 150,
+    instructions: BRIEFING_INTENT_PROMPT(), input: text });
+  return read.ok ? readBriefingIntent(read.value, text) : null;
 }

@@ -16,17 +16,17 @@ beforeEach(()=>{
 });
 afterEach(()=>vi.unstubAllEnvs());
 it.each([["Grafik i porosive për 7 ditët e fundit",7,"line"],["Show orders over the last 30 days",30,"bar"],["Zeige Bestellungen der letzten 90 Tage",90,"line"]])("validates structured interpretation in any language: %s",async(text,range,kind)=>{
- vi.stubEnv("OPENAI_API_KEY","test"); m.create.mockResolvedValue({output_text:JSON.stringify({range,kind,evidence:text})});
+ vi.stubEnv("OPENAI_API_KEY","test"); m.create.mockResolvedValue({status:"completed",output_text:JSON.stringify({range,kind,evidence:text})});
  expect(await reportChartQuestion(String(text))).toEqual({range,kind});
 });
 it("passes context for follow-ups and rejects ungrounded, extra or failed model outputs",async()=>{
  vi.stubEnv("OPENAI_API_KEY","test");
  const history=[{role:"assistant" as const,content:"Orders in the last 7 days"}];
- m.create.mockResolvedValue({output_text:JSON.stringify({range:30,kind:"line",evidence:"30"})});
+ m.create.mockResolvedValue({status:"completed",output_text:JSON.stringify({range:30,kind:"line",evidence:"30"})});
  expect(await reportChartQuestion("Po për 30 ditë?",history)).toEqual({range:30,kind:"line"});
  expect(JSON.parse(m.create.mock.calls[0][0].input).history).toEqual(history);
  for(const value of [{range:30,kind:"line",evidence:"not present"},{range:365,kind:"line",evidence:"30"},{range:30,kind:"line",evidence:"30",execute:true},{range:null,kind:null,evidence:null}]) {
-  m.create.mockResolvedValue({output_text:JSON.stringify(value)}); expect(await reportChartQuestion("30")).toBeNull();
+  m.create.mockResolvedValue({status:"completed",output_text:JSON.stringify(value)}); expect(await reportChartQuestion("30")).toBeNull();
  }
  m.create.mockRejectedValue(Error("offline"));expect(await reportChartQuestion("orders 30 days")).toBeNull();
 });

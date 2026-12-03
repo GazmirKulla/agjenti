@@ -9,7 +9,7 @@ it.each([
   ["Më jep përmbledhjen e javës.", "week", "javës"],
 ])("validates a semantic period with exact evidence: %s", async (text,period,evidence) => {
   vi.stubEnv("OPENAI_API_KEY","test");
-  provider.create.mockResolvedValue({output_text:JSON.stringify({period,evidence})});
+  provider.create.mockResolvedValue({status:"completed",output_text:JSON.stringify({period,evidence})});
   expect(await briefingQuestion(text)).toBe(period);
 });
 it.each([
@@ -17,7 +17,7 @@ it.each([
   {period:null,evidence:null}, {period:"today",evidence:"today",execute:true},
 ])("rejects unsupported or ungrounded observations %j",async value => {
   vi.stubEnv("OPENAI_API_KEY","test");
-  provider.create.mockResolvedValue({output_text:JSON.stringify(value)});
+  provider.create.mockResolvedValue({status:"completed",output_text:JSON.stringify(value)});
   expect(await briefingQuestion("Summary today")).toBeNull();
 });
 it("leaves provider failure to the existing assistant path without word matching", async () => {
