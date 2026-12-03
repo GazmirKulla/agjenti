@@ -421,6 +421,18 @@
       ],
       "description": "Record evidence explicitly supplied by staff for an uncertain order. status accepted/rejected; accepted requires verified externalOrderId. Never invent evidence or resend the order."
     },
+    "order.delivery": {
+      "title": "Ndrysho dërgesën e porosisë",
+      "module": "orders",
+      "fields": [
+        "orderNumber",
+        "method",
+        "zone",
+        "payment",
+        "fields"
+      ],
+      "description": "Change how an existing order is delivered and paid, after it was placed: orderNumber is the order's permanent number; method, zone and payment are labels (or ids) from Cilësimet → Dorëzimi dhe pagesa, each omitted one stays as the order has it; fields holds the method's details to change (city, address, zip, floor, landmark, email, note, country), the others kept from the order. The server computes the fee and the new total and shows them before confirmation. An order on the business website changes only when the website accepts it. Never use it for a new order or to change the items."
+    },
     "order.submit": {
       "title": "Dërgo porosinë e konfirmuar",
       "module": "orders",
@@ -528,6 +540,7 @@
     "assistant.conversation.resume",
     "assistant.conversation.pause",
     "assistant.order.reconcile",
+    "assistant.order.delivery",
     "assistant.order.submit"
   ],
   "assistant": {
@@ -1740,6 +1753,24 @@
       "agent": "assistant",
       "module": "orders",
       "label": "Regjistro verifikimin e porosisë",
+      "entry": "requested",
+      "exits": {
+        "proposed": "neutral",
+        "answered": "neutral",
+        "clarified": "neutral",
+        "refused": "failure",
+        "failed": "failure",
+        "executed": "success",
+        "execution_failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/tracking/assistant-events.ts"
+      ]
+    },
+    "assistant.order.delivery": {
+      "agent": "assistant",
+      "module": "orders",
+      "label": "Ndrysho dërgesën e porosisë",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

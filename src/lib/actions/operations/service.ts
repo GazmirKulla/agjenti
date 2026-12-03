@@ -19,6 +19,7 @@ import type { Ticket } from "@/lib/business-assistant/service";
 import { prepareCommunicationConfiguration } from "@/lib/agents/communication-configuration";
 import { prepareProductRemoval, executeProductRemoval, type RemovalRow } from "@/lib/products/removal";
 import { OperationError } from "./error";
+import { applyDeliveryChange, DeliveryChangeError, prepareDeliveryChange, type PreparedDeliveryChange } from "@/lib/orders/delivery-change";
 import { saveBusinessService } from "@/lib/services/commands";
 import { serviceColumns, parseService } from "@/lib/services/model";
 import { parseProductForm } from "@/lib/products/parse";
@@ -207,6 +208,12 @@ const readers: Partial<Record<OperationKey, Reader>> = {
     if (input.revision !== snapshot.revision) throw Error("Mësimi ndryshoi. Rishqyrtoje.");
     return { snapshot };
   },
+  "order.delivery": async (businessId, _userId, input) => {
+    try {
+      const prepared = await prepareDeliveryChange(businessId, input);
+      return { snapshot: { delivery: prepared }, subject: prepared.orderNumber ? `Porosia #${prepared.orderNumber}` : "Porosia" };
+    } catch (error) { throw new OperationError(error instanceof DeliveryChangeError ? error.message : "Porosia nuk u lexua. Provo përsëri."); }
+  },
   "attention.configure": async (businessId, userId, input) => {
     if (typeof input.enabled !== "boolean") throw Error("Specifiko Po ose Jo për njoftimet.");
     const current = await createServiceSupabase().from("business_attention_preferences").select("enabled").eq("business_id", businessId).eq("user_id", userId).maybeSingle();
@@ -314,6 +321,10 @@ export async function prepareOperation(businessId: string, userId: string, key: 
   let snapshot = current.snapshot ?? {};
   const preview = operationPreview(operation, input, snapshot, current.subject ?? actor.business.name);
   if (isSettingsOperation(operation)) snapshot = await settingsPreview(businessId, operation, input, preview);
+  if (operation === "order.delivery") {
+    preview.fields = (snapshot.delivery as PreparedDeliveryChange).lines;
+    preview.notice = "Tarifa dhe totali llogariten nga serveri sipas Dorëzimit dhe pagesës. Nëse porosia është te webi i biznesit, ndryshon vetëm kur webi e pranon.";
+  }
   const requestId = randomUUID();
   if (configurationKeys.has(operation)) snapshot = await reviewConfiguration(businessId, operation, input, snapshot, requestId, preview);
   if (operation === "agent.restore") restorePreview(snapshot, preview);
@@ -432,6 +443,9 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
   } else if (key === "conversation.pause") {
     const result = await stopConversation(businessId, String(input.id), "pause", String(before.updated_at));
     if ("error" in result) throw Error(result.error);
+  } else if (key === "order.delivery") {
+    try { return await applyDeliveryChange(businessId, userId, before.delivery as PreparedDeliveryChange, prepared.requestId); }
+    catch (error) { throw new OperationError(error instanceof Error ? error.message : "Dorëzimi nuk u ndryshua."); }
   } else if (key === "order.submit") {
     const receipt = await submitConfirmedOrder({ businessId, userId, conversationId: String(input.conversationId), expectedRevision: Number(before.stateRevision) });
     return { message: `Rezultati i porosisë: ${receipt.status}.`, path: "orders" };

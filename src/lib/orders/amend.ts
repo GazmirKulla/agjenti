@@ -16,14 +16,19 @@ export type OrderChangeValues = {
   note?: string | null;
   /** All the items after the change, as "Krijo porosi" sends them; the database prices them. */
   lines?: ManualOrderLine[];
+  /** A new delivery from the business's configuration; the database checks it and computes its fee. */
+  fulfillment?: DeliveryChoice;
 };
+export type DeliveryChoice = { methodId: string; zoneId?: string | null; paymentId?: string | null; fields?: Record<string, string> };
+/** A delivery as an order or a stored change holds it (order_fulfillment's snapshot). */
+export type DeliverySnapshot = { fulfillment: Record<string, unknown> | null; delivery: Record<string, string> | null; payment: Record<string, unknown> | null; fee: number | null };
 /** A change as stored: the items priced, with the new total. */
-export type StoredChangeValues = Omit<OrderChangeValues, "lines"> & { lines?: PricedLine[]; total?: number; currency?: string };
+export type StoredChangeValues = Omit<OrderChangeValues, "lines" | "fulfillment"> & { lines?: PricedLine[]; total?: number; currency?: string; fulfillment?: DeliverySnapshot };
 export type OrderChange = {
   changeId: string;
   status: "pending" | "accepted" | "rejected" | "uncertain";
   external: boolean;
-  before: { customer: Record<string, string | null>; note: string | null; lines?: PricedLine[]; total?: number | null; currency?: string | null };
+  before: { customer: Record<string, string | null>; note: string | null; lines?: PricedLine[]; total?: number | null; currency?: string | null; fulfillment?: DeliverySnapshot };
   changes: StoredChangeValues;
   error: string | null;
   createdAt: string;
@@ -45,6 +50,11 @@ const errors: Record<string, [string, number]> = {
   not_synced: ["Ky produkt nuk është rifreskuar ende nga webi i biznesit. Rifreskoje te Produktet dhe provo përsëri.", 409],
   unmapped_variant: ["Ky variant nuk është i lidhur me webin e biznesit.", 409],
   files_unavailable: ["Fotot e porosisë nuk u përgatitën për webin. Provo përsëri.", 503],
+  fulfillment_changed: ["Mënyra, zona ose pagesa nuk është (më) te Dorëzimi dhe pagesa i biznesit.", 409],
+  fulfillment_unavailable: ["Biznesi nuk ka mënyra dorëzimi të konfiguruara te Cilësimet → Dorëzimi dhe pagesa.", 409],
+  fulfillment_not_allowed: ["Një produkt i porosisë nuk dërgohet me këtë mënyrë.", 409],
+  delivery_details_required: ["Mungon një e dhënë e detyrueshme e kësaj mënyre dorëzimi (p.sh. adresa).", 400],
+  invalid_fulfillment: ["Të dhënat e dorëzimit nuk janë të vlefshme.", 400],
 };
 /** The website's own refusal codes, in the owner's words. */
 const websiteRefusals: Record<string, string> = {
@@ -59,7 +69,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readChangeValues(raw: unknown): OrderChangeValues | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const body = raw as Record<string, unknown>;
-  if (Object.keys(body).some((k) => k !== "customer" && k !== "note" && k !== "lines")) return null;
+  if (Object.keys(body).some((k) => k !== "customer" && k !== "note" && k !== "lines" && k !== "fulfillment")) return null;
   const text = (v: unknown) => (v === null || typeof v === "string" ? v : undefined);
   const out: OrderChangeValues = {};
   if (body.customer !== undefined) {
@@ -80,7 +90,27 @@ export function readChangeValues(raw: unknown): OrderChangeValues | null {
     if (!lines) return null;
     out.lines = lines;
   }
+  if (body.fulfillment !== undefined) {
+    const choice = readDeliveryChoice(body.fulfillment);
+    if (!choice) return null;
+    out.fulfillment = choice;
+  }
   return Object.keys(out).length ? out : null;
+}
+
+const deliveryKeys = new Set(["city", "address", "zip", "floor", "landmark", "email", "note", "country"]);
+/** A delivery choice by configured ids; the database checks it belongs to the business and computes the fee. */
+export function readDeliveryChoice(raw: unknown): DeliveryChoice | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const body = raw as Record<string, unknown>;
+  if (Object.keys(body).some(k => !["methodId", "zoneId", "paymentId", "fields"].includes(k))) return null;
+  const id = (v: unknown) => v === undefined || v === null || typeof v === "string" && uuid.test(v);
+  if (typeof body.methodId !== "string" || !uuid.test(body.methodId) || !id(body.zoneId) || !id(body.paymentId)) return null;
+  const fields = body.fields ?? {};
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)
+    || Object.entries(fields).some(([k, v]) => !deliveryKeys.has(k) || typeof v !== "string" || v.length > 500)) return null;
+  return { methodId: body.methodId, zoneId: (body.zoneId as string | null | undefined) ?? null, paymentId: (body.paymentId as string | null | undefined) ?? null,
+    fields: fields as Record<string, string> };
 }
 
 /** 1–10 items in the shape of a new order; the database checks products, variants, choices and quantities. */
@@ -172,7 +202,7 @@ function settled(change: OrderChange): OrderChangeOutcome {
 /** What the order editor shows: the current delivery, whether the website still allows a change, and the history. */
 export async function readOrderChanges(businessId: string, orderId: string) {
   const db = createServiceSupabase();
-  const { data: order, error } = await db.from("orders").select("id,status,conversation_id,currency,total_amount,external_system,external_order_id,delivery:payload->customer,note:payload->note")
+  const { data: order, error } = await db.from("orders").select("id,status,conversation_id,currency,total_amount,external_system,external_order_id,delivery:payload->customer,note:payload->note,items_amount,fulfillment_fee,fulfillment,delivery_details:delivery,payment")
     .eq("id", orderId).eq("business_id", businessId).maybeSingle();
   if (error) throw new Error("order_unavailable");
   if (!order) return null;
@@ -200,6 +230,10 @@ export async function readOrderChanges(businessId: string, orderId: string) {
     conversationId: str(order.conversation_id),
     currency: str(order.currency),
     total: typeof order.total_amount === "number" ? order.total_amount : order.total_amount == null ? null : Number(order.total_amount),
+    /** The delivery and payment the order holds (null for an order without configured delivery). */
+    fulfillment: order.fulfillment ? { fulfillment: order.fulfillment as Record<string, unknown>, delivery: (order.delivery_details ?? null) as Record<string, string> | null,
+      payment: (order.payment ?? null) as Record<string, unknown> | null, fee: order.fulfillment_fee == null ? null : Number(order.fulfillment_fee),
+      items: order.items_amount == null ? null : Number(order.items_amount) } : null,
     lines: (items ?? []).map((item) => ({ productId: item.product_id as string | null, variantId: item.variant_id as string | null,
       quantity: Number(item.quantity), unitAmount: item.unit_amount == null ? null : Number(item.unit_amount),
       selection: (item.selection ?? null) as ManualOrderLine["selection"] })),
