@@ -1,11 +1,9 @@
 import { prompt } from "@/lib/ai/prompts/files";
-import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/ai/model-roles";
+import { structured } from "@/lib/ai/model";
 import type { ConversationStatePayload } from "@/lib/workflows/engine";
 import type { ConversationMessage } from "@/lib/workflows/guidance";
 import { reactionCapabilities } from "./reactions";
 import { z } from "zod";
-import { modelJsonSchema } from "@/lib/ai/model-schema";
 
 /** Prompt text: prompts/agjenti-i-klienteve/reagimi-me-emoji.md */
 export const REACTION_DECISION_PROMPT = () => prompt("agjenti-i-klienteve/reagimi-me-emoji");
@@ -80,17 +78,12 @@ export async function decideAiReaction(input: {
   const history = context.history.slice(-10);
   if (!history.some(m => m.role === "user") || !history.some(m => m.role === "assistant")
     || history.some(m => !["user", "assistant"].includes(m.role) || !m.content.trim() || m.content.length > 1200)) return none("context_unavailable");
-  if (!process.env.OPENAI_API_KEY?.trim()) return none("classification_unavailable");
-  try {
-    const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 4000, maxRetries: 0 }).responses.create({
-      model: modelFor("utility"), store: false, max_output_tokens: 350,
-      instructions: REACTION_DECISION_PROMPT(),
-      input: JSON.stringify({ history, currentMessage: text, preparedReply: context.preparedReply, allowedEmoji: supported }),
-      text: { format: { type: "json_schema", name: "ai_reaction_context", strict: true, schema: modelJsonSchema(reactionContract(supported)) } },
-    });
-    if (response.status !== "completed") return none("classification_unavailable");
-    const emoji = acceptReaction(JSON.parse(response.output_text), supported, text);
-    if (emoji === null) return none("not_positive_closure");
-    return { kind: "reaction", emoji, reason: "contextual_positive_closure" };
-  } catch { return none("classification_unavailable"); }
+  const read = await structured({ role: "utility", name: "ai_reaction_context", schema: reactionContract(supported), timeoutMs: 4000, maxOutputTokens: 350,
+    instructions: REACTION_DECISION_PROMPT(),
+    input: JSON.stringify({ history, currentMessage: text, preparedReply: context.preparedReply, allowedEmoji: supported }) });
+  // An answer outside the contract is no closure; one that never came is no classification.
+  if (!read.ok) return none(read.reason === "invalid" ? "not_positive_closure" : "classification_unavailable");
+  const emoji = acceptReaction(read.value, supported, text);
+  if (emoji === null) return none("not_positive_closure");
+  return { kind: "reaction", emoji, reason: "contextual_positive_closure" };
 }
