@@ -15,7 +15,7 @@ import { isAcceptedDelivery } from "./delivery-status";
 import { inboundBatch } from "./message-batch";
 import { randomUUID } from "node:crypto";
 import { InboundPersistenceError } from "./inbound-persistence-error";
-import { prepareWorkflowReply, type WorkflowJob } from "./workflow-queue";
+import { prepareWorkflowReply, type WorkflowJob } from "./workflow-reply";
 import { processConversationMessage } from "./process-conversation-message";
 import { decryptSecret } from "@/lib/crypto/tokens";
 import { channelAdapter } from "./channel";

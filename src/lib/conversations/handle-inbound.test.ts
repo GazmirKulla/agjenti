@@ -25,7 +25,8 @@ vi.mock("@/lib/instagram/user-profile", () => ({
 }));
 
 import { handleInboundMessage } from "./handle-inbound";
-import { runWorkflowQueue, type WorkflowJob } from "./workflow-queue";
+import { runWorkflowQueue } from "./workflow-queue";
+import type { WorkflowJob } from "./workflow-reply";
 import { initialSnapshot, type Snapshot } from "@/lib/orchestration/contracts";
 import { emptyState } from "@/lib/workflows/engine";
 import type { NormalizedIncomingMessage } from "@/lib/instagram/types";

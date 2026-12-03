@@ -1,6 +1,6 @@
 import { interpretFragment } from "./fragment-observation";
 import type { NormalizedIncomingMessage } from "@/lib/instagram/types";
-import type { WorkflowJob } from "./workflow-queue";
+import type { WorkflowJob } from "./workflow-reply";
 import type { TestChatInput } from "@/lib/agents/test-chat/types";
 
 /** Best-effort transport observation, never consent. A failed/uncertain

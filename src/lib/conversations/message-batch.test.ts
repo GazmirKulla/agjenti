@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { inboundBatch, fragmentKind, testInputBatch } from "./message-batch";
 import type { NormalizedIncomingMessage } from "@/lib/instagram/types";
-import type { WorkflowJob } from "./workflow-queue";
+import type { WorkflowJob } from "./workflow-reply";
 const first: NormalizedIncomingMessage = { channel: "instagram", externalMessageId: "first", externalParticipantId: "person", text: "Ckemi", attachments: [], timestamp: new Date(), contextMetadata: { instagramAccountId: "account" }, rawPayload: {}, phone: null, senderUsername: null, senderDisplayName: null };
 const job = (payloads: NormalizedIncomingMessage[]): WorkflowJob => ({ id: 1, payload: first, participant_id: "person", business_id: "business", connection_id: "connection", status: "processing", lease_token: "lease", reply: null, batch_payloads: payloads });
 it("retains media, originals and insertion order without mutating the frozen payloads", () => {
