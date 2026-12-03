@@ -1,63 +1,57 @@
 {
   "generatedFrom": "dependency-cruiser 18.9.0, src/, tsPreCompilationDeps=true",
   "counts": {
-    "cruisedModulesIncludingNpm": 1525,
-    "cruisedDependencies": 4910,
-    "srcFiles": 1513,
-    "productionFiles": 1036,
-    "testFiles": 477,
-    "npmPackagesReferenced": 12,
-    "productionLoc": 103058,
-    "testLoc": 39775,
-    "internalEdgesAll": 4801,
-    "internalEdgesProduction": 3665,
-    "productionRuntimeEdges": 3227,
-    "productionTypeOnlyEdges": 438,
-    "productionDynamicImports": 11,
-    "productionReexportEdges": 11,
-    "avgOutPerProductionFile": 3.54,
+    "cruisedModulesIncludingNpm": 1547,
+    "cruisedDependencies": 5033,
+    "srcFiles": 1533,
+    "productionFiles": 1043,
+    "testFiles": 490,
+    "npmPackagesReferenced": 14,
+    "productionLoc": 103481,
+    "testLoc": 41623,
+    "internalEdgesAll": 4916,
+    "internalEdgesProduction": 3726,
+    "productionRuntimeEdges": 3273,
+    "productionTypeOnlyEdges": 453,
+    "productionDynamicImports": 10,
+    "productionReexportEdges": 10,
+    "avgOutPerProductionFile": 3.57,
     "unresolved": 0,
     "selfLoops": 0,
-    "nextEntryPoints": 198,
-    "maxDependencyDepth": 34,
+    "nextEntryPoints": 199,
+    "maxDependencyDepth": 28,
     "deepestFile": "src/app/b/[slug]/agents/process/page.tsx"
   },
   "depthHistogram": {
-    "0": 195,
-    "1": 74,
-    "2": 69,
-    "3": 124,
-    "4": 82,
-    "5": 52,
-    "6": 59,
-    "7": 26,
-    "8": 12,
-    "9": 13,
-    "10": 10,
-    "11": 6,
-    "12": 12,
-    "13": 7,
-    "14": 7,
-    "15": 18,
-    "16": 30,
-    "17": 33,
-    "18": 33,
-    "19": 24,
-    "20": 23,
-    "21": 20,
-    "22": 17,
-    "23": 11,
-    "24": 5,
-    "25": 6,
-    "26": 14,
-    "27": 5,
-    "28": 8,
-    "29": 9,
-    "30": 5,
-    "31": 7,
-    "32": 8,
-    "33": 8,
-    "34": 4
+    "0": 191,
+    "1": 67,
+    "2": 47,
+    "3": 73,
+    "4": 88,
+    "5": 89,
+    "6": 74,
+    "7": 77,
+    "8": 53,
+    "9": 35,
+    "10": 36,
+    "11": 31,
+    "12": 22,
+    "13": 25,
+    "14": 17,
+    "15": 11,
+    "16": 14,
+    "17": 13,
+    "18": 5,
+    "19": 6,
+    "20": 14,
+    "21": 5,
+    "22": 8,
+    "23": 9,
+    "24": 6,
+    "25": 7,
+    "26": 8,
+    "27": 8,
+    "28": 4
   },
   "fileCycles": {
     "sccsIncludingTypeOnly": [
@@ -75,10 +69,10 @@
         "src/lib/orchestration/contracts.ts",
         "src/lib/products/entity-bridge.ts",
         "src/lib/products/match-name.ts",
-        "src/lib/runtime/collection-policy.ts",
         "src/lib/runtime/execution-context.ts",
         "src/lib/runtime/isolated-client.ts",
         "src/lib/supabase/service.ts",
+        "src/lib/workflows/collection-policy.ts",
         "src/lib/workflows/context.ts",
         "src/lib/workflows/engine.ts",
         "src/lib/workflows/guidance.ts",
@@ -97,7 +91,8 @@
       [
         "src/lib/conversations/process-agent-turn.ts",
         "src/lib/conversations/process-conversation-message.ts",
-        "src/lib/orchestration/conversation.ts"
+        "src/lib/orchestration/conversation.ts",
+        "src/lib/orchestration/turn-result.ts"
       ],
       [
         "src/components/agents/training-editor.tsx",
@@ -129,35 +124,12 @@
   },
   "unresolved": [],
   "orphans": {
-    "noImportersAtAll": [
-      "src/components/business-assistant/talking-robot.tsx",
-      "src/components/dashboard/ai-suggest-button.tsx",
-      "src/components/dashboard/billing-checkout.tsx",
-      "src/components/dashboard/import-product-link.tsx",
-      "src/components/dashboard/module-placeholder.tsx",
-      "src/components/dashboard/settings-tabs.tsx",
-      "src/components/setup/workspace.tsx",
-      "src/components/training/training-entry.tsx",
-      "src/lib/agents/ai-actions.ts",
-      "src/lib/business-assistant/configuration-contract.ts",
-      "src/lib/calendar/draft.ts",
-      "src/lib/conversations/execution-receipt.ts",
-      "src/lib/env.ts",
-      "src/lib/workflows/order-definition.ts",
-      "src/lib/workflows/visual/facts.ts"
-    ],
+    "noImportersAtAll": [],
     "importedOnlyByTests": [
       "src/lib/workflows/visual/legacy-graph.fixture.ts",
-      "src/components/workflows/hub-selection.ts",
       "src/lib/actions/operations/manual-surfaces.ts",
-      "src/lib/agents/test-chat/actions.ts",
       "src/lib/ai/model-schema.testing.ts",
-      "src/lib/onboarding/capability-groups.ts",
-      "src/lib/orchestration/basket-test-support.ts",
-      "src/lib/workflows/execution-policy.ts",
-      "src/lib/workflows/field-candidates.ts",
-      "src/lib/workflows/linear.ts",
-      "src/lib/workflows/visual/actions.ts"
+      "src/lib/orchestration/basket-test-support.ts"
     ]
   },
   "dynamicImports": [
@@ -170,22 +142,26 @@
     "src/lib/knowledge/commands.ts -> src/lib/knowledge/live-source.ts",
     "src/lib/knowledge/commands.ts -> src/lib/tracking/system-events.ts",
     "src/lib/knowledge/request-actions.ts -> src/lib/conversations/continue.ts",
-    "src/components/calendar/workspace.tsx -> src/components/calendar/booking-calendar.tsx",
-    "src/components/dashboard/billing-checkout.tsx -> src/components/dashboard/billing-pok-widgets.tsx"
+    "src/components/calendar/workspace.tsx -> src/components/calendar/booking-calendar.tsx"
   ],
-  "externalPackagesByImportCount": [],
+  "externalPackagesByImportCount": [
+    [
+      "openai",
+      3
+    ]
+  ],
   "topFanIn": [
     [
       "src/lib/supabase/service.ts",
-      252
+      247
     ],
     [
       "src/lib/tenant/access.ts",
-      158
+      156
     ],
     [
       "src/components/dashboard/icon.tsx",
-      67
+      64
     ],
     [
       "src/components/dashboard/ui.tsx",
@@ -193,54 +169,50 @@
     ],
     [
       "src/lib/workflows/visual/types.ts",
-      50
-    ],
-    [
-      "src/lib/crypto/tokens.ts",
-      45
+      47
     ],
     [
       "src/lib/orchestration/contracts.ts",
-      43
+      46
+    ],
+    [
+      "src/lib/crypto/tokens.ts",
+      46
     ],
     [
       "src/lib/tracking/system-events.ts",
-      39
-    ],
-    [
-      "src/lib/calendar/model.ts",
-      38
-    ],
-    [
-      "src/lib/ai/prompts/files.ts",
-      37
-    ],
-    [
-      "src/lib/ai/openai.ts",
-      36
+      40
     ],
     [
       "src/lib/runtime/execution-context.ts",
-      35
+      38
+    ],
+    [
+      "src/lib/calendar/model.ts",
+      37
+    ],
+    [
+      "src/lib/ai/prompts/files.ts",
+      36
+    ],
+    [
+      "src/lib/ai/model-roles.ts",
+      33
     ],
     [
       "src/lib/ai/usage.ts",
-      34
+      32
     ],
     [
       "src/components/dashboard/language.tsx",
       31
     ],
     [
-      "src/lib/dashboard/modules/types.ts",
+      "src/lib/dashboard/profile/service.ts",
       30
     ]
   ],
   "topFanOut": [
-    [
-      "src/lib/orchestration/conversation.ts",
-      50
-    ],
     [
       "src/lib/business-assistant/service.ts",
       47
@@ -250,16 +222,16 @@
       43
     ],
     [
+      "src/lib/orchestration/conversation.ts",
+      38
+    ],
+    [
       "src/components/business-assistant/panel.tsx",
       38
     ],
     [
       "src/lib/conversations/handle-inbound.ts",
-      30
-    ],
-    [
-      "src/app/api/business-assistant/route.ts",
-      26
+      32
     ],
     [
       "src/lib/conversations/workflow-queue.ts",
@@ -278,19 +250,23 @@
       19
     ],
     [
+      "src/lib/business-assistant/request.ts",
+      19
+    ],
+    [
       "src/lib/conversations/reply-suggestion.ts",
       19
     ],
     [
-      "src/app/b/[slug]/agents/learn/page.tsx",
-      18
-    ],
-    [
       "src/app/b/[slug]/layout.tsx",
-      18
+      19
     ],
     [
       "src/components/products/detail.tsx",
+      19
+    ],
+    [
+      "src/app/b/[slug]/agents/learn/page.tsx",
       18
     ],
     [
@@ -301,125 +277,125 @@
   "topTransitiveDependents": [
     [
       "src/lib/dashboard/modules/types.ts",
-      665
+      682
+    ],
+    [
+      "src/lib/registry/business-capabilities.ts",
+      677
     ],
     [
       "src/lib/products/pricing.ts",
-      657
-    ],
-    [
-      "src/lib/ai/prompts/files.ts",
-      653
+      674
     ],
     [
       "src/lib/actions/catalog.ts",
-      652
+      669
     ],
     [
       "src/lib/ai/model-schema.ts",
-      652
+      669
+    ],
+    [
+      "src/lib/ai/prompts/files.ts",
+      669
     ],
     [
       "src/lib/catalogs/model.ts",
-      651
-    ],
-    [
-      "src/lib/agents/model.ts",
-      650
+      668
     ],
     [
       "src/lib/capabilities/registry.ts",
-      650
+      667
+    ],
+    [
+      "src/lib/ai/model-roles.ts",
+      666
     ],
     [
       "src/lib/conversations/process-communication.ts",
-      649
+      666
     ],
     [
       "src/lib/workflows/compatibility-prompts.ts",
-      649
+      666
     ],
     [
       "src/lib/conversations/understanding/contract.ts",
-      649
+      666
     ],
     [
       "src/lib/conversations/understanding/selection-contract.ts",
-      649
+      666
     ],
     [
       "src/lib/ai/usage.ts",
-      648
+      665
     ],
     [
       "src/lib/ai/model-choice.ts",
-      648
-    ],
-    [
-      "src/lib/supabase/service.ts",
-      648
+      665
     ]
   ],
   "topTransitiveDependencies": [
     [
       "src/app/b/[slug]/agents/process/page.tsx",
-      462
+      476
     ],
     [
       "src/app/b/[slug]/layout.tsx",
-      449
+      463
     ],
     [
       "src/app/admin/layout.tsx",
-      440
+      454
     ],
     [
       "src/components/dashboard/shell.tsx",
-      439
+      451
     ],
     [
       "src/app/b/[slug]/products/[id]/page.tsx",
-      435
+      447
     ],
     [
       "src/components/products/detail.tsx",
-      431
+      443
     ],
     [
       "src/app/b/[slug]/products/new/page.tsx",
-      431
+      443
     ],
     [
       "src/app/b/[slug]/products/page.tsx",
-      430
+      443
     ],
     [
       "src/components/products/product-from-website.tsx",
-      424
+      436
     ],
     [
       "src/components/products/editor.tsx",
-      422
+      434
     ],
     [
       "src/app/b/[slug]/products/imports/page.tsx",
-      420
-    ],
-    [
-      "src/app/b/[slug]/services/page.tsx",
-      417
+      432
     ],
     [
       "src/app/b/[slug]/workflows/page.tsx",
-      417
+      430
     ],
     [
       "src/components/workflows/workflow-settings.tsx",
-      416
+      429
+    ],
+    [
+      "src/app/b/[slug]/services/page.tsx",
+      429
     ],
     [
       "src/components/services/workspace.tsx",
-      415
+      427
     ]
   ],
   "largestFiles": [
@@ -429,7 +405,7 @@
     ],
     [
       "src/components/products/products.css",
-      1641
+      1660
     ],
     [
       "src/app/onboarding/onboarding.css",
@@ -441,7 +417,7 @@
     ],
     [
       "src/lib/business-assistant/service.ts",
-      917
+      1015
     ],
     [
       "src/components/dashboard/conversation-panel-controls.tsx",
@@ -476,16 +452,16 @@
       572
     ],
     [
-      "src/lib/conversations/handle-inbound.ts",
-      544
-    ],
-    [
       "src/lib/integrations/zana.ts",
       541
     ],
     [
       "src/components/agents/test-chat.css",
       531
+    ],
+    [
+      "src/lib/conversations/handle-inbound.ts",
+      530
     ],
     [
       "src/components/products/catalog.tsx",
@@ -500,46 +476,52 @@
       501
     ],
     [
-      "src/lib/orchestration/conversation.ts",
-      498
+      "src/components/calendar/calendar.css",
+      496
     ]
   ],
   "layers": {
-    "pages -> components": 209,
-    "pages -> lib": 283,
-    "components -> components": 406,
-    "components -> lib": 389,
-    "lib -> lib": 1939,
-    "pages -> pages": 48,
+    "pages -> components": 210,
+    "pages -> lib": 286,
+    "components -> components": 398,
+    "components -> lib": 382,
+    "lib -> lib": 2017,
+    "pages -> pages": 53,
     "components -> pages": 3,
-    "api-routes -> lib": 384,
+    "api-routes -> lib": 373,
     "api-routes -> api-routes": 3,
     "other -> lib": 1
   },
   "modules": {
     "count": 121,
-    "edges": 821,
+    "edges": 812,
     "sccsIncludingTypeOnly": [
       [
         "lib/businesses",
-        "lib/chat-lab",
-        "lib/reports",
-        "lib/services",
-        "lib/prospects",
-        "lib/realtime",
-        "lib/leads",
-        "lib/setup",
         "lib/campaigns",
         "lib/customers",
+        "lib/whatsapp",
+        "lib/orders",
+        "lib/reports",
+        "lib/billing",
+        "lib/leads",
+        "lib/services",
+        "lib/chat-lab",
+        "lib/setup",
+        "lib/realtime",
+        "lib/prospects",
+        "lib/conversation-training",
         "lib/auth",
+        "lib/conversation-learning",
         "lib/platform",
         "lib/onboarding",
         "lib/business-intelligence",
         "lib/discovery",
-        "lib/conversation-learning",
-        "lib/conversation-training",
-        "lib/whatsapp",
-        "lib/orders",
+        "lib/knowledge",
+        "lib/business-profile",
+        "lib/agent-configuration",
+        "lib/agents",
+        "lib/business-assistant",
         "lib/integrations",
         "lib/settings",
         "lib/items",
@@ -550,16 +532,11 @@
         "lib/orchestration",
         "lib/tracking",
         "lib/calendar",
-        "lib/business-assistant",
-        "lib/knowledge",
-        "lib/business-profile",
-        "lib/agent-configuration",
-        "lib/agents",
         "lib/ai",
         "lib/tenant",
         "lib/actions",
-        "lib/workflows",
         "lib/capabilities",
+        "lib/workflows",
         "lib/runtime",
         "lib/supabase",
         "lib/dashboard"
@@ -590,45 +567,33 @@
       [
         "lib/businesses",
         "lib/chat-lab",
-        "lib/reports",
-        "lib/services",
-        "lib/leads",
         "lib/setup",
-        "lib/customers",
-        "lib/whatsapp",
         "lib/orders",
-        "lib/realtime",
         "lib/prospects",
         "lib/conversation-training",
         "lib/campaigns",
-        "lib/auth",
-        "lib/discovery",
-        "lib/integrations",
-        "lib/settings",
-        "lib/items",
         "lib/conversation-learning",
         "lib/platform",
+        "lib/discovery",
+        "lib/knowledge",
         "lib/onboarding",
         "lib/business-intelligence",
         "lib/catalogs",
         "lib/orchestration",
         "lib/workflows",
-        "lib/products",
-        "lib/instagram",
-        "lib/conversations",
-        "lib/tracking",
-        "lib/calendar",
+        "lib/services",
         "lib/business-assistant",
-        "lib/knowledge",
+        "lib/capabilities",
+        "lib/calendar",
+        "lib/actions",
         "lib/business-profile",
         "lib/agent-configuration",
         "lib/agents",
-        "lib/ai",
-        "lib/tenant",
-        "lib/actions",
-        "lib/capabilities",
-        "lib/runtime",
-        "lib/supabase",
+        "lib/instagram",
+        "lib/conversations",
+        "lib/products",
+        "lib/items",
+        "lib/settings",
         "lib/dashboard"
       ],
       [
@@ -655,28 +620,36 @@
     ],
     "bidirectionalPairs": [
       {
+        "a": "lib/conversations",
+        "b": "lib/orchestration",
+        "ab": 15,
+        "ba": 10,
+        "abRuntime": 13,
+        "baRuntime": 4
+      },
+      {
         "a": "lib/agents",
         "b": "lib/conversations",
         "ab": 10,
-        "ba": 18,
+        "ba": 11,
         "abRuntime": 7,
-        "baRuntime": 16
+        "baRuntime": 9
       },
       {
         "a": "lib/orchestration",
         "b": "lib/workflows",
-        "ab": 14,
+        "ab": 15,
         "ba": 7,
-        "abRuntime": 7,
+        "abRuntime": 8,
         "baRuntime": 7
       },
       {
-        "a": "lib/conversations",
-        "b": "lib/orchestration",
-        "ab": 14,
-        "ba": 6,
-        "abRuntime": 12,
-        "baRuntime": 4
+        "a": "lib/orchestration",
+        "b": "lib/orders",
+        "ab": 6,
+        "ba": 8,
+        "abRuntime": 3,
+        "baRuntime": 5
       },
       {
         "a": "lib/actions",
@@ -698,33 +671,17 @@
         "a": "lib/capabilities",
         "b": "lib/workflows",
         "ab": 5,
-        "ba": 11,
+        "ba": 12,
         "abRuntime": 0,
-        "baRuntime": 11
-      },
-      {
-        "a": "lib/agents",
-        "b": "lib/ai",
-        "ab": 8,
-        "ba": 5,
-        "abRuntime": 8,
-        "baRuntime": 5
+        "baRuntime": 12
       },
       {
         "a": "lib/agents",
         "b": "lib/orchestration",
         "ab": 5,
-        "ba": 15,
+        "ba": 13,
         "abRuntime": 4,
-        "baRuntime": 14
-      },
-      {
-        "a": "lib/orchestration",
-        "b": "lib/orders",
-        "ab": 4,
-        "ba": 8,
-        "abRuntime": 3,
-        "baRuntime": 5
+        "baRuntime": 11
       },
       {
         "a": "lib/business-assistant",
@@ -751,6 +708,14 @@
         "baRuntime": 3
       },
       {
+        "a": "lib/business-assistant",
+        "b": "lib/onboarding",
+        "ab": 4,
+        "ba": 3,
+        "abRuntime": 4,
+        "baRuntime": 1
+      },
+      {
         "a": "lib/actions",
         "b": "lib/knowledge",
         "ab": 3,
@@ -767,11 +732,27 @@
         "baRuntime": 15
       },
       {
-        "a": "lib/runtime",
-        "b": "lib/workflows",
+        "a": "lib/calendar",
+        "b": "lib/conversations",
         "ab": 2,
         "ba": 2,
-        "abRuntime": 0,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/instagram",
+        "ab": 18,
+        "ba": 2,
+        "abRuntime": 11,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/products",
+        "ab": 5,
+        "ba": 2,
+        "abRuntime": 2,
         "baRuntime": 2
       },
       {
@@ -792,43 +773,11 @@
       },
       {
         "a": "lib/agents",
-        "b": "lib/catalogs",
-        "ab": 2,
-        "ba": 3,
-        "abRuntime": 2,
-        "baRuntime": 2
-      },
-      {
-        "a": "lib/calendar",
-        "b": "lib/conversations",
-        "ab": 2,
-        "ba": 3,
-        "abRuntime": 2,
-        "baRuntime": 2
-      },
-      {
-        "a": "lib/conversations",
-        "b": "lib/instagram",
-        "ab": 18,
-        "ba": 2,
-        "abRuntime": 11,
-        "baRuntime": 1
-      },
-      {
-        "a": "lib/conversations",
-        "b": "lib/products",
-        "ab": 4,
-        "ba": 2,
-        "abRuntime": 1,
-        "baRuntime": 2
-      },
-      {
-        "a": "lib/agents",
         "b": "lib/knowledge",
         "ab": 2,
-        "ba": 6,
+        "ba": 3,
         "abRuntime": 2,
-        "baRuntime": 6
+        "baRuntime": 3
       },
       {
         "a": "lib/agents",
@@ -919,20 +868,12 @@
         "baRuntime": 1
       },
       {
-        "a": "lib/calendar",
-        "b": "lib/runtime",
-        "ab": 4,
+        "a": "lib/conversations",
+        "b": "lib/whatsapp",
+        "ab": 2,
         "ba": 1,
-        "abRuntime": 4,
-        "baRuntime": 1
-      },
-      {
-        "a": "lib/business-assistant",
-        "b": "lib/workflows",
-        "ab": 29,
-        "ba": 1,
-        "abRuntime": 13,
-        "baRuntime": 1
+        "abRuntime": 2,
+        "baRuntime": 0
       },
       {
         "a": "lib/business-intelligence",
@@ -943,6 +884,22 @@
         "baRuntime": 1
       },
       {
+        "a": "lib/conversations",
+        "b": "lib/orders",
+        "ab": 6,
+        "ba": 1,
+        "abRuntime": 6,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/orchestration",
+        "b": "lib/tracking",
+        "ab": 2,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 0
+      },
+      {
         "a": "lib/agent-configuration",
         "b": "lib/business-profile",
         "ab": 1,
@@ -951,27 +908,11 @@
         "baRuntime": 1
       },
       {
-        "a": "lib/conversations",
-        "b": "lib/whatsapp",
+        "a": "lib/agents",
+        "b": "lib/catalogs",
         "ab": 2,
         "ba": 1,
         "abRuntime": 2,
-        "baRuntime": 0
-      },
-      {
-        "a": "lib/conversations",
-        "b": "lib/orders",
-        "ab": 7,
-        "ba": 1,
-        "abRuntime": 6,
-        "baRuntime": 1
-      },
-      {
-        "a": "lib/orchestration",
-        "b": "lib/tracking",
-        "ab": 1,
-        "ba": 1,
-        "abRuntime": 1,
         "baRuntime": 0
       },
       {
@@ -1007,14 +948,6 @@
         "baRuntime": 8
       },
       {
-        "a": "lib/agents",
-        "b": "lib/products",
-        "ab": 5,
-        "ba": 1,
-        "abRuntime": 4,
-        "baRuntime": 1
-      },
-      {
         "a": "components/dashboard",
         "b": "components/onboarding",
         "ab": 1,
@@ -1048,10 +981,10 @@
       },
       {
         "a": "lib/business-assistant",
-        "b": "lib/onboarding",
-        "ab": 1,
-        "ba": 3,
-        "abRuntime": 1,
+        "b": "lib/workflows",
+        "ab": 30,
+        "ba": 1,
+        "abRuntime": 14,
         "baRuntime": 1
       },
       {
@@ -1061,14 +994,6 @@
         "ba": 5,
         "abRuntime": 1,
         "baRuntime": 5
-      },
-      {
-        "a": "lib/business-assistant",
-        "b": "lib/tracking",
-        "ab": 11,
-        "ba": 1,
-        "abRuntime": 11,
-        "baRuntime": 1
       },
       {
         "a": "lib/actions",
@@ -1100,14 +1025,6 @@
         "ab": 4,
         "ba": 1,
         "abRuntime": 4,
-        "baRuntime": 1
-      },
-      {
-        "a": "lib/agents",
-        "b": "lib/capabilities",
-        "ab": 1,
-        "ba": 1,
-        "abRuntime": 1,
         "baRuntime": 1
       },
       {
@@ -1170,57 +1087,57 @@
     "stats": [
       {
         "module": "lib/supabase",
-        "files": 4,
-        "loc": 186,
+        "files": 5,
+        "loc": 203,
         "internalEdges": 0,
         "outEdges": 1,
-        "inEdges": 269,
+        "inEdges": 277,
         "efferentModules": 1,
-        "afferentModules": 70,
-        "instability": 0.01,
+        "afferentModules": 64,
+        "instability": 0.02,
         "cohesion": 0,
-        "filesImportedFromOutside": 4,
+        "filesImportedFromOutside": 5,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "components/dashboard",
-        "files": 92,
-        "loc": 9943,
-        "internalEdges": 106,
-        "outEdges": 120,
+        "files": 86,
+        "loc": 9305,
+        "internalEdges": 102,
+        "outEdges": 112,
         "inEdges": 201,
-        "efferentModules": 38,
+        "efferentModules": 37,
         "afferentModules": 20,
-        "instability": 0.66,
-        "cohesion": 0.47,
+        "instability": 0.65,
+        "cohesion": 0.48,
         "filesImportedFromOutside": 53,
-        "exposure": 0.58,
+        "exposure": 0.62,
         "inSccOfSize": 19
       },
       {
         "module": "lib/conversations",
         "files": 52,
-        "loc": 4585,
-        "internalEdges": 68,
-        "outEdges": 160,
-        "inEdges": 118,
+        "loc": 4572,
+        "internalEdges": 72,
+        "outEdges": 156,
+        "inEdges": 121,
         "efferentModules": 26,
         "afferentModules": 29,
         "instability": 0.47,
-        "cohesion": 0.3,
-        "filesImportedFromOutside": 36,
-        "exposure": 0.69,
-        "inSccOfSize": 42
+        "cohesion": 0.32,
+        "filesImportedFromOutside": 37,
+        "exposure": 0.71,
+        "inSccOfSize": 43
       },
       {
         "module": "app/b",
         "files": 70,
-        "loc": 3345,
+        "loc": 3298,
         "internalEdges": 4,
-        "outEdges": 305,
+        "outEdges": 304,
         "inEdges": 2,
-        "efferentModules": 52,
+        "efferentModules": 53,
         "afferentModules": 1,
         "instability": 0.98,
         "cohesion": 0.01,
@@ -1231,107 +1148,107 @@
       {
         "module": "lib/tenant",
         "files": 1,
-        "loc": 112,
+        "loc": 103,
         "internalEdges": 0,
-        "outEdges": 4,
-        "inEdges": 158,
-        "efferentModules": 3,
-        "afferentModules": 47,
-        "instability": 0.06,
+        "outEdges": 3,
+        "inEdges": 156,
+        "efferentModules": 2,
+        "afferentModules": 48,
+        "instability": 0.04,
         "cohesion": 0,
         "filesImportedFromOutside": 1,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/agents",
-        "files": 31,
-        "loc": 1846,
-        "internalEdges": 28,
-        "outEdges": 81,
-        "inEdges": 125,
+        "files": 28,
+        "loc": 1828,
+        "internalEdges": 23,
+        "outEdges": 80,
+        "inEdges": 93,
         "efferentModules": 20,
-        "afferentModules": 28,
-        "instability": 0.42,
-        "cohesion": 0.26,
+        "afferentModules": 22,
+        "instability": 0.48,
+        "cohesion": 0.22,
         "filesImportedFromOutside": 26,
-        "exposure": 0.84,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/products",
-        "files": 38,
-        "loc": 4421,
-        "internalEdges": 58,
-        "outEdges": 81,
-        "inEdges": 98,
-        "efferentModules": 17,
-        "afferentModules": 25,
-        "instability": 0.4,
-        "cohesion": 0.42,
-        "filesImportedFromOutside": 32,
-        "exposure": 0.84,
-        "inSccOfSize": 42
+        "exposure": 0.93,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/actions",
-        "files": 19,
-        "loc": 1583,
-        "internalEdges": 30,
-        "outEdges": 62,
-        "inEdges": 63,
-        "efferentModules": 19,
-        "afferentModules": 22,
-        "instability": 0.46,
+        "files": 21,
+        "loc": 1642,
+        "internalEdges": 33,
+        "outEdges": 67,
+        "inEdges": 65,
+        "efferentModules": 20,
+        "afferentModules": 21,
+        "instability": 0.49,
         "cohesion": 0.33,
-        "filesImportedFromOutside": 16,
-        "exposure": 0.84,
-        "inSccOfSize": 42
+        "filesImportedFromOutside": 18,
+        "exposure": 0.86,
+        "inSccOfSize": 43
+      },
+      {
+        "module": "lib/products",
+        "files": 39,
+        "loc": 4495,
+        "internalEdges": 60,
+        "outEdges": 83,
+        "inEdges": 103,
+        "efferentModules": 16,
+        "afferentModules": 25,
+        "instability": 0.39,
+        "cohesion": 0.42,
+        "filesImportedFromOutside": 33,
+        "exposure": 0.85,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/business-assistant",
-        "files": 45,
-        "loc": 4884,
-        "internalEdges": 88,
-        "outEdges": 151,
-        "inEdges": 78,
-        "efferentModules": 23,
+        "files": 46,
+        "loc": 5184,
+        "internalEdges": 99,
+        "outEdges": 159,
+        "inEdges": 72,
+        "efferentModules": 25,
         "afferentModules": 16,
-        "instability": 0.59,
-        "cohesion": 0.37,
+        "instability": 0.61,
+        "cohesion": 0.38,
         "filesImportedFromOutside": 31,
-        "exposure": 0.69,
-        "inSccOfSize": 42
+        "exposure": 0.67,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/dashboard",
-        "files": 22,
-        "loc": 2362,
+        "files": 23,
+        "loc": 2396,
         "internalEdges": 34,
-        "outEdges": 10,
-        "inEdges": 129,
-        "efferentModules": 5,
+        "outEdges": 12,
+        "inEdges": 127,
+        "efferentModules": 6,
         "afferentModules": 33,
-        "instability": 0.13,
-        "cohesion": 0.77,
-        "filesImportedFromOutside": 21,
-        "exposure": 0.95,
-        "inSccOfSize": 42
+        "instability": 0.15,
+        "cohesion": 0.74,
+        "filesImportedFromOutside": 22,
+        "exposure": 0.96,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/orchestration",
-        "files": 36,
-        "loc": 4041,
-        "internalEdges": 119,
-        "outEdges": 102,
-        "inEdges": 46,
+        "files": 47,
+        "loc": 4389,
+        "internalEdges": 150,
+        "outEdges": 118,
+        "inEdges": 48,
         "efferentModules": 22,
-        "afferentModules": 13,
-        "instability": 0.63,
-        "cohesion": 0.54,
-        "filesImportedFromOutside": 15,
-        "exposure": 0.42,
-        "inSccOfSize": 42
+        "afferentModules": 14,
+        "instability": 0.61,
+        "cohesion": 0.56,
+        "filesImportedFromOutside": 16,
+        "exposure": 0.34,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/discovery",
@@ -1340,88 +1257,88 @@
         "internalEdges": 22,
         "outEdges": 52,
         "inEdges": 43,
-        "efferentModules": 12,
+        "efferentModules": 11,
         "afferentModules": 22,
-        "instability": 0.35,
+        "instability": 0.33,
         "cohesion": 0.3,
         "filesImportedFromOutside": 12,
         "exposure": 0.75,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/onboarding",
-        "files": 21,
-        "loc": 2983,
-        "internalEdges": 40,
-        "outEdges": 32,
-        "inEdges": 48,
-        "efferentModules": 14,
-        "afferentModules": 17,
-        "instability": 0.45,
-        "cohesion": 0.56,
-        "filesImportedFromOutside": 17,
-        "exposure": 0.81,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/ai",
-        "files": 10,
-        "loc": 529,
-        "internalEdges": 4,
-        "outEdges": 8,
-        "inEdges": 135,
-        "efferentModules": 2,
-        "afferentModules": 28,
-        "instability": 0.07,
-        "cohesion": 0.33,
-        "filesImportedFromOutside": 9,
-        "exposure": 0.9,
-        "inSccOfSize": 42
+        "files": 11,
+        "loc": 551,
+        "internalEdges": 9,
+        "outEdges": 3,
+        "inEdges": 157,
+        "efferentModules": 1,
+        "afferentModules": 29,
+        "instability": 0.03,
+        "cohesion": 0.75,
+        "filesImportedFromOutside": 10,
+        "exposure": 0.91,
+        "inSccOfSize": 43
       },
       {
-        "module": "lib/workflows",
-        "files": 35,
-        "loc": 1991,
-        "internalEdges": 71,
-        "outEdges": 39,
-        "inEdges": 113,
-        "efferentModules": 11,
-        "afferentModules": 19,
-        "instability": 0.37,
-        "cohesion": 0.65,
-        "filesImportedFromOutside": 25,
-        "exposure": 0.71,
-        "inSccOfSize": 42
+        "module": "lib/onboarding",
+        "files": 20,
+        "loc": 2958,
+        "internalEdges": 39,
+        "outEdges": 32,
+        "inEdges": 48,
+        "efferentModules": 13,
+        "afferentModules": 17,
+        "instability": 0.43,
+        "cohesion": 0.55,
+        "filesImportedFromOutside": 17,
+        "exposure": 0.85,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/calendar",
-        "files": 9,
-        "loc": 1489,
-        "internalEdges": 13,
+        "files": 8,
+        "loc": 1462,
+        "internalEdges": 12,
         "outEdges": 25,
         "inEdges": 57,
         "efferentModules": 11,
-        "afferentModules": 19,
-        "instability": 0.37,
-        "cohesion": 0.34,
+        "afferentModules": 18,
+        "instability": 0.38,
+        "cohesion": 0.32,
         "filesImportedFromOutside": 8,
-        "exposure": 0.89,
-        "inSccOfSize": 42
+        "exposure": 1,
+        "inSccOfSize": 43
+      },
+      {
+        "module": "lib/workflows",
+        "files": 30,
+        "loc": 1865,
+        "internalEdges": 67,
+        "outEdges": 39,
+        "inEdges": 112,
+        "efferentModules": 10,
+        "afferentModules": 18,
+        "instability": 0.36,
+        "cohesion": 0.63,
+        "filesImportedFromOutside": 26,
+        "exposure": 0.87,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/instagram",
-        "files": 17,
-        "loc": 1957,
+        "files": 18,
+        "loc": 1984,
         "internalEdges": 18,
-        "outEdges": 9,
-        "inEdges": 68,
+        "outEdges": 10,
+        "inEdges": 69,
         "efferentModules": 6,
         "afferentModules": 22,
         "instability": 0.21,
-        "cohesion": 0.67,
-        "filesImportedFromOutside": 17,
+        "cohesion": 0.64,
+        "filesImportedFromOutside": 18,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/knowledge",
@@ -1436,7 +1353,7 @@
         "cohesion": 0.3,
         "filesImportedFromOutside": 20,
         "exposure": 0.91,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/crypto",
@@ -1444,43 +1361,13 @@
         "loc": 36,
         "internalEdges": 0,
         "outEdges": 0,
-        "inEdges": 45,
+        "inEdges": 46,
         "efferentModules": 0,
         "afferentModules": 26,
         "instability": 0,
         "cohesion": 0,
         "filesImportedFromOutside": 1,
         "exposure": 1,
-        "inSccOfSize": 0
-      },
-      {
-        "module": "lib/tracking",
-        "files": 10,
-        "loc": 837,
-        "internalEdges": 12,
-        "outEdges": 5,
-        "inEdges": 62,
-        "efferentModules": 4,
-        "afferentModules": 21,
-        "instability": 0.16,
-        "cohesion": 0.71,
-        "filesImportedFromOutside": 9,
-        "exposure": 0.9,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "app/admin",
-        "files": 37,
-        "loc": 3151,
-        "internalEdges": 28,
-        "outEdges": 122,
-        "inEdges": 0,
-        "efferentModules": 24,
-        "afferentModules": 0,
-        "instability": 1,
-        "cohesion": 0.19,
-        "filesImportedFromOutside": 0,
-        "exposure": 0,
         "inSccOfSize": 0
       },
       {
@@ -1496,16 +1383,46 @@
         "cohesion": 0.38,
         "filesImportedFromOutside": 8,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
+      },
+      {
+        "module": "lib/tracking",
+        "files": 11,
+        "loc": 905,
+        "internalEdges": 13,
+        "outEdges": 4,
+        "inEdges": 64,
+        "efferentModules": 3,
+        "afferentModules": 21,
+        "instability": 0.13,
+        "cohesion": 0.76,
+        "filesImportedFromOutside": 10,
+        "exposure": 0.91,
+        "inSccOfSize": 43
+      },
+      {
+        "module": "app/admin",
+        "files": 39,
+        "loc": 3295,
+        "internalEdges": 33,
+        "outEdges": 126,
+        "inEdges": 0,
+        "efferentModules": 23,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0.21,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
       },
       {
         "module": "components/agents",
         "files": 32,
-        "loc": 3122,
+        "loc": 3086,
         "internalEdges": 38,
-        "outEdges": 72,
+        "outEdges": 71,
         "inEdges": 22,
-        "efferentModules": 20,
+        "efferentModules": 19,
         "afferentModules": 4,
         "instability": 0.83,
         "cohesion": 0.35,
@@ -1514,24 +1431,9 @@
         "inSccOfSize": 19
       },
       {
-        "module": "lib/capabilities",
-        "files": 7,
-        "loc": 578,
-        "internalEdges": 13,
-        "outEdges": 15,
-        "inEdges": 51,
-        "efferentModules": 7,
-        "afferentModules": 15,
-        "instability": 0.32,
-        "cohesion": 0.46,
-        "filesImportedFromOutside": 7,
-        "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
         "module": "components/business-assistant",
-        "files": 34,
-        "loc": 3305,
+        "files": 33,
+        "loc": 3276,
         "internalEdges": 38,
         "outEdges": 59,
         "inEdges": 11,
@@ -1544,19 +1446,49 @@
         "inSccOfSize": 19
       },
       {
+        "module": "lib/capabilities",
+        "files": 7,
+        "loc": 578,
+        "internalEdges": 13,
+        "outEdges": 15,
+        "inEdges": 51,
+        "efferentModules": 6,
+        "afferentModules": 14,
+        "instability": 0.3,
+        "cohesion": 0.46,
+        "filesImportedFromOutside": 7,
+        "exposure": 1,
+        "inSccOfSize": 43
+      },
+      {
         "module": "lib/orders",
         "files": 15,
         "loc": 1193,
         "internalEdges": 12,
         "outEdges": 40,
-        "inEdges": 34,
+        "inEdges": 35,
         "efferentModules": 10,
         "afferentModules": 10,
         "instability": 0.5,
         "cohesion": 0.23,
         "filesImportedFromOutside": 15,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
+      },
+      {
+        "module": "lib/conversation-training",
+        "files": 18,
+        "loc": 2501,
+        "internalEdges": 32,
+        "outEdges": 39,
+        "inEdges": 12,
+        "efferentModules": 11,
+        "afferentModules": 7,
+        "instability": 0.61,
+        "cohesion": 0.45,
+        "filesImportedFromOutside": 7,
+        "exposure": 0.39,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/catalogs",
@@ -1571,7 +1503,7 @@
         "cohesion": 0.28,
         "filesImportedFromOutside": 7,
         "exposure": 0.88,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/items",
@@ -1586,22 +1518,7 @@
         "cohesion": 0.59,
         "filesImportedFromOutside": 8,
         "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/conversation-training",
-        "files": 17,
-        "loc": 2478,
-        "internalEdges": 32,
-        "outEdges": 36,
-        "inEdges": 11,
-        "efferentModules": 11,
-        "afferentModules": 6,
-        "instability": 0.65,
-        "cohesion": 0.47,
-        "filesImportedFromOutside": 6,
-        "exposure": 0.35,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "components/onboarding",
@@ -1619,48 +1536,33 @@
         "inSccOfSize": 19
       },
       {
-        "module": "lib/runtime",
-        "files": 4,
-        "loc": 289,
+        "module": "lib/businesses",
+        "files": 6,
+        "loc": 342,
         "internalEdges": 3,
-        "outEdges": 4,
-        "inEdges": 39,
-        "efferentModules": 3,
-        "afferentModules": 13,
-        "instability": 0.19,
-        "cohesion": 0.43,
-        "filesImportedFromOutside": 4,
-        "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/business-intelligence",
-        "files": 7,
-        "loc": 842,
-        "internalEdges": 4,
-        "outEdges": 16,
-        "inEdges": 17,
-        "efferentModules": 9,
-        "afferentModules": 7,
-        "instability": 0.56,
-        "cohesion": 0.2,
+        "outEdges": 9,
+        "inEdges": 13,
+        "efferentModules": 5,
+        "afferentModules": 11,
+        "instability": 0.31,
+        "cohesion": 0.25,
         "filesImportedFromOutside": 6,
-        "exposure": 0.86,
-        "inSccOfSize": 42
+        "exposure": 1,
+        "inSccOfSize": 43
       },
       {
         "module": "components/workflows",
-        "files": 21,
-        "loc": 1422,
+        "files": 20,
+        "loc": 1407,
         "internalEdges": 21,
-        "outEdges": 47,
+        "outEdges": 46,
         "inEdges": 11,
         "efferentModules": 11,
         "afferentModules": 5,
         "instability": 0.69,
         "cohesion": 0.31,
         "filesImportedFromOutside": 8,
-        "exposure": 0.38,
+        "exposure": 0.4,
         "inSccOfSize": 19
       },
       {
@@ -1676,7 +1578,7 @@
         "cohesion": 0.33,
         "filesImportedFromOutside": 6,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "app/api/businesses",
@@ -1694,11 +1596,26 @@
         "inSccOfSize": 0
       },
       {
+        "module": "lib/business-intelligence",
+        "files": 7,
+        "loc": 842,
+        "internalEdges": 4,
+        "outEdges": 16,
+        "inEdges": 17,
+        "efferentModules": 8,
+        "afferentModules": 7,
+        "instability": 0.53,
+        "cohesion": 0.2,
+        "filesImportedFromOutside": 6,
+        "exposure": 0.86,
+        "inSccOfSize": 43
+      },
+      {
         "module": "app/api/cron",
         "files": 15,
-        "loc": 487,
+        "loc": 490,
         "internalEdges": 0,
-        "outEdges": 46,
+        "outEdges": 47,
         "inEdges": 0,
         "efferentModules": 15,
         "afferentModules": 0,
@@ -1709,58 +1626,13 @@
         "inSccOfSize": 0
       },
       {
-        "module": "lib/businesses",
-        "files": 4,
-        "loc": 314,
-        "internalEdges": 1,
-        "outEdges": 6,
-        "inEdges": 11,
-        "efferentModules": 4,
-        "afferentModules": 10,
-        "instability": 0.29,
-        "cohesion": 0.14,
-        "filesImportedFromOutside": 4,
-        "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/agent-configuration",
-        "files": 2,
-        "loc": 384,
-        "internalEdges": 1,
-        "outEdges": 7,
-        "inEdges": 20,
-        "efferentModules": 5,
-        "afferentModules": 9,
-        "instability": 0.36,
-        "cohesion": 0.13,
-        "filesImportedFromOutside": 2,
-        "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/campaigns",
-        "files": 6,
-        "loc": 298,
-        "internalEdges": 2,
-        "outEdges": 22,
-        "inEdges": 11,
-        "efferentModules": 8,
-        "afferentModules": 6,
-        "instability": 0.57,
-        "cohesion": 0.08,
-        "filesImportedFromOutside": 5,
-        "exposure": 0.83,
-        "inSccOfSize": 42
-      },
-      {
         "module": "app/api/mobile",
         "files": 7,
         "loc": 417,
         "internalEdges": 0,
         "outEdges": 33,
         "inEdges": 0,
-        "efferentModules": 14,
+        "efferentModules": 15,
         "afferentModules": 0,
         "instability": 1,
         "cohesion": 0,
@@ -1769,9 +1641,39 @@
         "inSccOfSize": 0
       },
       {
+        "module": "lib/agent-configuration",
+        "files": 2,
+        "loc": 415,
+        "internalEdges": 1,
+        "outEdges": 8,
+        "inEdges": 20,
+        "efferentModules": 5,
+        "afferentModules": 9,
+        "instability": 0.36,
+        "cohesion": 0.11,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 43
+      },
+      {
+        "module": "lib/integrations",
+        "files": 4,
+        "loc": 834,
+        "internalEdges": 0,
+        "outEdges": 6,
+        "inEdges": 26,
+        "efferentModules": 4,
+        "afferentModules": 10,
+        "instability": 0.29,
+        "cohesion": 0,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 43
+      },
+      {
         "module": "components/learn",
         "files": 14,
-        "loc": 1426,
+        "loc": 1402,
         "internalEdges": 7,
         "outEdges": 43,
         "inEdges": 11,
@@ -1786,9 +1688,9 @@
       {
         "module": "components/products",
         "files": 19,
-        "loc": 3609,
+        "loc": 3684,
         "internalEdges": 11,
-        "outEdges": 67,
+        "outEdges": 70,
         "inEdges": 23,
         "efferentModules": 11,
         "afferentModules": 3,
@@ -1799,34 +1701,34 @@
         "inSccOfSize": 19
       },
       {
-        "module": "components/brand",
-        "files": 1,
-        "loc": 35,
-        "internalEdges": 0,
-        "outEdges": 0,
-        "inEdges": 14,
-        "efferentModules": 0,
-        "afferentModules": 13,
-        "instability": 0,
-        "cohesion": 0,
-        "filesImportedFromOutside": 1,
+        "module": "lib/runtime",
+        "files": 2,
+        "loc": 210,
+        "internalEdges": 1,
+        "outEdges": 1,
+        "inEdges": 38,
+        "efferentModules": 1,
+        "afferentModules": 12,
+        "instability": 0.08,
+        "cohesion": 0.5,
+        "filesImportedFromOutside": 2,
         "exposure": 1,
-        "inSccOfSize": 0
+        "inSccOfSize": 43
       },
       {
-        "module": "lib/integrations",
-        "files": 3,
-        "loc": 756,
-        "internalEdges": 0,
-        "outEdges": 4,
-        "inEdges": 24,
-        "efferentModules": 4,
-        "afferentModules": 9,
-        "instability": 0.31,
-        "cohesion": 0,
-        "filesImportedFromOutside": 3,
-        "exposure": 1,
-        "inSccOfSize": 42
+        "module": "lib/campaigns",
+        "files": 6,
+        "loc": 289,
+        "internalEdges": 2,
+        "outEdges": 18,
+        "inEdges": 11,
+        "efferentModules": 7,
+        "afferentModules": 6,
+        "instability": 0.54,
+        "cohesion": 0.1,
+        "filesImportedFromOutside": 5,
+        "exposure": 0.83,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/http",
@@ -1844,19 +1746,34 @@
         "inSccOfSize": 0
       },
       {
-        "module": "lib/services",
-        "files": 3,
-        "loc": 173,
-        "internalEdges": 2,
-        "outEdges": 10,
-        "inEdges": 8,
-        "efferentModules": 6,
-        "afferentModules": 5,
-        "instability": 0.55,
-        "cohesion": 0.17,
-        "filesImportedFromOutside": 3,
+        "module": "components/brand",
+        "files": 1,
+        "loc": 35,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 13,
+        "efferentModules": 0,
+        "afferentModules": 12,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/billing",
+        "files": 4,
+        "loc": 460,
+        "internalEdges": 5,
+        "outEdges": 4,
+        "inEdges": 19,
+        "efferentModules": 3,
+        "afferentModules": 8,
+        "instability": 0.27,
+        "cohesion": 0.56,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 43
       },
       {
         "module": "lib/business-profile",
@@ -1871,22 +1788,22 @@
         "cohesion": 0.25,
         "filesImportedFromOutside": 3,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
-        "module": "lib/billing",
-        "files": 4,
-        "loc": 454,
-        "internalEdges": 5,
-        "outEdges": 4,
-        "inEdges": 19,
-        "efferentModules": 3,
-        "afferentModules": 8,
-        "instability": 0.27,
-        "cohesion": 0.56,
-        "filesImportedFromOutside": 4,
+        "module": "lib/services",
+        "files": 3,
+        "loc": 173,
+        "internalEdges": 2,
+        "outEdges": 10,
+        "inEdges": 8,
+        "efferentModules": 6,
+        "afferentModules": 5,
+        "instability": 0.55,
+        "cohesion": 0.17,
+        "filesImportedFromOutside": 3,
         "exposure": 1,
-        "inSccOfSize": 0
+        "inSccOfSize": 43
       },
       {
         "module": "lib/account",
@@ -1901,21 +1818,6 @@
         "cohesion": 0.2,
         "filesImportedFromOutside": 2,
         "exposure": 1,
-        "inSccOfSize": 0
-      },
-      {
-        "module": "app/api/business-assistant",
-        "files": 7,
-        "loc": 445,
-        "internalEdges": 0,
-        "outEdges": 47,
-        "inEdges": 0,
-        "efferentModules": 11,
-        "afferentModules": 0,
-        "instability": 1,
-        "cohesion": 0,
-        "filesImportedFromOutside": 0,
-        "exposure": 0,
         "inSccOfSize": 0
       },
       {
@@ -1934,6 +1836,21 @@
         "inSccOfSize": 0
       },
       {
+        "module": "lib/whatsapp",
+        "files": 3,
+        "loc": 136,
+        "internalEdges": 0,
+        "outEdges": 5,
+        "inEdges": 8,
+        "efferentModules": 4,
+        "afferentModules": 6,
+        "instability": 0.4,
+        "cohesion": 0,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 43
+      },
+      {
         "module": "lib/prospects",
         "files": 3,
         "loc": 387,
@@ -1946,7 +1863,7 @@
         "cohesion": 0.18,
         "filesImportedFromOutside": 3,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/realtime",
@@ -1961,22 +1878,7 @@
         "cohesion": 0.67,
         "filesImportedFromOutside": 3,
         "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
-        "module": "lib/platform",
-        "files": 2,
-        "loc": 183,
-        "internalEdges": 0,
-        "outEdges": 8,
-        "inEdges": 7,
-        "efferentModules": 6,
-        "afferentModules": 4,
-        "instability": 0.6,
-        "cohesion": 0,
-        "filesImportedFromOutside": 2,
-        "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/settings",
@@ -1991,7 +1893,22 @@
         "cohesion": 0.05,
         "filesImportedFromOutside": 2,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
+      },
+      {
+        "module": "app/api/business-assistant",
+        "files": 7,
+        "loc": 276,
+        "internalEdges": 0,
+        "outEdges": 34,
+        "inEdges": 0,
+        "efferentModules": 10,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
       },
       {
         "module": "app/api/business-discovery",
@@ -2009,26 +1926,41 @@
         "inSccOfSize": 0
       },
       {
-        "module": "lib/whatsapp",
-        "files": 2,
-        "loc": 128,
-        "internalEdges": 0,
-        "outEdges": 4,
+        "module": "lib/chat-lab",
+        "files": 4,
+        "loc": 203,
+        "internalEdges": 2,
+        "outEdges": 15,
         "inEdges": 7,
-        "efferentModules": 3,
-        "afferentModules": 6,
-        "instability": 0.33,
+        "efferentModules": 7,
+        "afferentModules": 2,
+        "instability": 0.78,
+        "cohesion": 0.12,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 43
+      },
+      {
+        "module": "lib/platform",
+        "files": 2,
+        "loc": 183,
+        "internalEdges": 0,
+        "outEdges": 8,
+        "inEdges": 7,
+        "efferentModules": 5,
+        "afferentModules": 4,
+        "instability": 0.56,
         "cohesion": 0,
         "filesImportedFromOutside": 2,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "app/api/agent-test",
         "files": 2,
-        "loc": 122,
+        "loc": 124,
         "internalEdges": 0,
-        "outEdges": 15,
+        "outEdges": 16,
         "inEdges": 0,
         "efferentModules": 9,
         "afferentModules": 0,
@@ -2084,21 +2016,6 @@
         "inSccOfSize": 0
       },
       {
-        "module": "components/setup",
-        "files": 8,
-        "loc": 881,
-        "internalEdges": 5,
-        "outEdges": 11,
-        "inEdges": 3,
-        "efferentModules": 7,
-        "afferentModules": 2,
-        "instability": 0.78,
-        "cohesion": 0.31,
-        "filesImportedFromOutside": 3,
-        "exposure": 0.38,
-        "inSccOfSize": 19
-      },
-      {
         "module": "components/modal",
         "files": 2,
         "loc": 309,
@@ -2114,61 +2031,46 @@
         "inSccOfSize": 0
       },
       {
-        "module": "lib/chat-lab",
-        "files": 4,
-        "loc": 203,
-        "internalEdges": 2,
-        "outEdges": 15,
-        "inEdges": 7,
-        "efferentModules": 6,
-        "afferentModules": 2,
-        "instability": 0.75,
-        "cohesion": 0.12,
-        "filesImportedFromOutside": 4,
-        "exposure": 1,
-        "inSccOfSize": 42
-      },
-      {
         "module": "lib/leads",
         "files": 2,
-        "loc": 36,
+        "loc": 37,
         "internalEdges": 1,
-        "outEdges": 1,
-        "inEdges": 11,
+        "outEdges": 2,
+        "inEdges": 12,
         "efferentModules": 1,
         "afferentModules": 7,
         "instability": 0.13,
-        "cohesion": 0.5,
+        "cohesion": 0.33,
         "filesImportedFromOutside": 2,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
-        "module": "components/instagram",
-        "files": 2,
-        "loc": 185,
-        "internalEdges": 1,
-        "outEdges": 13,
-        "inEdges": 2,
-        "efferentModules": 7,
-        "afferentModules": 1,
-        "instability": 0.88,
-        "cohesion": 0.07,
-        "filesImportedFromOutside": 1,
+        "module": "components/setup",
+        "files": 6,
+        "loc": 852,
+        "internalEdges": 4,
+        "outEdges": 10,
+        "inEdges": 3,
+        "efferentModules": 6,
+        "afferentModules": 2,
+        "instability": 0.75,
+        "cohesion": 0.29,
+        "filesImportedFromOutside": 3,
         "exposure": 0.5,
         "inSccOfSize": 19
       },
       {
         "module": "lib/team",
         "files": 2,
-        "loc": 142,
+        "loc": 146,
         "internalEdges": 1,
-        "outEdges": 5,
+        "outEdges": 6,
         "inEdges": 4,
         "efferentModules": 4,
         "afferentModules": 3,
         "instability": 0.57,
-        "cohesion": 0.17,
+        "cohesion": 0.14,
         "filesImportedFromOutside": 2,
         "exposure": 1,
         "inSccOfSize": 0
@@ -2279,31 +2181,31 @@
         "inSccOfSize": 19
       },
       {
-        "module": "components/whatsapp",
+        "module": "components/instagram",
         "files": 2,
-        "loc": 109,
+        "loc": 170,
         "internalEdges": 1,
-        "outEdges": 9,
-        "inEdges": 3,
-        "efferentModules": 5,
-        "afferentModules": 2,
-        "instability": 0.71,
-        "cohesion": 0.1,
-        "filesImportedFromOutside": 2,
-        "exposure": 1,
+        "outEdges": 13,
+        "inEdges": 2,
+        "efferentModules": 6,
+        "afferentModules": 1,
+        "instability": 0.86,
+        "cohesion": 0.07,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
         "inSccOfSize": 19
       },
       {
         "module": "app/join",
         "files": 2,
-        "loc": 128,
+        "loc": 129,
         "internalEdges": 1,
-        "outEdges": 10,
+        "outEdges": 11,
         "inEdges": 0,
         "efferentModules": 7,
         "afferentModules": 0,
         "instability": 1,
-        "cohesion": 0.09,
+        "cohesion": 0.08,
         "filesImportedFromOutside": 0,
         "exposure": 0,
         "inSccOfSize": 0
@@ -2325,18 +2227,18 @@
       },
       {
         "module": "lib/conversation-learning",
-        "files": 3,
-        "loc": 260,
+        "files": 4,
+        "loc": 282,
         "internalEdges": 2,
-        "outEdges": 2,
-        "inEdges": 9,
+        "outEdges": 3,
+        "inEdges": 10,
         "efferentModules": 2,
         "afferentModules": 4,
         "instability": 0.33,
-        "cohesion": 0.5,
-        "filesImportedFromOutside": 3,
+        "cohesion": 0.4,
+        "filesImportedFromOutside": 4,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/reports",
@@ -2351,7 +2253,7 @@
         "cohesion": 0.33,
         "filesImportedFromOutside": 2,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "app/api/business-onboarding",
@@ -2384,6 +2286,21 @@
         "inSccOfSize": 0
       },
       {
+        "module": "components/whatsapp",
+        "files": 2,
+        "loc": 108,
+        "internalEdges": 1,
+        "outEdges": 9,
+        "inEdges": 3,
+        "efferentModules": 4,
+        "afferentModules": 2,
+        "instability": 0.67,
+        "cohesion": 0.1,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 19
+      },
+      {
         "module": "components/services",
         "files": 2,
         "loc": 601,
@@ -2414,19 +2331,34 @@
         "inSccOfSize": 19
       },
       {
+        "module": "lib/admin",
+        "files": 2,
+        "loc": 175,
+        "internalEdges": 0,
+        "outEdges": 5,
+        "inEdges": 4,
+        "efferentModules": 4,
+        "afferentModules": 1,
+        "instability": 0.8,
+        "cohesion": 0,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
         "module": "lib/customers",
         "files": 3,
-        "loc": 123,
+        "loc": 124,
         "internalEdges": 1,
-        "outEdges": 2,
+        "outEdges": 3,
         "inEdges": 6,
         "efferentModules": 2,
         "afferentModules": 3,
         "instability": 0.4,
-        "cohesion": 0.33,
+        "cohesion": 0.25,
         "filesImportedFromOutside": 3,
         "exposure": 1,
-        "inSccOfSize": 42
+        "inSccOfSize": 43
       },
       {
         "module": "lib/dates",
@@ -2475,17 +2407,17 @@
       },
       {
         "module": "components/training",
-        "files": 6,
-        "loc": 783,
-        "internalEdges": 5,
-        "outEdges": 4,
+        "files": 5,
+        "loc": 750,
+        "internalEdges": 4,
+        "outEdges": 3,
         "inEdges": 2,
         "efferentModules": 3,
         "afferentModules": 2,
         "instability": 0.6,
-        "cohesion": 0.56,
+        "cohesion": 0.57,
         "filesImportedFromOutside": 1,
-        "exposure": 0.17,
+        "exposure": 0.2,
         "inSccOfSize": 19
       },
       {
@@ -2609,6 +2541,21 @@
         "inSccOfSize": 0
       },
       {
+        "module": "lib/registry",
+        "files": 1,
+        "loc": 88,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 4,
+        "efferentModules": 0,
+        "afferentModules": 3,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
         "module": "app/account",
         "files": 1,
         "loc": 26,
@@ -2621,21 +2568,6 @@
         "cohesion": 0,
         "filesImportedFromOutside": 0,
         "exposure": 0,
-        "inSccOfSize": 0
-      },
-      {
-        "module": "lib/admin",
-        "files": 1,
-        "loc": 107,
-        "internalEdges": 0,
-        "outEdges": 2,
-        "inEdges": 3,
-        "efferentModules": 2,
-        "afferentModules": 1,
-        "instability": 0.67,
-        "cohesion": 0,
-        "filesImportedFromOutside": 1,
-        "exposure": 1,
         "inSccOfSize": 0
       },
       {
@@ -2925,16 +2857,16 @@
       },
       {
         "module": "lib/agent-report",
-        "files": 1,
-        "loc": 380,
+        "files": 2,
+        "loc": 625,
         "internalEdges": 0,
         "outEdges": 0,
-        "inEdges": 1,
+        "inEdges": 2,
         "efferentModules": 0,
         "afferentModules": 1,
         "instability": 0,
         "cohesion": 0,
-        "filesImportedFromOutside": 1,
+        "filesImportedFromOutside": 2,
         "exposure": 1,
         "inSccOfSize": 0
       },
@@ -2967,21 +2899,6 @@
         "filesImportedFromOutside": 0,
         "exposure": 0,
         "inSccOfSize": 0
-      },
-      {
-        "module": "lib/(root)",
-        "files": 1,
-        "loc": 12,
-        "internalEdges": 0,
-        "outEdges": 0,
-        "inEdges": 0,
-        "efferentModules": 0,
-        "afferentModules": 0,
-        "instability": 0,
-        "cohesion": 0,
-        "filesImportedFromOutside": 0,
-        "exposure": 0,
-        "inSccOfSize": 0
       }
     ]
   },
@@ -2989,44 +2906,30 @@
     {
       "from": "lib/business-assistant",
       "to": "lib/workflows",
-      "count": 29,
-      "runtime": 13,
+      "count": 30,
+      "runtime": 14,
       "typeOnly": 16
     },
     {
       "from": "lib/conversations",
       "to": "lib/ai",
-      "count": 25,
-      "runtime": 25,
+      "count": 26,
+      "runtime": 26,
       "typeOnly": 0
     },
     {
       "from": "lib/conversations",
       "to": "lib/supabase",
-      "count": 20,
-      "runtime": 20,
+      "count": 22,
+      "runtime": 22,
       "typeOnly": 0
-    },
-    {
-      "from": "lib/conversations",
-      "to": "lib/agents",
-      "count": 18,
-      "runtime": 16,
-      "typeOnly": 2
     },
     {
       "from": "lib/business-assistant",
       "to": "lib/ai",
-      "count": 18,
-      "runtime": 18,
+      "count": 21,
+      "runtime": 21,
       "typeOnly": 0
-    },
-    {
-      "from": "lib/products",
-      "to": "lib/items",
-      "count": 18,
-      "runtime": 15,
-      "typeOnly": 3
     },
     {
       "from": "lib/conversations",
@@ -3036,6 +2939,13 @@
       "typeOnly": 7
     },
     {
+      "from": "lib/products",
+      "to": "lib/items",
+      "count": 18,
+      "runtime": 15,
+      "typeOnly": 3
+    },
+    {
       "from": "lib/business-assistant",
       "to": "lib/capabilities",
       "count": 16,
@@ -3043,57 +2953,92 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/orchestration",
-      "to": "lib/agents",
+      "from": "lib/conversations",
+      "to": "lib/orchestration",
       "count": 15,
-      "runtime": 14,
-      "typeOnly": 1
+      "runtime": 13,
+      "typeOnly": 2
     },
     {
       "from": "lib/orchestration",
       "to": "lib/workflows",
-      "count": 14,
-      "runtime": 7,
+      "count": 15,
+      "runtime": 8,
       "typeOnly": 7
     },
     {
-      "from": "lib/conversations",
-      "to": "lib/orchestration",
-      "count": 14,
-      "runtime": 12,
+      "from": "lib/products",
+      "to": "lib/supabase",
+      "count": 15,
+      "runtime": 15,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/agents",
+      "count": 13,
+      "runtime": 11,
       "typeOnly": 2
     },
     {
-      "from": "lib/products",
+      "from": "lib/agents",
       "to": "lib/supabase",
       "count": 13,
       "runtime": 13,
       "typeOnly": 0
     },
     {
-      "from": "lib/agents",
-      "to": "lib/supabase",
+      "from": "lib/orchestration",
+      "to": "lib/calendar",
+      "count": 13,
+      "runtime": 12,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/capabilities",
       "count": 12,
       "runtime": 12,
       "typeOnly": 0
     },
     {
-      "from": "lib/business-assistant",
-      "to": "lib/agents",
+      "from": "lib/knowledge",
+      "to": "lib/ai",
+      "count": 12,
+      "runtime": 12,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/supabase",
       "count": 11,
       "runtime": 11,
       "typeOnly": 0
     },
     {
-      "from": "lib/workflows",
-      "to": "lib/capabilities",
+      "from": "lib/discovery",
+      "to": "lib/ai",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/agents",
+      "count": 11,
+      "runtime": 9,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/runtime",
       "count": 11,
       "runtime": 11,
       "typeOnly": 0
     },
     {
       "from": "lib/orchestration",
-      "to": "lib/calendar",
+      "to": "lib/supabase",
       "count": 11,
       "runtime": 11,
       "typeOnly": 0
@@ -3114,17 +3059,24 @@
     },
     {
       "from": "lib/business-assistant",
+      "to": "lib/supabase",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
       "to": "lib/tracking",
       "count": 11,
       "runtime": 11,
       "typeOnly": 0
     },
     {
-      "from": "lib/agents",
-      "to": "lib/tenant",
+      "from": "lib/orchestration",
+      "to": "lib/conversations",
       "count": 10,
-      "runtime": 10,
-      "typeOnly": 0
+      "runtime": 4,
+      "typeOnly": 6
     },
     {
       "from": "lib/agents",
@@ -3148,6 +3100,13 @@
       "typeOnly": 2
     },
     {
+      "from": "lib/conversation-training",
+      "to": "lib/supabase",
+      "count": 10,
+      "runtime": 10,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/discovery",
       "to": "lib/business-intelligence",
       "count": 9,
@@ -3155,22 +3114,15 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/orchestration",
-      "to": "lib/supabase",
-      "count": 9,
-      "runtime": 9,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/conversations",
-      "to": "lib/runtime",
-      "count": 9,
-      "runtime": 9,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/conversations",
       "to": "lib/tracking",
+      "count": 9,
+      "runtime": 9,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/ai",
       "count": 9,
       "runtime": 9,
       "typeOnly": 0
@@ -3183,36 +3135,22 @@
       "typeOnly": 4
     },
     {
-      "from": "lib/knowledge",
+      "from": "lib/onboarding",
       "to": "lib/ai",
       "count": 9,
       "runtime": 9,
       "typeOnly": 0
     },
     {
-      "from": "lib/business-assistant",
-      "to": "lib/supabase",
-      "count": 9,
-      "runtime": 9,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/actions",
-      "to": "lib/supabase",
-      "count": 8,
-      "runtime": 8,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/discovery",
-      "to": "lib/ai",
-      "count": 8,
-      "runtime": 8,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/orchestration",
+      "from": "lib/conversations",
       "to": "lib/runtime",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/tenant",
       "count": 8,
       "runtime": 8,
       "typeOnly": 0
@@ -3234,27 +3172,6 @@
     {
       "from": "lib/business-assistant",
       "to": "lib/products",
-      "count": 8,
-      "runtime": 8,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/conversation-training",
-      "to": "lib/agents",
-      "count": 8,
-      "runtime": 4,
-      "typeOnly": 4
-    },
-    {
-      "from": "lib/agents",
-      "to": "lib/ai",
-      "count": 8,
-      "runtime": 8,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/campaigns",
-      "to": "lib/ai",
       "count": 8,
       "runtime": 8,
       "typeOnly": 0
@@ -3289,17 +3206,17 @@
     },
     {
       "from": "lib/conversations",
-      "to": "lib/orders",
-      "count": 7,
-      "runtime": 6,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/conversations",
       "to": "lib/workflows",
       "count": 7,
       "runtime": 2,
       "typeOnly": 5
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/supabase",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
     },
     {
       "from": "lib/prospects",
@@ -3323,6 +3240,27 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/catalogs",
+      "to": "lib/ai",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/agents",
+      "count": 7,
+      "runtime": 3,
+      "typeOnly": 4
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/ai",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/settings",
       "to": "lib/dashboard",
       "count": 7,
@@ -3330,8 +3268,8 @@
       "typeOnly": 2
     },
     {
-      "from": "lib/conversation-training",
-      "to": "lib/supabase",
+      "from": "lib/products",
+      "to": "lib/ai",
       "count": 7,
       "runtime": 7,
       "typeOnly": 0
@@ -3344,22 +3282,8 @@
       "typeOnly": 3
     },
     {
-      "from": "lib/business-assistant",
-      "to": "lib/calendar",
-      "count": 6,
-      "runtime": 6,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/workflows",
+      "from": "lib/dashboard",
       "to": "lib/supabase",
-      "count": 6,
-      "runtime": 6,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/orchestration",
-      "to": "lib/capabilities",
       "count": 6,
       "runtime": 6,
       "typeOnly": 0
@@ -3372,25 +3296,32 @@
       "typeOnly": 5
     },
     {
-      "from": "lib/orchestration",
-      "to": "lib/conversations",
-      "count": 6,
-      "runtime": 4,
-      "typeOnly": 2
-    },
-    {
-      "from": "lib/orchestration",
-      "to": "lib/ai",
+      "from": "lib/conversations",
+      "to": "lib/orders",
       "count": 6,
       "runtime": 6,
       "typeOnly": 0
     },
     {
-      "from": "lib/knowledge",
-      "to": "lib/agents",
+      "from": "lib/orchestration",
+      "to": "lib/capabilities",
       "count": 6,
       "runtime": 6,
       "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/orders",
+      "count": 6,
+      "runtime": 3,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/products",
+      "count": 6,
+      "runtime": 5,
+      "typeOnly": 1
     },
     {
       "from": "lib/conversation-training",
@@ -3400,15 +3331,22 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/products",
-      "to": "lib/tenant",
+      "from": "lib/business-assistant",
+      "to": "lib/calendar",
       "count": 6,
       "runtime": 6,
       "typeOnly": 0
     },
     {
+      "from": "lib/business-assistant",
+      "to": "lib/dashboard",
+      "count": 6,
+      "runtime": 5,
+      "typeOnly": 1
+    },
+    {
       "from": "lib/products",
-      "to": "lib/ai",
+      "to": "lib/tenant",
       "count": 6,
       "runtime": 6,
       "typeOnly": 0
@@ -3435,18 +3373,18 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/campaigns",
+      "to": "lib/ai",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/knowledge",
       "to": "lib/actions",
       "count": 6,
       "runtime": 5,
       "typeOnly": 1
-    },
-    {
-      "from": "lib/onboarding",
-      "to": "lib/ai",
-      "count": 6,
-      "runtime": 6,
-      "typeOnly": 0
     },
     {
       "from": "lib/home",
@@ -3456,13 +3394,6 @@
       "typeOnly": 2
     },
     {
-      "from": "lib/ai",
-      "to": "lib/agents",
-      "count": 5,
-      "runtime": 5,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/capabilities",
       "to": "lib/workflows",
       "count": 5,
@@ -3470,18 +3401,11 @@
       "typeOnly": 5
     },
     {
-      "from": "lib/dashboard",
-      "to": "lib/supabase",
+      "from": "lib/conversations",
+      "to": "lib/products",
       "count": 5,
-      "runtime": 5,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/discovery",
-      "to": "lib/onboarding",
-      "count": 5,
-      "runtime": 5,
-      "typeOnly": 0
+      "runtime": 2,
+      "typeOnly": 3
     },
     {
       "from": "lib/orchestration",
@@ -3491,15 +3415,8 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/agents",
-      "to": "lib/products",
-      "count": 5,
-      "runtime": 4,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/catalogs",
-      "to": "lib/ai",
+      "from": "lib/discovery",
+      "to": "lib/onboarding",
       "count": 5,
       "runtime": 5,
       "typeOnly": 0
@@ -3507,6 +3424,13 @@
     {
       "from": "lib/onboarding",
       "to": "lib/supabase",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/agents",
       "count": 5,
       "runtime": 5,
       "typeOnly": 0
@@ -3531,6 +3455,13 @@
       "count": 5,
       "runtime": 4,
       "typeOnly": 1
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/ai",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
     },
     {
       "from": "lib/conversations",
@@ -3582,22 +3513,22 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/conversations",
-      "to": "lib/products",
+      "from": "lib/business-intelligence",
+      "to": "lib/instagram",
       "count": 4,
-      "runtime": 1,
-      "typeOnly": 3
+      "runtime": 4,
+      "typeOnly": 0
     },
     {
-      "from": "lib/orchestration",
-      "to": "lib/orders",
+      "from": "lib/instagram",
+      "to": "lib/supabase",
       "count": 4,
       "runtime": 3,
       "typeOnly": 1
     },
     {
       "from": "lib/business-intelligence",
-      "to": "lib/instagram",
+      "to": "lib/ai",
       "count": 4,
       "runtime": 4,
       "typeOnly": 0
@@ -3638,6 +3569,20 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/capabilities",
+      "to": "lib/ai",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/onboarding",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/settings",
       "to": "lib/products",
       "count": 4,
@@ -3659,8 +3604,8 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/conversation-training",
-      "to": "lib/ai",
+      "from": "lib/businesses",
+      "to": "lib/supabase",
       "count": 4,
       "runtime": 4,
       "typeOnly": 0
@@ -3708,20 +3653,6 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/services",
-      "to": "lib/calendar",
-      "count": 3,
-      "runtime": 3,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/discovery",
-      "to": "lib/agents",
-      "count": 3,
-      "runtime": 3,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/chat-lab",
       "to": "lib/workflows",
       "count": 3,
@@ -3729,29 +3660,8 @@
       "typeOnly": 2
     },
     {
-      "from": "lib/conversations",
-      "to": "lib/calendar",
-      "count": 3,
-      "runtime": 2,
-      "typeOnly": 1
-    },
-    {
       "from": "lib/orchestration",
       "to": "lib/actions",
-      "count": 3,
-      "runtime": 3,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/instagram",
-      "to": "lib/supabase",
-      "count": 3,
-      "runtime": 2,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/business-intelligence",
-      "to": "lib/ai",
       "count": 3,
       "runtime": 3,
       "typeOnly": 0
@@ -3765,28 +3675,14 @@
     },
     {
       "from": "lib/catalogs",
-      "to": "lib/agents",
-      "count": 3,
-      "runtime": 2,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/catalogs",
       "to": "lib/supabase",
       "count": 3,
       "runtime": 3,
       "typeOnly": 0
     },
     {
-      "from": "lib/business-assistant",
-      "to": "lib/dashboard",
-      "count": 3,
-      "runtime": 2,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/capabilities",
-      "to": "lib/ai",
+      "from": "lib/services",
+      "to": "lib/calendar",
       "count": 3,
       "runtime": 3,
       "typeOnly": 0
@@ -3813,6 +3709,13 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/knowledge",
+      "to": "lib/agents",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/products",
       "to": "lib/integrations",
       "count": 3,
@@ -3828,17 +3731,17 @@
     },
     {
       "from": "lib/onboarding",
-      "to": "lib/agents",
-      "count": 3,
-      "runtime": 3,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/onboarding",
       "to": "lib/business-assistant",
       "count": 3,
       "runtime": 1,
       "typeOnly": 2
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/leads",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
     },
     {
       "from": "lib/orders",
@@ -3862,13 +3765,6 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/runtime",
-      "to": "lib/workflows",
-      "count": 2,
-      "runtime": 0,
-      "typeOnly": 2
-    },
-    {
       "from": "lib/capabilities",
       "to": "lib/dashboard",
       "count": 2,
@@ -3876,8 +3772,8 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/workflows",
-      "to": "lib/runtime",
+      "from": "lib/actions",
+      "to": "lib/registry",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -3892,13 +3788,6 @@
     {
       "from": "lib/products",
       "to": "lib/conversations",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/businesses",
-      "to": "lib/instagram",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -3920,41 +3809,6 @@
     {
       "from": "lib/tracking",
       "to": "lib/supabase",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/business-assistant",
-      "to": "lib/services",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/business-intelligence",
-      "to": "lib/onboarding",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/agent-configuration",
-      "to": "lib/agents",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/agent-configuration",
-      "to": "lib/knowledge",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/agents",
-      "to": "lib/catalogs",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -3995,8 +3849,29 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/team",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/billing",
       "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/onboarding",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/calendar",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4023,6 +3898,41 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/orchestration",
+      "to": "lib/tracking",
+      "count": 2,
+      "runtime": 1,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/agents",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/knowledge",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/catalogs",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/prospects",
       "to": "lib/discovery",
       "count": 2,
@@ -4039,6 +3949,20 @@
     {
       "from": "lib/business-intelligence",
       "to": "lib/products",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/integrations",
+      "to": "lib/crypto",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/integrations",
+      "to": "lib/supabase",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4081,13 +4005,6 @@
     {
       "from": "lib/chat-lab",
       "to": "lib/agents",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/chat-lab",
-      "to": "lib/runtime",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4151,6 +4068,13 @@
     {
       "from": "lib/platform",
       "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/services",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4254,8 +4178,8 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/campaigns",
-      "to": "lib/agents",
+      "from": "lib/conversation-learning",
+      "to": "lib/supabase",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4332,7 +4256,21 @@
     },
     {
       "from": "lib/businesses",
-      "to": "lib/supabase",
+      "to": "lib/instagram",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/admin",
+      "to": "lib/agents",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/ai",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4359,20 +4297,6 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/mobile",
-      "to": "lib/supabase",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/mobile",
-      "to": "lib/tenant",
-      "count": 2,
-      "runtime": 2,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/workflows",
       "to": "lib/agents",
       "count": 2,
@@ -4387,6 +4311,20 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/mobile",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/conversations",
       "to": "lib/capabilities",
       "count": 2,
@@ -4394,8 +4332,8 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/conversations",
-      "to": "lib/leads",
+      "from": "lib/leads",
+      "to": "lib/supabase",
       "count": 2,
       "runtime": 2,
       "typeOnly": 0
@@ -4429,15 +4367,15 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/tenant",
-      "to": "lib/ai",
-      "count": 1,
-      "runtime": 1,
+      "from": "lib/customers",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
       "typeOnly": 0
     },
     {
       "from": "lib/tenant",
-      "to": "lib/businesses",
+      "to": "lib/ai",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -4451,10 +4389,10 @@
     },
     {
       "from": "lib/runtime",
-      "to": "lib/capabilities",
+      "to": "lib/workflows",
       "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
+      "runtime": 0,
+      "typeOnly": 1
     },
     {
       "from": "lib/capabilities",
@@ -4478,57 +4416,8 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/businesses",
-      "to": "lib/crypto",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/tracking",
-      "to": "lib/actions",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/tracking",
-      "to": "lib/business-assistant",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/services",
-      "to": "lib/products",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/workflows",
-      "to": "lib/discovery",
-      "count": 1,
-      "runtime": 0,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/business-intelligence",
-      "to": "lib/dashboard",
-      "count": 1,
-      "runtime": 0,
-      "typeOnly": 1
-    },
-    {
-      "from": "lib/agent-configuration",
-      "to": "lib/business-profile",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/agent-configuration",
-      "to": "lib/supabase",
+      "to": "lib/registry",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -4576,13 +4465,6 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/team",
-      "to": "lib/supabase",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/admin",
       "to": "lib/billing",
       "count": 1,
@@ -4595,6 +4477,20 @@
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/dashboard",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
     },
     {
       "from": "lib/conversations",
@@ -4625,8 +4521,8 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/orchestration",
-      "to": "lib/tracking",
+      "from": "lib/agent-configuration",
+      "to": "lib/business-profile",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -4716,13 +4612,6 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/business-intelligence",
-      "to": "lib/agents",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/orchestration",
       "to": "lib/integrations",
       "count": 1,
@@ -4752,21 +4641,7 @@
     },
     {
       "from": "lib/integrations",
-      "to": "lib/crypto",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/integrations",
       "to": "lib/runtime",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/integrations",
-      "to": "lib/supabase",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -4794,6 +4669,13 @@
     },
     {
       "from": "lib/catalogs",
+      "to": "lib/agents",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/catalogs",
       "to": "lib/capabilities",
       "count": 1,
       "runtime": 1,
@@ -4807,13 +4689,6 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/runtime",
-      "to": "lib/calendar",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/agents",
       "to": "lib/actions",
       "count": 1,
@@ -4823,6 +4698,20 @@
     {
       "from": "lib/realtime",
       "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/orchestration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/runtime",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -4905,22 +4794,22 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/business-assistant",
+      "to": "lib/registry",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/capabilities",
       "to": "lib/calendar",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/capabilities",
-      "to": "lib/agents",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/business-assistant",
-      "to": "lib/onboarding",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -4942,13 +4831,6 @@
     {
       "from": "lib/settings",
       "to": "lib/tenant",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/products",
-      "to": "lib/agents",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -5059,13 +4941,6 @@
       "typeOnly": 0
     },
     {
-      "from": "lib/conversation-learning",
-      "to": "lib/supabase",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
       "from": "lib/conversations",
       "to": "lib/campaigns",
       "count": 1,
@@ -5136,6 +5011,20 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/businesses",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/businesses",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/reports",
       "to": "lib/charts",
       "count": 1,
@@ -5143,14 +5032,14 @@
       "typeOnly": 1
     },
     {
-      "from": "lib/platform",
-      "to": "lib/agents",
+      "from": "lib/dashboard",
+      "to": "lib/businesses",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
     },
     {
-      "from": "lib/platform",
+      "from": "lib/admin",
       "to": "lib/ai",
       "count": 1,
       "runtime": 1,
@@ -5241,6 +5130,13 @@
       "typeOnly": 0
     },
     {
+      "from": "lib/business-assistant",
+      "to": "lib/billing",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
       "from": "lib/reports",
       "to": "lib/supabase",
       "count": 1,
@@ -5250,13 +5146,6 @@
     {
       "from": "lib/mobile",
       "to": "lib/tracking",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/leads",
-      "to": "lib/supabase",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0
@@ -5501,13 +5390,6 @@
     },
     {
       "from": "lib/customers",
-      "to": "lib/supabase",
-      "count": 1,
-      "runtime": 1,
-      "typeOnly": 0
-    },
-    {
-      "from": "lib/customers",
       "to": "lib/tenant",
       "count": 1,
       "runtime": 1,
@@ -5516,6 +5398,13 @@
     {
       "from": "lib/setup",
       "to": "lib/agents",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/whatsapp",
+      "to": "lib/supabase",
       "count": 1,
       "runtime": 1,
       "typeOnly": 0

@@ -6,13 +6,13 @@ digraph "layers" {
   "api-routes" [label="api-routes", fillcolor="#e5e7eb"];
   "components" [label="components", fillcolor="#e5e7eb"];
   "lib" [label="lib", fillcolor="#dbeafe"];
-  "pages" -> "components" [label="209"];
-  "pages" -> "lib" [label="283"];
-  "components" -> "components" [label="406"];
-  "components" -> "lib" [label="389"];
-  "lib" -> "lib" [label="1939"];
-  "pages" -> "pages" [label="48"];
+  "pages" -> "components" [label="210"];
+  "pages" -> "lib" [label="286"];
+  "components" -> "components" [label="398"];
+  "components" -> "lib" [label="382"];
+  "lib" -> "lib" [label="2017"];
+  "pages" -> "pages" [label="53"];
   "components" -> "pages" [label="3", color="#dc2626"];
-  "api-routes" -> "lib" [label="384"];
+  "api-routes" -> "lib" [label="373"];
   "api-routes" -> "api-routes" [label="3"];
 }

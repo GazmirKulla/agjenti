@@ -2,30 +2,52 @@
 
 | | |
 |---|---|
-| Commit | `78e7c89c1b5d8172e4e74916084b231b0a65e989` (branch `main`, 2026-12-03, 816 commits) |
-| Working tree | untracked only: `.claude/`, root `architecture.dot/.svg`, `dependencies.json`, `folders.svg`, one plan doc. No tracked changes. |
-| Audit artifacts | this file; `docs/audits/architecture/` (`dependencies.json`, `metrics.json`, `function-complexity.json`, `scores.json`, `diagrams.md`, 5 `.dot` + `.svg`) |
-| Application code changed | none |
+| Pass | **Second pass**, same brief and same scripts as the first. First pass: commit `78e7c89c`, earlier on 2026-12-03 |
+| Commit | `6016d885` (branch `main`, 2026-12-03, 857 commits; 41 commits after the first pass) |
+| Working tree | untracked only: `.claude/`, root `architecture.dot/.svg`, `dependencies.json`, `folders.svg`. No tracked changes before this pass |
+| Audit artifacts | this file; `docs/audits/architecture/` (`dependencies.json`, `metrics.json`, `function-complexity.json`, `scores.json`, `diagrams.md`, 5 `.dot` + `.svg`), all regenerated |
+| Application code changed by this pass | none |
 
-**Evidence labels used below:** **[V]** verified in source, graph or a command run here · **[R]** potential risk, plausible but not demonstrated · **[O]** opinion / recommendation.
+**Evidence labels:** **[V]** verified in source, the graph or a command run in this pass · **[R]** potential risk, plausible but not demonstrated · **[O]** opinion or recommendation. "First pass" numbers are quoted from the earlier version of this report and were measured with the same scripts.
 
 ---
 
 ## 1. Executive summary
 
-Agjenti.app is a **Next.js 15 modular monolith in name, a layered monolith in practice**. It has three layers (`app` → `components` → `lib`) and 58 feature folders under `src/lib`. The layer direction is enforced and clean. The feature folders are **not** independent modules.
+Agjenti.app is still a **layered Next.js monolith with a database-centric core and a hexagonal kernel for the customer agent**. In the 41 commits since the first pass, its main weaknesses changed in kind, not just in degree:
 
-- **[V] The file graph is clean; the module graph is one cluster.** There are 0 runtime import cycles between files and 0 unresolved imports. The existing `deps:check` gate also passes. Yet **42 of the 58 `src/lib` modules form a single strongly connected component**, and **58 module pairs import each other at runtime in both directions**. The cluster includes the infrastructure modules (`supabase`, `ai`, `tenant`, `tracking`, `runtime`). In practice, almost any domain can reach almost any other.
-- **[V] The core execution design is good.** The customer-agent turn goes through one coordinator. The model's reading is a Zod-validated observation whose evidence must literally appear in the customer's message. State changes come from a deterministic transition function. Side effects go through SQL leases, revision-checked checkpoints, idempotent replay and a "never retry an uncertain effect" rule (`src/lib/orchestration/run-turn.ts:45-104`). That is above the industry norm for LLM agents.
-- **[V] The weak points are concentration and coupling, not missing safeguards.**
-  - `processConversation` is one function of 435 lines with an approximate cyclomatic complexity of 265 (`src/lib/orchestration/conversation.ts:56`).
-  - The turn API has 38 optional parameters.
-  - Order, booking, prospect and provisioning logic is wired directly into the generic coordinator.
-  - 35 files construct their own OpenAI client.
-  - 253 files use the service-role database client, with tenancy enforced only in application code.
-- **[V] Testing is broad but not a release gate.** 472 unit test files run: 3,213 tests pass and 55 are skipped. Vitest still **exits 1** because of 22 unhandled rejections from 3 Assistant test files. The deploy build (`yarn build`) runs only 2 test files. There is no CI configuration in the repository, and coverage is not measured.
+- **[V] The base modules no longer import domain code at runtime.** `supabase`, `ai`, `tenant`, `tracking` and `runtime` have left the module cycle. The runtime strongly connected component (SCC) of `src/lib` went from **42 to 30 of 58 modules**. Module pairs importing each other at runtime went from 58 to **52**. A new pair now fails the build (`scripts/module-pairs.mjs`).
+  - What remains is two **type-only** back-edges.
+  - Counting type imports, 43 modules are still in one component, and 15 core files are each still reachable from about 65% of production files. Static coupling between domains is unchanged: what was cut was mainly the infrastructure's dependence on them.
+- **[V] The coordinator is smaller but not small.**
+  - `processConversation` went from 435 lines and complexity 265 to **266 lines and complexity 133**.
+  - Its file imports 38 files, down from 50.
+  - Orders, bookings, booking changes, services, order status and provisioning are now **turn domains** listed in `orchestration/domain-list.ts`, behind one `TurnDomain` interface.
+  - The turn parameters are split into `LiveTurnParams` and `IsolatedTurnParams`.
+- **[V] The four other god functions are gone.** These functions now only call named steps:
 
-**Weighted score: 5.75 / 10. Structural score from the dependency graph alone: 5.2 / 10.** A major redesign is **not** justified. The right next steps are module-boundary rules, splitting the coordinator, a single LLM port, and making the test suite a gate.
+  | Function | Complexity before | Complexity now |
+  |---|---:|---:|
+  | `handleInboundMessage` | 153 | 35 |
+  | `prepareConfiguration` | 183 | 10 |
+  | `prepareOperation` | 153 | 12 |
+  | `planRequest` | 124 | 9 |
+  | the Assistant route's `handlePOST` | 80 | 8 |
+
+  Each split was preceded by a characterization test or snapshot.
+- **[V] The test suite is green and gates the deploy.** `yarn build` runs all of it: 478 files, 3,584 tests passing, 55 skipped, exit 0.
+  - Coverage is now measured. Across `src/lib` it is **77.3% of lines and 69.6% of branches**, and the four core modules reach 86.5% / 75.6%.
+  - It is weak at the edges: 48% of API route lines, 23% of page lines and 12% of component lines.
+  - There is still no CI outside the deploy build.
+- **[V] Security posture improved and is now watched.** A daily check records drift in the database privileges: production has **0 app functions open to `anon`**, only the 4 RLS helpers open to signed-in users, and RLS on all 115 public tables, all verified in this pass. A route inventory test covers every `route.ts`. Components no longer use the service-role client.
+  - Tenancy still rests on application filters in **247 service-role files**. 54 of them are in `src/app`.
+- **[V] What did not move:**
+  - 26 files still call the OpenAI SDK directly, including both of the customer agent's own model calls (`interpret.ts`, `respond.ts`).
+  - The customer agent's `capabilityRegistry` is still separate from the business-capability registry.
+  - There are no correlation ids and still 116 `console` calls.
+  - Line density is unchanged: 251 lines over 200 characters in `orchestration` + `conversations`.
+
+**Weighted score: 6.5 / 10, up from 5.75. Structural score from the dependency graph alone: 6.8 / 10, up from 5.2.** A redesign is still not justified. The remaining work is incremental: finish P1-3, P1-4 and P1-5, break the type cycle behind the ~65% reach, and add correlation ids.
 
 ---
 
@@ -35,120 +57,156 @@ Agjenti.app is a **Next.js 15 modular monolith in name, a layered monolith in pr
 
 | Area | Version / choice |
 |---|---|
-| Runtime / framework | Next.js `^15.5.9` (App Router, `output: "standalone"`, Turbopack dev), React 19.1.0 |
+| Runtime / framework | Next.js `^15.5.9` (App Router, `output: "standalone"`), React 19.1.0 |
 | Language | TypeScript 5, `strict: true`, path alias `@/*` |
-| Database | Self-hosted Supabase (`@supabase/supabase-js ^2.117.2`, `@supabase/ssr ^0.12.7`), 193 SQL migrations, logic heavily in SQL RPCs |
-| AI | `openai ^7.26.0`, Responses API, `json_schema strict`, `store: false` (40 call sites set it) |
-| Validation | `zod ^4` (21 production importers) |
-| Payments / integrations | `@nebula-ltd/pok-payments-js 2.1.2`; Meta Graph (Instagram, WhatsApp), Google Calendar, ZANA (hand-written clients) |
-| Tests | Vitest 4, Playwright 1.64.1, `node --test` e2e isolation suites |
-| Architecture tooling | dependency-cruiser 18.9.0 (`.dependency-cruiser.cjs`, empty known-violations baseline) |
-| Deployment | Dockerfile → `yarn build` (Coolify on a VPS); `vercel.json` with 15 cron entries is also present |
-
-There are only 14 runtime dependencies, which is a lean set **[V]**.
+| Database | Self-hosted Supabase (`@supabase/supabase-js ^2.117.2`, `@supabase/ssr`), 196 SQL migrations, invariants in SQL RPCs |
+| AI | `openai ^7.26.0`, Responses API, `json_schema strict`, `store: false` (29 sites); one port `src/lib/ai/model.ts` (`structured`, `text`, `completeText`) and the metered client `ai/openai.ts` |
+| Validation | `zod ^4` (23 production importers) |
+| Integrations | Meta Graph (Instagram, WhatsApp), Google Calendar, POK (via its HTTP API), ZANA. `@nebula-ltd/pok-payments-js 2.1.2` is still declared but no file imports it |
+| Tests | Vitest 4.1.11 with `@vitest/coverage-v8`, Playwright 1.64.1, `node --test` e2e isolation suites |
+| Architecture tooling | dependency-cruiser 18.9.0 with 9 rules and a baseline of 82 known violations; `scripts/module-pairs.mjs` with 52 known pairs |
+| Deployment | Dockerfile → `yarn build` (= the full test suite + `deps:check` + `next build`) on Coolify; `vercel.json` cron entries also present |
 
 ### 2.2 Size [V]
 
-| Measure | Value |
-|---|---:|
-| `src` files analysed | 1,513 |
-| Production files | 1,036 (≈ 86k lines TS/TSX; 103k incl. CSS) |
-| Test files | 477 (≈ 39.8k lines) |
-| Next.js entry points (pages, layouts, routes, middleware) | 198 |
-| API route handlers | 84 (15 cron, 2 webhooks) |
-| `src/lib` modules | 58 |
+| Measure | Now | First pass |
+|---|---:|---:|
+| `src` files analysed | 1,533 | 1,513 |
+| Production files | 1,043 (103.5k lines incl. CSS) | 1,036 |
+| Test files | 490 (41.6k lines) | 477 |
+| Next.js entry points | 199 | 198 |
+| API route handlers (`route.ts`) | 84 (15 cron) | 84 |
+| `src/lib` modules | 58 | 58 |
+| Functions measured | 9,831 | 9,696 |
 
 ### 2.3 Entry points [V]
 
-- `src/app/**/page.tsx|layout.tsx`: server components; 28 of them call `createServiceSupabase` directly.
-- `src/app/api/**/route.ts`: 84 handlers. Authentication is spread across many helpers: `getSessionUser`/`requireBusinessAccess`, `transportAccess`, `catalogAccess`, `mobileInboxAccess`, `getRequestUser` + `permittedWrite`, per-business bearer secret (`integrations/[businessId]/order-status`), a share token, and Meta HMAC.
-- `src/middleware.ts`: Supabase session refresh.
-- Background work: SQL `claim_*` queues (11 distinct RPCs, 15 `for update skip locked` in migrations) driven by cron routes and `after()` continuations.
+These are unchanged in kind:
+
+- **Pages and layouts:** server components.
+- **84 route handlers.**
+- **Middleware:** session refresh.
+- **Background work:** SQL `claim_*` queues, driven by cron routes and `after()`.
+
+What changed is how the entry points are checked:
+
+- `src/app/route-access.test.ts` classifies every route by its access check and fails when a handler does not reach it.
+- No file under `src/components` uses the service-role client.
+- 54 files under `src/app` still do, and the `service-client-in-lib` baseline lists them.
 
 ### 2.4 Architectural style — verdict [V]
 
-| Candidate | Fits? | Evidence |
+| Candidate | Fits? | Evidence (second pass) |
 |---|---|---|
-| Layered | **Yes** | `lib` never imports `app`/`components` (0 edges, enforced by the `lib-not-to-ui` rule) |
-| Modular monolith | **Nominal only** | 42/58 lib modules in one SCC; no module-level public API (median "exposure" — share of a module's files imported from outside — is 0.84) |
-| Clean / Hexagonal | **Partial, inside the process kernel only** | `orchestration/contracts.ts`, `transition.ts`, `run-turn.ts` take adapters (`ToolAdapter`, `processExecutionStore`); everywhere else, domain code calls Supabase and OpenAI directly |
-| Database-centric | **Yes, significantly** | Idempotency, leases, policy (`can_execute_business_action`), billing (`apply_billing_payment`) live in SQL RPCs |
+| Layered | **Yes** | `lib` → UI: 0 edges (`lib-not-to-ui`); `components → app`: 3 |
+| Modular monolith | **Partly, improving** | Base modules are gated (`base-not-to-domain`, 0 known violations). The domains still form one runtime SCC of 30 modules, and the median exposure of lib modules with ≥ 5 files is 0.91: callers still reach into module internals |
+| Clean / Hexagonal | **In the agent kernel, and now around it** | Kernel: contracts, transition, run-turn, adapters. The coordinator now talks to domains through `TurnDomain`; model calls have a port, but it is used by only part of the code |
+| Database-centric | **Yes** | Leases, idempotency, policy, billing and privileges live in SQL |
 
-**Classification:** a layered Next.js monolith with a database-centric core and an internal hexagonal kernel for the customer-process runtime.
+**Classification:** unchanged. It is a layered monolith with a database-centric core. The hexagonal style has spread from the kernel to the coordinator's domains and to part of the model calls.
 
 ### 2.5 Existing enforcement [V]
 
-`.dependency-cruiser.cjs` defines five rules: no runtime cycles, `lib` must not import UI, production must not import tests, no unresolvable imports, no devDependencies at runtime. The baseline is empty and the check passes: *"no dependency violations found (1525 modules, 4910 dependencies cruised)"*.
+`.dependency-cruiser.cjs` now has nine rules. Six were there before:
 
-The other checks are:
+- `no-circular-runtime`
+- `lib-not-to-ui`
+- `prod-not-to-tests`
+- `not-to-unresolvable`
+- `not-to-dev-dep`
 
-- **Capability tracking coverage:** `src/lib/tracking/coverage.test.ts` and `src/lib/actions/operations/coverage.test.ts`. These run inside `yarn build`.
-- **Phrase heuristics:** an AGENTS.md rule against phrase lists. The unit tests use labelled semantic fixtures instead of recognisers (`src/test/semantic-fixtures.setup.ts`).
+Four are new:
 
-**There is no rule about module boundaries**, which is why the module-level cluster grew unnoticed.
+| Rule | What it enforces | Known violations |
+|---|---|---:|
+| `base-not-to-domain` | base modules do not import domains | 0 |
+| `model-through-port` | no new direct SDK use outside `lib/ai` | 28 |
+| `service-client-in-lib` | the service client only in `src/lib` | 54 |
+| `reachable-from-app` | no production file that no entry point reaches | 0 |
+
+On top of these, `scripts/module-pairs.mjs` refuses new mutual module pairs. This pass's run reported *"no dependency violations found (1547 modules, 5033 dependencies cruised) … 82 known violations ignored"* and *"no new mutual module pairs (52 known)"*.
+
+Other gates in `yarn build`:
+
+- the whole Vitest suite, which includes the capability, operation and route-access coverage tests;
+- the semantic-fixture discipline.
 
 ---
 
 ## 3. Verified architecture metrics
 
-The graph was regenerated with `npx depcruise src --output-type json` (`tsPreCompilationDeps: true`). Metrics were computed by the audit script into `docs/audits/architecture/metrics.json`.
+Regenerated with `npx depcruise src --output-type json` and the first pass's own scripts. Output: `docs/audits/architecture/metrics.json`.
 
 ### 3.1 Graph totals [V]
 
-| Metric | Value |
-|---|---:|
-| Modules cruised (incl. 12 npm packages) | 1,525 |
-| Dependencies cruised | 4,910 |
-| Internal edges (all, de-duplicated per file pair) | 4,801 |
-| Internal edges, production only | 3,665 |
-| — runtime | 3,227 |
-| — type-only | 438 (12%) |
-| — dynamic `import()` | 11 |
-| — re-export | 11 |
-| Average outgoing internal deps per production file | 3.54 |
-| Unresolved imports | 0 |
-| Maximum dependency depth (longest chain, production) | 34 (`src/app/b/[slug]/agents/process/page.tsx`) |
-| Files at depth ≥ 15 | 375 of 1,036 |
+| Metric | Now | First pass |
+|---|---:|---:|
+| Modules cruised (incl. npm) | 1,547 | 1,525 |
+| Dependencies cruised | 5,033 | 4,910 |
+| Internal edges, all (per file pair) | 4,916 | 4,801 |
+| Internal edges, production | 3,726 | 3,665 |
+| — runtime | 3,273 | 3,227 |
+| — type-only | 453 (12%) | 438 |
+| — dynamic `import()` | 10 | 11 |
+| — re-export | 10 | 11 |
+| Average outgoing internal deps per production file | 3.57 | 3.54 |
+| Unresolved imports | 0 | 0 |
+| Maximum dependency depth | **28** (`app/b/[slug]/agents/process/page.tsx`) | 34 |
+| Files at depth ≥ 15 | 118 | 375 |
+| npm packages imported by `src` | 14 (`openai` itself by only 3 files) | 14 |
 
 ### 3.2 Circular dependencies — three levels
 
-| Level | Result |
+| Level | Now | First pass |
+|---|---|---|
+| **File, runtime** | **0** SCCs [V] | 0 |
+| **File, incl. type-only** | 9 SCCs (22, 6, 4, 3, 3, 2, 2, 2, 2 files). The 22-file one still links `ai/openai.ts`, `ai/usage.ts`, `ai/model-choice.ts`, `runtime/execution-context.ts`, `runtime/isolated-client.ts`, `supabase/service.ts`, `capabilities/*`, `orchestration/contracts.ts`, `catalogs/ranking.ts` and `products/*`. The 6-file one is still `actions/operations/{plans,service}.ts` ↔ `business-assistant/{service,workflow-apply,workflow-service}.ts` ↔ `products/import-service.ts`. A new 4-file one: `process-agent-turn.ts` ↔ `process-conversation-message.ts` ↔ `orchestration/conversation.ts` ↔ `turn-result.ts`, which is types going back to the turn entry. [V] | 9 SCCs |
+| **Functional module, runtime** | **30** lib modules in one SCC; 19 UI modules in another [V] | 42 + 19 |
+| **Functional module, incl. type-only** | 43 lib modules [V] | 42 |
+| **Mutual module pairs** | 58 in all; **52** with runtime imports both ways, 44 of them inside `src/lib` [V] | 64 / 58 / 56 |
+| **Layer** | Acyclic except `components → app` (3 edges, unchanged) [V] | same |
+
+Modules outside the runtime SCC now include all of the base: `supabase`, `ai`, `tenant`, `tracking`, `runtime`, `registry`, `crypto`, `http` and `dates`.
+
+**Why the type-inclusive count went up by one while the runtime count fell by twelve.** Two type-only edges still point from base modules into domains:
+
+- `runtime/execution-context.ts` → `workflows/collection-policy.ts`;
+- `tracking/process-events.ts` → `orchestration/contracts.ts`.
+
+Through them, the base modules stay in the type graph's large component. These edges do not affect runtime loading, but they do affect type checking, editor navigation and any test selection based on imports.
+
+### 3.3 Infrastructure back-edges [V]
+
+| First-pass edge | Now |
 |---|---|
-| **File, runtime** | **0** SCCs [V] |
-| **File, incl. type-only** | 9 SCCs (22, 6, 3, 3, 3, 2, 2, 2, 2 files). The largest links `supabase/service.ts`, `runtime/*`, `ai/*`, `capabilities/*`, `workflows/*`, `orchestration/contracts.ts`, `products/*`, `catalogs/ranking.ts`. The 6-file one links `actions/operations/service.ts` ↔ `business-assistant/service.ts` ↔ `products/import-service.ts`. These are harmless at runtime but show that the types are entangled across domains. [V] |
-| **Functional module** | **2 SCCs**: 42 `src/lib` modules, and 19 UI modules (`components/*` + `app/b` + `app/onboarding`). The result is identical with runtime-only edges. [V] |
-| **Layer** | Acyclic except `components → app` (3 edges: 2 CSS imports, and `components/dashboard/inbox-workspace.tsx → app/b/[slug]/inbox/[conversationId]/thread-client.tsx`). [V] |
+| `supabase → runtime` (`guardIsolatedClient`) | Kept, and now harmless: `runtime` no longer imports any domain at runtime |
+| `runtime → calendar`, `runtime → capabilities` | **Gone.** `isolated-run` moved to `orchestration`, `collection-policy` to `workflows` (one type-only import left) |
+| `ai → agents` | **Gone.** Model roles live in `ai/model-roles.ts`; the prompt catalog moved to `admin` |
+| `tenant → businesses` | **Gone.** Logos are loaded outside the access check |
+| `tenant → ai` | Kept (usage attribution). Both are base modules |
+| `tracking → business-assistant / actions` | **Gone.** `tracking` reads `registry/business-capabilities.ts`, which imports nothing; one type-only import of `orchestration/contracts` remains |
+| `capabilities → actions/agents/calendar`, `dashboard → actions/settings/calendar` | Reduced to 1 import each for `capabilities → actions` and `dashboard → actions/settings/calendar`. These are domain modules, not base modules, so the rule does not cover them |
 
-Only 16 lib modules are outside the large SCC: `crypto, http, billing, account, home, mobile, team, dates, admin, charts, channels, theme, flows, native, agent-report, (root)`.
+### 3.4 Orphans and dead code [V]
 
-### 3.3 Infrastructure back-edges that cause the module cycle [V]
-
-| Edge | Location |
-|---|---|
-| `supabase → runtime` | `src/lib/supabase/service.ts:2` (`guardIsolatedClient`) |
-| `runtime → calendar` | `src/lib/runtime/isolated-run.ts:1` |
-| `runtime → capabilities` | `src/lib/runtime/collection-policy.ts:3` |
-| `ai → agents` | `src/lib/ai/usage.ts:4`, `ai/complete.ts:2`, `ai/model-choice.ts:1`, `ai/prompts/catalog.ts:1-2` |
-| `tenant → ai`, `tenant → businesses` | `src/lib/tenant/access.ts:4-5` |
-| `tracking → business-assistant`, `tracking → actions` | `src/lib/tracking/capabilities.ts:1-2` |
-| `capabilities → actions/agents/calendar` | `capabilities/registry.ts:1`, `workflow-semantics.ts:4`, `assessment.ts:5` |
-| `dashboard → actions/settings/calendar` | `dashboard/modules/visibility.ts:2`, `modules/actions.ts:6`, `management-summary.ts:2` |
-
-The `supabase → runtime` edge is intentional: the test-isolation proxy. Its placement, however, means the lowest-level module depends on a policy module, which depends on `capabilities`, which depends on `actions`, which depends on half of the domain. One edge closes the loop for everything.
-
-### 3.4 Orphans and dead-code candidates [V]
-
-- **15 production files with no importer at all.** These are dead-code candidates; some may be loaded by convention. Examples: `src/lib/env.ts` (an unused `requireEnv`/`optionalEnv` helper, while 164 sites read `process.env` directly), `src/lib/agents/ai-actions.ts`, `src/lib/conversations/execution-receipt.ts`, `src/lib/workflows/order-definition.ts`, `src/lib/workflows/visual/facts.ts`, `src/components/dashboard/billing-checkout.tsx`, `module-placeholder.tsx`, `settings-tabs.tsx`, `src/components/setup/workspace.tsx`, `src/components/training/training-entry.tsx`.
-- **11 production files imported only by tests**, for example `src/lib/workflows/execution-policy.ts`, `workflows/linear.ts`, `workflows/field-candidates.ts`, `workflows/visual/actions.ts`, `onboarding/capability-groups.ts`, `actions/operations/manual-surfaces.ts`. These are either test support kept in `src/lib`, or functionality that the runtime no longer uses.
+- **0 production files with no importer** (first pass: 15).
+- **4 files reached only by tests**, all deliberate test support:
+  - `workflows/visual/legacy-graph.fixture.ts`
+  - `actions/operations/manual-surfaces.ts` (the coverage registry)
+  - `ai/model-schema.testing.ts`
+  - `orchestration/basket-test-support.ts`
+- The rule `reachable-from-app` now fails the build on any new orphan.
+- Still left: the unused `@nebula-ltd/pok-payments-js` dependency.
 
 ### 3.5 Limitations of the graph
 
-- Only `src/` was cruised. `e2e/`, `scripts/`, `supabase/` (SQL) and `prompts/*.md` (loaded at runtime by `src/lib/ai/prompts/files.ts`) are outside it.
-- Dynamic `import()` is counted (11 edges), but the turn coordinator is reached through one: `conversations/process-agent-turn.ts:120`.
-- SQL RPC calls (`db.rpc("claim_…")`) create runtime coupling through the database that no static tool sees. The 193 migrations hold a large share of the business rules.
-- Next.js file-convention routing, `after()` continuations, cron schedules and HTTP self-calls (`discovery/continue.ts` `workerOrigin`) are runtime links that are invisible to the graph.
+These are unchanged from the first pass:
+
+- Only `src/` was cruised. `e2e/`, `scripts/`, the SQL and the `prompts/*.md` files are outside the graph.
+- SQL RPC coupling, Next.js file routing, `after()`, cron schedules and HTTP self-calls are invisible to the tool.
 - npm packages are excluded from the internal metrics.
-- Type-only edges are kept in fan-in/fan-out and module coupling but excluded from the "runtime" variants. Both numbers are reported where they differ.
+
+Module boundaries are defined as the first folder under `src/lib`, `src/components` or `src/app`. The admin page's own re-measurement (commit `27211fc8`) counted 59 modules and 29 in the component because it also counts `src/lib`'s root files. The numbers in this report all come from the audit script, so they compare with the first pass.
 
 ---
 
@@ -158,49 +216,63 @@ The `supabase → runtime` edge is intentional: the test-isolation proxy. Its pl
 
 `Ce`/`Ca` = distinct modules depended on / depending. `I` = Ce/(Ce+Ca). Cohesion = internal edges / (internal + outgoing). Exposure = share of the module's files imported from outside it.
 
-| Module | Files | LOC | Ce | Ca | Out edges | In edges | I | Cohesion | Exposure |
+| Module | Files | LOC | Ce | Ca | Out | In | I | Cohesion | Exposure |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| components/dashboard | 92 | 9,943 | 38 | 20 | 120 | 201 | 0.66 | 0.47 | 0.58 |
-| app/b | 70 | 3,345 | 52 | 1 | 305 | 2 | 0.98 | 0.01 | 0.03 |
-| lib/conversations | 52 | 4,585 | 26 | 29 | 160 | 118 | 0.47 | 0.30 | 0.69 |
-| lib/supabase | 4 | 186 | 1 | 70 | 1 | 269 | 0.01 | – | 1.00 |
-| lib/business-assistant | 45 | 4,884 | 23 | 16 | 151 | 78 | 0.59 | 0.37 | 0.69 |
-| lib/agents | 31 | 1,846 | 20 | 28 | 81 | 125 | 0.42 | 0.26 | 0.84 |
-| lib/products | 38 | 4,421 | 17 | 25 | 81 | 98 | 0.40 | 0.42 | 0.84 |
-| lib/tenant | 1 | 112 | 3 | 47 | 4 | 158 | 0.06 | – | 1.00 |
-| lib/workflows | 35 | 1,991 | 11 | 19 | 39 | 113 | 0.37 | 0.65 | 0.71 |
-| lib/orchestration | 36 | 4,041 | 22 | 13 | 102 | 46 | 0.63 | 0.54 | 0.42 |
-| lib/ai | 10 | 529 | 2 | 28 | 8 | 135 | 0.07 | 0.33 | 0.90 |
-| lib/dashboard | 22 | 2,362 | 5 | 33 | 10 | 129 | 0.13 | 0.77 | 0.95 |
-| lib/actions | 19 | 1,583 | 19 | 22 | 62 | 63 | 0.46 | 0.33 | 0.84 |
-| app/admin | 37 | 3,151 | 24 | 0 | 122 | 0 | 1.00 | 0.19 | 0.00 |
-| lib/discovery | 16 | 1,342 | 12 | 22 | 52 | 43 | 0.35 | 0.30 | 0.75 |
+| components/dashboard | 86 | 9,305 | 37 | 20 | 112 | 201 | 0.65 | 0.48 | 0.62 |
+| app/b | 70 | 3,298 | 53 | 1 | 304 | 2 | 0.98 | 0.01 | 0.03 |
+| lib/supabase | 5 | 203 | 1 | 64 | 1 | 277 | 0.02 | – | 1.00 |
+| lib/conversations | 52 | 4,572 | 26 | 29 | 156 | 121 | 0.47 | 0.32 | 0.71 |
+| lib/business-assistant | 46 | 5,184 | 25 | 16 | 159 | 72 | 0.61 | 0.38 | 0.67 |
+| lib/products | 39 | 4,495 | 16 | 25 | 83 | 103 | 0.39 | 0.42 | 0.85 |
+| lib/agents | 28 | 1,828 | 20 | 22 | 80 | 93 | 0.48 | 0.22 | 0.93 |
+| lib/orchestration | 47 | 4,389 | 22 | 14 | 118 | 48 | 0.61 | **0.56** | **0.34** |
+| lib/ai | 11 | 551 | **1** | 29 | 3 | 157 | 0.03 | 0.75 | 0.91 |
+| lib/tenant | 1 | 103 | 2 | 48 | 3 | 156 | 0.04 | – | 1.00 |
+| lib/workflows | 30 | 1,865 | 10 | 18 | 39 | 112 | 0.36 | 0.63 | 0.87 |
+| lib/dashboard | 23 | 2,396 | 6 | 33 | 12 | 127 | 0.15 | 0.74 | 0.96 |
+| lib/actions | 21 | 1,642 | 20 | 21 | 67 | 65 | 0.49 | 0.33 | 0.86 |
+| app/admin | 39 | 3,295 | 23 | 0 | 126 | 0 | 1.00 | 0.21 | 0.00 |
+| lib/discovery | 16 | 1,342 | 11 | 22 | 52 | 43 | 0.33 | 0.30 | 0.75 |
+
+Since the first pass:
+
+- `orchestration` grew from 36 to 47 files (the turn domains). Its exposure fell from 0.42 to 0.34: a smaller share of its files is used from outside.
+- `ai` now depends on one module, down from 2.
+- `agents` shrank from 31 to 28 files. Its exposure went up, because what remained is mostly what others import.
 
 ### 4.2 Per-module assessment
 
-| Module | Responsibility | Assessment |
+| Module | Change since first pass | Assessment |
 |---|---|---|
-| **orchestration** (Agent Core kernel) | Process contracts, deterministic transitions, turn protocol, adapters, reply composition | The **best-designed module** in the repo: explicit `Snapshot`/`Observation`/`Transition` contracts (`contracts.ts`), pure `transitionCustomer`, a durable store abstraction. Its coordinator `conversation.ts`, however, imports 50 files across 15 modules (orders, bookings, catalogs, campaigns, prospects, discovery, business-profile, training). The kernel is clean; the module boundary around it is not. [V] |
-| **conversations** | Inbound transport, queue, customer records, context, inbox reads, reply suggestion, escalation, knowledge requests | Low cohesion (0.30): it is a channel pipeline, an inbox read model and several LLM side-readers in one folder. It is bidirectionally coupled with agents (18/10), orchestration (14/6), instagram (18/2) and calendar. [V] |
-| **agents** | Agent configuration, behaviour, model choice, test chat, training | A grab bag: model routing (`agents/model.ts`, imported by `ai/`), test-chat execution, training and grounding. Cohesion 0.26; 84% of files are imported from outside. [V] |
-| **business-assistant** | Owner-facing assistant (planning, operations, proposals, briefing) | A separate agent with its own pipeline (`service.ts` 917 lines; `planRequest` complexity 124). It is runtime-cyclic with `actions/operations` via `plans.ts ↔ service.ts ↔ workflow-apply.ts ↔ import-service.ts` (type-level SCC). [V] |
-| **actions / capabilities** | Action catalog, operation catalog, capability registry and enforcement | Four overlapping registries: `actions/catalog.ts` (`actionCatalog`), `actions/operations/catalog.ts` (`operationCatalog`), `capabilities/registry.ts`, and process tool policies built inline in `orchestration/conversation.ts`. Plus `business-assistant/model.ts` `actions`. `product.create` is defined in both `actionCatalog` and `operationCatalog` with different fields. [V] |
-| **workflows** | Visual editor model, publication, engine state | Reasonably cohesive (0.65). `workflows/visual/types.ts` has fan-in 50 and is a legitimate shared contract. [V] |
-| **knowledge** | Knowledge entries, live sources, review | Cohesion 0.30, exposure 0.91: callers reach directly into its internals. [V] |
-| **products / items / catalogs** | Catalog, import, pricing, retrieval | `items ↔ products` 2/18 suggests `items` is part of `products` in all but name. `products/pricing.ts` has the second-largest transitive impact (657 dependents). [V] |
-| **orders** | Order amendment, external status | Cohesion 0.23, exposure 1.0: every file is used from outside; the order process itself lives in `orchestration/order*.ts`. [V] |
-| **calendar** | Booking slots, Google sync | Imported by `runtime` and `dashboard` (lower layers), and bidirectional with `conversations`. [V] |
-| **supabase / tenant / crypto / http** | Infrastructure | Small and stable (instability ≈ 0). `tenant/access.ts` (112 lines) is the single authorization source for page-level access; it also triggers AI-usage attribution and logo loading, so a mixed concern. [V] |
-| **ai** | OpenAI client wrapper with metering, prompt files, model choice, JSON schema from Zod | A thin wrapper. It **does not abstract the provider**: callers still use `responses.create` shapes directly (35 files). It depends upward on `agents/model.ts` for model roles. [V] |
-| **tracking** | Capability events, system events, health | Well conceived (coverage test enforces that every capability/job emits events). Its `capabilities.ts` depends on business-assistant and operation catalogs, which pulls tracking into the cluster. [V] |
-| **runtime** | Isolated/test execution context, write guard | A good idea (`AsyncLocalStorage`-style context plus a proxy that refuses writes, `runtime/isolated-client.ts`), implemented as a Supabase proxy that allow-lists 4 read RPCs. [V] |
-| **dashboard (lib)** | Panel module visibility, entitlements, i18n messages | `dashboard/modules/types.ts` has the largest transitive impact of all files (665). The entitlement logic sits under "dashboard" but is imported by runtime enforcement code. [V] |
+| **orchestration** | Turn domains (`order-domain.ts`, `booking-domain.ts`, `booking-change-domain.ts`, `service-domain.ts`, `order-status-domain.ts`, `business-provision-domain.ts`); `knowledge-gap.ts`; `turn-result.ts`; `isolated-run.ts` moved in | Still the best-designed module. A new kind of customer request is now added in `domain-list.ts`, not in the coordinator. The coordinator still assembles grounding, catalog, campaigns, prospects and memory itself. [V] |
+| **conversations** | `handle-inbound.ts` split into named steps; turn params split | Cohesion is still low (0.32): it remains a transport pipeline, an inbox read model and several model side-readers. [V] |
+| **agents** | Model routing moved to `ai` | Still a grab bag (cohesion 0.22, exposure 0.93): behaviour, test chat, training and grounding. [V] |
+| **business-assistant** | `planRequest` and the route split into steps (`request.ts`) | `service.ts` grew to 1,015 lines because the steps are now named functions, which is fine. It is still in a type-level cycle with `actions/operations` and `products/import-service`. [V] |
+| **actions / capabilities / registry** | `registry/business-capabilities.ts` declares each business capability once; `actionCatalog`, `operationCatalog`, the Assistant's actions and tracking derive from it | Two sources remain instead of four: the business registry, and the customer agent's `capabilities/registry.ts` with the turn domains' tool policies. [V] |
+| **workflows** | `collection-policy.ts` moved in | Cohesive (0.63). [V] |
+| **ai** | `model.ts` port, `model-roles.ts` | Now a true base module (depends only on `supabase`). The port covers 9 migrated call sites; 26 files still bypass it. [V] |
+| **tenant** | Logo loading removed | Pure authorization and usage attribution. [V] |
+| **tracking** | Reads the registry instead of the Assistant catalogs | Base module. [V] |
+| **runtime** | Domain imports moved out | Base module; one type-only import remains. [V] |
+| **orders, calendar, knowledge, campaigns, catalogs** | Little change | Still low cohesion and high exposure (§6.7). [V] |
 
-**Verdict:** apart from `orchestration`'s kernel, `workflows` and the leaf infrastructure, the `src/lib` folders are **feature folders containing interconnected code, not independent functional domains**. **[V]**
+**Verdict:** the infrastructure is now a separate layer that tooling enforces. The domain folders are still **feature folders with interconnected code**: 30 of them form one runtime cycle, and median exposure is 0.91.
 
 ### 4.3 Shared modules that are bottlenecks [V]
 
-`supabase/service.ts` (fan-in 252), `tenant/access.ts` (158), `crypto/tokens.ts` (45), `orchestration/contracts.ts` (43), `tracking/system-events.ts` (39), `runtime/execution-context.ts` (35), `ai/openai.ts` (36), `ai/usage.ts` (34). Their high fan-in is legitimate. The bottleneck problem is that three of them (`supabase/service.ts`, `ai/usage.ts`, `tracking/capabilities.ts`) import *upward*, so their transitive closure includes domain code.
+| File | Fan-in now | First pass |
+|---|---:|---:|
+| `supabase/service.ts` | 247 | 252 |
+| `tenant/access.ts` | 156 | 158 |
+| `orchestration/contracts.ts` | 46 | 43 |
+| `crypto/tokens.ts` | 46 | 45 |
+| `tracking/system-events.ts` | 40 | 39 |
+| `runtime/execution-context.ts` | 38 | 35 |
+| `ai/prompts/files.ts` | 36 | 37 |
+| `ai/model-roles.ts` | 33 | new file |
+| `ai/usage.ts` | 32 | 34 |
+
+None of them imports a domain at runtime any more. The first pass's bottleneck argument (their transitive closure includes domain code) no longer holds at runtime. It still holds for types, through the 22-file type cycle.
 
 ---
 
@@ -208,56 +280,59 @@ The `supabase → runtime` edge is intentional: the test-isolation proxy. Its pl
 
 ### 5.1 Message-processing pipeline [V, runtime order inferred from code]
 
-1. **Webhook:** `src/app/api/webhooks/meta/route.ts` verifies `x-hub-signature-256` (`verifyMetaSignature`/`verifyMetaSignatureAny`), parses Instagram/WhatsApp payloads, stores echoes/receipts/reactions, and enqueues.
-2. **Queue:** `conversations/workflow-queue.ts:113` claims via `rpc("claim_workflow_transport")`, an SQL lease with a fragment batch. The comment states there is no fallback to a legacy claim.
-3. **Inbound:** `conversations/handle-inbound.ts:58` `handleInboundMessage` (464 lines, complexity 153) deduplicates (`webhook_events.external_event_id` unique; `messages` unique per connection + external id), looks up the connection, decrypts the token, ensures the customer, transcribes voice, and applies the pause/auto-reply rules.
-4. **Coordinator:** `processAgentTurn` → dynamic import → `processConversationMessage` → `orchestration/conversation.ts:56` `processConversation`. The comment at `process-agent-turn.ts:118` claims a single coordinator with "no alternate engine". This is **confirmed**: test chat (`agents/test-chat/execute-turn.ts`) and live traffic reach the same function, and isolation is decided by `isIsolatedExecution()`.
-5. **Context assembly** (inside the coordinator): process versions (owner's visual flow + automatic process built from products/settings), module entitlements (`runtimeModules`), grounding, catalog retrieval, the calendar, the business profile, campaigns, the prospect scan and customer memory, loaded in parallel. A 38-second deadline is set at `conversation.ts:94`.
-6. **Interpretation:** `orchestration/interpret.ts:35` calls OpenAI with `json_schema strict` built from a Zod contract (`ai/model-schema.ts`). The output passes `parseObservation` + `resolveObservation` (line 46); invalid output becomes `InterpretationUnavailable("invalid_output")`, not a guess.
-7. **Transition:** `transition.ts:44,61` rejects a fact whose evidence text is not in the current (or an earlier) customer message (`invalid_evidence`). Approvals are tied to a `factDigest` and an expiry; waits record `presentedAt` only from transport.
-8. **Execution:** `run-turn.ts`:
-   - a lease is required in live mode (`:45`);
-   - an unfinished turn for a different event is refused (`:48`, `:72`);
-   - effects left `running`/`unknown` by an earlier turn are reconciled through the adapter first;
-   - the checkpoint is committed with `expectedRevision`, with replay detection (`:90`);
-   - uncertain effects are never retried (`:99`);
-   - at most 4 chained actions run per turn (`:104`).
-9. **Response:** `orchestration/respond.ts:103` makes a second OpenAI call to compose the reply. Catalog references are rendered by the server and photos are revalidated by the queue before sending.
-10. **After commit:** capability events, knowledge-gap notices and escalation are recorded only once the turn commits (`AgentTurnResult.capabilityEvents` doc comment).
+The steps are unchanged from the first pass:
+
+1. Meta webhook (HMAC);
+2. SQL lease queue (`claim_workflow_transport`);
+3. `handleInboundMessage`;
+4. `processAgentTurn` → dynamic import (`process-agent-turn.ts:118`) → `processConversation` (`orchestration/conversation.ts:43`);
+5. context;
+6. `interpret.ts`, a Zod-validated observation;
+7. `transitionCustomer`, a deterministic transition with an evidence check;
+8. `run-turn.ts`: lease, checkpoint with `expectedRevision`, reconciliation, no retry of uncertain effects, at most 4 actions;
+9. `respond.ts`;
+10. capability events after the commit.
+
+Three steps changed:
+
+- **Step 3:** `handleInboundMessage` (`conversations/handle-inbound.ts`) is now about 97 lines that call named steps: receiver, conversation, stored messages, state, context, voice, and after the turn. Complexity went from 153 to 35. It no longer logs message text; it logs the message id, the participant and the text length.
+- **Step 4:** the parameters are a union: `LiveTurnParams` (production: transport, customer identity, knowledge resume) or `IsolatedTurnParams` (previews). Each one refuses the other's fields, and a type test proves it.
+- **Step 5:** the coordinator calls `turnDomains(setup)`. Each `TurnDomain` may contribute catalog pins, tool policies, adapters, reads before and after the message is interpreted, and an after-turn hook. The coordinator asks every domain the same questions in the same places.
+
+The latest feature commit (`6ee6c0e7`, several photos per product) is a useful test of the structure. It touched `respond.ts`, `reply-contract.ts`, `turn-result.ts`, `conversations/reply-photos.ts` and `workflow-reply.ts`, but did not edit `conversation.ts`, and it updated `agent-report/capabilities.ts` as AGENTS.md requires. [V]
 
 ### 5.2 Questions from the brief
 
-| Question | Answer | Evidence |
+| Question | Answer (second pass) | Evidence |
 |---|---|---|
-| Is business logic separated from LLM reasoning? | **Yes, in the process kernel.** The LLM produces observations; `transitionCustomer` (pure) decides. **Partly elsewhere:** the Business Assistant's `planRequest` mixes model output handling, permission checks and persistence in one 408-line function. | `transition.ts:456`, `business-assistant/service.ts:216` |
-| Are AI decisions validated before execution? | **Yes, on the production path.** Zod contract, evidence-in-message check, server-owned identities (`contracts.ts` header: "Model observations cannot supply identities, policies or receipts"), approval digests, SQL policy RPC `can_execute_business_action`. | `interpret.ts:46`, `transition.ts:44`, `conversation.ts` tool policy block |
-| Clear boundaries? | **Kernel yes, coordinator no.** `contracts.ts`/`transition.ts`/`run-turn.ts`/`execute.ts` form a clean core. `conversation.ts` is the composition root and knows about every domain. | `conversation.ts` imports 50 files |
-| Domain leakage into generic orchestration? | **Yes.** `conversation.ts` mentions bookings 51×, orders 26×, products 29× and hard-wires the tools `orders.status`, `order.create`, `booking.*`, `business.provision`, each with its own module-entitlement expression. Prospect scanning (an Agjenti.app sales feature) is gated by a policy (`prospectScanPolicy`), not hard-coded, which is compliant with AGENTS.md. | `conversation.ts:182-195` |
-| Prompts coupled to business modules? | **Moderately.** Prompts are Markdown files (`prompts/`, 8 folders) loaded by `ai/prompts/files.ts`. However, `ai/prompts/catalog.ts` imports `agents/communication-policy` and `agents/training/model`. | `ai/prompts/catalog.ts:1-2` |
-| Can the AI provider be replaced? | **Not without broad change.** 35 production files call `responses.create`, 38 construct `new OpenAI(...)`, and they rely on Responses-API specifics (`output_text`, `previous_response_id`, `json_schema strict`). Only metering is centralised. | `grep responses.create` |
-| New capability without touching unrelated modules? | **No.** A new process tool requires edits to `conversation.ts` (tool policy + context), an adapter, `tracking/capabilities.ts`, `agent-report/capabilities.ts`, and often `actionCatalog`/`operationCatalog`. The coverage tests ensure nothing is forgotten, which is valuable but is a checklist, not an extension point. | `tracking/coverage.test.ts` |
-| Hard-coded behaviour that should be configuration? | Little found in the agent path. Numeric policies are constants: 38 s deadline, 15 min prompt TTL, 4-action budget, 15 s / 18 s model timeouts. The AGENTS.md phrase-list rule is **respected** on the paths searched: every `.includes` on message text in conversations/orchestration/business-assistant is an evidence check. Error handling, however, matches database error *strings* (`handle-inbound.ts:82` `"duplicate key"`, `business-assistant/persistence.ts:23-25` regexes on `migo_*`, `workflows/visual/mutations.ts:95-98`) instead of SQLSTATE/structured codes. | grep results §5 |
-| Duplicate execution paths? | **For the customer agent, no** (single coordinator). **Across agents, yes:** the customer agent, the Business Assistant (`planRequest`), the panel chat (`agents/panel-chat/execute.ts`), reply suggestion (`conversations/reply-suggestion.ts`), and the onboarding assistant (`onboarding/assistant-chat.ts`) each assemble context and call the model differently. | file list §4 |
+| Business logic separated from LLM reasoning? | **Yes.** In the kernel, as before. In the Assistant, `planRequest` is now a dispatcher over steps: reading context, asking the model, repairing, one handler per kind of answer. Permission checks and persistence are in named steps, not interleaved | `business-assistant/service.ts` (`readPlanning`, `askModel`, `handleProposal`) |
+| AI decisions validated before execution? | **Yes, unchanged.** Zod contract, evidence in the message, server-owned identities, approval digests, SQL policy RPC | `interpret.ts`, `transition.ts` |
+| Clear boundaries? | **Kernel yes; coordinator better.** The domains have an interface. The coordinator still knows about grounding, catalog retrieval, campaigns and prospect scanning directly | `conversation.ts` (38 imports, down from 50) |
+| Domain leakage into orchestration? | **Much less.** `conversation.ts` now mentions bookings 6× and orders 7× (first pass: 51× and 26×). Product and prospect context are still assembled inline | grep counts in this pass |
+| Prompts coupled to business modules? | **Less.** The prompt catalog moved to `admin`; `ai` no longer imports `agents` | `ai/` imports only `supabase` |
+| Can the AI provider be replaced? | **Not yet.** A port exists (`ai/model.ts`) and a rule stops new direct SDK use, but 26 files still call `responses.create`. Among them are `orchestration/interpret.ts` and `respond.ts`, the customer agent's two model calls, as well as the Assistant's `service.ts`, `reply-suggestion.ts` and `catalogs/retrieval.ts` | `model-through-port`: 28 known violations |
+| New capability without touching unrelated modules? | **For a customer request type, mostly yes.** Add a `TurnDomain` and list it; still update `tracking/capabilities.ts` and `agent-report/capabilities.ts`, both required by the coverage tests. **For an Assistant operation:** declare it once in `registry/business-capabilities.ts`; its handler still goes into `actions/operations/service.ts` | `domain-list.ts`, `registry/business-capabilities.ts` |
+| Hard-coded behaviour that should be configuration? | Unchanged: numeric policies are constants. The phrase-list rule is respected on the paths read in this pass. Database errors are now read by exact code (`supabase/errors.ts`: SQLSTATE `23505`, exact raised codes), not by substring | P2-4 |
+| Duplicate execution paths? | **Unchanged across agents:** the customer agent, the Assistant, panel chat, reply suggestion and the onboarding assistant each assemble context and call the model in their own way | — |
 
 ### 5.3 Other Agent Core mechanisms
 
-- **Human handoff / escalation [V]:** handled via `AgentTurnResult.escalation` with evidence verified in the customer message, `notifyStaffOfUnhappyCustomer`, and the `handoff` step kind in contracts.
-- **Missing knowledge / resumption [V]:** a turn can be `suspended`; resumption is server-only (`knowledgeResume`, read from the database by the queue's resume job, `process-agent-turn.ts:62`). Memory notes this is **not yet tested end to end in a live channel**; no live-channel test of it was found here either.
-- **Customer facts / memory [V]:** `profileMemory` is read only for a verified conversation identity (`ownIdentity` check in `conversation.ts`).
-- **Idempotency and concurrency [V]:**
-  - SQL leases (`claim_*` + `skip locked`), unique external ids, revision-checked checkpoints, effect reconciliation.
-  - This is the strongest part of the system.
-  - **[R]** The correctness of the leases is in SQL and was not reviewed line by line.
-- **Tenant isolation in the core [V]:** the coordinator rejects state/definitions from another business (`event_scope_mismatch`, `definition_scope_mismatch`). Every read is filtered by `business_id` in application code over the service-role client.
-- **Test isolation [V]:**
-  - `runtime/isolated-client.ts` proxies the service client: writes and unknown RPCs throw in isolated mode; 4 read RPCs and 1 metering RPC are allow-listed.
-  - This is enforced at the client level, so it protects all 253 importers. It is a strong design.
-  - **[R]** Raw `fetch` to external APIs is not covered by the proxy; it relies on `refuseIsolatedEffect` being called at each external boundary (seen in `handle-inbound.ts:62`).
-- **Error handling [V]:** typed errors (`TransitionError`, `CapabilityEnforcementError`, `InterpretationUnavailable`, `PersistenceError`, `InboundPersistenceError`). Model calls use `maxRetries: 0` with bounded timeouts, and fallbacks are explicit (`debug.source: "ai" | "fallback"`).
+These are unchanged from the first pass and were re-read only where the code changed:
+
+- **Human handoff:** through `AgentTurnResult.escalation`, with its evidence checked in the customer's message.
+- **Missing knowledge:** server-only resumption (`knowledgeResume`). It is still **not tested end to end in a live channel**.
+- **Customer memory:** read only for a verified identity (`ownIdentity` is now part of `DomainSetup`).
+- **Idempotency:** SQL leases, unique external ids, revision checkpoints and reconciliation.
+- **Tenant scope checks** in the coordinator.
+- **Test isolation:** the client-level proxy, plus `refuseIsolatedEffect` at 19 external boundaries.
+- **Typed errors** throughout. `UploadError` was added, and owner-facing upload errors are now chosen by class, not by text.
 
 ### 5.4 Agent Core verdict
 
-The **kernel** (contracts → transition → run-turn → adapters) is genuinely modular, deterministic and testable. The **shell** around it is a single 435-line composition function with 38 optional inputs, wired to every domain and to OpenAI directly. Extensibility is achieved through discipline and coverage tests, not through structure.
+- **The kernel** is still genuinely modular.
+- **The shell has moved from a god function to a coordinator with plug-in domains.** At 266 lines and complexity 133 it is still large, mainly because grounding, catalog, campaigns, prospects and memory are assembled inline.
+- **Extending the agent** now works through structure for request types, and still through checklists for tracking and model calls.
+- **The biggest remaining gap is the model port:** the agent's own interpret and respond calls do not use it yet.
 
 ---
 
@@ -267,43 +342,41 @@ The **kernel** (contracts → transition → run-turn → adapters) is genuinely
 
 | # | File | Fan-in | Legitimate? |
 |---:|---|---:|---|
-| 1 | `src/lib/supabase/service.ts` | 252 | Yes as a factory; the problem is the count of *callers* using an RLS-bypassing client (see §9) |
-| 2 | `src/lib/tenant/access.ts` | 158 | Yes |
-| 3 | `src/components/dashboard/icon.tsx` | 67 | Yes |
+| 1 | `src/lib/supabase/service.ts` | 247 | Yes as a factory; the concern is the 247 callers using a client that bypasses RLS (§9) |
+| 2 | `src/lib/tenant/access.ts` | 156 | Yes |
+| 3 | `src/components/dashboard/icon.tsx` | 64 | Yes |
 | 4 | `src/components/dashboard/ui.tsx` | 52 | Yes |
-| 5 | `src/lib/workflows/visual/types.ts` | 50 | Yes (contract) |
-| 6 | `src/lib/crypto/tokens.ts` | 45 | Yes |
-| 7 | `src/lib/orchestration/contracts.ts` | 43 | Yes (contract), but sits in a type-only cycle |
-| 8 | `src/lib/tracking/system-events.ts` | 39 | Yes |
-| 9 | `src/lib/calendar/model.ts` | 38 | Mostly; imported by `dashboard` and `runtime` |
-| 10 | `src/lib/ai/prompts/files.ts` | 37 | Yes |
-| 11 | `src/lib/ai/openai.ts` | 36 | Symptom of no LLM port |
-| 12 | `src/lib/runtime/execution-context.ts` | 35 | Yes |
-| 13 | `src/lib/ai/usage.ts` | 34 | Yes, but imports `agents/model` and `supabase` |
+| 5 | `src/lib/workflows/visual/types.ts` | 47 | Yes (contract) |
+| 6 | `src/lib/orchestration/contracts.ts` | 46 | Yes (contract); in the 22-file type cycle |
+| 7 | `src/lib/crypto/tokens.ts` | 46 | Yes |
+| 8 | `src/lib/tracking/system-events.ts` | 40 | Yes |
+| 9 | `src/lib/runtime/execution-context.ts` | 38 | Yes; its one type import of `workflows` keeps it in the type cycle |
+| 10 | `src/lib/calendar/model.ts` | 37 | Mostly |
+| 11 | `src/lib/ai/prompts/files.ts` | 36 | Yes |
+| 12 | `src/lib/ai/model-roles.ts` | 33 | Yes (moved from `agents/model.ts`) |
+| 13 | `src/lib/ai/usage.ts` | 32 | Yes; now imports only `supabase` |
 | 14 | `src/components/dashboard/language.tsx` | 31 | Yes |
-| 15 | `src/lib/dashboard/modules/types.ts` | 30 | Yes, but it is the #1 transitive-impact file |
+| 15 | `src/lib/dashboard/profile/service.ts` | 30 | Yes |
 
 ### 6.2 Top 15 files by outgoing dependencies [V]
 
-| # | File | Fan-out | Comment |
-|---:|---|---:|---|
-| 1 | `src/lib/orchestration/conversation.ts` | 50 | Composition root of the agent; debt (see §5) |
-| 2 | `src/lib/business-assistant/service.ts` | 47 | Assistant god-service |
-| 3 | `src/lib/actions/operations/service.ts` | 43 | Operation dispatcher; `prepareOperation` complexity 153 |
-| 4 | `src/components/business-assistant/panel.tsx` | 38 | UI god-component (839 lines) |
-| 5 | `src/lib/conversations/handle-inbound.ts` | 30 | Inbound pipeline |
-| 6 | `src/app/api/business-assistant/route.ts` | 26 | Route contains logic (`handlePOST` complexity 80) |
-| 7 | `src/lib/conversations/workflow-queue.ts` | 22 | Queue worker |
-| 8 | `src/app/api/business-discovery/route.ts` | 20 | Route contains logic |
-| 9 | `src/components/workflows/visual-editor.tsx` | 20 | Editor root |
-| 10 | `src/lib/discovery/queue.ts` | 19 | Job runner |
-| 11 | `src/lib/conversations/reply-suggestion.ts` | 19 | Second context assembler |
-| 12 | `src/app/b/[slug]/agents/learn/page.tsx` | 18 | Page |
-| 13 | `src/app/b/[slug]/layout.tsx` | 18 | Shell |
-| 14 | `src/components/products/detail.tsx` | 18 | Page component |
-| 15 | `src/lib/agents/test-chat/execute-turn.ts` | 17 | Test-chat entry |
-
-High fan-out in composition roots (#1, #5, #7, #13) is **expected**. It becomes debt when the root also contains branching logic, which applies to #1, #2, #3 and #6.
+| # | File | Fan-out | First pass | Comment |
+|---:|---|---:|---:|---|
+| 1 | `src/lib/business-assistant/service.ts` | 47 | 47 | Now a dispatcher over named steps; its imports are legitimate |
+| 2 | `src/lib/actions/operations/service.ts` | 43 | 43 | Operation dispatcher; preparation split, execution (`executePreparedOperation`, complexity 68) not yet |
+| 3 | `src/lib/orchestration/conversation.ts` | 38 | 50 | Composition root |
+| 4 | `src/components/business-assistant/panel.tsx` | 38 | 38 | UI god component (complexity 102) |
+| 5 | `src/lib/conversations/handle-inbound.ts` | 32 | 30 | Composition root, now in steps |
+| 6 | `src/lib/conversations/workflow-queue.ts` | 22 | 22 | Queue worker |
+| 7 | `src/app/api/business-discovery/route.ts` | 20 | 20 | Route still holds logic |
+| 8 | `src/components/workflows/visual-editor.tsx` | 20 | 20 | Editor root |
+| 9 | `src/lib/discovery/queue.ts` | 19 | 19 | Job runner (`processDiscoveryStep`, complexity 78) |
+| 10 | `src/lib/business-assistant/request.ts` | 19 | new | Logic moved out of the Assistant route (the route itself is no longer in the list) |
+| 11 | `src/lib/conversations/reply-suggestion.ts` | 19 | 19 | Second context assembler |
+| 12 | `src/app/b/[slug]/layout.tsx` | 19 | 18 | Shell |
+| 13 | `src/components/products/detail.tsx` | 19 | 18 | Page component |
+| 14 | `src/app/b/[slug]/agents/learn/page.tsx` | 18 | 18 | Page |
+| 15 | `src/lib/agents/test-chat/execute-turn.ts` | 17 | 17 | Test-chat entry |
 
 ### 6.3 Top 15 modules by cross-domain coupling
 
@@ -311,11 +384,11 @@ See §4.1.
 
 ### 6.4 Largest TS/TSX source files [V]
 
-CSS files are excluded (`globals.css` alone is 5,767 lines).
+CSS is excluded (`globals.css` is still 5,767 lines).
 
 | File | Lines |
 |---|---:|
-| `src/lib/business-assistant/service.ts` | 917 |
+| `src/lib/business-assistant/service.ts` | 1,015 (was 917; split into named steps) |
 | `src/components/dashboard/conversation-panel-controls.tsx` | 911 |
 | `src/components/business-assistant/panel.tsx` | 839 |
 | `src/lib/products/page-extract.ts` | 766 |
@@ -324,169 +397,226 @@ CSS files are excluded (`globals.css` alone is 5,767 lines).
 | `src/components/calendar/workspace.tsx` | 630 |
 | `src/components/landing/landing-hero.tsx` | 615 |
 | `src/components/agents/test-chat.tsx` | 572 |
-| `src/lib/conversations/handle-inbound.ts` | 544 |
 | `src/lib/integrations/zana.ts` | 541 |
+| `src/lib/conversations/handle-inbound.ts` | 530 |
 | `src/components/products/catalog.tsx` | 529 |
 | `src/lib/onboarding/model.ts` | 522 |
 | `src/app/admin/businesses/page.tsx` | 501 |
-| `src/lib/orchestration/conversation.ts` | 498 |
 
-File sizes are modest. Line *density* is the real readability issue: 247 lines over 200 characters in `orchestration/` + `conversations/` alone.
+`orchestration/conversation.ts` dropped out of this list: it went from 498 lines to 315. As in the first pass, file size is not the problem. Line density is: 251 lines over 200 characters in `orchestration` + `conversations` (first pass: 247).
 
 ### 6.5 Highest-complexity functions [V]
 
-Approximate cyclomatic complexity from the TypeScript AST: 1 + branches, `&&`/`||`/`??`, loops, `catch`. Of 9,696 functions, 430 score ≥ 15 and 128 score ≥ 30. Full list: `function-complexity.json`.
+Approximate cyclomatic complexity, measured the same way as in the first pass. Of 9,831 functions, 436 score ≥ 15 and **126 score ≥ 30** (first pass: 430 and 128). Full list: `function-complexity.json`.
 
-| Function | Location | CC | Lines |
-|---|---|---:|---:|
-| `processConversation` | `src/lib/orchestration/conversation.ts:56` | 265 | 435 |
-| `prepareConfiguration` | `src/lib/agent-configuration/service.ts:95` | 183 | 205 |
-| `prepareOperation` | `src/lib/actions/operations/service.ts:94` | 153 | 178 |
-| `handleInboundMessage` | `src/lib/conversations/handle-inbound.ts:58` | 153 | 464 |
-| `VisualWorkflowEditor` | `src/components/workflows/visual-editor.tsx:39` | 133 | 297 |
-| `planRequest` | `src/lib/business-assistant/service.ts:216` | 124 | 408 |
-| (anonymous parser) | `src/lib/products/import-model.ts:138` | 119 | 138 |
-| `AgentTestChat` | `src/components/agents/test-chat.tsx:29` | 111 | 543 |
-| `BusinessAssistant` | `src/components/business-assistant/panel.tsx:105` | 102 | 734 |
-| `normalizeVisualDraft` | `src/lib/workflows/visual/model.ts:10` | 101 | 49 |
-| `transitionCustomer` | `src/lib/orchestration/transition.ts:456` | 98 | 165 |
-| `validateDefinition` | `src/lib/orchestration/definition.ts:59` | 90 | 45 |
-| `handlePOST` | `src/app/api/business-assistant/route.ts:58` | 80 | 196 |
-| `loadConversationContext` | `src/lib/conversations/context.ts:205` | 80 | 266 |
-| `runTestTurn` | `src/lib/agents/test-chat/execute-turn.ts:36` | 79 | 166 |
+| Function | Location | CC | Lines | First pass |
+|---|---|---:|---:|---|
+| `processConversation` | `src/lib/orchestration/conversation.ts:43` | 133 | 266 | 265 / 435 |
+| `VisualWorkflowEditor` | `src/components/workflows/visual-editor.tsx:39` | 133 | 297 | 133 |
+| (anonymous parser) | `src/lib/products/import-model.ts:138` | 119 | 138 | 119 |
+| `AgentTestChat` | `src/components/agents/test-chat.tsx:29` | 111 | 543 | 111 |
+| `BusinessAssistant` | `src/components/business-assistant/panel.tsx:105` | 102 | 734 | 102 |
+| `normalizeVisualDraft` | `src/lib/workflows/visual/model.ts:10` | 101 | 49 | 101 |
+| `transitionCustomer` | `src/lib/orchestration/transition.ts:456` | 98 | 165 | 98 |
+| `validateDefinition` | `src/lib/orchestration/definition.ts:59` | 90 | 45 | 90 |
+| `loadConversationContext` | `src/lib/conversations/context.ts:205` | 80 | 266 | 80 |
+| `runTestTurn` | `src/lib/agents/test-chat/execute-turn.ts:36` | 79 | 165 | 79 |
+| `processDiscoveryStep` | `src/lib/discovery/queue.ts:90` | 78 | 96 | 78 (unchanged) |
+| `prepareWorkflow` | `src/lib/business-assistant/workflow-service.ts:58` | 76 | 169 | 76 (unchanged) |
+| `retrieveBusinessSources` | `src/lib/catalogs/retrieval.ts:52` | 75 | 272 | 75 (unchanged) |
+| `parseAnswers` | `src/lib/onboarding/model.ts:256` | 70 | 182 | 70 (unchanged) |
+| `executePreparedOperation` | `src/lib/actions/operations/service.ts:344` | 68 | 104 | 68 (unchanged) |
 
-Validators (`normalizeVisualDraft`, `validateDefinition`, the import parser) legitimately score high: each branch is one rule, so they need no refactor. `transitionCustomer` is the state machine and its complexity is inherent. **`processConversation`, `handleInboundMessage`, `planRequest`, `prepareOperation` and `prepareConfiguration` are the real debt**: they mix orchestration, I/O and policy.
+These functions have left the list:
+
+| Function | Complexity before | Now | Largest step now |
+|---|---:|---:|---:|
+| `prepareConfiguration` | 183 | 10 | 24 |
+| `prepareOperation` | 153 | 12 | 15 |
+| `handleInboundMessage` | 153 | 35 | 22 |
+| `planRequest` | 124 | 9 | 25 |
+| `handlePOST` | 80 | 8 | 13 |
+
+The last five rows were already in the first pass's top 50 with the same complexity; they rise into the top 15 because others left it. Validators and the state machine still legitimately score high.
+
+The remaining debt functions:
+
+- **Orchestration and I/O mixed:** `processConversation`, `loadConversationContext`, `runTestTurn`, `retrieveBusinessSources`, `processDiscoveryStep`, `executePreparedOperation`, `prepareWorkflow`;
+- **UI roots:** `AgentTestChat` and `BusinessAssistant`.
 
 ### 6.6 Largest transitive change impact [V]
 
-Each figure is the number of production files that can reach the file, out of 1,036.
+Type-inclusive reach is measured the same way as in the first pass. Each figure is the number of production files that can reach the file, out of 1,043.
 
-| File | Reached by |
+| File | Reached by (all imports) |
 |---|---:|
-| `src/lib/dashboard/modules/types.ts` | 665 |
-| `src/lib/products/pricing.ts` | 657 |
-| `src/lib/ai/prompts/files.ts` | 653 |
-| `src/lib/actions/catalog.ts` | 652 |
-| `src/lib/ai/model-schema.ts` | 652 |
-| `src/lib/catalogs/model.ts` | 651 |
-| `src/lib/agents/model.ts` | 650 |
-| `src/lib/capabilities/registry.ts` | 650 |
-| `src/lib/conversations/process-communication.ts` | 649 |
-| `src/lib/workflows/compatibility-prompts.ts` | 649 |
-| `src/lib/conversations/understanding/contract.ts` | 649 |
-| `src/lib/conversations/understanding/selection-contract.ts` | 649 |
-| `src/lib/ai/usage.ts` | 648 |
-| `src/lib/ai/model-choice.ts` | 648 |
-| `src/lib/supabase/service.ts` | 648 |
+| `src/lib/dashboard/modules/types.ts` | 682 |
+| `src/lib/registry/business-capabilities.ts` | 677 |
+| `src/lib/products/pricing.ts` | 674 |
+| `src/lib/actions/catalog.ts` | 669 |
+| `src/lib/ai/model-schema.ts` | 669 |
+| `src/lib/ai/prompts/files.ts` | 669 |
+| `src/lib/catalogs/model.ts` | 668 |
+| `src/lib/capabilities/registry.ts` | 667 |
+| `src/lib/ai/model-roles.ts` | 666 |
+| `src/lib/conversations/process-communication.ts` | 666 |
+| `src/lib/workflows/compatibility-prompts.ts` | 666 |
+| `src/lib/conversations/understanding/contract.ts` | 666 |
+| `src/lib/conversations/understanding/selection-contract.ts` | 666 |
+| `src/lib/ai/usage.ts` | 665 |
+| `src/lib/ai/model-choice.ts` | 665 |
 
-The flatness of this table, with ~650 for 15 unrelated files, is the signature of the 42-module SCC. A change to product pricing is statically reachable from 63% of the codebase. This matters for build caching, test selection and review, not for runtime behaviour.
+**The ~65% plateau is unchanged** (first pass: ~650 of 1,036, 63%), because the 22-file type cycle and the 43-module type component still exist.
+
+The runtime-only reach was added in this pass, because the plateau alone overstates the coupling:
+
+- **Base files** are reached by the most files, which is legitimate: `runtime/execution-context.ts` 585, `supabase/service.ts` 579, `ai/usage.ts` 461.
+- **Domain contracts** are reached by far fewer: `products/pricing.ts` 156 (first pass 285), `calendar/model.ts` 188 (285), `catalogs/model.ts` 194, `capabilities/registry.ts` 217, `dashboard/modules/types.ts` 293.
+- **The median lib file** is reached by 48 files at runtime.
+
+So at runtime the blast radius of a domain change is 15–28% of the app. It is the type graph, and therefore review, type checking and import-based test selection, that still sees ~65%.
 
 ### 6.7 Weakest isolation
 
-Lib modules with ≥ 5 files, ranked by low cohesion and high exposure: `orders` (0.23 / 1.00), `campaigns` (0.08 / 0.83), `setup`, `business-intelligence`, `auth`, `knowledge` (0.30 / 0.91), `catalogs`, `agents` (0.26 / 0.84), `ai`, `calendar`, `capabilities`, `actions`.
+Lib modules with ≥ 5 files, ranked by low cohesion and high exposure (cohesion / exposure):
+
+| Module | Cohesion | Exposure |
+|---|---:|---:|
+| `orders` | 0.23 | 1.00 |
+| `businesses` | 0.25 | 1.00 |
+| `campaigns` | 0.10 | 0.83 |
+| `agents` | 0.22 | 0.93 |
+| `calendar` | 0.32 | 1.00 |
+| `setup` | 0.33 | 1.00 |
+| `business-intelligence` | 0.20 | 0.86 |
+| `auth` | 0.38 | 1.00 |
+| `knowledge` | 0.30 | 0.91 |
+| `catalogs` | 0.28 | 0.88 |
+| `capabilities` | 0.46 | 1.00 |
+
+This is essentially unchanged from the first pass.
 
 ### 6.8 Hotspot judgments
 
-| Hotspot | Why it exists | Legitimate? | What breaks on change | Debt? | Refactor? |
-|---|---|---|---|---|---|
-| `orchestration/conversation.ts` | Composition root that also builds tool policies and context per domain | Partly | Every customer turn, live and test | **Yes** | **Yes**: extract per-domain "process plug-ins" (context + tool policy + adapter) behind one interface |
-| `supabase/service.ts` | Single service-role factory + isolation guard | Yes | Everything | No (the factory); the `runtime` import placement is | Move the guard behind an injected hook, or move the factory into `runtime`, to break the cycle |
-| `handle-inbound.ts` | Channel pipeline | Yes | Every inbound message | Medium | Split into steps (dedupe, resolve, customer, media, dispatch) only when it next changes |
-| `business-assistant/service.ts` | Assistant planner | Partly | Every owner request | **Yes** | Yes, after tests are stable |
-| `transition.ts` | State machine | Yes | Process correctness | No | **No** |
-| `tenant/access.ts` | Authorization | Yes | All pages | Low | Remove the logo/usage side concerns only |
+| Hotspot | Legitimate? | Debt now? | Refactor? |
+|---|---|---|---|
+| `orchestration/conversation.ts` | Composition root | **Medium** (was high) | Continue only when it is touched: move grounding, catalog, campaign and prospect context behind the same domain interface |
+| `supabase/service.ts` | Yes | No | No; the `runtime` import is now harmless |
+| `handle-inbound.ts` | Yes | Low | No |
+| `business-assistant/service.ts` | Yes | Low | No; route its model call through the port (P1-3) |
+| `actions/operations/service.ts` | Yes | Medium | `executePreparedOperation` (CC 68) when next touched |
+| `transition.ts` | Yes | No | **No** |
+| The 22-file type cycle | No | **Yes, structural** | Yes: move the shared types (`ExecutionContext`, collection policy and process contracts used by tracking) into dependency-free type modules (§12, P2-10) |
 
 ---
 
 ## 7. Code quality and maintainability
 
-| Aspect | Finding |
-|---|---|
-| Separation of concerns | **Good:** `lib` ↔ UI direction; server-owned contracts. **Weak:** 14 server components and 28 pages/layouts query the service client directly; API routes hold logic (`business-assistant/route.ts` `handlePOST` CC 80). [V] |
-| Dependency direction | Clean between layers; upward edges from infrastructure into domain (§3.3). [V] |
-| Interface segregation | `AgentTurnParams` has 38 optional fields; `AgentTurnResult` carries ~25 fields including `debug`. Test-only inputs (`configurationPreview`, `trainingPreview`, `visualPreview`, `prospectPreview`, `onTrace`) share one type with production inputs, guarded by doc comments ("never accepted from client payloads"), not by types. [V] |
-| Type safety | `strict` mode; `tsc --noEmit` passes with 0 errors; 3 `any`, 48 `as unknown as`, 0 `@ts-ignore`, 13 `eslint-disable`. [V] |
-| Runtime validation | Zod is used for model contracts (21 files; legacy hand-written copies removed per memory). HTTP bodies are mostly validated by hand (UUID regexes, `typeof` chains); 118 `JSON.parse` call sites in production. [V] |
-| Error handling | Typed domain errors in the core. Inconsistent at the edges: database errors are classified by message substring (`"duplicate key"`, `/migo_.../`, `"stale_workflow"`) rather than code. [V] |
-| Duplication | Four action/capability registries (§4.2). Several independent context assemblers for model calls. [V] |
-| Naming | Mixed Albanian user-facing text and English identifiers, consistently applied. Some module names do not describe their content (`agents` hosts model routing, `dashboard` hosts entitlements). [V] |
-| Configuration | `src/lib/env.ts` exists but is unused; 164 direct `process.env` reads; no startup validation of required environment variables. [V] |
-| Dead code | 15 unimported files and 11 files imported only by tests (§3.4). [V] |
-| Overengineering | Little. The isolation proxy and checkpoint protocol are justified by real requirements. [O] |
-| God objects | `processConversation`, `planRequest`, `prepareOperation`, `prepareConfiguration`, `BusinessAssistant` panel, `AgentTestChat`. [V] |
-| Framework coupling | Business logic is mostly framework-free. `tenant/access.ts` uses React `cache`; webhooks use `after()`. Acceptable. [V] |
-| Database coupling | High and deliberate: Supabase query builder in 253 files plus SQL RPCs for invariants. Replacing Supabase is unrealistic, and also unnecessary. [O] |
-| Readability | Very long single lines (a 300+ character line in `conversation.ts`; 247 lines over 200 characters in two folders) are the main day-to-day maintainability cost. Comments are unusually good: they explain *why* and state invariants. [V] |
+| Aspect | Second pass | First pass |
+|---|---|---|
+| Separation of concerns | 0 components and 54 `src/app` files use the service client; the Assistant route is HTTP-only; 5 Settings pages read through `lib` loaders. Still in routes: `business-discovery/route.ts` (fan-out 20) [V] | 14 components and 28 pages |
+| Dependency direction | Base modules → domains: 0 runtime, 2 type-only [V] | 8 edge groups |
+| Interface segregation | `LiveTurnParams` / `IsolatedTurnParams` with mutual exclusion proven by a type test; `TurnDomain` with optional hooks [V] | 38-field parameter bag |
+| Type safety | `tsc --noEmit` 0 errors; 3 `any`, 50 `as unknown as`, 0 `@ts-ignore`, 14 `eslint-disable` [V] | 3 / 48 / 0 / 13 |
+| Runtime validation | Zod in 23 production files (model contracts). HTTP bodies still validated by hand; 112 `JSON.parse` sites [V] | 21 / 118 |
+| Error handling | Database errors by exact code (`supabase/errors.ts`); upload errors by class (`UploadError`) [V] | message substrings |
+| Duplication | Two capability sources (was four); still several context assemblers for model calls [V] | four registries |
+| Configuration | `env.ts` deleted (it was unused); 162 direct `process.env` reads; no startup validation [V] | 164 |
+| Dead code | 0 orphans, enforced by `reachable-from-app`; 1 unused npm dependency [V] | 15 + 11 files |
+| God objects | `processConversation` (133), `AgentTestChat`, the `BusinessAssistant` panel, `VisualWorkflowEditor`; the four service god functions are split [V] | six |
+| Lint | `eslint src`: 0 errors, 11 warnings [V] | 12 warnings |
+| Readability | Comments still explain *why*; line density unchanged (251 lines over 200 characters in two folders) [V] | 247 |
 
 ---
 
 ## 8. Testing and reliability
 
-### 8.1 What was executed [V]
+### 8.1 What was executed in this pass [V]
 
 | Check | Command | Result |
 |---|---|---|
-| Unit tests | `vitest run` with `OPENAI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` unset | **465 files passed, 7 skipped; 3,213 tests passed, 55 skipped; 22 unhandled errors → exit 1.** Sources: `business-assistant/workflow-planner.test.ts` (16), `catalog-removal.test.ts` (3), `product-import.test.ts` (2+); cause: incomplete Supabase mocks (`createServiceSupabase(...).from is not a function`). Duration 8.4 s. |
+| Unit tests + coverage | `vitest run --coverage.enabled --coverage.provider=v8`, `OPENAI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` unset | **478 files passed, 7 skipped; 3,584 tests passed, 55 skipped; exit 0**; 13.7 s |
+| Full build (deploy gate) | `yarn build` before this pass's push of `6016d885` | Suite + `deps:check` + `next build`: exit 0 |
 | Type check | `tsc --noEmit` | 0 errors |
-| Lint | `eslint src` | 0 errors, 12 warnings |
-| Dependency rules | `depcruise src --ignore-known` | 0 violations |
-| Production DB metadata | one read-only `pg_catalog` / `pg_policies` query (no business rows) | see §9 |
+| Lint | `eslint src` | 0 errors, 11 warnings |
+| Dependency rules | `depcruise src --ignore-known` and `scripts/module-pairs.mjs` | 0 new violations (82 known); 0 new pairs (52 known) |
+| Production database | read-only: `privilege_drift()`, `pg_class.relrowsecurity`, `has_function_privilege` | see §9 |
 
-**Not executed:** `next build`; Playwright and `e2e:*` suites (they need the local Supabase stack, `e2e/local.mjs up`); the 7 `*.live.test.ts` suites (they call the real model); coverage (no coverage provider is installed, and adding one needs approval).
+**Coverage** (v8; lines / branches):
+
+| Scope | Lines | Branches | Untested files |
+|---|---:|---:|---:|
+| All of `src` | 57.0% | 51.1% | 348 of 973 |
+| `src/lib` | **77.3%** | 69.6% | 66 of 557 |
+| Four core modules (`orchestration`, `conversations`, `tenant`, `runtime`) | 86.5% | 75.6% | — |
+| `lib/orchestration` | 92.7% | 79.9% | 0 |
+| `lib/workflows` | 93.9% | 85.1% | 1 |
+| `lib/business-assistant` | 90.8% | 81.1% | 0 |
+| `lib/conversations` | 79.1% | 69.9% | 1 |
+| `lib/tenant` | 76.9% | 68.2% | — |
+| `lib/products` | 73.4% | 66.2% | 11 |
+| `lib/actions` | 67.9% | 67.5% | 2 |
+| `lib/knowledge` | 66.8% | 59.7% | 5 |
+| `lib/orders` | 64.2% | 59.5% | 2 |
+| `lib/conversation-training` | 60.3% | 48.9% | 2 |
+| `lib/calendar` | **48.6%** | 37.9% | 3 |
+| `src/app/api` (route handlers) | 48.0% | 43.5% | 48 of 85 |
+| `src/app` pages | 23.1% | 22.6% | 95 of 123 |
+| `src/components` | 11.8% | 12.5% | 276 of 414 |
+
+**Not executed:** the Playwright and `e2e:*` suites (they need the local Supabase stack), and the 7 `*.live.test.ts` suites (they call the real model).
 
 ### 8.2 Assessment
 
 | Kind | Present | Notes |
 |---|---|---|
-| Unit | Yes, 472 files | Concentrated where risk is: conversations 51, orchestration 41, business-assistant 39, api routes 33, workflows 24 |
-| Integration / e2e | Yes | `e2e/`: Playwright specs, transport, realtime isolation, tenant-customer integrity, recovery gates, process checkpoints; run against a local Supabase |
-| Architecture tests | Yes | dependency-cruiser rules; capability and operation coverage tests |
-| AI behaviour evals | Yes, opt-in | `*.live.test.ts`, `e2e/semantic-model.test.ts`, `customer-journey-model.test.ts`, `episode-suite.test.ts`; frozen labelled semantic fixtures for unit tests |
-| Contract tests | Yes | Zod model contracts with snapshots (memory note) |
-| Concurrency | Partial | Checkpoint/lease behaviour in e2e `process-checkpoints.mjs`, `message-transport`; SQL lease correctness not unit-tested in isolation |
-| Security / tenant isolation | Yes | `e2e/isolation.test.mjs`, `realtime-isolation.test.mjs`, `tenant-customer-integrity.spec.mjs`, `r4-boundary.spec.mjs` |
+| Unit | Yes, 485 files | Green; gates every deploy |
+| Characterization | **New** | Snapshot suites written before each split: 76 configuration scenarios, 83 operation scenarios, 32 Assistant planning scenarios; plus 18 inbound tests and 21 Assistant route tests |
+| Integration / e2e | Yes | Unchanged; not run in this pass |
+| Architecture tests | Yes, extended | 9 dependency-cruiser rules, the module-pair gate, capability/operation coverage, and the route-access inventory (`src/app/route-access.test.ts`) |
+| AI behaviour evals | Yes, opt-in | Unchanged |
+| Contract tests | Yes | Zod model contracts with snapshots |
+| Concurrency | Partial | Unchanged: e2e only |
+| Security / tenant isolation | Yes | e2e isolation suites, the route-access test, and the daily privilege-drift check |
 
-**Assertion quality [V, sampled]:** sampled tests assert behaviour and error codes, not implementation (e.g. tracking coverage, run-turn notices). The semantic fixture system fails a test if any observation is unlabelled, which is a strong guard against silent heuristics.
+**Remaining reliability gaps [V]:**
 
-**Main reliability gaps [V]:**
-
-1. The full suite is **not part of the deploy gate**: `yarn build` runs only `test:capabilities` (2 files).
-2. The suite currently **fails** (exit 1).
-3. There is **no CI configuration** in the repository (no `.github/`). Gating is a manual `yarn build` before push (memory note).
-4. **Coverage is unknown.**
+1. There is **no CI before merge**. The gate is the deploy build, so a red suite stops a deploy but not a push to `main`.
+2. `calendar` (48.6%) and `orders` (64.2%) are thinly tested for modules that make real bookings and orders.
+3. Route handlers are at 48% line coverage, and 48 of the 85 route files have no executed lines in unit tests.
+4. The e2e suites run only by hand.
 
 ---
 
 ## 9. Security and operational reliability
 
-| Area | Finding | Label |
+| Area | Finding (second pass) | Label |
 |---|---|---|
-| Multi-tenant isolation | Enforced in **application code** over the service-role client: 253 files use `createServiceSupabase`, while only 14 use the RLS-bound `createServerSupabase`. Each query must remember `.eq("business_id", …)`. One missing filter is a cross-tenant leak, and RLS will not catch it. Mitigations exist: `requireBusinessAccess`, per-route access helpers, scope checks in the coordinator, e2e tenant-integrity tests. | [V] structure; [R] leak |
-| RLS posture | Production: RLS is enabled on **every** public table, and no policy applies to `anon` or `public`, so the public key reads and writes no table. **Correction (2026-12-03, after the audit):** the first version of this row said the migrations never enable RLS on the 6 `marketing_*` tables. That was wrong: `20261116120000_marketing_campaigns.sql` does it in a `do $$` loop that the static check missed. | [V] |
-| **Function privileges (found during P0-2)** | Production had drifted from the migrations: `anon`, `authenticated` and `PUBLIC` had `EXECUTE` on all 269 of the app's own functions, 201 of them `SECURITY DEFINER`, and only 6 of those check `auth.role()`. Many take `p_user`/`p_business` as caller-supplied arguments, so the public anon key or any signed-up user could call them through PostgREST `/rpc`. A database built from the migrations opens only 4 harmless functions to `anon`. **Fixed** by `20261203120000_function_execute_server_only.sql`, applied after a `ROLLBACK` dry run: now 0 functions are open to `anon` and only the 4 RLS helpers to `authenticated`. The attack path was not exercised against production. | [V] |
-| Authorization consistency | 84 routes use at least 8 different access mechanisms. They are individually sound in the samples read, but no central policy or route-level test asserts that every route is guarded. | [V] / [R] |
-| Webhooks | Meta: HMAC SHA-256 verified. POK: the body is untrusted; the payment is re-read from the POK merchant API (`webhooks/pok/route.ts`). Partner callback: constant-time bearer comparison (`integrations/[businessId]/order-status/route.ts:26`). Good. | [V] |
-| Service-role key | Server-only; no `"use client"` file imports `supabase/service`. The browser client is used only by login, password reset and realtime. | [V] |
-| Prompt injection | Strong structural defence: the model cannot supply identities, policies or receipts; facts need verbatim evidence; effects need server approval digests; prospect captions are kept out of the interpreting call (comment and code in `conversation.ts` `interpretContext`). **[R]** The reply model still sees untrusted knowledge, website and Instagram text and could be steered in *wording*, though not in effects. | [V]/[R] |
-| AI-generated actions | Gated by tool policies, module entitlements, `can_execute_business_action` and approvals; Assistant operations require confirmation (`operationCatalog` header). | [V] |
-| Personal data to AI provider | Customer messages, names and contact memory go to OpenAI with `store: false`. No redaction layer. The policy decision belongs to the owner. | [V] |
-| Personal data in logs | `handle-inbound.ts:94` logs the first 80 characters of every inbound message and the participant id; there are 118 `console.*` calls in production. | [V] |
-| Secrets | Tokens are encrypted at rest (`crypto/tokens.ts`, `decryptSecret`); `.env.local` is git-ignored; there is no environment validation at startup. | [V] |
-| Retries / duplicates / races | SQL leases, unique external ids, revision checkpoints, no automatic retry of uncertain effects, `maxRetries: 0` on model calls with deadlines. Strong. | [V] |
-| Failure recovery | Effect reconciliation in `run-turn.ts`; persisted progress on model failure (AGENTS.md rule, observed in `InterpretationUnavailable` handling). | [V] |
-| Observability | Capability and system events with a coverage test that fails the build when a capability, job or queue lacks tracking; Platform Admin health view; per-business AI usage metering (`ai/usage.ts`, `record_ai_usage`). No distributed tracing, no external error tracker, unstructured `console` logs. | [V] |
-| AI cost tracking | Per business and per day via metered fetch; cached-token share measured (memory note). | [V] |
+| Multi-tenant isolation | Still in application code: 247 files use `createServiceSupabase`; only 14 use the RLS-bound client. **Improvements:** 0 components, and the 54 `src/app` files are frozen in a baseline that only shrinks. `forBusiness(id)` does not exist yet | [V] structure; [R] leak |
+| RLS posture | RLS is enabled on **115 of 115** public tables in production; no policy applies to `anon` (`privilege_drift().anonPolicies` is empty) | [V] |
+| Function privileges | `privilege_drift()` in production returns no functions open to `anon` or users and no default function grants. `has_function_privilege` shows 188 functions executable by `anon`; all 188 belong to the `btree_gist` extension and none is `SECURITY DEFINER`. Of the app's functions, only the 4 RLS helpers (`is_business_member`, `is_platform_admin`, `current_user_module_allowed`, `current_user_can_create_product`) are open to `authenticated`. A daily cron records drift to Shëndeti (`system.database_privileges`) | [V] |
+| Authorization consistency | Still many access helpers, but `route-access.test.ts` now classifies every route and fails if a handler does not reach its declared check | [V] |
+| Webhooks | Unchanged: Meta HMAC; POK re-read from its API; constant-time partner bearer | [V] |
+| Service-role key | Server-only; no `"use client"` file imports it | [V] |
+| Prompt injection | Unchanged: effects cannot be steered (evidence, server identities, approval digests). **[R]** Reply wording can still be influenced by untrusted knowledge or website text | [V]/[R] |
+| AI-generated actions | Unchanged: tool policies, module entitlements, `can_execute_business_action`, approvals. Assistant operations come from one registry | [V] |
+| Personal data to the model | Unchanged: `store: false` on 29 sites, no redaction layer | [V] |
+| Personal data in logs | The inbound log no longer carries message text. There are 116 `console` calls in production; their content was not reviewed one by one | [V] / [R] |
+| Owner-facing errors | Upload routes now show only `UploadError`/`AssistantError` texts; internal messages (e.g. a missing encryption key) no longer reach the browser | [V] |
+| Secrets | Tokens encrypted at rest; no startup validation of environment variables | [V] |
+| Retries, duplicates, races, recovery | Unchanged and strong | [V] |
+| Observability | Capability and system events enforced by test; privilege drift recorded daily; AI usage metered. Still no correlation id across webhook → queue → turn → delivery, unstructured logs, no external error tracker, no alerting found | [V] |
 
-The absence of a demonstrated vulnerability here does **not** mean the system is secure. Route-by-route authorization and the SQL functions were sampled, not exhaustively reviewed.
+As before, finding no vulnerability is not proof that none exists. The SQL functions and all 84 routes were not reviewed line by line.
 
 ---
 
 ## 10. Architecture diagrams
 
-See `docs/audits/architecture/diagrams.md` for Mermaid versions of all seven diagrams, each labelled **static**, **inferred runtime** or **proposed**. The rendered Graphviz files are:
+`docs/audits/architecture/diagrams.md` holds the seven Mermaid diagrams, updated for this pass and labelled **static**, **inferred runtime** or **proposed**. The Graphviz files below were regenerated from this pass's graph:
 
-- `layers.svg`: layer imports
-- `module-dependencies.svg`: lib modules, red = bidirectional
+- `layers.svg`
+- `module-dependencies.svg` (red = mutual pair)
 - `agent-core-dependencies.svg`
 - `cross-domain-bidirectional.svg`
 - `hotspots.svg`
@@ -495,104 +625,180 @@ See `docs/audits/architecture/diagrams.md` for Mermaid versions of all seven dia
 
 ## 11. Independent scoring
 
-| Category | Weight | Score | Confidence | Weighted |
-|---|---:|---:|---|---:|
-| Architectural design | 12% | 6.0 | high | 0.72 |
-| Modularity | 10% | 4.5 | high | 0.45 |
-| Separation of concerns | 8% | 6.0 | medium | 0.48 |
-| Dependency management | 8% | 7.0 | high | 0.56 |
-| Module isolation | 10% | 4.0 | high | 0.40 |
-| Code maintainability | 10% | 5.5 | medium | 0.55 |
-| Type safety & runtime validation | 7% | 7.0 | medium | 0.49 |
-| Testing & reliability | 10% | 6.0 | medium | 0.60 |
-| AI Agent Core architecture | 10% | 6.5 | medium | 0.65 |
-| Security architecture | 5% | 6.0 | low | 0.30 |
-| Scalability & extensibility | 5% | 5.0 | medium | 0.25 |
-| Observability & operational maturity | 5% | 6.0 | medium | 0.30 |
-| **Overall** | 100% assessed | | | **5.75 / 10** |
+| Category | Weight | Score | First pass | Confidence | Weighted |
+|---|---:|---:|---:|---|---:|
+| Architectural design | 12% | 6.5 | 6.0 | high | 0.78 |
+| Modularity | 10% | 5.0 | 4.5 | high | 0.50 |
+| Separation of concerns | 8% | 6.5 | 6.0 | medium | 0.52 |
+| Dependency management | 8% | 8.0 | 7.0 | high | 0.64 |
+| Module isolation | 10% | 5.0 | 4.0 | high | 0.50 |
+| Code maintainability | 10% | 6.5 | 5.5 | medium | 0.65 |
+| Type safety & runtime validation | 7% | 7.5 | 7.0 | medium | 0.53 |
+| Testing & reliability | 10% | 7.0 | 6.0 | medium | 0.70 |
+| AI Agent Core architecture | 10% | 7.5 | 6.5 | medium | 0.75 |
+| Security architecture | 5% | 7.0 | 6.0 | medium | 0.35 |
+| Scalability & extensibility | 5% | 5.5 | 5.0 | medium | 0.28 |
+| Observability & operational maturity | 5% | 6.0 | 6.0 | medium | 0.30 |
+| **Overall** | 100% assessed | | | | **6.49 ≈ 6.5 / 10** (was 5.75) |
 
-**Architectural design (6.0).**
-- **Positive:** clear layering; a deterministic process kernel; the database as the guardian of invariants; one coordinator for test and live turns.
-- **Negative:** modules are not modules; the composition root holds the domain logic; there are four registries.
-- **For ≥ 9:** enforced module boundaries, a plug-in model for process domains, and one capability registry.
+**Architectural design (6.5, +0.5).**
+- **Positive:** the base layer is now enforced; there are turn domains; one business-capability registry.
+- **Negative:**
+  - 30 domain modules are still in one runtime cycle;
+  - two capability sources remain;
+  - the model port is only partly adopted.
+- **For ≥ 9:** domain boundaries with public entry points, one capability source, and all model calls through the port.
 
-**Modularity (4.5).**
-- **Evidence:** 42/58 lib modules in one SCC; 58 bidirectional runtime pairs; median exposure 0.84; no public module entry points.
-- **Positive:** 16 leaf modules are clean; `workflows` and `orchestration` have reasonable internal cohesion.
-- **For ≥ 9:** no module SCCs among domains, `index.ts`-style public surfaces, and dependency-cruiser rules that forbid deep imports.
+**Modularity (5.0, +0.5).**
+- **Evidence:**
+  - runtime lib SCC 42 → 30;
+  - mutual runtime pairs 58 → 52, and new ones are refused;
+  - median exposure is still 0.91.
+- **Why not higher:** the domain modules have no public surfaces; callers reach into internals.
+- **For ≥ 9:**
+  - no SCC among domains;
+  - `index.ts`-style public entry points;
+  - a rule against deep imports.
 
-**Separation of concerns (6.0).**
-- **Positive:** `lib` never imports UI; LLM output is separated from decisions.
-- **Negative:** pages, server components and route handlers query the database and hold logic; `tenant/access.ts` does metering and logos.
-- **For ≥ 9:** routes and pages call application services only.
+**Separation of concerns (6.5, +0.5).**
+- **Positive:** components hold no database access; the Assistant route is thin; the turn parameters are separated.
+- **Negative:** 54 app files still query the database; `business-discovery/route.ts` still holds logic.
+- **For ≥ 9:** routes and pages call only application services.
 
-**Dependency management (7.0).**
-- **Positive:** 14 lean runtime dependencies; dependency-cruiser in the build; 0 runtime file cycles; 0 unresolved imports; an empty baseline.
-- **Negative:** no module-level rules; caret ranges on the critical `next`, `openai` and `supabase-js` (mitigated by the lockfile).
-- **For ≥ 9:** module boundary rules with a baseline, and Renovate-style update hygiene.
+**Dependency management (8.0, +1).**
+- **Positive:**
+  - nine rules gate the build;
+  - every baseline only shrinks;
+  - the module-pair gate;
+  - 0 orphans.
+- **Negative:** one unused npm dependency; caret ranges on `next`, `openai` and `supabase-js` (the lockfile mitigates this).
+- **For ≥ 9:**
+  - the baselines empty;
+  - a no-deep-import rule;
+  - update hygiene (Renovate or similar).
 
-**Module isolation (4.0).**
-- **Evidence:** transitive impact of ~650 files for 15 unrelated core files; infrastructure back-edges.
-- **For ≥ 9:** infrastructure without upward imports; impact radius per domain under 25%.
+**Module isolation (5.0, +1).**
+- **Evidence:**
+  - the base modules are clean at runtime;
+  - runtime reach of domain contracts is 15–28%;
+  - the type-inclusive plateau (~65%) is unchanged;
+  - 11 modules have cohesion ≤ 0.46 with exposure ≥ 0.83.
+- **For ≥ 9:**
+  - break the type cycle;
+  - keep each domain's reach under 25% including types;
+  - require public entry points.
 
-**Code maintainability (5.5).**
-- **Positive:** excellent intent-level comments; small files; strict typing.
-- **Negative:** 128 functions with complexity ≥ 30; extremely dense lines; god functions in the two agent pipelines; 26 dead or test-only files; an unused `env.ts`.
-- **For ≥ 9:** core functions under complexity ~30, formatter-enforced line length, and dead-code removal.
+**Code maintainability (6.5, +1).**
+- **Positive:**
+  - four god functions split behind characterization tests;
+  - the coordinator halved;
+  - dead code removed and kept out.
+- **Negative:**
+  - 126 functions with complexity ≥ 30;
+  - `processConversation` is still at 133;
+  - line density is unchanged.
+- **For ≥ 9:**
+  - the core functions under ~30;
+  - formatter-enforced line length.
 
-**Type safety & runtime validation (7.0).**
-- **Positive:** `strict`; 0 `tsc` errors; almost no `any`; Zod for every model contract.
-- **Negative:** 48 `as unknown as`; HTTP inputs validated by hand; 118 `JSON.parse` sites; process-only fields share public types.
-- **For ≥ 9:** schema-validated request bodies on all routes, and split production/test parameter types.
+**Type safety & runtime validation (7.5, +0.5).**
+- **Positive:**
+  - `strict`, with 0 errors;
+  - live and isolated turn types are mutually exclusive, proven by a type test;
+  - Zod on every model contract.
+- **Negative:**
+  - HTTP bodies are still validated by hand;
+  - 50 `as unknown as`;
+  - 112 `JSON.parse`.
+- **For ≥ 9:** schema-validated request bodies on all routes.
 
-**Testing & reliability (6.0).**
-- **Positive:** 3,268 tests, e2e isolation and transport suites, real-model eval suites, a semantic-fixture discipline.
-- **Negative:** the suite exits 1; it is not a deploy gate; no CI; coverage unknown; e2e not run in this audit.
-- **For ≥ 9:** a green suite gating every deploy, measured coverage of critical paths, and e2e in CI.
+**Testing & reliability (7.0, +1).**
+- **Positive:**
+  - a green suite that gates the deploy;
+  - coverage measured (lib 77% lines, core 86.5%);
+  - characterization suites;
+  - a route-access inventory.
+- **Negative:**
+  - no CI before merge;
+  - route handlers at 48%, `calendar` at 49%;
+  - e2e not automated and not run in this pass.
+- **For ≥ 9:**
+  - CI on every push with e2e;
+  - coverage floors on critical modules;
+  - route tests for every write.
 
-**AI Agent Core architecture (6.5).**
-- **Positive:** validated observations, evidence checks, leases, checkpoints, reconciliation, isolation proxy, server-owned identities. In isolation these deserve 8+.
-- **Negative:** a 435-line / CC 265 coordinator; 38-field parameter bag; provider calls scattered across 35 files; several distinct agent pipelines; extension by checklist.
-- **For ≥ 9:** domain plug-ins, an LLM port, and a shared context-assembly service.
+**AI Agent Core architecture (7.5, +1).**
+- **Positive:**
+  - everything from the first pass;
+  - the `TurnDomain` plug-ins;
+  - split turn parameters;
+  - a feature added without touching the coordinator.
+- **Negative:**
+  - `interpret.ts` and `respond.ts` bypass the model port;
+  - context assembly is still partly inline;
+  - several agent pipelines assemble context separately.
+- **For ≥ 9:**
+  - every model call through the port;
+  - context sources as domain hooks;
+  - one shared context-assembly service.
 
-**Security architecture (6.0, low confidence).**
-- **Positive:** webhook verification, encrypted tokens, server-only service key, RLS on in production, prompt-injection-resistant effect model.
-- **Negative:** tenancy depends on 253 files filtering correctly; production privileges had drifted from the migrations (201 definer functions callable by anon, fixed 2026-12-03, nothing yet detects a new drift); authorization logic is distributed; message text in logs.
-- **For ≥ 9:** RLS-backed tenant reads (or a tenant-scoped data-access layer), migrations that reproduce production security, a route-auth inventory test, and log redaction.
+**Security architecture (7.0, +1; confidence raised from low to medium).**
+- **Positive:**
+  - privilege drift is closed and checked daily, verified in this pass;
+  - RLS on all tables;
+  - a route-access test;
+  - no service client in components;
+  - no message text in logs.
+- **Negative:**
+  - tenancy rests on filters in 247 files;
+  - there is no tenant-scoped data layer;
+  - SQL functions and all routes were not exhaustively reviewed.
+- **For ≥ 9:**
+  - a `forBusiness(id)` data layer, or RLS-backed reads;
+  - the `service-client-in-lib` baseline at 0;
+  - log redaction.
 
-**Scalability & extensibility (5.0).**
-- **Positive:** SQL queues with `skip locked` scale horizontally; the stateless Next.js server.
-- **Negative:** adding a domain touches the coordinator and four registries; the 38-second synchronous turn budget sits inside an HTTP or `after()` context.
-- **For ≥ 9:** a plug-in domain model and an explicit worker process for turns.
+**Scalability & extensibility (5.5, +0.5).**
+- **Positive:** new request types plug in; the SQL queues scale.
+- **Negative:** the 38-second synchronous turn still runs inside the web process; Assistant operations still need code in the dispatcher.
+- **For ≥ 9:** a dedicated worker for turns, and operation handlers registered next to their capability.
 
-**Observability (6.0).**
-- **Positive:** capability and system events enforced by test; a health dashboard; AI cost metering.
-- **Negative:** no tracing or correlation id across webhook → queue → turn → delivery; unstructured `console` logs; no alerting found in the repository.
-- **For ≥ 9:** structured logs with correlation ids, an error tracker, and alerting on queue lag and failure rates.
+**Observability (6.0, unchanged).**
+- **Positive:** privilege drift recorded; capability and system events; AI cost tracking.
+- **Negative:**
+  - no correlation ids;
+  - 116 unstructured `console` calls;
+  - no alerting found.
+- **For ≥ 9:** correlation ids, structured logs, an error tracker, and alerts on queue lag and failure rates.
 
-### Structural architecture score (dependency analysis only): **5.2 / 10**
+### Structural architecture score (dependency analysis only): **6.8 / 10** (was 5.2)
 
-| Aspect | Score | Evidence |
-|---|---:|---|
-| File-level runtime acyclicity | 10 | 0 runtime SCCs, 0 unresolved |
-| Layer direction | 8 | lib → UI 0; components → app 3 |
-| Module-level acyclicity | 1 | 42/58 lib modules in one SCC |
-| Infrastructure purity | 4 | 8 upward edge groups (§3.3) |
-| Blast radius / depth | 3 | depth 34; ~650-file impact plateau |
+| Aspect | Score | First pass | Evidence |
+|---|---:|---:|---|
+| File-level runtime acyclicity | 10 | 10 | 0 runtime SCCs, 0 unresolved |
+| Layer direction | 8 | 8 | lib → UI 0; components → app 3 |
+| Module-level acyclicity | 3 | 1 | 30/58 lib modules in one runtime SCC (43 with types); 52 mutual runtime pairs; new pairs refused |
+| Infrastructure purity | 9 | 4 | 0 runtime back-edges; 2 type-only |
+| Blast radius / depth | 4 | 3 | depth 34 → 28; runtime reach of domain contracts 15–28%; type-inclusive plateau ~65% unchanged |
 
-The structural score (5.2) is close to the broader score (5.75). The broader score is higher because the runtime safety design (checkpoints, leases, validation) is better than the static structure suggests.
+The structural score now sits above the broader score (6.8 vs 6.5). The remaining broad deductions are no longer in the graph. They are:
+
+- tenancy by convention;
+- the partial model port;
+- missing CI and correlation ids;
+- thin tests at the edges.
 
 ---
 
 ## 12. Prioritized improvement roadmap
 
-Effort in engineer-days (d). "Now" = before the next large feature.
+Effort in engineer-days (d). "Now" = before the next large feature. Rows P0-1 to P2-9 are the first pass's plan with their status as of this pass. Rows marked **(pass 2)** are new findings. The status of each item is also kept in `src/lib/agent-report/architecture.ts` (Platform Admin → Shëndeti i Agjentit → Arkitektura).
 
 ### P0 — Critical risk
 
 | # | Problem | Evidence | Proposal | Benefit | Complexity / regression risk | Effort | When |
 |---|---|---|---|---|---|---|---|
-| P0-1 | Test suite is red and not a gate | Vitest exit 1 (22 unhandled rejections from 3 files); `build` script runs 2 test files; no CI | Fix the 3 Supabase mocks; add `yarn test` (+ `tsc --noEmit`) to `build` or to a CI workflow | Regressions are caught before deploy | Low / low | 1–2 d | **Now** |
+| P0-1 | Test suite is red and not a gate | Vitest exit 1 (22 unhandled rejections from 3 files); `build` script runs 2 test files; no CI | Fix the 3 Supabase mocks; add `yarn test` (+ `tsc --noEmit`) to `build` or to a CI workflow | Regressions are caught before deploy | Low / low | 1–2 d | **Done 2026-12-03** (`3d583eda`): the mocks are fixed and `yarn build` runs the whole suite; verified green in this pass (3,584 tests). There is still no CI before merge (P1-6) |
 | P0-2 | **Done 2026-12-03.** *Originally: RLS in migrations for `marketing_*` (wrong: those tables were protected).* Real problem found: 201 `SECURITY DEFINER` functions executable by `anon`/`authenticated` in production | `has_function_privilege` on production; function bodies trust `p_user` | `20261203120000_function_execute_server_only.sql`: `EXECUTE` to `service_role` only, 4 policy helpers to `authenticated`, default privileges, self-check | Closes direct `/rpc` access with the public key or a self-registered account | Low / low (all app RPCs use the service client) | 0.5 d | Done |
 | P0-3 | Nothing detects privilege drift in production | The drift above went unnoticed | Scheduled check that records to Shëndeti any function open to `anon`/`authenticated` outside the allow-list, and any table without RLS | A future restore or manual grant is caught within a day | Low / low | 1 d | **Done 2026-12-03** (daily `cron/capability-health` reads `privilege_drift()`, recorded as `system.database_privileges`) |
 
@@ -602,9 +808,10 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 |---|---|---|---|---|---|---|---|
 | P1-1 | No module-boundary enforcement; 42-module cycle | §3.2–3.3 | Add dependency-cruiser rules with a baseline: (a) `supabase`, `ai`, `tenant`, `tracking`, `runtime`, `crypto`, `http` must not import domain modules; (b) no new bidirectional module pairs. Then remove the 8 back-edge groups: move `guardIsolatedClient` wiring and model-role constants down; let tracking take catalogs via registration | Stops coupling from growing; infrastructure becomes reusable | Medium / low | 3–5 d | **Partly done 2026-12-03**: rules gate the build; `ai`, `runtime`, `tenant` back-edges removed; lib runtime SCC 42 → 31. Open: `tracking` → Assistant catalogs (with P1-5) |
 | P1-2 | Coordinator is a god function | `conversation.ts:56` CC 265, 50 imports, inline tool policies per domain | Introduce a `ProcessDomain` interface (`context()`, `toolPolicies()`, `adapters()`) and move orders, bookings, booking-manage and provision into implementations; the coordinator iterates over registered domains. Keep `transition`/`run-turn` untouched | New process capabilities without editing the core; smaller review surface | Medium-high / medium (covered by orchestration tests + e2e process suites) | 5–8 d | **Done 2026-12-03**: `TurnDomain` + six domains in `domain-list.ts`, `knowledge-gap.ts`, `turn-result.ts`; `processConversation` 266 lines, CC 133 (same measure) |
-| P1-3 | LLM provider scattered | 35 files call `responses.create`, 38 `new OpenAI` | One `llm` port in `lib/ai` (`structured(schema, input, {timeout, role})`, `text(...)`) that wraps Zod → JSON schema → parse → metering → timeout. Migrate call sites when touched | Provider swap or fallback becomes possible; consistent timeouts, metering and validation | Medium / low-medium | 4–6 d (incremental) | **Partly done 2026-12-03**: `lib/ai/model.ts` (`structured`, `text`); rule `model-through-port` gates new direct SDK imports; 9 call sites moved, 27 files remain in the baseline (incl. `interpret.ts`, `respond.ts`) |
+| P1-3 | LLM provider scattered | 35 files call `responses.create`, 38 `new OpenAI` | One `llm` port in `lib/ai` (`structured(schema, input, {timeout, role})`, `text(...)`) that wraps Zod → JSON schema → parse → metering → timeout. Migrate call sites when touched | Provider swap or fallback becomes possible; consistent timeouts, metering and validation | Medium / low-medium | 4–6 d (incremental) | **Partly done 2026-12-03**: `lib/ai/model.ts` (`structured`, `text`); rule `model-through-port` gates new direct SDK imports; 9 call sites moved, 27 files remain in the baseline (incl. `interpret.ts`, `respond.ts`) | **Pass 2:** 26 files still call `responses.create`, among them the customer agent's own `orchestration/interpret.ts` and `respond.ts`, which should move next because they carry the most traffic
 | P1-4 | Tenant isolation depends on every query | 253 service-client files | Short term: a lint or dependency-cruiser rule allowing `createServiceSupabase` only in `lib/**` data modules (not pages/components), plus a route-auth inventory test asserting each `route.ts` calls an approved access helper. Longer term: a tenant-scoped repository (`forBusiness(id)` returning pre-filtered builders) for new code | Fewer places where one forgotten `.eq` leaks data | Medium / low | 3–4 d | **Partly done 2026-12-03**: `src/app/route-access.test.ts` classifies all 90 routes and checks each handler reaches its access check; rule `service-client-in-lib` keeps the service client in `src/lib`. All 15 components moved; 54 page and route files remain in the baseline. Not done: `forBusiness(id)` repository |
 | P1-5 | Registry duplication | `actionCatalog` + `operationCatalog` + `capabilities/registry` + inline tool policies; `product.create` in two catalogs | Make one capability registry the source; derive the others | One place to add a capability; fewer contradictions | Medium / medium | 3–5 d | **Partly done 2026-12-03**: `src/lib/registry/business-capabilities.ts` declares each business capability once (title, module, permission, Assistant operation) and imports nothing; `actionCatalog`, `operationCatalog`, the Assistant's actions and their tracking are derived from it, checked against a snapshot of the catalogs before the move. `base-not-to-domain` has no known violations left. Not done: the customer agent's `capabilityRegistry` and the inline tool policies in orchestration |
+| P1-6 **(pass 2)** | No check before merge | No `.github/` or other CI; the only gate is the deploy build, so a red suite stops a deploy but not a push to `main` | A CI workflow running `yarn build` (or tests + `deps:check` + `tsc`) on every push and pull request; the e2e suites against the local Supabase stack nightly | Failures surface before `main`; e2e becomes routine | Low / low | 1–2 d | Now |
 
 ### P2 — Maintainability
 
@@ -619,6 +826,10 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 | P2-7 | Personal data in logs | The inbound start log included the first 80 characters | Log only the message ID, participant ID and text length | 0.5 h | **Done 2026-12-03** (Admin P2-5). Regression tests cover messages with and without text. |
 | P2-8 | Coverage unknown | Coverage was unmeasured at audit time | Run `yarn test:coverage` with `@vitest/coverage-v8` for `orchestration`, `conversations`, `tenant` and `runtime` | 0.5 d | **Done 2026-12-03** (Admin P2-6). Tests covered 85.65% of lines and 74.51% of branches across the four modules. |
 | P2-9 | Upload errors classified by display text | `business-assistant/upload/route.ts:18`, `agent-test/upload/route.ts:35` match `/^(Skedari\|Dokumenti\|…)/` on the message | Give owner-facing errors their own class (like `PersistenceError`) and show only those; everything else gets the generic text | 0.5 d | Found during P2-4. **Done 2026-12-03** (Admin P2-7): owner messages are thrown as `UploadError` (15 throws in the attachment and CSV checks, same texts); the routes show only `UploadError`, plus `AssistantError` for Provo Agjentin's link mode, and the generic text for anything else. Link refusals that the prefix hid now show; "Mungon TOKEN_ENCRYPTION_KEY." no longer reaches the browser. Audio upload codes still get the generic text |
+| P2-10 **(pass 2)** | A 22-file type cycle keeps the ~65% reach | `ai/*`, `runtime/*`, `supabase/service.ts`, `capabilities/*`, `orchestration/contracts.ts`, `catalogs/ranking.ts` and `products/*` form one type-level SCC; type-only back-edges `runtime/execution-context.ts → workflows/collection-policy.ts` and `tracking/process-events.ts → orchestration/contracts.ts` | Move the shared types into dependency-free type files under the base modules, then extend `base-not-to-domain` to type-only imports | 1–2 d | Now: the structural score's largest remaining deduction (Admin P2-9) |
+| P2-11 **(pass 2)** | Thin tests where effects happen | Coverage: `calendar` 48.6% lines, `orders` 64.2%, route handlers 48.0% (48 of 85 files with no executed lines) | Tests for each write route and for booking/order effects; a coverage floor for those modules in the coverage config. Not a UI coverage chase | 2–3 d | When those modules are next touched; calendar first (Admin P2-10) |
+| P2-12 **(pass 2)** | Remaining god functions with I/O | `processConversation` 133, `loadConversationContext` 80, `runTestTurn` 79, `processDiscoveryStep` 78, `prepareWorkflow` 76, `retrieveBusinessSources` 75, `executePreparedOperation` 68 | Same method as P2-2: characterization first, then named steps; for the coordinator, context sources as `TurnDomain` hooks | 1–2 d each | When touched (Admin P2-11) |
+| P2-13 **(pass 2)** | Unused dependency | `@nebula-ltd/pok-payments-js` is declared but imported by no file (left by P2-3) | Remove it from `package.json` | 0.1 d | Now (Admin P2-12) |
 
 ### P3 — Optional
 
@@ -641,68 +852,96 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 
 | Tool | Already equivalent in repo? | Recommendation |
 |---|---|---|
-| dependency-cruiser | Yes, installed and gated | **Extend the rules** (P1-1); no new tool needed |
+| dependency-cruiser | Yes, installed and gated with 9 rules | **Keep extending** (P2-10: type-only imports in `base-not-to-domain`); no new tool needed |
 | Langfuse | Partly: AI usage metering and capability events exist; no prompt or trace viewer | **Defer.** Useful later for prompt/version comparison and trace inspection, but it adds a data processor receiving customer messages (privacy review needed). Correlation ids in the existing tables come first |
 | OpenTelemetry | No | **Defer** until there is more than one process or service; structured logs with correlation ids give most of the value now |
 | Promptfoo | Partly: live model suites, `e2e/semantic-model.test.ts`, episode suites, frozen fixtures | **Not needed.** The existing Vitest-based evals already cover it; adding Promptfoo would duplicate them |
-| Error tracker (e.g. Sentry) | No | **Worth considering** (needs approval): 118 `console` calls and no alerting were found |
-| `@vitest/coverage-v8` | No | **Yes**, small and dev-only (needs approval) |
+| Error tracker (e.g. Sentry) | No | **Worth considering** (needs approval): 116 `console` calls and no alerting were found in this pass |
+| `@vitest/coverage-v8` | **Yes, installed since the first pass** | In use; this pass measured all of `src` with it |
 | knip / ts-prune (dead code) | dependency-cruiser orphans cover most of it | Optional |
 
 ---
 
 ## 13. Audit limitations
 
-- This is a static analysis of `src/` at one commit. SQL functions (193 migrations) were sampled, not reviewed. The runtime coupling through RPCs is not in the graph.
-- E2E, Playwright, live-model suites and `next build` were **not** run. Coverage was **not** measured.
-- Production interactions: read-only catalog queries (`pg_class`, `pg_policies`, `pg_proc` privileges and function definitions, `pg_default_acl`); no business rows were read. During P0-2, with the owner's approval, one migration was dry-run with `ROLLBACK` and then applied. No function was called with the anon key.
-- Route authorization was checked by pattern search plus reading about 10 routes, not all 84.
-- Complexity is an approximation (AST branch count), not a certified metric.
-- Module boundaries were defined as the first folder under `src/lib`, `src/components` or `src/app`. A different grouping (for example `products + items + catalogs` as one domain) would reduce some bidirectional pairs but not the 42-module SCC, which is closed by infrastructure back-edges.
-- No load testing or concurrency fault injection was done. Claims about leases and idempotency rest on code reading.
+- **Scope.** This is static analysis of `src/` at commit `6016d885`, using the same scripts and module definition as the first pass, so the numbers compare directly. It is not a line-by-line review:
+  - the SQL functions (196 migrations) were sampled;
+  - routes were checked through the route-access inventory test and by reading the routes that changed.
+- **Not run:**
+  - the e2e and Playwright suites;
+  - the live-model suites;
+  - load or fault-injection tests.
+
+  `next build` ran as part of the `yarn build` before this pass's push, not as a separate audit step.
+- **Production access** was read-only and covered only database metadata:
+  - `privilege_drift()`;
+  - `pg_class.relrowsecurity`;
+  - `has_function_privilege` with the extension owner of each function.
+
+  No business rows were read, and nothing was written.
+- **Complexity** is an AST branch count, not a certified metric. The splits in P2-2 lowered the complexity of the named functions; the total across their steps is not smaller.
+- **This pass partly grades its own work.** Most of the changes it measures were made in the same session as the first pass. The numbers come from scripts that are unchanged since the first pass, but the scores are judgment and should be read with that in mind.
 
 ---
 
 ## Final questions
 
 **How mature is Agjenti.app from an engineering perspective?**
-It is a capable, carefully reasoned single-team product, at roughly the "early growth-stage startup" level. The runtime safety engineering (checkpoints, leases, evidence validation, isolation) is mature. The structural engineering (module boundaries, release gating, CI, observability) is behind it.
+- It is a careful single-team product. Its runtime safety engineering is mature.
+- Its structural engineering has caught up noticeably in one day of focused work:
+  - base modules are enforced;
+  - every baseline only shrinks;
+  - the suite is green and gates the deploy;
+  - coverage is measured.
+- It is still behind on CI, domain boundaries and observability.
 
 **Is its architecture suitable for long-term development?**
-Yes, with corrections. The layering and the process kernel are a good foundation. Left as is, the module-level cluster and the central coordinator will make each new domain more expensive and riskier than the previous one.
+Yes. The base layer is now protected by rules, and the coordinator has an extension point. The domain cluster (30 modules) and tenancy by convention are the two things that will still make growth more expensive.
 
 **Is the Agent Core genuinely modular and extensible?**
-The kernel is. The Agent Core as a whole is not: adding a process capability requires editing the coordinator, the tool-policy wiring and up to four registries. Coverage tests make this safe, not modular.
+More than before:
+- **New request types** plug in as `TurnDomain`s, and the last feature did not touch the coordinator.
+- **Model calls are not modular yet.** The agent's own interpret and respond calls still use the SDK directly.
+- **Context sources** other than the domains are still assembled inline.
 
-**Three most important architectural weaknesses:**
-1. A module-level dependency cluster (42/58 lib modules), closed by infrastructure modules importing domain code.
-2. A god-function coordinator (`processConversation`, CC 265) that holds domain-specific context and tool policy, with a 38-field parameter bag.
-3. Tenant isolation that depends on per-query discipline across 253 service-role files, with authorization spread over many helpers and production privileges that had drifted from the migrations (201 definer functions open to anon until 2026-12-03).
+**The three most important architectural weaknesses now:**
+1. **Tenant isolation by per-query discipline** in 247 service-role files, with no tenant-scoped data layer.
+2. **The domain cluster:**
+   - 30 lib modules in one runtime SCC;
+   - a 22-file type cycle that keeps every core change visible to ~65% of the code;
+   - median exposure 0.91.
+3. **A partial model port:** 26 files, including the customer agent's core calls, still depend on the OpenAI SDK directly. There is also no correlation id across the pipeline.
 
-**Three strongest architectural decisions:**
-1. The LLM only *observes*: Zod-validated observations with verbatim evidence; a deterministic transition decides; the server owns identities, policies and approvals.
-2. Durable, idempotent effect execution: SQL leases, revision checkpoints, replay, reconciliation, and no retry of uncertain effects.
-3. One execution path for test and live, made safe by a client-level isolation proxy, plus enforced capability tracking.
+**The three strongest architectural decisions:**
+1. The model only *observes*: Zod-validated observations with verbatim evidence; deterministic transitions; identities, policies and approvals owned by the server.
+2. Durable, idempotent effects: SQL leases, revision checkpoints, reconciliation, and no retry of uncertain effects.
+3. Architecture rules that gate the build with baselines that only shrink, together with capability, route-access and privilege-drift checks. Improvements stay, and regressions fail.
 
 **Is a major architectural redesign justified?**
-No. The foundations are sound. What is needed are targeted structural changes (P1-1 to P1-5), done incrementally behind the existing tests.
+No. That was the answer at the first pass, and this pass shows why. The largest structural problems shrank substantially through small, test-first changes, with no redesign.
 
 **What would become problematic at 10× scale?**
-- **Codebase size:** the ~650-file change radius makes reviews, builds and test selection slower, and makes cross-domain regressions likely.
-- **Coordinator:** it becomes a merge-conflict and ownership bottleneck.
-- **More developers:** per-query tenancy filtering becomes a statistical certainty of an eventual leak.
-- **More traffic:** 38-second synchronous turns inside the web process, and `console`-only diagnostics without correlation ids, would make incidents slow to diagnose. Scattered OpenAI calls would make provider outages, rate limits or a model switch a 35-file change.
+- **Tenancy:** per-query tenant filters across many more files and developers.
+- **Code changes:** the ~65% type-level change radius.
+- **Turn processing:** 38-second synchronous turns inside the web process.
+- **Diagnosis:** incidents without correlation ids.
+- **Provider risk:** a provider outage or model switch while 26 files bypass the port.
 
 **What should be improved before introducing additional features?**
-P0-1 (green, gating test suite, done), P0-2 (server-only database functions, done), P0-3 (privilege drift check, done), P1-1 (module-boundary rules, at least preventing new back-edges), and P1-4's route-auth inventory test. P1-2 should precede the next new *process* domain.
+1. CI before merge (P1-6).
+2. The customer agent's model calls through the port (P1-3).
+3. Breaking the type cycle (P2-10).
+4. Removing the unused dependency (P2-13).
+
+A new kind of customer request should be a `TurnDomain`. A new business capability should be one entry in the registry.
 
 **How far is it from a production-grade, enterprise-quality AI platform?**
-It is production-grade for its current scale and a small team. For enterprise quality it lacks:
-- CI-gated releases with measured coverage;
-- database-enforced tenant isolation or an equivalent audited layer;
-- module boundaries that tooling enforces;
-- a provider abstraction with fallback;
-- structured telemetry with tracing and alerting;
+It is production-grade for its current scale. For enterprise quality it still lacks:
+- CI-gated merges with e2e;
+- an audited tenant data layer or RLS-backed reads;
+- domain boundaries with public entry points;
+- a complete provider abstraction with fallback;
+- structured telemetry with correlation ids and alerting;
 - documented SLOs.
 
-That is an estimated **3–5 engineer-months** of focused work, mostly incremental. None of it requires discarding the current design.
+The estimate drops from 3–5 to roughly **2–4 engineer-months**, still incremental.

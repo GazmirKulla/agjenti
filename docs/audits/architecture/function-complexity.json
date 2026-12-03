@@ -1,36 +1,15 @@
 {
  "method": "approximate cyclomatic complexity: 1 + if/?:/case/loops/catch/&&/||/?? per function body, nested functions counted separately",
- "functions": 9696,
- "atLeast15": 430,
- "atLeast30": 128,
+ "functions": 9831,
+ "atLeast15": 436,
+ "atLeast30": 126,
  "top50": [
   {
    "file": "src/lib/orchestration/conversation.ts",
    "name": "processConversation",
-   "line": 56,
-   "lines": 435,
-   "complexity": 265
-  },
-  {
-   "file": "src/lib/agent-configuration/service.ts",
-   "name": "prepareConfiguration",
-   "line": 95,
-   "lines": 205,
-   "complexity": 183
-  },
-  {
-   "file": "src/lib/actions/operations/service.ts",
-   "name": "prepareOperation",
-   "line": 94,
-   "lines": 178,
-   "complexity": 153
-  },
-  {
-   "file": "src/lib/conversations/handle-inbound.ts",
-   "name": "handleInboundMessage",
-   "line": 58,
-   "lines": 464,
-   "complexity": 153
+   "line": 43,
+   "lines": 266,
+   "complexity": 133
   },
   {
    "file": "src/components/workflows/visual-editor.tsx",
@@ -38,13 +17,6 @@
    "line": 39,
    "lines": 297,
    "complexity": 133
-  },
-  {
-   "file": "src/lib/business-assistant/service.ts",
-   "name": "planRequest",
-   "line": 216,
-   "lines": 408,
-   "complexity": 124
   },
   {
    "file": "src/lib/products/import-model.ts",
@@ -89,13 +61,6 @@
    "complexity": 90
   },
   {
-   "file": "src/app/api/business-assistant/route.ts",
-   "name": "handlePOST",
-   "line": 58,
-   "lines": 196,
-   "complexity": 80
-  },
-  {
    "file": "src/lib/conversations/context.ts",
    "name": "loadConversationContext",
    "line": 205,
@@ -106,7 +71,7 @@
    "file": "src/lib/agents/test-chat/execute-turn.ts",
    "name": "runTestTurn",
    "line": 36,
-   "lines": 166,
+   "lines": 165,
    "complexity": 79
   },
   {
@@ -140,8 +105,15 @@
   {
    "file": "src/lib/actions/operations/service.ts",
    "name": "executePreparedOperation",
-   "line": 293,
+   "line": 344,
    "lines": 104,
+   "complexity": 68
+  },
+  {
+   "file": "src/lib/products/parse.ts",
+   "name": "parseProductForm",
+   "line": 61,
+   "lines": 112,
    "complexity": 68
   },
   {
@@ -157,13 +129,6 @@
    "line": 337,
    "lines": 102,
    "complexity": 66
-  },
-  {
-   "file": "src/lib/products/parse.ts",
-   "name": "parseProductForm",
-   "line": 58,
-   "lines": 102,
-   "complexity": 65
   },
   {
    "file": "src/components/dashboard/product-fields.tsx",
@@ -245,7 +210,7 @@
   {
    "file": "src/lib/workflows/visual/mutations.ts",
    "name": "writeVisualWorkflow",
-   "line": 16,
+   "line": 17,
    "lines": 98,
    "complexity": 56
   },
@@ -257,17 +222,17 @@
    "complexity": 55
   },
   {
-   "file": "src/lib/agents/business-grounding.ts",
-   "name": "exactBusinessAnswer",
-   "line": 208,
-   "lines": 42,
-   "complexity": 53
-  },
-  {
    "file": "src/lib/orchestration/order.ts",
    "name": "execute",
    "line": 21,
    "lines": 57,
+   "complexity": 53
+  },
+  {
+   "file": "src/lib/agents/business-grounding.ts",
+   "name": "exactBusinessAnswer",
+   "line": 215,
+   "lines": 42,
    "complexity": 53
   },
   {
@@ -287,8 +252,8 @@
   {
    "file": "src/components/products/detail.tsx",
    "name": "ProductDetail",
-   "line": 30,
-   "lines": 237,
+   "line": 31,
+   "lines": 244,
    "complexity": 53
   },
   {
@@ -308,7 +273,7 @@
   {
    "file": "src/app/b/[slug]/settings/billing/page.tsx",
    "name": "BillingPage",
-   "line": 47,
+   "line": 46,
    "lines": 154,
    "complexity": 52
   },
@@ -353,6 +318,41 @@
    "line": 31,
    "lines": 70,
    "complexity": 49
+  },
+  {
+   "file": "src/lib/integrations/zana.ts",
+   "name": "submitExternalOrder",
+   "line": 303,
+   "lines": 62,
+   "complexity": 47
+  },
+  {
+   "file": "src/lib/business-assistant/context.ts",
+   "name": "parseUIContext",
+   "line": 45,
+   "lines": 81,
+   "complexity": 47
+  },
+  {
+   "file": "src/lib/agents/panel-chat/execute.ts",
+   "name": "runPanelChat",
+   "line": 15,
+   "lines": 80,
+   "complexity": 47
+  },
+  {
+   "file": "src/components/agents/capabilities.tsx",
+   "name": "AgentCapabilities",
+   "line": 29,
+   "lines": 103,
+   "complexity": 46
+  },
+  {
+   "file": "src/components/learn/knows-search.tsx",
+   "name": "KnownDetail",
+   "line": 68,
+   "lines": 95,
+   "complexity": 46
   }
  ]
 }
