@@ -84,11 +84,12 @@ describe("checkSuggestion", () => {
 });
 
 describe("suggestReply", () => {
-  it("refuses while the agent answers the conversation by itself, without reading it with the model", async () => {
+  it("suggests while the agent answers the conversation by itself too", async () => {
     context = conversationContext("active");
     rows = [message("1", "customer", "Hello")];
-    expect(await suggestReply(db, "b", "c")).toEqual({ refused: "agent_active" });
-    expect(create).not.toHaveBeenCalled();
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ reply: "Përshëndetje!", unanswered: null, action: null }) });
+    const result = await suggestReply(db, "b", "c");
+    expect(result && "suggestion" in result && result.suggestion.reply).toBe("Përshëndetje!");
   });
 
   it("refuses when the customer has written nothing to answer", async () => {

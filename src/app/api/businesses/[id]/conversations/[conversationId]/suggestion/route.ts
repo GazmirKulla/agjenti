@@ -8,7 +8,6 @@ export const maxDuration = 60;
 type Context = { params: Promise<{ id: string; conversationId: string }> };
 
 const refusals = {
-  agent_active: "Agjenti po u përgjigjet vetë kësaj bisede. Pauzoje për të marrë sugjerime.",
   no_customer_message: "Klienti ende nuk ka shkruar asgjë për t'iu përgjigjur.",
 } as const;
 

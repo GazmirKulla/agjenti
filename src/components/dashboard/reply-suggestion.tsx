@@ -18,8 +18,6 @@ export function ReplySuggestionControl(props: {
   businessId: string;
   conversationId: string;
   slug: string;
-  /** The agent answers this conversation by itself: no suggestions then. */
-  agentActive: boolean;
   latestMessageId: string | null;
   draft: string;
   onDraft: (text: string) => void;
@@ -55,13 +53,11 @@ export function ReplySuggestionControl(props: {
         type="button"
         className="reply-suggestion-start"
         onClick={() => void ask()}
-        disabled={pending || props.agentActive}
-        title={props.agentActive ? t("Agjenti po u përgjigjet vetë kësaj bisede. Pauzoje për të marrë sugjerime.") : undefined}
+        disabled={pending}
       >
         <span aria-hidden>✦</span>
         {pending ? t("Agjenti po lexon bisedën…") : suggestion ? t("Sugjerim i ri nga Agjenti") : t("Sugjerim nga Agjenti")}
       </button>
-      {props.agentActive && <span className="reply-suggestion-hint">{t("Agjenti po përgjigjet vetë")}</span>}
       {error && <p role="alert" className="text-sm text-danger">{t(error)}</p>}
       {suggestion && (
         <div className="reply-suggestion-result" role="status">

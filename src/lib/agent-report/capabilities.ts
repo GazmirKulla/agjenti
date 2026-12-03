@@ -28,7 +28,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["pjes", "Ndërton përgjigjen me rreshta: përshëndetja më vete, produkti në rresht të vetin me detajet poshtë, fjalët kyçe bold (WhatsApp *bold*, Instagram me shkronja bold Unicode që i shkruan serveri, Markdown në provë), titulli i fotos në paragraf më vete. Live më 3 dhjetor (barriera) dilte një paragraf i vetëm me titullin e fotos ngjitur; rregulli i ri në prompt ende i paprovuar live"],
       ["po", "Jep kontaktet, adresën dhe orarin e hapjes nga profili i biznesit (Agjenti → Biznesi); ditët dhe fushat që mungojnë i thotë si të panjohura (provuar live më 25 nëntor)"],
       ["po", "Ndalet kur ndërhyn stafi"],
-      ["pjes", "Sugjerim nga Agjenti te Inbox-i, kur Agjenti është në pauzë: drafti i përgjigjes nga burimet e biznesit dhe veprimi i radhës (porosi, takim, kontakt) që hap formën e plotësuar; pronari e dërgon vetë. Ende i paprovuar live; vetëm në web (jo ende në aplikacionin native)"],
+      ["pjes", "Sugjerim nga Agjenti te Inbox-i, sa herë kërkohet (edhe kur Agjenti përgjigjet vetë; dërgimi e kalon bisedën te stafi): drafti i përgjigjes nga burimet e biznesit dhe veprimi i radhës (porosi, takim, kontakt) që hap formën e plotësuar; pronari e dërgon vetë. Ende i paprovuar live; vetëm në web (jo ende në aplikacionin native)"],
       ["po", "Reagime me emoji"],
       ["po", "Kalimi te stafi: automatik kur klienti kërkon një person; mesazhin për klientin e cakton pronari te Komunikimi"],
       ["po", "Kupton vetë kur klienti është i pakënaqur dhe i duhet njeri: ia kalon stafit ose të njofton"],

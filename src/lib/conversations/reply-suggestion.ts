@@ -37,7 +37,7 @@ export type ReplySuggestion = {
   /** The newest message the suggestion read; a newer one makes it stale. */
   basedOn: string | null;
 };
-export type SuggestionRefusal = "agent_active" | "no_customer_message";
+export type SuggestionRefusal = "no_customer_message";
 
 const SPEAKERS = { customer: "klienti", staff: "biznesi", agent: "agjenti" } as const;
 const BUDGET_MS = 50_000;
@@ -131,8 +131,8 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
   ]);
   if (!context) return null;
   if (messages.error) throw new Error("suggestion_messages_unavailable");
-  // While the agent answers by itself, a second writer would answer the same customer twice.
-  if (context.conversation.status === "active") return { refused: "agent_active" };
+  // Asked for while the agent answers too: sending the draft hands the conversation to staff (enqueue_transport_operation
+  // pauses it and drops queued agent output), so the customer never gets two answers.
   const all = (messages.data ?? []).reverse();
   const rows = all.filter((m) => m.body && !m.customer_deleted_at && m.source in SPEAKERS);
   const customerMessages = rows.filter((m) => m.source === "customer").map((m) => String(m.body));

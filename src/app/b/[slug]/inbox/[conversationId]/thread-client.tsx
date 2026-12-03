@@ -413,7 +413,6 @@ export function ThreadClient(props: {
             businessId={props.businessId}
             conversationId={props.conversationId}
             slug={props.slug}
-            agentActive={props.status === "active"}
             latestMessageId={props.messages.at(-1)?.id ?? null}
             draft={text}
             onDraft={setText}

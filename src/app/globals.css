@@ -2323,7 +2323,6 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 }
 .reply-suggestion-start:hover:not(:disabled) { background: var(--accent-soft); }
 .reply-suggestion-start:disabled { opacity: 0.55; cursor: default; }
-.reply-suggestion-hint { color: var(--ink-muted); font-size: 11px; }
 .reply-suggestion-result { flex-basis: 100%; display: grid; gap: 8px; min-width: 0; }
 .reply-suggestion-note { margin: 0; font-size: 12px; color: var(--ink); }
 .reply-suggestion-note small, .reply-suggestion-action small { display: block; color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
