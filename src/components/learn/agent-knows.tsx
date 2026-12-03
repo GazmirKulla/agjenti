@@ -1,4 +1,4 @@
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readAgentKnowledge } from "@/lib/agents/knowledge-reads";
 import type { LiveSource } from "@/lib/knowledge/live-source-model";
 import { knowledgeSourceLabel } from "@/lib/knowledge/context";
 import { hoursText, readProfile, sectionLabels, statedSections, type BusinessProfile } from "@/lib/business-profile/model";
@@ -28,20 +28,7 @@ function sectionLines(profile: BusinessProfile, section: "identity" | "contacts"
  */
 export async function AgentKnows({ slug, businessId, pending, open }: { slug: string; businessId: string; pending: string[]; open?: string }) {
   const base = `/b/${encodeURIComponent(slug)}`;
-  const db = createServiceSupabase();
-  const [business, knowledge, products, services, agent, catalogs, lessons, calendar, google, liveReads] = await Promise.all([
-    db.from("businesses").select("public_profile,agent_behavior").eq("id", businessId).maybeSingle(),
-    db.from("knowledge_entries").select("id,title,body,format,intent_key,is_active,source,owner_edited_at,updated_at,live_source").eq("business_id", businessId).order("sort_order").limit(500),
-    db.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true).is("archived_at", null),
-    db.from("booking_services").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", true),
-    db.from("ai_agents").select("instructions").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
-    db.from("catalogs").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(100),
-    db.from("agent_training_memories").select("id,kind,instruction,customer_message,desired_response,is_active,revision").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(300),
-    db.from("business_calendar_settings").select("agent_booking_enabled").eq("business_id", businessId).maybeSingle(),
-    db.from("google_calendar_connections").select("connected").eq("business_id", businessId).maybeSingle(),
-    // The last read of each live source: shown with the entry, never as configuration.
-    db.from("knowledge_live_reads").select("knowledge_entry_id,status,read_at,error_code,url").eq("business_id", businessId).limit(500),
-  ]);
+  const { business, knowledge, products, services, agent, catalogs, lessons, calendar, google, liveReads } = await readAgentKnowledge(businessId);
   if (business.error || knowledge.error) return <p className="muted-copy" role="alert">Informacioni i Agjentit nuk u lexua. Rifresko faqen.</p>;
   const profile = readProfile(business.data?.public_profile);
   const behavior = readAgentBehavior(business.data?.agent_behavior);

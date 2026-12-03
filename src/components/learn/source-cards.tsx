@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readConversationReach, readLinkSources } from "@/lib/conversation-learning/reach";
 import { loadLearningSettings, INSTAGRAM_MESSAGE_LIMIT } from "@/lib/conversation-learning/settings";
 import { agentUseLabels, type AgentUse } from "@/lib/catalogs/model";
 import { LinkSourceAdd } from "./link-source-add";
@@ -12,14 +12,10 @@ const day = (value: string) => new Intl.DateTimeFormat("sq-AL", { day: "numeric"
  * limits included), and the way in to Mëso nga bisedat, which proposes lessons with personal data removed.
  */
 export async function ConversationReach({ slug, businessId }: { slug: string; businessId: string }) {
-  const db = createServiceSupabase();
-  const [instagram, whatsapp, stored, settings] = await Promise.all([
-    db.from("instagram_connections").select("username").eq("business_id", businessId).eq("status", "connected").maybeSingle(),
-    db.from("whatsapp_connections").select("status").eq("business_id", businessId).maybeSingle(),
-    db.from("conversations").select("channel,last_message_at,created_at").eq("business_id", businessId).order("created_at", { ascending: true }).limit(1),
+  const [{ instagram, whatsapp, stored, count }, settings] = await Promise.all([
+    readConversationReach(businessId),
     loadLearningSettings().then(result => result.settings).catch(() => null),
   ]);
-  const { count } = await db.from("conversations").select("id", { count: "exact", head: true }).eq("business_id", businessId);
   const since = stored.data?.[0]?.created_at;
   const days = settings?.lookback_days ?? 90;
   const channels = [
@@ -58,7 +54,7 @@ export async function LinkSources({ slug, businessId, enabled }: { slug: string;
   const base = `/b/${encodeURIComponent(slug)}`;
   // "*": agent_use exists only after its migration; until then every link counts as both.
   const { data, error } = enabled
-    ? await createServiceSupabase().from("catalogs").select("*").eq("business_id", businessId).order("updated_at", { ascending: false }).limit(50)
+    ? await readLinkSources(businessId)
     : { data: [], error: null };
   return <section className="panel section-pad learn-source" aria-labelledby="learn-links-title">
     <header className="learn-source-head">

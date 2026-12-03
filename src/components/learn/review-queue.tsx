@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
 import type { SourcesState } from "@/lib/discovery/sources-step";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readReviewStatus } from "@/lib/conversation-training/review-status";
 
 type Counts = { pending: number; running: number; failed: number };
 const status = (counts: Counts) => [
@@ -14,17 +14,10 @@ const status = (counts: Counts) => [
 export async function ReviewQueue({ businessId, base, scans, knowledgeCount }: {
   businessId: string; base: string; scans: SourcesState["scans"]; knowledgeCount: number | null;
 }) {
-  const db = createServiceSupabase();
-  const [suggestions, sessions, modules] = await Promise.all([
-    db.from("conversation_training_suggestions").select("id", { count: "exact", head: true }).eq("business_id", businessId)
-      .in("status", ["pending", "approved"]).neq("operation", "duplicate"),
-    db.from("conversation_training_sessions").select("status").eq("business_id", businessId)
-      .in("status", ["uploading", "queued", "running", "failed"]).limit(20),
-    runtimeModules(businessId).catch(() => undefined),
-  ]);
-  const canReadCatalogs = modules === null || modules?.includes("catalogs");
-  const catalogs = canReadCatalogs ? await db.from("catalogs").select("index_status").eq("business_id", businessId)
-    .eq("active", false).in("index_status", ["indexing", "review", "failed"]) : null;
+  const { suggestions, sessions, catalogs } = await readReviewStatus(businessId, async () => {
+    const modules = await runtimeModules(businessId).catch(() => undefined);
+    return modules === null || Boolean(modules?.includes("catalogs"));
+  });
   const rows = [
     {
       label: "Website dhe postimet në Instagram", icon: "globe",
