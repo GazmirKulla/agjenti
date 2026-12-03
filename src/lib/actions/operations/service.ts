@@ -2,7 +2,7 @@ import { loadSetupStatus } from "@/lib/setup/status";
 import { checkKnowledgeWrites, writeCheckNotice } from "@/lib/knowledge/write-check";
 import { answerRequestChanges, answerScopes, type AnswerScope } from "@/lib/knowledge/requests";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
-import { executeSettingsOperation, isSettingsOperation, prepareSettingsOperation } from "@/lib/settings/operations";
+import { executeSettingsOperation, isSettingsOperation, prepareSettingsOperation, type SettingsOperation } from "@/lib/settings/operations";
 import { after } from "next/server";
 import { businessSources, refreshBusinessSources } from "@/lib/knowledge/source-refresh";
 import { workerOrigin } from "@/lib/discovery/continue";
@@ -91,181 +91,232 @@ function checked(result: { error?: string; success?: unknown }) {
   if (result.error) throw Error(result.error);
   if (!result.success) throw Error("Rezultati nuk u konfirmua. Kontrollo gjendjen para riprovimit.");
 }
-export async function prepareOperation(businessId: string, userId: string, key: unknown, raw: unknown, accessToken?: string): Promise<PreparedOperation> {
-  const actor = await operationActor(businessId, userId, accessToken);
-  const { key: operation, input } = parseOperation(key, raw);
-  let snapshot: Record<string, unknown> = {};
-  let subject = actor.business.name;
-  if (operation.startsWith("product.") && operation !== "product.field" && actor.business.catalog_source === "external") throw new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.");
-  if (operation === "business.verify") {
+type Actor = Awaited<ReturnType<typeof operationActor>>;
+/** What an operation acts on, as stored now: the snapshot it is checked against, and the name the owner sees. */
+type Current = { snapshot?: Record<string, unknown>; subject?: string };
+type Reader = (businessId: string, userId: string, input: OperationInput, actor: Actor) => Promise<Current>;
+
+async function readProduct(businessId: string, userId: string, input: OperationInput, operation: OperationKey): Promise<Current> {
+  const snapshot = await record(businessId, "products", input.id, productCatalogColumns);
+  if (operation === "product.delete") {
+    const batch = await prepareProductRemoval(businessId, userId, { scope: "ids", ids: [input.id] });
+    if (batch.rows[0].operation === "archive") throw new OperationError("Produkti ka histori të lidhur dhe nuk mund të fshihet. Përgatit arkivimin për shqyrtim.");
+    if (Date.parse(batch.rows[0].updated_at) !== Date.parse(String(snapshot.updated_at))) throw new OperationError("Produkti ndryshoi gjatë përgatitjes. Rishqyrtoje.", "stale");
+  }
+  if (["product.edit", "product.field"].includes(operation) && snapshot.archived_at) throw Error("Rikthe fillimisht produktin e arkivuar.");
+  if (operation === "product.field" && !["is_active"].includes(String(input.field))) throw Error("Fushë e pavlefshme e produktit.");
+  return { snapshot, subject: String(snapshot.name) };
+}
+
+async function readConversation(businessId: string, input: OperationInput): Promise<Current> {
+  const id = input.id ?? input.conversationId;
+  const snapshot = await record(businessId, "conversations", id, "id,status,auto_reply,updated_at,participant_display_name");
+  const state = await createServiceSupabase().from("conversation_states").select("revision").eq("business_id", businessId).eq("conversation_id", id).maybeSingle();
+  if (state.error || !state.data) throw Error("Gjendja e bisedës nuk u verifikua.");
+  snapshot.stateRevision = state.data.revision;
+  return { snapshot, subject: String(snapshot.participant_display_name ?? id) };
+}
+
+/** How each operation reads what it acts on and checks its input against it. Operations not listed act on the business. */
+const readers: Partial<Record<OperationKey, Reader>> = {
+  "business.verify": async (_businessId, _userId, input) => {
     if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 8 || input.messages.some(m => typeof m !== "string" || !m.trim() || m.length > 2000)) throw new OperationError("Prova kërkon 1–8 mesazhe të vlefshme.");
-  }
-  if (operation === "workflow.configure") {
-    const refusal = await customProcessRefusal(businessId, operation);
-    if (refusal) throw new OperationError(refusal);
-    if (!["draft","publish"].includes(String(input.mode)) || typeof input.request !== "string" || !input.request.trim() || input.request.length > 12000 || input.mode === "draft" && !Array.isArray(input.operations) || input.mode === "publish" && input.operations !== undefined) throw new OperationError("Konfigurim workflow i pavlefshëm.");
-    const result = await prepareWorkflow({businessId,userId,accessToken,modules:await loadAllowedModules(businessId),catalogSource:actor.business.catalog_source}, {
-      action: input.mode === "draft" ? "workflow_draft" : "workflow_publish", id:null, message:input.request, requestedText:input.request,
-      changes: input.mode === "draft" ? [{field:"operations",value:JSON.stringify(input.operations)}] : [],
-    });
-    if (!result.token || !result.preview) throw new OperationError(result.message || "Workflow-i nuk kaloi kontrollet e konfigurimit.");
-    snapshot = {ticket:JSON.parse(decryptSecret(result.token))};
-    return {version:1,key:operation,input,snapshot,requestId:randomUUID(),preview:result.preview};
-  }
-  if (operation === "business.orders") {
+    return {};
+  },
+  "business.orders": async (businessId, _userId, input) => {
     if (typeof input.enabled !== "boolean") throw new OperationError("Specifiko gjendjen e porosive lokale.");
     const current = await createServiceSupabase().from("business_automation_policies").select("revision,local_orders").eq("business_id",businessId).maybeSingle();
     if (current.error) throw new OperationError("Shërbimi i porosive automatike nuk është ende i disponueshëm.");
-    snapshot = { revision: current.data?.revision ?? 0, enabled: current.data?.local_orders ?? false };
-  }
-  if (operation === "product.remove") {
-    const batch = await prepareProductRemoval(businessId, userId, input);
-    return { version: 1, key: operation, input: { scope: "ids", ids: batch.rows.map(row => row.id) },
-      snapshot: { rows: batch.rows }, requestId: randomUUID(), preview: batch.preview };
-  }
-  if (["product.delete", "product.archive", "product.restore", "product.edit", "product.field"].includes(operation)) {
-    snapshot = await record(businessId, "products", input.id, productCatalogColumns);
-    subject = String(snapshot.name);
-    if (operation === "product.delete") {
-      const batch = await prepareProductRemoval(businessId, userId, { scope: "ids", ids: [input.id] });
-      if (batch.rows[0].operation === "archive") throw new OperationError("Produkti ka histori të lidhur dhe nuk mund të fshihet. Përgatit arkivimin për shqyrtim.");
-      if (Date.parse(batch.rows[0].updated_at) !== Date.parse(String(snapshot.updated_at))) throw new OperationError("Produkti ndryshoi gjatë përgatitjes. Rishqyrtoje.", "stale");
-    }
-    if (["product.edit", "product.field"].includes(operation) && snapshot.archived_at) throw Error("Rikthe fillimisht produktin e arkivuar.");
-    if (operation === "product.field" && !["is_active"].includes(String(input.field))) throw Error("Fushë e pavlefshme e produktit.");
-  } else if (operation === "knowledge.delete") {
-    snapshot = await record(businessId, "knowledge_entries", input.id, "id,title,body,updated_at");
-    subject = String(snapshot.title);
-  } else if (operation === "knowledge.save") {
-    if (input.id) snapshot = await record(businessId, "knowledge_entries", input.id, "id,title,body,is_active,intent_key,updated_at");
+    return { snapshot: { revision: current.data?.revision ?? 0, enabled: current.data?.local_orders ?? false } };
+  },
+  "knowledge.delete": async (businessId, _userId, input) => {
+    const snapshot = await record(businessId, "knowledge_entries", input.id, "id,title,body,updated_at");
+    return { snapshot, subject: String(snapshot.title) };
+  },
+  "knowledge.save": async (businessId, _userId, input) => {
+    const snapshot = input.id ? await record(businessId, "knowledge_entries", input.id, "id,title,body,is_active,intent_key,updated_at") : {};
     const values = { ...snapshot, ...input };
     if (typeof values.title !== "string" || !values.title.trim() || values.title.length > 8000 || typeof values.body !== "string" || !values.body.trim() || values.body.length > 8000 || values.is_active !== undefined && typeof values.is_active !== "boolean") throw Error("Plotëso titullin dhe përmbajtjen e njohurisë.");
     if (input.id && input.intent_key !== undefined && input.intent_key !== snapshot.intent_key) throw Error("Identifikuesi i njohurisë ekzistuese ruhet i pandryshuar.");
-    subject = values.title;
-  } else if (operation === "product.create") {
+    return { snapshot, subject: values.title };
+  },
+  "product.create": async (_businessId, _userId, input) => {
     const parsed = parseProductForm(productForm(input));
     if ("error" in parsed) throw Error(parsed.error);
-    subject = parsed.name;
-  } else if (operation === "service.save") {
-    if (input.id) snapshot = await record(businessId, "booking_services", input.id, serviceColumns);
+    return { subject: parsed.name };
+  },
+  "service.save": async (businessId, _userId, input) => {
+    const snapshot = input.id ? await record(businessId, "booking_services", input.id, serviceColumns) : {};
     const parsed = parseService(serviceForm({ is_active: false, booking_enabled: false, ...snapshot, ...input }));
-    subject = parsed.name;
-  } else if (operation === "product.bulk") {
+    return { snapshot, subject: parsed.name };
+  },
+  "product.bulk": async (businessId, _userId, input) => {
     if (!Array.isArray(input.ids) || !input.ids.length || input.ids.length > 100 || input.ids.some(id => !uuid(id)) || !["activate", "draft"].includes(String(input.mode))) throw Error("Zgjidh 1–100 produkte dhe veprimin e grupit.");
     const rows = await Promise.all([...new Set(input.ids)].map(id => record(businessId, "products", id, "id,name,updated_at,archived_at")));
     if (rows.some(row => row.archived_at)) throw Error("Grupi përmban produkte të arkivuara. Riktheji përpara konfigurimit.");
-    snapshot = { rows }; subject = rows.map(row => String(row.name)).join(", ");
-  } else if (operation === "calendar.settings") snapshot = await prepareCalendarConfiguration(businessId, input);
-  else if (operation === "agent.restore") {
+    return { snapshot: { rows }, subject: rows.map(row => String(row.name)).join(", ") };
+  },
+  "calendar.settings": async (businessId, _userId, input) => ({ snapshot: await prepareCalendarConfiguration(businessId, input) }),
+  "agent.restore": async (businessId, _userId, input) => {
     const versions = await listConfigurationVersions(businessId);
     const target = versions.find(version => version.revision === input.revision && !version.current);
     if (!target) throw new OperationError("Zgjidh një nga dy versionet e mëparshme që ruhen.", "invalid_input");
-    snapshot = { revision: target.revision, base: versions[0]?.revision ?? 0, summary: target.summary };
-    subject = `Versioni ${target.revision}`;
-  } else if (operation === "agent.communication") {
-    snapshot = await prepareCommunicationConfiguration(businessId, input);
-    subject = String((snapshot.before as Record<string, unknown>).name);
-  } else if (operation === "agent.manage") {
-    snapshot = await prepareManagedAgent(businessId, input);
-    subject = String((snapshot.values as Record<string, unknown>).name);
-  } else if (operation === "booking.sync") snapshot = await record(businessId, "bookings", input.id, "id,customer_name,revision,sync_status");
-  else if (operation === "knowledge.answer_request") {
+    return { snapshot: { revision: target.revision, base: versions[0]?.revision ?? 0, summary: target.summary }, subject: `Versioni ${target.revision}` };
+  },
+  "agent.communication": async (businessId, _userId, input) => {
+    const snapshot = await prepareCommunicationConfiguration(businessId, input);
+    return { snapshot, subject: String((snapshot.before as Record<string, unknown>).name) };
+  },
+  "agent.manage": async (businessId, _userId, input) => {
+    const snapshot = await prepareManagedAgent(businessId, input);
+    return { snapshot, subject: String((snapshot.values as Record<string, unknown>).name) };
+  },
+  "booking.sync": async (businessId, _userId, input) => ({ snapshot: await record(businessId, "bookings", input.id, "id,customer_name,revision,sync_status") }),
+  "knowledge.answer_request": async (businessId, _userId, input) => {
     if (!answerScopes.includes(input.scope as AnswerScope)) throw new OperationError("Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.", "invalid_input");
     if (input.scope === "dismiss" ? input.answer !== undefined || input.title !== undefined : typeof input.answer !== "string" || !input.answer.trim())
       throw new OperationError("Shkruaj përgjigjen e pronarit, ose mbylle pyetjen pa përgjigje.", "invalid_input");
     if (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 200 || input.scope !== "business")) throw new OperationError("Titulli i njohurisë nuk është i vlefshëm.", "invalid_input");
-    snapshot = await record(businessId, "knowledge_requests", input.requestId, "id,question,status");
+    const snapshot = await record(businessId, "knowledge_requests", input.requestId, "id,question,status");
     if (snapshot.status !== "open") throw new OperationError("Kjo pyetje është përgjigjur ose mbyllur ndërkohë.", "stale");
-    subject = String(snapshot.question);
-  }
-  else if (operation === "agent.behavior") {
+    return { snapshot, subject: String(snapshot.question) };
+  },
+  "agent.behavior": async (businessId, _userId, input) => {
     if (input.voice !== undefined && typeof input.voice !== "boolean") throw new OperationError("Zgjidh Po ose Jo për mesazhet zanore.", "invalid_input");
     if (input.escalation !== undefined && !["handoff", "notify", "off"].includes(String(input.escalation))) throw new OperationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.", "invalid_input");
     if (input.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(String(input.missingKnowledge))) throw new OperationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.", "invalid_input");
-    snapshot = { ...(await loadAgentBehavior(businessId)) };
-  } else if (operation === "sources.refresh") {
+    return { snapshot: { ...(await loadAgentBehavior(businessId)) } };
+  },
+  "sources.refresh": async businessId => {
     const sources = await businessSources(businessId);
     if (!sources.website && !sources.instagram && !sources.connectedInstagram) throw new OperationError("Biznesi nuk ka ende burime. Shto Instagram-in ose website-in te Njohuritë.");
-    snapshot = { website: sources.website, instagram: sources.instagram ?? (sources.connectedInstagram ? "i lidhur" : null) };
-    subject = [sources.website, sources.instagram && `@${sources.instagram}`].filter(Boolean).join(" · ") || "Instagram i lidhur";
-  } else if (operation === "conversations.learn") {
+    return { snapshot: { website: sources.website, instagram: sources.instagram ?? (sources.connectedInstagram ? "i lidhur" : null) },
+      subject: [sources.website, sources.instagram && `@${sources.instagram}`].filter(Boolean).join(" · ") || "Instagram i lidhur" };
+  },
+  "conversations.learn": async (_businessId, _userId, input) => {
     if (input.days !== undefined && ![30, 90, 180].includes(input.days as number)) throw new OperationError("Zgjidh 30, 90 ose 180 ditët e fundit.");
-    snapshot = { days: input.days ?? 90 };
-    subject = `Bisedat e ${input.days ?? 90} ditëve të fundit`;
-  }
-  else if (operation === "training.save") {
+    return { snapshot: { days: input.days ?? 90 }, subject: `Bisedat e ${input.days ?? 90} ditëve të fundit` };
+  },
+  "training.save": async (businessId, _userId, input) => {
     validateTrainingInput(input as TrainingInput);
-    if (input.id) snapshot = await record(businessId, "agent_training_memories", input.id, "id,instruction,revision");
-  } else if (operation === "training.change") {
+    return input.id ? { snapshot: await record(businessId, "agent_training_memories", input.id, "id,instruction,revision") } : {};
+  },
+  "training.change": async (businessId, _userId, input) => {
     if (!["enable", "disable", "delete"].includes(String(input.action))) throw Error("Zgjidh aktivizim, çaktivizim ose fshirje të mësimit.");
-    snapshot = await record(businessId, "agent_training_memories", input.id, "id,instruction,revision");
+    const snapshot = await record(businessId, "agent_training_memories", input.id, "id,instruction,revision");
     if (input.revision !== snapshot.revision) throw Error("Mësimi ndryshoi. Rishqyrtoje.");
-  } else if (operation === "attention.configure") {
+    return { snapshot };
+  },
+  "attention.configure": async (businessId, userId, input) => {
     if (typeof input.enabled !== "boolean") throw Error("Specifiko Po ose Jo për njoftimet.");
     const current = await createServiceSupabase().from("business_attention_preferences").select("enabled").eq("business_id", businessId).eq("user_id", userId).maybeSingle();
     if (current.error) throw Error("Preferenca nuk u lexua.");
-    snapshot = { enabled: current.data?.enabled ?? false };
-  } else if (operation === "business.autoreply") {
+    return { snapshot: { enabled: current.data?.enabled ?? false } };
+  },
+  "business.autoreply": async (businessId, _userId, input, actor) => {
     if (typeof input.enabled !== "boolean") throw Error("Specifiko Po ose Jo për përgjigjet automatike.");
     if (input.enabled && !actor.business.auto_reply) {
       const blocker = setupGateMessage(await loadSetupStatus(businessId));
       if (blocker) throw new OperationError(blocker);
     }
-    snapshot = { auto_reply: actor.business.auto_reply };
-  } else if (operation.startsWith("conversation.") || operation.startsWith("order.")) {
-    const id = input.id ?? input.conversationId;
-    snapshot = await record(businessId, "conversations", id, "id,status,auto_reply,updated_at,participant_display_name");
-    const state = await createServiceSupabase().from("conversation_states").select("revision").eq("business_id", businessId).eq("conversation_id", id).maybeSingle();
-    if (state.error || !state.data) throw Error("Gjendja e bisedës nuk u verifikua.");
-    snapshot.stateRevision = state.data.revision;
-    subject = String(snapshot.participant_display_name ?? id);
-  }
-  // Settings: the preview compares the stored settings with the proposed ones, in the owner's words.
-  let settingsLines: { label: string; before: string; after: string }[] | null = null;
-  if (isSettingsOperation(operation)) {
-    try {
-      const prepared = await prepareSettingsOperation(businessId, operation, input);
-      snapshot = prepared.snapshot; subject = prepared.subject; settingsLines = prepared.lines;
-    } catch (error) { throw new OperationError(error instanceof Error ? error.message : "Cilësimet nuk u verifikuan."); }
-  }
+    return { snapshot: { auto_reply: actor.business.auto_reply } };
+  },
+};
+for (const key of ["product.delete", "product.archive", "product.restore", "product.edit", "product.field"] as const)
+  readers[key] = (businessId, userId, input) => readProduct(businessId, userId, input, key);
+
+/** Reads what the operation acts on; conversations and orders act on the conversation. */
+function readCurrent(operation: OperationKey, businessId: string, userId: string, input: OperationInput, actor: Actor): Promise<Current> {
+  const reader = readers[operation];
+  if (reader) return reader(businessId, userId, input, actor);
+  if (operation.startsWith("conversation.") || operation.startsWith("order.")) return readConversation(businessId, input);
+  return Promise.resolve({});
+}
+
+/** A workflow change is prepared by the workflow writer, which seals its own ticket. */
+async function prepareWorkflowOperation(businessId: string, userId: string, operation: OperationKey, input: OperationInput, actor: Actor, accessToken?: string): Promise<PreparedOperation> {
+  const refusal = await customProcessRefusal(businessId, operation);
+  if (refusal) throw new OperationError(refusal);
+  if (!["draft","publish"].includes(String(input.mode)) || typeof input.request !== "string" || !input.request.trim() || input.request.length > 12000 || input.mode === "draft" && !Array.isArray(input.operations) || input.mode === "publish" && input.operations !== undefined) throw new OperationError("Konfigurim workflow i pavlefshëm.");
+  const result = await prepareWorkflow({businessId,userId,accessToken,modules:await loadAllowedModules(businessId),catalogSource:actor.business.catalog_source}, {
+    action: input.mode === "draft" ? "workflow_draft" : "workflow_publish", id:null, message:input.request, requestedText:input.request,
+    changes: input.mode === "draft" ? [{field:"operations",value:JSON.stringify(input.operations)}] : [],
+  });
+  if (!result.token || !result.preview) throw new OperationError(result.message || "Workflow-i nuk kaloi kontrollet e konfigurimit.");
+  return {version:1,key:operation,input,snapshot:{ticket:JSON.parse(decryptSecret(result.token))},requestId:randomUUID(),preview:result.preview};
+}
+
+/** Removing products: the removal plan decides, for each product, delete or archive. */
+async function prepareRemovalOperation(businessId: string, userId: string, operation: OperationKey, input: OperationInput): Promise<PreparedOperation> {
+  const batch = await prepareProductRemoval(businessId, userId, input);
+  return { version: 1, key: operation, input: { scope: "ids", ids: batch.rows.map(row => row.id) },
+    snapshot: { rows: batch.rows }, requestId: randomUUID(), preview: batch.preview };
+}
+
+/** The preview compares what is stored with what the operation sets, field by field, with the operation's warning. */
+function operationPreview(operation: OperationKey, input: OperationInput, snapshot: Record<string, unknown>, subject: string): Preview {
   const previewInput = operation === "product.field" ? { [String(input.field)]: input.value } : input;
   const previous = operation === "calendar.settings" || operation === "agent.manage" ? (snapshot.before ?? {}) as Record<string, unknown> : operation === "business.autoreply" ? { enabled: snapshot.auto_reply } : snapshot;
-  const preview: Preview = { title: operationCatalog[operation].title, subject,
+  return { title: operationCatalog[operation].title, subject,
     fields: Object.entries(previewInput).filter(([field]) => !["id", "ids", "conversationId", "orderId", "revision"].includes(field)).map(([field, value]) => ({ label: fieldLabel(field), before: previewValue(previous[field]), after: previewValue(value) })),
     notice: operation === "product.delete" ? "Fshirja është përfundimtare. Produktet me histori ose lidhje ruhen përmes arkivimit."
       : operation === "knowledge.delete" ? "Fshirja është përfundimtare. Kjo njohuri nuk do të përdoret më në përgjigjet e Agjentit."
       : operation === "agent.manage" && (snapshot.values as Record<string, unknown>).is_active ? `Agjenti aktiv zëvendësohet. Aktualisht: ${(snapshot.activeNames as string[]).join(", ") || "asnjë"}.`
       : operation === "product.restore" ? "Produkti rikthehet si draft joaktiv." : undefined };
-  if (settingsLines) {
-    preview.fields = settingsLines;
-    if (operation === "modules.configure") preview.notice = "Fshehja e një seksioni e heq vetëm nga menuja: të dhënat dhe aftësitë e Agjentit nuk ndryshojnë.";
-    if (operation === "integrations.check") preview.notice = "Vetëm provë: nuk ndryshon lidhjen dhe as produktet.";
-  }
-  const requestId = randomUUID();
-  if (configurationKeys.has(operation)) {
-    // The proposal the owner sees is the one applied: its parts, the version it was prepared on and every object's stamp.
-    try {
-      const configuration = await prepareConfiguration(businessId, configurationRequests(operation, input, snapshot, requestId),
-        { fence: operation === "agent.configure" || operation === "agent.behavior" });
-      snapshot = { ...snapshot, configuration };
-      // A knowledge text created or rewritten here is compared with the active knowledge before the owner confirms;
-      // what it finds is part of the same review and blocks nothing.
-      const check = await checkKnowledgeWrites(businessId, configuration.changes);
-      if (configuration.lines.length || check.lines.length) preview.fields = [...configuration.lines, ...check.lines];
-      preview.configuration = true;
-      const inactive = operation === "agent.communication" && (snapshot.before as Record<string, unknown>).is_active === false ? " Agjenti është joaktiv: nuk u përgjigjet klientëve derisa ta aktivizosh." : "";
-      const checked = writeCheckNotice(check);
-      preview.notice = operation === "agent.communication" && input.mode === "discard" ? "Hedh poshtë ndryshimet në pritje. Udhëzimet në përdorim nuk ndryshojnë." : `${checked ? `${checked} ` : ""}${configurationNotice}${inactive}`;
-    } catch (error) {
-      if (error instanceof ConfigurationError) throw new OperationError(error.message, error.code === "stale" ? "stale" : "invalid_input");
-      throw error;
-    }
-  }
-  if (operation === "agent.restore") {
+}
+
+/** Settings: the preview compares the stored settings with the proposed ones, in the owner's words. */
+async function settingsPreview(businessId: string, operation: SettingsOperation, input: OperationInput, preview: Preview) {
+  let prepared;
+  try { prepared = await prepareSettingsOperation(businessId, operation, input); }
+  catch (error) { throw new OperationError(error instanceof Error ? error.message : "Cilësimet nuk u verifikuan."); }
+  preview.subject = prepared.subject;
+  preview.fields = prepared.lines;
+  if (operation === "modules.configure") preview.notice = "Fshehja e një seksioni e heq vetëm nga menuja: të dhënat dhe aftësitë e Agjentit nuk ndryshojnë.";
+  if (operation === "integrations.check") preview.notice = "Vetëm provë: nuk ndryshon lidhjen dhe as produktet.";
+  return prepared.snapshot;
+}
+
+/** The proposal the owner sees is the one applied: its parts, the version it was prepared on and every object's stamp. */
+async function reviewConfiguration(businessId: string, operation: OperationKey, input: OperationInput, snapshot: Record<string, unknown>, requestId: string, preview: Preview) {
+  try {
+    const configuration = await prepareConfiguration(businessId, configurationRequests(operation, input, snapshot, requestId),
+      { fence: operation === "agent.configure" || operation === "agent.behavior" });
+    // A knowledge text created or rewritten here is compared with the active knowledge before the owner confirms;
+    // what it finds is part of the same review and blocks nothing.
+    const check = await checkKnowledgeWrites(businessId, configuration.changes);
+    if (configuration.lines.length || check.lines.length) preview.fields = [...configuration.lines, ...check.lines];
     preview.configuration = true;
-    preview.fields = [{ label: "Konfigurimi i Agjentit", before: `Versioni ${String(snapshot.base)} (në përdorim)`, after: `Versioni ${String(snapshot.revision)}${snapshot.summary ? ` · ${String(snapshot.summary)}` : ""}` }];
-    preview.notice = "Pas konfirmimit, njohuritë, udhëzimet, komunikimi, sjellja, mësimet dhe lejet e rezervimit bëhen si në atë version, si një version i ri. Njohuritë e shtuara më pas fiken, nuk fshihen. Rezervimet, porositë dhe bisedat nuk ndryshojnë.";
+    const inactive = operation === "agent.communication" && (snapshot.before as Record<string, unknown>).is_active === false ? " Agjenti është joaktiv: nuk u përgjigjet klientëve derisa ta aktivizosh." : "";
+    const checked = writeCheckNotice(check);
+    preview.notice = operation === "agent.communication" && input.mode === "discard" ? "Hedh poshtë ndryshimet në pritje. Udhëzimet në përdorim nuk ndryshojnë." : `${checked ? `${checked} ` : ""}${configurationNotice}${inactive}`;
+    return { ...snapshot, configuration };
+  } catch (error) {
+    if (error instanceof ConfigurationError) throw new OperationError(error.message, error.code === "stale" ? "stale" : "invalid_input");
+    throw error;
   }
+}
+
+/** Restoring a version: the preview names the version in use and the one that returns. */
+function restorePreview(snapshot: Record<string, unknown>, preview: Preview) {
+  preview.configuration = true;
+  preview.fields = [{ label: "Konfigurimi i Agjentit", before: `Versioni ${String(snapshot.base)} (në përdorim)`, after: `Versioni ${String(snapshot.revision)}${snapshot.summary ? ` · ${String(snapshot.summary)}` : ""}` }];
+  preview.notice = "Pas konfirmimit, njohuritë, udhëzimet, komunikimi, sjellja, mësimet dhe lejet e rezervimit bëhen si në atë version, si një version i ri. Njohuritë e shtuara më pas fiken, nuk fshihen. Rezervimet, porositë dhe bisedat nuk ndryshojnë.";
+}
+
+export async function prepareOperation(businessId: string, userId: string, key: unknown, raw: unknown, accessToken?: string): Promise<PreparedOperation> {
+  const actor = await operationActor(businessId, userId, accessToken);
+  const { key: operation, input } = parseOperation(key, raw);
+  if (operation.startsWith("product.") && operation !== "product.field" && actor.business.catalog_source === "external") throw new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.");
+  if (operation === "workflow.configure") return prepareWorkflowOperation(businessId, userId, operation, input, actor, accessToken);
+  if (operation === "product.remove") return prepareRemovalOperation(businessId, userId, operation, input);
+  const current = await readCurrent(operation, businessId, userId, input, actor);
+  let snapshot = current.snapshot ?? {};
+  const preview = operationPreview(operation, input, snapshot, current.subject ?? actor.business.name);
+  if (isSettingsOperation(operation)) snapshot = await settingsPreview(businessId, operation, input, preview);
+  const requestId = randomUUID();
+  if (configurationKeys.has(operation)) snapshot = await reviewConfiguration(businessId, operation, input, snapshot, requestId, preview);
+  if (operation === "agent.restore") restorePreview(snapshot, preview);
   if (!preview.fields.length) preview.fields.push({ label: "Veprimi", before: "—", after: preview.title });
   return { version: 1, key: operation, input, snapshot, requestId, preview };
 }

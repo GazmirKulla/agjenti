@@ -1,0 +1,2410 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`agent.behavior 1`] = `
+{
+  "input": {
+    "escalation": "notify",
+    "missingKnowledge": "handoff",
+    "voice": false,
+  },
+  "key": "agent.behavior",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":true}",
+        "before": "—",
+        "label": "behavior.set",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Studio",
+    "title": "Ndrysho çfarë bën Agjenti vetë",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "escalation": "notify",
+          "missingKnowledge": "handoff",
+          "type": "behavior.set",
+          "voice": false,
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":true}",
+          "before": "—",
+          "label": "behavior.set",
+        },
+      ],
+      "summary": "s",
+    },
+    "escalation": "handoff",
+    "missingKnowledge": "wait",
+    "voice": true,
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.behavior: bad escalation 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.behavior: bad missing knowledge 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.behavior: bad voice 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Zgjidh Po ose Jo për mesazhet zanore.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.communication: apply, inactive 1`] = `
+{
+  "input": {
+    "id": "a1",
+    "instructions": "Fol shqip.",
+    "mode": "apply",
+  },
+  "key": "agent.communication",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "agent.update",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku. Agjenti është joaktiv: nuk u përgjigjet klientëve derisa ta aktivizosh.",
+    "subject": "Agjenti",
+    "title": "Konfiguro komunikimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "before": {
+      "id": "a1",
+      "is_active": false,
+      "name": "Agjenti",
+      "updated_at": "2026-11-24T08:00:00Z",
+    },
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "communication": {
+            "tone": "formal",
+          },
+          "expected": "2026-11-24T08:00:00Z",
+          "id": "a1",
+          "instructions": "Fol shqip.",
+          "type": "agent.update",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "agent.update",
+        },
+      ],
+      "summary": "s",
+    },
+    "mode": "apply",
+    "values": {
+      "communication": {
+        "tone": "formal",
+      },
+      "instructions": "Fol shqip.",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.communication: discard 1`] = `
+{
+  "input": {
+    "id": "active",
+    "mode": "discard",
+  },
+  "key": "agent.communication",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "agent.draft",
+      },
+    ],
+    "notice": "Hedh poshtë ndryshimet në pritje. Udhëzimet në përdorim nuk ndryshojnë.",
+    "subject": "Agjenti",
+    "title": "Konfiguro komunikimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "before": {
+      "id": "a1",
+      "is_active": true,
+      "name": "Agjenti",
+      "updated_at": "2026-11-24T08:00:00Z",
+    },
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "action": "discard",
+          "expected": "2026-11-24T08:00:00Z",
+          "id": "a1",
+          "type": "agent.draft",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "agent.draft",
+        },
+      ],
+      "summary": "s",
+    },
+    "mode": "discard",
+    "values": {
+      "communication": {
+        "tone": "formal",
+      },
+      "instructions": "Fol shqip.",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.communication: publish 1`] = `
+{
+  "input": {
+    "id": "active",
+    "mode": "publish",
+  },
+  "key": "agent.communication",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "agent.draft",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Agjenti",
+    "title": "Konfiguro komunikimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "before": {
+      "id": "a1",
+      "is_active": true,
+      "name": "Agjenti",
+      "updated_at": "2026-11-24T08:00:00Z",
+    },
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "action": "apply",
+          "expected": "2026-11-24T08:00:00Z",
+          "id": "a1",
+          "type": "agent.draft",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "agent.draft",
+        },
+      ],
+      "summary": "s",
+    },
+    "mode": "publish",
+    "values": {
+      "communication": {
+        "tone": "formal",
+      },
+      "instructions": "Fol shqip.",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.communication: restore 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Versionet e plota rikthehen nga Historiku (agent.restore).",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.configure 1`] = `
+{
+  "input": {
+    "changes": [
+      {
+        "type": "behavior.set",
+        "voice": false,
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "type": "knowledge.delete",
+      },
+    ],
+  },
+  "key": "agent.configure",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":true}",
+        "before": "—",
+        "label": "behavior.set",
+      },
+      {
+        "after": "{"fence":true}",
+        "before": "—",
+        "label": "knowledge.delete",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Studio",
+    "title": "Ndrysho konfigurimin e Agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "type": "behavior.set",
+          "voice": false,
+        },
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "type": "knowledge.delete",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":true}",
+          "before": "—",
+          "label": "behavior.set",
+        },
+        {
+          "after": "{"fence":true}",
+          "before": "—",
+          "label": "knowledge.delete",
+        },
+      ],
+      "summary": "s",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.configure: no parts 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Ndryshimi duhet të ketë 1–60 pjesë.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.configure: unknown part 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Pjesë e panjohur e ndryshimit.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.manage: active 1`] = `
+{
+  "input": {
+    "is_active": true,
+    "name": "Shitësi",
+  },
+  "key": "agent.manage",
+  "preview": {
+    "fields": [
+      {
+        "after": "Shitësi",
+        "before": "Agjenti i vjetër",
+        "label": "Emri",
+      },
+      {
+        "after": "Po",
+        "before": "—",
+        "label": "Publik",
+      },
+    ],
+    "notice": "Agjenti aktiv zëvendësohet. Aktualisht: Agjenti.",
+    "subject": "Shitësi",
+    "title": "Konfiguro agjentin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "activeNames": [
+      "Agjenti",
+    ],
+    "before": {
+      "name": "Agjenti i vjetër",
+    },
+    "values": {
+      "is_active": true,
+      "name": "Shitësi",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.manage: inactive 1`] = `
+{
+  "input": {
+    "is_active": false,
+    "name": "Ndihmësi",
+  },
+  "key": "agent.manage",
+  "preview": {
+    "fields": [
+      {
+        "after": "Ndihmësi",
+        "before": "Agjenti i vjetër",
+        "label": "Emri",
+      },
+      {
+        "after": "Jo",
+        "before": "—",
+        "label": "Publik",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Ndihmësi",
+    "title": "Konfiguro agjentin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "activeNames": [],
+    "before": {
+      "name": "Agjenti i vjetër",
+    },
+    "values": {
+      "is_active": false,
+      "name": "Ndihmësi",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.restore 1`] = `
+{
+  "input": {
+    "revision": 8,
+  },
+  "key": "agent.restore",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "Versioni 8 · Udhëzimet",
+        "before": "Versioni 9 (në përdorim)",
+        "label": "Konfigurimi i Agjentit",
+      },
+    ],
+    "notice": "Pas konfirmimit, njohuritë, udhëzimet, komunikimi, sjellja, mësimet dhe lejet e rezervimit bëhen si në atë version, si një version i ri. Njohuritë e shtuara më pas fiken, nuk fshihen. Rezervimet, porositë dhe bisedat nuk ndryshojnë.",
+    "subject": "Versioni 8",
+    "title": "Rikthe konfigurimin e Agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "base": 9,
+    "revision": 8,
+    "summary": "Udhëzimet",
+  },
+  "version": 1,
+}
+`;
+
+exports[`agent.restore: current 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Zgjidh një nga dy versionet e mëparshme që ruhen.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`agent.restore: summary missing 1`] = `
+{
+  "input": {
+    "revision": 7,
+  },
+  "key": "agent.restore",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "Versioni 7",
+        "before": "Versioni 9 (në përdorim)",
+        "label": "Konfigurimi i Agjentit",
+      },
+    ],
+    "notice": "Pas konfirmimit, njohuritë, udhëzimet, komunikimi, sjellja, mësimet dhe lejet e rezervimit bëhen si në atë version, si një version i ri. Njohuritë e shtuara më pas fiken, nuk fshihen. Rezervimet, porositë dhe bisedat nuk ndryshojnë.",
+    "subject": "Versioni 7",
+    "title": "Rikthe konfigurimin e Agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "base": 9,
+    "revision": 7,
+    "summary": null,
+  },
+  "version": 1,
+}
+`;
+
+exports[`attention.configure 1`] = `
+{
+  "input": {
+    "enabled": false,
+  },
+  "key": "attention.configure",
+  "preview": {
+    "fields": [
+      {
+        "after": "Jo",
+        "before": "Po",
+        "label": "Aktiv",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Ndrysho ndjekjen e punëve",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "enabled": true,
+  },
+  "version": 1,
+}
+`;
+
+exports[`attention.configure: not boolean 1`] = `
+{
+  "code": null,
+  "error": "Specifiko Po ose Jo për njoftimet.",
+  "kind": "Error",
+}
+`;
+
+exports[`booking.sync 1`] = `
+{
+  "input": {
+    "id": "66666666-6666-4666-8666-666666666666",
+  },
+  "key": "booking.sync",
+  "preview": {
+    "fields": [
+      {
+        "after": "Riprovo sinkronizimin",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Riprovo sinkronizimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "customer_name": "Ana",
+    "id": "66666666-6666-4666-8666-666666666666",
+    "revision": 2,
+    "sync_status": "failed",
+  },
+  "version": 1,
+}
+`;
+
+exports[`business.autoreply: not boolean 1`] = `
+{
+  "code": null,
+  "error": "Specifiko Po ose Jo për përgjigjet automatike.",
+  "kind": "Error",
+}
+`;
+
+exports[`business.autoreply: off 1`] = `
+{
+  "input": {
+    "enabled": false,
+  },
+  "key": "business.autoreply",
+  "preview": {
+    "fields": [
+      {
+        "after": "Jo",
+        "before": "Jo",
+        "label": "Aktiv",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Ndrysho përgjigjet automatike",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "auto_reply": false,
+  },
+  "version": 1,
+}
+`;
+
+exports[`business.autoreply: on 1`] = `
+{
+  "input": {
+    "enabled": true,
+  },
+  "key": "business.autoreply",
+  "preview": {
+    "fields": [
+      {
+        "after": "Po",
+        "before": "Jo",
+        "label": "Aktiv",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Ndrysho përgjigjet automatike",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "auto_reply": false,
+  },
+  "version": 1,
+}
+`;
+
+exports[`business.orders 1`] = `
+{
+  "input": {
+    "enabled": false,
+  },
+  "key": "business.orders",
+  "preview": {
+    "fields": [
+      {
+        "after": "Jo",
+        "before": "Po",
+        "label": "Aktiv",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Konfiguro porositë lokale",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "enabled": true,
+    "revision": 3,
+  },
+  "version": 1,
+}
+`;
+
+exports[`business.orders: not boolean 1`] = `
+{
+  "code": "check_failed",
+  "error": "Specifiko gjendjen e porosive lokale.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`business.verify 1`] = `
+{
+  "input": {
+    "messages": [
+      "Përshëndetje",
+      "Sa kushton?",
+    ],
+  },
+  "key": "business.verify",
+  "preview": {
+    "fields": [
+      {
+        "after": "["Përshëndetje","Sa kushton?"]",
+        "before": "—",
+        "label": "messages",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Verifiko konfigurimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {},
+  "version": 1,
+}
+`;
+
+exports[`business.verify: none 1`] = `
+{
+  "code": "check_failed",
+  "error": "Prova kërkon 1–8 mesazhe të vlefshme.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`business.verify: too long 1`] = `
+{
+  "code": "check_failed",
+  "error": "Prova kërkon 1–8 mesazhe të vlefshme.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`calendar.settings 1`] = `
+{
+  "input": {
+    "confirmation_mode": "manual",
+    "timezone": "Europe/Rome",
+  },
+  "key": "calendar.settings",
+  "preview": {
+    "fields": [
+      {
+        "after": "Europe/Rome",
+        "before": "Europe/Tirane",
+        "label": "Zona kohore",
+      },
+      {
+        "after": "manual",
+        "before": "auto",
+        "label": "Konfirmimi i takimeve",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Studio",
+    "title": "Ndrysho orarin e rezervimeve",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "before": {
+      "confirmation_mode": "auto",
+      "timezone": "Europe/Tirane",
+    },
+    "values": {
+      "confirmation_mode": "manual",
+      "timezone": "Europe/Rome",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`conversation.pause 1`] = `
+{
+  "input": {
+    "id": "77777777-7777-4777-8777-777777777777",
+  },
+  "key": "conversation.pause",
+  "preview": {
+    "fields": [
+      {
+        "after": "Ndalo agjentin në bisedë",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Ana",
+    "title": "Ndalo agjentin në bisedë",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "auto_reply": true,
+    "business_id": "b",
+    "id": "77777777-7777-4777-8777-777777777777",
+    "participant_display_name": "Ana",
+    "stateRevision": 4,
+    "status": "open",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`conversation.resume: missing 1`] = `
+{
+  "code": null,
+  "error": "Elementi nuk u gjet në këtë biznes.",
+  "kind": "Error",
+}
+`;
+
+exports[`conversations.learn 1`] = `
+{
+  "input": {
+    "days": 30,
+  },
+  "key": "conversations.learn",
+  "preview": {
+    "fields": [
+      {
+        "after": "30",
+        "before": "30",
+        "label": "days",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Bisedat e 30 ditëve të fundit",
+    "title": "Mëso nga bisedat e vjetra",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "days": 30,
+  },
+  "version": 1,
+}
+`;
+
+exports[`conversations.learn: bad days 1`] = `
+{
+  "code": "check_failed",
+  "error": "Zgjidh 30, 90 ose 180 ditët e fundit.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`conversations.learn: default 1`] = `
+{
+  "input": {},
+  "key": "conversations.learn",
+  "preview": {
+    "fields": [
+      {
+        "after": "Mëso nga bisedat e vjetra",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Bisedat e 90 ditëve të fundit",
+    "title": "Mëso nga bisedat e vjetra",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "days": 90,
+  },
+  "version": 1,
+}
+`;
+
+exports[`field not allowed 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Veprimi përmban fusha të palejuara.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`integrations.check 1`] = `
+{
+  "input": {},
+  "key": "integrations.check",
+  "preview": {
+    "fields": [
+      {
+        "after": "Po",
+        "before": "Jo",
+        "label": "Stoku",
+      },
+    ],
+    "notice": "Vetëm provë: nuk ndryshon lidhjen dhe as produktet.",
+    "subject": "Cilësimet",
+    "title": "Provo lidhjen me webin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "revision": 2,
+  },
+  "version": 1,
+}
+`;
+
+exports[`knowledge.answer_request: bad scope 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`knowledge.answer_request: business 1`] = `
+{
+  "input": {
+    "answer": "Po",
+    "requestId": "88888888-8888-4888-8888-888888888888",
+    "scope": "business",
+    "title": "Parkimi",
+  },
+  "key": "knowledge.answer_request",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge.save",
+      },
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge_request.answer",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "A keni parkim?",
+    "title": "Përgjigju pyetjes së klientëve",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "body": "Po",
+          "intent_key": null,
+          "is_active": true,
+          "newId": "00000000-0000-4000-8000-000000000001",
+          "title": "Parkimi",
+          "type": "knowledge.save",
+        },
+        {
+          "answer": "Po",
+          "id": "88888888-8888-4888-8888-888888888888",
+          "knowledge": "00000000-0000-4000-8000-000000000001",
+          "scope": "business",
+          "type": "knowledge_request.answer",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge.save",
+        },
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge_request.answer",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "88888888-8888-4888-8888-888888888888",
+    "question": "A keni parkim?",
+    "status": "open",
+  },
+  "version": 1,
+}
+`;
+
+exports[`knowledge.answer_request: customer 1`] = `
+{
+  "input": {
+    "answer": "Po",
+    "requestId": "88888888-8888-4888-8888-888888888888",
+    "scope": "customer",
+  },
+  "key": "knowledge.answer_request",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge_request.answer",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "A keni parkim?",
+    "title": "Përgjigju pyetjes së klientëve",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "answer": "Po",
+          "id": "88888888-8888-4888-8888-888888888888",
+          "scope": "customer",
+          "type": "knowledge_request.answer",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge_request.answer",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "88888888-8888-4888-8888-888888888888",
+    "question": "A keni parkim?",
+    "status": "open",
+  },
+  "version": 1,
+}
+`;
+
+exports[`knowledge.answer_request: dismiss 1`] = `
+{
+  "input": {
+    "requestId": "88888888-8888-4888-8888-888888888888",
+    "scope": "dismiss",
+  },
+  "key": "knowledge.answer_request",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge_request.answer",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "A keni parkim?",
+    "title": "Përgjigju pyetjes së klientëve",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "id": "88888888-8888-4888-8888-888888888888",
+          "scope": "dismiss",
+          "type": "knowledge_request.answer",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge_request.answer",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "88888888-8888-4888-8888-888888888888",
+    "question": "A keni parkim?",
+    "status": "open",
+  },
+  "version": 1,
+}
+`;
+
+exports[`knowledge.answer_request: dismiss with answer 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Shkruaj përgjigjen e pronarit, ose mbylle pyetjen pa përgjigje.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`knowledge.answer_request: no answer 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Shkruaj përgjigjen e pronarit, ose mbylle pyetjen pa përgjigje.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`knowledge.answer_request: title for customer 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Titulli i njohurisë nuk është i vlefshëm.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`knowledge.delete 1`] = `
+{
+  "input": {
+    "id": "33333333-3333-4333-8333-333333333333",
+  },
+  "key": "knowledge.delete",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge.delete",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Orari",
+    "title": "Fshi njohurinë",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "body": "9–17",
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "expected": "2026-11-24T09:00:00Z",
+          "id": "33333333-3333-4333-8333-333333333333",
+          "type": "knowledge.delete",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge.delete",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "33333333-3333-4333-8333-333333333333",
+    "intent_key": "hours",
+    "is_active": true,
+    "title": "Orari",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`knowledge.save: changes intent 1`] = `
+{
+  "code": null,
+  "error": "Identifikuesi i njohurisë ekzistuese ruhet i pandryshuar.",
+  "kind": "Error",
+}
+`;
+
+exports[`knowledge.save: edit 1`] = `
+{
+  "input": {
+    "body": "8–18",
+    "id": "33333333-3333-4333-8333-333333333333",
+  },
+  "key": "knowledge.save",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge.save",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Orari",
+    "title": "Ruaj njohurinë",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "body": "9–17",
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "body": "8–18",
+          "expected": "2026-11-24T09:00:00Z",
+          "id": "33333333-3333-4333-8333-333333333333",
+          "is_active": true,
+          "title": "Orari",
+          "type": "knowledge.save",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge.save",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "33333333-3333-4333-8333-333333333333",
+    "intent_key": "hours",
+    "is_active": true,
+    "title": "Orari",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`knowledge.save: empty 1`] = `
+{
+  "code": null,
+  "error": "Plotëso titullin dhe përmbajtjen e njohurisë.",
+  "kind": "Error",
+}
+`;
+
+exports[`knowledge.save: new 1`] = `
+{
+  "input": {
+    "body": "Po, falas.",
+    "title": "Parkimi",
+  },
+  "key": "knowledge.save",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "knowledge.save",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Parkimi",
+    "title": "Ruaj njohurinë",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "body": "Po, falas.",
+          "intent_key": null,
+          "is_active": true,
+          "newId": "00000000-0000-4000-8000-000000000001",
+          "title": "Parkimi",
+          "type": "knowledge.save",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge.save",
+        },
+      ],
+      "summary": "s",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`modules.configure 1`] = `
+{
+  "input": {
+    "hide": [
+      "orders",
+    ],
+  },
+  "key": "modules.configure",
+  "preview": {
+    "fields": [
+      {
+        "after": "Po",
+        "before": "Jo",
+        "label": "Stoku",
+      },
+    ],
+    "notice": "Fshehja e një seksioni e heq vetëm nga menuja: të dhënat dhe aftësitë e Agjentit nuk ndryshojnë.",
+    "subject": "Cilësimet",
+    "title": "Ndrysho seksionet e panelit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "revision": 2,
+  },
+  "version": 1,
+}
+`;
+
+exports[`order.reconcile 1`] = `
+{
+  "input": {
+    "conversationId": "77777777-7777-4777-8777-777777777777",
+    "evidence": "Konfirmuar",
+    "externalOrderId": "W-1",
+    "orderId": "11111111-1111-4111-8111-111111111111",
+    "status": "confirmed",
+  },
+  "key": "order.reconcile",
+  "preview": {
+    "fields": [
+      {
+        "after": "confirmed",
+        "before": "open",
+        "label": "Statusi",
+      },
+      {
+        "after": "W-1",
+        "before": "—",
+        "label": "Porosia te sistemi i jashtëm",
+      },
+      {
+        "after": "Konfirmuar",
+        "before": "—",
+        "label": "Dëshmia e verifikimit",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Ana",
+    "title": "Regjistro verifikimin e porosisë",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "auto_reply": true,
+    "business_id": "b",
+    "id": "77777777-7777-4777-8777-777777777777",
+    "participant_display_name": "Ana",
+    "stateRevision": 4,
+    "status": "open",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`order.submit 1`] = `
+{
+  "input": {
+    "conversationId": "77777777-7777-4777-8777-777777777777",
+  },
+  "key": "order.submit",
+  "preview": {
+    "fields": [
+      {
+        "after": "Dërgo porosinë e konfirmuar",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Ana",
+    "title": "Dërgo porosinë e konfirmuar",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "auto_reply": true,
+    "business_id": "b",
+    "id": "77777777-7777-4777-8777-777777777777",
+    "participant_display_name": "Ana",
+    "stateRevision": 4,
+    "status": "open",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`pins the branches that depend on the business, the database and the configuration review 1`] = `
+{
+  "answered": {
+    "code": "stale",
+    "error": "Kjo pyetje është përgjigjur ose mbyllur ndërkohë.",
+    "kind": "OperationError",
+  },
+  "attentionNoPreference": {
+    "input": {
+      "enabled": true,
+    },
+    "key": "attention.configure",
+    "preview": {
+      "fields": [
+        {
+          "after": "Po",
+          "before": "Jo",
+          "label": "Aktiv",
+        },
+      ],
+      "notice": undefined,
+      "subject": "Studio",
+      "title": "Ndrysho ndjekjen e punëve",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000005",
+    "snapshot": {
+      "enabled": false,
+    },
+    "version": 1,
+  },
+  "attentionUnavailable": {
+    "code": null,
+    "error": "Preferenca nuk u lexua.",
+    "kind": "Error",
+  },
+  "autoReplyAlreadyOn": {
+    "input": {
+      "enabled": true,
+    },
+    "key": "business.autoreply",
+    "preview": {
+      "fields": [
+        {
+          "after": "Po",
+          "before": "Po",
+          "label": "Aktiv",
+        },
+      ],
+      "notice": undefined,
+      "subject": "Studio",
+      "title": "Ndrysho përgjigjet automatike",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000002",
+    "snapshot": {
+      "auto_reply": true,
+    },
+    "version": 1,
+  },
+  "autoReplyGated": {
+    "code": "check_failed",
+    "error": "Plotëso fillimisht katalogun.",
+    "kind": "OperationError",
+  },
+  "configurationFailed": {
+    "code": null,
+    "error": "private database detail",
+    "kind": "Error",
+  },
+  "configurationInvalid": {
+    "code": "invalid_input",
+    "error": "Pjesë e pavlefshme.",
+    "kind": "OperationError",
+  },
+  "configurationStale": {
+    "code": "stale",
+    "error": "Njohuria ndryshoi.",
+    "kind": "OperationError",
+  },
+  "deleteStale": {
+    "code": "stale",
+    "error": "Produkti ndryshoi gjatë përgatitjes. Rishqyrtoje.",
+    "kind": "OperationError",
+  },
+  "externalCatalog": {
+    "code": "check_failed",
+    "error": "Ky katalog menaxhohet nga burimi i jashtëm.",
+    "kind": "OperationError",
+  },
+  "externalField": {
+    "input": {
+      "field": "is_active",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "value": true,
+    },
+    "key": "product.field",
+    "preview": {
+      "fields": [
+        {
+          "after": "Po",
+          "before": "Po",
+          "label": "Publik",
+        },
+      ],
+      "notice": undefined,
+      "subject": "Bluza",
+      "title": "Ndrysho konfigurimin e produktit",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000001",
+    "snapshot": {
+      "archived_at": null,
+      "business_id": "b",
+      "currency": "ALL",
+      "description": "",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "is_active": true,
+      "name": "Bluza",
+      "price_amount": 1200,
+      "sku": "B1",
+      "updated_at": "2026-11-24T09:00:00Z",
+    },
+    "version": 1,
+  },
+  "instagramSource": {
+    "input": {},
+    "key": "sources.refresh",
+    "preview": {
+      "fields": [
+        {
+          "after": "Rifresko burimet",
+          "before": "—",
+          "label": "Veprimi",
+        },
+      ],
+      "notice": undefined,
+      "subject": "@studio",
+      "title": "Rifresko burimet",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000003",
+    "snapshot": {
+      "instagram": "studio",
+      "website": null,
+    },
+    "version": 1,
+  },
+  "noConfigurationLines": {
+    "input": {
+      "voice": true,
+    },
+    "key": "agent.behavior",
+    "preview": {
+      "configuration": true,
+      "fields": [
+        {
+          "after": "Po",
+          "before": "Po",
+          "label": "Lexon mesazhet zanore dhe videot",
+        },
+      ],
+      "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+      "subject": "Studio",
+      "title": "Ndrysho çfarë bën Agjenti vetë",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000007",
+    "snapshot": {
+      "configuration": {
+        "baseRevision": 7,
+        "changes": [],
+        "lines": [],
+        "summary": "",
+      },
+      "escalation": "handoff",
+      "missingKnowledge": "wait",
+      "voice": true,
+    },
+    "version": 1,
+  },
+  "noSources": {
+    "code": "check_failed",
+    "error": "Biznesi nuk ka ende burime. Shto Instagram-in ose website-in te Njohuritë.",
+    "kind": "OperationError",
+  },
+  "ordersNoPolicy": {
+    "input": {
+      "enabled": true,
+    },
+    "key": "business.orders",
+    "preview": {
+      "fields": [
+        {
+          "after": "Po",
+          "before": "Jo",
+          "label": "Aktiv",
+        },
+      ],
+      "notice": undefined,
+      "subject": "Studio",
+      "title": "Konfiguro porositë lokale",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000004",
+    "snapshot": {
+      "enabled": false,
+      "revision": 0,
+    },
+    "version": 1,
+  },
+  "ordersUnavailable": {
+    "code": "check_failed",
+    "error": "Shërbimi i porosive automatike nuk është ende i disponueshëm.",
+    "kind": "OperationError",
+  },
+  "settingsFailed": {
+    "code": "check_failed",
+    "error": "Cilësimet nuk u verifikuan.",
+    "kind": "OperationError",
+  },
+  "settingsRefused": {
+    "code": "check_failed",
+    "error": "Kolona nuk ekziston.",
+    "kind": "OperationError",
+  },
+  "stateUnavailable": {
+    "code": null,
+    "error": "Gjendja e bisedës nuk u verifikua.",
+    "kind": "Error",
+  },
+  "workflowFailed": {
+    "code": "check_failed",
+    "error": "Nuk kaloi kontrollet.",
+    "kind": "OperationError",
+  },
+  "workflowFailedSilently": {
+    "code": "check_failed",
+    "error": "Workflow-i nuk kaloi kontrollet e konfigurimit.",
+    "kind": "OperationError",
+  },
+  "workflowRefused": {
+    "code": "check_failed",
+    "error": "Procesi yt është i publikuar.",
+    "kind": "OperationError",
+  },
+  "writeChecked": {
+    "input": {
+      "body": "Po",
+      "title": "Parkimi",
+    },
+    "key": "knowledge.save",
+    "preview": {
+      "configuration": true,
+      "fields": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "knowledge.save",
+        },
+        {
+          "after": "Parkimi",
+          "before": "Orari",
+          "label": "Ngjashëm me",
+        },
+      ],
+      "notice": "U krahasua me njohuritë. Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+      "subject": "Parkimi",
+      "title": "Ruaj njohurinë",
+    },
+    "requestId": "00000000-0000-4000-8000-000000000006",
+    "snapshot": {
+      "configuration": {
+        "baseRevision": 7,
+        "changes": [
+          {
+            "body": "Po",
+            "intent_key": null,
+            "is_active": true,
+            "newId": "00000000-0000-4000-8000-000000000006",
+            "title": "Parkimi",
+            "type": "knowledge.save",
+          },
+        ],
+        "lines": [
+          {
+            "after": "{"fence":false}",
+            "before": "—",
+            "label": "knowledge.save",
+          },
+        ],
+        "summary": "s",
+      },
+    },
+    "version": 1,
+  },
+}
+`;
+
+exports[`product.archive 1`] = `
+{
+  "input": {
+    "id": "11111111-1111-4111-8111-111111111111",
+  },
+  "key": "product.archive",
+  "preview": {
+    "fields": [
+      {
+        "after": "Arkivo produktin",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Bluza",
+    "title": "Arkivo produktin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "archived_at": null,
+    "business_id": "b",
+    "currency": "ALL",
+    "description": "",
+    "id": "11111111-1111-4111-8111-111111111111",
+    "is_active": true,
+    "name": "Bluza",
+    "price_amount": 1200,
+    "sku": "B1",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`product.bulk 1`] = `
+{
+  "input": {
+    "ids": [
+      "11111111-1111-4111-8111-111111111111",
+      "11111111-1111-4111-8111-111111111111",
+    ],
+    "mode": "activate",
+  },
+  "key": "product.bulk",
+  "preview": {
+    "fields": [
+      {
+        "after": "activate",
+        "before": "—",
+        "label": "Veprimi në grup",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Bluza",
+    "title": "Përditëso produktet e zgjedhura",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "rows": [
+      {
+        "archived_at": null,
+        "business_id": "b",
+        "currency": "ALL",
+        "description": "",
+        "id": "11111111-1111-4111-8111-111111111111",
+        "is_active": true,
+        "name": "Bluza",
+        "price_amount": 1200,
+        "sku": "B1",
+        "updated_at": "2026-11-24T09:00:00Z",
+      },
+    ],
+  },
+  "version": 1,
+}
+`;
+
+exports[`product.bulk: archived 1`] = `
+{
+  "code": null,
+  "error": "Grupi përmban produkte të arkivuara. Riktheji përpara konfigurimit.",
+  "kind": "Error",
+}
+`;
+
+exports[`product.bulk: bad mode 1`] = `
+{
+  "code": null,
+  "error": "Zgjidh 1–100 produkte dhe veprimin e grupit.",
+  "kind": "Error",
+}
+`;
+
+exports[`product.create 1`] = `
+{
+  "input": {
+    "name": "Kapele",
+    "price_amount": 900,
+  },
+  "key": "product.create",
+  "preview": {
+    "fields": [
+      {
+        "after": "Kapele",
+        "before": "—",
+        "label": "Emri",
+      },
+      {
+        "after": "900",
+        "before": "—",
+        "label": "Çmimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Kapele",
+    "title": "Krijo produktin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {},
+  "version": 1,
+}
+`;
+
+exports[`product.create: invalid 1`] = `
+{
+  "code": null,
+  "error": "Vendos emrin e produktit (të paktën 2 karaktere).",
+  "kind": "Error",
+}
+`;
+
+exports[`product.delete 1`] = `
+{
+  "input": {
+    "id": "11111111-1111-4111-8111-111111111111",
+  },
+  "key": "product.delete",
+  "preview": {
+    "fields": [
+      {
+        "after": "Fshi produktin",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": "Fshirja është përfundimtare. Produktet me histori ose lidhje ruhen përmes arkivimit.",
+    "subject": "Bluza",
+    "title": "Fshi produktin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "archived_at": null,
+    "business_id": "b",
+    "currency": "ALL",
+    "description": "",
+    "id": "11111111-1111-4111-8111-111111111111",
+    "is_active": true,
+    "name": "Bluza",
+    "price_amount": 1200,
+    "sku": "B1",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`product.delete: has history 1`] = `
+{
+  "code": "check_failed",
+  "error": "Produkti ka histori të lidhur dhe nuk mund të fshihet. Përgatit arkivimin për shqyrtim.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`product.edit 1`] = `
+{
+  "input": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "Bluza e re",
+    "price_amount": 1500,
+  },
+  "key": "product.edit",
+  "preview": {
+    "fields": [
+      {
+        "after": "Bluza e re",
+        "before": "Bluza",
+        "label": "Emri",
+      },
+      {
+        "after": "1500",
+        "before": "1200",
+        "label": "Çmimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Bluza",
+    "title": "Ndrysho produktin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "archived_at": null,
+    "business_id": "b",
+    "currency": "ALL",
+    "description": "",
+    "id": "11111111-1111-4111-8111-111111111111",
+    "is_active": true,
+    "name": "Bluza",
+    "price_amount": 1200,
+    "sku": "B1",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`product.edit: archived 1`] = `
+{
+  "code": null,
+  "error": "Rikthe fillimisht produktin e arkivuar.",
+  "kind": "Error",
+}
+`;
+
+exports[`product.edit: missing 1`] = `
+{
+  "code": null,
+  "error": "Elementi nuk u gjet në këtë biznes.",
+  "kind": "Error",
+}
+`;
+
+exports[`product.edit: not an id 1`] = `
+{
+  "code": null,
+  "error": "Zgjidh një element konkret nga rezultatet e kërkimit.",
+  "kind": "Error",
+}
+`;
+
+exports[`product.field 1`] = `
+{
+  "input": {
+    "field": "is_active",
+    "id": "11111111-1111-4111-8111-111111111111",
+    "value": false,
+  },
+  "key": "product.field",
+  "preview": {
+    "fields": [
+      {
+        "after": "Jo",
+        "before": "Po",
+        "label": "Publik",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Bluza",
+    "title": "Ndrysho konfigurimin e produktit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "archived_at": null,
+    "business_id": "b",
+    "currency": "ALL",
+    "description": "",
+    "id": "11111111-1111-4111-8111-111111111111",
+    "is_active": true,
+    "name": "Bluza",
+    "price_amount": 1200,
+    "sku": "B1",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`product.field: other field 1`] = `
+{
+  "code": null,
+  "error": "Fushë e pavlefshme e produktit.",
+  "kind": "Error",
+}
+`;
+
+exports[`product.remove 1`] = `
+{
+  "input": {
+    "ids": [
+      "11111111-1111-4111-8111-111111111111",
+    ],
+    "scope": "ids",
+  },
+  "key": "product.remove",
+  "preview": {
+    "fields": [],
+    "subject": "1 produkt",
+    "title": "Hiq produktet",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "rows": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "operation": "delete",
+        "updated_at": "2026-11-24T09:00:00Z",
+      },
+    ],
+  },
+  "version": 1,
+}
+`;
+
+exports[`product.restore 1`] = `
+{
+  "input": {
+    "id": "22222222-2222-4222-8222-222222222222",
+  },
+  "key": "product.restore",
+  "preview": {
+    "fields": [
+      {
+        "after": "Rikthe produktin",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": "Produkti rikthehet si draft joaktiv.",
+    "subject": "E vjetra",
+    "title": "Rikthe produktin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "archived_at": "2026-11-24T09:00:00Z",
+    "business_id": "b",
+    "currency": "ALL",
+    "description": "",
+    "id": "22222222-2222-4222-8222-222222222222",
+    "is_active": false,
+    "name": "E vjetra",
+    "price_amount": 500,
+    "sku": "V1",
+    "updated_at": "2026-11-24T09:00:00Z",
+  },
+  "version": 1,
+}
+`;
+
+exports[`service.save: edit 1`] = `
+{
+  "input": {
+    "id": "44444444-4444-4444-8444-444444444444",
+    "price_amount": 2500,
+  },
+  "key": "service.save",
+  "preview": {
+    "fields": [
+      {
+        "after": "2500",
+        "before": "2000",
+        "label": "Çmimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Konsulta",
+    "title": "Ruaj shërbimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "booking_enabled": true,
+    "buffer_minutes": 0,
+    "business_id": "b",
+    "category": "",
+    "currency": "ALL",
+    "description": "",
+    "duration_minutes": 30,
+    "hours": null,
+    "id": "44444444-4444-4444-8444-444444444444",
+    "is_active": true,
+    "name": "Konsulta",
+    "price_amount": 2000,
+    "price_mode": "fixed",
+  },
+  "version": 1,
+}
+`;
+
+exports[`service.save: new 1`] = `
+{
+  "input": {
+    "duration_minutes": 60,
+    "name": "Masazh",
+    "price_amount": 3000,
+  },
+  "key": "service.save",
+  "preview": {
+    "fields": [
+      {
+        "after": "Masazh",
+        "before": "—",
+        "label": "Emri",
+      },
+      {
+        "after": "3000",
+        "before": "—",
+        "label": "Çmimi",
+      },
+      {
+        "after": "60",
+        "before": "—",
+        "label": "Kohëzgjatja në minuta",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Masazh",
+    "title": "Ruaj shërbimin",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {},
+  "version": 1,
+}
+`;
+
+exports[`sources.refresh 1`] = `
+{
+  "input": {},
+  "key": "sources.refresh",
+  "preview": {
+    "fields": [
+      {
+        "after": "Rifresko burimet",
+        "before": "—",
+        "label": "Veprimi",
+      },
+    ],
+    "notice": undefined,
+    "subject": "https://studio.al",
+    "title": "Rifresko burimet",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "instagram": "i lidhur",
+    "website": "https://studio.al",
+  },
+  "version": 1,
+}
+`;
+
+exports[`stock.settings 1`] = `
+{
+  "input": {
+    "deduct": true,
+  },
+  "key": "stock.settings",
+  "preview": {
+    "fields": [
+      {
+        "after": "Po",
+        "before": "Jo",
+        "label": "Stoku",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Cilësimet",
+    "title": "Ndrysho rregullat e stokut",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "revision": 2,
+  },
+  "version": 1,
+}
+`;
+
+exports[`training.change: bad action 1`] = `
+{
+  "code": null,
+  "error": "Zgjidh aktivizim, çaktivizim ose fshirje të mësimit.",
+  "kind": "Error",
+}
+`;
+
+exports[`training.change: delete 1`] = `
+{
+  "input": {
+    "action": "delete",
+    "id": "55555555-5555-4555-8555-555555555555",
+    "revision": 3,
+  },
+  "key": "training.change",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "training.delete",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Studio",
+    "title": "Ndrysho mësimin e agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "revision": 3,
+          "type": "training.delete",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "training.delete",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "55555555-5555-4555-8555-555555555555",
+    "instruction": "Fol me ju",
+    "revision": 3,
+  },
+  "version": 1,
+}
+`;
+
+exports[`training.change: disable 1`] = `
+{
+  "input": {
+    "action": "disable",
+    "id": "55555555-5555-4555-8555-555555555555",
+    "revision": 3,
+  },
+  "key": "training.change",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "training.active",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Studio",
+    "title": "Ndrysho mësimin e agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "is_active": false,
+          "revision": 3,
+          "type": "training.active",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "training.active",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "55555555-5555-4555-8555-555555555555",
+    "instruction": "Fol me ju",
+    "revision": 3,
+  },
+  "version": 1,
+}
+`;
+
+exports[`training.change: stale 1`] = `
+{
+  "code": null,
+  "error": "Mësimi ndryshoi. Rishqyrtoje.",
+  "kind": "Error",
+}
+`;
+
+exports[`training.save: edit 1`] = `
+{
+  "input": {
+    "id": "55555555-5555-4555-8555-555555555555",
+    "instruction": "Fol shkurt",
+    "kind": "style",
+    "revision": 3,
+  },
+  "key": "training.save",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "training.save",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Studio",
+    "title": "Ruaj mësimin e agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "business_id": "b",
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "instruction": "Fol shkurt",
+          "kind": "style",
+          "revision": 3,
+          "type": "training.save",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "training.save",
+        },
+      ],
+      "summary": "s",
+    },
+    "id": "55555555-5555-4555-8555-555555555555",
+    "instruction": "Fol me ju",
+    "revision": 3,
+  },
+  "version": 1,
+}
+`;
+
+exports[`training.save: invalid 1`] = `
+{
+  "code": null,
+  "error": "Shkruaj një udhëzim deri në 1,500 karaktere.",
+  "kind": "Error",
+}
+`;
+
+exports[`training.save: new example 1`] = `
+{
+  "input": {
+    "customerMessage": "Hi",
+    "desiredResponse": "Përshëndetje!",
+    "instruction": "Përshëndet",
+    "kind": "example",
+  },
+  "key": "training.save",
+  "preview": {
+    "configuration": true,
+    "fields": [
+      {
+        "after": "{"fence":false}",
+        "before": "—",
+        "label": "training.save",
+      },
+    ],
+    "notice": "Pas konfirmimit zbatohen të gjitha bashkë dhe ruhen si një version i ri; nëse një pjesë nuk zbatohet dot, nuk zbatohet asnjë. Rezervimet, porositë dhe bisedat ekzistuese nuk ndryshojnë. Mund ta rikthesh nga Historiku.",
+    "subject": "Studio",
+    "title": "Ruaj mësimin e agjentit",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "configuration": {
+      "baseRevision": 7,
+      "changes": [
+        {
+          "customerMessage": "Hi",
+          "desiredResponse": "Përshëndetje!",
+          "instruction": "Përshëndet",
+          "kind": "example",
+          "type": "training.save",
+        },
+      ],
+      "lines": [
+        {
+          "after": "{"fence":false}",
+          "before": "—",
+          "label": "training.save",
+        },
+      ],
+      "summary": "s",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`training.save: new style 1`] = `
+{
+  "code": null,
+  "error": "Toni dhe stili për gjithë biznesin ruhen te Udhëzimet e Agjentit (Agjenti → Si flet dhe kur thërret stafin), jo si mësim.",
+  "kind": "Error",
+}
+`;
+
+exports[`unknown key 1`] = `
+{
+  "code": "invalid_input",
+  "error": "Veprimi nuk është i vlefshëm.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`workflow.configure: draft 1`] = `
+{
+  "input": {
+    "mode": "draft",
+    "operations": [
+      {
+        "op": "add",
+      },
+    ],
+    "request": "Shto hapin e adresës",
+  },
+  "key": "workflow.configure",
+  "preview": {
+    "fields": [],
+    "subject": "Studio",
+    "title": "Procesi",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "ticket": {
+      "opened": "sealed",
+    },
+  },
+  "version": 1,
+}
+`;
+
+exports[`workflow.configure: invalid 1`] = `
+{
+  "code": "check_failed",
+  "error": "Konfigurim workflow i pavlefshëm.",
+  "kind": "OperationError",
+}
+`;
+
+exports[`workflow.configure: publish 1`] = `
+{
+  "input": {
+    "mode": "publish",
+    "request": "Publiko",
+  },
+  "key": "workflow.configure",
+  "preview": {
+    "fields": [],
+    "subject": "Studio",
+    "title": "Procesi",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "ticket": {
+      "opened": "sealed",
+    },
+  },
+  "version": 1,
+}
+`;
