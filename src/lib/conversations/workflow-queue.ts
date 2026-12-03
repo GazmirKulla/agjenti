@@ -10,6 +10,7 @@ import type { NormalizedIncomingMessage } from "@/lib/instagram/types";
 import { isMetaDashboardTestMessage } from "@/lib/instagram/parse-webhook";
 import { channelAdapter } from "./channel";
 import { sendReplyWithPhotos } from "./reply-photos";
+import { instagramBold } from "@/lib/instagram/bold-text";
 import { instagramReplyWindow, isInstagramMessagingWindowOpen } from "@/lib/instagram/window";
 import { markInstagramTokenRejected } from "@/lib/instagram/token-health";
 import { InboundPersistenceError } from "./inbound-persistence-error";
@@ -72,10 +73,12 @@ async function sendPrepared(job: WorkflowJob) {
     };
     const target = { accountId: String("phone_number_id" in connection ? connection.phone_number_id : connection.ig_user_id), token: String(token), to: job.participant_id, onPart, ...(humanAgent ? { humanAgent } : {}) };
     const photos = job.operation_kind !== "staff" ? replyMedia(job.reply_media) : null;
+    // The agent marks key words with *bold*; Instagram shows that only as bold letters. Staff text goes as typed.
+    const body = job.operation_kind !== "staff" && job.payload.channel === "instagram" ? instagramBold(job.reply ?? "") : job.reply ?? "";
     const sent = allowed
       ? await (image ? adapter.sendImage({ ...target, url: image, caption: job.reply })
-        : photos ? sendReplyWithPhotos({ ...target, channel: job.payload.channel, body: job.reply ?? "", photos })
-        : adapter.send({ ...target, body: job.reply ?? "" }))
+        : photos ? sendReplyWithPhotos({ ...target, channel: job.payload.channel, body, photos })
+        : adapter.send({ ...target, body }))
       : { ok: false as const, error: "Dritarja 24-orëshe ka mbaruar." };
     const confirmed = sent.ok && typeof sent.messageId === "string" && Boolean(sent.messageId.trim());
     // Meta rejected the token: the connection stops showing as connected and the owner is asked to reconnect.
