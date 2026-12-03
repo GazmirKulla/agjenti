@@ -5,9 +5,9 @@ import { AssistantWorkspaceProvider } from "@/components/business-assistant/work
 import { redirect } from "next/navigation";
 import {
   getSessionUser,
-  listMemberships,
   requireBusinessAccess,
 } from "@/lib/tenant/access";
+import { listMembershipsWithLogos } from "@/lib/businesses/memberships";
 import { AppShell } from "@/components/dashboard/shell";
 import { Suspense } from "react";
 import { TopicReturn } from "@/components/agents/topic-return";
@@ -33,7 +33,7 @@ export default async function BusinessLayout({
   const language = await getDashboardLanguage();
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  const access = await listMemberships(user.id);
+  const access = await listMembershipsWithLogos(user.id);
   const business = (await requireBusinessAccess(user.id, slug))?.business;
   if (!business) redirect("/auth/continue");
   const [settings, dashboardProfile, billingUsage, nativeHost, aiUsage, channelsAttention, readiness] = await Promise.all([

@@ -168,7 +168,7 @@ export async function runBusinessLogoRefresh(db: SupabaseClient, options: { now?
 }
 
 /**
- * Logos of several businesses by id. Never throws: it runs while resolving business access, so a
+ * Logos of several businesses by id. Never throws: it runs on every page with the workspace picker, so a
  * failure (or the columns missing before the migration) only means initials instead of logos.
  */
 export async function loadBusinessLogos(db: SupabaseClient, ids: string[]): Promise<Map<string, string>> {

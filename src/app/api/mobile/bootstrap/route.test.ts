@@ -11,7 +11,7 @@ vi.mock("@/lib/ai/usage-report", async (importOriginal) => ({
   loadAiUsage: mocks.aiUsage,
 }));
 vi.mock("@/lib/auth/request", () => ({ getRequestUser: mocks.user }));
-vi.mock("@/lib/tenant/access", () => ({ listMemberships: mocks.memberships }));
+vi.mock("@/lib/businesses/memberships", () => ({ listMembershipsWithLogos: mocks.memberships }));
 vi.mock("@/lib/dashboard/profile/service", () => ({
   loadNavigationProfile: mocks.profile,
 }));

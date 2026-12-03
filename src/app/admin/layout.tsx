@@ -1,6 +1,7 @@
 import { DashboardShell } from "@/components/dashboard/shell";
 import { buildAdminNavigation } from "@/lib/dashboard/navigation/builder";
-import { getSessionUser, listMemberships } from "@/lib/tenant/access";
+import { getSessionUser } from "@/lib/tenant/access";
+import { listMembershipsWithLogos } from "@/lib/businesses/memberships";
 import { redirect } from "next/navigation";
 
 export default async function AdminLayout({
@@ -10,7 +11,7 @@ export default async function AdminLayout({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  const access = await listMemberships(user.id);
+  const access = await listMembershipsWithLogos(user.id);
   if (!access.admin) redirect("/auth/continue");
   return (
     <DashboardShell

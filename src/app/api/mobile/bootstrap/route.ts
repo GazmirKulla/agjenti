@@ -1,6 +1,6 @@
 import { agentBusinessLink, agentWorkspaceLinks } from "@/lib/dashboard/navigation/workspace";
 import { getRequestUser } from "@/lib/auth/request";
-import { listMemberships } from "@/lib/tenant/access";
+import { listMembershipsWithLogos } from "@/lib/businesses/memberships";
 import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
 import {
   moduleRegistry,
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
         { error: "Hyr përsëri në llogari." },
         { status: 401, headers },
       );
-    const membership = await listMemberships(user.id);
+    const membership = await listMembershipsWithLogos(user.id);
     const businesses = await Promise.all(
       membership.businesses.map(async (business) => {
         const [profile, aiUsage, billing, readiness] = await Promise.all([
