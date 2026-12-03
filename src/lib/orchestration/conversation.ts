@@ -24,11 +24,9 @@ import { processPreparedRequest } from "./prepared-request";
 import { composeProcessReply } from "./respond";
 import { bookingAdapter } from "./booking";
 import { orderStatusAdapter } from "./order-status";
-import { orderAdapter } from "./order";
 import { serviceContext } from "./service-context";
-import { orderContext } from "./order-context";
-import { orderFields, orderToolPolicy } from "./order-definition";
-import { productQuestionsOpened } from "./order-context";
+import { orderDomain } from "./order-domain";
+import type { DomainSetup, EffectScope } from "./turn-domains";
 import { bookingContext } from "./booking-context";
 import { bookingToolPolicy, bookingFields } from "./booking-definition";
 import { availableSlots, nextFreeSlots } from "@/lib/calendar/service";
@@ -102,11 +100,13 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const hasBookings = [...versions.values()].some(v => v.graph.nodes.some(n => n.kind === "booking"));
   const hasBookingCalendar = hasBookings || hasManage;
   let state: Snapshot = existing ? structuredClone(existing) : { ...initialSnapshot(params.businessId, transport?.conversationId ?? randomUUID(), mode), revision: transport?.revision ?? 0 };
+  const setup: DomainSetup = { businessId: params.businessId, mode, modules, versions: [...versions.values()], definitions, current, transport,
+    customerIdentity: params.customerIdentity, ownIdentity };
+  const domains = [orderDomain(setup)];
   const catalogPins = [
     ...(state.catalogPresentation?.entities.map(entity => ({ kind: state.catalogPresentation!.kind, id: entity.id })) ?? []),
     ...Object.values(state.instances).flatMap(instance => {
-      const productId = instance.facts[orderFields(instance.definitionId).key("productId")]?.value;
-      const pins: { kind: "product" | "service"; id: string }[] = typeof productId === "string" ? [{ kind: "product", id: productId }] : [];
+      const pins = domains.flatMap(domain => domain.pins?.(instance) ?? []);
       for (const version of versions.values()) for (const node of version.graph.nodes.filter(n => n.kind === "booking")) {
         const serviceId = instance.facts[bookingFields(node.id).key("serviceId")]?.value;
         if (typeof serviceId === "string") pins.push({ kind: "service", id: serviceId });
@@ -178,9 +178,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "orders.status"))) tools.push({ key: "orders.status", version: 1, effect: "read", approval: "none", allowed: !modules || modules.includes("orders"), inputs: [] });
   const booking = bookingContext([...versions.values()]);
   const services = serviceContext([...versions.values()]);
-  const orders = orderContext([...versions.values()]);
-  const hasOrders = definitions.some(d => d.fields.some(f => f.id === orderFields(d.id).key("productId")));
-  if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "order.create"))) tools.push({ ...orderToolPolicy(), allowed: !modules || modules.includes("orders") && modules.includes("products") });
+  for (const domain of domains) tools.push(...await domain.tools?.() ?? []);
   if (hasBookings) tools.push(bookingToolPolicy(!modules || modules.includes("bookings") && modules.includes("services")));
   if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "booking.mine"))) tools.push(bookingMineToolPolicy(!modules || modules.includes("bookings")));
   if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "booking.change"))) tools.push(bookingChangeToolPolicy(!modules || modules.includes("bookings") && modules.includes("services")));
@@ -191,16 +189,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   }
   const traversed: string[] = [];
   const env: Environment = { mode, now: Date.now(), definitions, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
-    bindDependencies: (instance, eventId) => {
-      // The product the customer chose is pinned on the order (the server checks it at submission); no workflow is
-      // ever attached to it. A different product never keeps the previous one's answers.
-      const previous = instance.productWorkflow?.productId;
-      const productId = instance.facts[orderFields(instance.definitionId).key("productId")]?.value;
-      if (typeof productId === "string" && productId !== previous) instance.productWorkflow = { productId, workflowId: null, versionId: null };
-      orders.clearVariants(instance, previous, eventId);
-    },
-    resolveDefinition: (definition, instance) => orders.withVariants(definition, instance),
-    serverFacts: (definition, instance) => ({ ...booking.serverFacts(definition, instance), ...manage.serverFacts(definition, instance), ...orders.serverFacts(definition, instance), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
+    bindDependencies: (instance, eventId) => { for (const domain of domains) domain.bindDependencies?.(instance, eventId); },
+    resolveDefinition: (definition, instance) => domains.reduce((resolved, domain) => domain.resolveDefinition?.(resolved, instance) ?? resolved, definition),
+    serverFacts: (definition, instance) => ({ ...booking.serverFacts(definition, instance), ...manage.serverFacts(definition, instance),
+      ...Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
     onStep: step => {
       const version = versions.get(step.versionId);
       const editorNodeId = version ? editorStep(version, step.stepId) : step.stepId;
@@ -211,17 +203,18 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const retired = state.pendingTurn ? [] : manage.retireStale(state);
   if (retired.length) trace?.({ stage: "workflow", label: "Stale booking requests ended", data: { instanceIds: retired, reason: "booking_no_longer_changeable" } });
   if (hasBookings) await booking.prepare(state, definitions);
-  if (hasOrders) await orders.prepare(state, definitions);
+  for (const domain of domains) await domain.prepare?.(state, definitions);
   await services.prepare(state, definitions);
   const beforeRevision = state.revision;
   const history = params.state?.recentMessages?.length ? params.state.recentMessages : state.history ?? [];
   const event = { id: transport ? `job:${transport.jobId}:customer` : randomUUID(), businessId: params.businessId, conversationId: state.conversationId, message: params.message, actor: "customer" as const };
+  const effectScope: EffectScope | undefined = transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport, instance: id => state.instances[id] } : undefined;
   const adapters = [businessProvisionAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId,
     lease: transport, versionForInstance: id => state.instances[id]?.versionId } : undefined),
     bookingAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport,
       definitionForInstance: id => state.instances[id] } : undefined),
     orderStatusAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: params.customerIdentity } : undefined),
-    orderAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport, instance: id => state.instances[id] } : undefined),
+    ...domains.flatMap(domain => domain.adapters?.(effectScope) ?? []),
     bookingStatusAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: ownIdentity } : undefined),
     bookingChangeAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: ownIdentity, lease: transport } : undefined)];
   // The process state before this turn, to tell which capabilities started or ended in it.
@@ -256,7 +249,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
         observationExtras: observationExtras(state) });
       if (hasBookings) await booking.prepare(state, definitions, interpretation.observation);
-      if (hasOrders) await orders.prepare(state, definitions, interpretation.observation);
+      for (const domain of domains) await domain.prepare?.(state, definitions, interpretation.observation);
       await services.prepare(state, definitions, interpretation.observation);
       modelUsed = interpretation.model;
       escalation = interpretation.observation.escalation;
@@ -269,8 +262,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     // first reading could not see: the same message, and the customer's earlier ones in this request, are read
     // once more for them. Only facts of those orders count; the server checks each one as any other answer.
     reread: async next => {
-      if (!hasOrders || deadline - Date.now() < 4000) return null;
-      const instanceIds = productQuestionsOpened(next, event.id, env);
+      if (deadline - Date.now() < 4000) return null;
+      const instanceIds = domains.flatMap(domain => domain.reread?.(next, event.id, env) ?? []);
       if (!instanceIds.length) return null;
       const second = await interpretCustomer({ message: params.message, state: next, env, history, deadline, businessContext: interpretContext, observationExtras: observationExtras(next) });
       trace?.({ stage: "ai", label: "Process observation re-read for the product's questions", data: { ...second.observation, instanceIds, model: second.model,
