@@ -49,7 +49,10 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
     try {
       const id = String(formData.get("id") ?? "");
       const proposal = await prepareManagedAgent(acc.business.id, { ...(id ? { id } : {}),
-        name: String(formData.get("name") ?? ""), instructions: String(formData.get("instructions") ?? ""), is_active: formData.get("is_active") === "on" });
+        name: String(formData.get("name") ?? ""), is_active: formData.get("is_active") === "on",
+        // Instructions are written only when the agent is created; they change in the editor (with history).
+        // An existing agent keeps its own, so text that crossed the form (line breaks become \r\n) is never compared.
+        ...(id ? {} : { instructions: String(formData.get("instructions") ?? "") }) });
       // A new agent is active when no other agent is: whether it answers is the automatic-replies switch.
       if (!id && !proposal.active.length) proposal.values.is_active = true;
       if (id && proposal.before?.updated_at !== formData.get("updated_at")) return { error: "Agjenti ndryshoi. Rifresko faqen përpara ruajtjes." };

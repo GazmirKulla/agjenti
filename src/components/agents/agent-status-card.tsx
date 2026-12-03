@@ -28,7 +28,6 @@ export function AgentStatusCard({ slug, agents, autoReply, save }: {
     form.set("id", agent.id);
     form.set("updated_at", agent.updated_at);
     form.set("name", change.name ?? agent.name);
-    form.set("instructions", agent.instructions);
     if (change.is_active ?? agent.is_active) form.set("is_active", "on");
     const result = await save(form).catch(() => ({ error: "Ndryshimi nuk u ruajt." }));
     return result?.error;
