@@ -4866,6 +4866,8 @@ div.chat-knowledge-used a { color: inherit; text-decoration: underline; text-und
 .agent-status-row .toggle-label { padding: 10px 0; }
 .agent-status-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 10px 0; font-size: 14px; }
 .agent-status-name .field { flex: 1; min-width: 0; }
+.agent-status-note { margin: -4px 0 10px; font-size: 12px; color: var(--accent); }
+.agent-status-row .form-feedback-error { margin: -4px 0 10px; }
 .agent-status-rename-link { flex-shrink: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .agent-status-rename { display: flex; gap: 6px; padding: 10px 0; }
 .agent-status-rename .field { flex: 1; min-width: 0; }

@@ -16,7 +16,8 @@ export function AgentStatusCard({ slug, agents, autoReply, save }: {
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  // Each message is shown under the row it is about.
+  const [message, setMessage] = useState<{ text: string; error?: boolean; row: "live" | "agent" } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const active = agents.find(agent => agent.is_active);
   const shown = active ?? agents[0];
@@ -33,17 +34,19 @@ export function AgentStatusCard({ slug, agents, autoReply, save }: {
     return result?.error;
   }
 
-  function run(task: () => Promise<string | undefined>, done: string) {
+  function run(row: "live" | "agent", task: () => Promise<string | undefined>, done: string) {
     setMessage(null);
     start(async () => {
       const error = await task();
-      if (error) setMessage({ text: error, error: true });
-      else { setMessage({ text: done }); setRenaming(false); router.refresh(); }
+      if (error) setMessage({ text: error, error: true, row });
+      else { setMessage({ text: done, row }); setRenaming(false); router.refresh(); }
     });
   }
+  const note = (row: "live" | "agent") => message?.row === row
+    ? <p className={message.error ? "form-feedback-error" : "agent-status-note"} role={message.error ? "alert" : "status"}>{message.text}</p> : null;
 
   function changeLive(on: boolean) {
-    run(async () => {
+    run("live", async () => {
       if (on && !active) {
         const error = await saveAgent(shown, { is_active: true });
         if (error) return error;
@@ -65,12 +68,13 @@ export function AgentStatusCard({ slug, agents, autoReply, save }: {
         <input className="switch-input" type="checkbox" checked={live} disabled={pending} aria-label="Agjenti u përgjigjet klientëve"
           onChange={e => changeLive(e.target.checked)} />
       </label>
+      {note("live")}
     </div>
     <div className="agent-status-row">
       {renaming ? <form className="agent-status-rename" onSubmit={e => {
         e.preventDefault();
         const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
-        if (name) run(() => saveAgent(shown, { name }), "Emri u ruajt.");
+        if (name) run("agent", () => saveAgent(shown, { name }), "Emri u ruajt.");
       }}>
         <input name="name" className="field" aria-label="Emri i agjentit" defaultValue={shown.name} required autoFocus disabled={pending} />
         <button className="btn btn-primary" type="submit" disabled={pending}>Ruaj</button>
@@ -80,14 +84,14 @@ export function AgentStatusCard({ slug, agents, autoReply, save }: {
           ? <select className="field" aria-label="Agjenti që përgjigjet" value={shown.id} disabled={pending}
             onChange={e => {
               const agent = agents.find(item => item.id === e.target.value);
-              if (agent) run(() => saveAgent(agent, { is_active: true }), `${agent.name} tani përgjigjet.`);
+              if (agent) run("agent", () => saveAgent(agent, { is_active: true }), `${agent.name} tani përgjigjet.`);
             }}>
             {agents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
           </select>
           : <span>{shown.name}</span>}
         <button type="button" className="agent-status-rename-link" disabled={pending} onClick={() => setRenaming(true)}>Ndrysho emrin</button>
       </p>}
+      {note("agent")}
     </div>
-    {message && <p className={message.error ? "form-feedback-error" : "muted-copy"} role={message.error ? "alert" : "status"}>{message.text}</p>}
   </section>;
 }
