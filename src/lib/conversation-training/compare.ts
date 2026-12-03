@@ -1,5 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { PersistenceError } from "@/lib/business-assistant/persistence";
+import { PersistenceError } from "@/lib/business-assistant/persistence-error";
 import { processConversationMessage } from "@/lib/conversations/process-conversation-message";
 import { readTestSession } from "@/lib/agents/test-chat/session";
 import { sha256, suggestionKey, INSTRUCTION_ATTEMPT } from "./analysis-model";

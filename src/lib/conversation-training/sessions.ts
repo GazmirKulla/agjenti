@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { PersistenceError } from "@/lib/business-assistant/persistence";
+import { PersistenceError } from "@/lib/business-assistant/persistence-error";
 import { withAiUsage } from "@/lib/ai/usage";
 import { loadLearningSettings } from "@/lib/conversation-learning/settings";
 import { removeUploads, TRAINING_BUCKET, type SessionInput, type UploadedFile } from "./job";

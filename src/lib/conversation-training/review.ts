@@ -1,4 +1,4 @@
-import { PersistenceError } from "@/lib/business-assistant/persistence";
+import { PersistenceError } from "@/lib/business-assistant/persistence-error";
 import type { Destination } from "./analysis-model";
 
 /** What the owner may change in a suggestion before approving it, per destination.
