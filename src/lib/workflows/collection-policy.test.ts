@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { collectionForNode, parseCollectionPolicy, type CollectionPin } from "./collection-policy";
-import { assertBusinessEffectAllowed, CollectionEffectDenied, currentExecution, withCollectionPolicy, runWithExecution } from "./execution-context";
+import { assertBusinessEffectAllowed, CollectionEffectDenied, currentExecution, withCollectionPolicy, runWithExecution } from "@/lib/runtime/execution-context";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { submitConfirmedOrder } from "@/lib/orders/submission";
 import { persistBooking } from "@/lib/calendar/service";

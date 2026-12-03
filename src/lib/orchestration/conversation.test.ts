@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initialSnapshot } from "./contracts";
 import { emptyState } from "@/lib/workflows/state";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { processConversation } from "./conversation";
 
 const { load, auto, interpret, compose, slots, persist, fixture, requests } = vi.hoisted(() => ({

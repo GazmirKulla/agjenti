@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { orderStatusAdapter } from "./order-status";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import type { Action } from "./contracts";
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock("@/lib/orders/own-orders", () => ({ ownOrders: read }));

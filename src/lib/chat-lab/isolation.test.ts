@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { IsolationViolation, snapshotExternalActions } from "@/lib/runtime/execution-context";
 import { initialSnapshot, type Action, type ProcessDefinition } from "@/lib/orchestration/contracts";
 import { executePreparedAction, type ToolAdapter } from "@/lib/orchestration/execute";

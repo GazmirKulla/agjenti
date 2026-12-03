@@ -1,7 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { normalizeVisualDraft, emptyVisualGraph, validateVisualGraph } from "./model";
 import type { VisualVersion, VisualWorkspace } from "./types";
-import { parseCollectionPolicy } from "@/lib/runtime/collection-policy";
+import { parseCollectionPolicy } from "@/lib/workflows/collection-policy";
 
 function missingTable(error: { code?: string } | null) {
   return error && ["42P01", "PGRST205"].includes(error.code ?? "");

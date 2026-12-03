@@ -12,7 +12,7 @@ import { readTestSession, sealTestSession, snapshotTestSession } from "@/lib/age
 import type { TimedTraceEvent } from "@/lib/conversations/trace";
 import type { WorkflowStepDef } from "@/lib/workflows/engine";
 import { snapshotExternalActions } from "@/lib/runtime/execution-context";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { redactDebug, workflowFields, type LabBusiness, type LabSetup, type LabResult } from "./model";
 
 async function adminId() {

@@ -4,7 +4,7 @@ import { TransitionError, type Field, type ProcessDefinition, type Step } from "
 import { validateDefinition, validFieldValue, digest, destinations } from "./definition";
 import { expandBooking } from "./booking-definition";
 import { expandBookingManage } from "./booking-manage-definition";
-import { parseCollectionPolicy } from "@/lib/runtime/collection-policy";
+import { parseCollectionPolicy } from "@/lib/workflows/collection-policy";
 import { orderFields, finishOrder } from "./order-definition";
 import { serviceFields } from "./service-definition";
 

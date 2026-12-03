@@ -3,7 +3,7 @@ import { BookingSlotConflict } from "@/lib/calendar/service";
 import { bookingAdapter } from "./booking";
 import type { Action } from "./contracts";
 import { bookingFields } from "./booking-definition";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 const m = vi.hoisted(() => ({ slots: vi.fn(), persist: vi.fn(), modules: vi.fn(), read: vi.fn(), version: vi.fn(), compile: vi.fn() }));
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: m.version }));
 vi.mock("./visual-definition", () => ({ compileVisualProcesses: m.compile }));

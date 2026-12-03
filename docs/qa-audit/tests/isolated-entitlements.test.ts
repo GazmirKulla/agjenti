@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 // Supabase transport is replaced before client construction: no real DB/network.
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: mocks.rpc }) }));
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { MODULE_IDS } from "@/lib/dashboard/modules/types";
 

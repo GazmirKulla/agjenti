@@ -9,7 +9,7 @@ import { localKeys, verifyContainers } from "./local.mjs";
 import { encryptSecret } from "@/lib/crypto/tokens";
 import { googleEventId, syncBooking } from "@/lib/calendar/google";
 import { persistBooking } from "@/lib/calendar/service";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { IsolationViolation } from "@/lib/runtime/execution-context";
 
 type Event = { id: string; extendedProperties?: { private?: { agjentiBookingId?: string } }; [key: string]: unknown };

@@ -12,7 +12,7 @@ vi.mock("@supabase/supabase-js", () => ({
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { requireRuntimeModules, runtimeModules } from "@/lib/capabilities/enforcement";
 import { IsolationViolation, snapshotExternalActions } from "./execution-context";
-import { runIsolated } from "./isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 
 beforeEach(() => {
   vi.resetAllMocks();

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { CollectionPin } from "./collection-policy";
+import type { CollectionPin } from "@/lib/workflows/collection-policy";
 
 /** Server-owned execution kind. Never read from model output or workflow configuration. */
 export type ExecutionKind = "live" | "isolated";

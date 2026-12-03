@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { emptyState } from "@/lib/workflows/state";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 const m = vi.hoisted(() => ({ retrieve: vi.fn(), compose: vi.fn(), interpret: vi.fn() }));
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: async () => null }));
 vi.mock("@/lib/orchestration/version-store", async original => ({ ...await original<object>(), loadCurrentLinearVersions: async () => [] }));

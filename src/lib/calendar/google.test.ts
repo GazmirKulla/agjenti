@@ -97,7 +97,7 @@ it("treats Google availability errors as unknown, never free", async () => {
   ).rejects.toThrow("Nuk u verifikuan");
 });
 it("W6a isolated execution cannot refresh tokens or query Google", async () => {
-  const { runIsolated } = await import("@/lib/runtime/isolated-run");
+  const { runIsolated } = await import("@/lib/orchestration/isolated-run");
   const { IsolationViolation } = await import("@/lib/runtime/execution-context");
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

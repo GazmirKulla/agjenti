@@ -5,7 +5,7 @@ import {
   isIsolatedExecution,
   runWithExecution,
   type ExecutionContext,
-} from "./execution-context";
+} from "@/lib/runtime/execution-context";
 
 function isolatedTurnContext(): ExecutionContext {
   const context = createIsolatedExecution();

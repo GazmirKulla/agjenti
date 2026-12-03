@@ -8,7 +8,7 @@ import {
   runWithExecution,
   snapshotExternalActions,
 } from "./execution-context";
-import { isolatedWithoutAdapters, runIsolated } from "./isolated-run";
+import { isolatedWithoutAdapters, runIsolated } from "@/lib/orchestration/isolated-run";
 
 it("locks isolated execution so live context cannot take over", async () => {
   await runIsolated(async () => {

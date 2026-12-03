@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { businessProvisionAdapter } from "./business-provision";
 import type { Action } from "./contracts";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 const { provision, attach } = vi.hoisted(() => ({ provision: vi.fn(), attach: vi.fn() }));
 vi.mock("@/lib/actions/provision", () => ({ provisionBusiness: provision }));
 vi.mock("@/lib/prospects/instagram-scan", () => ({ attachProspectScanToInvitation: attach }));

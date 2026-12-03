@@ -4,7 +4,7 @@ import type { AgentTurnParams, AgentTurnResult } from "./process-agent-turn";
 import type { OrderCustomerIdentity } from "@/lib/orders/own-orders";
 import type { BookingEffectGuard } from "@/lib/calendar/service";
 import { isIsolatedExecution } from "@/lib/runtime/execution-context";
-import { runIsolated } from "@/lib/runtime/isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 
 export type ConversationMessageParams = AgentTurnParams & {
   /** Server webhook identity, never accepted from chat text or preview state. */

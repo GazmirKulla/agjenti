@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { IsolationViolation } from "./execution-context";
-import { runIsolated } from "./isolated-run";
+import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { createServiceSupabase } from "@/lib/supabase/service";
 
 afterEach(() => vi.unstubAllEnvs());
