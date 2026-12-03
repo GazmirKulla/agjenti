@@ -8,7 +8,6 @@ import { CommunicationEditor, type CommunicationEditorAgent } from "@/components
 import { prepareCommunicationConfiguration, saveCommunicationConfiguration } from "@/lib/agents/communication-configuration";
 import { loadAgentLimit, prepareManagedAgent, readAgentConfigurations, saveManagedAgent } from "@/lib/agents/manage";
 import { ActionForm } from "@/components/dashboard/action-form";
-import Link from "next/link";
 import { PageHeading } from "@/components/dashboard/ui";
 import { revalidatePath } from "next/cache";
 import { getSessionUser, requireBusinessAccess, type BusinessRow } from "@/lib/tenant/access";
@@ -91,11 +90,7 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
         level={embedded ? 2 : 1}
         title="Komunikimi dhe stafi"
         description={`Si flet dhe çfarë bën Agjenti me klientët e ${business.name} në Instagram dhe WhatsApp. Kontaktet dhe orari janë te Biznesi, çmimet dhe faktet te Njohuritë.`}
-      >
-        <div className="agent-heading-actions">
-          <Link href={`/b/${slug}/agents/memory`} className="btn btn-ghost">Preferencat dhe shembujt</Link>
-        </div>
-      </PageHeading>
+      />
       <AgentSpace test={<TopicTest slug={slug} businessId={business.id} businessName={business.name} userId={userId} />}>
       <div className="agent-page">
         <div className="agent-page-main">

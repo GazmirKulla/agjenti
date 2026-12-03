@@ -5,6 +5,7 @@ import { BehaviorOrders } from "@/components/agents/behavior-orders";
 import { BehaviorBookings } from "@/components/agents/behavior-bookings";
 import { BehaviorTabs } from "@/components/agents/behavior-tabs";
 import { PageHeading } from "@/components/dashboard/ui";
+import { TrainingMemory } from "@/components/agents/training-memory";
 import { WorkflowSettings, type WorkflowQuery } from "@/components/workflows/workflow-settings";
 import { agentBehaviorTabs } from "@/lib/dashboard/navigation/behavior";
 import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
@@ -29,8 +30,14 @@ export default async function AgentProcessPage({ params, searchParams }: {
     orders: <BehaviorOrders {...panelProps} />,
     bookings: <BehaviorBookings {...panelProps} />,
     workflows: <WorkflowSettings slug={slug} businessId={business.id} query={query} embedded />,
+    memory: <>
+      <PageHeading level={2} title="Preferencat dhe shembujt" description="Shembuj përgjigjesh dhe mësime për procese të caktuara. Toni dhe stili për gjithë biznesin ndryshohen te Udhëzimet." />
+      <TrainingMemory target={{ slug }} />
+    </>,
   };
-  const tabs = agentBehaviorTabs(profile.navigationItems).map(tab => ({
+  // Preferences and examples are a tab here only; the links elsewhere still open /agents/memory.
+  const behaviorTabs = [...agentBehaviorTabs(profile.navigationItems), { id: "memory" as const, path: "agents/memory", label: "Preferencat dhe shembujt", icon: "history" }];
+  const tabs = behaviorTabs.map(tab => ({
     ...tab,
     panel: <Suspense fallback={<p role="status" className="muted-copy">Po ngarkohet…</p>}>{panels[tab.id]}</Suspense>,
   }));
