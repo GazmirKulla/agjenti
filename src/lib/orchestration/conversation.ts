@@ -22,17 +22,12 @@ import { runProcessTurn } from "./run-turn";
 import { businessProvisionAdapter } from "./business-provision";
 import { processPreparedRequest } from "./prepared-request";
 import { composeProcessReply } from "./respond";
-import { bookingAdapter } from "./booking";
 import { orderStatusAdapter } from "./order-status";
 import { serviceContext } from "./service-context";
 import { orderDomain } from "./order-domain";
-import type { DomainSetup, EffectScope } from "./turn-domains";
-import { bookingContext } from "./booking-context";
-import { bookingToolPolicy, bookingFields } from "./booking-definition";
-import { availableSlots, nextFreeSlots } from "@/lib/calendar/service";
-import { zonedParts } from "@/lib/calendar/model";
-import { bookingManageContext, bookingChangeAdapter, bookingStatusAdapter, readOwnBookings } from "./booking-manage";
-import { bookingChangeToolPolicy, bookingManageFields, bookingMineToolPolicy } from "./booking-manage-definition";
+import { bookingDomain } from "./booking-domain";
+import { readBookingChanges } from "./booking-change-domain";
+import { emptyDomainContext, type AvailabilityRow, type DomainSetup, type EffectScope } from "./turn-domains";
 import { loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import type { ProcessVersion } from "./linear-definition";
 import { processTrainingContext } from "./training-context";
@@ -82,11 +77,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The business's optional customer details shape the order questions and the review.
   const optionalCustomer = await readOptionalCustomerFields(params.businessId);
   for (const version of versions.values()) withCustomerPolicy(version, optionalCustomer);
-  // The customer's own bookings, read by the verified channel identity: the only ones a process can show or change.
-  const hasManage = [...versions.values()].some(v => v.graph.nodes.some(n => n.kind === "booking_manage"));
+  // The channel identity counts only for this conversation; a booking change reads the customer's own bookings with it.
   const ownIdentity = params.customerIdentity && (!params.processTransport || params.customerIdentity.conversationId === params.processTransport.conversationId) ? params.customerIdentity : undefined;
-  const manage = bookingManageContext([...versions.values()], hasManage ? await readOwnBookings(params.businessId, ownIdentity) : null);
-  const definitions = manage.definitions([...versions.values()].flatMap(compileProcessVersion));
+  const changes = await readBookingChanges(params.businessId, [...versions.values()], ownIdentity);
+  const definitions = changes.definitions([...versions.values()].flatMap(compileProcessVersion));
   const editorStep = (version: ProcessVersion, stepId: string) => visualNodeForStep(version, stepId);
   if (!existing && leftoverSession(params.state)) throw new TransitionError("process_session_restart_required");
   const started = Date.now(), deadline = started + 38000;
@@ -97,28 +91,20 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const db = createServiceSupabase();
   // A conversation still inside an owner's process stops when the module is off; its progress is kept.
   if (!ownAllowed && definitions.some(d => !versions.get(d.versionId)?.automatic)) throw new CapabilityEnforcementError("module_disabled", "Workflow është çaktivizuar. Progresi yt është ruajtur.");
-  const hasBookings = [...versions.values()].some(v => v.graph.nodes.some(n => n.kind === "booking"));
-  const hasBookingCalendar = hasBookings || hasManage;
   let state: Snapshot = existing ? structuredClone(existing) : { ...initialSnapshot(params.businessId, transport?.conversationId ?? randomUUID(), mode), revision: transport?.revision ?? 0 };
-  const setup: DomainSetup = { businessId: params.businessId, mode, modules, versions: [...versions.values()], definitions, current, transport,
+  const setup: DomainSetup = { businessId: params.businessId, mode, modules, versions: [...versions.values()], currentVersions, definitions, current, transport,
     customerIdentity: params.customerIdentity, ownIdentity };
-  const domains = [orderDomain(setup)];
+  // Each request kind in one place; the order is the order of their catalog pins (products, then services).
+  const domains = [orderDomain(setup), bookingDomain(setup), changes.domain(setup)];
   const catalogPins = [
     ...(state.catalogPresentation?.entities.map(entity => ({ kind: state.catalogPresentation!.kind, id: entity.id })) ?? []),
-    ...Object.values(state.instances).flatMap(instance => {
-      const pins = domains.flatMap(domain => domain.pins?.(instance) ?? []);
-      for (const version of versions.values()) for (const node of version.graph.nodes.filter(n => n.kind === "booking")) {
-        const serviceId = instance.facts[bookingFields(node.id).key("serviceId")]?.value;
-        if (typeof serviceId === "string") pins.push({ kind: "service", id: serviceId });
-      }
-      return pins;
-    }),
+    ...Object.values(state.instances).flatMap(instance => domains.flatMap(domain => domain.pins?.(instance) ?? [])),
     ...(params.referencedProductIds ?? []).map(id => ({ kind: "product" as const, id })),
   ];
-  const [agentRead, grounding, calendarRead, journey, profileMemory, businessRead] = await Promise.all([
+  const [agentRead, grounding, domainReads, journey, profileMemory, businessRead] = await Promise.all([
     db.from("ai_agents").select(agentConfigurationColumns).eq("business_id", params.businessId).eq("is_active", true).maybeSingle(),
     readBusinessGrounding(db, params.businessId, modules, catalogPins),
-    hasBookingCalendar ? db.from("business_calendar_settings").select("timezone,agent_booking_enabled").eq("business_id", params.businessId).maybeSingle() : { data: null, error: null },
+    Promise.all(domains.map(domain => domain.context?.() ?? {})),
     loadBusinessProcess(params.businessId),
     // The same contact the Inbox shows (saved customer, latest order, agent memory), for this verified conversation only.
     ownIdentity?.instagramParticipantId ? readAgentContact(params.businessId, ownIdentity) : Promise.resolve(undefined),
@@ -136,20 +122,12 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // Chat Lab reads the account itself before the isolated turn and hands the result in.
   const prospectRead = mode === "live" && transport ? prospectTurnContext({ businessId: params.businessId, conversationId: transport.conversationId, message: params.message, deadline, sender: params.prospectSender })
     : Promise.resolve(mode === "test" ? params.prospectPreview : undefined);
-  const bookingLookups = !calendarRead.error && calendarRead.data?.agent_booking_enabled ? currentVersions.flatMap(version => {
-    if (version.graph.version !== 2) return [];
-    return version.graph.flows.flatMap(flow => {
-      const definition = definitions.find(d => d.versionId === version.id && d.id === flow.id);
-      const canBook = version.graph.nodes.some(n => n.kind === "booking" && flow.nodeIds.includes(n.id) &&
-        definition?.steps.some(s => s.id === bookingFields(n.id).key("create") && s.kind === "effect" && s.tool === "booking.create"));
-      return canBook ? [{ definitionId: flow.id, versionId: version.id, serviceIds: flow.serviceIds ?? [] }] : [];
-    });
-  }) : [];
+  const { bookingLookups, businessTimezone } = Object.assign({ ...emptyDomainContext }, ...domainReads);
   // Relative and partial dates ("të martën", "data 27") are read in the business's own calendar.
-  const businessZone = (!calendarRead.error ? calendarRead.data?.timezone : null) ?? (!businessRead.error ? businessRead.data?.timezone : null) ?? null;
+  const businessZone = businessTimezone ?? (!businessRead.error ? businessRead.data?.timezone : null) ?? null;
   const context = {
     bookingLookups,
-    businessTimezone: !calendarRead.error ? calendarRead.data?.timezone ?? null : null,
+    businessTimezone,
     instructions: agent?.instructions ?? "", communication: agent?.communication,
     businessProcess: businessProcessContext(journey.process),
     profile: businessRead.error || !businessRead.data ? undefined : agentProfileContext(readProfile(businessRead.data.public_profile), businessRead.data.name, businessRead.data.timezone ?? null),
@@ -176,12 +154,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   trace?.({ stage: "tools", label: "Process business sources loaded", data: { knowledge: grounding.knowledge.status, products: grounding.products.status, services: grounding.services.status, readOnly: true } });
   const tools: ToolPolicy[] = [];
   if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "orders.status"))) tools.push({ key: "orders.status", version: 1, effect: "read", approval: "none", allowed: !modules || modules.includes("orders"), inputs: [] });
-  const booking = bookingContext([...versions.values()]);
   const services = serviceContext([...versions.values()]);
   for (const domain of domains) tools.push(...await domain.tools?.() ?? []);
-  if (hasBookings) tools.push(bookingToolPolicy(!modules || modules.includes("bookings") && modules.includes("services")));
-  if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "booking.mine"))) tools.push(bookingMineToolPolicy(!modules || modules.includes("bookings")));
-  if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "booking.change"))) tools.push(bookingChangeToolPolicy(!modules || modules.includes("bookings") && modules.includes("services")));
   if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "business.provision"))) {
     const permission = await db.rpc("can_execute_business_action", { p_business: params.businessId, p_user: null, p_action: "business.provision", p_automated: true });
     tools.push({ key: "business.provision", version: 1, effect: "write", approval: "required", allowed: !permission.error && permission.data === true && !!current,
@@ -191,18 +165,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const env: Environment = { mode, now: Date.now(), definitions, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
     bindDependencies: (instance, eventId) => { for (const domain of domains) domain.bindDependencies?.(instance, eventId); },
     resolveDefinition: (definition, instance) => domains.reduce((resolved, domain) => domain.resolveDefinition?.(resolved, instance) ?? resolved, definition),
-    serverFacts: (definition, instance) => ({ ...booking.serverFacts(definition, instance), ...manage.serverFacts(definition, instance),
-      ...Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
+    serverFacts: (definition, instance) => ({ ...Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
     onStep: step => {
       const version = versions.get(step.versionId);
       const editorNodeId = version ? editorStep(version, step.stepId) : step.stepId;
       traversed.push(editorNodeId);
       trace?.({ stage: "workflow", label: "Process step evaluated", data: { ...step, editorNodeId, businessId: params.businessId, executionMode: mode } });
     } };
-  // An unfinished request about a booking that can no longer change ends before the message is read.
-  const retired = state.pendingTurn ? [] : manage.retireStale(state);
-  if (retired.length) trace?.({ stage: "workflow", label: "Stale booking requests ended", data: { instanceIds: retired, reason: "booking_no_longer_changeable" } });
-  if (hasBookings) await booking.prepare(state, definitions);
+  for (const domain of domains) domain.retire?.(state, trace);
   for (const domain of domains) await domain.prepare?.(state, definitions);
   await services.prepare(state, definitions);
   const beforeRevision = state.revision;
@@ -211,12 +181,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const effectScope: EffectScope | undefined = transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport, instance: id => state.instances[id] } : undefined;
   const adapters = [businessProvisionAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId,
     lease: transport, versionForInstance: id => state.instances[id]?.versionId } : undefined),
-    bookingAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport,
-      definitionForInstance: id => state.instances[id] } : undefined),
     orderStatusAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: params.customerIdentity } : undefined),
-    ...domains.flatMap(domain => domain.adapters?.(effectScope) ?? []),
-    bookingStatusAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: ownIdentity } : undefined),
-    bookingChangeAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: ownIdentity, lease: transport } : undefined)];
+    ...domains.flatMap(domain => domain.adapters?.(effectScope) ?? [])];
   // The process state before this turn, to tell which capabilities started or ended in it.
   const startState = structuredClone(state);
   // The interpretation's reading that this customer needs a person, and what the business wants then.
@@ -233,7 +199,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       }) } : undefined,
       products: context.products.records.map(row => ({ id: row.id, name: row.name })),
       services: context.services.records.map(row => ({ id: row.id, name: row.name })),
-      ...(hasManage ? { customerBookings: manage.observation } : {}),
+      ...Object.assign({}, ...domains.map(domain => domain.observationExtras?.() ?? {})),
       ...(businessZone ? { businessTime: businessTime(env.now, businessZone) } : {}),
     };
   };
@@ -248,7 +214,6 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     interpret: async () => {
       const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
         observationExtras: observationExtras(state) });
-      if (hasBookings) await booking.prepare(state, definitions, interpretation.observation);
       for (const domain of domains) await domain.prepare?.(state, definitions, interpretation.observation);
       await services.prepare(state, definitions, interpretation.observation);
       modelUsed = interpretation.model;
@@ -256,7 +221,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       interest = interpretation.observation.interest;
       trace?.({ stage: "ai", label: "Process observation validated", data: { ...interpretation.observation, model: interpretation.model,
         responseId: interpretation.responseId, usage: { input_tokens: interpretation.inputTokens, output_tokens: interpretation.outputTokens } } });
-      return manage.withoutServerChoice(interpretation.observation);
+      return domains.reduce((observation, domain) => domain.observe?.(observation) ?? observation, interpretation.observation);
     },
     // A product named for the first time in this message adds its own questions (format, text, photo…), which the
     // first reading could not see: the same message, and the customer's earlier ones in this request, are read
@@ -287,74 +252,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   let handoff = notices.some(n => n.kind === "handoff");
   if (handoff && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
   if (handoff && mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
-  // Free times the server verified, in the business's local time: for the day the customer chose, or the
-  // first free times of the coming days while no date is known yet. Chat Lab reads them from the hours only.
-  const availability: { instanceId: string | null; serviceId: string; date: string; starts: string[]; status: string }[] = [];
-  const timezone = context.businessTimezone;
-  const localTimes = (slots: { start: string }[], zone: string) => slots.map(slot => { const p = zonedParts(slot.start, zone); return `${p.date} ${p.time}`; });
-  const addAvailability = async (instanceId: string | null, serviceId: string, date: unknown, excludeBookingId?: string) => {
-    try {
-      if (!timezone) throw new Error("calendar_timezone_unverified");
-      if (typeof date === "string") {
-        const slots = await availableSlots(params.businessId, serviceId, date, excludeBookingId);
-        availability.push({ instanceId, serviceId, date, starts: localTimes(slots, timezone), status: "complete" });
-      } else availability.push({ instanceId, serviceId, date: "next_days", starts: localTimes(await nextFreeSlots(params.businessId, serviceId, timezone, 7, 8, excludeBookingId), timezone), status: "partial" });
-    } catch { availability.push({ instanceId, serviceId, date: typeof date === "string" ? date : "next_days", starts: [], status: "unverified" }); }
-  };
-  if (hasBookingCalendar && (mode === "live" || isIsolatedExecution())) {
-    for (const instance of Object.values(state.instances).filter(i => i.id === state.focusId && (i.status === "waiting_input" || i.status === "waiting_approval"))) {
-      const version = versions.get(instance.versionId);
-      if (definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId)?.collection) continue;
-      for (const node of version?.graph.nodes.filter(n => n.kind === "booking") ?? []) {
-        const { key } = bookingFields(node.id), serviceId = instance.facts[key("serviceId")]?.value;
-        if (typeof serviceId !== "string" || !definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId)?.steps
-          .some(s => s.id === key("create") && s.kind === "effect" && s.tool === "booking.create")) continue;
-        const date = instance.facts[key("date")]?.value;
-        await addAvailability(instance.id, serviceId, date);
-        if (instance.stepId === key("review") && instance.wait?.kind === "approval") {
-          const availabilityRead = availability.at(-1)!;
-          const requested = `${date} ${instance.facts[key("time")]?.value}`;
-          const review = notices.findIndex(n => n.kind === "approval" && n.targetId === instance.wait!.id);
-          if (!availabilityRead.starts.includes(requested)) {
-            delete instance.wait.presentedAt;
-            if (review >= 0) notices[review] = { kind: "clarify", instanceId: instance.id, reason: availabilityRead.status === "unverified" ? "availability_unverified" : "slot_unavailable",
-              text: availabilityRead.status === "unverified" ? "Could not verify this appointment time. Keep the details for a retry." :
-                "This time is unavailable. Ask for another time using the verified alternatives; keep the other booking details." };
-          } else if (review < 0 && instance.wait.presentedAt === undefined && instance.wait.expiresAt > Date.now() && !notices.length) {
-            // A previous read may have failed before the customer could see the review.
-            const step = definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId)?.steps.find(s => s.id === instance.stepId);
-            if (step?.kind === "confirm") notices.push({ kind: "approval", instanceId: instance.id, targetId: instance.wait.id, text: step.label });
-          }
-        }
-      }
-      for (const node of version?.graph.nodes.filter(n => n.kind === "booking_manage") ?? []) {
-        const { key } = bookingManageFields(node.id), serviceId = instance.facts[key("serviceId")]?.value, bookingId = instance.facts[key("bookingId")]?.value;
-        // Moving a booking: its own time does not count as taken. Chat Lab never reads a live booking.
-        // Without a new date yet, the whole day of the current booking is read (a move often changes only the
-        // time); the next free days follow as a partial list.
-        if (instance.facts[key("action")]?.value === "reschedule" && typeof serviceId === "string" && typeof bookingId === "string" && !isIsolatedExecution()) {
-          const date = instance.facts[key("date")]?.value, current = instance.facts[key("startsAt")]?.value;
-          const currentDate = typeof current === "string" ? current.slice(0, 10) : undefined;
-          if (typeof date === "string") await addAvailability(instance.id, serviceId, date, bookingId);
-          else {
-            if (currentDate) await addAvailability(instance.id, serviceId, currentDate, bookingId);
-            await addAvailability(instance.id, serviceId, undefined, bookingId);
-          }
-        }
-      }
-    }
-  }
-  const lookup = state.pendingTurn?.availabilityQuery;
-  if (lookup && bookingLookups.some(flow => flow.versionId === lookup.versionId && flow.definitionId === lookup.definitionId &&
-    (!flow.serviceIds.length || flow.serviceIds.includes(lookup.serviceId))) &&
-    context.services.records.some(row => row.id === lookup.serviceId && row.booking_enabled)) {
-    const alreadyRead = availability.some(a => a.serviceId === lookup.serviceId && a.date === (lookup.date ?? "next_days") &&
-      a.instanceId && state.instances[a.instanceId]?.definitionId === lookup.definitionId && state.instances[a.instanceId]?.versionId === lookup.versionId);
-    if (!alreadyRead) await addAvailability(null, lookup.serviceId, lookup.date);
-  }
-  for (const row of availability) {
-    const base = { capability: "customer.availability", conversationId: state.conversationId, ref: `${event.id}:${row.serviceId}:${row.date}` };
-    capabilityEvents.push({ ...base, point: "started" }, { ...base, point: row.status === "unverified" ? "unverified" : row.starts.length ? "available" : "no_slots" });
+  // Reads each domain makes after the state machine moved (free times the server verified), for the reply.
+  const availability: AvailabilityRow[] = [];
+  for (const domain of domains) {
+    const after = await domain.afterTurn?.({ state, notices, eventId: event.id, services: context.services.records });
+    if (after) { availability.push(...after.availability ?? []); capabilityEvents.push(...after.events); }
   }
   const [training, documents] = await Promise.all([
     processTrainingContext(state, versions, params.message, mode === "test" ? params.trainingPreview?.memories : undefined),
