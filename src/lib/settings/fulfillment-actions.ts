@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { storeFulfillment } from "@/lib/settings/store";
+import { storeFulfillment } from "./store";
 import { ConfigurationError, saveConfiguration } from "@/lib/agent-configuration/service";
-import { proposeFulfillmentFromKnowledge, ProposalUnavailable, type FulfillmentProposal } from "./from-knowledge";
+import { proposeFulfillmentFromKnowledge, ProposalUnavailable, type FulfillmentProposal } from "@/lib/fulfillment/from-knowledge";
 
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 

@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { withAiUsage } from "@/lib/ai/usage";
-import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/ai/model-roles";
+import { structured } from "@/lib/ai/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { DELIVERY_FIELDS, FEE_MODES, fulfillmentConfigError, METHOD_KINDS, PAYMENT_KINDS, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "./model";
 
@@ -18,21 +17,19 @@ export type KnowledgeSource = { id: string; title: string; stamp: string; eviden
 export type FulfillmentProposal = { config: FulfillmentConfig; sources: KnowledgeSource[] };
 type Entry = { id: string; title: string; body: string; updated_at: string };
 
-const nullableNumber = { type: ["number", "null"] }, nullableString = { type: ["string", "null"] };
-const schema = { type: "object", additionalProperties: false, required: ["methods", "payments", "sources"], properties: {
-  methods: { type: "array", items: { type: "object", additionalProperties: false,
-    required: ["kind", "label", "feeMode", "flatFee", "freeAbove", "eta", "zones", "asks", "payments", "evidence"], properties: {
-      kind: { type: "string", enum: [...METHOD_KINDS] }, label: { type: "string" }, feeMode: { type: "string", enum: [...FEE_MODES] },
-      flatFee: nullableNumber, freeAbove: nullableNumber, eta: nullableString,
-      zones: { type: "array", items: { type: "object", additionalProperties: false, required: ["label", "fee", "isFallback"], properties: {
-        label: { type: "string" }, fee: { type: "number" }, isFallback: { type: "boolean" } } } },
-      asks: { type: "array", items: { type: "string", enum: [...DELIVERY_FIELDS] } },
-      payments: { type: "array", items: { type: "string" } }, evidence: { type: "string" } } } },
-  payments: { type: "array", items: { type: "object", additionalProperties: false, required: ["kind", "label", "instructions", "evidence"], properties: {
-    kind: { type: "string", enum: [...PAYMENT_KINDS] }, label: { type: "string" }, instructions: nullableString, evidence: { type: "string" } } } },
-  sources: { type: "array", items: { type: "object", additionalProperties: false, required: ["index", "evidence"], properties: {
-    index: { type: "integer" }, evidence: { type: "string" } } } },
-} };
+/** The shape the model is asked to fill; `readProposal` then keeps only what an entry states. */
+const evidence = z.string();
+const schema = z.object({
+  methods: z.array(z.object({
+    kind: z.enum(METHOD_KINDS), label: z.string(), feeMode: z.enum(FEE_MODES),
+    flatFee: z.number().nullable(), freeAbove: z.number().nullable(), eta: z.string().nullable(),
+    zones: z.array(z.object({ label: z.string(), fee: z.number(), isFallback: z.boolean() })),
+    asks: z.array(z.enum(DELIVERY_FIELDS)),
+    payments: z.array(z.string()), evidence,
+  })),
+  payments: z.array(z.object({ kind: z.enum(PAYMENT_KINDS), label: z.string(), instructions: z.string().nullable(), evidence })),
+  sources: z.array(z.object({ index: z.number().int(), evidence })),
+});
 
 const clean = (value: unknown, max: number) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 const fee = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000 ? Math.round(value * 100) / 100 : null;
@@ -94,15 +91,11 @@ export async function proposeFulfillmentFromKnowledge(businessId: string): Promi
   if (error) throw new Error("Njohuritë nuk u lexuan. Provo përsëri.");
   const entries = (data ?? []).filter(entry => entry.intent_key !== "service") as Entry[];
   if (!entries.length) return { config: { methods: [], payments: [] }, sources: [] };
-  if (!process.env.OPENAI_API_KEY?.trim()) throw new ProposalUnavailable();
-  let raw: unknown;
-  try {
-    const response = await withAiUsage(businessId, () => new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 45000, maxRetries: 0 }).responses.create({
-      model: modelFor("utility"), store: false, max_output_tokens: 4000, instructions: FULFILLMENT_FROM_KNOWLEDGE_PROMPT(),
-      input: JSON.stringify({ entries: entries.map((entry, index) => ({ index, title: entry.title.slice(0, 500), body: entry.body.slice(0, 3000) })) }),
-      text: { format: { type: "json_schema", name: "fulfillment_from_knowledge", strict: true, schema } },
-    }));
-    raw = JSON.parse(response.output_text);
-  } catch { throw new ProposalUnavailable(); }
-  return readProposal(raw, entries);
+  const answer = await structured({
+    role: "utility", name: "fulfillment_from_knowledge", schema, businessId, timeoutMs: 45000, maxOutputTokens: 4000,
+    instructions: FULFILLMENT_FROM_KNOWLEDGE_PROMPT(),
+    input: JSON.stringify({ entries: entries.map((entry, index) => ({ index, title: entry.title.slice(0, 500), body: entry.body.slice(0, 3000) })) }),
+  });
+  if (!answer.ok) throw new ProposalUnavailable();
+  return readProposal(answer.value, entries);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { proposeFulfillment, saveFulfillment } from "@/lib/fulfillment/actions";
+import { proposeFulfillment, saveFulfillment } from "@/lib/settings/fulfillment-actions";
 import type { KnowledgeSource } from "@/lib/fulfillment/from-knowledge";
 import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
 import f from "./fulfillment-editor.module.css";

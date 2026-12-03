@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { isTransportId } from "@/lib/conversations/transport-access";
 import { loadWebhookAccount } from "@/lib/couriers/accounts";
-import { recordTracking } from "@/lib/couriers/shipments";
+import { findElitePostShipment, recordTracking } from "@/lib/couriers/shipments";
 import { readElitePostNotice, verifyElitePostSignature } from "@/lib/couriers/webhook";
-import { createServiceSupabase } from "@/lib/supabase/service";
 
 type Context = { params: Promise<{ accountId: string }> };
 
@@ -25,12 +24,11 @@ export async function POST(request: Request, context: Context) {
   try { raw = JSON.parse(body); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
   const notice = readElitePostNotice(raw);
   if (!notice) return NextResponse.json({ received: true, ignored: true });
-  const db = createServiceSupabase();
-  const { data: shipment, error } = await db.from("order_shipments").select("id").eq("business_id", account.businessId).eq("provider", "elite_post")
-    .ilike("tracking_code", notice.trackingCode.replace(/[%_\\]/g, "\\$&")).maybeSingle();
-  if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  if (!shipment) return NextResponse.json({ received: true, ignored: true });
-  try { await recordTracking(shipment.id, [notice.entry], "webhook"); }
+  let shipmentId: string | null;
+  try { shipmentId = await findElitePostShipment(account.businessId, notice.trackingCode); }
+  catch { return NextResponse.json({ error: "unavailable" }, { status: 503 }); }
+  if (!shipmentId) return NextResponse.json({ received: true, ignored: true });
+  try { await recordTracking(shipmentId, [notice.entry], "webhook"); }
   catch { return NextResponse.json({ error: "write_failed" }, { status: 503 }); }
   return NextResponse.json({ received: true });
 }

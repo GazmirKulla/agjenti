@@ -145,6 +145,14 @@ export async function prepareShipment(businessId: string, input: Input): Promise
   };
 }
 
+/** The business's Elite Post shipment with this tracking code (matched without case), or null when it has none. */
+export async function findElitePostShipment(businessId: string, trackingCode: string): Promise<string | null> {
+  const { data, error } = await createServiceSupabase().from("order_shipments").select("id").eq("business_id", businessId).eq("provider", "elite_post")
+    .ilike("tracking_code", trackingCode.replace(/[%_\\]/g, "\\$&")).maybeSingle();
+  if (error) throw new ShipmentError("Dërgesa nuk u lexua.");
+  return data?.id ?? null;
+}
+
 /** Keeps tracking entries (each once) and the newest as the shipment's status. */
 export async function recordTracking(shipmentId: string, entries: ElitePostTrackingEntry[], source: "webhook" | "refresh" | "create") {
   if (!entries.length) return;
