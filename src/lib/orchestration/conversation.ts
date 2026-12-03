@@ -19,14 +19,14 @@ import { businessTime } from "./observation";
 import { recordPresentation, definitionFor, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
-import { businessProvisionAdapter } from "./business-provision";
 import { processPreparedRequest } from "./prepared-request";
 import { composeProcessReply } from "./respond";
-import { orderStatusAdapter } from "./order-status";
-import { serviceContext } from "./service-context";
 import { orderDomain } from "./order-domain";
 import { bookingDomain } from "./booking-domain";
 import { readBookingChanges } from "./booking-change-domain";
+import { serviceDomain } from "./service-domain";
+import { orderStatusDomain } from "./order-status-domain";
+import { businessProvisionDomain } from "./business-provision-domain";
 import { emptyDomainContext, type AvailabilityRow, type DomainSetup, type EffectScope } from "./turn-domains";
 import { loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import type { ProcessVersion } from "./linear-definition";
@@ -95,7 +95,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const setup: DomainSetup = { businessId: params.businessId, mode, modules, versions: [...versions.values()], currentVersions, definitions, current, transport,
     customerIdentity: params.customerIdentity, ownIdentity };
   // Each request kind in one place; the order is the order of their catalog pins (products, then services).
-  const domains = [orderDomain(setup), bookingDomain(setup), changes.domain(setup)];
+  const domains = [orderDomain(setup), bookingDomain(setup), changes.domain(setup), serviceDomain(setup), orderStatusDomain(setup), businessProvisionDomain(setup)];
   const catalogPins = [
     ...(state.catalogPresentation?.entities.map(entity => ({ kind: state.catalogPresentation!.kind, id: entity.id })) ?? []),
     ...Object.values(state.instances).flatMap(instance => domains.flatMap(domain => domain.pins?.(instance) ?? [])),
@@ -153,19 +153,12 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   trace?.({ stage: "context", label: "Knowledge in reply context", data: { knowledgeIds: context.knowledge.records.map(record => record.id), status: context.knowledge.status, reason: context.knowledge.reason ?? null } });
   trace?.({ stage: "tools", label: "Process business sources loaded", data: { knowledge: grounding.knowledge.status, products: grounding.products.status, services: grounding.services.status, readOnly: true } });
   const tools: ToolPolicy[] = [];
-  if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "orders.status"))) tools.push({ key: "orders.status", version: 1, effect: "read", approval: "none", allowed: !modules || modules.includes("orders"), inputs: [] });
-  const services = serviceContext([...versions.values()]);
   for (const domain of domains) tools.push(...await domain.tools?.() ?? []);
-  if (definitions.some(d => d.steps.some(s => s.kind === "effect" && s.tool === "business.provision"))) {
-    const permission = await db.rpc("can_execute_business_action", { p_business: params.businessId, p_user: null, p_action: "business.provision", p_automated: true });
-    tools.push({ key: "business.provision", version: 1, effect: "write", approval: "required", allowed: !permission.error && permission.data === true && !!current,
-      inputs: [{ key: "name", type: "text", required: true, min: 2, max: 120 }, { key: "email", type: "email", required: true }, { key: "description", type: "text", required: false, max: 2000 }] });
-  }
   const traversed: string[] = [];
   const env: Environment = { mode, now: Date.now(), definitions, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
     bindDependencies: (instance, eventId) => { for (const domain of domains) domain.bindDependencies?.(instance, eventId); },
     resolveDefinition: (definition, instance) => domains.reduce((resolved, domain) => domain.resolveDefinition?.(resolved, instance) ?? resolved, definition),
-    serverFacts: (definition, instance) => ({ ...Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), ...services.serverFacts(definition, instance) }), photoReceived: params.hasPhoto, photoIds: params.photoIds,
+    serverFacts: (definition, instance) => Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), photoReceived: params.hasPhoto, photoIds: params.photoIds,
     onStep: step => {
       const version = versions.get(step.versionId);
       const editorNodeId = version ? editorStep(version, step.stepId) : step.stepId;
@@ -174,15 +167,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     } };
   for (const domain of domains) domain.retire?.(state, trace);
   for (const domain of domains) await domain.prepare?.(state, definitions);
-  await services.prepare(state, definitions);
   const beforeRevision = state.revision;
   const history = params.state?.recentMessages?.length ? params.state.recentMessages : state.history ?? [];
   const event = { id: transport ? `job:${transport.jobId}:customer` : randomUUID(), businessId: params.businessId, conversationId: state.conversationId, message: params.message, actor: "customer" as const };
   const effectScope: EffectScope | undefined = transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport, instance: id => state.instances[id] } : undefined;
-  const adapters = [businessProvisionAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId,
-    lease: transport, versionForInstance: id => state.instances[id]?.versionId } : undefined),
-    orderStatusAdapter(transport ? { businessId: params.businessId, conversationId: state.conversationId, identity: params.customerIdentity } : undefined),
-    ...domains.flatMap(domain => domain.adapters?.(effectScope) ?? [])];
+  const adapters = domains.flatMap(domain => domain.adapters?.(effectScope) ?? []);
   // The process state before this turn, to tell which capabilities started or ended in it.
   const startState = structuredClone(state);
   // The interpretation's reading that this customer needs a person, and what the business wants then.
@@ -215,7 +204,6 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
         observationExtras: observationExtras(state) });
       for (const domain of domains) await domain.prepare?.(state, definitions, interpretation.observation);
-      await services.prepare(state, definitions, interpretation.observation);
       modelUsed = interpretation.model;
       escalation = interpretation.observation.escalation;
       interest = interpretation.observation.interest;
