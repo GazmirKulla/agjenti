@@ -1,7 +1,7 @@
 import { readOrderNumber } from "@/lib/orders/number";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
-import { loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
+import { loadProcessVersion, compileProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import { TransitionError, type Instance } from "./contracts";
 import { digest } from "./definition";
 import { readOrderStock, readOrderTerms } from "./order-context";
@@ -29,7 +29,7 @@ export function orderAdapter(scope?: { businessId: string; conversationId: strin
         : [{ input: action.input, instance }];
       if (items.some(item => !item.instance)) return { status: "failed", output: { code: "invalid_order_scope" } };
       try {
-        const version = withCustomerPolicy(await loadProcessVersion(scope.businessId, instance.versionId), await readOptionalCustomerFields(scope.businessId));
+        const version = withCustomerPolicy(await loadProcessVersion(scope.businessId, instance.versionId), await readOptionalCustomerFields(scope.businessId), await readCheckoutFulfillment(scope.businessId));
         const definition = version ? compileProcessVersion(version).find(d => d.id === instance.definitionId) : undefined;
         const step = definition?.steps.find(s => s.id === action.stepId);
         if (!definition || definition.collection || definition.policyKey !== instance.policyKey || step?.kind !== "effect" || step.tool !== "order.create") return { status: "failed", output: { code: "order_definition_unavailable" } };

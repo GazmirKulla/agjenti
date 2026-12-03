@@ -1,20 +1,56 @@
 import type { Field, ProcessDefinition, Step, ToolPolicy } from "./contracts";
 import { digest } from "./definition";
+import { quoteFulfillment, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
 /** Bounds of an order quantity; the database checks the same (order_unit_quantity_ok). A product
  * without a price unit is always one item; one priced per unit (m³, m…) takes up to three decimals. */
 export const orderQuantityBounds = { min: 0.001, max: 100000, step: 0.001 } as const;
-export const orderInputNames = ["productId", "productName", "unitAmount", "currency", "quantity", "options", "lines", "name", "phone", "city", "address"] as const;
+export const orderInputNames = ["productId", "productName", "unitAmount", "currency", "quantity", "options", "lines", "name", "phone", "city", "address", "fulfillment"] as const;
 /** At most this many items in one order; the database checks the same (submit_process_order). */
 export const MAX_BASKET_LINES = 10;
 /** The wait of an item that is ready for the basket's single review and order. */
 export const BASKET_EVENT = "order_checkout";
 /** Customer details a business may make optional; the name is always asked. */
 export const OPTIONAL_CUSTOMER_FIELDS = ["phone", "city", "address"] as const;
-/** `optional`: the business's optional customer details (businesses.optional_customer_fields); an authored field keeps its own setting. */
-export function orderFields(flowId: string, authored: Field[] = [], profileFields?: string[], optional: readonly string[] = []) {
-  const prefix = `order_${digest(flowId).slice(0, 16)}`;
+/** The subject of an order flow's own fields (`${prefix}_productId`…). */
+export const orderPrefix = (flowId: string) => `order_${digest(flowId).slice(0, 16)}`;
+const deliveryLabels: Record<DeliveryFieldKey, string> = { city: "City", address: "Address", zip: "Postal code", floor: "Floor / apartment",
+  landmark: "Landmark near the address", email: "Email", note: "Delivery note", country: "Country" };
+/** The checkout questions of the business's delivery and payment (an active configuration), keyed by method. */
+export function fulfillmentFields(prefix: string, config: FulfillmentConfig) {
+  const m8 = (method: FulfillmentMethod) => digest(method.id).slice(0, 8);
+  const ids = {
+    method: "customer_fulfillment_method",
+    zone: (method: FulfillmentMethod) => `customer_zone_${m8(method)}`,
+    payment: (method: FulfillmentMethod) => `customer_payment_${m8(method)}`,
+    fee: `${prefix}_fulfillmentFee`, snapshot: `${prefix}_fulfillment`,
+  };
+  const payments = (method: FulfillmentMethod) => method.paymentIds.map(id => config.payments.find(p => p.id === id)!).filter(Boolean);
+  const delivery = [...new Set(config.methods.flatMap(m => m.customerFields.map(f => f.key)))].map((name): Field => ({
+    id: `customer_${name}`, subject: "customer", label: deliveryLabels[name], type: name === "email" ? "email" : "text",
+    // Required when a method that asks it requires it; the database checks each method's own rule.
+    required: config.methods.some(m => m.customerFields.some(f => f.key === name && f.required)), max: 500 }));
+  const fields: Field[] = [
+    ...(config.methods.length > 1 ? [{ id: ids.method, subject: "customer", label: "Delivery method", type: "choice", required: true, options: config.methods.map(m => m.label) } as Field] : []),
+    ...config.methods.filter(m => m.feeMode === "zone").map(m => ({ id: ids.zone(m), subject: "customer", label: `Delivery zone (${m.label})`, type: "choice", required: true,
+      options: m.zones.map(z => z.label) }) as Field),
+    ...config.methods.filter(m => payments(m).length > 1).map(m => ({ id: ids.payment(m), subject: "customer", label: `Payment (${m.label})`, type: "choice", required: true,
+      options: payments(m).map(p => p.label) }) as Field),
+    ...delivery,
+    { id: ids.fee, subject: prefix, label: "Delivery fee", type: "number", source: "server", required: true, min: 0 },
+    { id: ids.snapshot, subject: prefix, label: "Delivery and payment as submitted", type: "text", source: "server", required: true, max: 20000 },
+  ];
+  return { ids, fields, payments };
+}
+/**
+ * `optional`: the business's optional customer details (businesses.optional_customer_fields); an authored field keeps its own setting.
+ * `fulfillment`: the business's active delivery and payment; the checkout then asks the name and phone, and the
+ * delivery details belong to the chosen method.
+ */
+export function orderFields(flowId: string, authored: Field[] = [], profileFields?: string[], optional: readonly string[] = [], fulfillment?: FulfillmentConfig | null) {
+  const prefix = orderPrefix(flowId);
   const key = (name: string) => `${prefix}_${name}`;
-  const customerKeys = profileFields ?? ["name", "phone", "city", "address"];
+  const withDelivery = !profileFields && fulfillment ? fulfillmentFields(prefix, fulfillment) : null;
+  const customerKeys = profileFields ?? (withDelivery ? ["name", "phone"] : ["name", "phone", "city", "address"]);
   const customer = customerKeys.map(name => authored.find(f => f.id === `customer_${name}`) ?? {
     id: `customer_${name}`, subject: "customer", label: name, type: name === "phone" ? "phone" : name === "email" ? "email" : "text", required: !optional.includes(name),
     ...(name === "name" ? { min: 2, max: 120 } : {}),
@@ -31,9 +67,10 @@ export function orderFields(flowId: string, authored: Field[] = [], profileField
     ].map(f => ({ ...f, subject: prefix, source: "server", required: true }) as Field)),
     // The basket: every ready item of this order, as the server reads it (one JSON line per item).
     ...(profileFields ? [] : [{ id: key("lines"), subject: prefix, label: "Items in this order", type: "text", source: "server", required: false, max: 200000 } as Field]),
+    ...(withDelivery ? withDelivery.fields.filter(f => !authored.some(a => a.id === f.id) || f.source === "server") : []),
   ];
   const inputField = (name: string) => ["name", "phone", "city", "address"].includes(name) ? `customer_${name}` : key(name);
-  return { key, fields, customer, inputField };
+  return { key, fields, customer, inputField, delivery: withDelivery };
 }
 /**
  * The end of an order flow. An item (an instance with a product) refreshes its terms and waits, ready, in the
@@ -41,8 +78,8 @@ export function orderFields(flowId: string, authored: Field[] = [], profileField
  * server) collects the customer's details, reviews every ready item at once and creates one order with them all.
  * A collection-only flow keeps a single review of its one request.
  */
-export function finishOrder(flowId: string, terminal: string, label: string, fields: Field[], collectionOnly = false, profileFields?: string[]): Step[] {
-  const { key, customer, inputField } = orderFields(flowId, fields, collectionOnly ? profileFields ?? [] : undefined);
+export function finishOrder(flowId: string, terminal: string, label: string, fields: Field[], collectionOnly = false, profileFields?: string[], fulfillment?: FulfillmentConfig | null): Step[] {
+  const { key, customer, inputField, delivery } = orderFields(flowId, fields, collectionOnly ? profileFields ?? [] : undefined, [], collectionOnly ? null : fulfillment);
   const id = (name: string) => `order_${digest([flowId, terminal]).slice(0, 16)}_${name}`;
   const review = id("review"), effect = id("create"), done = id("done"), failed = id("failed"), declined = id("declined");
   const collect = (next: string) => customer.map((f, i): Step => ({ id: id(`collect_${i}`), kind: "collect", fieldId: f.id, prompt: f.label, next: i + 1 < customer.length ? id(`collect_${i + 1}`) : next }));
@@ -58,19 +95,55 @@ export function finishOrder(flowId: string, terminal: string, label: string, fie
     ];
   }
   const ready = id("ready"), terms = id("terms"), itemDone = id("item_done"), itemExpired = id("item_expired");
-  const reviewed = [key("lines"), ...customer.map(f => f.id)];
+  // Delivery and payment: the method (when there is a choice), its own details, zone and payment, then the fee.
+  const fulfillmentSteps: Step[] = [];
+  let afterCustomer = review;
+  const shown = delivery ? delivery.fields.filter(f => fields.some(own => own.id === f.id)) : [];
+  if (delivery && fulfillment) {
+    const quote = id("quote"), methods = fulfillment.methods;
+    const branch = (method: FulfillmentMethod) => {
+      const asks = [...method.customerFields.map(f => `customer_${f.key}`), ...(method.feeMode === "zone" ? [delivery.ids.zone(method)] : []),
+        ...(delivery.payments(method).length > 1 ? [delivery.ids.payment(method)] : [])];
+      const stepId = (n: number) => id(`${digest(method.id).slice(0, 8)}_${n}`);
+      asks.forEach((fieldId, n) => {
+        const field = delivery.fields.find(f => f.id === fieldId)!;
+        fulfillmentSteps.push({ id: stepId(n), kind: "collect", fieldId, next: n + 1 < asks.length ? stepId(n + 1) : quote,
+          prompt: field.type === "choice" ? `${field.label}? Options: ${field.options!.join(", ")}` : field.label });
+      });
+      return asks.length ? stepId(0) : quote;
+    };
+    if (methods.length === 1) afterCustomer = branch(methods[0]);
+    else {
+      // The customer's answer is one of the method labels (a choice); each label leads to its own questions.
+      afterCustomer = id("method");
+      const starts = methods.map(branch);
+      fulfillmentSteps.push({ id: afterCustomer, kind: "collect", fieldId: delivery.ids.method, next: id("route_0"),
+        prompt: `How will the customer receive the order? Options: ${methods.map(m => m.label).join(", ")}` });
+      methods.slice(0, -1).forEach((method, i) => fulfillmentSteps.push({ id: id(`route_${i}`), kind: "condition", fieldId: delivery.ids.method, operator: "equals",
+        value: method.label, yes: starts[i], no: i + 2 < methods.length ? id(`route_${i + 1}`) : starts[methods.length - 1] }));
+    }
+    fulfillmentSteps.push({ id: quote, kind: "resolve", fieldIds: [delivery.ids.fee, delivery.ids.snapshot], next: review });
+  }
+  const collectCustomer = customer.map((f, i): Step => ({ id: id(`collect_${i}`), kind: "collect", fieldId: f.id, prompt: f.label, next: i + 1 < customer.length ? id(`collect_${i + 1}`) : afterCustomer }));
+  const reviewed = [key("lines"), ...customer.map(f => f.id), ...shown.map(f => f.id)];
+  const required = [key("lines"), ...customer.map(f => f.id), ...(delivery ? [delivery.ids.fee, delivery.ids.snapshot] : [])];
+  const inputs = Object.fromEntries([...["lines", "name", "phone", "city", "address"].filter(name => name === "lines" || [...customer, ...shown].some(f => f.id === inputField(name)))
+    .map(name => [name, inputField(name)]), ...(delivery ? [["fulfillment", delivery.ids.snapshot]] : [])]);
   return [
-    { id: terminal, kind: "condition", fieldId: key("productId"), operator: "present", yes: terms, no: customer.length ? id("collect_0") : review },
+    { id: terminal, kind: "condition", fieldId: key("productId"), operator: "present", yes: terms, no: customer.length ? id("collect_0") : afterCustomer },
     // The item: its current terms, then ready in the basket until the checkout's order includes it.
     { id: terms, kind: "resolve", fieldIds: ["productName", "unitAmount", "currency", "quantity", "options"].map(key), next: ready },
     { id: ready, kind: "wait", eventType: BASKET_EVENT, timeoutMs: 24 * 3600000, next: itemDone, expired: itemExpired },
     { id: itemDone, kind: "end", label: "This item was ordered with the basket." },
     { id: itemExpired, kind: "end", label: "This item was not ordered in time." },
-    // The checkout: the customer's details, one review of every item, one order.
-    ...collect(review),
-    { id: review, kind: "confirm", fieldIds: reviewed, requiredFieldIds: reviewed, label: "Review every item, its options and price, the total and the delivery details before submitting this order.", yes: effect, no: declined },
-    // Exactly what the review covered: the items (lines) and the customer's details.
-    { id: effect, kind: "effect", tool: "order.create", toolVersion: 1, inputs: Object.fromEntries(["lines", "name", "phone", "city", "address"].map(name => [name, inputField(name)])), next: done, failed },
+    // The checkout: the customer's details, delivery and payment, one review of every item, one order.
+    ...collectCustomer,
+    ...fulfillmentSteps,
+    { id: review, kind: "confirm", fieldIds: reviewed, requiredFieldIds: required, label: delivery
+      ? "Review every item, its options and price, the delivery method, its fee and the total, the delivery details and the payment before submitting this order."
+      : "Review every item, its options and price, the total and the delivery details before submitting this order.", yes: effect, no: declined },
+    // Exactly what the review covered: the items (lines), the customer's details and the delivery and payment.
+    { id: effect, kind: "effect", tool: "order.create", toolVersion: 1, inputs, next: done, failed },
     { id: failed, kind: "end", label: "The order could not be submitted. Explain the verified result; do not claim it was created." },
     { id: declined, kind: "end", label: "The order request was declined. No order was submitted." },
     { id: done, kind: "end", label },
@@ -84,14 +157,16 @@ export function basketBlocks(definition: ProcessDefinition) {
     const terms = definition.steps.find(s => s.id === step.yes);
     const ready = terms?.kind === "resolve" ? definition.steps.find(s => s.id === terms.next) : undefined;
     if (ready?.kind !== "wait" || ready.eventType !== BASKET_EVENT) return [];
-    // The checkout's own steps: the customer's details, then its review.
+    // The checkout's own steps: the customer's details, delivery and payment (with their branches), then its review.
     const checkoutSteps: string[] = [];
-    for (let next: string | undefined = step.no, guard = 0; next && guard < 50; guard++) {
+    const visit = (next: string) => {
       const at = definition.steps.find(s => s.id === next);
-      if (!at || (at.kind !== "collect" && at.kind !== "confirm")) break;
+      if (!at || checkoutSteps.includes(at.id) || checkoutSteps.length >= 60 || !["collect", "condition", "resolve", "confirm"].includes(at.kind)) return;
       checkoutSteps.push(at.id);
-      next = at.kind === "collect" ? at.next : undefined;
-    }
+      if (at.kind === "collect" || at.kind === "resolve") visit(at.next);
+      else if (at.kind === "condition") { visit(at.yes); visit(at.no); }
+    };
+    visit(step.no);
     return [{ ready: ready.id, checkout: step.no, terms: terms!.id, checkoutSteps }];
   });
 }
@@ -100,7 +175,36 @@ export function orderToolPolicy(): ToolPolicy {
   // The tool needs the name; the server checks the other details against the business's setting.
   const { fields, inputField } = orderFields("policy", [], undefined, OPTIONAL_CUSTOMER_FIELDS);
   return { key: "order.create", version: 1, effect: "write", approval: "required", allowed: true,
-    inputs: orderInputNames.map(name => { const f = fields.find(f => f.id === inputField(name))!;
+    inputs: orderInputNames.map(name => { if (name === "fulfillment") return { key: name, type: "text" as const, required: false, max: 20000 };
+      const f = fields.find(f => f.id === inputField(name))!;
       // An order is either one product or the basket's lines; the server checks which, and every line.
       return { key: name, type: f.type, required: f.required && !orderLineInputs.has(name), ...(f.min !== undefined ? { min: f.min } : {}), ...(f.max !== undefined ? { max: f.max } : {}), ...(f.step !== undefined ? { step: f.step } : {}) }; }) };
+}
+/**
+ * The checkout's delivery fee and the delivery and payment it submits, from the customer's answers and the basket's
+ * lines (the same rule as the database's order_fulfillment). Undefined until the method and its zone and payment are known.
+ */
+export function checkoutFulfillment(definition: ProcessDefinition, facts: Record<string, { value: unknown } | undefined>, lines: string): { fee: number; snapshot: string } | undefined {
+  const config = definition.fulfillment;
+  if (!config) return;
+  const { ids, payments } = fulfillmentFields(orderPrefix(definition.id), config);
+  const method = config.methods.length === 1 ? config.methods[0] : config.methods.find(m => m.label === facts[ids.method]?.value);
+  if (!method) return;
+  const zone = method.feeMode === "zone" ? method.zones.find(z => z.label === facts[ids.zone(method)]?.value) : undefined;
+  if (method.feeMode === "zone" && !zone) return;
+  const allowed = payments(method);
+  const payment = allowed.length === 1 ? allowed[0] : allowed.find(p => p.label === facts[ids.payment(method)]?.value);
+  if (allowed.length && !payment) return;
+  let items = 0;
+  try {
+    for (const line of JSON.parse(lines) as { unitAmount?: unknown; quantity?: unknown }[])
+      if (typeof line.unitAmount === "number") items += line.unitAmount * (typeof line.quantity === "number" ? line.quantity : 1);
+  } catch { return; }
+  const fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100);
+  if (fee === null) return;
+  const fields = Object.fromEntries(method.customerFields.flatMap(f => {
+    const value = facts[`customer_${f.key}`]?.value;
+    return typeof value === "string" && value.trim() ? [[f.key, value.trim()]] : [];
+  }));
+  return { fee, snapshot: JSON.stringify({ methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fee, fields }) };
 }

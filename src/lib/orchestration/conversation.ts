@@ -23,7 +23,8 @@ import { turnDomains } from "./domain-list";
 import { missingKnowledge, settleKnowledgeGap } from "./knowledge-gap";
 import { turnResult } from "./turn-result";
 import { emptyDomainContext, type AvailabilityRow, type EffectScope } from "./turn-domains";
-import { loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
+import { fulfillmentForAgent } from "@/lib/fulfillment/config";
+import { loadProcessVersion, compileProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import type { ProcessVersion } from "./linear-definition";
 import { processTrainingContext } from "./training-context";
 import { applyTrainingPreview } from "@/lib/conversation-training/preview";
@@ -69,8 +70,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     }
   }
   // The business's optional customer details shape the order questions and the review.
-  const optionalCustomer = await readOptionalCustomerFields(params.businessId);
-  for (const version of versions.values()) withCustomerPolicy(version, optionalCustomer);
+  const [optionalCustomer, checkoutFulfillment] = await Promise.all([readOptionalCustomerFields(params.businessId), readCheckoutFulfillment(params.businessId)]);
+  for (const version of versions.values()) withCustomerPolicy(version, optionalCustomer, checkoutFulfillment);
   // The channel identity counts only for this conversation.
   const ownIdentity = params.customerIdentity && (!params.processTransport || params.customerIdentity.conversationId === params.processTransport.conversationId) ? params.customerIdentity : undefined;
   const { definitions, domains } = await turnDomains({ businessId: params.businessId, mode, modules, versions: [...versions.values()], currentVersions, current, transport,
@@ -121,6 +122,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     instructions: agent?.instructions ?? "", communication: agent?.communication,
     businessProcess: businessProcessContext(journey.process),
     profile: businessRead.error || !businessRead.data ? undefined : agentProfileContext(readProfile(businessRead.data.public_profile), businessRead.data.name, businessRead.data.timezone ?? null),
+    fulfillment: fulfillmentForAgent(checkoutFulfillment),
     ...await processGroundingContext(grounding, [params.message, params.groundingHint].filter(Boolean).join("\n"), Math.min(deadline - 18000, Date.now() + 10000), {
       productIds: catalogPins.filter(pin => pin.kind === "product").map(pin => pin.id),
       serviceIds: catalogPins.filter(pin => pin.kind === "service").map(pin => pin.id),

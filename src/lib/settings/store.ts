@@ -1,5 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isPlatformAdmin } from "@/lib/tenant/access";
+import { fulfillmentConfigError, saveFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
 import { ITEM_KINDS } from "@/lib/items/kinds";
 import { storeProductFields } from "@/lib/items/fields-store";
 import { askFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
@@ -26,6 +27,21 @@ async function ownerOnly(businessId: string, userId: string) {
   const { data } = await createServiceSupabase().from("business_users").select("role").eq("business_id", businessId).eq("user_id", userId).maybeSingle();
   return data?.role === "owner" || await isPlatformAdmin(userId);
 }
+/** Delivery and payment (Cilësimet → Dorëzimi dhe pagesa): the whole configuration, owner only. */
+export async function storeFulfillment(businessId: string, userId: string, raw: unknown): Promise<{ error: string } | { success: string }> {
+  if (!await ownerOnly(businessId, userId)) return { error: "Vetëm pronari i ndryshon dorëzimin dhe pagesat." };
+  const invalid = fulfillmentConfigError(raw);
+  if (invalid) return { error: fulfillmentErrors[invalid] ?? "Konfigurimi nuk është i vlefshëm." };
+  try { await saveFulfillmentConfig(businessId, raw as FulfillmentConfig); }
+  catch (error) { return { error: fulfillmentErrors[error instanceof Error ? error.message : ""] ?? "Dorëzimi dhe pagesat nuk u ruajtën." }; }
+  return { success: "Dorëzimi dhe pagesat u ruajtën. Vlejnë për porositë dhe përgjigjet e reja." };
+}
+const fulfillmentErrors: Record<string, string> = {
+  invalid_fulfillment_config: "Konfigurimi nuk është i vlefshëm.", invalid_payment_method: "Kontrollo pagesat: lloji, emri dhe udhëzimet.",
+  duplicate_label: "Dy mënyra ose dy pagesa kanë të njëjtin emër.", invalid_fulfillment_method: "Kontrollo mënyrat: lloji, emri, afati dhe shënimet.",
+  invalid_fee: "Tarifa duhet të jetë një shumë jo negative.", invalid_fulfillment_field: "Një fushë e dorëzimit është e panjohur ose e përsëritur.",
+  fulfillment_zones_required: "Një mënyrë me zona ka nevojë për të paktën një zonë.", invalid_zone: "Kontrollo zonat: emri, tarifa dhe vetëm një «të tjera».",
+};
 
 /** allowedModules: the package's modules when the caller already verified them (the Assistant's access). */
 export async function readBusinessSettings(businessId: string, allowedModules?: string[]): Promise<BusinessSettings> {

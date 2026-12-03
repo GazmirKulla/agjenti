@@ -5,7 +5,7 @@ import type { VisualVersion } from "@/lib/workflows/visual/types";
 import type { CustomerCommand, Snapshot } from "@/lib/orchestration/contracts";
 const { load, pinned, interpret, compose, modules } = vi.hoisted(() => ({ load: vi.fn(), pinned: vi.fn(), interpret: vi.fn(), compose: vi.fn(), modules: vi.fn() }));
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: load }));
-vi.mock("@/lib/orchestration/version-store", async original => ({ ...await original<object>(), loadProcessVersion: pinned, loadCurrentLinearVersions: async () => [] }));
+vi.mock("@/lib/orchestration/version-store", async original => ({ ...await original<object>(), loadProcessVersion: pinned, loadCurrentLinearVersions: async () => [], readCheckoutFulfillment: async () => null }));
 vi.mock("@/lib/orchestration/interpret", () => ({ interpretCustomer: interpret }));
 vi.mock("@/lib/orchestration/respond", () => ({ composeProcessReply: compose }));
 vi.mock("@/lib/orchestration/training-context", () => ({ processTrainingContext: async () => ({ rules: [] }) }));

@@ -1,0 +1,35 @@
+import { createServiceSupabase } from "@/lib/supabase/service";
+import { DELIVERY_FIELDS, fulfillmentConfigError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
+
+export * from "./model";
+const num = (value: unknown) => value === null || value === undefined || value === "" ? null : Number(value);
+
+/** The whole configuration, active and inactive, in the owner's order. */
+export async function readFulfillmentConfig(businessId: string): Promise<FulfillmentConfig> {
+  const db = createServiceSupabase();
+  const [methods, zones, payments, links] = await Promise.all([
+    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,eta,notes,customer_fields,position").eq("business_id", businessId).order("position"),
+    db.from("fulfillment_zones").select("id,method_id,label,fee,eta,is_fallback,position").eq("business_id", businessId).order("position"),
+    db.from("payment_methods").select("id,kind,label,instructions,is_active,position").eq("business_id", businessId).order("position"),
+    db.from("fulfillment_method_payments").select("method_id,payment_method_id").eq("business_id", businessId),
+  ]);
+  if (methods.error || zones.error || payments.error || links.error) throw new Error("fulfillment_configuration_unavailable");
+  return {
+    methods: (methods.data ?? []).map(m => ({
+      id: m.id, kind: m.kind, label: m.label, isActive: m.is_active, feeMode: m.fee_mode, flatFee: num(m.flat_fee), freeAbove: num(m.free_above),
+      eta: m.eta, notes: m.notes,
+      customerFields: (Array.isArray(m.customer_fields) ? m.customer_fields : []).filter((f: { key?: unknown }) => DELIVERY_FIELDS.includes(f?.key as DeliveryFieldKey))
+        .map((f: { key: DeliveryFieldKey; required?: unknown }) => ({ key: f.key, required: f.required === true })),
+      zones: (zones.data ?? []).filter(z => z.method_id === m.id).map(z => ({ id: z.id, label: z.label, fee: Number(z.fee), eta: z.eta, isFallback: z.is_fallback })),
+      paymentIds: (links.data ?? []).filter(l => l.method_id === m.id).map(l => l.payment_method_id),
+    })),
+    payments: (payments.data ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, instructions: p.instructions, isActive: p.is_active })),
+  };
+}
+
+export async function saveFulfillmentConfig(businessId: string, config: FulfillmentConfig) {
+  const error = fulfillmentConfigError(config);
+  if (error) throw new Error(error);
+  const { error: saved } = await createServiceSupabase().rpc("save_fulfillment_config", { p_business: businessId, p_config: config });
+  if (saved) throw new Error(saved.message.match(/^[a-z_]+$/) ? saved.message : "fulfillment_save_failed");
+}

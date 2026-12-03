@@ -14,7 +14,7 @@ vi.mock("./order-context", () => ({
 }));
 vi.mock("./version-store", async () => {
   const { compileVisualProcesses } = await import("./visual-definition");
-  return { loadProcessVersion: async () => version, compileProcessVersion: compileVisualProcesses, readOptionalCustomerFields: async () => [], withCustomerPolicy: (v: unknown) => v };
+  return { loadProcessVersion: async () => version, compileProcessVersion: compileVisualProcesses, readOptionalCustomerFields: async () => [], readCheckoutFulfillment: async () => null, withCustomerPolicy: (v: unknown) => v };
 });
 import { orderAdapter } from "./order";
 import { compileVisualProcesses } from "./visual-definition";

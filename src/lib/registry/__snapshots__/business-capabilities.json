@@ -166,6 +166,15 @@
       "fields": [],
       "description": "Every product linked to the business website's catalog takes the website's current prices, variants and declared fields (Produktet → Rifresko nga webi). Only for a business whose website catalog is connected (data.businessSettings.integrations.website). Never changes the connection or its credentials."
     },
+    "fulfillment.manage": {
+      "title": "Ndrysho dorëzimin dhe pagesat",
+      "module": "orders",
+      "fields": [
+        "methods",
+        "payments"
+      ],
+      "description": "The business's delivery and payment (Cilësimet → Dorëzimi dhe pagesa), from which the customer agent answers delivery questions and the order computes its fee and total. methods and payments are each the COMPLETE new list (an omitted one stays as stored). A method: {id (uuid; keep an existing one's id, a new one gets a new uuid), kind courier|pickup|digital|onsite, label, isActive, feeMode none|flat|zone, flatFee (feeMode flat), freeAbove (number or null), eta, notes, customerFields [{key city|address|zip|floor|landmark|email|note|country, required}], zones [{id uuid, label, fee, eta, isFallback (one zone of a method may cover every other place)}] (feeMode zone), paymentIds [payment ids]}. A payment: {id uuid, kind cash_on_delivery|bank_transfer|pok|pay_on_pickup, label, instructions, isActive}. No method: orders ask the name, phone, city and address as before. Orders already placed keep their own delivery and fee."
+    },
     "integrations.check": {
       "title": "Provo lidhjen me webin",
       "module": "products",
@@ -494,6 +503,7 @@
     "assistant.structure.kind",
     "assistant.modules.configure",
     "assistant.catalog.sync",
+    "assistant.fulfillment.manage",
     "assistant.integrations.check",
     "assistant.sources.refresh",
     "assistant.conversations.learn",
@@ -1280,6 +1290,24 @@
       "agent": "assistant",
       "module": "products",
       "label": "Rifresko produktet nga webi",
+      "entry": "requested",
+      "exits": {
+        "proposed": "neutral",
+        "answered": "neutral",
+        "clarified": "neutral",
+        "refused": "failure",
+        "failed": "failure",
+        "executed": "success",
+        "execution_failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/tracking/assistant-events.ts"
+      ]
+    },
+    "assistant.fulfillment.manage": {
+      "agent": "assistant",
+      "module": "orders",
+      "label": "Ndrysho dorëzimin dhe pagesat",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

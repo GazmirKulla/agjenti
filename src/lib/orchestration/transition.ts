@@ -4,7 +4,7 @@ import {
   type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field,
 } from "./contracts";
 import { digest, validFieldValue, validateDefinition } from "./definition";
-import { BASKET_EVENT, MAX_BASKET_LINES, basketBlocks, orderFields } from "./order-definition";
+import { BASKET_EVENT, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields } from "./order-definition";
 
 /** These capabilities and clocks come from the server, never from a model response. */
 export type Environment = {
@@ -121,7 +121,10 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
           if (policy?.effect !== "read" || instance.action.status !== "succeeded") fail("correction_requires_new_instance");
           delete instance.action;
         }
-        instance.stepId = definition.entry;
+        // The basket's checkout goes back to the start of its own steps (the customer's details, delivery and
+        // payment), never to the flow's entry, which asks for a product the checkout does not hold.
+        const block = instance.checkout ? basketBlocks(definition).find(b => b.checkoutSteps.includes(instance.stepId)) ?? basketBlocks(definition)[0] : undefined;
+        instance.stepId = block?.checkout ?? definition.entry;
         instance.status = "running";
         delete instance.wait;
       }
@@ -192,10 +195,14 @@ function applyProfileMemory(state: Snapshot, instance: Instance, env: Environmen
 function refreshServerFacts(state: Snapshot, instance: Instance, definition: ProcessDefinition, env: Environment, fieldIds: string[]) {
   const fields = definition.fields.filter(f => f.source === "server" && fieldIds.includes(f.id));
   if (!fields.length) return false;
-  const linesId = orderFields(definition.id).key("lines");
-  const own = fields.some(f => f.id !== linesId);
+  const { key } = orderFields(definition.id), linesId = key("lines"), feeId = key("fulfillmentFee"), deliveryId = key("fulfillment");
+  const own = fields.some(f => f.id !== linesId && f.id !== feeId && f.id !== deliveryId);
   if (own && !env.serverFacts) fail("server_facts_unavailable");
-  const values = { ...(own ? env.serverFacts!(definition, instance) : {}), ...(fields.some(f => f.id === linesId) ? { [linesId]: basketLines(state, instance, env) } : {}) };
+  const lines = fields.some(f => f.id === linesId || f.id === feeId || f.id === deliveryId) ? basketLines(state, instance, env) : undefined;
+  // The delivery fee and the submitted delivery and payment follow the customer's answers and the basket's total.
+  const delivery = fields.some(f => f.id === feeId || f.id === deliveryId) ? checkoutFulfillment(definition, instance.facts, lines!) : undefined;
+  const values = { ...(own ? env.serverFacts!(definition, instance) : {}), ...(fields.some(f => f.id === linesId) ? { [linesId]: lines! } : {}),
+    ...(delivery ? { [feeId]: delivery.fee, [deliveryId]: delivery.snapshot } : {}) };
   let changed = false;
   for (const field of fields) {
     const value = values[field.id];

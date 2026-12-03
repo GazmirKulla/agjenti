@@ -86,6 +86,7 @@ export const manualSurfaces = {
   "src/lib/customers/actions.ts#manageCustomer": {"exception": "Removing or permanently deleting customer records is an owner decision about personal data, not an assistant action."},
   "src/lib/items/actions.ts#saveItemSetup": {"operation": "structure.kind"},
   "src/lib/items/actions.ts#saveStockSettings": {"operation": "stock.settings"},
+  "src/lib/fulfillment/actions.ts#saveFulfillment": {"operation": "fulfillment.manage"},
   "src/lib/items/actions.ts#saveProductFields": {"operation": "structure.fields"},
   "src/lib/items/actions.ts#saveCustomerQuestions": {"operation": "structure.questions"},
   "src/lib/dashboard/modules/actions.ts#saveModules": {"operation": "modules.configure"},

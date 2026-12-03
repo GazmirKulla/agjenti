@@ -52,7 +52,10 @@ export const LIVE_FACTS_SECTION = "\n\nLive values. business.liveFacts are value
 
 export type ReplyContext = { instructions: string; communication?: unknown; training?: TrainingContext; businessProcess?: string;
   /** The business's public profile (contacts, address, opening hours) as the owner stated it; absent fields are unknown. */
-  profile?: unknown; knowledge: unknown; products?: unknown; services?: unknown; documents?: unknown; attachments?: string;
+  profile?: unknown;
+  /** The business's delivery and payment as configured (methods, zones, fees, payments); null: none configured. */
+  fulfillment?: unknown;
+  knowledge: unknown; products?: unknown; services?: unknown; documents?: unknown; attachments?: string;
   /** Server-read public Instagram profile the prospect named (Agjenti.app only). */
   prospect?: unknown;
   campaigns?: unknown;

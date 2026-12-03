@@ -7,14 +7,15 @@ import { probeLinkedCatalog } from "@/lib/integrations/zana";
 import { moduleRegistry } from "@/lib/dashboard/modules/registry";
 import type { ModuleId } from "@/lib/dashboard/modules/types";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { readBusinessSettings, storeItemSetup, storeModules, storeOwnFields, storeQuestions } from "./store";
+import { readBusinessSettings, storeFulfillment, storeItemSetup, storeModules, storeOwnFields, storeQuestions } from "./store";
+import { describeFulfillment, fulfillmentConfigError, readFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
 
 /**
  * The Assistant's confirmed operations on the business settings. Each prepares a preview of before and
  * after from the stored settings, and executes through the same writer as Cilësimet, only if the settings
  * did not change in between.
  */
-export const settingsOperations = ["stock.settings", "structure.fields", "structure.questions", "structure.kind", "modules.configure", "catalog.sync", "integrations.check"] as const;
+export const settingsOperations = ["stock.settings", "structure.fields", "structure.questions", "structure.kind", "modules.configure", "catalog.sync", "integrations.check", "fulfillment.manage"] as const;
 export type SettingsOperation = (typeof settingsOperations)[number];
 export const isSettingsOperation = (key: string): key is SettingsOperation => (settingsOperations as readonly string[]).includes(key);
 
@@ -37,6 +38,14 @@ const stockLines = (before: StockSettings, after: StockSettings): Line[] => [
 
 /** What the operation will change, checked against the stored settings; the snapshot is what it expects to find. */
 export async function prepareSettingsOperation(businessId: string, key: SettingsOperation, input: Record<string, unknown>) {
+  if (key === "fulfillment.manage") {
+    const current = await readFulfillmentConfig(businessId);
+    const next = { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments };
+    if (fulfillmentConfigError(next)) throw new SettingsError("Konfigurimi i dorëzimit nuk është i vlefshëm: kontrollo mënyrat, zonat, tarifat dhe pagesat (çdo id është një UUID).");
+    const before = describeFulfillment(current), after = describeFulfillment(next as FulfillmentConfig);
+    if (before === after && JSON.stringify(current) === JSON.stringify(next)) throw new SettingsError("Dorëzimi dhe pagesat janë tashmë kështu.");
+    return { snapshot: { fulfillment: current }, subject: "Dorëzimi dhe pagesa", lines: [{ label: "Mënyrat e dorëzimit", before, after }] };
+  }
   const current = await readBusinessSettings(businessId);
   if (key === "stock.settings") {
     const parsed = parseStockSettings({ ...current.stock, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) });
@@ -85,6 +94,13 @@ export async function prepareSettingsOperation(businessId: string, key: Settings
 
 /** Carries out a confirmed operation, refusing when the settings changed since it was prepared. */
 export async function executeSettingsOperation(businessId: string, userId: string, key: SettingsOperation, input: Record<string, unknown>, snapshot: Record<string, unknown>): Promise<{ message: string; path: string }> {
+  if (key === "fulfillment.manage") {
+    const current = await readFulfillmentConfig(businessId);
+    if (JSON.stringify(snapshot.fulfillment) !== JSON.stringify(current)) throw new SettingsError("Dorëzimi dhe pagesat ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
+    const saved = await storeFulfillment(businessId, userId, { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments });
+    if ("error" in saved) throw new SettingsError(saved.error);
+    return { message: saved.success, path: "settings/fulfillment" };
+  }
   const current = await readBusinessSettings(businessId);
   const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
   if ((snapshot.stock && changed(snapshot.stock, current.stock)) || (snapshot.fields && changed(snapshot.fields, current.fields))

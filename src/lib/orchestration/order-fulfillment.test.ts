@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import { compileVisualProcesses } from "./visual-definition";
+import type { VisualVersion } from "@/lib/workflows/visual/types";
+import { initialSnapshot, type CustomerCommand as Command, type Snapshot } from "./contracts";
+import { fulfillmentFields, orderFields, orderPrefix, orderToolPolicy } from "./order-definition";
+import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
+import { basketReviewLines } from "./review-summary";
+import { checkoutOf } from "./basket-test-support";
+import { activeFulfillment, fulfillmentConfigError, quoteFulfillment, type FulfillmentConfig } from "@/lib/fulfillment/model";
+
+// Delivery and payment at the checkout: the method (when there is a choice), the method's own details, its zone and
+// payment, then the fee the server computes. The model's reading of each message is given as the structured
+// observation the server receives (which zone a place belongs to is the model's reading, checked against the options).
+const cash = "aaaaaaaa-0000-4000-8000-000000000001", bank = "aaaaaaaa-0000-4000-8000-000000000002";
+const courier = "bbbbbbbb-0000-4000-8000-000000000001", pickup = "bbbbbbbb-0000-4000-8000-000000000002";
+const tirana = "cccccccc-0000-4000-8000-000000000001", other = "cccccccc-0000-4000-8000-000000000002";
+const config: FulfillmentConfig = {
+  payments: [{ id: cash, kind: "cash_on_delivery", label: "Cash në dorëzim", instructions: null, isActive: true },
+    { id: bank, kind: "bank_transfer", label: "Transfertë", instructions: "IBAN AL00", isActive: true }],
+  methods: [
+    { id: courier, kind: "courier", label: "Postë Elite", isActive: true, feeMode: "zone", flatFee: null, freeAbove: 5000, eta: "1–4 ditë", notes: null,
+      customerFields: [{ key: "city", required: true }, { key: "address", required: true }, { key: "zip", required: false }],
+      zones: [{ id: tirana, label: "Tiranë", fee: 200, eta: null, isFallback: false }, { id: other, label: "Të tjera", fee: 300, eta: null, isFallback: true }],
+      paymentIds: [cash, bank] },
+    { id: pickup, kind: "pickup", label: "Marrje në dyqan", isActive: true, feeMode: "none", flatFee: null, freeAbove: null, eta: null, notes: null,
+      customerFields: [], zones: [], paymentIds: [cash] },
+  ],
+};
+const graph: VisualVersion["graph"] = { version: 2, name: "Shop", flows: [{ id: "order", label: "Order", kind: "order", entryNodeId: "product", nodeIds: ["product"] }],
+  nodes: [{ id: "start", kind: "start", label: "Start", position: { x: 0, y: 0 }, config: {} }, { id: "product", kind: "product", label: "Product", position: { x: 0, y: 0 }, config: {} },
+    { id: "done", kind: "end", label: "Done", position: { x: 0, y: 0 }, config: {} }],
+  edges: [{ id: "s", source: "start", target: "done", port: "next" }, { id: "p", source: "product", target: "done", port: "next" }] };
+const { key } = orderFields("order");
+const ids = fulfillmentFields(orderPrefix("order"), config).ids;
+const shirt = "11111111-1111-4111-8111-111111111111";
+
+function setup(fulfillment: FulfillmentConfig | null = config, price = 2500) {
+  let n = 0;
+  const version = { id: "v", businessId: "b", createdAt: "today", graph, fulfillment } as VisualVersion & { fulfillment: FulfillmentConfig | null };
+  const env: Environment = { mode: "test", now: 10, definitions: compileVisualProcesses(version), startableVersionIds: new Set(["v"]), tools: [orderToolPolicy()], promptTtlMs: 1000,
+    id: () => `id-${++n}`,
+    bindDependencies: instance => { const productId = instance.facts[key("productId")]?.value; if (typeof productId === "string") instance.productWorkflow = { productId, workflowId: null, versionId: null }; },
+    serverFacts: (_d, instance) => instance.facts[key("productId")] ? { [key("productName")]: "Bluzë", [key("unitAmount")]: price, [key("currency")]: "ALL", [key("quantity")]: 1, [key("options")]: "{}" } : {} };
+  const turn = (state: Snapshot, message: string, commands: Command[]) =>
+    transitionCustomer(state, { id: `e-${state.revision}-${message.length}`, businessId: "b", conversationId: "c", actor: "customer", message },
+      { revision: state.revision, needsClarification: false, commands }, env);
+  const shown = (state: Snapshot) => recordPresentation(state, [checkoutOf(state)!.wait!.id], 10);
+  const start = (message: string) => turn(initialSnapshot("b", "c", "test"), message, [{ kind: "start", definitionId: "order", versionId: "v", evidence: message,
+    initialFacts: [{ fieldId: key("productId"), value: shirt, evidence: message }] }]);
+  const answer = (state: Snapshot, message: string, values: Record<string, string>) => turn(shown(state), message, [{ kind: "facts", instanceId: checkoutOf(state)!.id,
+    values: Object.entries(values).map(([fieldId, value]) => ({ fieldId, value, evidence: message })) }]);
+  const asked = (state: Snapshot) => checkoutOf(state)!.wait?.fieldId;
+  const review = (state: Snapshot) => {
+    const checkout = checkoutOf(state)!, definition = definitionFor(state, checkout, env);
+    const step = definition.steps.find(s => s.id === checkout.stepId)!;
+    return basketReviewLines(checkout, definition.fields, step.kind === "confirm" ? step.fieldIds : [], id => {
+      const item = state.instances[id];
+      return item ? { fields: definitionFor(state, item, env).fields, facts: item.facts } : undefined;
+    });
+  };
+  const approve = (state: Snapshot) => {
+    const ready = shown(state), checkout = checkoutOf(ready)!;
+    return turn(ready, "Po", [{ kind: "approve", instanceId: checkout.id, waitId: checkout.wait!.id, evidence: "Po" }]);
+  };
+  return { env, turn, start, answer, asked, review, approve };
+}
+const name = { customer_name: "Ana Test", customer_phone: "+355691234567" };
+
+describe("delivery and payment at the checkout", () => {
+  it("courier to Tirana: asks the method's details, zone and payment, and reviews and submits the zone's fee in the total", () => {
+    const h = setup();
+    let state = h.start("Dua një bluzë").state;
+    expect(h.asked(state)).toBe("customer_name");
+    state = h.answer(state, "Ana Test, +355691234567", name).state;
+    expect(h.asked(state)).toBe(ids.method);
+    state = h.answer(state, "me postë", { [ids.method]: "Postë Elite" }).state;
+    expect(h.asked(state)).toBe("customer_city");
+    state = h.answer(state, "Tiranë, Rr. Kavajës 10, te Don Bosko", { customer_city: "Tiranë", customer_address: "Rr. Kavajës 10" }).state;
+    // The postal code is optional for this method; the zone is the model's reading of the place, one of the configured zones.
+    expect(h.asked(state)).toBe("customer_zip");
+    const visible = recordPresentation(state, [checkoutOf(state)!.wait!.id], 10);
+    const skipped = h.turn(visible, "s'e di", [{ kind: "skip_field", instanceId: checkoutOf(visible)!.id, waitId: checkoutOf(visible)!.wait!.id, evidence: "s'e di" }]);
+    state = skipped.state;
+    expect(h.asked(state)).toBe(ids.zone(config.methods[0]));
+    state = h.answer(state, "Tiranë", { [ids.zone(config.methods[0])]: "Tiranë" }).state;
+    expect(h.asked(state)).toBe(ids.payment(config.methods[0]));
+    state = h.answer(state, "cash", { [ids.payment(config.methods[0])]: "Cash në dorëzim" }).state;
+    expect(checkoutOf(state)!.status).toBe("waiting_approval");
+    expect(h.review(state).filter(l => ["delivery_fee", "basket_total"].includes(l.id))).toEqual([
+      { id: "delivery_fee", field: "Delivery fee", value: "200 ALL" }, { id: "basket_total", field: "Order total", value: "2700 ALL" }]);
+    const approved = h.approve(state);
+    expect(approved.actions).toHaveLength(1);
+    const input = approved.actions[0].input;
+    expect(input).toMatchObject({ name: "Ana Test", phone: "+355691234567", city: "Tiranë", address: "Rr. Kavajës 10" });
+    expect(JSON.parse(String(input.fulfillment))).toEqual({ methodId: courier, zoneId: tirana, paymentId: cash, fee: 200, fields: { city: "Tiranë", address: "Rr. Kavajës 10" } });
+  });
+
+  it("pickup asks no address; its single payment is implied and the fee is zero", () => {
+    const h = setup();
+    let state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567", name).state;
+    state = h.answer(state, "e marr vetë në dyqan", { [ids.method]: "Marrje në dyqan" }).state;
+    expect(checkoutOf(state)!.status).toBe("waiting_approval");
+    const input = h.approve(state).actions[0].input;
+    expect(input.address).toBeUndefined();
+    expect(JSON.parse(String(input.fulfillment))).toEqual({ methodId: pickup, zoneId: null, paymentId: cash, fee: 0, fields: {} });
+  });
+
+  it("a correction at the review takes the customer through the new method's questions and changes the fee", () => {
+    const h = setup();
+    let state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567", name).state;
+    state = h.answer(state, "dyqan", { [ids.method]: "Marrje në dyqan" }).state;
+    expect(h.review(state).find(l => l.id === "delivery_fee")?.value).toBe("0 ALL");
+    state = h.answer(state, "jo, ma dërgoni në Durrës", { [ids.method]: "Postë Elite", customer_city: "Durrës", customer_address: "Rr. Taulantia 3", customer_zip: "2001" }).state;
+    expect(h.asked(state)).toBe(ids.zone(config.methods[0]));
+    state = h.answer(state, "Durrës", { [ids.zone(config.methods[0])]: "Të tjera" }).state;
+    state = h.answer(state, "transfertë", { [ids.payment(config.methods[0])]: "Transfertë" }).state;
+    expect(h.review(state).find(l => l.id === "delivery_fee")?.value).toBe("300 ALL");
+    expect(JSON.parse(String(h.approve(state).actions[0].input.fulfillment))).toMatchObject({ zoneId: other, paymentId: bank, fee: 300, fields: { zip: "2001" } });
+  });
+
+  it("a corrected address at the review of an order without delivery keeps the checkout on the customer's details", () => {
+    const h = setup(null);
+    let state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567, Tiranë, Rr. 1", { ...name, customer_city: "Tiranë", customer_address: "Rr. 1" }).state;
+    expect(checkoutOf(state)!.status).toBe("waiting_approval");
+    state = h.answer(state, "adresa është Rr. 2", { customer_address: "Rr. 2" }).state;
+    expect(checkoutOf(state)!.status).toBe("waiting_approval");
+    expect(h.approve(state).actions[0].input).toMatchObject({ address: "Rr. 2" });
+  });
+
+  it("delivery is free above the method's amount", () => {
+    const h = setup(config, 6000);
+    let state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567", name).state;
+    state = h.answer(state, "postë, Tiranë, Rr. 1", { [ids.method]: "Postë Elite", customer_city: "Tiranë", customer_address: "Rr. 1", customer_zip: "1001",
+      [ids.zone(config.methods[0])]: "Tiranë", [ids.payment(config.methods[0])]: "Cash në dorëzim" }).state;
+    expect(h.review(state).filter(l => ["delivery_fee", "basket_total"].includes(l.id)).map(l => l.value)).toEqual(["0 ALL", "6000 ALL"]);
+  });
+
+  it("without a configuration the checkout asks the four customer details as before, with no fee", () => {
+    const h = setup(null);
+    const state = h.start("Dua një bluzë").state;
+    const definition = definitionFor(state, checkoutOf(state)!, h.env);
+    expect(definition.fulfillment).toBeUndefined();
+    expect(definition.fields.some(f => f.id === ids.fee || f.id === ids.method)).toBe(false);
+    expect(definition.fields.filter(f => f.subject === "customer").map(f => f.id)).toEqual(["customer_name", "customer_phone", "customer_city", "customer_address"]);
+  });
+});
+
+describe("the delivery configuration", () => {
+  it("computes the fee by zone, flat or none, and free above an amount", () => {
+    const [byZone, none] = config.methods;
+    expect(quoteFulfillment(byZone, tirana, 1000)).toBe(200);
+    expect(quoteFulfillment(byZone, other, 1000)).toBe(300);
+    expect(quoteFulfillment(byZone, null, 1000)).toBeNull();
+    expect(quoteFulfillment(byZone, tirana, 5000)).toBe(0);
+    expect(quoteFulfillment(none, null, 1000)).toBe(0);
+    expect(quoteFulfillment({ ...none, feeMode: "flat", flatFee: 150 }, null, 1000)).toBe(150);
+  });
+  it("offers only active methods and payments", () => {
+    const active = activeFulfillment({ payments: config.payments.map(p => p.id === bank ? { ...p, isActive: false } : p),
+      methods: config.methods.map(m => m.id === pickup ? { ...m, isActive: false } : m) });
+    expect(active?.methods.map(m => m.id)).toEqual([courier]);
+    expect(active?.methods[0].paymentIds).toEqual([cash]);
+    expect(activeFulfillment({ payments: [], methods: config.methods.map(m => ({ ...m, isActive: false })) })).toBeNull();
+  });
+  it("refuses what the database would refuse", () => {
+    expect(fulfillmentConfigError(config)).toBeNull();
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[0], zones: [] }] })).toBe("fulfillment_zones_required");
+    expect(fulfillmentConfigError({ ...config, methods: [config.methods[0], { ...config.methods[1], label: " postë elite " }] })).toBe("duplicate_label");
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[0], paymentIds: ["dddddddd-0000-4000-8000-000000000009"] }] })).toBe("invalid_payment_method");
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[0], customerFields: [{ key: "vat" as never, required: true }] }] })).toBe("invalid_fulfillment_field");
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[0], zones: config.methods[0].zones.map(z => ({ ...z, isFallback: true })) }] })).toBe("invalid_zone");
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[1], feeMode: "flat", flatFee: -1 }] })).toBe("invalid_fee");
+  });
+});

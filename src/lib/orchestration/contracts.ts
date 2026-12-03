@@ -27,6 +27,8 @@ export type Step =
 export type ProcessDefinition = {
   policyKey?: string;
   collection?: { domain: "order" | "service" | "booking"; revision: number; profileFields: string[] };
+  /** The business's active delivery and payment, from which the checkout's questions and fee were built. */
+  fulfillment?: import("@/lib/fulfillment/model").FulfillmentConfig;
   id: string;
   versionId: string;
   businessId: string;

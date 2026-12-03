@@ -6,6 +6,7 @@ import { expandBooking } from "./booking-definition";
 import { expandBookingManage } from "./booking-manage-definition";
 import { parseCollectionPolicy } from "@/lib/workflows/collection-policy";
 import { orderFields, finishOrder } from "./order-definition";
+import type { FulfillmentConfig } from "@/lib/fulfillment/model";
 import { serviceFields } from "./service-definition";
 
 export class UnsupportedProcessGraph extends Error {
@@ -80,7 +81,9 @@ export function compileVisualProcesses(version: VisualVersion): ProcessDefinitio
       if (fields.has(field.id)) throw new TransitionError("conflicting_field_schema");
       fields.set(field.id, field);
     }
-    const orderSchema = orderFields(flow.id, [...fields.values()], collectionOnly ? scope.profileFields : undefined, (version as { customerOptional?: string[] }).customerOptional);
+    const own = version as { customerOptional?: string[]; fulfillment?: FulfillmentConfig | null };
+    const fulfillment = order && !collectionOnly ? own.fulfillment ?? null : null;
+    const orderSchema = orderFields(flow.id, [...fields.values()], collectionOnly ? scope.profileFields : undefined, own.customerOptional, fulfillment);
     if (order) for (const field of orderSchema.fields) {
       const existing = fields.get(field.id);
       if (existing && existing !== field) throw new TransitionError("conflicting_field_schema");
@@ -133,7 +136,7 @@ export function compileVisualProcesses(version: VisualVersion): ProcessDefinitio
             ...(node.config.condition === "field_equals" ? { value } : {}), yes: target(node, "yes"), no: target(node, "no") };
         }
         case "knowledge": case "start": return { id: node.id, kind: "inform", next: target(node, "next") };
-        case "end": return order ? finishOrder(flow.id, node.id, node.config.prompt || node.label, [...fields.values()].filter(f => authoredFieldIds.includes(f.id) || orderSchema.fields.some(o => o.id === f.id)), collectionOnly, scope?.profileFields)
+        case "end": return order ? finishOrder(flow.id, node.id, node.config.prompt || node.label, [...fields.values()].filter(f => authoredFieldIds.includes(f.id) || orderSchema.fields.some(o => o.id === f.id)), collectionOnly, scope?.profileFields, fulfillment)
           : { id: node.id, kind: "end", label: node.config.prompt || node.label };
         case "handoff": return { id: node.id, kind: "handoff", label: node.config.prompt || node.label };
         case "action": {
@@ -164,6 +167,7 @@ export function compileVisualProcesses(version: VisualVersion): ProcessDefinitio
     return validateDefinition({ id: flow.id, versionId: version.id, businessId: version.businessId, name: flow.label,
       ...(policy ? { policyKey: digest(policy) } : {}),
       ...(collectionOnly ? { collection: { domain: scope.domain, revision: policy!.revision, profileFields: scope.profileFields } } : {}),
+      ...(orderSchema.delivery && fulfillment ? { fulfillment } : {}),
       purpose: flow.purpose || flow.label, offerPolicy: flow.offerPolicy ?? "when_relevant", entry, fields: [...fields.values()], steps: steps.filter(s => reachable.has(s.id)) });
   });
 }

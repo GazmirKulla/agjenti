@@ -16,7 +16,8 @@ export type ReviewLine = { id: string; field: string; value: string };
 const builtIn = (field: Field, domain: "order" | "booking" | "bookingm") =>
   field.subject.startsWith(`${domain}_`) && field.id.startsWith(`${field.subject}_`) ? field.id.slice(field.subject.length + 1) : null;
 const hidden = {
-  order: new Set(["productId", "currency", "options", "quantity"]),
+  // The delivery fee and the order total are lines of the basket's review (basketReviewLines); the submitted snapshot is not read.
+  order: new Set(["productId", "currency", "options", "quantity", "fulfillmentFee", "fulfillment"]),
   booking: new Set(["serviceId", "bufferMinutes", "timezone", "confirmationMode"]),
   // The change itself is said by the review's own wording; the customer reviews the booking and the new time.
   bookingm: new Set(["action", "bookingId", "bookingRevision", "serviceId", "status", "changeable"]),
@@ -77,6 +78,9 @@ export function basketReviewLines(checkout: Instance, checkoutFields: Field[], f
     if (typeof line.unitAmount === "number") total += line.unitAmount * (typeof line.quantity === "number" ? line.quantity : 1);
     if (typeof line.currency === "string") currency = line.currency;
   });
-  if (lines.length > 1 && currency) out.push({ id: "basket_total", field: "Order total", value: `${amount(total)} ${currency}` });
+  // With delivery: its fee, and the total the customer pays (items and fee), as the order will store it.
+  const fee = checkout.facts[key("fulfillmentFee")]?.value;
+  if (typeof fee === "number" && currency) out.push({ id: "delivery_fee", field: "Delivery fee", value: `${amount(fee)} ${currency}` });
+  if ((lines.length > 1 || typeof fee === "number") && currency) out.push({ id: "basket_total", field: "Order total", value: `${amount(total + (typeof fee === "number" ? fee : 0))} ${currency}` });
   return [...out, ...reviewLines(fieldIds.filter(id => id !== key("lines")), checkoutFields, checkout.facts)];
 }

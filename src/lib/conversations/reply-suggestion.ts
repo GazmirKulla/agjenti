@@ -6,6 +6,8 @@ import { agentConfigurationColumns } from "@/lib/agents/configuration";
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { communicationPolicyInstructions, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { agentProfileContext, readProfile } from "@/lib/business-profile/model";
+import { fulfillmentForAgent } from "@/lib/fulfillment/config";
+import { readCheckoutFulfillment } from "@/lib/orchestration/version-store";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { retrieveBusinessSources } from "@/lib/catalogs/retrieval";
 import { businessProcessContext } from "@/lib/discovery/business-process";
@@ -165,6 +167,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
         profile: businessRead.error || !businessRead.data ? undefined
           : agentProfileContext(readProfile(businessRead.data.public_profile), businessRead.data.name, businessRead.data.timezone ?? null),
         businessProcess: businessProcessContext(journey.process),
+        fulfillment: fulfillmentForAgent(await readCheckoutFulfillment(businessId).catch(() => null)),
         ...sources,
         documents: documents ? { records: documents.documents, evidence: documents.evidence } : null,
       },

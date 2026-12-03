@@ -19,7 +19,7 @@ vi.mock("./run-turn", async original => { const actual = await original<typeof i
   return { ...actual, runProcessTurn: (input: Parameters<typeof actual.runProcessTurn>[0]) => { turnRun(input); return actual.runProcessTurn(input); } }; });
 
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: load }));
-vi.mock("./version-store", async original => ({ ...await original<object>(), loadCurrentLinearVersions: async () => [] }));
+vi.mock("./version-store", async original => ({ ...await original<object>(), loadCurrentLinearVersions: async () => [], readCheckoutFulfillment: async () => null }));
 vi.mock("./interpret", () => ({ interpretCustomer: interpret }));
 vi.mock("./training-context", () => ({ processTrainingContext: async () => ({ rules: [] }) }));
 vi.mock("./persistence", () => ({

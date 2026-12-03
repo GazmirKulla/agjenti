@@ -5,4 +5,6 @@ import type { VisualVersion } from "@/lib/workflows/visual/types";
  */
 export type ProcessVersion = VisualVersion & {
   /** The business's optional customer details, set when the version is loaded for a turn. */
-  customerOptional?: string[] };
+  customerOptional?: string[];
+  /** The business's active delivery and payment, set when the version is loaded for a turn (null: none configured). */
+  fulfillment?: import("@/lib/fulfillment/model").FulfillmentConfig | null };

@@ -57,7 +57,7 @@ export function destinations(step: Step): string[] {
 }
 /** Validate immutable definitions before exposing them to either the model or runtime. */
 export function validateDefinition(definition: unknown): ProcessDefinition {
-  if (!record(definition) || !shape(definition, ["id", "versionId", "businessId", "name", "purpose", "offerPolicy", "entry", "fields", "steps"], ["policyKey", "collection"])
+  if (!record(definition) || !shape(definition, ["id", "versionId", "businessId", "name", "purpose", "offerPolicy", "entry", "fields", "steps"], ["policyKey", "collection", "fulfillment"])
     || !text(definition.id, 200) || !text(definition.versionId, 200) || !text(definition.businessId, 200) || !text(definition.name, 200)
     || !text(definition.purpose) || !text(definition.entry, 120) || !Array.isArray(definition.fields) || definition.fields.length > 64
     || !Array.isArray(definition.steps) || definition.steps.length > 128 || !definition.steps.every(stepShape)
@@ -74,6 +74,8 @@ export function validateDefinition(definition: unknown): ProcessDefinition {
     || !Array.isArray(d.collection.profileFields) || d.collection.profileFields.some(k => !["name", "phone", "email", "city", "address"].includes(k)))) throw new TransitionError("invalid_process_policy");
   if (!d.id || !d.versionId || !d.businessId || !d.name.trim() || d.name.length > 200 || d.purpose.length > 4000
     || !["on_request", "when_relevant"].includes(d.offerPolicy) || !d.steps.length || d.steps.length > 128 || d.fields.length > 64) throw new TransitionError("invalid_definition");
+  if (d.fulfillment !== undefined && (!record(d.fulfillment) || !Array.isArray(d.fulfillment.methods) || !d.fulfillment.methods.length
+    || d.fulfillment.methods.length > 10 || !Array.isArray(d.fulfillment.payments) || d.fulfillment.payments.length > 10)) throw new TransitionError("invalid_process_policy");
   const fields = new Map(d.fields.map(f => [f.id, f]));
   const steps = new Map(d.steps.map(s => [s.id, s]));
   if (fields.size !== d.fields.length || steps.size !== d.steps.length || !steps.has(d.entry)) throw new TransitionError("duplicate_or_missing_definition_id");

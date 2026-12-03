@@ -3,7 +3,7 @@ import { decryptSecret } from "@/lib/crypto/tokens";
 import { readProcessProfileEntry } from "@/lib/conversations/profile";
 import { orderDelivery, resolveContact, type ResolvedContact } from "@/lib/customers/contact";
 import type { Field, Snapshot, Value } from "@/lib/orchestration/contracts";
-import { compileProcessVersion, loadProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "@/lib/orchestration/version-store";
+import { compileProcessVersion, loadProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "@/lib/orchestration/version-store";
 import { statusLabels as leadStatusLabels, type LeadStatus } from "@/lib/leads/model";
 import { loadThreadConversation } from "./inbox-read";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
@@ -236,12 +236,13 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
   const bookingColumns = "id,service_name,starts_at,status";
   const executionIds = (executions.data ?? []).map((row) => row.id);
   const optionalCustomer = readOptionalCustomerFields(businessId).catch(() => [] as string[]);
+  const checkoutFulfillment = readCheckoutFulfillment(businessId).catch(() => null);
   const [savedMemory, , [byEffect, byConversation], [modules, services], invitations] = await Promise.all([
     participant
       ? readProcessProfileEntry(businessId, participant, conversation.channel === "whatsapp" ? "whatsapp" : "instagram").catch(() => undefined)
       : Promise.resolve(undefined),
     Promise.all([...new Set(instances.map((i) => i.versionId))].map(async (versionId) => {
-      const version = withCustomerPolicy(await loadProcessVersion(businessId, versionId).catch(() => null), await optionalCustomer);
+      const version = withCustomerPolicy(await loadProcessVersion(businessId, versionId).catch(() => null), await optionalCustomer, await checkoutFulfillment);
       if (version) versions.set(versionId, compileProcessVersion(version));
     })),
     Promise.all([
