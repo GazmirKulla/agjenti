@@ -4,15 +4,18 @@ import { emptyState } from "@/lib/workflows/state";
 import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { processConversation } from "./conversation";
 
-const { load, auto, interpret, compose, slots, persist, fixture, requests } = vi.hoisted(() => ({
-  load: vi.fn(), auto: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), persist: vi.fn(), requests: vi.fn(),
-  fixture: { enabled: false, serviceId: "11111111-1111-4111-8111-111111111111", missingKnowledge: "wait" as "wait" | "acknowledge" | "handoff", modules: null as string[] | null },
+const { load, auto, interpret, compose, slots, freeSlots, persist, fixture, requests, turnRun } = vi.hoisted(() => ({
+  load: vi.fn(), auto: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), freeSlots: vi.fn(), persist: vi.fn(), requests: vi.fn(), turnRun: vi.fn(),
+  fixture: { enabled: false, serviceId: "11111111-1111-4111-8111-111111111111", missingKnowledge: "wait" as "wait" | "acknowledge" | "handoff", modules: null as string[] | null, provisionAllowed: false },
 }));
 vi.mock("@/lib/conversations/knowledge-requests", () => ({ openKnowledgeRequests: requests }));
 vi.mock("@/lib/agents/behavior", async original => ({ ...await original<object>(),
   loadAgentBehavior: async () => ({ voice: true, escalation: "handoff", missingKnowledge: fixture.missingKnowledge }) }));
 vi.mock("@/lib/campaigns/service", () => ({ campaignContext: async () => [] }));
-vi.mock("@/lib/calendar/service", async original => ({ ...await original<object>(), availableSlots: slots, persistBooking: persist }));
+vi.mock("@/lib/calendar/service", async original => ({ ...await original<object>(), availableSlots: slots, nextFreeSlots: freeSlots, persistBooking: persist }));
+// What the coordinator hands the state machine (tools, adapters, the re-read), recorded without changing the turn.
+vi.mock("./run-turn", async original => { const actual = await original<typeof import("./run-turn")>();
+  return { ...actual, runProcessTurn: (input: Parameters<typeof actual.runProcessTurn>[0]) => { turnRun(input); return actual.runProcessTurn(input); } }; });
 
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: load }));
 vi.mock("./version-store", async original => ({ ...await original<object>(), loadCurrentLinearVersions: async () => [] }));
@@ -24,7 +27,7 @@ vi.mock("./persistence", () => ({
 }));
 vi.mock("@/lib/capabilities/enforcement", async original => ({ ...await original<object>(), requireRuntimeModules: async () => {}, runtimeModules: async () => fixture.modules ?? (fixture.enabled ? ["services", "workflows", "bookings"] : []) }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => {
-  return { from: (table: string) => {
+  return { rpc: async (fn: string) => ({ data: fn === "can_execute_business_action" ? fixture.provisionAllowed : null, error: null }), from: (table: string) => {
     const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({
       data: fixture.enabled && table === "business_calendar_settings" ? { timezone: "UTC", agent_booking_enabled: true, confirmation_mode: "manual" } :
         fixture.enabled && table === "booking_services" ? { id: fixture.serviceId, name: "Konsultë", duration_minutes: 30, buffer_minutes: 0 } : null, error: null,
@@ -38,7 +41,7 @@ vi.mock("@/lib/agents/business-grounding", () => ({ readBusinessGrounding: async
 vi.mock("./respond", () => ({ composeProcessReply: compose }));
 // The automatic process is read from the database; each test says what it returns (none by default).
 vi.mock("./automatic-process", async original => ({ ...await original<object>(), loadAutomaticVersion: (...args: unknown[]) => auto(...args) }));
-beforeEach(() => { vi.clearAllMocks(); fixture.enabled = false; fixture.missingKnowledge = "wait"; fixture.modules = null; requests.mockResolvedValue(null); load.mockResolvedValue(null); auto.mockResolvedValue(null);
+beforeEach(() => { vi.clearAllMocks(); fixture.enabled = false; fixture.missingKnowledge = "wait"; fixture.modules = null; fixture.provisionAllowed = false; requests.mockResolvedValue(null); freeSlots.mockResolvedValue([]); load.mockResolvedValue(null); auto.mockResolvedValue(null);
   compose.mockResolvedValue({ reply: "Information answer", targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 }); });
 const params = () => ({ businessId: "business", message: "Continue", hasPhoto: false, mode: "test" as const,
   state: { ...emptyState(), runtime: initialSnapshot("business", "conversation", "test") } });
@@ -331,5 +334,75 @@ describe("the owner's process and the automatic one", () => {
     expect(await run()).toEqual(["automatic"]);
     expect(load).not.toHaveBeenCalled();
     expect(auto).toHaveBeenCalledWith("business");
+  });
+});
+
+describe("what each kind of request brings to the turn", () => {
+  const allModules = ["products", "orders", "services", "bookings", "workflows", "inbox"];
+  const automatic = async () => {
+    const { automaticGraph, automaticReadiness } = await vi.importActual<typeof import("./automatic-process")>("./automatic-process");
+    return automaticGraph(automaticReadiness({ modules: allModules, orderableProducts: true, bookingCalendar: true, bookableServices: true }))!;
+  };
+  const read = async (modules: string[]) => {
+    fixture.enabled = true; fixture.modules = modules;
+    load.mockResolvedValue({ id: "v", businessId: "business", graph: await automatic() });
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false } });
+    await runIsolated(() => processConversation({ ...params(), state: emptyState() }));
+    const input = turnRun.mock.lastCall![0];
+    return { input, tools: Object.fromEntries(input.env.tools.map((tool: { key: string; allowed: boolean }) => [tool.key, tool.allowed])) };
+  };
+  it("offers orders, order status and bookings as their modules allow, with an adapter for each", async () => {
+    const { input, tools } = await read(allModules);
+    expect(tools).toEqual({ "orders.status": true, "order.create": true, "booking.create": true, "booking.mine": true, "booking.change": true });
+    expect(input.adapters.map((adapter: { key: string }) => adapter.key).sort()).toEqual(["booking.change", "booking.create", "booking.mine", "business.provision", "order.create", "orders.status"]);
+  });
+  it("keeps each tool in the process but refuses it when a module it needs is off", async () => {
+    expect((await read(["orders", "bookings", "workflows"])).tools).toEqual({ "orders.status": true, "order.create": false, "booking.create": false, "booking.mine": true, "booking.change": false });
+  });
+  it("reads the message once more only for an order whose product brought new questions", async () => {
+    const { input } = await read(allModules);
+    expect(await input.reread(input.state)).toBeNull();
+    load.mockResolvedValue(null);
+    await runIsolated(() => processConversation({ ...params(), state: emptyState() }));
+    expect(await turnRun.mock.lastCall![0].reread(turnRun.mock.lastCall![0].state)).toBeNull();
+  });
+  it("allows business provisioning only with the server's permission", async () => {
+    const at = { x: 0, y: 0 };
+    const graph = { version: 2 as const, name: "Provizionim",
+      nodes: [{ id: "start", kind: "start" as const, label: "Mesazh", position: at, config: {} },
+        { id: "name", kind: "collect" as const, label: "Emri", position: at, config: { fieldKey: "business_name", prompt: "Emri i biznesit?" } },
+        { id: "email", kind: "collect" as const, label: "Email-i", position: at, config: { fieldKey: "business_email", fieldType: "email" as const, prompt: "Email-i?" } },
+        { id: "provision", kind: "action" as const, label: "Krijo biznesin", position: at, config: { action: { actionKey: "business.provision", actionVersion: 1, inputs: { name: "business_name", email: "business_email" } } } },
+        { id: "done", kind: "end" as const, label: "U krijua", position: at, config: {} }, { id: "failed", kind: "end" as const, label: "Nuk u krijua", position: at, config: {} }],
+      edges: [{ id: "a", source: "start", target: "name", port: "next" as const }, { id: "n", source: "name", target: "email", port: "next" as const }, { id: "e", source: "email", target: "provision", port: "next" as const }, { id: "b", source: "provision", target: "done", port: "yes" as const }, { id: "c", source: "provision", target: "failed", port: "no" as const }],
+      flows: [{ id: "provision_flow", label: "Biznes i ri", kind: "information" as const, offerPolicy: "on_request" as const, entryNodeId: "name", nodeIds: ["name", "email", "provision", "done", "failed"], purpose: "A new business." }] };
+    fixture.modules = allModules;
+    load.mockResolvedValue({ id: "own", businessId: "business", graph });
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false } });
+    for (const allowed of [false, true]) {
+      fixture.provisionAllowed = allowed;
+      await runIsolated(() => processConversation({ ...params(), state: emptyState() }));
+      expect(turnRun.mock.lastCall![0].env.tools.find((tool: { key: string }) => tool.key === "business.provision")).toMatchObject({ allowed, approval: "required", effect: "write" });
+    }
+  });
+  it("reads free times without counting the booking being moved, on its own day and the next days", async () => {
+    const { bookingManageFields } = await import("./booking-manage-definition");
+    const { key } = bookingManageFields("auto_booking_manage");
+    fixture.enabled = true; fixture.modules = allModules;
+    load.mockResolvedValue({ id: "v", businessId: "business", graph: await automatic() });
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false } });
+    slots.mockResolvedValue([{ start: "2026-12-01T11:00:00Z" }]);
+    freeSlots.mockResolvedValue([{ start: "2026-12-02T09:00:00Z" }]);
+    const fact = (name: string, value: string) => [key(name), { fieldId: key(name), value, subject: "bookingm", revision: 0, eventId: "earlier", evidence: value }];
+    const runtime = { ...initialSnapshot("business", "conversation", "live"), focusId: "i1", instances: { i1: {
+      id: "i1", definitionId: "auto_booking_manage", versionId: "v", stepId: key("date"), status: "waiting_input" as const,
+      facts: Object.fromEntries([fact("action", "reschedule"), fact("serviceId", fixture.serviceId), fact("bookingId", "booking-1"), fact("startsAt", "2026-12-01T10:00:00Z")]) } } };
+    await processConversation({ ...params(), message: "Mund ta lëviz?", mode: "production", state: { ...emptyState(), runtime },
+      processTransport: { jobId: 3, conversationId: "conversation", leaseToken: "lease", revision: 0 } });
+    expect(slots).toHaveBeenCalledWith("business", fixture.serviceId, "2026-12-01", "booking-1");
+    expect(freeSlots).toHaveBeenCalledWith("business", fixture.serviceId, "UTC", 7, 8, "booking-1");
+    expect(compose.mock.lastCall![0].context.availability).toEqual([
+      { instanceId: "i1", serviceId: fixture.serviceId, date: "2026-12-01", starts: ["2026-12-01 11:00"], status: "complete" },
+      { instanceId: "i1", serviceId: fixture.serviceId, date: "next_days", starts: ["2026-12-02 09:00"], status: "partial" }]);
   });
 });
