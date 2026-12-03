@@ -4859,16 +4859,18 @@ div.chat-knowledge-used a { color: inherit; text-decoration: underline; text-und
 .agent-versions-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
 .agent-versions-form .form-label { min-width: 180px; }
 .agent-create > summary { cursor: pointer; font-weight: 650; }
-.agent-status { display: grid; gap: 10px; }
-.agent-status h2 { margin: 0; font-size: 15px; font-weight: 650; }
-.agent-status dl { display: grid; gap: 8px; margin: 0; }
-.agent-status dl div { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
-.agent-status dt { color: var(--ink-muted); }
-.agent-status dd { margin: 0; }
+.agent-status { display: grid; gap: 4px; }
+.agent-status h2 { margin: 0 0 2px; font-size: 15px; font-weight: 650; }
 .agent-status > p { margin: 0; font-size: 12px; line-height: 1.5; }
-.agent-identity { border-top: 1px solid var(--line); padding-top: 10px; }
-.agent-identity > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink); }
-.agent-identity-form { margin-top: 10px; }
+.agent-status-line { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 13px; color: var(--ink-muted); }
+.agent-status-line.is-live { color: var(--ink); font-weight: 600; }
+.agent-status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--warning, #d97706); }
+.agent-status-line.is-live .agent-status-dot { background: var(--success, #16a34a); }
+.agent-status-row { border-top: 1px solid var(--line); }
+.agent-status-row .toggle-label { padding: 10px 0; }
+.agent-status-rename-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.agent-status-rename { display: flex; gap: 6px; padding: 10px 0; }
+.agent-status-rename .field { flex: 1; min-width: 0; }
 .instruction-facts-link { color: var(--accent); font-weight: 600; }
 .agent-page-side .instruction-facts { margin-bottom: 0; }
 @media (max-width: 1000px) { .agent-page { grid-template-columns: 1fr; } .agent-page-side { position: static; } }

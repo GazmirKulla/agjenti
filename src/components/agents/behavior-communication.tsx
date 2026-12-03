@@ -3,6 +3,7 @@ import { ConfigurationHistory } from "@/components/agents/configuration-history"
 import { AgentSpace } from "@/components/agents/agent-space";
 import { TopicTest } from "@/components/agents/topic-test";
 import { AgentCapabilities } from "@/components/agents/capabilities";
+import { AgentStatusCard, type StatusAgent } from "@/components/agents/agent-status-card";
 import { CommunicationEditor, type CommunicationEditorAgent } from "@/components/agents/communication-editor";
 import { prepareCommunicationConfiguration, saveCommunicationConfiguration } from "@/lib/agents/communication-configuration";
 import { loadAgentLimit, prepareManagedAgent, readAgentConfigurations, saveManagedAgent } from "@/lib/agents/manage";
@@ -56,62 +57,34 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
     revalidatePath(`/b/${slug}`, "layout");
   }
 
-  const agentForm = (a?: {
-    id: string;
-    name: string;
-    instructions: string;
-    is_active: boolean;
-    updated_at: string;
-  }) => (
-    <ActionForm action={save} className={a ? "grid gap-4 agent-identity-form" : "grid gap-5"}>
-      {a && <input type="hidden" name="id" value={a.id} />}
-      {a && <input type="hidden" name="updated_at" value={a.updated_at} />}
+  // Creating an agent; an existing one is renamed and switched on or off in AgentStatusCard.
+  const agentForm = () => (
+    <ActionForm action={save} className="grid gap-5">
       <label className="form-label">
         Emri i agjentit
-        <input
-          name="name"
-          defaultValue={a?.name || "Agjent shitjesh"}
-          className="field"
-          required
-        />
+        <input name="name" defaultValue="Agjent shitjesh" className="field" required />
       </label>
-      {a ? <input type="hidden" name="instructions" value={a.instructions} /> : <div className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="form-label mb-0">
-            Udhëzimet për Agjentin
-          </span>
-        </div>
+      <div className="grid gap-2">
+        <span className="form-label mb-0">Udhëzimet për Agjentin</span>
         <textarea
           name="instructions"
-          defaultValue={
-            "Përgjigju në gjuhën e klientit. Përdor çmimet nga katalogu dhe mos shpik informacion. Kërko vetëm të dhënat që i duhen hapit aktual."
-          }
+          defaultValue="Përgjigju në gjuhën e klientit. Përdor çmimet nga katalogu dhe mos shpik informacion. Kërko vetëm të dhënat që i duhen hapit aktual."
           rows={12}
           className="field"
           required
         />
-        <p className="muted-copy">
-          Shkruaji udhëzimet këtu ose kërkoja Agjentit t’i përditësojë me tekst ose audio.
-        </p>
-      </div>}
+        <p className="muted-copy">Shkruaji udhëzimet këtu ose kërkoja Agjentit t’i përditësojë me tekst ose audio.</p>
+      </div>
       <label className="toggle-label">
         <span>
           Agjenti aktiv
           <small>Vetëm një agjent mund të jetë aktiv për biznes.</small>
         </span>
-        <input
-          className="switch-input"
-          type="checkbox"
-          name="is_active"
-          defaultChecked={a?.is_active ?? false}
-        />
+        <input className="switch-input" type="checkbox" name="is_active" />
       </label>
-      <button className="btn btn-primary w-fit" type="submit">
-        {a ? "Ruaj ndryshimet" : "Krijo agjentin"}
-      </button>
+      <button className="btn btn-primary w-fit" type="submit">Krijo agjentin</button>
     </ActionForm>
   );
-  const active = (agents ?? []).find((agent) => agent.is_active) ?? null;
   return (
     <>
       <PageHeading
@@ -138,22 +111,8 @@ export async function BehaviorCommunication({ slug, business, userId, embedded =
           )}
         </div>
         <aside className="agent-page-side">
-          <section className="panel section-pad agent-status" aria-labelledby="agent-status-title">
-            <h2 id="agent-status-title">Gjendja</h2>
-            <dl>
-              <div><dt>Agjenti</dt><dd><span className={`status-badge ${active ? "status-connected" : "status-paused"}`}>{active ? `${active.name} · aktiv` : "Asnjë agjent aktiv"}</span></dd></div>
-              <div><dt>Përgjigjet automatike</dt><dd><span className={`status-badge ${business.auto_reply ? "status-connected" : "status-paused"}`}>{business.auto_reply ? "Të ndezura" : "Të fikura"}</span></dd></div>
-            </dl>
-            <p className="muted-copy">Agjenti u përgjigjet vetë klientëve vetëm kur është aktiv dhe përgjigjet automatike janë të ndezura.</p>
-            <Link href={`/b/${slug}/settings/business`} className="soft-link">Përgjigjet automatike te Cilësimet →</Link>
-            {(agents ?? []).map((a) => (
-              <details key={a.id} className="agent-identity">
-                <summary>Emri dhe aktivizimi{agents!.length > 1 ? ` · ${a.name}` : ""}</summary>
-                {agentForm(a)}
-              </details>
-            ))}
-            {!canCreate && limit.allowMultiple && <p className="muted-copy">Ky biznes ka arritur limitin e dy agjentëve.</p>}
-          </section>
+          {!!agents?.length && <AgentStatusCard slug={slug} agents={agents as StatusAgent[]} autoReply={Boolean(business.auto_reply)} save={save} />}
+          {!canCreate && limit.allowMultiple && <p className="muted-copy">Ky biznes ka arritur limitin e dy agjentëve.</p>}
           {!!agents?.length && <InstructionFacts slug={slug} />}
         </aside>
       </div>
