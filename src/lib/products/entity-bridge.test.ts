@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyState } from "@/lib/workflows/engine";
 import { rememberTurn } from "@/lib/workflows/guidance";
 import { migrateContext } from "@/lib/workflows/context";
-import { combineProductPresentations, recordEntityPresentation, recordReplyPresentation, renderProductReferences, resolveProductReference, resolveServiceReference, type ReferenceProduct } from "./entity-bridge";
+import { combineProductPresentations, recordEntityPresentation, recordReplyPresentation, renderPriceSlots, renderProductReferences, resolveProductReference, resolveServiceReference, type ReferenceProduct } from "./entity-bridge";
 
 const products: ReferenceProduct[] = [
   { id: "p1", name: "Puzzle", price_amount: 20, currency: "EUR" },
@@ -64,7 +64,8 @@ describe("2B shared presentation evidence for services", () => {
 describe("W3 verified presentation and references", () => {
   it("records only rendered tenant catalog slots, in display order, bounded and without selecting a product", () => {
     const rendered = renderProductReferences("[[product:p2]] then [[product:p1]]; [[product:foreign]]; invented product", products);
-    expect(rendered.reply).toContain("Libri — 10 EUR");
+    expect(rendered.reply).toContain("Libri");
+    expect(rendered.reply).not.toContain("10 EUR");
     expect(rendered.reply).not.toContain("[[product:");
     expect(rendered.presentedProducts.map(p => p.id)).toEqual(["p2", "p1"]);
     const state = presented();
@@ -143,7 +144,15 @@ describe("W3 verified presentation and references", () => {
 
 it("renders a catalog slot with the range and the unit of its price", () => {
   const list: ReferenceProduct[] = [{ id: "tile", name: "Pllakë", price_amount: 12, price_max: 15, currency: "EUR", price_mode: "range", price_unit: "m²" }];
-  expect(renderProductReferences("Kemi [[product:tile]].", list).reply).toBe("Kemi Pllakë — nga 12 deri 15 EUR për m².");
+  expect(renderProductReferences("Kemi [[product:tile]].", list).reply).toBe("Kemi Pllakë.");
+  expect(renderPriceSlots("Kemi [[product:tile]] me [[price:tile]].", list)).toBe("Kemi [[product:tile]] me nga 12 deri 15 EUR për m².");
+});
+
+it("writes a price only where the reply placed its price slot, never an identifier", () => {
+  const list: ReferenceProduct[] = [{ id: "a", name: "Bariera", price_amount: 4900, currency: "ALL" }, { id: "b", name: "Montim", price_mode: "request", currency: "ALL" }];
+  expect(renderPriceSlots("Kushton [[price:a]].", list)).toBe("Kushton 4900 ALL.");
+  expect(renderPriceSlots("Montimi: [price:b]", list)).toBe("Montimi: sipas kërkesës");
+  expect(renderPriceSlots("Kushton [[price:zzz]].", list)).toBe("Kushton [çmim i paverifikuar].");
 });
 
 it("replaces a malformed service slot too, so its identifier never reaches the customer", () => {
@@ -151,7 +160,7 @@ it("replaces a malformed service slot too, so its identifier never reaches the c
   const services: ReferenceProduct[] = [{ id, name: "Konsulencë për fëmijë", price_amount: 20, currency: "EUR" }];
   for (const slot of [`[service:${id}]`, `[[service:${id}]`, `[service:${id}]]`, `[[ service: ${id} ]]`]) {
     const rendered = renderProductReferences(`Më 27 nëntor në 10:00 është e lirë ${slot}.`, services, "service");
-    expect(rendered.reply).toBe("Më 27 nëntor në 10:00 është e lirë Konsulencë për fëmijë — 20 EUR.");
+    expect(rendered.reply).toBe("Më 27 nëntor në 10:00 është e lirë Konsulencë për fëmijë.");
     expect(rendered.reply).not.toContain(id);
   }
   expect(renderProductReferences("Rezervimi për [service:unknown-id] u ruajt.", services, "service").reply).toBe("Rezervimi për [shërbim i paverifikuar] u ruajt.");

@@ -48,12 +48,22 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
       if (products.length === MAX_PRESENTED_ENTITIES) return "[produkt shtesë — kërko listë më të shkurtër]";
       products.push(product);
     } else repeated = true;
-    const price = customerPriceText({ ...product, price_amount: product.price_amount ?? null, currency: product.currency ?? null });
-    return `${product.name}${price ? ` — ${price}` : ""}`;
+    return product.name;
   });
   // A mixed/repeated list has no trustworthy ordinal order. Keep the answer,
   // but require explicit customer names instead of inventing presentation evidence.
   return { reply, presentedProducts: untrackedName || repeated && products.length > 1 ? [] : products };
+}
+
+/** The catalog price where the reply placed a [[price:id]] slot: the server writes every price, the model only
+ * places it, and only where the customer needs it (a name slot alone is just the name). An unknown id, or a
+ * malformed slot, never reaches the customer as an identifier. */
+export function renderPriceSlots(text: string, catalog: readonly ReferenceProduct[]) {
+  return text.replace(/\[\[?\s*price\s*:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, id: string) => {
+    const item = catalog.find(p => p.id === id);
+    if (!item) return "[çmim i paverifikuar]";
+    return customerPriceText({ ...item, price_amount: item.price_amount ?? null, currency: item.currency ?? null }) ?? "sipas kërkesës";
+  });
 }
 
 export function recordEntityPresentation(state: ConversationStatePayload, businessId: string, reply: string, products?: readonly ReferenceProduct[], kind: PresentedEntity["kind"] = "product") {

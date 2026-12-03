@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exactBusinessAnswer, projectBusinessGrounding, readBusinessGrounding, readResult, type BusinessGrounding, type GroundedProduct } from "./business-grounding";
 import { rankKnowledge } from "@/lib/catalogs/source-ranking";
-import { renderProductReferences } from "@/lib/products/entity-bridge";
+import { renderPriceSlots } from "@/lib/products/entity-bridge";
 
 const products: GroundedProduct[] = [
   { id: "a", name: "Libri", price_amount: 20, currency: "EUR" },
@@ -66,8 +66,8 @@ describe("R2 bounded authoritative evidence", () => {
     expect((await exactBusinessAnswer(r, "Sa kushton Konsulta?"))?.reply).not.toContain("30 ALL");
     const projected = (await projectBusinessGrounding(r, "Konsulta"));
     expect(projected).toMatchObject({ bookingModuleEnabled: false, availability: "unverified", services: { records: [{ booking_enabled: false }] } });
-    expect(renderProductReferences("[[service:s]]", [{ ...r.services.records[0], price_mode: "from" }], "service").reply).toContain("nga 30 ALL");
-    expect(renderProductReferences("[[service:s]]", r.services.records, "service").reply).not.toContain("30 ALL");
+    expect(renderPriceSlots("[[price:s]]", [{ ...r.services.records[0], price_mode: "from" }])).toContain("nga 30 ALL");
+    expect(renderPriceSlots("[[price:s]]", r.services.records)).not.toContain("30 ALL");
   });
   it("labels unsupported inventory without pretending catalog activation proves stock", async () => {
     expect((await exactBusinessAnswer(read(), "A keni Libri në stok?"))?.reply).toContain("Nuk kam burim të verifikuar");

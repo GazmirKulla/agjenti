@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { renderProductReferences, type ReferenceProduct } from "@/lib/products/entity-bridge";
+import { renderPriceSlots, renderProductReferences, type ReferenceProduct } from "@/lib/products/entity-bridge";
 import type { CatalogPresentation, Snapshot } from "./contracts";
 import { digest } from "./definition";
 
@@ -8,7 +8,7 @@ export function renderCatalogSlots(reply: string, products: readonly ReferencePr
   const service = renderProductReferences(product.reply, services, "service");
   const mixed = product.presentedProducts.length > 0 && service.presentedProducts.length > 0;
   return {
-    reply: service.reply,
+    reply: renderPriceSlots(service.reply, [...products, ...services]),
     presented: mixed || !product.presentedProducts.length && !service.presentedProducts.length ? undefined : {
       kind: (product.presentedProducts.length ? "product" : "service") as CatalogPresentation["kind"],
       items: product.presentedProducts.length ? product.presentedProducts : service.presentedProducts,
