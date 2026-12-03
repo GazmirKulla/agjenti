@@ -65,7 +65,7 @@ export const capabilityRegistry: Record<string, CapabilityDefinition> = {
     executorId: "catalog.product_recommend",
   },
   "order.create": {
-    key: "order.create", description: "Regjistron porosinë brenda biznesit pas konfirmimit të klientit, me deri në 10 artikuj; pa pagesë ose transport.",
+    key: "order.create", description: "Regjistron porosinë brenda biznesit pas konfirmimit të klientit, me deri në 10 artikuj në një shportë; kur biznesi ka Dorëzimin dhe pagesën, ruan mënyrën, zonën dhe pagesën që zgjodhi klienti me tarifën që llogarit serveri. Nuk e merr pagesën dhe nuk krijon pakon te korrieri.",
     category: "orders", inputSchema: {conversationId: "uuid"}, requiredModules: ["products","orders"], requiredIntegrations: [],
     risk: "write", approvalPolicy: "confirmation", executorId: "conversation.local_order_creation",
   },

@@ -147,7 +147,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["jo", "Ankesat, kthimet dhe produkti me defekt"],
       ["jo", "Kërkon vlerësim pas porosisë"],
       ["jo", "Ndryshim ose anulim nga klienti"],
-      ["jo", "Pagesa dhe kostoja e dërgesës"],
+      ["jo", "Marrja e pagesës nga klienti (p.sh. linku i POK) dhe statusi i paguar te porosia; mënyrat e pagesës janë vetëm emër dhe udhëzime. Kostoja e dërgesës: shih Dorëzimi dhe pagesa më lart"],
     ],
   },
   {

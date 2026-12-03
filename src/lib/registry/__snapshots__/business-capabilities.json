@@ -67,7 +67,7 @@
       "fields": [
         "enabled"
       ],
-      "description": "Authorize or disable automatic LOCAL order registration after customer confirmation. Disabled means collect-only: the agent still collects the details and the customer’s confirmation, and staff register the order from the conversation (Porositë → “Kur klienti konfirmon një porosi”). Never authorizes external dispatch, shipping or payments. Currently one catalog product per order: one item, or an amount in the product's price unit (e.g. 0.5 m³) when it is priced per unit; do not promise baskets or several items of other products."
+      "description": "Authorize or disable automatic LOCAL order registration after customer confirmation. Disabled means collect-only: the agent still collects the details and the customer’s confirmation, and staff register the order from the conversation (Porositë → “Kur klienti konfirmon një porosi”). Never authorizes external dispatch or taking payment. One order holds up to 10 catalog items in one basket, each one item or an amount in the product's price unit (e.g. 0.5 m³) when it is priced per unit; when Dorëzimi dhe pagesa is configured the order also keeps the customer's delivery method, zone and payment and the fee the server computes. A courier parcel is the separate order.ship operation."
     },
     "agent.configure": {
       "title": "Ndrysho konfigurimin e Agjentit",
