@@ -1,5 +1,6 @@
 import { parseService } from "@/lib/services/model";
 import { instructionGuidanceNotice } from "@/lib/agents/configuration-contract";
+import { AssistantError } from "./assistant-error";
 import { automationIntentContract, readAutomationIntent, type AutomationIntent } from "./automation-intent";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";
@@ -53,11 +54,7 @@ export type Preview = {
   /** A change to the agent's configuration: the owner accepts or refuses it as one whole. */
   configuration?: true;
 };
-export class AssistantError extends Error {
-  constructor(message: string, public publication?: import("@/lib/workflows/visual/publication-types").PublicationReadiness) { super(message); }
-  /** The code Shëndeti i Agjentit records: the Assistant refused with a message for the owner. */
-  readonly failure: string = "assistant_refusal";
-}
+export { AssistantError };
 export const fields: Record<string, string[]> = {
   operation: ["key", "input"],
   workflow: ["operations", "version_id"],
