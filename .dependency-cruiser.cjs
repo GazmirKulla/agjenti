@@ -48,6 +48,13 @@ module.exports = {
 			},
 		},
 		{
+			name: "service-client-in-lib",
+			comment: "The service client bypasses row-level security, so every query it makes must filter by business itself. It is used only in src/lib, next to the access check and the data it reads; pages, routes and components call those lib functions.",
+			severity: "error",
+			from: { path: "^src/(app|components)/", pathNot: tests },
+			to: { path: "^src/lib/supabase/service\\.ts$" },
+		},
+		{
 			name: "prod-not-to-tests",
 			comment: "Production code must not import tests or test helpers.",
 			severity: "error",

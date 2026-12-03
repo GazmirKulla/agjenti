@@ -505,5 +505,1263 @@
       "severity": "error",
       "name": "model-through-port"
     }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/actions/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/businesses/[id]/permissions/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/businesses/[id]/team/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/businesses/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/conversations/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/health/failure/[id]/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/health/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/settings/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/users/actions.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/admin/users/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/admin/businesses/[id]/members/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/admin/businesses/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/business-discovery/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/catalog/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/conversations/[conversationId]/[action]/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/conversations/[conversationId]/avatar/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/conversations/[conversationId]/customer/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/conversations/[conversationId]/orders/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/delete/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/instagram/disconnect/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/integrations/probe/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/orders/[orderId]/files/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/whatsapp/connect/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/businesses/[id]/whatsapp/disconnect/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/calendar/google/callback/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/catalogs/[id]/index/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/catalogs/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/catalogs/share/[token]/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/campaigns/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/capability-health/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/knowledge-review/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/participant-avatars/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/refresh-instagram-tokens/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/source-refresh/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/cron/workflow-inbound/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/instagram/oauth/callback/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/instagram/oauth/start/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/integrations/[businessId]/order-status/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/api/mobile/devices/route.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/activity/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/agents/learn/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/agents/test/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/campaigns/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/catalogs/[id]/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/catalogs/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/customers/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/integrations/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/orders/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/products/new/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/products/structure/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/services/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/settings/actions/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/settings/billing/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/settings/business/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/settings/modules/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/b/[slug]/settings/preferences/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/join/actions.ts",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/join/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/app/onboarding/page.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/agents/behavior-communication.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/agents/capabilities.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/agents/offer-summary.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/agents/topic-test.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/dashboard/inbox-workspace.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/dashboard/operation-activity.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/dashboard/overview.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/dashboard/website-integration.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/instagram/account-details.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/learn/agent-knows.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/learn/review-queue.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/learn/source-cards.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/products/website-connection.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/whatsapp/account-details.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/workflows/workflow-settings.tsx",
+    "to": "src/lib/supabase/service.ts",
+    "unresolvedTo": "@/lib/supabase/service",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "service-client-in-lib"
+    }
   }
 ]
