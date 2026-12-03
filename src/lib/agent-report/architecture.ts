@@ -148,9 +148,9 @@ export type AuditAction = {
 };
 
 export const auditActions: AuditAction[] = [
-  { id: "P0-1", priority: "P0", title: "Testet si portë e publikimit", status: "jo", effort: "1–2 ditë", when: "Tani",
+  { id: "P0-1", priority: "P0", title: "Testet si portë e publikimit", status: "po", effort: "1–2 ditë", when: "Tani",
     problem: "Suita del me gabim dhe `yarn build` ekzekuton vetëm 2 skedarë testesh; nuk ka CI.",
-    solution: "Rregullo 3 mock-et e Supabase dhe shto `yarn test` dhe `tsc --noEmit` te build-i ose në CI." },
+    solution: "U rregulluan 3 mock-et e Supabase dhe `yarn build` ekzekuton tani gjithë `yarn test`; Coolify e ekzekuton para çdo publikimi. `next build` kontrollon tipet. Një CI më vete nuk u shtua." },
   { id: "P0-2", priority: "P0", title: "RLS në migrime", status: "jo", effort: "½ ditë", when: "Tani",
     problem: "6 tabelat `marketing_*` nuk marrin RLS nga migrimet; në prodhim është aktive, por një databazë e re do t'i ekspozonte.",
     solution: "Migrim që aktivizon RLS dhe heq të drejtat e `anon`, plus një kontroll që çdo tabelë publike ka RLS." },

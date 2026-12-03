@@ -5,7 +5,7 @@
   "packageManager": "yarn@1.22.22",
   "scripts": {
     "dev": "next dev --turbopack --port 3003",
-    "build": "yarn test:capabilities && yarn deps:check && next build",
+    "build": "yarn test && yarn deps:check && next build",
     "start": "next start --port 3003",
     "lint": "eslint",
     "deps:check": "depcruise src --ignore-known --output-type err",

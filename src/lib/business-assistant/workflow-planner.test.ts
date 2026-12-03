@@ -5,6 +5,7 @@ vi.mock("@/lib/capabilities/assessment", () => ({ assessBusinessCapabilities: m.
 vi.mock("openai", () => ({ default: class { responses = { create: m.response }; } }));
 vi.mock("@/lib/agents/generate", () => ({ agentModel: () => "test", modelFor: () => "test" }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({}) }));
+vi.mock("@/lib/settings/store", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/settings/store")>(), settingsContext: async () => { throw Error("settings_not_under_test"); } }));
 vi.mock("./workflow-service", async importOriginal => ({ ...await importOriginal<typeof import("./workflow-service")>(), loadAssistantWorkflow: m.load, prepareWorkflow: m.prepare, executeWorkflow: vi.fn() }));
 import { planRequest, type Access } from "./service";
 import { upgradeVisualGraph, validateVisualGraph } from "@/lib/workflows/visual/model";

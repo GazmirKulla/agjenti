@@ -4,6 +4,7 @@ vi.mock("@/lib/actions/operations/service", () => ({ prepareOperation: m.prepare
 vi.mock("@/lib/capabilities/assessment", () => ({ assessBusinessCapabilities: async () => [], summarizeCapabilityAssessments: () => [] }));
 vi.mock("openai", () => ({ default: class { responses = { create: m.model }; } }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: m.from }) }));
+vi.mock("@/lib/settings/store", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/settings/store")>(), settingsContext: async () => { throw Error("settings_not_under_test"); } }));
 import { planRequest } from "./service";
 const access = { businessId: "business", userId: "owner", modules: ["products"], catalogSource: "internal" };
 const context = { page: "products", entryPoint: "contextual" as const, searchQuery: "", filters: { status: "all" } };
