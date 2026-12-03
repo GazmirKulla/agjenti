@@ -1,0 +1,229 @@
+/**
+ * Raporti "Arkitektura": auditimi i pavarur i kodit (arkitektura, varësitë, Agjenti, testet, siguria).
+ * Shfaqet te Platform Admin → Shëndeti i Agjentit → Arkitektura. Raporti i plotë teknik me numrat dhe
+ * diagramet është te `docs/audits/architecture-audit.md` dhe `docs/audits/architecture/`.
+ *
+ * Kur një pikë e planit përfundon, ndrysho këtu `status` në të njëjtin ndryshim ("po" e kryer, "pjes" në punë,
+ * "jo" e pa nisur). Notat ndryshojnë vetëm pas një auditimi të ri: përditëso edhe `architectureAuditDate`
+ * dhe `architectureAuditCommit`. Tekstet me `backticks` shfaqen si kod.
+ */
+export type AuditStatus = "po" | "pjes" | "jo";
+export type AuditPriority = "P0" | "P1" | "P2" | "P3";
+export type AuditConfidence = "e lartë" | "mesatare" | "e ulët";
+
+export const architectureAuditDate = "2026-12-03";
+export const architectureAuditCommit = "78e7c89c";
+
+/** Nota për një fushë: pesha është sa vlen në notën e përgjithshme. */
+export type AuditScore = {
+  area: string;
+  weight: number;
+  score: number;
+  confidence: AuditConfidence;
+  /** Një fjali e thjeshtë: çfarë do të thotë kjo nota. */
+  summary: string;
+  good: string[];
+  bad: string[];
+  /** Çfarë duhet për 9/10. */
+  toNine: string;
+};
+
+export const auditScores: AuditScore[] = [
+  {
+    area: "Dizajni i arkitekturës", weight: 0.12, score: 6, confidence: "e lartë",
+    summary: "Shtresat janë të qarta dhe bërthama e Agjentit është e mirë, por pjesët e tjera nuk janë module të pavarura.",
+    good: ["Logjika (`src/lib`) nuk varet kurrë nga faqet ose komponentët", "Modeli vetëm lexon mesazhin; vendimin e merr kodi", "Prova në Chat Lab dhe biseda reale kalojnë nga e njëjta rrugë"],
+    bad: ["Koordinatori i bisedës mban brenda porositë, rezervimet dhe provizionimin", "Katër regjistra që mbivendosen për veprimet dhe aftësitë"],
+    toNine: "Kufij modulesh të kontrolluar nga build-i, një regjistër i vetëm aftësish dhe domenet si shtojca të koordinatorit.",
+  },
+  {
+    area: "Modulariteti", weight: 0.10, score: 4.5, confidence: "e lartë",
+    summary: "Dosjet duken si module, por 42 nga 58 varen nga njëra-tjetra në rreth.",
+    good: ["16 module bazë (p.sh. `crypto`, `http`, `billing`) janë të pastra", "`orchestration` dhe `workflows` kanë kohezion të mirë brenda"],
+    bad: ["42 nga 58 modulet e `src/lib` formojnë një grup të vetëm të ndërvarur", "58 çifte modulesh importojnë njëri-tjetrin në të dy drejtimet", "Nuk ka hyrje publike për modulet: 84% e skedarëve importohen nga jashtë"],
+    toNine: "Asnjë rreth mes domeneve dhe rregulla që ndalojnë importet në brendësi të një moduli tjetër.",
+  },
+  {
+    area: "Ndarja e përgjegjësive", weight: 0.08, score: 6, confidence: "mesatare",
+    summary: "Ndarja UI–logjikë mbahet; disa faqe dhe route-a kanë logjikë dhe lexojnë databazën vetë.",
+    good: ["Përgjigjja e modelit ndahet nga vendimi", "Asnjë import nga logjika drejt UI-së"],
+    bad: ["28 faqe dhe 14 komponentë përdorin vetë klientin service të databazës", "Route-i i Asistentit ka logjikë të rëndë (`handlePOST`)", "`tenant/access.ts` merret edhe me matjen e AI-së dhe logot"],
+    toNine: "Faqet dhe route-at thërrasin vetëm shërbime nga `src/lib`.",
+  },
+  {
+    area: "Menaxhimi i varësive", weight: 0.08, score: 7, confidence: "e lartë",
+    summary: "Pak librari, asnjë rreth mes skedarëve, dhe një kontroll i varësive që ndalon build-in.",
+    good: ["Vetëm 14 librari në prodhim", "0 rrethe importesh në runtime, 0 importe të pazgjidhura", "dependency-cruiser është pjesë e `yarn build`"],
+    bad: ["Rregullat nuk mbulojnë kufijtë mes moduleve"],
+    toNine: "Rregulla për kufijtë e moduleve dhe përditësime të rregullta të librarive.",
+  },
+  {
+    area: "Izolimi i moduleve", weight: 0.10, score: 4, confidence: "e lartë",
+    summary: "Një ndryshim i vogël mund të prekë gati dy të tretat e kodit, sepse modulet bazë importojnë kodin e domeneve.",
+    good: ["Modulet bazë janë të vogla dhe të qëndrueshme"],
+    bad: ["`supabase`, `ai`, `tenant`, `tracking` dhe `runtime` importojnë kodin e domeneve", "15 skedarë të palidhur arrihen secili nga rreth 650 nga 1,036 skedarët"],
+    toNine: "Modulet bazë pa asnjë import drejt domeneve; ndikimi i një domeni nën një të katërtën e kodit.",
+  },
+  {
+    area: "Mirëmbajtja e kodit", weight: 0.10, score: 5.5, confidence: "mesatare",
+    summary: "Komentet janë shumë të mira, por disa funksione qendrore janë shumë të gjata dhe rreshtat shumë të dendur.",
+    good: ["Komentet shpjegojnë pse, jo vetëm çfarë", "Skedarët janë përgjithësisht të vegjël"],
+    bad: ["128 funksione me kompleksitet ≥ 30; `processConversation` ka 265", "26 skedarë pa përdorim ose të përdorur vetëm nga testet", "Rreshta mbi 200 karaktere janë të shpeshtë"],
+    toNine: "Funksionet qendrore nën kompleksitetin ~30, gjatësi rreshti e kontrolluar dhe heqja e kodit të vdekur.",
+  },
+  {
+    area: "Tipet dhe validimi", weight: 0.07, score: 7, confidence: "mesatare",
+    summary: "TypeScript strikt pa gabime; përgjigjet e modelit validohen me Zod.",
+    good: ["`tsc` kalon pa gabime; vetëm 3 `any`", "Çdo kontratë e modelit është në Zod"],
+    bad: ["48 `as unknown as`", "Trupat e kërkesave HTTP validohen me dorë", "Fushat e provave dhe të prodhimit ndajnë të njëjtin tip"],
+    toNine: "Skema për çdo kërkesë HTTP dhe tipe të ndara për provat dhe prodhimin.",
+  },
+  {
+    area: "Testet dhe besueshmëria", weight: 0.10, score: 6, confidence: "mesatare",
+    summary: "Shumë teste dhe prova live, por suita del me gabim dhe nuk e ndalon publikimin.",
+    good: ["3,213 teste kalojnë", "Prova e2e për izolimin mes bizneseve dhe transportin", "Fiksturat semantike ndalojnë heuristikat e fshehura"],
+    bad: ["Vitest del me gabim (22 rejection-e të patrajtuara nga 3 teste të Asistentit)", "`yarn build` ekzekuton vetëm 2 skedarë testesh", "Nuk ka CI dhe mbulimi nuk matet"],
+    toNine: "Suitë e gjelbër që ndalon çdo publikim, mbulim i matur për rrugët kritike dhe e2e në CI.",
+  },
+  {
+    area: "Bërthama e Agjentit", weight: 0.10, score: 6.5, confidence: "mesatare",
+    summary: "Mbrojtjet janë shumë të mira; pjesa që i bashkon është një funksion i vetëm i madh.",
+    good: ["Modeli jep vetëm vëzhgime të validuara me citim nga mesazhi", "Lease-t, checkpoint-et dhe rikuperimi i efekteve", "Efekti i pasigurt nuk përsëritet kurrë"],
+    bad: ["`processConversation`: 435 rreshta dhe 38 parametra opsionalë", "35 skedarë thërrasin OpenAI vetë", "Disa agjentë mbledhin kontekstin secili në mënyrën e vet"],
+    toNine: "Domenet si shtojca, një port i vetëm për modelin dhe mbledhje e përbashkët e kontekstit.",
+  },
+  {
+    area: "Siguria", weight: 0.05, score: 6, confidence: "e ulët",
+    summary: "Webhook-et dhe sekretet trajtohen mirë; izolimi mes bizneseve varet nga çdo query.",
+    good: ["Nënshkrimet e Meta-s verifikohen; pagesa e POK rilexohet nga POK", "Token-at ruhen të enkriptuar", "RLS është aktive në çdo tabelë në prodhim"],
+    bad: ["253 skedarë përdorin klientin service (anashkalon RLS)", "Migrimet nuk e aktivizojnë RLS për 6 tabelat `marketing_*`", "Autorizimi i route-ave bëhet me rreth 8 mekanizma të ndryshëm", "Log-u i mesazheve hyrëse ruan 80 karakteret e para"],
+    toNine: "Lexime të kufizuara sipas biznesit në një shtresë, migrime që riprodhojnë sigurinë dhe një test për autorizimin e çdo route-i.",
+  },
+  {
+    area: "Shkallëzimi dhe zgjerimi", weight: 0.05, score: 5, confidence: "mesatare",
+    summary: "Radhët në SQL shkallëzohen; shtimi i një domeni të ri prek shumë vende.",
+    good: ["Radhët `claim_*` me `skip locked` punojnë me shumë procese"],
+    bad: ["Një domen i ri prek koordinatorin dhe deri në katër regjistra", "Kthesa sinkrone deri në 38 sekonda brenda procesit web"],
+    toNine: "Domene si shtojca dhe një proces i veçantë për kthesat.",
+  },
+  {
+    area: "Vëzhgueshmëria", weight: 0.05, score: 6, confidence: "mesatare",
+    summary: "Shëndeti dhe kostoja e AI-së maten; nuk ka gjurmë të një mesazhi nga fillimi në fund.",
+    good: ["Ngjarjet e aftësive dhe punëve kërkohen nga një test", "Kostoja e AI-së matet sipas biznesit"],
+    bad: ["Nuk ka ID korrelimi nga webhook-u te dërgimi", "118 thirrje `console` pa strukturë", "Nuk u gjet sistem alarmesh"],
+    toNine: "Log-e të strukturuara me ID korrelimi dhe alarme për vonesat e radhës dhe dështimet.",
+  },
+];
+
+/** Nota vetëm nga grafiku i varësive, për ta krahasuar me notën e përgjithshme. */
+export const structuralScore: { aspect: string; score: number; evidence: string }[] = [
+  { aspect: "Pa rrethe mes skedarëve", score: 10, evidence: "0 rrethe në runtime, 0 importe të pazgjidhura" },
+  { aspect: "Drejtimi i shtresave", score: 8, evidence: "Logjika → UI: 0 importe; komponentët → faqet: 3" },
+  { aspect: "Pa rrethe mes moduleve", score: 1, evidence: "42 nga 58 module në një grup të vetëm" },
+  { aspect: "Pastërtia e moduleve bazë", score: 4, evidence: "8 grupe importesh nga modulet bazë drejt domeneve" },
+  { aspect: "Rrezja e ndikimit", score: 3, evidence: "Thellësia maksimale 34; ~650 skedarë të prekur nga 15 skedarë" },
+];
+
+export const auditStrengths: string[] = [
+  "Modeli vetëm vëzhgon: çdo fakt duhet të ketë citim nga mesazhi i klientit dhe validohet me Zod; vendimin e merr kodi.",
+  "Veprimet reale janë të sigurta ndaj përsëritjeve: lease në SQL, checkpoint me version, rikuperim dhe asnjë përsëritje e efektit të pasigurt.",
+  "Provat dhe bisedat reale kalojnë nga e njëjta rrugë; klienti i databazës refuzon shkrimet në provë.",
+];
+
+export const auditWeaknesses: string[] = [
+  "Modulet nuk janë të pavarura: 42 nga 58 varen nga njëri-tjetri, sepse edhe modulet bazë importojnë kodin e domeneve.",
+  "Koordinatori i bisedës është një funksion i vetëm i madh që njeh çdo domen dhe merr 38 parametra.",
+  "Izolimi mes bizneseve varet nga çdo query në 253 skedarë, dhe migrimet nuk e riprodhojnë plotësisht sigurinë e prodhimit.",
+];
+
+export type AuditAction = {
+  id: string;
+  priority: AuditPriority;
+  title: string;
+  problem: string;
+  solution: string;
+  effort: string;
+  when: string;
+  status: AuditStatus;
+};
+
+export const auditActions: AuditAction[] = [
+  { id: "P0-1", priority: "P0", title: "Testet si portë e publikimit", status: "jo", effort: "1–2 ditë", when: "Tani",
+    problem: "Suita del me gabim dhe `yarn build` ekzekuton vetëm 2 skedarë testesh; nuk ka CI.",
+    solution: "Rregullo 3 mock-et e Supabase dhe shto `yarn test` dhe `tsc --noEmit` te build-i ose në CI." },
+  { id: "P0-2", priority: "P0", title: "RLS në migrime", status: "jo", effort: "½ ditë", when: "Tani",
+    problem: "6 tabelat `marketing_*` nuk marrin RLS nga migrimet; në prodhim është aktive, por një databazë e re do t'i ekspozonte.",
+    solution: "Migrim që aktivizon RLS dhe heq të drejtat e `anon`, plus një kontroll që çdo tabelë publike ka RLS." },
+  { id: "P1-1", priority: "P1", title: "Kufijtë e moduleve", status: "jo", effort: "3–5 ditë", when: "Tani (rregullat)",
+    problem: "Modulet bazë importojnë kodin e domeneve dhe mbyllin rrethin e 42 moduleve.",
+    solution: "Rregulla në dependency-cruiser që ndalojnë importet nga modulet bazë drejt domeneve, pastaj heqja e 8 grupeve të importeve." },
+  { id: "P1-2", priority: "P1", title: "Ndarja e koordinatorit", status: "jo", effort: "5–8 ditë", when: "Para procesit të ri",
+    problem: "`processConversation` ka 435 rreshta, kompleksitet 265 dhe njeh porositë, rezervimet dhe provizionimin.",
+    solution: "Një ndërfaqe për çdo domen (konteksti, rregullat e veglave, adapterët); koordinatori i kalon me radhë." },
+  { id: "P1-3", priority: "P1", title: "Një port për modelin", status: "jo", effort: "4–6 ditë", when: "Gradualisht",
+    problem: "35 skedarë thërrasin OpenAI vetë; vetëm matja e kostos është e përbashkët.",
+    solution: "Një funksion i vetëm në `lib/ai` për skemën, validimin, kohën dhe matjen; skedarët kalojnë kur preken." },
+  { id: "P1-4", priority: "P1", title: "Mbrojtja e izolimit mes bizneseve", status: "jo", effort: "3–4 ditë", when: "Tani",
+    problem: "253 skedarë përdorin klientin service dhe secili duhet të filtrojë vetë sipas biznesit.",
+    solution: "Rregull për ku lejohet klienti service dhe një test që kontrollon autorizimin e çdo route-i." },
+  { id: "P1-5", priority: "P1", title: "Një regjistër aftësish", status: "jo", effort: "3–5 ditë", when: "Bashkë me P1-2",
+    problem: "Katër regjistra mbivendosen; `product.create` është në dy prej tyre me fusha të ndryshme.",
+    solution: "Një regjistër si burim i vetëm; të tjerët nxirren prej tij." },
+  { id: "P2-1", priority: "P2", title: "Parametrat e kthesës", status: "jo", effort: "2 ditë", when: "Bashkë me P1-2",
+    problem: "`AgentTurnParams` ka 38 fusha opsionale; fushat e provave përzihen me ato të prodhimit.",
+    solution: "Tipe të ndara për kthesën live dhe kthesën e izoluar." },
+  { id: "P2-2", priority: "P2", title: "Funksionet e rënda", status: "jo", effort: "1–2 ditë secili", when: "Kur preken",
+    problem: "`handleInboundMessage`, `planRequest`, `prepareOperation`, `prepareConfiguration` kanë kompleksitet 124–183.",
+    solution: "Ndarje në hapa me emër kur ndryshohen; pa rishkrim më vete." },
+  { id: "P2-3", priority: "P2", title: "Kodi pa përdorim", status: "jo", effort: "1 ditë", when: "Tani",
+    problem: "15 skedarë pa asnjë import dhe 11 të përdorur vetëm nga testet; `env.ts` nuk përdoret.",
+    solution: "Fshi ose zhvendos te testet; përdor `env.ts` për kontrollin e variablave ose fshije." },
+  { id: "P2-4", priority: "P2", title: "Gabimet e databazës sipas kodit", status: "jo", effort: "1 ditë", when: "Kur preken",
+    problem: "Gabimet njihen nga teksti (`duplicate key`, `migo_*`).",
+    solution: "Përdor kodin SQLSTATE dhe kodet e strukturuara të RPC-ve." },
+  { id: "P2-5", priority: "P2", title: "Teksti i klientit në log-e", status: "jo", effort: "½ ore", when: "Tani",
+    problem: "`handle-inbound.ts` ruan në log 80 karakteret e para të çdo mesazhi.",
+    solution: "Ruaj vetëm ID-të dhe gjatësinë." },
+  { id: "P2-6", priority: "P2", title: "Mbulimi i testeve", status: "jo", effort: "½ ditë", when: "Pas P0-1",
+    problem: "Mbulimi nuk matet.",
+    solution: "Shto `@vitest/coverage-v8` (kërkon miratim) për `orchestration`, `conversations`, `tenant`, `runtime`." },
+  { id: "P3-1", priority: "P3", title: "Gjurma e një mesazhi", status: "jo", effort: "2–3 ditë", when: "Më vonë",
+    problem: "Nuk ka ID që lidh webhook-un, radhën, kthesën dhe dërgimin.",
+    solution: "ID korrelimi në tabelat ekzistuese të ndjekjes, para OpenTelemetry." },
+];
+
+/** Pjesë që auditimi i gjykoi të mira: nuk refaktorohen. */
+export const auditKeep: string[] = [
+  "Makina e gjendjes së procesit: `transition.ts`, `contracts.ts`, `run-turn.ts`, `execute.ts`",
+  "Proxy-i i izolimit të provave te `runtime/isolated-client.ts` (vetëm vendi i tij në grafik ndryshon)",
+  "Radhët `claim_*`, lease-t dhe rregullat në SQL",
+  "Fiksturat semantike të testeve dhe testet e mbulimit të aftësive",
+  "Validuesit me shumë degë (`normalizeVisualDraft`, `validateDefinition`)",
+  "Supabase si zgjedhje dhe madhësia e skedarëve në përgjithësi",
+];
+
+/** Numrat kryesorë të matur më 3 dhjetor 2026. */
+export const auditFigures: [string, string][] = [
+  ["Skedarë prodhimi", "1,036 (~86 mijë rreshta TS)"],
+  ["Skedarë testesh", "477"],
+  ["Teste", "3,213 kalojnë, 55 të anashkaluara, suita del me gabim"],
+  ["TypeScript / ESLint", "0 gabime / 0 gabime, 12 paralajmërime"],
+  ["Rrethe importesh mes skedarëve", "0 në runtime"],
+  ["Module në një grup të ndërvarur", "42 nga 58"],
+  ["Skedarë me klientin service", "253"],
+  ["Skedarë që thërrasin OpenAI", "35"],
+  ["Route API", "84"],
+];
+
+export function weightedScore(scores: AuditScore[] = auditScores): number {
+  const weight = scores.reduce((sum, s) => sum + s.weight, 0);
+  return Math.round(scores.reduce((sum, s) => sum + s.score * s.weight, 0) / weight * 100) / 100;
+}
+
+export function averageScore(items: { score: number }[]): number {
+  return Math.round(items.reduce((sum, i) => sum + i.score, 0) / items.length * 10) / 10;
+}
+
+export function actionCounts(actions: AuditAction[] = auditActions): Record<AuditStatus, number> {
+  return { po: actions.filter(a => a.status === "po").length, pjes: actions.filter(a => a.status === "pjes").length, jo: actions.filter(a => a.status === "jo").length };
+}

@@ -1,0 +1,4 @@
+/* Arkitektura: the body of an opened score area, aligned with the summary row above it. */
+.detail { padding: 10px 12px 14px; }
+.priority { margin: 18px 0 2px; font-size: 15px; }
+.priority:first-of-type { margin-top: 4px; }
