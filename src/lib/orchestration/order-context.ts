@@ -39,7 +39,7 @@ type OrderProduct = { terms: OrderTerms; basePrice: number | null; lists: Choice
   spec: LinkedSpec | null };
 /** requested: the reviewed quantity. It counts only for a product priced per unit; any other product is one item. */
 async function readOrderProduct(businessId: string, productId: string, collectionOnly: boolean, chosen?: Record<string, unknown>, requested?: unknown): Promise<OrderProduct> {
-  await requireRuntimeModules(businessId, collectionOnly ? ["products", "workflows"] : ["products", "orders", "workflows"]);
+  await requireRuntimeModules(businessId, collectionOnly ? ["products"] : ["products", "orders"]);
   const [{ data, error }, variants] = await Promise.all([
     createServiceSupabase().from("products").select("id,name,price_amount,price_mode,price_unit,currency,attributes,source,external_spec,agent_orders")
       .eq("business_id", businessId).eq("id", productId).eq("is_active", true).maybeSingle(),

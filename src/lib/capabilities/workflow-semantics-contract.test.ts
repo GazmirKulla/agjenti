@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { label, readings, schemaText } from "@/lib/ai/model-schema.testing";
-import { readSemanticReview, semanticReviewSchema } from "./workflow-semantics";
+import { readSemanticReview, reviewSources, semanticReviewSchema } from "./workflow-semantics";
+import type { VisualGraph } from "@/lib/workflows/visual/types";
 
 // The shared test setup replaces this module; the contract is tested on the real one.
 vi.unmock("@/lib/capabilities/workflow-semantics");
@@ -27,5 +28,17 @@ describe("workflow semantic review contract (Zod)", () => {
     for (const value of cases) {
       try { readSemanticReview(structuredClone(value), { sources, behaviors }); } catch (error) { expect((error as Error).message).toMatch(/^invalid_/); }
     }
+  });
+});
+
+describe("what the review may quote", () => {
+  it("a flow's purpose, as written by the owner, next to its name: a complaint flow publishes", () => {
+    const graph = { version: 2, name: "W", edges: [], nodes: [{ id: "h", kind: "handoff", label: "Staf", config: {}, position: { x: 0, y: 0 } }],
+      flows: [{ id: "c", kind: "support", label: "Ankesë", purpose: "Kur klienti ankohet për një porosi: ia kalon stafit.", entryNodeId: "h", nodeIds: ["h"] }] } as VisualGraph;
+    const turn = { sources: reviewSources("", graph), behaviors: [] };
+    const quoted = (quote: string) => readSemanticReview({ behaviors: [], evidence: [evidence({ sourceId: "flow:c", quote, capabilityKey: "staff.handoff" })] }, turn);
+    expect(quoted("ia kalon stafit").capabilityKeys).toEqual(["staff.handoff"]);
+    expect(quoted("Ankesë").capabilityKeys).toEqual(["staff.handoff"]);
+    expect(() => quoted("e anulon porosinë")).toThrow("invalid_workflow_semantic_review");
   });
 });

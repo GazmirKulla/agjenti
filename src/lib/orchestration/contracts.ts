@@ -64,6 +64,8 @@ export type Instance = {
   stepId: string;
   status: InstanceStatus;
   suspendedStatus?: InstanceStatus;
+  /** Which this instance was, counting the conversation's instances as they were started (1, 2, …). */
+  started?: number;
   facts: Record<string, Fact>;
   visited?: string[];
   skippedFields?: Record<string, { eventId: string; evidence: string }>;

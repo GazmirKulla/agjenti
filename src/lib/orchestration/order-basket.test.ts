@@ -67,6 +67,19 @@ describe("several items in one order", () => {
     expect(checkoutOf(done.state)).toBeUndefined();
   });
 
+  it("two items chosen in one message keep the customer's order, whatever their identities", () => {
+    const h = setup();
+    // Identities that sort the other way round: the second item's id comes first alphabetically.
+    let n = 0;
+    h.env.id = () => `${String.fromCharCode(122 - n)}-${++n}`;
+    const message = "Dua dy bluza: e para S, e dyta L. Ana Test +355691234567 Tirane Rruga 1";
+    const start = (size: string) => ({ kind: "start" as const, definitionId: "order", versionId: "v", evidence: message,
+      initialFacts: Object.entries({ [key("productId")]: shirt, size, ...customer }).map(([fieldId, value]) => ({ fieldId, value, evidence: message })) });
+    const both = h.turn(initialSnapshot("b", "c", "test"), message, [start("S"), start("L")]);
+    expect(items(both.state).map(i => i.started)).toEqual([1, 2]);
+    expect(lines(both.state).map(l => JSON.parse(String((l as Record<string, unknown>).options)).size)).toEqual(["S", "L"]);
+  });
+
   it("an approval of the review shown before an item was added does not order", () => {
     const h = setup();
     const first = h.order(initialSnapshot("b", "c", "test"), "Bluzë M për Ana Test +355691234567 Tirane Rruga 1", shirt, "M", true);

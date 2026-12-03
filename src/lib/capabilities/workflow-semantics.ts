@@ -80,12 +80,19 @@ export function readSemanticReview(value: unknown, turn: ReviewTurn): WorkflowSe
   };
 }
 
+/** The texts the review may quote, by source id: the request, each step's label and settings, and each flow's
+ * name with the purpose the owner wrote for it (the model sees both and may quote either). */
+export function reviewSources(request: string, graph?: VisualGraph) {
+  const sources = new Map<string, string>([["request", request]]);
+  for (const node of graph?.nodes ?? []) sources.set(`node:${node.id}`, JSON.stringify({ label: node.label, config: node.config }));
+  if (graph?.version === 2) for (const flow of graph.flows) sources.set(`flow:${flow.id}`, [flow.label, flow.purpose?.trim()].filter(Boolean).join("\n"));
+  return sources;
+}
+
 /** Language interpretation only. Capabilities, ownership and writes remain server decisions. */
 async function performReview(request: string, graph?: VisualGraph, behaviors: { description: string; capabilityKeys: string[] }[] = []): Promise<WorkflowSemanticReview> {
   if (!process.env.OPENAI_API_KEY?.trim()) throw new Error("workflow_semantic_review_unavailable");
-  const sources = new Map<string, string>([["request", request]]);
-  for (const node of graph?.nodes ?? []) sources.set(`node:${node.id}`, JSON.stringify({ label: node.label, config: node.config }));
-  if (graph?.version === 2) for (const flow of graph.flows) sources.set(`flow:${flow.id}`, flow.label);
+  const sources = reviewSources(request, graph);
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30000, maxRetries: 1 }).responses.create({
     model: modelFor("assistant"), store: false, max_output_tokens: 2500,
     instructions: WORKFLOW_CAPABILITY_REVIEW_PROMPT(),

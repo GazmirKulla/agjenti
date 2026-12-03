@@ -39,9 +39,17 @@ export function definitionFor(state: Snapshot, instance: Pick<Instance, "definit
 function instanceFor(state: Snapshot, id: string) {
   return Object.hasOwn(state.instances, id) ? state.instances[id] : fail("unknown_instance");
 }
+/** Letters without their marks, in lower case, with single spaces: "të hënën" and "te henen" read alike. */
+const foldQuote = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** Whether the message holds this quote as one continuous piece. Customers often write Albanian without ë or ç
+ * and a model quoting them may restore those letters; marks, case and spacing are the only differences allowed. */
+function quotes(message: string, text: string) {
+  const folded = foldQuote(text);
+  return message.includes(text) || folded.length > 0 && foldQuote(message).includes(folded);
+}
 function evidence(text: string, event: CustomerEvent) {
   // Literal provenance validation, not interpretation of the customer's language.
-  if (typeof text !== "string" || !text.trim() || !event.message.includes(text)) fail("invalid_evidence");
+  if (typeof text !== "string" || !text.trim() || !quotes(event.message, text)) fail("invalid_evidence");
 }
 /** How far back a fact may quote the customer: earlier turns of the same request, stored by the server. */
 const REQUEST_MESSAGES = 6;
@@ -58,7 +66,7 @@ export function requestMessages(state: Snapshot, now: number): string[] {
 /** A fact may quote the current message or the customer's earlier messages of the same request (a service named
  * when asking for times, then the time picked, then "yes"). Commands and approvals still quote the current message. */
 function factEvidence(text: string, event: CustomerEvent, earlier: readonly string[]) {
-  if (typeof text !== "string" || !text.trim() || !(event.message.includes(text) || earlier.some(message => message.includes(text)))) fail("invalid_evidence");
+  if (typeof text !== "string" || !text.trim() || !(quotes(event.message, text) || earlier.some(message => quotes(message, text)))) fail("invalid_evidence");
 }
 function validateEnvironment(state: Snapshot, env: Environment) {
   if (state.mode !== env.mode) fail("execution_mode_mismatch");
@@ -84,7 +92,8 @@ function createWait(instance: Instance, kind: Wait["kind"], fields: string[], en
 function start(state: Snapshot, definitionId: string, versionId: string, env: Environment) {
   const definition = definitionFor(state, { definitionId, versionId }, env);
   if (!env.startableVersionIds.has(versionId)) fail("process_not_startable");
-  const instance: Instance = { id: nextId(env), definitionId, versionId, stepId: definition.entry, status: "running", facts: {}, ...(definition.policyKey ? { policyKey: definition.policyKey } : {}) };
+  const started = Math.max(0, ...Object.values(state.instances).map(i => i.started ?? 0)) + 1;
+  const instance: Instance = { id: nextId(env), definitionId, versionId, stepId: definition.entry, status: "running", facts: {}, started, ...(definition.policyKey ? { policyKey: definition.policyKey } : {}) };
   if (Object.hasOwn(state.instances, instance.id)) fail("identity_collision");
   state.instances[instance.id] = instance;
   state.focusId = instance.id;
@@ -203,12 +212,16 @@ function refreshServerFacts(state: Snapshot, instance: Instance, definition: Pro
 function readyItem(instance: Instance) {
   return !instance.checkout && instance.status === "waiting_event" && instance.wait?.kind === "event" && instance.wait.eventType === BASKET_EVENT;
 }
+/** The order the customer chose items in: by the fact that chose the product, then by when each item was started
+ * (two products chosen in one message share that fact's revision), then by identity for items kept from before. */
+const chosenOrder = (productId: string) => (a: Instance, b: Instance) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0)
+  || (a.started ?? 0) - (b.started ?? 0) || a.id.localeCompare(b.id);
 const basketKey = (instance: Pick<Instance, "definitionId" | "versionId">) => digest([instance.definitionId, instance.versionId]);
 /** The basket's ready items, in the order the customer chose their products. */
 function basketItems(state: Snapshot, checkout: Pick<Instance, "definitionId" | "versionId">) {
   const productId = orderFields(checkout.definitionId).key("productId");
   return Object.values(state.instances).filter(i => readyItem(i) && basketKey(i) === basketKey(checkout))
-    .sort((a, b) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0) || a.id.localeCompare(b.id));
+    .sort(chosenOrder(productId));
 }
 /** Every ready item with its current terms (refreshed from the server), as the order will submit them. */
 function basketLines(state: Snapshot, checkout: Instance, env: Environment): string {
@@ -226,7 +239,7 @@ function pendingItems(state: Snapshot, basket: Pick<Instance, "definitionId" | "
   const productId = orderFields(basket.definitionId).key("productId");
   return Object.values(state.instances).filter(i => !i.checkout && basketKey(i) === basketKey(basket) && Object.hasOwn(i.facts, productId)
     && (i.status === "running" || i.status === "waiting_input"))
-    .sort((a, b) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0) || a.id.localeCompare(b.id));
+    .sort(chosenOrder(productId));
 }
 /** Where an item stands in its order (2 of 3), for the reply to name it; undefined while the order has one item. */
 export function basketPosition(state: Snapshot, instance: Instance): { position: number; of: number } | undefined {
@@ -235,7 +248,7 @@ export function basketPosition(state: Snapshot, instance: Instance): { position:
   if (!Object.hasOwn(instance.facts, productId)) return undefined;
   const all = Object.values(state.instances).filter(i => !i.checkout && basketKey(i) === basketKey(instance) && Object.hasOwn(i.facts, productId)
     && (readyItem(i) || i.status === "running" || i.status === "waiting_input"))
-    .sort((a, b) => (a.facts[productId]?.revision ?? 0) - (b.facts[productId]?.revision ?? 0) || a.id.localeCompare(b.id));
+    .sort(chosenOrder(productId));
   const position = all.findIndex(i => i.id === instance.id);
   return all.length > 1 && position >= 0 ? { position: position + 1, of: all.length } : undefined;
 }

@@ -60,6 +60,33 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
 - ChatLab në mënyrë reale te Zana Store: porosia **#1027** me dy bluza (6/Spiderman, 8/Elsa, 2400 ALL), e
   konfirmuar nga stafi dhe **e pranuar nga webi i Zana Store** (`ord_192a58d1-…`).
 
+### Faza 4: provat reale (3 dhjetor 2026)
+
+- **Porosia me dy puzzle me foto** (Zana Store, «Provo Agjentin», klienti Bora Mato): çdo artikull mori foton e vet
+  dhe ndryshimi i formatit të dytë (A3-48 → A4-54) shkoi te artikulli i duhur, 3600 ALL. Defekt: kur dy artikuj
+  zgjidhen në një mesazh, përmbledhja i nxirrte me radhë të rastësishme (renditeshin sipas ID-së). Rregulluar:
+  çdo instancë mban `started` (radha e nisjes), dhe shporta rendit sipas saj kur produktet kanë të njëjtin revision.
+  «Real chat» (vetëm tekst) nuk mund të dërgojë foto, prandaj aty biseda me @bora.mato24 mbeti te «dërgoni foton».
+- **Rezervimi** (Biznes provë 2, shërbimi «Konsultë prove», çelësi «Rezervimet» te Kanalet): u krijua nga biseda
+  reale (në pritje → konfirmuar nga stafi), u zhvendos nga 7 dhjetor 10:00 te 8 dhjetor 11:00 dhe u anulua nga
+  kalendari; kalendari dhe databaza u përputhën pas çdo hapi. Agjenti nuk zhvendos/anulon në ChatLab, sepse aty
+  klienti nuk ka identitet kanali (`customer_identity_unverified`, me qëllim): kjo provohet vetëm nga Instagram/WhatsApp.
+  Defekt: «te hënën» i klientit u citua nga modeli si «të hënën» dhe serveri refuzonte gjithë leximin
+  (`invalid_evidence`). Rregulluar: citati krahasohet pa shenjat (ë, ç), pa dallim shkronjash të mëdha dhe hapësirash,
+  por mbetet një pjesë e vazhdueshme e mesazhit.
+- **Leximet e porosisë/rezervimit** kërkonin ende modulin «workflows» (`order-context`, `order-status`,
+  `booking-manage`); u hoq, si te regjistri i aftësive.
+- **Publikimi i një workflow-i ankese** dështonte («Përgjigjja e verifikimit me AI nuk kaloi validimin»): modeli
+  citonte qëllimin e rrjedhës (`purpose`), por burimi `flow:<id>` mbante vetëm emrin. Rregulluar (`reviewSources`).
+- **Shërbimet:** ruajtja e një shërbimi të ri rrëzonte faqen në Chrome 156, sepse `scrollIntoView` kthen Promise dhe
+  efekti e kthente si pastrim. Rregulluar.
+- **Të dhënat e provës:** porosia #1027 nuk ekziston më te webi i Zana Store (`order_not_found`); te Agjenti mbetet
+  «E përcjellë», sepse porositë nuk kanë status anulimi. Kërkesa te `62d5bbb8-…` nuk ka buton refuzimi; skadon vetë
+  më 7 dhjetor pa u dërguar. Te Biznes provë 2 mbeten shërbimi «Konsultë prove», rezervimet të ndezura dhe një
+  rezervim i anuluar.
+- **Vërejtje në përgjigje** (pa rregulluar): «[Konsultë prove]» me kllapa; «rezervimi mbetet në pritje» pasi stafi e
+  kishte konfirmuar; «u ruajt lokalisht në kalendar» (fjalë teknike për klientin).
+
 ## 2. Çfarë ka mbetur (sipas rëndësisë)
 
 1. ~~**Qasja në databazën e prodhimit.**~~ Supabase punon tani në serverin tonë (`https://db.agjenti.app`);

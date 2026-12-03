@@ -9,7 +9,7 @@ export function orderStatusAdapter(scope?: { businessId: string; conversationId:
   return { key: "orders.status", version: 1,
     async execute(_action, context): Promise<EffectResult> {
       if (isIsolatedExecution() || !scope || scope.businessId !== context.businessId || scope.conversationId !== context.conversationId) throw new TransitionError("effect_scope_mismatch");
-      await requireRuntimeModules(scope.businessId, ["orders", "workflows"]);
+      await requireRuntimeModules(scope.businessId, ["orders"]);
       const identity = scope.identity;
       if (!identity || identity.conversationId !== scope.conversationId) return { status: "failed", output: { code: "customer_identity_unverified" } };
       try {
@@ -21,7 +21,7 @@ export function orderStatusAdapter(scope?: { businessId: string; conversationId:
     async reconcile(_action, context): Promise<EffectResult | null> {
       if (isIsolatedExecution() || !scope || scope.businessId !== context.businessId || scope.conversationId !== context.conversationId) return null;
       try {
-        await requireRuntimeModules(scope.businessId, ["orders", "workflows"]);
+        await requireRuntimeModules(scope.businessId, ["orders"]);
         const identity = scope.identity;
         if (!identity || identity.conversationId !== scope.conversationId) return { status: "failed", output: { code: "customer_identity_unverified" } };
         const orders = await ownOrders(scope.businessId, identity);

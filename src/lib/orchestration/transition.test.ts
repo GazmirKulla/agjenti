@@ -312,6 +312,18 @@ describe("facts quoting the customer's earlier messages of the same request", ()
     expect(result.notices[0].field?.id).toBe("registration_email");
   });
 
+  it("accepts a quote that differs from the customer's message only in ë/ç, case or spacing, as one continuous piece", () => {
+    const h = harness();
+    const state = withHistory(h, [{ role: "user", content: "dua te regjistroj  Kafe Cajupi te henen", at: 900 }]);
+    // The model restores the letters the customer left out: "të hënën", "Çajupi".
+    const agree = (evidence: string): CustomerCommand => ({ kind: "start", definitionId: "registration", versionId: "v1", evidence: "Po, në rregull",
+      initialFacts: [{ fieldId: "organization_name", value: "Kafe Çajupi", evidence }] });
+    const result = h.turn(state, "Po, ne rregull", [agree("Kafe Çajupi të hënën")]);
+    expect(result.state.instances[result.state.focusId!].facts.organization_name?.value).toBe("Kafe Çajupi");
+    // Still a quote: words the customer did not write, or pieces joined from apart, are refused.
+    for (const quote of ["Kafe Çajupi të martën", "regjistroj Kafe të hënën", "\u0308"]) expect(() => h.turn(state, "Po, ne rregull", [agree(quote)])).toThrow("invalid_evidence");
+  });
+
   it.each([
     ["the assistant's words", [{ role: "user" as const, content: "Register me", at: 900 }, { role: "assistant" as const, content: "Is it Cosmetics Demo?", at: 900 }]],
     ["a request that already ended", [{ role: "user" as const, content: "Cosmetics Demo", at: 800 }, { role: "assistant" as const, content: "Done.", at: 800, closed: true as const }]],

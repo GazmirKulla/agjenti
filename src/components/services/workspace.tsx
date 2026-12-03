@@ -33,7 +33,8 @@ function ServiceEditor({
   const change = (index: number, key: "start" | "end", value: string) =>
     setHours(hours.map((h, i) => (i === index ? { ...h, [key]: value } : h)));
   const panel = useRef<HTMLElement>(null);
-  useEffect(() => panel.current?.scrollIntoView({ block: "start", behavior: "smooth" }), []);
+  // Braces: Chrome's scrollIntoView now returns a promise, which React would call as the effect's cleanup on close.
+  useEffect(() => { panel.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }, []);
   return (
     <section ref={panel} className="panel section-pad service-editor">
       <div className="service-editor-heading">

@@ -106,7 +106,7 @@ const inScope = (scope: Scope | undefined, context: { businessId: string; conver
 /** booking.mine: read only. Identity comes from the verified channel, never from the action input. */
 export function bookingStatusAdapter(scope?: Scope): ToolAdapter {
   const read = async (): Promise<EffectResult> => {
-    await requireRuntimeModules(scope!.businessId, ["bookings", "workflows"]);
+    await requireRuntimeModules(scope!.businessId, ["bookings"]);
     const identity = scope!.identity;
     if (!identity || identity.conversationId !== scope!.conversationId) return { status: "failed", output: { code: "customer_identity_unverified" } };
     const bookings = await ownBookings(scope!.businessId, identity);
