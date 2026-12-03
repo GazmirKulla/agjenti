@@ -1,1 +1,36 @@
-[]
+[
+  {
+    "type": "dependency",
+    "from": "src/lib/tracking/capabilities.ts",
+    "to": "src/lib/actions/operations/catalog.ts",
+    "unresolvedTo": "@/lib/actions/operations/catalog",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "base-not-to-domain"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/lib/tracking/capabilities.ts",
+    "to": "src/lib/business-assistant/model.ts",
+    "unresolvedTo": "@/lib/business-assistant/model",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "base-not-to-domain"
+    }
+  }
+]

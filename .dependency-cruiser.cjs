@@ -27,6 +27,17 @@ module.exports = {
 			to: { path: "^src/(app|components)/" },
 		},
 		{
+			name: "base-not-to-domain",
+			comment: "Base modules (database clients, AI client, access, tracking, execution context, crypto, http) sit under every domain; a runtime import from them into a domain ties every module together. Move the shared piece down, or let the domain pass it in.",
+			severity: "error",
+			from: { path: "^src/lib/(supabase|ai|tenant|tracking|runtime|crypto|http)/", pathNot: tests },
+			to: {
+				path: "^src/lib/",
+				pathNot: "^src/lib/(supabase|ai|tenant|tracking|runtime|crypto|http)/",
+				dependencyTypesNot: ["type-only"],
+			},
+		},
+	{
 			name: "prod-not-to-tests",
 			comment: "Production code must not import tests or test helpers.",
 			severity: "error",
