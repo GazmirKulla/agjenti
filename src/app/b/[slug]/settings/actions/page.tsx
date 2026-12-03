@@ -2,7 +2,7 @@ import "@/components/dashboard/actions.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { loadActionSettingsView, loadProvisionInvitations } from "@/lib/actions/settings-view";
 import { actionCatalog } from "@/lib/actions/catalog";
 import {
   saveBusinessActionSettings,
@@ -21,47 +21,19 @@ export default async function BusinessActionsPage({
     user = await getSessionUser(),
     access = user ? await requireBusinessAccess(user.id, slug) : null;
   if (!user || !access) redirect("/login");
-  const db = createServiceSupabase(),
-    id = access.business.id;
-  const [settings, member, permissions] = await Promise.all([
-    db.from("business_action_settings").select("*").eq("business_id", id),
-    db
-      .from("business_users")
-      .select("role")
-      .eq("business_id", id)
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    Promise.all(
-      Object.keys(actionCatalog).map(async (key) => {
-        const r = await db.rpc("can_execute_business_action", {
-          p_business: id,
-          p_user: user.id,
-          p_action: key,
-          p_automated: false,
-        });
-        return { key, ...r };
-      }),
-    ),
-  ]);
-  if (settings.error || member.error || permissions.some((p) => p.error))
+  const id = access.business.id;
+  const view = await loadActionSettingsView(id, user.id);
+  if (!view)
     return (
       <p role="alert">
         Nuk u ngarkuan veprimet. Kontrollo migrimin dhe lidhjen me databazën.
       </p>
     );
-  const configure = access.admin || member.data?.role === "owner",
-    canProvision =
-      permissions.find((p) => p.key === "business.provision")?.data === true;
+  const configure = access.admin || view.role === "owner",
+    canProvision = view.allowed["business.provision"] === true;
   // Owners without this partner capability have nothing here; their sections live under Modulet.
   if (!canProvision && !access.admin) redirect(`/b/${access.business.slug}/settings/modules`);
-  const invitations = canProvision
-    ? await db
-        .from("business_invitations")
-        .select("id,email,details,status,expires_at,token_ciphertext")
-        .eq("source_business_id", id)
-        .order("created_at", { ascending: false })
-        .limit(50)
-    : null;
+  const invitations = canProvision ? await loadProvisionInvitations(id) : null;
   return (
     <>
       <PageHeading
@@ -70,8 +42,8 @@ export default async function BusinessActionsPage({
       />
       <div className="grid gap-6">
         {Object.entries(actionCatalog).filter(([key]) => key === "business.provision").map(([key, a]) => {
-          const s = settings.data?.find((x) => x.action_key === key),
-            allowed = permissions.find((p) => p.key === key)?.data === true;
+          const s = view.settings.find((x) => x.action_key === key),
+            allowed = view.allowed[key] === true;
           return (
             <section className="detail-block" key={key}>
               <h2>{a.name}</h2>
@@ -127,12 +99,12 @@ export default async function BusinessActionsPage({
         {canProvision && (
           <section className="detail-block">
             <h2>Ftesat e fundit</h2>
-            {invitations?.error ? (
+            {!invitations ? (
               <p role="alert">Ftesat nuk u ngarkuan.</p>
-            ) : !invitations?.data?.length ? (
+            ) : !invitations.length ? (
               <p>Ende nuk ka ftesa.</p>
             ) : (
-              invitations.data.map((i) => {
+              invitations.map((i) => {
                 const active =
                   i.status === "pending" && new Date(i.expires_at) > new Date();
                 let url = "";

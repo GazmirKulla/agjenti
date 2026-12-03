@@ -67,6 +67,12 @@ export async function loadUsageBreakdown(billingUserId: string, periodStart: str
 
 /** An assistant reply to the owner counts as one message of the payer's plan.
  * Returns false when the plan has no messages left. */
+/** The email of the person who pays the plan, shown to the other members; null when it cannot be read. */
+export async function loadPayerEmail(billingUserId: string): Promise<string | null> {
+  return createServiceSupabase().from("profiles").select("email").eq("id", billingUserId).maybeSingle()
+    .then(r => (r.data?.email ?? null) as string | null, () => null);
+}
+
 export async function consumeAssistantMessage(businessId: string): Promise<boolean> {
   const { data, error } = await createServiceSupabase().rpc("consume_assistant_message", { p_business: businessId });
   if (error) {

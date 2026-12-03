@@ -2,16 +2,13 @@ import { DashboardLanguageSwitch } from "@/components/dashboard/language";
 import { ThemeSwitch } from "@/components/theme/theme-switch";
 import s from "@/components/settings/settings.module.css";
 import { manualCommandActor } from "@/lib/actions/command-actor";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { loadAttentionPreference } from "@/lib/business-assistant/attention-preference";
 import { OperationButton } from "@/components/dashboard/operation-button";
 
 export default async function PreferencesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const actor = await manualCommandActor(slug);
-  const preference = await createServiceSupabase().from("business_attention_preferences").select("enabled,checked_at")
-    .eq("business_id", actor.business.id).eq("user_id", actor.userId).maybeSingle();
-  if (preference.error) throw Error("Preferenca e ndjekjes nuk u ngarkua.");
-  const enabled = preference.data?.enabled ?? false;
+  const { enabled } = await loadAttentionPreference(actor.business.id, actor.userId);
   return <>
     <section className={s.section}><h2>Preferencat</h2><p>Pamja ruhet në këtë shfletues. Gjuha zbatohet në panelin tënd.</p><ThemeSwitch/></section>
     <section id="language" className={s.section}><h2>Gjuha / Language</h2><p>Nuk ndryshon gjuhën e agjentit që u përgjigjet klientëve.</p><DashboardLanguageSwitch/></section>

@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { billingState, loadBillingUsage, loadUsageBreakdown, loadUsageKinds, plans, type BillingPlan } from "@/lib/billing/service";
+import { billingState, loadBillingUsage, loadPayerEmail, loadUsageBreakdown, loadUsageKinds, plans, type BillingPlan } from "@/lib/billing/service";
 import { isPaidPlan, loadPaymentHistory, syncPlanPayment } from "@/lib/billing/payments";
 import { pokConfigured, pokEnvironment } from "@/lib/billing/pok";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import { PokPayButton } from "@/components/dashboard/pok-pay-button";
 import s from "./billing.module.css";
 
@@ -64,7 +63,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const [breakdown, history, payerEmail] = await Promise.all([
     tab === "usage" && usage.billingUserId ? loadUsageBreakdown(usage.billingUserId, usage.periodStart).catch(() => []) : Promise.resolve([]),
     tab === "billing" && payer ? settledHistory(user.id) : Promise.resolve([]),
-    !payer && usage.billingUserId ? createServiceSupabase().from("profiles").select("email").eq("id", usage.billingUserId).maybeSingle().then(r => r.data?.email ?? null, () => null) : Promise.resolve(null),
+    !payer && usage.billingUserId ? loadPayerEmail(usage.billingUserId) : Promise.resolve(null),
   ]);
   // What the replies went to, over the businesses the plan covers (all of the payer's, or this one).
   const kinds = tab === "usage" ? await loadUsageKinds(breakdown.length ? breakdown.map(row => row.id) : [access.business.id], usage.periodStart).catch(() => null) : null;
