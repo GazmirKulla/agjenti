@@ -3,6 +3,7 @@ import { initialSnapshot } from "./contracts";
 import { emptyState } from "@/lib/workflows/state";
 import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { processConversation } from "./conversation";
+import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 
 const { load, auto, interpret, compose, slots, freeSlots, persist, fixture, requests, turnRun } = vi.hoisted(() => ({
   load: vi.fn(), auto: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), freeSlots: vi.fn(), persist: vi.fn(), requests: vi.fn(), turnRun: vi.fn(),
@@ -253,7 +254,8 @@ describe("writing to a customer after the owner answered", () => {
   const knowledgeResume = { linkId: "link-1", question: "A dërgojmë në Kosovë?", answer: "Po, 500 lekë.", scope: "business" as const, customerMessage: "A dërgoni në Kosovë?" };
   const history = [{ role: "user" as const, content: "A dërgoni në Kosovë?" }];
   const turn = (runtime = initialSnapshot("business", "conversation", "test")) =>
-    runIsolated(() => processConversation({ ...params(), message: "", knowledgeResume, state: { ...emptyState(), runtime, recentMessages: history } }));
+    // A resume is a live turn; run isolated here so nothing real can happen, which no caller may do (hence the cast).
+    runIsolated(() => processConversation({ ...params(), message: "", knowledgeResume, state: { ...emptyState(), runtime, recentMessages: history } } as unknown as AgentTurnParams));
   it("reads no message, moves no process and answers from the owner's information", async () => {
     compose.mockResolvedValue({ reply: "Po, dërgojmë në Kosovë për 500 lekë.", resumeRelevant: true, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     const result = await turn();

@@ -14,6 +14,7 @@ import { persistBooking } from "@/lib/calendar/service";
 import { submitConfirmedOrder } from "@/lib/orders/submission";
 import { sendInstagramText } from "@/lib/instagram/send";
 import type { Environment } from "@/lib/orchestration/transition";
+import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 const { database } = vi.hoisted(() => ({ database: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: database }));
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: async () => null }));
@@ -50,7 +51,8 @@ it.each(adapters)("cannot call the live $key adapter from an isolated session", 
 });
 it("blocks a forged live snapshot entering through Chat Lab before any business access", async () => {
   await expect(processConversationMessage({ businessId: "business", message: "Proceed", hasPhoto: false, mode: "production", source: "admin_chat_lab",
-    state: { ...emptyState(), runtime: initialSnapshot("business", "conversation", "live") } })).rejects.toThrow("event_scope_mismatch");
+    // A forged entry the type refuses: the runtime still has to stop it.
+    state: { ...emptyState(), runtime: initialSnapshot("business", "conversation", "live") } } as unknown as AgentTurnParams)).rejects.toThrow("event_scope_mismatch");
   expect(database).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
 });
 it("cannot switch a sealed test snapshot to live execution", async () => {

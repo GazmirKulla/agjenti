@@ -194,11 +194,11 @@ beforeEach(() => {
 });
 
 // Native coordinator contract double; transport still runs real checkpoint validation.
-function nativeTurn(input: { businessId: string; conversationKey: string; message: string; processTransport?: { revision: number } }, handoff = false, advisory = false) {
+function nativeTurn(input: { businessId: string; message: string; processTransport?: { revision: number; conversationId: string } }, handoff = false, advisory = false) {
  const revision = input.processTransport?.revision ?? 0;
- const runtime = { ...initialSnapshot(input.businessId, input.conversationKey, "live"), revision: revision + 1, ...(handoff && !advisory ? { handoffRequested: true } : {}) };
+ const runtime = { ...initialSnapshot(input.businessId, input.processTransport?.conversationId ?? "", "live"), revision: revision + 1, ...(handoff && !advisory ? { handoffRequested: true } : {}) };
  return { reply: "Përgjigje nga pipeline", nextState: { ...emptyState(), runtime }, previousResponseId: "resp_new", workflowId: "workflow-a",
-  handoff, advisoryHandoff: advisory, processCheckpoint: { event: { id: "test-reply", businessId: input.businessId, conversationId: input.conversationKey, actor: "customer", message: input.message }, expectedRevision: revision, targetIds: [] } };
+  handoff, advisoryHandoff: advisory, processCheckpoint: { event: { id: "test-reply", businessId: input.businessId, conversationId: input.processTransport?.conversationId ?? "", actor: "customer", message: input.message }, expectedRevision: revision, targetIds: [] } };
 }
 function checkpointReceipt(input: { p_state: { revision: number } }) { return { data: { replayed: false, state: input.p_state, revision: input.p_state.revision }, error: null }; }
 
@@ -687,7 +687,7 @@ it("commits a non-pilot Instagram turn with a revision and lease before the queu
   expect(writes.filter(w => w.table === "conversation_states" && w.operation === "upsert")).toEqual([]);
   expect(mocks.send).not.toHaveBeenCalled();
   expect(job.status).toBe("prepared");
-  expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ state: expect.objectContaining({ runtime: expect.objectContaining({ schemaVersion: 4, conversationId: "conversation-a" }), recentMessages: [] }), bookingGuard: expect.objectContaining({ revision: 0, leaseToken: "lease-a" }) }));
+  expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ state: expect.objectContaining({ runtime: expect.objectContaining({ schemaVersion: 4, conversationId: "conversation-a" }), recentMessages: [] }), processTransport: expect.objectContaining({ revision: 0, leaseToken: "lease-a" }) }));
 });
 it.each(["stale_state", "lease_lost"])("W2 refuses to overwrite corrected state when a concurrent turn returns %s", async error => {
   mocks.rpc.mockImplementation(async (name: string) => name === "bind_workflow_inbound" ? { data: true, error: null } : { error: { message: error } });

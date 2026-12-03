@@ -29,13 +29,6 @@ export async function runPanelChat(scope: PanelScope) {
         db.from("workflow_inbound_queue").select("reply,payload,result_ciphertext").eq("conversation_id", job.conversation_id).eq("business_id", scope.businessId).eq("operation_kind", "panel").eq("status", "sent").order("client_sequence", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (conversation.error || saved.error || outbound.error || conversation.data.status !== "active" || !conversation.data.auto_reply) throw new Error("Panel conversation unavailable");
-      const canAct = async () => {
-        const [access, owner] = await Promise.all([
-          db.rpc("can_use_panel_chat", { p_business: scope.businessId, p_user: scope.userId }),
-          db.from("conversations").select("status,auto_reply").eq("id", job.conversation_id).eq("business_id", scope.businessId).single(),
-        ]);
-        return !access.error && access.data === true && !owner.error && owner.data?.status === "active" && owner.data.auto_reply === true;
-      };
       const state = readStoredConversationState(saved.data.collected, { businessId: scope.businessId, conversationId: job.conversation_id, revision: saved.data.revision });
       const observation = observeLabTurn(await isPlatformAdmin(scope.userId));
       const turn = await processConversationMessage({
@@ -46,8 +39,7 @@ export async function runPanelChat(scope: PanelScope) {
         message: job.payload.message, hasPhoto: false,
         state,
         previousResponseId: conversation.data.openai_previous_response_id,
-        deliveredReply: outbound.data?.reply ?? null, conversationKey: job.conversation_id,
-        bookingGuard: { jobId: job.id, leaseToken: job.lease_token, conversationId: job.conversation_id, revision: saved.data.revision }, canAct,
+        deliveredReply: outbound.data?.reply ?? null,
         processTransport: { jobId: job.id, leaseToken: job.lease_token, conversationId: job.conversation_id, revision: saved.data.revision },
       });
       const result: TestChatResult = { ...turn, labObservation: observation.finish(), session: "", turns: job.client_sequence + 1, autoReplyEnabled: true };

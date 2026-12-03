@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { processConversationMessage } from "./process-conversation-message";
 import { isIsolatedExecution } from "@/lib/runtime/execution-context";
+import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 const { coordinate } = vi.hoisted(() => ({ coordinate: vi.fn() }));
 vi.mock("@/lib/orchestration/conversation", () => ({ processConversation: coordinate }));
 beforeEach(() => { coordinate.mockReset(); coordinate.mockImplementation(async params => ({ params, isolated: isIsolatedExecution() })); });
@@ -14,7 +15,8 @@ it.each(["instagram", "whatsapp", "panel"] as const)("keeps %s on the same live 
 it.each([
   { mode: "test" as const }, { source: "admin_chat_lab" as const, mode: "production" as const },
 ])("forces isolated execution for test entry %j", async entry => {
-  await processConversationMessage({ ...base, ...entry });
+  // Chat Lab marked as production is a forged entry the type refuses; the runtime still isolates it.
+  await processConversationMessage({ ...base, ...entry } as AgentTurnParams);
   expect(coordinate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mode: "test" }));
   await expect(coordinate.mock.results[0].value).resolves.toMatchObject({ isolated: true });
   expect(isIsolatedExecution()).toBe(false);

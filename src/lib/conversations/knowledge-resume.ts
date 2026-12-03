@@ -56,17 +56,10 @@ export async function handleKnowledgeResume(job: WorkflowJob): Promise<{ skipped
   const state = readStoredConversationState(stateRead.data.collected ?? {}, { businessId: job.business_id, conversationId, revision });
   state.recentMessages = inboxHistory((historyRead.data ?? []) as InboxHistoryMessage[], new Set()).messages;
   const lease = { jobId: job.id, leaseToken: job.lease_token, conversationId, revision };
-  const canAct = async () => {
-    const [{ data: current, error: readError }, { data: business, error: businessError }] = await Promise.all([
-      db.from("conversations").select("status,auto_reply").eq("id", conversationId).eq("business_id", job.business_id).maybeSingle(),
-      db.from("businesses").select("auto_reply").eq("id", job.business_id).maybeSingle(),
-    ]);
-    return !readError && !businessError && current?.status === "active" && Boolean(current.auto_reply ?? business?.auto_reply ?? false);
-  };
   const last = outboundRead.data;
   const turn = await processConversationMessage({
-    businessId: job.business_id, message: "", hasPhoto: false, source: job.payload.channel, state,
-    conversationKey: conversationId, processTransport: lease, bookingGuard: lease, canAct,
+    businessId: job.business_id, message: "", hasPhoto: false, mode: "production", source: job.payload.channel, state,
+    processTransport: lease,
     customerIdentity: { conversationId, instagramParticipantId: job.participant_id, instagramConnectionId: job.connection_id, channel: job.payload.channel },
     deliveredReply: last?.source === "agent" && isAcceptedDelivery(last.delivery_status) ? last.body : null,
     previousResponseId: null,

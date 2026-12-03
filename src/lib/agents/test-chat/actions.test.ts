@@ -119,10 +119,10 @@ describe("test chat action", () => {
     const attachment = sealAttachment({name:"photo.png",kind:"image",text:"A blue shirt"},"user-a","business-a");
     const first=await simulateAgentTurn({...input,message:"",attachments:[attachment.token]});
     if ("error" in first) throw Error(first.error);
-    expect(mocks.process).toHaveBeenLastCalledWith(expect.objectContaining({hasPhoto:true,hasAttachments:true,attachmentContext:expect.stringContaining("A blue shirt")}));
+    expect(mocks.process).toHaveBeenLastCalledWith(expect.objectContaining({hasPhoto:true,attachmentContext:expect.stringContaining("A blue shirt")}));
     expect(readTestSession(first.session,"user-a","business-a").attachments?.[0].text).toBe("A blue shirt");
     await simulateAgentTurn({...input,message:"Po ngjyra?",session:first.session});
-    expect(mocks.process).toHaveBeenLastCalledWith(expect.objectContaining({hasPhoto:false,hasAttachments:false,attachmentContext:expect.stringContaining("A blue shirt")}));
+    expect(mocks.process).toHaveBeenLastCalledWith(expect.objectContaining({hasPhoto:false,attachmentContext:expect.stringContaining("A blue shirt")}));
     expect(mocks.send).not.toHaveBeenCalled();
   });
   it("rejects attachments from another tenant before processing a turn",async()=>{

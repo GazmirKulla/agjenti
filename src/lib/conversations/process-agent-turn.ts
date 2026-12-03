@@ -57,56 +57,8 @@ export type AgentTurnResult = {
   };
 };
 
-export type AgentTurnParams = {
-  /** Server-only: a turn with no new customer message, after the owner answered a question this chat waited on.
-   * Read by the queue's resume job from the database; never accepted from a client or model. */
-  knowledgeResume?: { linkId: string; question: string; answer: string; scope: "business" | "customer"; customerMessage: string | null };
-  customerIdentity?: import("@/lib/orders/own-orders").OrderCustomerIdentity;
-  /** Injected only by the authenticated queue worker. */
-  processTransport?: import("@/lib/calendar/service").BookingEffectGuard;
-  configurationPreview?: import("@/lib/agents/communication-configuration").AgentConfigurationPreview;
-  /** Isolated test only: what a conversation-training session would change, held in memory. */
-  trainingPreview?: import("@/lib/conversation-training/preview").TrainingPreview;
-  /** Coordinator-resolved hint, revalidated against the active tenant catalog by adapters. Never a customer API input. */
-  selectedProductId?: string;
-  selectedServiceId?: string;
-  /** Server-read latest outbound message; never supplied by a customer. */
-  deliveredReply?: string | null;
-  /** Set only by the validated visual executor, never from a client request. */
-  trainingVisualScope?: { flowId: string; nodeId: string };
-  /** Server-owned, customer-scoped lookup; previews receive an isolated implementation. */
-  orderStatusTurn?: (state: ConversationStatePayload) => Promise<AgentTurnResult>;
-  orderStatusRequest?: boolean;
-  /** Only supplied by the server coordinator; graph previews use the same isolated adapter. */
-  bookingTurn?: (state: ConversationStatePayload) => Promise<AgentTurnResult | null>;
-  bookingRequest?: boolean;
-  bookingNavigation?: boolean;
-  informationRequest?: boolean;
-  supportRequest?: boolean;
-  /** Server-verified excerpts from the isolated test chat; never persisted to CRM. */
-  attachmentContext?: string;
-  /** Server-resolved products the customer referred to by sharing this business's own post. */
-  referencedProductIds?: string[];
-  /** Extra text for catalog relevance only (e.g. a shared post's caption); never read as the customer's message. */
-  groundingHint?: string;
-  hasAttachments?: boolean;
-  /** A routed order request is not an answer to the pending product field. */
-  orderRequest?: boolean;
-  visualPreview?: import("@/lib/workflows/visual/types").VisualVersion;
-  /** Immutable version selected by the server entity router; never accepted from client payloads. */
-  entityVersion?: import("@/lib/workflows/visual/types").VisualVersion | null;
-  onTrace?: TraceObserver;
-  /** Chat Lab only: the prospect read done before the isolated turn (test mode). */
-  prospectPreview?: unknown;
-  /** The customer's own Instagram account: the DM sender, or Real chat Inputs. */
-  prospectSender?: string | null;
-  actionFlowRequest?: boolean;
-  /** Server-resolved navigation options, never effect permission. */
-  processOffers?: { flowId: string; label: string; versionId: string }[];
-  requestedActionFlow?: string;
-  actionGuard?: import("@/lib/calendar/service").BookingEffectGuard;
-  mode?: "production" | "test";
-  source?: "instagram" | "whatsapp" | "admin_chat_lab" | "panel";
+/** What every turn carries: the business, the customer's message and the conversation state it continues. */
+type TurnCommon = {
   businessId: string;
   message: string;
   hasPhoto: boolean;
@@ -114,7 +66,53 @@ export type AgentTurnParams = {
   photoIds?: string[];
   state?: ConversationStatePayload | null;
   previousResponseId?: string | null;
+  onTrace?: TraceObserver;
+  /** Server-verified excerpts of what the customer shared (attachments, a shared post); never persisted to CRM. */
+  attachmentContext?: string;
+  /** Server-resolved products the customer referred to by sharing this business's own post. */
+  referencedProductIds?: string[];
+  /** Extra text for catalog relevance only (e.g. a shared post's caption); never read as the customer's message. */
+  groundingHint?: string;
 };
+
+/** Fields that belong to one kind of turn only; the other kind may not carry them. */
+type LiveOnly = {
+  /** Injected only by the authenticated queue worker: the lease the turn's effects and checkpoint run under. */
+  processTransport?: import("@/lib/calendar/service").BookingEffectGuard;
+  /** Server webhook identity, never accepted from chat text or preview state. */
+  customerIdentity?: import("@/lib/orders/own-orders").OrderCustomerIdentity;
+  /** Server-only: a turn with no new customer message, after the owner answered a question this chat waited on.
+   * Read by the queue's resume job from the database; never accepted from a client or model. */
+  knowledgeResume?: { linkId: string; question: string; answer: string; scope: "business" | "customer"; customerMessage: string | null };
+  /** Server-read latest outbound message; never supplied by a customer. */
+  deliveredReply?: string | null;
+  /** The customer's own Instagram account: the DM sender, or Real chat Inputs. */
+  prospectSender?: string | null;
+};
+type IsolatedOnly = {
+  configurationPreview?: import("@/lib/agents/communication-configuration").AgentConfigurationPreview;
+  /** What a conversation-training session would change, held in memory. */
+  trainingPreview?: import("@/lib/conversation-training/preview").TrainingPreview;
+  /** An unpublished visual process under test. */
+  visualPreview?: import("@/lib/workflows/visual/types").VisualVersion;
+  /** Chat Lab only: the prospect read done before the isolated turn. */
+  prospectPreview?: unknown;
+};
+type None<T> = { [K in keyof T]?: never };
+
+/** A turn in a real conversation: a channel, the panel's real chat, or the resume after the owner answered. */
+export type LiveTurnParams = TurnCommon & LiveOnly & None<IsolatedOnly> & {
+  mode: "production";
+  source?: "instagram" | "whatsapp" | "panel";
+};
+/** A turn that changes nothing real: the owner's tests, Chat Lab and the training and proposal comparisons. */
+export type IsolatedTurnParams = TurnCommon & IsolatedOnly & None<LiveOnly> & {
+  mode: "test";
+  source?: "admin_chat_lab";
+};
+/** Every turn says which kind it is; the fields of the other kind cannot be set on it. */
+export type AgentTurnParams = LiveTurnParams | IsolatedTurnParams;
+
 /** Public call signatures delegate to the single coordinator; no alternate engine. */
 export async function processAgentTurn(params: AgentTurnParams): Promise<AgentTurnResult> {
   const { processConversationMessage } = await import("./process-conversation-message");

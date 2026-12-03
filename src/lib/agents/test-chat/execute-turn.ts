@@ -128,7 +128,6 @@ async function runTestTurn(
       message: text || (attachments.length ? "Çfarë mund të më thuash për skedarin që dërgova?" : text),
       hasPhoto: input.hasMedia === true || attachments.some(a => a.kind === "image"),
       attachmentContext,
-      hasAttachments: attachments.length > 0,
       state: session.state,
       previousResponseId: session.previousResponseId,
     });

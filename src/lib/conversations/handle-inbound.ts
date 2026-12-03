@@ -427,13 +427,6 @@ export async function handleInboundMessage(
   const staffReplied = history.staffReplied || lastOutbound?.source === "staff" && lastOutbound.sent_via !== "campaign" && lastOutbound.sent_via !== "marketing_preference" && isAcceptedDelivery(lastOutbound.delivery_status);
   const resumedHandoff = runtime.handoffRequested === true;
   if (resumedHandoff) inboundState.runtime = { ...runtime, handoffRequested: false };
-  const canAct = async () => {
-    const [{ data: current, error }, { data: business, error: businessError }] = await Promise.all([
-      supabase.from("conversations").select("status,auto_reply").eq("id", conversationId!).eq("business_id", businessId).maybeSingle(),
-      supabase.from("businesses").select("auto_reply").eq("id", businessId).maybeSingle(),
-    ]);
-    return !error && !businessError && current?.status === "active" && Boolean(current.auto_reply ?? business?.auto_reply ?? false);
-  };
   let deliveredReply: string | null = lastOutbound?.source === "agent" && isAcceptedDelivery(lastOutbound.delivery_status) ? lastOutbound.body : null;
   let unconfirmedPrompt = false;
   if (job) {
@@ -463,15 +456,13 @@ export async function handleInboundMessage(
       });
     },
     deliveredReply,
-    conversationKey: conversationId,
+    mode: "production",
     customerIdentity: { conversationId, instagramParticipantId: message.externalParticipantId, instagramConnectionId: conn.id, channel: message.channel },
     source: message.channel,
     // The Instagram account writing in is read like an account the prospect named
     // (only for a business allowed to scan prospects, e.g. Agjenti.app).
     prospectSender: message.channel === "instagram" ? username ?? null : null,
-    bookingGuard: job ? { jobId: job.id, leaseToken: job.lease_token, conversationId, revision: stateRow?.revision ?? 0 } : undefined,
     processTransport: job ? { jobId: job.id, leaseToken: job.lease_token, conversationId, revision: stateRow?.revision ?? 0 } : undefined,
-    canAct,
     businessId,
     message: voice.length ? messageWithVoice(message.text, voice) : message.text ?? "",
     hasPhoto: message.attachments.some((a) => a.kind === "image"),
