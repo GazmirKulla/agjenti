@@ -91,8 +91,7 @@ export async function handleInboundMessage(
   console.log("[inbound] start", {
     externalMessageId: message.externalMessageId,
     externalParticipantId: message.externalParticipantId,
-    textPreview: message.text?.slice(0, 80) ?? null,
-    attachmentCount: message.attachments.length,
+    textLength: message.text?.length ?? 0,
   });
 
   if (!accountId) {

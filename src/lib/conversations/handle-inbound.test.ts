@@ -377,6 +377,22 @@ it("does not process a partly saved batch and resumes it without changing member
  expect(mocks.process).toHaveBeenCalledOnce();
  expect(job.batch_payloads).toEqual(originals);
 });
+it.each(["Private customer message ".repeat(5), null])("logs only IDs and text length at inbound start (%#)", async text => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const incoming = { ...message, text };
+  try {
+    await handleInboundMessage(incoming, { ...queuedJob(), payload: incoming });
+    expect(log).toHaveBeenCalledWith("[inbound] start", {
+      externalMessageId: incoming.externalMessageId,
+      externalParticipantId: incoming.externalParticipantId,
+      textLength: text?.length ?? 0,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("Private customer message");
+  } finally {
+    log.mockRestore();
+  }
+});
+
 describe("inbound persistence boundary", () => {
   it.each([false, true])("stops before processing on database error, queued=%s", async queued => {
     inboundResult = { data: null, error: { code: "XX000", message: "Private database details" } };

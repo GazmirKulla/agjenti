@@ -616,8 +616,8 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 | P2-4 | Database errors classified by message text | `handle-inbound.ts:82`, `persistence.ts:23-25`, `mutations.ts:95-98` | Use `error.code` (SQLSTATE `23505`) and structured RPC error codes | 1 d | When touched |
 | P2-5 | Logic in routes and pages | `business-assistant/route.ts` `handlePOST` CC 80; 28 pages and 14 components use the service client | Route → application service; pages read through `lib` loaders | ongoing | When touched |
 | P2-6 | Line density | 247 lines over 200 characters in two folders | Adopt a formatter (Prettier `printWidth`) for new or changed files only, to avoid noisy diffs | 0.5 d | Optional now |
-| P2-7 | Personal data in logs | `handle-inbound.ts:94` `textPreview` | Log ids and lengths only | 0.5 h | Now |
-| P2-8 | Coverage unknown | no provider installed | Add `@vitest/coverage-v8` (**needs approval**) and report coverage for `orchestration`, `conversations`, `tenant`, `runtime` | 0.5 d | After P0-1 |
+| P2-7 | Personal data in logs | The inbound start log included the first 80 characters | Log only the message ID, participant ID and text length | 0.5 h | **Done 2026-12-03** (Admin P2-5). Regression tests cover messages with and without text. |
+| P2-8 | Coverage unknown | Coverage was unmeasured at audit time | Run `yarn test:coverage` with `@vitest/coverage-v8` for `orchestration`, `conversations`, `tenant` and `runtime` | 0.5 d | **Done 2026-12-03** (Admin P2-6). Tests covered 85.65% of lines and 74.51% of branches across the four modules. |
 
 ### P3 — Optional
 

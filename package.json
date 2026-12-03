@@ -12,6 +12,7 @@
     "deps:pairs": "node scripts/module-pairs.mjs",
     "deps:baseline": "depcruise src --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:capabilities": "vitest run src/lib/actions/operations/coverage.test.ts src/lib/actions/server-exports.test.ts",
     "e2e:up": "node e2e/local.mjs up && node e2e/fixtures.mjs",
     "e2e:transport": "node e2e/transport.mjs",
@@ -43,12 +44,13 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "4.1.11",
     "dependency-cruiser": "18.9.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.4",
     "supabase": "2.121.0",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.8"
+    "vitest": "4.1.11"
   }
 }

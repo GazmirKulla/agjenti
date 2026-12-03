@@ -10,6 +10,12 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["src/test/semantic-fixtures.setup.ts"],
     include: ["src/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/{orchestration,conversations,tenant,runtime}/**/*.ts"],
+      exclude: ["**/*.test.ts", "**/*-test-support.ts", "**/*.d.ts"],
+      reporter: ["text-summary", "html"],
+    },
   },
   resolve: {
     alias: {
