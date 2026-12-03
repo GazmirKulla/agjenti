@@ -115,13 +115,18 @@ export const auditScores: AuditScore[] = [
   },
 ];
 
-/** Nota vetëm nga grafiku i varësive, për ta krahasuar me notën e përgjithshme. */
+/**
+ * Nota vetëm nga grafiku i varësive, për ta krahasuar me notën e përgjithshme. Ndryshe nga notat e fushave, rimatet
+ * me të njëjtat skripte pa një auditim të plotë: përditëso edhe datën dhe commit-in e matjes.
+ */
+export const structuralMeasuredDate = "2026-12-03";
+export const structuralMeasuredCommit = "f535afda";
 export const structuralScore: { aspect: string; score: number; evidence: string }[] = [
   { aspect: "Pa rrethe mes skedarëve", score: 10, evidence: "0 rrethe në runtime, 0 importe të pazgjidhura" },
   { aspect: "Drejtimi i shtresave", score: 8, evidence: "Logjika → UI: 0 importe; komponentët → faqet: 3" },
-  { aspect: "Pa rrethe mes moduleve", score: 1, evidence: "42 nga 58 module në një grup të vetëm" },
-  { aspect: "Pastërtia e moduleve bazë", score: 4, evidence: "8 grupe importesh nga modulet bazë drejt domeneve" },
-  { aspect: "Rrezja e ndikimit", score: 3, evidence: "Thellësia maksimale 34; ~650 skedarë të prekur nga 15 skedarë" },
+  { aspect: "Pa rrethe mes moduleve", score: 3, evidence: "31 nga 58 module në një grup të vetëm (ishin 42); 45 çifte me importe në të dy drejtimet (ishin 58)" },
+  { aspect: "Pastërtia e moduleve bazë", score: 8, evidence: "1 grup importesh nga modulet bazë drejt domeneve (ishin 8): `tracking` → katalogët e Asistentit, mbetet për P1-5" },
+  { aspect: "Rrezja e ndikimit", score: 3, evidence: "Thellësia maksimale 36 (ishte 34); 15 skedarë arrihen secili nga ~660 nga 1,050 skedarë, pa ndryshim" },
 ];
 
 export const auditStrengths: string[] = [

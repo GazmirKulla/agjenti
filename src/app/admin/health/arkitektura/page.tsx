@@ -4,7 +4,7 @@ import { PageHeading } from "@/components/dashboard/ui";
 import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
 import {
   actionCounts, architectureAuditCommit, architectureAuditDate, auditActions, auditFigures, auditKeep, auditScores,
-  auditStrengths, auditWeaknesses, averageScore, structuralScore, weightedScore, type AuditPriority, type AuditStatus,
+  auditStrengths, auditWeaknesses, averageScore, structuralMeasuredCommit, structuralMeasuredDate, structuralScore, weightedScore, type AuditPriority, type AuditStatus,
 } from "@/lib/agent-report/architecture";
 import { HealthTabs } from "../tabs";
 import { Lanes, Note, Section, Status, Table } from "../plan-ui";
@@ -14,8 +14,9 @@ import local from "./architecture.module.css";
 
 export const metadata = { title: "Arkitektura | Agjenti.app" };
 
-const updated = new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Tirane" })
-  .format(new Date(`${architectureAuditDate}T12:00:00Z`));
+const dateLabel = (date: string) => new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Tirane" })
+  .format(new Date(`${date}T12:00:00Z`));
+const updated = dateLabel(architectureAuditDate);
 const tier = (score: number) => score >= 7.5 ? c.hi : score >= 5 ? c.mid : c.lo;
 const actionLabel: Record<AuditStatus, string> = { po: "E kryer", pjes: "Në punë", jo: "E pa nisur" };
 const priorities: { id: AuditPriority; title: string; intro: string }[] = [
@@ -115,8 +116,8 @@ export default async function ArchitecturePage() {
       <ul className={c.list}>{auditKeep.map(item => <li key={item}><Text>{item}</Text></li>)}</ul>
     </Section>
 
-    <Section id="struktura" title="Si u llogarit nota e strukturës" intro="Nota nga grafiku i importeve vetëm. Është afër notës së përgjithshme; ajo e përgjithshme është pak më e lartë sepse mbrojtjet në runtime janë më të mira se ç'tregon struktura.">
-      <Table head={["Aspekti", "Nota", "Evidenca"]} rows={structuralScore.map(x => [<strong key="a">{x.aspect}</strong>, `${x.score}/10`, x.evidence])} />
+    <Section id="struktura" title="Si u llogarit nota e strukturës" intro={`Nota nga grafiku i importeve vetëm, rimatur më ${dateLabel(structuralMeasuredDate)} mbi commit-in ${structuralMeasuredCommit} me skriptet e auditimit. Notat e fushave ndryshojnë vetëm me një auditim të ri.`}>
+      <Table head={["Aspekti", "Nota", "Evidenca"]} rows={structuralScore.map(x => [<strong key="a">{x.aspect}</strong>, `${x.score}/10`, <Text key="e">{x.evidence}</Text>])} />
       <Note title="Pse “0 rrethe” nuk mjafton">Asnjë skedar nuk importon veten në rreth, por modulet po: ndryshimi i një skedari bazë arrin te gati dy të tretat e kodit. Kontrolli ekzistues i varësive mat vetëm skedarët.</Note>
     </Section>
 
