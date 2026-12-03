@@ -1,0 +1,18 @@
+digraph "layers" {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, labelloc=t, label="Layer-level static imports (production). lib -> UI: 0 (enforced by dependency-cruiser)", nodesep=0.25, ranksep=0.7, splines=true, overlap=false];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];
+  edge [fontname="Helvetica", fontsize=8, color="#6b7280", arrowsize=0.6];
+  "pages" [label="pages", fillcolor="#e5e7eb"];
+  "api-routes" [label="api-routes", fillcolor="#e5e7eb"];
+  "components" [label="components", fillcolor="#e5e7eb"];
+  "lib" [label="lib", fillcolor="#dbeafe"];
+  "pages" -> "components" [label="209"];
+  "pages" -> "lib" [label="283"];
+  "components" -> "components" [label="406"];
+  "components" -> "lib" [label="389"];
+  "lib" -> "lib" [label="1939"];
+  "pages" -> "pages" [label="48"];
+  "components" -> "pages" [label="3", color="#dc2626"];
+  "api-routes" -> "lib" [label="384"];
+  "api-routes" -> "api-routes" [label="3"];
+}

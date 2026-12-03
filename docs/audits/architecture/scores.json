@@ -1,0 +1,32 @@
+{
+  "commit": "78e7c89c1b5d8172e4e74916084b231b0a65e989",
+  "date": "2026-12-03",
+  "scale": "0-10",
+  "categories": [
+    { "category": "Architectural design", "weight": 0.12, "score": 6.0, "confidence": "high" },
+    { "category": "Modularity", "weight": 0.10, "score": 4.5, "confidence": "high" },
+    { "category": "Separation of concerns", "weight": 0.08, "score": 6.0, "confidence": "medium" },
+    { "category": "Dependency management", "weight": 0.08, "score": 7.0, "confidence": "high" },
+    { "category": "Module isolation", "weight": 0.10, "score": 4.0, "confidence": "high" },
+    { "category": "Code maintainability", "weight": 0.10, "score": 5.5, "confidence": "medium" },
+    { "category": "Type safety and runtime validation", "weight": 0.07, "score": 7.0, "confidence": "medium" },
+    { "category": "Testing and reliability", "weight": 0.10, "score": 6.0, "confidence": "medium" },
+    { "category": "AI Agent Core architecture", "weight": 0.10, "score": 6.5, "confidence": "medium" },
+    { "category": "Security architecture", "weight": 0.05, "score": 6.0, "confidence": "low" },
+    { "category": "Scalability and extensibility", "weight": 0.05, "score": 5.0, "confidence": "medium" },
+    { "category": "Observability and operational maturity", "weight": 0.05, "score": 6.0, "confidence": "medium" }
+  ],
+  "weightedOverall": 5.75,
+  "assessedWeight": 1.0,
+  "structuralScore": {
+    "score": 5.2,
+    "basis": "dependency graph only",
+    "components": [
+      { "aspect": "File-level runtime acyclicity", "score": 10, "evidence": "0 runtime SCCs, 0 unresolved imports" },
+      { "aspect": "Layer direction", "score": 8, "evidence": "lib -> app/components: 0; components -> app: 3 (2 CSS, 1 TSX)" },
+      { "aspect": "Module-level acyclicity", "score": 1, "evidence": "42 of 58 lib modules in one SCC; 58 bidirectional module pairs with runtime imports both ways" },
+      { "aspect": "Infrastructure purity", "score": 4, "evidence": "supabase->runtime, ai->agents, tenant->ai/businesses, tracking->actions/business-assistant, runtime->calendar" },
+      { "aspect": "Blast radius / depth", "score": 3, "evidence": "max depth 34; 15 files each reached by ~650 of 1036 production files" }
+    ]
+  }
+}

@@ -1,0 +1,358 @@
+{
+ "method": "approximate cyclomatic complexity: 1 + if/?:/case/loops/catch/&&/||/?? per function body, nested functions counted separately",
+ "functions": 9696,
+ "atLeast15": 430,
+ "atLeast30": 128,
+ "top50": [
+  {
+   "file": "src/lib/orchestration/conversation.ts",
+   "name": "processConversation",
+   "line": 56,
+   "lines": 435,
+   "complexity": 265
+  },
+  {
+   "file": "src/lib/agent-configuration/service.ts",
+   "name": "prepareConfiguration",
+   "line": 95,
+   "lines": 205,
+   "complexity": 183
+  },
+  {
+   "file": "src/lib/actions/operations/service.ts",
+   "name": "prepareOperation",
+   "line": 94,
+   "lines": 178,
+   "complexity": 153
+  },
+  {
+   "file": "src/lib/conversations/handle-inbound.ts",
+   "name": "handleInboundMessage",
+   "line": 58,
+   "lines": 464,
+   "complexity": 153
+  },
+  {
+   "file": "src/components/workflows/visual-editor.tsx",
+   "name": "VisualWorkflowEditor",
+   "line": 39,
+   "lines": 297,
+   "complexity": 133
+  },
+  {
+   "file": "src/lib/business-assistant/service.ts",
+   "name": "planRequest",
+   "line": 216,
+   "lines": 408,
+   "complexity": 124
+  },
+  {
+   "file": "src/lib/products/import-model.ts",
+   "name": "(anonymous)",
+   "line": 138,
+   "lines": 138,
+   "complexity": 119
+  },
+  {
+   "file": "src/components/agents/test-chat.tsx",
+   "name": "AgentTestChat",
+   "line": 29,
+   "lines": 543,
+   "complexity": 111
+  },
+  {
+   "file": "src/components/business-assistant/panel.tsx",
+   "name": "BusinessAssistant",
+   "line": 105,
+   "lines": 734,
+   "complexity": 102
+  },
+  {
+   "file": "src/lib/workflows/visual/model.ts",
+   "name": "normalizeVisualDraft",
+   "line": 10,
+   "lines": 49,
+   "complexity": 101
+  },
+  {
+   "file": "src/lib/orchestration/transition.ts",
+   "name": "transitionCustomer",
+   "line": 456,
+   "lines": 165,
+   "complexity": 98
+  },
+  {
+   "file": "src/lib/orchestration/definition.ts",
+   "name": "validateDefinition",
+   "line": 59,
+   "lines": 45,
+   "complexity": 90
+  },
+  {
+   "file": "src/app/api/business-assistant/route.ts",
+   "name": "handlePOST",
+   "line": 58,
+   "lines": 196,
+   "complexity": 80
+  },
+  {
+   "file": "src/lib/conversations/context.ts",
+   "name": "loadConversationContext",
+   "line": 205,
+   "lines": 266,
+   "complexity": 80
+  },
+  {
+   "file": "src/lib/agents/test-chat/execute-turn.ts",
+   "name": "runTestTurn",
+   "line": 36,
+   "lines": 166,
+   "complexity": 79
+  },
+  {
+   "file": "src/lib/discovery/queue.ts",
+   "name": "processDiscoveryStep",
+   "line": 90,
+   "lines": 96,
+   "complexity": 78
+  },
+  {
+   "file": "src/lib/business-assistant/workflow-service.ts",
+   "name": "prepareWorkflow",
+   "line": 58,
+   "lines": 169,
+   "complexity": 76
+  },
+  {
+   "file": "src/lib/catalogs/retrieval.ts",
+   "name": "retrieveBusinessSources",
+   "line": 52,
+   "lines": 272,
+   "complexity": 75
+  },
+  {
+   "file": "src/lib/onboarding/model.ts",
+   "name": "parseAnswers",
+   "line": 256,
+   "lines": 182,
+   "complexity": 70
+  },
+  {
+   "file": "src/lib/actions/operations/service.ts",
+   "name": "executePreparedOperation",
+   "line": 293,
+   "lines": 104,
+   "complexity": 68
+  },
+  {
+   "file": "src/components/setup/scan-dialog.tsx",
+   "name": "DiscoveryScanDialog",
+   "line": 16,
+   "lines": 86,
+   "complexity": 67
+  },
+  {
+   "file": "src/components/business-assistant/panel.tsx",
+   "name": "analyze",
+   "line": 337,
+   "lines": 102,
+   "complexity": 66
+  },
+  {
+   "file": "src/lib/products/parse.ts",
+   "name": "parseProductForm",
+   "line": 58,
+   "lines": 102,
+   "complexity": 65
+  },
+  {
+   "file": "src/components/dashboard/product-fields.tsx",
+   "name": "ProductFields",
+   "line": 49,
+   "lines": 310,
+   "complexity": 63
+  },
+  {
+   "file": "src/components/dashboard/record-browser.tsx",
+   "name": "RecordBrowser",
+   "line": 32,
+   "lines": 427,
+   "complexity": 61
+  },
+  {
+   "file": "src/components/dashboard/shell.tsx",
+   "name": "AppShell",
+   "line": 20,
+   "lines": 386,
+   "complexity": 61
+  },
+  {
+   "file": "src/lib/conversation-training/match.ts",
+   "name": "suggestionsFor",
+   "line": 76,
+   "lines": 77,
+   "complexity": 61
+  },
+  {
+   "file": "src/components/learn/reorganize-review.tsx",
+   "name": "ReviewItemModal",
+   "line": 21,
+   "lines": 105,
+   "complexity": 61
+  },
+  {
+   "file": "src/lib/business-assistant/workflow.ts",
+   "name": "applyWorkflowOperations",
+   "line": 47,
+   "lines": 126,
+   "complexity": 60
+  },
+  {
+   "file": "src/components/dashboard/product-csv-import.tsx",
+   "name": "ProductCsvImport",
+   "line": 15,
+   "lines": 259,
+   "complexity": 60
+  },
+  {
+   "file": "src/app/api/business-discovery/route.ts",
+   "name": "handlePOST",
+   "line": 85,
+   "lines": 91,
+   "complexity": 60
+  },
+  {
+   "file": "src/components/learn/proposal-review.tsx",
+   "name": "ProposalReview",
+   "line": 21,
+   "lines": 145,
+   "complexity": 60
+  },
+  {
+   "file": "src/components/landing/landing-hero.tsx",
+   "name": "LandingHero",
+   "line": 264,
+   "lines": 351,
+   "complexity": 58
+  },
+  {
+   "file": "src/components/agents/test-chat.tsx",
+   "name": "send",
+   "line": 267,
+   "lines": 68,
+   "complexity": 57
+  },
+  {
+   "file": "src/lib/workflows/visual/mutations.ts",
+   "name": "writeVisualWorkflow",
+   "line": 16,
+   "lines": 98,
+   "complexity": 56
+  },
+  {
+   "file": "src/app/b/[slug]/orders/page.tsx",
+   "name": "(anonymous)",
+   "line": 112,
+   "lines": 164,
+   "complexity": 55
+  },
+  {
+   "file": "src/lib/agents/business-grounding.ts",
+   "name": "exactBusinessAnswer",
+   "line": 208,
+   "lines": 42,
+   "complexity": 53
+  },
+  {
+   "file": "src/lib/orchestration/order.ts",
+   "name": "execute",
+   "line": 21,
+   "lines": 57,
+   "complexity": 53
+  },
+  {
+   "file": "src/components/onboarding/audio-recorder.tsx",
+   "name": "AudioRecorder",
+   "line": 16,
+   "lines": 382,
+   "complexity": 53
+  },
+  {
+   "file": "src/lib/instagram/parse-webhook.ts",
+   "name": "normalizeMessagingEvent",
+   "line": 278,
+   "lines": 110,
+   "complexity": 53
+  },
+  {
+   "file": "src/components/products/detail.tsx",
+   "name": "ProductDetail",
+   "line": 30,
+   "lines": 237,
+   "complexity": 53
+  },
+  {
+   "file": "src/lib/conversations/understanding/contract.ts",
+   "name": "parseUnderstanding",
+   "line": 46,
+   "lines": 28,
+   "complexity": 52
+  },
+  {
+   "file": "src/components/business-assistant/workflow-card.tsx",
+   "name": "WorkflowCard",
+   "line": 154,
+   "lines": 160,
+   "complexity": 52
+  },
+  {
+   "file": "src/app/b/[slug]/settings/billing/page.tsx",
+   "name": "BillingPage",
+   "line": 47,
+   "lines": 154,
+   "complexity": 52
+  },
+  {
+   "file": "src/lib/workflows/visual/simulation.ts",
+   "name": "executeScenario",
+   "line": 36,
+   "lines": 118,
+   "complexity": 51
+  },
+  {
+   "file": "src/app/admin/users/actions.ts",
+   "name": "manageUser",
+   "line": 11,
+   "lines": 50,
+   "complexity": 51
+  },
+  {
+   "file": "src/lib/orchestration/definition.ts",
+   "name": "stepShape",
+   "line": 11,
+   "lines": 16,
+   "complexity": 49
+  },
+  {
+   "file": "src/lib/orchestration/transition.ts",
+   "name": "syncBaskets",
+   "line": 254,
+   "lines": 61,
+   "complexity": 49
+  },
+  {
+   "file": "src/lib/business-assistant/automation-proposal.ts",
+   "name": "buildAutomationProposal",
+   "line": 65,
+   "lines": 59,
+   "complexity": 49
+  },
+  {
+   "file": "src/lib/workflows/visual/publication-policy.ts",
+   "name": "evaluatePublicationPolicy",
+   "line": 31,
+   "lines": 70,
+   "complexity": 49
+  }
+ ]
+}

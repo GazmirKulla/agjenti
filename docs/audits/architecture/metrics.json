@@ -1,0 +1,5566 @@
+{
+  "generatedFrom": "dependency-cruiser 18.9.0, src/, tsPreCompilationDeps=true",
+  "counts": {
+    "cruisedModulesIncludingNpm": 1525,
+    "cruisedDependencies": 4910,
+    "srcFiles": 1513,
+    "productionFiles": 1036,
+    "testFiles": 477,
+    "npmPackagesReferenced": 12,
+    "productionLoc": 103058,
+    "testLoc": 39775,
+    "internalEdgesAll": 4801,
+    "internalEdgesProduction": 3665,
+    "productionRuntimeEdges": 3227,
+    "productionTypeOnlyEdges": 438,
+    "productionDynamicImports": 11,
+    "productionReexportEdges": 11,
+    "avgOutPerProductionFile": 3.54,
+    "unresolved": 0,
+    "selfLoops": 0,
+    "nextEntryPoints": 198,
+    "maxDependencyDepth": 34,
+    "deepestFile": "src/app/b/[slug]/agents/process/page.tsx"
+  },
+  "depthHistogram": {
+    "0": 195,
+    "1": 74,
+    "2": 69,
+    "3": 124,
+    "4": 82,
+    "5": 52,
+    "6": 59,
+    "7": 26,
+    "8": 12,
+    "9": 13,
+    "10": 10,
+    "11": 6,
+    "12": 12,
+    "13": 7,
+    "14": 7,
+    "15": 18,
+    "16": 30,
+    "17": 33,
+    "18": 33,
+    "19": 24,
+    "20": 23,
+    "21": 20,
+    "22": 17,
+    "23": 11,
+    "24": 5,
+    "25": 6,
+    "26": 14,
+    "27": 5,
+    "28": 8,
+    "29": 9,
+    "30": 5,
+    "31": 7,
+    "32": 8,
+    "33": 8,
+    "34": 4
+  },
+  "fileCycles": {
+    "sccsIncludingTypeOnly": [
+      [
+        "src/lib/ai/model-choice.ts",
+        "src/lib/ai/openai.ts",
+        "src/lib/ai/usage.ts",
+        "src/lib/capabilities/diagnostics.ts",
+        "src/lib/capabilities/enforcement.ts",
+        "src/lib/capabilities/graph.ts",
+        "src/lib/catalogs/ranking.ts",
+        "src/lib/conversations/understanding/context.ts",
+        "src/lib/conversations/understanding/selection.ts",
+        "src/lib/dashboard/modules/entitlements.ts",
+        "src/lib/orchestration/contracts.ts",
+        "src/lib/products/entity-bridge.ts",
+        "src/lib/products/match-name.ts",
+        "src/lib/runtime/collection-policy.ts",
+        "src/lib/runtime/execution-context.ts",
+        "src/lib/runtime/isolated-client.ts",
+        "src/lib/supabase/service.ts",
+        "src/lib/workflows/context.ts",
+        "src/lib/workflows/engine.ts",
+        "src/lib/workflows/guidance.ts",
+        "src/lib/workflows/state.ts",
+        "src/lib/workflows/visual/types.ts"
+      ],
+      [
+        "src/lib/onboarding/audio-fields.ts",
+        "src/lib/onboarding/rules.ts"
+      ],
+      [
+        "src/lib/orchestration/booking-definition.ts",
+        "src/lib/orchestration/booking.ts",
+        "src/lib/orchestration/visual-definition.ts"
+      ],
+      [
+        "src/lib/conversations/process-agent-turn.ts",
+        "src/lib/conversations/process-conversation-message.ts",
+        "src/lib/orchestration/conversation.ts"
+      ],
+      [
+        "src/components/agents/training-editor.tsx",
+        "src/components/agents/training-session.tsx"
+      ],
+      [
+        "src/lib/business-assistant/automation-proposal.ts",
+        "src/lib/business-assistant/semantic-summary.ts",
+        "src/lib/business-assistant/workflow.ts"
+      ],
+      [
+        "src/lib/products/import-model.ts",
+        "src/lib/products/import-plan.ts"
+      ],
+      [
+        "src/lib/business-assistant/product-fields.ts",
+        "src/lib/business-assistant/product-query.ts"
+      ],
+      [
+        "src/lib/actions/operations/plans.ts",
+        "src/lib/actions/operations/service.ts",
+        "src/lib/business-assistant/service.ts",
+        "src/lib/business-assistant/workflow-apply.ts",
+        "src/lib/business-assistant/workflow-service.ts",
+        "src/lib/products/import-service.ts"
+      ]
+    ],
+    "sccsRuntime": []
+  },
+  "unresolved": [],
+  "orphans": {
+    "noImportersAtAll": [
+      "src/components/business-assistant/talking-robot.tsx",
+      "src/components/dashboard/ai-suggest-button.tsx",
+      "src/components/dashboard/billing-checkout.tsx",
+      "src/components/dashboard/import-product-link.tsx",
+      "src/components/dashboard/module-placeholder.tsx",
+      "src/components/dashboard/settings-tabs.tsx",
+      "src/components/setup/workspace.tsx",
+      "src/components/training/training-entry.tsx",
+      "src/lib/agents/ai-actions.ts",
+      "src/lib/business-assistant/configuration-contract.ts",
+      "src/lib/calendar/draft.ts",
+      "src/lib/conversations/execution-receipt.ts",
+      "src/lib/env.ts",
+      "src/lib/workflows/order-definition.ts",
+      "src/lib/workflows/visual/facts.ts"
+    ],
+    "importedOnlyByTests": [
+      "src/lib/workflows/visual/legacy-graph.fixture.ts",
+      "src/components/workflows/hub-selection.ts",
+      "src/lib/actions/operations/manual-surfaces.ts",
+      "src/lib/agents/test-chat/actions.ts",
+      "src/lib/ai/model-schema.testing.ts",
+      "src/lib/onboarding/capability-groups.ts",
+      "src/lib/orchestration/basket-test-support.ts",
+      "src/lib/workflows/execution-policy.ts",
+      "src/lib/workflows/field-candidates.ts",
+      "src/lib/workflows/linear.ts",
+      "src/lib/workflows/visual/actions.ts"
+    ]
+  },
+  "dynamicImports": [
+    "src/lib/tracking/system-events.ts -> src/lib/tracking/events.ts",
+    "src/lib/conversations/process-agent-turn.ts -> src/lib/conversations/process-conversation-message.ts",
+    "src/lib/prospects/instagram-scan.ts -> src/lib/discovery/instagram-username.ts",
+    "src/lib/knowledge/live-facts.ts -> src/lib/knowledge/live-source.ts",
+    "src/lib/actions/operations/service.ts -> src/lib/conversations/continue.ts",
+    "src/lib/conversations/workflow-queue.ts -> src/lib/agents/test-chat/execute-turn.ts",
+    "src/lib/knowledge/commands.ts -> src/lib/knowledge/live-source.ts",
+    "src/lib/knowledge/commands.ts -> src/lib/tracking/system-events.ts",
+    "src/lib/knowledge/request-actions.ts -> src/lib/conversations/continue.ts",
+    "src/components/calendar/workspace.tsx -> src/components/calendar/booking-calendar.tsx",
+    "src/components/dashboard/billing-checkout.tsx -> src/components/dashboard/billing-pok-widgets.tsx"
+  ],
+  "externalPackagesByImportCount": [],
+  "topFanIn": [
+    [
+      "src/lib/supabase/service.ts",
+      252
+    ],
+    [
+      "src/lib/tenant/access.ts",
+      158
+    ],
+    [
+      "src/components/dashboard/icon.tsx",
+      67
+    ],
+    [
+      "src/components/dashboard/ui.tsx",
+      52
+    ],
+    [
+      "src/lib/workflows/visual/types.ts",
+      50
+    ],
+    [
+      "src/lib/crypto/tokens.ts",
+      45
+    ],
+    [
+      "src/lib/orchestration/contracts.ts",
+      43
+    ],
+    [
+      "src/lib/tracking/system-events.ts",
+      39
+    ],
+    [
+      "src/lib/calendar/model.ts",
+      38
+    ],
+    [
+      "src/lib/ai/prompts/files.ts",
+      37
+    ],
+    [
+      "src/lib/ai/openai.ts",
+      36
+    ],
+    [
+      "src/lib/runtime/execution-context.ts",
+      35
+    ],
+    [
+      "src/lib/ai/usage.ts",
+      34
+    ],
+    [
+      "src/components/dashboard/language.tsx",
+      31
+    ],
+    [
+      "src/lib/dashboard/modules/types.ts",
+      30
+    ]
+  ],
+  "topFanOut": [
+    [
+      "src/lib/orchestration/conversation.ts",
+      50
+    ],
+    [
+      "src/lib/business-assistant/service.ts",
+      47
+    ],
+    [
+      "src/lib/actions/operations/service.ts",
+      43
+    ],
+    [
+      "src/components/business-assistant/panel.tsx",
+      38
+    ],
+    [
+      "src/lib/conversations/handle-inbound.ts",
+      30
+    ],
+    [
+      "src/app/api/business-assistant/route.ts",
+      26
+    ],
+    [
+      "src/lib/conversations/workflow-queue.ts",
+      22
+    ],
+    [
+      "src/app/api/business-discovery/route.ts",
+      20
+    ],
+    [
+      "src/components/workflows/visual-editor.tsx",
+      20
+    ],
+    [
+      "src/lib/discovery/queue.ts",
+      19
+    ],
+    [
+      "src/lib/conversations/reply-suggestion.ts",
+      19
+    ],
+    [
+      "src/app/b/[slug]/agents/learn/page.tsx",
+      18
+    ],
+    [
+      "src/app/b/[slug]/layout.tsx",
+      18
+    ],
+    [
+      "src/components/products/detail.tsx",
+      18
+    ],
+    [
+      "src/lib/agents/test-chat/execute-turn.ts",
+      17
+    ]
+  ],
+  "topTransitiveDependents": [
+    [
+      "src/lib/dashboard/modules/types.ts",
+      665
+    ],
+    [
+      "src/lib/products/pricing.ts",
+      657
+    ],
+    [
+      "src/lib/ai/prompts/files.ts",
+      653
+    ],
+    [
+      "src/lib/actions/catalog.ts",
+      652
+    ],
+    [
+      "src/lib/ai/model-schema.ts",
+      652
+    ],
+    [
+      "src/lib/catalogs/model.ts",
+      651
+    ],
+    [
+      "src/lib/agents/model.ts",
+      650
+    ],
+    [
+      "src/lib/capabilities/registry.ts",
+      650
+    ],
+    [
+      "src/lib/conversations/process-communication.ts",
+      649
+    ],
+    [
+      "src/lib/workflows/compatibility-prompts.ts",
+      649
+    ],
+    [
+      "src/lib/conversations/understanding/contract.ts",
+      649
+    ],
+    [
+      "src/lib/conversations/understanding/selection-contract.ts",
+      649
+    ],
+    [
+      "src/lib/ai/usage.ts",
+      648
+    ],
+    [
+      "src/lib/ai/model-choice.ts",
+      648
+    ],
+    [
+      "src/lib/supabase/service.ts",
+      648
+    ]
+  ],
+  "topTransitiveDependencies": [
+    [
+      "src/app/b/[slug]/agents/process/page.tsx",
+      462
+    ],
+    [
+      "src/app/b/[slug]/layout.tsx",
+      449
+    ],
+    [
+      "src/app/admin/layout.tsx",
+      440
+    ],
+    [
+      "src/components/dashboard/shell.tsx",
+      439
+    ],
+    [
+      "src/app/b/[slug]/products/[id]/page.tsx",
+      435
+    ],
+    [
+      "src/components/products/detail.tsx",
+      431
+    ],
+    [
+      "src/app/b/[slug]/products/new/page.tsx",
+      431
+    ],
+    [
+      "src/app/b/[slug]/products/page.tsx",
+      430
+    ],
+    [
+      "src/components/products/product-from-website.tsx",
+      424
+    ],
+    [
+      "src/components/products/editor.tsx",
+      422
+    ],
+    [
+      "src/app/b/[slug]/products/imports/page.tsx",
+      420
+    ],
+    [
+      "src/app/b/[slug]/services/page.tsx",
+      417
+    ],
+    [
+      "src/app/b/[slug]/workflows/page.tsx",
+      417
+    ],
+    [
+      "src/components/workflows/workflow-settings.tsx",
+      416
+    ],
+    [
+      "src/components/services/workspace.tsx",
+      415
+    ]
+  ],
+  "largestFiles": [
+    [
+      "src/app/globals.css",
+      5767
+    ],
+    [
+      "src/components/products/products.css",
+      1641
+    ],
+    [
+      "src/app/onboarding/onboarding.css",
+      1528
+    ],
+    [
+      "src/app/landing.css",
+      1490
+    ],
+    [
+      "src/lib/business-assistant/service.ts",
+      917
+    ],
+    [
+      "src/components/dashboard/conversation-panel-controls.tsx",
+      911
+    ],
+    [
+      "src/components/business-assistant/panel.tsx",
+      839
+    ],
+    [
+      "src/lib/products/page-extract.ts",
+      766
+    ],
+    [
+      "src/lib/orchestration/transition.ts",
+      723
+    ],
+    [
+      "src/lib/dashboard/language/messages.ts",
+      667
+    ],
+    [
+      "src/components/calendar/workspace.tsx",
+      630
+    ],
+    [
+      "src/components/landing/landing-hero.tsx",
+      615
+    ],
+    [
+      "src/components/agents/test-chat.tsx",
+      572
+    ],
+    [
+      "src/lib/conversations/handle-inbound.ts",
+      544
+    ],
+    [
+      "src/lib/integrations/zana.ts",
+      541
+    ],
+    [
+      "src/components/agents/test-chat.css",
+      531
+    ],
+    [
+      "src/components/products/catalog.tsx",
+      529
+    ],
+    [
+      "src/lib/onboarding/model.ts",
+      522
+    ],
+    [
+      "src/app/admin/businesses/page.tsx",
+      501
+    ],
+    [
+      "src/lib/orchestration/conversation.ts",
+      498
+    ]
+  ],
+  "layers": {
+    "pages -> components": 209,
+    "pages -> lib": 283,
+    "components -> components": 406,
+    "components -> lib": 389,
+    "lib -> lib": 1939,
+    "pages -> pages": 48,
+    "components -> pages": 3,
+    "api-routes -> lib": 384,
+    "api-routes -> api-routes": 3,
+    "other -> lib": 1
+  },
+  "modules": {
+    "count": 121,
+    "edges": 821,
+    "sccsIncludingTypeOnly": [
+      [
+        "lib/businesses",
+        "lib/chat-lab",
+        "lib/reports",
+        "lib/services",
+        "lib/prospects",
+        "lib/realtime",
+        "lib/leads",
+        "lib/setup",
+        "lib/campaigns",
+        "lib/customers",
+        "lib/auth",
+        "lib/platform",
+        "lib/onboarding",
+        "lib/business-intelligence",
+        "lib/discovery",
+        "lib/conversation-learning",
+        "lib/conversation-training",
+        "lib/whatsapp",
+        "lib/orders",
+        "lib/integrations",
+        "lib/settings",
+        "lib/items",
+        "lib/products",
+        "lib/instagram",
+        "lib/conversations",
+        "lib/catalogs",
+        "lib/orchestration",
+        "lib/tracking",
+        "lib/calendar",
+        "lib/business-assistant",
+        "lib/knowledge",
+        "lib/business-profile",
+        "lib/agent-configuration",
+        "lib/agents",
+        "lib/ai",
+        "lib/tenant",
+        "lib/actions",
+        "lib/workflows",
+        "lib/capabilities",
+        "lib/runtime",
+        "lib/supabase",
+        "lib/dashboard"
+      ],
+      [
+        "components/settings",
+        "components/services",
+        "components/whatsapp",
+        "components/instagram",
+        "components/catalogs",
+        "components/calendar",
+        "components/learn",
+        "components/agents",
+        "app/b",
+        "app/onboarding",
+        "components/workflows",
+        "components/products",
+        "components/setup",
+        "components/training",
+        "components/onboarding",
+        "components/business-assistant",
+        "components/dashboard",
+        "components/theme",
+        "components/account"
+      ]
+    ],
+    "sccsRuntime": [
+      [
+        "lib/businesses",
+        "lib/chat-lab",
+        "lib/reports",
+        "lib/services",
+        "lib/leads",
+        "lib/setup",
+        "lib/customers",
+        "lib/whatsapp",
+        "lib/orders",
+        "lib/realtime",
+        "lib/prospects",
+        "lib/conversation-training",
+        "lib/campaigns",
+        "lib/auth",
+        "lib/discovery",
+        "lib/integrations",
+        "lib/settings",
+        "lib/items",
+        "lib/conversation-learning",
+        "lib/platform",
+        "lib/onboarding",
+        "lib/business-intelligence",
+        "lib/catalogs",
+        "lib/orchestration",
+        "lib/workflows",
+        "lib/products",
+        "lib/instagram",
+        "lib/conversations",
+        "lib/tracking",
+        "lib/calendar",
+        "lib/business-assistant",
+        "lib/knowledge",
+        "lib/business-profile",
+        "lib/agent-configuration",
+        "lib/agents",
+        "lib/ai",
+        "lib/tenant",
+        "lib/actions",
+        "lib/capabilities",
+        "lib/runtime",
+        "lib/supabase",
+        "lib/dashboard"
+      ],
+      [
+        "components/settings",
+        "components/services",
+        "components/whatsapp",
+        "components/instagram",
+        "components/catalogs",
+        "components/calendar",
+        "components/learn",
+        "components/agents",
+        "app/b",
+        "app/onboarding",
+        "components/workflows",
+        "components/products",
+        "components/setup",
+        "components/training",
+        "components/onboarding",
+        "components/business-assistant",
+        "components/dashboard",
+        "components/theme",
+        "components/account"
+      ]
+    ],
+    "bidirectionalPairs": [
+      {
+        "a": "lib/agents",
+        "b": "lib/conversations",
+        "ab": 10,
+        "ba": 18,
+        "abRuntime": 7,
+        "baRuntime": 16
+      },
+      {
+        "a": "lib/orchestration",
+        "b": "lib/workflows",
+        "ab": 14,
+        "ba": 7,
+        "abRuntime": 7,
+        "baRuntime": 7
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/orchestration",
+        "ab": 14,
+        "ba": 6,
+        "abRuntime": 12,
+        "baRuntime": 4
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/business-assistant",
+        "ab": 6,
+        "ba": 11,
+        "abRuntime": 2,
+        "baRuntime": 9
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/products",
+        "ab": 6,
+        "ba": 10,
+        "abRuntime": 6,
+        "baRuntime": 8
+      },
+      {
+        "a": "lib/capabilities",
+        "b": "lib/workflows",
+        "ab": 5,
+        "ba": 11,
+        "abRuntime": 0,
+        "baRuntime": 11
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/ai",
+        "ab": 8,
+        "ba": 5,
+        "abRuntime": 8,
+        "baRuntime": 5
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/orchestration",
+        "ab": 5,
+        "ba": 15,
+        "abRuntime": 4,
+        "baRuntime": 14
+      },
+      {
+        "a": "lib/orchestration",
+        "b": "lib/orders",
+        "ab": 4,
+        "ba": 8,
+        "abRuntime": 3,
+        "baRuntime": 5
+      },
+      {
+        "a": "lib/business-assistant",
+        "b": "lib/products",
+        "ab": 8,
+        "ba": 4,
+        "abRuntime": 8,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/workflows",
+        "ab": 7,
+        "ba": 3,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "components/business-assistant",
+        "b": "components/dashboard",
+        "ab": 6,
+        "ba": 3,
+        "abRuntime": 6,
+        "baRuntime": 3
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/knowledge",
+        "ab": 3,
+        "ba": 6,
+        "abRuntime": 3,
+        "baRuntime": 5
+      },
+      {
+        "a": "components/dashboard",
+        "b": "components/products",
+        "ab": 3,
+        "ba": 15,
+        "abRuntime": 3,
+        "baRuntime": 15
+      },
+      {
+        "a": "lib/runtime",
+        "b": "lib/workflows",
+        "ab": 2,
+        "ba": 2,
+        "abRuntime": 0,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/agent-configuration",
+        "b": "lib/agents",
+        "ab": 2,
+        "ba": 4,
+        "abRuntime": 2,
+        "baRuntime": 4
+      },
+      {
+        "a": "lib/agent-configuration",
+        "b": "lib/knowledge",
+        "ab": 2,
+        "ba": 7,
+        "abRuntime": 2,
+        "baRuntime": 4
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/catalogs",
+        "ab": 2,
+        "ba": 3,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/calendar",
+        "b": "lib/conversations",
+        "ab": 2,
+        "ba": 3,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/instagram",
+        "ab": 18,
+        "ba": 2,
+        "abRuntime": 11,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/products",
+        "ab": 4,
+        "ba": 2,
+        "abRuntime": 1,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/knowledge",
+        "ab": 2,
+        "ba": 6,
+        "abRuntime": 2,
+        "baRuntime": 6
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/workflows",
+        "ab": 2,
+        "ba": 2,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/onboarding",
+        "b": "lib/platform",
+        "ab": 2,
+        "ba": 2,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/items",
+        "b": "lib/products",
+        "ab": 2,
+        "ba": 18,
+        "abRuntime": 2,
+        "baRuntime": 15
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/conversation-training",
+        "ab": 2,
+        "ba": 2,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/services",
+        "ab": 2,
+        "ba": 3,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/chat-lab",
+        "ab": 2,
+        "ba": 2,
+        "abRuntime": 2,
+        "baRuntime": 2
+      },
+      {
+        "a": "app/b",
+        "b": "components/dashboard",
+        "ab": 71,
+        "ba": 2,
+        "abRuntime": 71,
+        "baRuntime": 2
+      },
+      {
+        "a": "components/dashboard",
+        "b": "components/learn",
+        "ab": 2,
+        "ba": 9,
+        "abRuntime": 2,
+        "baRuntime": 9
+      },
+      {
+        "a": "lib/catalogs",
+        "b": "lib/conversations",
+        "ab": 4,
+        "ba": 1,
+        "abRuntime": 3,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/products",
+        "b": "lib/workflows",
+        "ab": 7,
+        "ba": 1,
+        "abRuntime": 6,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/calendar",
+        "b": "lib/capabilities",
+        "ab": 3,
+        "ba": 1,
+        "abRuntime": 3,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/calendar",
+        "b": "lib/runtime",
+        "ab": 4,
+        "ba": 1,
+        "abRuntime": 4,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/business-assistant",
+        "b": "lib/workflows",
+        "ab": 29,
+        "ba": 1,
+        "abRuntime": 13,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/business-intelligence",
+        "b": "lib/onboarding",
+        "ab": 2,
+        "ba": 1,
+        "abRuntime": 2,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/agent-configuration",
+        "b": "lib/business-profile",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/whatsapp",
+        "ab": 2,
+        "ba": 1,
+        "abRuntime": 2,
+        "baRuntime": 0
+      },
+      {
+        "a": "lib/conversations",
+        "b": "lib/orders",
+        "ab": 7,
+        "ba": 1,
+        "abRuntime": 6,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/orchestration",
+        "b": "lib/tracking",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 0
+      },
+      {
+        "a": "lib/discovery",
+        "b": "lib/knowledge",
+        "ab": 1,
+        "ba": 2,
+        "abRuntime": 1,
+        "baRuntime": 2
+      },
+      {
+        "a": "lib/discovery",
+        "b": "lib/onboarding",
+        "ab": 5,
+        "ba": 1,
+        "abRuntime": 5,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/instagram",
+        "b": "lib/products",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/business-intelligence",
+        "b": "lib/discovery",
+        "ab": 1,
+        "ba": 9,
+        "abRuntime": 1,
+        "baRuntime": 8
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/products",
+        "ab": 5,
+        "ba": 1,
+        "abRuntime": 4,
+        "baRuntime": 1
+      },
+      {
+        "a": "components/dashboard",
+        "b": "components/onboarding",
+        "ab": 1,
+        "ba": 6,
+        "abRuntime": 1,
+        "baRuntime": 6
+      },
+      {
+        "a": "lib/calendar",
+        "b": "lib/dashboard",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "components/business-assistant",
+        "b": "components/onboarding",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "components/business-assistant",
+        "b": "components/workflows",
+        "ab": 5,
+        "ba": 1,
+        "abRuntime": 5,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/business-assistant",
+        "b": "lib/onboarding",
+        "ab": 1,
+        "ba": 3,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/items",
+        "b": "lib/settings",
+        "ab": 1,
+        "ba": 5,
+        "abRuntime": 1,
+        "baRuntime": 5
+      },
+      {
+        "a": "lib/business-assistant",
+        "b": "lib/tracking",
+        "ab": 11,
+        "ba": 1,
+        "abRuntime": 11,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/dashboard",
+        "ab": 2,
+        "ba": 1,
+        "abRuntime": 2,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/agent-configuration",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/actions",
+        "b": "lib/agents",
+        "ab": 6,
+        "ba": 1,
+        "abRuntime": 6,
+        "baRuntime": 0
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/setup",
+        "ab": 4,
+        "ba": 1,
+        "abRuntime": 4,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/agents",
+        "b": "lib/capabilities",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/campaigns",
+        "b": "lib/conversations",
+        "ab": 2,
+        "ba": 1,
+        "abRuntime": 2,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/dashboard",
+        "b": "lib/settings",
+        "ab": 1,
+        "ba": 7,
+        "abRuntime": 1,
+        "baRuntime": 5
+      },
+      {
+        "a": "lib/business-assistant",
+        "b": "lib/knowledge",
+        "ab": 2,
+        "ba": 1,
+        "abRuntime": 2,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/orders",
+        "b": "lib/products",
+        "ab": 3,
+        "ba": 1,
+        "abRuntime": 3,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/conversation-training",
+        "b": "lib/conversations",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 1
+      },
+      {
+        "a": "lib/conversation-training",
+        "b": "lib/knowledge",
+        "ab": 1,
+        "ba": 1,
+        "abRuntime": 1,
+        "baRuntime": 0
+      },
+      {
+        "a": "components/dashboard",
+        "b": "components/whatsapp",
+        "ab": 1,
+        "ba": 5,
+        "abRuntime": 1,
+        "baRuntime": 5
+      }
+    ],
+    "stats": [
+      {
+        "module": "lib/supabase",
+        "files": 4,
+        "loc": 186,
+        "internalEdges": 0,
+        "outEdges": 1,
+        "inEdges": 269,
+        "efferentModules": 1,
+        "afferentModules": 70,
+        "instability": 0.01,
+        "cohesion": 0,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "components/dashboard",
+        "files": 92,
+        "loc": 9943,
+        "internalEdges": 106,
+        "outEdges": 120,
+        "inEdges": 201,
+        "efferentModules": 38,
+        "afferentModules": 20,
+        "instability": 0.66,
+        "cohesion": 0.47,
+        "filesImportedFromOutside": 53,
+        "exposure": 0.58,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/conversations",
+        "files": 52,
+        "loc": 4585,
+        "internalEdges": 68,
+        "outEdges": 160,
+        "inEdges": 118,
+        "efferentModules": 26,
+        "afferentModules": 29,
+        "instability": 0.47,
+        "cohesion": 0.3,
+        "filesImportedFromOutside": 36,
+        "exposure": 0.69,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/b",
+        "files": 70,
+        "loc": 3345,
+        "internalEdges": 4,
+        "outEdges": 305,
+        "inEdges": 2,
+        "efferentModules": 52,
+        "afferentModules": 1,
+        "instability": 0.98,
+        "cohesion": 0.01,
+        "filesImportedFromOutside": 2,
+        "exposure": 0.03,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/tenant",
+        "files": 1,
+        "loc": 112,
+        "internalEdges": 0,
+        "outEdges": 4,
+        "inEdges": 158,
+        "efferentModules": 3,
+        "afferentModules": 47,
+        "instability": 0.06,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/agents",
+        "files": 31,
+        "loc": 1846,
+        "internalEdges": 28,
+        "outEdges": 81,
+        "inEdges": 125,
+        "efferentModules": 20,
+        "afferentModules": 28,
+        "instability": 0.42,
+        "cohesion": 0.26,
+        "filesImportedFromOutside": 26,
+        "exposure": 0.84,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/products",
+        "files": 38,
+        "loc": 4421,
+        "internalEdges": 58,
+        "outEdges": 81,
+        "inEdges": 98,
+        "efferentModules": 17,
+        "afferentModules": 25,
+        "instability": 0.4,
+        "cohesion": 0.42,
+        "filesImportedFromOutside": 32,
+        "exposure": 0.84,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/actions",
+        "files": 19,
+        "loc": 1583,
+        "internalEdges": 30,
+        "outEdges": 62,
+        "inEdges": 63,
+        "efferentModules": 19,
+        "afferentModules": 22,
+        "instability": 0.46,
+        "cohesion": 0.33,
+        "filesImportedFromOutside": 16,
+        "exposure": 0.84,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/business-assistant",
+        "files": 45,
+        "loc": 4884,
+        "internalEdges": 88,
+        "outEdges": 151,
+        "inEdges": 78,
+        "efferentModules": 23,
+        "afferentModules": 16,
+        "instability": 0.59,
+        "cohesion": 0.37,
+        "filesImportedFromOutside": 31,
+        "exposure": 0.69,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/dashboard",
+        "files": 22,
+        "loc": 2362,
+        "internalEdges": 34,
+        "outEdges": 10,
+        "inEdges": 129,
+        "efferentModules": 5,
+        "afferentModules": 33,
+        "instability": 0.13,
+        "cohesion": 0.77,
+        "filesImportedFromOutside": 21,
+        "exposure": 0.95,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/orchestration",
+        "files": 36,
+        "loc": 4041,
+        "internalEdges": 119,
+        "outEdges": 102,
+        "inEdges": 46,
+        "efferentModules": 22,
+        "afferentModules": 13,
+        "instability": 0.63,
+        "cohesion": 0.54,
+        "filesImportedFromOutside": 15,
+        "exposure": 0.42,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/discovery",
+        "files": 16,
+        "loc": 1342,
+        "internalEdges": 22,
+        "outEdges": 52,
+        "inEdges": 43,
+        "efferentModules": 12,
+        "afferentModules": 22,
+        "instability": 0.35,
+        "cohesion": 0.3,
+        "filesImportedFromOutside": 12,
+        "exposure": 0.75,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/onboarding",
+        "files": 21,
+        "loc": 2983,
+        "internalEdges": 40,
+        "outEdges": 32,
+        "inEdges": 48,
+        "efferentModules": 14,
+        "afferentModules": 17,
+        "instability": 0.45,
+        "cohesion": 0.56,
+        "filesImportedFromOutside": 17,
+        "exposure": 0.81,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/ai",
+        "files": 10,
+        "loc": 529,
+        "internalEdges": 4,
+        "outEdges": 8,
+        "inEdges": 135,
+        "efferentModules": 2,
+        "afferentModules": 28,
+        "instability": 0.07,
+        "cohesion": 0.33,
+        "filesImportedFromOutside": 9,
+        "exposure": 0.9,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/workflows",
+        "files": 35,
+        "loc": 1991,
+        "internalEdges": 71,
+        "outEdges": 39,
+        "inEdges": 113,
+        "efferentModules": 11,
+        "afferentModules": 19,
+        "instability": 0.37,
+        "cohesion": 0.65,
+        "filesImportedFromOutside": 25,
+        "exposure": 0.71,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/calendar",
+        "files": 9,
+        "loc": 1489,
+        "internalEdges": 13,
+        "outEdges": 25,
+        "inEdges": 57,
+        "efferentModules": 11,
+        "afferentModules": 19,
+        "instability": 0.37,
+        "cohesion": 0.34,
+        "filesImportedFromOutside": 8,
+        "exposure": 0.89,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/instagram",
+        "files": 17,
+        "loc": 1957,
+        "internalEdges": 18,
+        "outEdges": 9,
+        "inEdges": 68,
+        "efferentModules": 6,
+        "afferentModules": 22,
+        "instability": 0.21,
+        "cohesion": 0.67,
+        "filesImportedFromOutside": 17,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/knowledge",
+        "files": 22,
+        "loc": 1419,
+        "internalEdges": 22,
+        "outEdges": 51,
+        "inEdges": 44,
+        "efferentModules": 13,
+        "afferentModules": 15,
+        "instability": 0.46,
+        "cohesion": 0.3,
+        "filesImportedFromOutside": 20,
+        "exposure": 0.91,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/crypto",
+        "files": 1,
+        "loc": 36,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 45,
+        "efferentModules": 0,
+        "afferentModules": 26,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/tracking",
+        "files": 10,
+        "loc": 837,
+        "internalEdges": 12,
+        "outEdges": 5,
+        "inEdges": 62,
+        "efferentModules": 4,
+        "afferentModules": 21,
+        "instability": 0.16,
+        "cohesion": 0.71,
+        "filesImportedFromOutside": 9,
+        "exposure": 0.9,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/admin",
+        "files": 37,
+        "loc": 3151,
+        "internalEdges": 28,
+        "outEdges": 122,
+        "inEdges": 0,
+        "efferentModules": 24,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0.19,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/auth",
+        "files": 8,
+        "loc": 188,
+        "internalEdges": 3,
+        "outEdges": 5,
+        "inEdges": 39,
+        "efferentModules": 3,
+        "afferentModules": 21,
+        "instability": 0.13,
+        "cohesion": 0.38,
+        "filesImportedFromOutside": 8,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "components/agents",
+        "files": 32,
+        "loc": 3122,
+        "internalEdges": 38,
+        "outEdges": 72,
+        "inEdges": 22,
+        "efferentModules": 20,
+        "afferentModules": 4,
+        "instability": 0.83,
+        "cohesion": 0.35,
+        "filesImportedFromOutside": 16,
+        "exposure": 0.5,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/capabilities",
+        "files": 7,
+        "loc": 578,
+        "internalEdges": 13,
+        "outEdges": 15,
+        "inEdges": 51,
+        "efferentModules": 7,
+        "afferentModules": 15,
+        "instability": 0.32,
+        "cohesion": 0.46,
+        "filesImportedFromOutside": 7,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "components/business-assistant",
+        "files": 34,
+        "loc": 3305,
+        "internalEdges": 38,
+        "outEdges": 59,
+        "inEdges": 11,
+        "efferentModules": 15,
+        "afferentModules": 7,
+        "instability": 0.68,
+        "cohesion": 0.39,
+        "filesImportedFromOutside": 5,
+        "exposure": 0.15,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/orders",
+        "files": 15,
+        "loc": 1193,
+        "internalEdges": 12,
+        "outEdges": 40,
+        "inEdges": 34,
+        "efferentModules": 10,
+        "afferentModules": 10,
+        "instability": 0.5,
+        "cohesion": 0.23,
+        "filesImportedFromOutside": 15,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/catalogs",
+        "files": 8,
+        "loc": 996,
+        "internalEdges": 8,
+        "outEdges": 21,
+        "inEdges": 20,
+        "efferentModules": 10,
+        "afferentModules": 7,
+        "instability": 0.59,
+        "cohesion": 0.28,
+        "filesImportedFromOutside": 7,
+        "exposure": 0.88,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/items",
+        "files": 8,
+        "loc": 627,
+        "internalEdges": 10,
+        "outEdges": 7,
+        "inEdges": 68,
+        "efferentModules": 4,
+        "afferentModules": 13,
+        "instability": 0.24,
+        "cohesion": 0.59,
+        "filesImportedFromOutside": 8,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/conversation-training",
+        "files": 17,
+        "loc": 2478,
+        "internalEdges": 32,
+        "outEdges": 36,
+        "inEdges": 11,
+        "efferentModules": 11,
+        "afferentModules": 6,
+        "instability": 0.65,
+        "cohesion": 0.47,
+        "filesImportedFromOutside": 6,
+        "exposure": 0.35,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "components/onboarding",
+        "files": 10,
+        "loc": 1218,
+        "internalEdges": 5,
+        "outEdges": 34,
+        "inEdges": 13,
+        "efferentModules": 13,
+        "afferentModules": 4,
+        "instability": 0.76,
+        "cohesion": 0.13,
+        "filesImportedFromOutside": 7,
+        "exposure": 0.7,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/runtime",
+        "files": 4,
+        "loc": 289,
+        "internalEdges": 3,
+        "outEdges": 4,
+        "inEdges": 39,
+        "efferentModules": 3,
+        "afferentModules": 13,
+        "instability": 0.19,
+        "cohesion": 0.43,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/business-intelligence",
+        "files": 7,
+        "loc": 842,
+        "internalEdges": 4,
+        "outEdges": 16,
+        "inEdges": 17,
+        "efferentModules": 9,
+        "afferentModules": 7,
+        "instability": 0.56,
+        "cohesion": 0.2,
+        "filesImportedFromOutside": 6,
+        "exposure": 0.86,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "components/workflows",
+        "files": 21,
+        "loc": 1422,
+        "internalEdges": 21,
+        "outEdges": 47,
+        "inEdges": 11,
+        "efferentModules": 11,
+        "afferentModules": 5,
+        "instability": 0.69,
+        "cohesion": 0.31,
+        "filesImportedFromOutside": 8,
+        "exposure": 0.38,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/setup",
+        "files": 6,
+        "loc": 390,
+        "internalEdges": 6,
+        "outEdges": 12,
+        "inEdges": 24,
+        "efferentModules": 7,
+        "afferentModules": 9,
+        "instability": 0.44,
+        "cohesion": 0.33,
+        "filesImportedFromOutside": 6,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/api/businesses",
+        "files": 26,
+        "loc": 1309,
+        "internalEdges": 0,
+        "outEdges": 91,
+        "inEdges": 0,
+        "efferentModules": 16,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/cron",
+        "files": 15,
+        "loc": 487,
+        "internalEdges": 0,
+        "outEdges": 46,
+        "inEdges": 0,
+        "efferentModules": 15,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/businesses",
+        "files": 4,
+        "loc": 314,
+        "internalEdges": 1,
+        "outEdges": 6,
+        "inEdges": 11,
+        "efferentModules": 4,
+        "afferentModules": 10,
+        "instability": 0.29,
+        "cohesion": 0.14,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/agent-configuration",
+        "files": 2,
+        "loc": 384,
+        "internalEdges": 1,
+        "outEdges": 7,
+        "inEdges": 20,
+        "efferentModules": 5,
+        "afferentModules": 9,
+        "instability": 0.36,
+        "cohesion": 0.13,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/campaigns",
+        "files": 6,
+        "loc": 298,
+        "internalEdges": 2,
+        "outEdges": 22,
+        "inEdges": 11,
+        "efferentModules": 8,
+        "afferentModules": 6,
+        "instability": 0.57,
+        "cohesion": 0.08,
+        "filesImportedFromOutside": 5,
+        "exposure": 0.83,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/api/mobile",
+        "files": 7,
+        "loc": 417,
+        "internalEdges": 0,
+        "outEdges": 33,
+        "inEdges": 0,
+        "efferentModules": 14,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/learn",
+        "files": 14,
+        "loc": 1426,
+        "internalEdges": 7,
+        "outEdges": 43,
+        "inEdges": 11,
+        "efferentModules": 12,
+        "afferentModules": 2,
+        "instability": 0.86,
+        "cohesion": 0.14,
+        "filesImportedFromOutside": 10,
+        "exposure": 0.71,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "components/products",
+        "files": 19,
+        "loc": 3609,
+        "internalEdges": 11,
+        "outEdges": 67,
+        "inEdges": 23,
+        "efferentModules": 11,
+        "afferentModules": 3,
+        "instability": 0.79,
+        "cohesion": 0.14,
+        "filesImportedFromOutside": 14,
+        "exposure": 0.74,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "components/brand",
+        "files": 1,
+        "loc": 35,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 14,
+        "efferentModules": 0,
+        "afferentModules": 13,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/integrations",
+        "files": 3,
+        "loc": 756,
+        "internalEdges": 0,
+        "outEdges": 4,
+        "inEdges": 24,
+        "efferentModules": 4,
+        "afferentModules": 9,
+        "instability": 0.31,
+        "cohesion": 0,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/http",
+        "files": 1,
+        "loc": 17,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 20,
+        "efferentModules": 0,
+        "afferentModules": 13,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/services",
+        "files": 3,
+        "loc": 173,
+        "internalEdges": 2,
+        "outEdges": 10,
+        "inEdges": 8,
+        "efferentModules": 6,
+        "afferentModules": 5,
+        "instability": 0.55,
+        "cohesion": 0.17,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/business-profile",
+        "files": 3,
+        "loc": 219,
+        "internalEdges": 1,
+        "outEdges": 3,
+        "inEdges": 10,
+        "efferentModules": 3,
+        "afferentModules": 8,
+        "instability": 0.27,
+        "cohesion": 0.25,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/billing",
+        "files": 4,
+        "loc": 454,
+        "internalEdges": 5,
+        "outEdges": 4,
+        "inEdges": 19,
+        "efferentModules": 3,
+        "afferentModules": 8,
+        "instability": 0.27,
+        "cohesion": 0.56,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/account",
+        "files": 2,
+        "loc": 138,
+        "internalEdges": 1,
+        "outEdges": 4,
+        "inEdges": 7,
+        "efferentModules": 4,
+        "afferentModules": 7,
+        "instability": 0.36,
+        "cohesion": 0.2,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/business-assistant",
+        "files": 7,
+        "loc": 445,
+        "internalEdges": 0,
+        "outEdges": 47,
+        "inEdges": 0,
+        "efferentModules": 11,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/home",
+        "files": 3,
+        "loc": 309,
+        "internalEdges": 2,
+        "outEdges": 15,
+        "inEdges": 4,
+        "efferentModules": 9,
+        "afferentModules": 2,
+        "instability": 0.82,
+        "cohesion": 0.12,
+        "filesImportedFromOutside": 2,
+        "exposure": 0.67,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/prospects",
+        "files": 3,
+        "loc": 387,
+        "internalEdges": 3,
+        "outEdges": 14,
+        "inEdges": 6,
+        "efferentModules": 6,
+        "afferentModules": 4,
+        "instability": 0.6,
+        "cohesion": 0.18,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/realtime",
+        "files": 3,
+        "loc": 154,
+        "internalEdges": 2,
+        "outEdges": 1,
+        "inEdges": 17,
+        "efferentModules": 1,
+        "afferentModules": 9,
+        "instability": 0.1,
+        "cohesion": 0.67,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/platform",
+        "files": 2,
+        "loc": 183,
+        "internalEdges": 0,
+        "outEdges": 8,
+        "inEdges": 7,
+        "efferentModules": 6,
+        "afferentModules": 4,
+        "instability": 0.6,
+        "cohesion": 0,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/settings",
+        "files": 2,
+        "loc": 233,
+        "internalEdges": 1,
+        "outEdges": 20,
+        "inEdges": 4,
+        "efferentModules": 6,
+        "afferentModules": 4,
+        "instability": 0.6,
+        "cohesion": 0.05,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/api/business-discovery",
+        "files": 1,
+        "loc": 205,
+        "internalEdges": 0,
+        "outEdges": 20,
+        "inEdges": 0,
+        "efferentModules": 10,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/whatsapp",
+        "files": 2,
+        "loc": 128,
+        "internalEdges": 0,
+        "outEdges": 4,
+        "inEdges": 7,
+        "efferentModules": 3,
+        "afferentModules": 6,
+        "instability": 0.33,
+        "cohesion": 0,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/api/agent-test",
+        "files": 2,
+        "loc": 122,
+        "internalEdges": 0,
+        "outEdges": 15,
+        "inEdges": 0,
+        "efferentModules": 9,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/mobile",
+        "files": 2,
+        "loc": 291,
+        "internalEdges": 0,
+        "outEdges": 9,
+        "inEdges": 4,
+        "efferentModules": 6,
+        "afferentModules": 3,
+        "instability": 0.67,
+        "cohesion": 0,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/instagram",
+        "files": 2,
+        "loc": 160,
+        "internalEdges": 0,
+        "outEdges": 12,
+        "inEdges": 0,
+        "efferentModules": 9,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/auth",
+        "files": 7,
+        "loc": 305,
+        "internalEdges": 0,
+        "outEdges": 15,
+        "inEdges": 0,
+        "efferentModules": 9,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/setup",
+        "files": 8,
+        "loc": 881,
+        "internalEdges": 5,
+        "outEdges": 11,
+        "inEdges": 3,
+        "efferentModules": 7,
+        "afferentModules": 2,
+        "instability": 0.78,
+        "cohesion": 0.31,
+        "filesImportedFromOutside": 3,
+        "exposure": 0.38,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "components/modal",
+        "files": 2,
+        "loc": 309,
+        "internalEdges": 1,
+        "outEdges": 0,
+        "inEdges": 16,
+        "efferentModules": 0,
+        "afferentModules": 8,
+        "instability": 0,
+        "cohesion": 1,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/chat-lab",
+        "files": 4,
+        "loc": 203,
+        "internalEdges": 2,
+        "outEdges": 15,
+        "inEdges": 7,
+        "efferentModules": 6,
+        "afferentModules": 2,
+        "instability": 0.75,
+        "cohesion": 0.12,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/leads",
+        "files": 2,
+        "loc": 36,
+        "internalEdges": 1,
+        "outEdges": 1,
+        "inEdges": 11,
+        "efferentModules": 1,
+        "afferentModules": 7,
+        "instability": 0.13,
+        "cohesion": 0.5,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "components/instagram",
+        "files": 2,
+        "loc": 185,
+        "internalEdges": 1,
+        "outEdges": 13,
+        "inEdges": 2,
+        "efferentModules": 7,
+        "afferentModules": 1,
+        "instability": 0.88,
+        "cohesion": 0.07,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/team",
+        "files": 2,
+        "loc": 142,
+        "internalEdges": 1,
+        "outEdges": 5,
+        "inEdges": 4,
+        "efferentModules": 4,
+        "afferentModules": 3,
+        "instability": 0.57,
+        "cohesion": 0.17,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/chat-lab",
+        "files": 4,
+        "loc": 446,
+        "internalEdges": 3,
+        "outEdges": 12,
+        "inEdges": 1,
+        "efferentModules": 6,
+        "afferentModules": 1,
+        "instability": 0.86,
+        "cohesion": 0.2,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.25,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/charts",
+        "files": 2,
+        "loc": 91,
+        "internalEdges": 1,
+        "outEdges": 3,
+        "inEdges": 5,
+        "efferentModules": 3,
+        "afferentModules": 4,
+        "instability": 0.43,
+        "cohesion": 0.25,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/onboarding",
+        "files": 6,
+        "loc": 1675,
+        "internalEdges": 5,
+        "outEdges": 20,
+        "inEdges": 1,
+        "efferentModules": 6,
+        "afferentModules": 1,
+        "instability": 0.86,
+        "cohesion": 0.2,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.17,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "app/api/calendar",
+        "files": 2,
+        "loc": 136,
+        "internalEdges": 0,
+        "outEdges": 12,
+        "inEdges": 0,
+        "efferentModules": 7,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/onboarding",
+        "files": 1,
+        "loc": 66,
+        "internalEdges": 0,
+        "outEdges": 11,
+        "inEdges": 0,
+        "efferentModules": 7,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/login",
+        "files": 2,
+        "loc": 575,
+        "internalEdges": 1,
+        "outEdges": 6,
+        "inEdges": 2,
+        "efferentModules": 5,
+        "afferentModules": 2,
+        "instability": 0.71,
+        "cohesion": 0.14,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/calendar",
+        "files": 5,
+        "loc": 1475,
+        "internalEdges": 6,
+        "outEdges": 15,
+        "inEdges": 1,
+        "efferentModules": 6,
+        "afferentModules": 1,
+        "instability": 0.86,
+        "cohesion": 0.29,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.2,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "components/whatsapp",
+        "files": 2,
+        "loc": 109,
+        "internalEdges": 1,
+        "outEdges": 9,
+        "inEdges": 3,
+        "efferentModules": 5,
+        "afferentModules": 2,
+        "instability": 0.71,
+        "cohesion": 0.1,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "app/join",
+        "files": 2,
+        "loc": 128,
+        "internalEdges": 1,
+        "outEdges": 10,
+        "inEdges": 0,
+        "efferentModules": 7,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0.09,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/account",
+        "files": 1,
+        "loc": 90,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 3,
+        "efferentModules": 3,
+        "afferentModules": 3,
+        "instability": 0.5,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/conversation-learning",
+        "files": 3,
+        "loc": 260,
+        "internalEdges": 2,
+        "outEdges": 2,
+        "inEdges": 9,
+        "efferentModules": 2,
+        "afferentModules": 4,
+        "instability": 0.33,
+        "cohesion": 0.5,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/reports",
+        "files": 2,
+        "loc": 64,
+        "internalEdges": 1,
+        "outEdges": 2,
+        "inEdges": 8,
+        "efferentModules": 2,
+        "afferentModules": 4,
+        "instability": 0.33,
+        "cohesion": 0.33,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "app/api/business-onboarding",
+        "files": 1,
+        "loc": 82,
+        "internalEdges": 0,
+        "outEdges": 10,
+        "inEdges": 0,
+        "efferentModules": 6,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/catalogs",
+        "files": 3,
+        "loc": 228,
+        "internalEdges": 0,
+        "outEdges": 13,
+        "inEdges": 0,
+        "efferentModules": 6,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/services",
+        "files": 2,
+        "loc": 601,
+        "internalEdges": 1,
+        "outEdges": 9,
+        "inEdges": 1,
+        "efferentModules": 5,
+        "afferentModules": 1,
+        "instability": 0.83,
+        "cohesion": 0.1,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "components/theme",
+        "files": 1,
+        "loc": 70,
+        "internalEdges": 0,
+        "outEdges": 2,
+        "inEdges": 3,
+        "efferentModules": 2,
+        "afferentModules": 3,
+        "instability": 0.4,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "lib/customers",
+        "files": 3,
+        "loc": 123,
+        "internalEdges": 1,
+        "outEdges": 2,
+        "inEdges": 6,
+        "efferentModules": 2,
+        "afferentModules": 3,
+        "instability": 0.4,
+        "cohesion": 0.33,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 42
+      },
+      {
+        "module": "lib/dates",
+        "files": 2,
+        "loc": 30,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 6,
+        "efferentModules": 0,
+        "afferentModules": 5,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/agent-real",
+        "files": 1,
+        "loc": 64,
+        "internalEdges": 0,
+        "outEdges": 6,
+        "inEdges": 0,
+        "efferentModules": 5,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/conversation-training",
+        "files": 1,
+        "loc": 75,
+        "internalEdges": 0,
+        "outEdges": 8,
+        "inEdges": 0,
+        "efferentModules": 5,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/training",
+        "files": 6,
+        "loc": 783,
+        "internalEdges": 5,
+        "outEdges": 4,
+        "inEdges": 2,
+        "efferentModules": 3,
+        "afferentModules": 2,
+        "instability": 0.6,
+        "cohesion": 0.56,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.17,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "app/api/admin",
+        "files": 2,
+        "loc": 87,
+        "internalEdges": 0,
+        "outEdges": 8,
+        "inEdges": 0,
+        "efferentModules": 4,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/business-sources",
+        "files": 1,
+        "loc": 54,
+        "internalEdges": 0,
+        "outEdges": 5,
+        "inEdges": 0,
+        "efferentModules": 4,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/campaigns",
+        "files": 1,
+        "loc": 63,
+        "internalEdges": 0,
+        "outEdges": 8,
+        "inEdges": 0,
+        "efferentModules": 4,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/integrations",
+        "files": 1,
+        "loc": 43,
+        "internalEdges": 0,
+        "outEdges": 4,
+        "inEdges": 0,
+        "efferentModules": 4,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/webhooks",
+        "files": 2,
+        "loc": 131,
+        "internalEdges": 0,
+        "outEdges": 12,
+        "inEdges": 0,
+        "efferentModules": 4,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/catalogs",
+        "files": 4,
+        "loc": 672,
+        "internalEdges": 1,
+        "outEdges": 8,
+        "inEdges": 4,
+        "efferentModules": 3,
+        "afferentModules": 1,
+        "instability": 0.75,
+        "cohesion": 0.11,
+        "filesImportedFromOutside": 4,
+        "exposure": 1,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "components/settings",
+        "files": 3,
+        "loc": 162,
+        "internalEdges": 1,
+        "outEdges": 5,
+        "inEdges": 4,
+        "efferentModules": 3,
+        "afferentModules": 1,
+        "instability": 0.75,
+        "cohesion": 0.17,
+        "filesImportedFromOutside": 3,
+        "exposure": 1,
+        "inSccOfSize": 19
+      },
+      {
+        "module": "app/privacy",
+        "files": 2,
+        "loc": 499,
+        "internalEdges": 1,
+        "outEdges": 1,
+        "inEdges": 3,
+        "efferentModules": 1,
+        "afferentModules": 3,
+        "instability": 0.25,
+        "cohesion": 0.5,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/account",
+        "files": 1,
+        "loc": 26,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/admin",
+        "files": 1,
+        "loc": 107,
+        "internalEdges": 0,
+        "outEdges": 2,
+        "inEdges": 3,
+        "efferentModules": 2,
+        "afferentModules": 1,
+        "instability": 0.67,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/charts",
+        "files": 1,
+        "loc": 33,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 3,
+        "efferentModules": 0,
+        "afferentModules": 3,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/account",
+        "files": 1,
+        "loc": 28,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/business-modules",
+        "files": 1,
+        "loc": 28,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/workflows",
+        "files": 1,
+        "loc": 44,
+        "internalEdges": 0,
+        "outEdges": 5,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/campaigns",
+        "files": 2,
+        "loc": 109,
+        "internalEdges": 1,
+        "outEdges": 3,
+        "inEdges": 1,
+        "efferentModules": 2,
+        "afferentModules": 1,
+        "instability": 0.67,
+        "cohesion": 0.25,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/channels",
+        "files": 2,
+        "loc": 114,
+        "internalEdges": 1,
+        "outEdges": 1,
+        "inEdges": 4,
+        "efferentModules": 1,
+        "afferentModules": 2,
+        "instability": 0.33,
+        "cohesion": 0.5,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/(root)",
+        "files": 4,
+        "loc": 7354,
+        "internalEdges": 2,
+        "outEdges": 4,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0.33,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/landing",
+        "files": 2,
+        "loc": 631,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 2,
+        "efferentModules": 2,
+        "afferentModules": 1,
+        "instability": 0.67,
+        "cohesion": 0,
+        "filesImportedFromOutside": 2,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/support",
+        "files": 1,
+        "loc": 71,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/team",
+        "files": 2,
+        "loc": 40,
+        "internalEdges": 1,
+        "outEdges": 3,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0.25,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/terms",
+        "files": 1,
+        "loc": 186,
+        "internalEdges": 0,
+        "outEdges": 3,
+        "inEdges": 0,
+        "efferentModules": 3,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/theme",
+        "files": 1,
+        "loc": 25,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 2,
+        "efferentModules": 0,
+        "afferentModules": 2,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/team",
+        "files": 1,
+        "loc": 66,
+        "internalEdges": 0,
+        "outEdges": 2,
+        "inEdges": 1,
+        "efferentModules": 1,
+        "afferentModules": 1,
+        "instability": 0.5,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/flows",
+        "files": 1,
+        "loc": 14,
+        "internalEdges": 0,
+        "outEdges": 1,
+        "inEdges": 1,
+        "efferentModules": 1,
+        "afferentModules": 1,
+        "instability": 0.5,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/assistant-ui",
+        "files": 2,
+        "loc": 95,
+        "internalEdges": 1,
+        "outEdges": 0,
+        "inEdges": 2,
+        "efferentModules": 0,
+        "afferentModules": 2,
+        "instability": 0,
+        "cohesion": 1,
+        "filesImportedFromOutside": 1,
+        "exposure": 0.5,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/billing",
+        "files": 4,
+        "loc": 88,
+        "internalEdges": 3,
+        "outEdges": 7,
+        "inEdges": 0,
+        "efferentModules": 2,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0.3,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/api/meta",
+        "files": 2,
+        "loc": 114,
+        "internalEdges": 0,
+        "outEdges": 5,
+        "inEdges": 0,
+        "efferentModules": 2,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/native",
+        "files": 1,
+        "loc": 16,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 2,
+        "efferentModules": 0,
+        "afferentModules": 2,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "app/data-deletion",
+        "files": 1,
+        "loc": 140,
+        "internalEdges": 0,
+        "outEdges": 2,
+        "inEdges": 0,
+        "efferentModules": 2,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/agent-report",
+        "files": 1,
+        "loc": 380,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 1,
+        "efferentModules": 0,
+        "afferentModules": 1,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "components/knowledge",
+        "files": 1,
+        "loc": 40,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 1,
+        "efferentModules": 0,
+        "afferentModules": 1,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 1,
+        "exposure": 1,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "src/middleware.ts",
+        "files": 1,
+        "loc": 11,
+        "internalEdges": 0,
+        "outEdges": 1,
+        "inEdges": 0,
+        "efferentModules": 1,
+        "afferentModules": 0,
+        "instability": 1,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      },
+      {
+        "module": "lib/(root)",
+        "files": 1,
+        "loc": 12,
+        "internalEdges": 0,
+        "outEdges": 0,
+        "inEdges": 0,
+        "efferentModules": 0,
+        "afferentModules": 0,
+        "instability": 0,
+        "cohesion": 0,
+        "filesImportedFromOutside": 0,
+        "exposure": 0,
+        "inSccOfSize": 0
+      }
+    ]
+  },
+  "libModuleEdges": [
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/workflows",
+      "count": 29,
+      "runtime": 13,
+      "typeOnly": 16
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/ai",
+      "count": 25,
+      "runtime": 25,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/supabase",
+      "count": 20,
+      "runtime": 20,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/agents",
+      "count": 18,
+      "runtime": 16,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/ai",
+      "count": 18,
+      "runtime": 18,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/items",
+      "count": 18,
+      "runtime": 15,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/instagram",
+      "count": 18,
+      "runtime": 11,
+      "typeOnly": 7
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/capabilities",
+      "count": 16,
+      "runtime": 15,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/agents",
+      "count": 15,
+      "runtime": 14,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/workflows",
+      "count": 14,
+      "runtime": 7,
+      "typeOnly": 7
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/orchestration",
+      "count": 14,
+      "runtime": 12,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/supabase",
+      "count": 13,
+      "runtime": 13,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/supabase",
+      "count": 12,
+      "runtime": 12,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/agents",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/capabilities",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/calendar",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/supabase",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/actions",
+      "count": 11,
+      "runtime": 9,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/tracking",
+      "count": 11,
+      "runtime": 11,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/tenant",
+      "count": 10,
+      "runtime": 10,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/conversations",
+      "count": 10,
+      "runtime": 7,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/supabase",
+      "count": 10,
+      "runtime": 10,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/actions",
+      "count": 10,
+      "runtime": 8,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/business-intelligence",
+      "count": 9,
+      "runtime": 8,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/supabase",
+      "count": 9,
+      "runtime": 9,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/runtime",
+      "count": 9,
+      "runtime": 9,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/tracking",
+      "count": 9,
+      "runtime": 9,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/integrations",
+      "count": 9,
+      "runtime": 5,
+      "typeOnly": 4
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/ai",
+      "count": 9,
+      "runtime": 9,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/supabase",
+      "count": 9,
+      "runtime": 9,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/supabase",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/ai",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/runtime",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/dashboard",
+      "count": 8,
+      "runtime": 5,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/orchestration",
+      "count": 8,
+      "runtime": 5,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/products",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/agents",
+      "count": 8,
+      "runtime": 4,
+      "typeOnly": 4
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/ai",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/ai",
+      "count": 8,
+      "runtime": 8,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/orchestration",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/workflows",
+      "count": 7,
+      "runtime": 6,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/calendar",
+      "count": 7,
+      "runtime": 6,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/supabase",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/orders",
+      "count": 7,
+      "runtime": 6,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/workflows",
+      "count": 7,
+      "runtime": 2,
+      "typeOnly": 5
+    },
+    {
+      "from": "lib/prospects",
+      "to": "lib/instagram",
+      "count": 7,
+      "runtime": 5,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/instagram",
+      "count": 7,
+      "runtime": 4,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/supabase",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/settings",
+      "to": "lib/dashboard",
+      "count": 7,
+      "runtime": 5,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/supabase",
+      "count": 7,
+      "runtime": 7,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/agent-configuration",
+      "count": 7,
+      "runtime": 4,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/calendar",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/supabase",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/capabilities",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/conversations",
+      "count": 6,
+      "runtime": 1,
+      "typeOnly": 5
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/conversations",
+      "count": 6,
+      "runtime": 4,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/ai",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/agents",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/conversation-learning",
+      "count": 6,
+      "runtime": 5,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/tenant",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/ai",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/business-assistant",
+      "count": 6,
+      "runtime": 2,
+      "typeOnly": 4
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/agents",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/products",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/actions",
+      "count": 6,
+      "runtime": 5,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/ai",
+      "count": 6,
+      "runtime": 6,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/dashboard",
+      "count": 6,
+      "runtime": 4,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/ai",
+      "to": "lib/agents",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/workflows",
+      "count": 5,
+      "runtime": 0,
+      "typeOnly": 5
+    },
+    {
+      "from": "lib/dashboard",
+      "to": "lib/supabase",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/onboarding",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/products",
+      "count": 5,
+      "runtime": 4,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/products",
+      "count": 5,
+      "runtime": 4,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/ai",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/supabase",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/settings",
+      "to": "lib/items",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/crypto",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/orchestration",
+      "count": 5,
+      "runtime": 4,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/crypto",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/auth",
+      "count": 5,
+      "runtime": 5,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/conversations",
+      "count": 4,
+      "runtime": 3,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/crypto",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/tenant",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/runtime",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/agent-configuration",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/products",
+      "count": 4,
+      "runtime": 1,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/orders",
+      "count": 4,
+      "runtime": 3,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/instagram",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/runtime",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/supabase",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/business-assistant",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/crypto",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/supabase",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/settings",
+      "to": "lib/products",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/business-assistant",
+      "count": 4,
+      "runtime": 1,
+      "typeOnly": 3
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/setup",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/ai",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/tenant",
+      "count": 4,
+      "runtime": 4,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/ai",
+      "to": "lib/supabase",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/actions",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/conversations",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/runtime",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/capabilities",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/calendar",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/agents",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/workflows",
+      "count": 3,
+      "runtime": 1,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/calendar",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/actions",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/instagram",
+      "to": "lib/supabase",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/ai",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/tracking",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/agents",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/supabase",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/dashboard",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/ai",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/dashboard",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/knowledge",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/discovery",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/integrations",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/actions",
+      "count": 3,
+      "runtime": 2,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/agents",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/business-assistant",
+      "count": 3,
+      "runtime": 1,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/products",
+      "count": 3,
+      "runtime": 3,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/auth",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/tenant",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/runtime",
+      "to": "lib/workflows",
+      "count": 2,
+      "runtime": 0,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/dashboard",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/runtime",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/catalogs",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/businesses",
+      "to": "lib/instagram",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/crypto",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/tracking",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/tracking",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/services",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/onboarding",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/agents",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/knowledge",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/catalogs",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/whatsapp",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/instagram",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 1,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/whatsapp",
+      "to": "lib/instagram",
+      "count": 2,
+      "runtime": 0,
+      "typeOnly": 2
+    },
+    {
+      "from": "lib/team",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/billing",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/discovery",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/knowledge",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/prospects",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/prospects",
+      "to": "lib/discovery",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/prospects",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/products",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/items",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/knowledge",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/calendar",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/customers",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/workflows",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/agents",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/runtime",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/prospects",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/orchestration",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/dashboard",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/knowledge",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/platform",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/items",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/onboarding",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/items",
+      "to": "lib/products",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/items",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/settings",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/items",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/crypto",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/items",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/dashboard",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/auth",
+      "to": "lib/http",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/conversation-training",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/services",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/setup",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/chat-lab",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/agents",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/crypto",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/runtime",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/tracking",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/setup",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/discovery",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/capabilities",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/calendar",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/dashboard",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/businesses",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/knowledge",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/conversations",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/reports",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/supabase",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/agents",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/capabilities",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/leads",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/actions",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/tenant",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/workflows",
+      "count": 2,
+      "runtime": 2,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/instagram",
+      "count": 2,
+      "runtime": 1,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/tenant",
+      "to": "lib/ai",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/tenant",
+      "to": "lib/businesses",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/supabase",
+      "to": "lib/runtime",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/runtime",
+      "to": "lib/capabilities",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/workflows",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/businesses",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/tracking",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/tracking",
+      "to": "lib/business-assistant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/dashboard",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/business-profile",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/instagram",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/instagram",
+      "to": "lib/runtime",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/whatsapp",
+      "to": "lib/conversations",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/whatsapp",
+      "to": "lib/runtime",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/team",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/team",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/team",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/admin",
+      "to": "lib/billing",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/admin",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/conversation-training",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/business-profile",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/campaigns",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/conversation-training",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/orders",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/conversations",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/prospects",
+      "to": "lib/dashboard",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/prospects",
+      "to": "lib/realtime",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/prospects",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/knowledge",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/instagram",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-intelligence",
+      "to": "lib/agents",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/integrations",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/orchestration",
+      "to": "lib/items",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/whatsapp",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/integrations",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/integrations",
+      "to": "lib/runtime",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/integrations",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/integrations",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/business-assistant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/capabilities",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/tracking",
+      "to": "lib/orchestration",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/runtime",
+      "to": "lib/calendar",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/realtime",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/chat-lab",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/flows",
+      "to": "lib/ai",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/agent-configuration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/dashboard",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/calendar",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/agent-configuration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/business-profile",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/knowledge",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/onboarding",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/calendar",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/capabilities",
+      "to": "lib/agents",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/onboarding",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/charts",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/items",
+      "to": "lib/settings",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/settings",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/agents",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/settings",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/orchestration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/workflows",
+      "to": "lib/business-assistant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/auth",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/auth",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/agent-configuration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/orders",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/actions",
+      "to": "lib/settings",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/capabilities",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-learning",
+      "to": "lib/instagram",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-learning",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/campaigns",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/business-intelligence",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/instagram",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/conversation-training",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/capabilities",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/dashboard",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/settings",
+      "to": "lib/integrations",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/dashboard",
+      "to": "lib/settings",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/dashboard",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/reports",
+      "to": "lib/charts",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/agents",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/ai",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/conversation-learning",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/platform",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/account",
+      "to": "lib/businesses",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/account",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/account",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/account",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agents",
+      "to": "lib/instagram",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/auth",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/billing",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-assistant",
+      "to": "lib/leads",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/business-profile",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/knowledge",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/reports",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/tracking",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/leads",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/integrations",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/business-profile",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/catalogs",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/campaigns",
+      "to": "lib/instagram",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/dashboard",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/business-intelligence",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/catalogs",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/conversations",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/conversation-training",
+      "to": "lib/knowledge",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/instagram",
+      "to": "lib/crypto",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/discovery",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/instagram",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/business-assistant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/calendar",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/knowledge",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/leads",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/orchestration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/reports",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/home",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/auth",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/mobile",
+      "to": "lib/conversations",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/business-intelligence",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/products",
+      "count": 1,
+      "runtime": 0,
+      "typeOnly": 1
+    },
+    {
+      "from": "lib/conversations",
+      "to": "lib/realtime",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/services",
+      "to": "lib/agent-configuration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/discovery",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/agent-configuration",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-profile",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-profile",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/business-profile",
+      "to": "lib/agent-configuration",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/orders",
+      "to": "lib/items",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/dashboard",
+      "to": "lib/calendar",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/customers",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/customers",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/setup",
+      "to": "lib/agents",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/channels",
+      "to": "lib/supabase",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/orders",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/products",
+      "to": "lib/instagram",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/billing",
+      "to": "lib/tenant",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/businesses",
+      "to": "lib/actions",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    },
+    {
+      "from": "lib/onboarding",
+      "to": "lib/auth",
+      "count": 1,
+      "runtime": 1,
+      "typeOnly": 0
+    }
+  ]
+}
