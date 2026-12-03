@@ -4,37 +4,17 @@ import { AgentSpace } from "@/components/agents/agent-space";
 import { TopicTest } from "@/components/agents/topic-test";
 import { AgentCapabilities } from "@/components/agents/capabilities";
 import { CommunicationEditor, type CommunicationEditorAgent } from "@/components/agents/communication-editor";
-import { prepareCommunicationConfiguration, saveCommunicationConfiguration, communicationConfigurationColumns } from "@/lib/agents/communication-configuration";
-import { prepareManagedAgent, saveManagedAgent } from "@/lib/agents/manage";
+import { prepareCommunicationConfiguration, saveCommunicationConfiguration } from "@/lib/agents/communication-configuration";
+import { loadAgentLimit, prepareManagedAgent, readAgentConfigurations, saveManagedAgent } from "@/lib/agents/manage";
 import { ActionForm } from "@/components/dashboard/action-form";
 import Link from "next/link";
 import { PageHeading } from "@/components/dashboard/ui";
 import { revalidatePath } from "next/cache";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import { getSessionUser, requireBusinessAccess, type BusinessRow } from "@/lib/tenant/access";
 
-async function loadAgentLimit(businessId: string) {
-  const db = createServiceSupabase();
-  const { data, error } = await db
-    .from("businesses")
-    .select("allow_multiple_agents")
-    .eq("id", businessId)
-    .maybeSingle();
-  if (error && ["42P01", "PGRST205", "42703"].includes(error.code)) {
-    return { allowMultiple: false, maxAgents: 1 };
-  }
-  if (error) throw new Error("Nuk u ngarkuan të dhënat.");
-  const allowMultiple = Boolean(data?.allow_multiple_agents);
-  return { allowMultiple, maxAgents: allowMultiple ? 2 : 1 };
-}
-
 export async function BehaviorCommunication({ slug, business, userId, embedded = false }: { slug: string; business: BusinessRow; userId: string; embedded?: boolean }) {
-  const db = createServiceSupabase();
   const [{ data: agents, error: loadError }, limit] = await Promise.all([
-    db
-      .from("ai_agents")
-      .select(communicationConfigurationColumns)
-      .eq("business_id", business.id),
+    readAgentConfigurations(business.id),
     loadAgentLimit(business.id),
   ]);
   if (loadError) throw new Error("Nuk u ngarkuan të dhënat.");

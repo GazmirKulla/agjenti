@@ -1,6 +1,6 @@
 import { PageHeading } from "@/components/dashboard/ui";
 import Link from "next/link";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readBookingSetup } from "@/lib/agents/offer-reads";
 import { VisualWorkflowEditor } from "@/components/workflows/visual-editor";
 import { AutomaticAgentPanel } from "@/components/workflows/automatic-agent";
 import { automaticStatus } from "@/lib/orchestration/automatic-process";
@@ -17,12 +17,10 @@ export async function WorkflowSettings({ slug, businessId, query, embedded = fal
   query: WorkflowQuery;
   embedded?: boolean;
 }) {
-  const db = createServiceSupabase();
-  const [visual, readiness, profile, calendar, services, bindingCatalog] = await Promise.all([
+  const [visual, readiness, profile, { calendar, services }, bindingCatalog] = await Promise.all([
     loadVisualWorkspace(businessId),
     loadWorkflowReadiness(businessId), loadDashboardProfile(businessId),
-    db.from("business_calendar_settings").select("agent_booking_enabled").eq("business_id", businessId).maybeSingle(),
-    db.from("booking_services").select("id").eq("business_id", businessId).eq("is_active", true).eq("booking_enabled", true).limit(1),
+    readBookingSetup(businessId),
     loadFlowBindingCatalog(businessId),
   ]);
   const bindingFocus = bindingCatalog.products.some(item => item.id === query.product) ? { kind: "product" as const, id: query.product! } : bindingCatalog.services.some(item => item.id === query.service) ? { kind: "service" as const, id: query.service! } : undefined;

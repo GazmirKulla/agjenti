@@ -1,6 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { randomUUID } from "node:crypto";
 import { uuid } from "@/lib/calendar/model";
+import { communicationConfigurationColumns } from "./communication-configuration";
 export async function prepareManagedAgent(businessId: string, input: Record<string, unknown>) {
   const db = createServiceSupabase();
   if (input.id !== undefined && !uuid(input.id)) throw Error("Zgjidh një agjent të vlefshëm.");
@@ -22,4 +23,25 @@ export async function saveManagedAgent(businessId: string, userId: string, propo
     p_id: proposal.id, p_before: proposal.before, p_active: proposal.active, p_values: proposal.values });
   if (result.error || result.data !== proposal.id) throw Error(result.error?.message === "agent_limit_reached" ? "U arrit limiti i agjentëve të biznesit." : "Agjenti ndryshoi ose nuk u ruajt. Rishqyrto propozimin.");
   return { message: "Konfigurimi i agjentit u ruajt.", path: "agents", id: proposal.id };
+}
+
+/** How many agents the business may have. The caller has checked access to the business. */
+export async function loadAgentLimit(businessId: string) {
+  const db = createServiceSupabase();
+  const { data, error } = await db
+    .from("businesses")
+    .select("allow_multiple_agents")
+    .eq("id", businessId)
+    .maybeSingle();
+  if (error && ["42P01", "PGRST205", "42703"].includes(error.code)) {
+    return { allowMultiple: false, maxAgents: 1 };
+  }
+  if (error) throw new Error("Nuk u ngarkuan të dhënat.");
+  const allowMultiple = Boolean(data?.allow_multiple_agents);
+  return { allowMultiple, maxAgents: allowMultiple ? 2 : 1 };
+}
+
+/** The business's agents with their communication settings, as the behavior page edits them. */
+export async function readAgentConfigurations(businessId: string) {
+  return createServiceSupabase().from("ai_agents").select(communicationConfigurationColumns).eq("business_id", businessId);
 }

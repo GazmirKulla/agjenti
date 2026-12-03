@@ -1,7 +1,7 @@
 import { AgentTestChat } from "@/components/agents/test-chat";
 import type { TestKnowledge } from "@/components/agents/test-knowledge";
 import { currentConfigurationRevision } from "@/lib/agent-configuration/service";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readKnowledgeTitles } from "@/lib/agents/offer-reads";
 
 /**
  * The agent's test beside a topic: the configuration in use (with its version), never unsaved edits, and for each
@@ -10,7 +10,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 export async function TopicTest({ slug, businessId, businessName, userId, profileHref }: { slug: string; businessId: string; businessName: string; userId: string; profileHref?: string }) {
   const [revision, entries] = await Promise.all([
     currentConfigurationRevision(businessId).catch(() => null),
-    createServiceSupabase().from("knowledge_entries").select("id,title,is_active,intent_key").eq("business_id", businessId).limit(1000),
+    readKnowledgeTitles(businessId),
   ]);
   const knowledge: TestKnowledge = Object.fromEntries((entries.data ?? []).filter(e => e.intent_key !== "service").map(e => [e.id, { title: e.title, active: e.is_active }]));
   return <>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readProductsOffer, readServicesOffer } from "@/lib/agents/offer-reads";
 import { customerPriceText } from "@/lib/products/pricing";
 
 const priceOrRequest = (row: { price_amount: number | null; currency: string | null; price_mode?: string | null; price_max?: number | null; price_unit?: string | null }) =>
@@ -11,11 +11,7 @@ const priceOrRequest = (row: { price_amount: number | null; currency: string | n
  */
 export async function ServicesSummary({ slug, businessId }: { slug: string; businessId: string }) {
   const base = `/b/${encodeURIComponent(slug)}`;
-  const db = createServiceSupabase();
-  const [active, inactive] = await Promise.all([
-    db.from("booking_services").select("id,name,description,price_amount,currency,price_mode,duration_minutes,booking_enabled").eq("business_id", businessId).eq("is_active", true).order("name").limit(50),
-    db.from("booking_services").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", false),
-  ]);
+  const { active, inactive } = await readServicesOffer(businessId);
   return <section className="panel section-pad offer-summary" aria-labelledby="services-summary-title">
     <h2 id="services-summary-title">Çfarë u thotë Agjenti për shërbimet</h2>
     {active.error ? <p className="muted-copy" role="alert">Shërbimet nuk u lexuan. Rifresko faqen.</p>
@@ -34,11 +30,7 @@ export async function ServicesSummary({ slug, businessId }: { slug: string; busi
 /** Porositë: what the agent offers and takes orders for, read from the products themselves. */
 export async function ProductsSummary({ slug, businessId }: { slug: string; businessId: string }) {
   const base = `/b/${encodeURIComponent(slug)}`;
-  const db = createServiceSupabase();
-  const [published, drafts] = await Promise.all([
-    db.from("products").select("id,name,price_amount,currency,price_mode,price_max,price_unit", { count: "exact" }).eq("business_id", businessId).eq("is_active", true).is("archived_at", null).order("updated_at", { ascending: false }).limit(8),
-    db.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", false).is("archived_at", null),
-  ]);
+  const { published, drafts } = await readProductsOffer(businessId);
   const total = published.count ?? published.data?.length ?? 0;
   return <section className="panel section-pad offer-summary" aria-labelledby="products-summary-title">
     <h2 id="products-summary-title">Çfarë ofron Agjenti</h2>

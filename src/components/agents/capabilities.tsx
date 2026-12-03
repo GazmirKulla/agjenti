@@ -10,7 +10,7 @@ import { automaticStatus, defaultHandoffMessage, type AutomaticCapability, type 
 import { loadBusinessProcess } from "@/lib/discovery/load-process";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { askFields, readBusinessFields } from "@/lib/items/fields";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readCapabilitySettings } from "@/lib/agents/knowledge-reads";
 
 
 const icons: Record<AutomaticCapability | "voice", string> = {
@@ -29,19 +29,11 @@ export type CapabilitySection = "orders" | "orderStatus" | "bookings" | "booking
 export async function AgentCapabilities({ slug, businessId, sections }: { slug: string; businessId: string; sections: CapabilitySection[] }) {
   const base = `/b/${encodeURIComponent(slug)}`;
   const show = new Set(sections);
-  const db = createServiceSupabase();
-  const [own, automatic, operating, profile, policy, business, informationOnly, calendar, bookableServices, agent] = await Promise.all([
-    db.from("visual_workflows").select("published_version_id,enabled").eq("business_id", businessId).maybeSingle(),
+  const [{ own, policy, business, informationOnly, calendar, bookableServices, agent }, automatic, operating, profile] = await Promise.all([
+    readCapabilitySettings(businessId),
     automaticStatus(businessId),
     loadBusinessProcess(businessId),
     loadDashboardProfile(businessId),
-    db.from("business_automation_policies").select("local_orders").eq("business_id", businessId).maybeSingle(),
-    db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
-    db.from("products").select("id,name", { count: "exact" }).eq("business_id", businessId).eq("is_active", true).is("archived_at", null)
-      .eq("agent_orders", false).order("name").limit(8),
-    db.from("business_calendar_settings").select("agent_booking_enabled").eq("business_id", businessId).maybeSingle(),
-    db.from("booking_services").select("id,name,booking_enabled,updated_at").eq("business_id", businessId).eq("is_active", true).order("name").limit(50),
-    db.from("ai_agents").select("communication,updated_at").eq("business_id", businessId).eq("is_active", true).maybeSingle(),
   ]);
   const behavior = await loadAgentBehavior(businessId);
   let handoffMessage = "";
