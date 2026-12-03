@@ -1,9 +1,7 @@
 import { confirmMarketingWithdrawal } from "./confirmation";
-import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/ai/model-roles";
+import { structured } from "@/lib/ai/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { attributeAiUsage } from "@/lib/ai/usage";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";
 
@@ -51,14 +49,12 @@ export async function reviewMarketingPreference(businessId: string, messageId: s
   const history = await db.from("messages").select("id,body,direction,source").eq("business_id", businessId).eq("conversation_id", message.conversation_id).or("direction.eq.inbound,and(direction.eq.outbound,delivery_status.in.(sent,delivered,read))").lt("created_at", message.created_at).order("created_at", { ascending: false }).limit(12);
   let decision: PreferenceDecision | null = null;
   try {
-    if (history.error || !process.env.OPENAI_API_KEY || !message.body || message.body.length > 12000) throw new Error("classification_unavailable");
-    attributeAiUsage(businessId);
-    const response = await new OpenAI({ timeout: 8000, maxRetries: 0 }).responses.create({ model: modelFor("utility"), store: false, max_output_tokens: 600,
-      instructions: prompt("fushatat/pelqimi-per-marketing"), input: JSON.stringify({ message, history: history.data.slice().reverse() }),
-      text: { format: { type: "json_schema", name: "marketing_preference", strict: true, schema: preferenceSchema } },
-    });
-    if (response.status !== "completed") throw new Error("classification_unavailable");
-    decision = validatePreference(JSON.parse(response.output_text), message, message.conversation_id, history.data);
+    if (history.error || !message.body || message.body.length > 12000) throw new Error("classification_unavailable");
+    // The contract is tied to this turn (the same message, a reference the business sent, the customer's own words).
+    const read = await structured({ role: "utility", name: "marketing_preference", businessId, timeoutMs: 8000, maxOutputTokens: 600,
+      schema: preferenceContract({ message, conversationId: message.conversation_id, history: history.data }),
+      instructions: prompt("fushatat/pelqimi-per-marketing"), input: JSON.stringify({ message, history: history.data.slice().reverse() }) });
+    if (read.ok) decision = read.value;
   } catch { /* Keep promotional sends held. No language fallback and no implicit consent. */ }
   const saved = await db.rpc("review_marketing_preference", { p_business: businessId, p_message: messageId, p_decision: decision?.decision ?? "unavailable", p_evidence: decision?.evidence ?? null, p_reference: decision?.referenceMessageId ?? null });
   if (saved.error) throw new Error("marketing_preference_unavailable");

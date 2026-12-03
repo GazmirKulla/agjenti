@@ -1,7 +1,5 @@
-import OpenAI from "@/lib/ai/openai";
-import { modelFor } from "@/lib/ai/model-roles";
+import { structured } from "@/lib/ai/model";
 import { prompt } from "@/lib/ai/prompts/files";
-import { attributeAiUsage } from "@/lib/ai/usage";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";
 
@@ -17,11 +15,8 @@ export function readDrafts(raw: unknown): string[] {
 /** No recipient identities or conversation history enter this model request. */
 export async function suggestCampaignCopy(businessId: string, body: unknown, terms: unknown) {
   if (typeof body !== "string" || typeof terms !== "string" || body.length > 1000 || terms.length > 1000 || !(body.trim() || terms.trim())) throw new Error("invalid_input");
-  attributeAiUsage(businessId);
-  const response = await new OpenAI({ timeout: 15000, maxRetries: 0 }).responses.create({ model: modelFor("utility"), store: false, max_output_tokens: 1200,
-    instructions: prompt("fushatat/variantet-e-tekstit"), input: JSON.stringify({ draft: body, terms, variables: ["{{emri}}", "{{biznesi}}"] }),
-    text: { format: { type: "json_schema", name: "campaign_drafts", strict: true, schema: draftsSchema } },
-  });
-  if (response.status !== "completed") throw new Error("draft_unavailable");
-  return readDrafts(JSON.parse(response.output_text));
+  const read = await structured({ role: "utility", name: "campaign_drafts", schema: draftsContract, businessId, timeoutMs: 15000, maxOutputTokens: 1200,
+    instructions: prompt("fushatat/variantet-e-tekstit"), input: JSON.stringify({ draft: body, terms, variables: ["{{emri}}", "{{biznesi}}"] }) });
+  if (!read.ok) throw new Error("draft_unavailable");
+  return readDrafts(read.value);
 }
