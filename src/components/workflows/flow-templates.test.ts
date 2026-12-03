@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyVisualGraph, ownerProcessProblems, starterVisualGraph, validateVisualGraph } from "@/lib/workflows/visual/model";
 import { addFlowTemplate, flowTemplateLabels } from "./flow-templates";
-import { workflowHubSelection } from "./hub-selection";
 
 describe("manual flow templates", () => {
   it.each(["information", "support", "business_provision", "custom"] as const)("creates only the chosen %s flow for a new business", template => {
@@ -21,10 +20,7 @@ describe("manual flow templates", () => {
     const first = addFlowTemplate(starterVisualGraph(), "information", "info-first");
     const second = addFlowTemplate(first.graph, "information", "info-second");
     expect(second.flow.label).toBe("Informacion 3");
-    const selection = workflowHubSelection(second.graph.flows, "information");
-    expect(selection.action).toBe("choose");
-    if (selection.action !== "choose") throw new Error("Expected exact flow choices");
-    expect(selection.flows.map(flow => flow.id)).toEqual(["knowledge", first.flow.id, second.flow.id]);
+    expect(second.graph.flows.filter(flow => flow.kind === "information").map(flow => flow.id)).toEqual(["knowledge", first.flow.id, second.flow.id]);
     expect(validateVisualGraph(second.graph).errors).toEqual([]);
   });
 

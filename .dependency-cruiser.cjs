@@ -3,7 +3,11 @@
 // and are reported as warnings; any new one fails the build. Regenerate the
 // baseline only after removing violations: `yarn deps:baseline`.
 
-const tests = "\\.(test|spec)\\.tsx?$|^src/test/";
+// Tests, and the helpers only tests use (named as such next to the code they serve).
+const tests = "\\.(test|spec)\\.tsx?$|^src/test/|\\.(fixture|testing)\\.ts$|-test-support\\.ts$";
+// Where Next.js starts: every page, route, layout and the other file conventions, and the middleware.
+const conventions = "(page|layout|route|loading|error|not-found|global-error|template|default|sitemap|robots|manifest|icon|opengraph-image)\\.tsx?$";
+const entries = `^src/app/${conventions}|^src/app/.*/${conventions}|^src/middleware\\.ts$`;
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -53,6 +57,17 @@ module.exports = {
 			severity: "error",
 			from: { path: "^src/(app|components)/", pathNot: tests },
 			to: { path: "^src/lib/supabase/service\\.ts$" },
+		},
+		{
+			name: "reachable-from-app",
+			comment: "Production code is something the app runs: a page, route, layout or the middleware must reach it. A file nothing reaches, or only tests reach, is dead code; delete it, or move a test helper next to the tests. The coverage registry of server actions is read by its test by design.",
+			severity: "error",
+			from: { path: entries },
+			to: {
+				path: "^src/.+\\.tsx?$",
+				pathNot: `${tests}|${entries}|\\.d\\.ts$|^src/lib/actions/operations/manual-surfaces\\.ts$`,
+				reachable: false,
+			},
 		},
 		{
 			name: "prod-not-to-tests",

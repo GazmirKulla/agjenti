@@ -8,7 +8,11 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: 
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidate }));
 vi.mock("./store", () => ({ loadVisualWorkspace: m.load, loadVisualVersion: m.version }));
 vi.mock("../readiness", () => ({ loadWorkflowReadiness: m.readiness }));
-import { publishVisualWorkflow, saveVisualWorkflow, setVisualWorkflowEnabled } from "./actions";
+import { mutateVisualWorkflow } from "./save-service";
+// The visual editor's three writes, as its route calls the shared mutation.
+const saveVisualWorkflow = (slug: string, revision: number, graph: unknown) => mutateVisualWorkflow(slug, revision, graph, "draft");
+const publishVisualWorkflow = (slug: string, revision: number, graph: unknown) => mutateVisualWorkflow(slug, revision, graph, "publish");
+const setVisualWorkflowEnabled = (slug: string, revision: number, enabled: boolean) => mutateVisualWorkflow(slug, revision, null, enabled ? "enable" : "disable");
 import { starterVisualGraph, upgradeVisualGraph } from "./model";
 
 beforeEach(() => {

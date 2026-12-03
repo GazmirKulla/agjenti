@@ -20,8 +20,9 @@ vi.mock("@/lib/instagram/send", () => ({ sendInstagramText: mocks.send }));
 vi.mock("@/lib/setup/status", () => ({ loadSetupStatus: mocks.setup }));
 vi.mock("@/lib/setup/record-test", () => ({ recordSetupTest: mocks.record }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-import { simulateAgentTurn } from "./actions";
 import { executeAgentTestTurn } from "./execute-turn";
+/** The turn as the authenticated test route runs it, for the signed-in user (the route checks the session). */
+const simulateAgentTurn = (input: Parameters<typeof executeAgentTestTurn>[0], user = "user-a") => executeAgentTestTurn(input, user);
 import { readTestSession, sealTestSession, MAX_TEST_TURNS } from "./session";
 import { emptyState } from "@/lib/workflows/engine";
 import { initialSnapshot, type Instance } from "@/lib/orchestration/contracts";
@@ -156,13 +157,9 @@ describe("test chat action", () => {
       }),
     );
   });
-  it("rejects anonymous and unauthorized users before any model call", async () => {
-    mocks.user.mockResolvedValue(null);
-    expect(await simulateAgentTurn(input)).toHaveProperty("error");
-    expect(mocks.access).not.toHaveBeenCalled();
-    mocks.user.mockResolvedValue({ id: "user-b" });
+  it("rejects a user without access to the business before any model call", async () => {
     mocks.access.mockResolvedValue(null);
-    expect(await simulateAgentTurn(input)).toHaveProperty("error");
+    expect(await simulateAgentTurn(input, "user-b")).toHaveProperty("error");
     expect(mocks.process).not.toHaveBeenCalled();
   });
   it("allows platform administrators through the same access check", async () => {
@@ -181,9 +178,8 @@ describe("test chat action", () => {
       await simulateAgentTurn({ ...input, session: result.session }),
     ).toHaveProperty("error");
     mocks.access.mockResolvedValue({ business: { id: "business-a" } });
-    mocks.user.mockResolvedValue({ id: "user-b" });
     expect(
-      await simulateAgentTurn({ ...input, session: result.session }),
+      await simulateAgentTurn({ ...input, session: result.session }, "user-b"),
     ).toHaveProperty("error");
     expect(mocks.process).not.toHaveBeenCalled();
   });

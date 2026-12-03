@@ -7,7 +7,6 @@ import { emptyState } from "@/lib/workflows/engine";
 import { initialSnapshot } from "@/lib/orchestration/contracts";
 import { WorkflowHub, WorkflowContextPanel, WorkflowFlowChooser } from "./workflow-hub";
 import { removeVisualFlow } from "@/lib/workflows/visual/remove-flow";
-import { workflowHubSelection } from "./hub-selection";
 
 describe("message workflow presentation", () => {
   it("shows configured booking only and keeps the editor graph unchanged", () => {
@@ -59,19 +58,16 @@ describe("message workflow presentation", () => {
     expect(hub).toContain("&lt;script&gt;");
     expect(hub).not.toContain("<script>");
   });
-  it.each(["support", "custom"] as const)("asks which %s flow instead of selecting the first match", kind => {
+  it.each(["support", "custom"] as const)("lists each %s flow to choose from", kind => {
     const flows = [
       { id: "flow-first", kind, label: "Kontakti në WhatsApp", entryNodeId: "first", nodeIds: ["first"] },
       { id: "flow-second", kind, label: "Ndihmë pas porosisë", entryNodeId: "second", nodeIds: ["second", "details"] },
     ];
-    const selection = workflowHubSelection(flows, kind);
-    expect(selection).toEqual({ action: "choose", flows });
     const html = renderToStaticMarkup(createElement(WorkflowFlowChooser, { flows, onSelect: () => undefined, onClose: () => undefined }));
     expect(html).toContain('value="flow-first"');
     expect(html).toContain('value="flow-second"');
     expect(html).toContain("Kontakti në WhatsApp");
     expect(html).toContain("Ndihmë pas porosisë");
-    expect(workflowHubSelection([flows[1]], kind)).toEqual({ action: "open", flowId: "flow-second" });
   });
   it("shows each new flow as a direct named card in the hub", () => {
     const graph = upgradeVisualGraph(legacyStarterGraph());
@@ -83,6 +79,5 @@ describe("message workflow presentation", () => {
     expect(html).toContain('aria-label="Hap rrjedhën: Ndihma pas shitjes"');
     expect(html).not.toContain("Rrjedha të tjera");
     expect(html).toContain('aria-label="Hap rrjedhën: Rrjedha ime e re"');
-    expect(workflowHubSelection([], "booking")).toEqual({ action: "create", kind: "booking" });
   });
 });
