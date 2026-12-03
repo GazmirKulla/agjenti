@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   aiReaction: vi.fn(),
   marketingReview: vi.fn(),
+  decrypt: vi.fn(),
+  // Spies over the real implementations (see below): the step tests observe or replace them, the others run them as before.
+  prepareReply: vi.fn(), notifyGap: vi.fn(), notifyStaff: vi.fn(), interest: vi.fn(), events: vi.fn(),
+  transcribe: vi.fn(), behavior: vi.fn(), sharedMedia: vi.fn(), avatar: vi.fn(),
 }));
 vi.mock("@/lib/supabase/service", () => ({
   createServiceSupabase: () => ({ from: mocks.from, rpc: mocks.rpc }),
@@ -16,8 +20,20 @@ vi.mock("@/lib/campaigns/preference", () => ({ reviewMarketingPreference: mocks.
 vi.mock("./process-conversation-message", () => ({ processConversationMessage: mocks.process }));
 vi.mock("./ai-reaction-runtime",()=>({runAiReaction:mocks.aiReaction}));
 vi.mock("@/lib/crypto/tokens", () => ({
-  decryptSecret: () => "fake-meta-token",
+  decryptSecret: () => mocks.decrypt(),
 }));
+type Real = Record<string, (...args: never[]) => unknown>;
+const through = (spy: ReturnType<typeof vi.fn>, real: (...args: never[]) => unknown) => spy.mockImplementation((...args: unknown[]) => real(...args as never[]));
+vi.mock("./workflow-reply", async real => ({ ...await real<Real>(), prepareWorkflowReply: mocks.prepareReply }));
+// Recorded events are observed, never stored (as in the shared test setup).
+vi.mock("@/lib/tracking/events", async real => ({ ...await real<Real>(), recordCapabilityEvents: mocks.events }));
+vi.mock("./knowledge-requests", async real => ({ ...await real<Real>(), notifyOwnersOfKnowledgeGap: mocks.notifyGap }));
+vi.mock("./escalation", async real => ({ ...await real<Real>(), notifyStaffOfUnhappyCustomer: mocks.notifyStaff }));
+vi.mock("./interest-reading", async real => ({ ...await real<Real>(), readCustomerInterest: mocks.interest }));
+vi.mock("./voice-media", async real => ({ ...await real<Real>(), transcribeMessageMedia: mocks.transcribe }));
+vi.mock("@/lib/agents/behavior", async real => ({ ...await real<Real>(), loadAgentBehavior: mocks.behavior }));
+vi.mock("./shared-media-context", async real => ({ ...await real<Real>(), sharedMediaTurnContext: mocks.sharedMedia }));
+vi.mock("./participant-avatar", async real => ({ ...await real<Real>(), refreshInstagramParticipantAvatar: mocks.avatar }));
 vi.mock("@/lib/whatsapp/api", () => ({ sendWhatsAppText: mocks.whatsappSend }));
 vi.mock("@/lib/instagram/send", () => ({ sendInstagramText: mocks.send }));
 vi.mock("@/lib/instagram/user-profile", () => ({
@@ -64,8 +80,26 @@ let duplicateFilters: Record<string, unknown>;
 let originalReceipt: { data: { conversation_id: string } | null; error: { message: string } | null };
 let originalStatus: string;
 let conversationLookups: Record<string, unknown>[];
-beforeEach(() => {
+let connectionMissing: boolean;
+let conversationInsertFails: boolean;
+beforeEach(async () => {
   vi.clearAllMocks();
+  connectionMissing = false;
+  conversationInsertFails = false;
+  mocks.decrypt.mockReturnValue("fake-meta-token");
+  mocks.events.mockResolvedValue(undefined);
+  const actual = {
+    reply: await vi.importActual<Real>("./workflow-reply"), gap: await vi.importActual<Real>("./knowledge-requests"),
+    staff: await vi.importActual<Real>("./escalation"),
+    interest: await vi.importActual<Real>("./interest-reading"), voice: await vi.importActual<Real>("./voice-media"),
+    behavior: await vi.importActual<Real>("@/lib/agents/behavior"), media: await vi.importActual<Real>("./shared-media-context"),
+    avatar: await vi.importActual<Real>("./participant-avatar"),
+  };
+  through(mocks.prepareReply, actual.reply.prepareWorkflowReply); through(mocks.notifyGap, actual.gap.notifyOwnersOfKnowledgeGap);
+  through(mocks.notifyStaff, actual.staff.notifyStaffOfUnhappyCustomer);
+  through(mocks.interest, actual.interest.readCustomerInterest); through(mocks.transcribe, actual.voice.transcribeMessageMedia);
+  through(mocks.behavior, actual.behavior.loadAgentBehavior); through(mocks.sharedMedia, actual.media.sharedMediaTurnContext);
+  through(mocks.avatar, actual.avatar.refreshInstagramParticipantAvatar);
   mocks.marketingReview.mockResolvedValue(undefined);
   vi.unstubAllEnvs();
   paused = false;
@@ -101,6 +135,8 @@ beforeEach(() => {
     const filters: Record<string, unknown> = {};
     const result = () => {
       if (table === "businesses" && op === "select" && businessPolicyError) return { data: null, error: businessPolicyError };
+      if ((table === "instagram_connections" || table === "whatsapp_connections") && op === "select" && connectionMissing) return { data: null, error: null };
+      if (table === "conversations" && op === "insert" && conversationInsertFails) return { data: null, error: { code: "57014", message: "timeout" } };
       if (table === "conversations" && op === "select") conversationLookups.push({ ...filters });
       if (table === "conversations" && op === "select" && newConversation) return { data: null, error: null };
       if (table === "messages" && op === "insert" && inserted.direction === "inbound") {
@@ -848,4 +884,167 @@ it("a withdrawal with a service question still runs the normal conversation", as
   mocks.marketingReview.mockResolvedValue({ decision: "unsubscribe", onlyWithdrawal: false });
   await handleInboundMessage(message, queuedJob());
   expect(mocks.process).toHaveBeenCalledOnce();
+});
+
+// Characterization of each step of handleInboundMessage, written before it was split into named steps (P2-2).
+describe("inbound steps", () => {
+  const events = () => mocks.events.mock.calls.flatMap(([recorded]) => recorded as { capability: string; point: string; reason?: string; ref?: string }[]);
+
+  describe("before anything is stored", () => {
+    it("refuses to run inside an isolated test", async () => {
+      const { runIsolated } = await import("@/lib/orchestration/isolated-run");
+      await expect(runIsolated(() => handleInboundMessage(message, queuedJob()))).rejects.toThrow();
+      expect(writes).toEqual([]);
+    });
+    it("skips a message without the receiving account, and one already handled outside the queue", async () => {
+      await expect(handleInboundMessage({ ...message, contextMetadata: {} })).resolves.toEqual({ skipped: "account_missing" });
+      webhookEvents.add("msg-a");
+      await expect(handleInboundMessage(message)).resolves.toEqual({ skipped: "already_handled" });
+      expect(writes).toEqual([]);
+    });
+    it("logs an unknown account outside the queue and retries it inside the queue", async () => {
+      connectionMissing = true;
+      await expect(handleInboundMessage(message)).resolves.toEqual({ skipped: "unknown_account" });
+      expect(writes).toEqual([{ table: "integration_logs", operation: "insert", data: expect.objectContaining({ status: "unknown_account", error: "ig-a", business_id: null }) }]);
+      await expect(handleInboundMessage(message, queuedJob())).rejects.toThrow("Queued connection unavailable");
+    });
+    it("refuses a queued job whose business, connection or participant is not the message's", async () => {
+      for (const wrong of [{ business_id: "business-b" }, { connection_id: "connection-b" }, { participant_id: "someone-else" }])
+        await expect(handleInboundMessage(message, { ...queuedJob(), ...wrong })).rejects.toThrow("Invalid queue identity");
+      expect(writes).toEqual([]);
+    });
+    it("revokes a connection whose token cannot be read outside the queue and retries it inside the queue", async () => {
+      mocks.decrypt.mockImplementation(() => { throw new Error("sealed"); });
+      await expect(handleInboundMessage(message)).resolves.toEqual({ skipped: "token_unreadable" });
+      expect(writes).toEqual([{ table: "instagram_connections", operation: "update", data: { status: "revoked", last_error: "decrypt_failed" } }]);
+      await expect(handleInboundMessage(message, queuedJob())).rejects.toThrow("Queued token unavailable");
+    });
+  });
+
+  describe("the conversation", () => {
+    it("opens a new conversation with the business's policy and the sender's profile, and its live state", async () => {
+      newConversation = true;
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.profile).toHaveBeenCalledWith("customer-ig", "fake-meta-token");
+      expect(writes.find(w => w.table === "conversations" && w.operation === "insert")?.data).toMatchObject({
+        business_id: "business-a", instagram_participant_id: "customer-ig", instagram_connection_id: "connection-a", channel: "instagram",
+        participant_username: "customer_ig", participant_display_name: "Klient Test", status: "active", auto_reply: true,
+        last_message_preview: "Bluzë", unread_count: 1 });
+      expect(writes.find(w => w.table === "conversation_states" && w.operation === "insert")?.data).toMatchObject({
+        conversation_id: "conversation-a", business_id: "business-a", status: "in_progress", collected: initialSnapshot("business-a", "conversation-a", "live") });
+      expect(mocks.process).toHaveBeenCalledOnce();
+    });
+    it("updates an open conversation without overwriting the sender's names with nothing", async () => {
+      await handleInboundMessage({ ...message, senderUsername: "known_ig" }, queuedJob());
+      expect(writes.find(w => w.table === "conversations" && w.operation === "update")?.data).toEqual({
+        last_inbound_at: message.timestamp.toISOString(), last_message_at: message.timestamp.toISOString(), last_message_preview: "Bluzë", unread_count: 1,
+        participant_username: "known_ig" });
+      expect(mocks.profile).not.toHaveBeenCalled();
+    });
+    it("stops when no conversation could be opened: skipped outside the queue, retried inside it", async () => {
+      newConversation = true; conversationInsertFails = true;
+      await expect(handleInboundMessage(message)).resolves.toEqual({ skipped: "no_conversation" });
+      await expect(handleInboundMessage(message, queuedJob())).rejects.toThrow("Queued conversation unavailable");
+    });
+    it("goes on when the profile photo cannot be refreshed", async () => {
+      mocks.avatar.mockRejectedValue(new Error("meta down"));
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.avatar).toHaveBeenCalled();
+      expect(mocks.process).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("what the agent reads", () => {
+    const media = (kind: "image" | "audio", url: string) => ({ kind, externalMediaId: null, sourceUrl: url, mimeType: null });
+    it("gives the agent the turn's stored photos and the transcript of its voice message", async () => {
+      mocks.behavior.mockResolvedValue({ voice: true });
+      mocks.transcribe.mockResolvedValue([{ kind: "audio", transcript: "Dua një bluzë të kuqe" }]);
+      const incoming = { ...message, attachments: [media("image", "https://cdn/a.jpg"), media("audio", "https://cdn/v.mp4")] };
+      await handleInboundMessage(incoming, { ...queuedJob(), payload: incoming });
+      expect(mocks.transcribe).toHaveBeenCalledWith("business-a", "conversation-a", "inbound-a");
+      const { messageWithVoice } = await vi.importActual<typeof import("./voice-media")>("./voice-media");
+      expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ hasPhoto: true, photoIds: ["inbound-a:0"],
+        message: messageWithVoice("Bluzë", [{ kind: "audio", transcript: "Dua një bluzë të kuqe" }]) }));
+      expect(events()).toEqual([expect.objectContaining({ capability: "customer.voice", point: "transcribed", reason: "audio" })]);
+    });
+    it("does not transcribe when the business does not let the agent hear voice messages", async () => {
+      mocks.behavior.mockResolvedValue({ voice: false });
+      const incoming = { ...message, attachments: [media("audio", "https://cdn/v.mp4")] };
+      await handleInboundMessage(incoming, { ...queuedJob(), payload: incoming });
+      expect(mocks.transcribe).not.toHaveBeenCalled();
+      expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ message: "Bluzë", hasPhoto: false, photoIds: [] }));
+    });
+    it("passes what the customer shared as context, never as their message", async () => {
+      mocks.sharedMedia.mockResolvedValue({ attachmentContext: "Postim i biznesit", productIds: ["product-1"], groundingHint: "Bluzë verore" });
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ message: "Bluzë", attachmentContext: "Postim i biznesit",
+        referencedProductIds: ["product-1"], groundingHint: "Bluzë verore", mode: "production", source: "instagram", prospectSender: "customer_ig",
+        customerIdentity: { conversationId: "conversation-a", instagramParticipantId: "customer-ig", instagramConnectionId: "connection-a", channel: "instagram" } }));
+    });
+  });
+
+  describe("after the turn is committed", () => {
+    const answered = (extra: Record<string, unknown>) => mocks.process.mockImplementation(async input => ({ ...nativeTurn(input), ...extra }));
+
+    it("tells the owners about an unanswered question, and records when telling them failed", async () => {
+      answered({ knowledgeGap: { question: "A dërgoni në Kosovë?", requestId: null, evidence: "Bluzë", acknowledged: true, handoff: false } });
+      mocks.prepareReply.mockResolvedValue({ requestId: "request-1" });
+      mocks.notifyGap.mockResolvedValue(true);
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.prepareReply).toHaveBeenCalledWith(expect.objectContaining({ id: 17 }), "conversation-a", 0, expect.anything(), "inbound-a");
+      expect(mocks.notifyGap).toHaveBeenCalledWith("business-a", "conversation-a", { requestId: "request-1", question: "A dërgoni në Kosovë?", acknowledged: true, handoff: false, suspended: false });
+      expect(events()).toEqual([]);
+      mocks.notifyGap.mockRejectedValue(new Error("down"));
+      await handleInboundMessage(message, queuedJob());
+      expect(events()).toEqual([expect.objectContaining({ capability: "customer.knowledge_gap", point: "notify_failed", ref: "request:request-1" })]);
+    });
+    it("records an escalation against the customer's message and tells staff", async () => {
+      const escalation = { reason: "unhappy", action: "handoff", evidence: "Bluzë" };
+      answered({ escalation });
+      mocks.prepareReply.mockResolvedValue(null);
+      mocks.notifyStaff.mockResolvedValue(undefined);
+      await handleInboundMessage(message, queuedJob());
+      expect(events()).toEqual([expect.objectContaining({ capability: "customer.escalation", point: "handed_off", reason: "unhappy", ref: "message:inbound-a" })]);
+      expect(mocks.notifyStaff).toHaveBeenCalledWith("business-a", "conversation-a", escalation);
+    });
+    it("notes buying interest on the conversation, and records a failed store", async () => {
+      answered({ interest: { kind: "price", summary: "Çmimi i bluzës" } });
+      mocks.prepareReply.mockResolvedValue(null);
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.rpc).toHaveBeenCalledWith("note_conversation_interest", { p_business: "business-a", p_conversation: "conversation-a", p_interest: "Çmimi i bluzës" });
+      expect(events()).toEqual([expect.objectContaining({ capability: "customer.lead", point: "recorded", reason: "price" })]);
+      mocks.events.mockClear();
+      const rpc = mocks.rpc.getMockImplementation()!;
+      mocks.rpc.mockImplementation(async (name, input) => name === "note_conversation_interest" ? { data: null, error: { message: "down" } } : rpc(name, input));
+      await handleInboundMessage(message, queuedJob());
+      expect(events()).toEqual([expect.objectContaining({ capability: "customer.lead", point: "failed", reason: "store_failed" })]);
+    });
+    it("does not react to a turn that waits for the owner", async () => {
+      answered({ suspended: true, reply: "" });
+      mocks.prepareReply.mockResolvedValue(null);
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.aiReaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a turn the agent does not answer", () => {
+    it("still notes buying interest from the customer's message and the recent conversation", async () => {
+      auto = false;
+      duplicateResult = { data: [{ direction: "inbound", source: "customer", body: "Bluzë" }, { direction: "outbound", source: "staff", body: "Përshëndetje" }, { direction: "inbound", source: "customer", body: "Sa kushton?" }], error: null } as never;
+      mocks.interest.mockResolvedValue({ kind: "price", summary: "Çmimi" });
+      await expect(handleInboundMessage(message, queuedJob())).resolves.toEqual({ skipped: "auto_reply_off" });
+      expect(mocks.interest).toHaveBeenCalledWith("Bluzë", [{ role: "user", content: "Sa kushton?" }, { role: "assistant", content: "Përshëndetje" }]);
+      expect(mocks.rpc).toHaveBeenCalledWith("note_conversation_interest", { p_business: "business-a", p_conversation: "conversation-a", p_interest: "Çmimi" });
+      expect(mocks.process).not.toHaveBeenCalled();
+    });
+    it("stores nothing more when there is no interest or no text", async () => {
+      auto = false;
+      mocks.interest.mockResolvedValue(null);
+      duplicateResult = { data: [], error: null } as never;
+      await handleInboundMessage(message, queuedJob());
+      await handleInboundMessage({ ...message, text: "  " }, queuedJob());
+      expect(mocks.interest).toHaveBeenCalledOnce();
+      expect(mocks.rpc).not.toHaveBeenCalledWith("note_conversation_interest", expect.anything());
+    });
+  });
 });
