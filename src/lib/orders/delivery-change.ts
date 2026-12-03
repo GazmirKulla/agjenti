@@ -1,5 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { activeFulfillment, quoteFulfillment, readFulfillmentConfig, DELIVERY_FIELDS, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/config";
+import { activeFulfillment, fromWebsite, quoteFulfillment, readFulfillmentConfig, DELIVERY_FIELDS, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/config";
 import { amendOrder, type DeliveryChoice } from "./amend";
 
 /**
@@ -43,6 +43,8 @@ export async function prepareDeliveryChange(businessId: string, input: Input): P
   let config: FulfillmentConfig | null;
   try { config = activeFulfillment(await readFulfillmentConfig(businessId)); } catch { throw new DeliveryChangeError("Dorëzimi dhe pagesa nuk u lexuan. Provo përsëri."); }
   if (!config) throw new DeliveryChangeError("Biznesi nuk ka mënyra dorëzimi. Konfiguroji te Cilësimet → Dorëzimi dhe pagesa.");
+  // The website prices and keeps its own delivery (contract 2.1): an order's delivery changes there.
+  if (fromWebsite(config)) throw new DeliveryChangeError("Dorëzimi i kësaj porosie vjen nga webi i biznesit: ndryshohet te webi.");
   const current = (order.fulfillment ?? null) as { method_id?: string; zone_id?: string | null; label?: string; zone?: string | null } | null;
   const currentPayment = (order.payment ?? null) as { method_id?: string; label?: string } | null;
   const method = input.method === undefined && current?.method_id ? config.methods.find(m => m.id === current.method_id) : pick(config.methods, input.method);

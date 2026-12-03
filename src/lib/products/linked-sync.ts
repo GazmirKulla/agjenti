@@ -1,6 +1,8 @@
 import { fetchLinkedCatalogDocument } from "@/lib/integrations/zana";
 import { LinkedCatalogError, normalizeLinkedProduct } from "@/lib/integrations/linked-catalog";
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { readWebsiteFulfillment } from "@/lib/fulfillment/website";
+import { recordSystem } from "@/lib/tracking/system-events";
 import { keepProductPhoto } from "./photo-copy";
 
 const errors: Record<string, string> = {
@@ -11,7 +13,28 @@ const errors: Record<string, string> = {
   invalid_spec: "Përshkrimi i produktit nga webi është shumë i madh ose i pavlefshëm.",
 };
 
-export type LinkedSyncResult = { synced: number; missing: string[]; failed: { name: string; error: string }[] };
+/** What became of the delivery and payment the website declares: kept in line, removed, or left as they were. */
+export type WebsiteFulfillmentSync = "synced" | "removed" | "invalid" | "failed";
+export type LinkedSyncResult = { synced: number; missing: string[]; failed: { name: string; error: string }[]; fulfillment?: WebsiteFulfillmentSync };
+
+/**
+ * Contract 2.1: the catalog's "fulfillment" becomes the business's delivery and payment, as the website's (read only).
+ * A catalog without it removes the website's methods; a broken declaration changes nothing and is reported.
+ * The products' sync never fails because of it.
+ */
+async function syncWebsiteFulfillment(businessId: string, raw: unknown): Promise<WebsiteFulfillmentSync> {
+  let outcome: WebsiteFulfillmentSync;
+  let config: ReturnType<typeof readWebsiteFulfillment> | undefined;
+  try { config = readWebsiteFulfillment(raw); } catch { config = undefined; }
+  if (config === undefined) outcome = "invalid";
+  else {
+    const { error } = await createServiceSupabase().rpc("save_website_fulfillment", { p_business: businessId, p_config: config });
+    outcome = error ? (error.message === "invalid_website_fulfillment" ? "invalid" : "failed") : config ? "synced" : "removed";
+  }
+  await recordSystem("system.website_fulfillment", outcome, { businessId, reason: outcome === "invalid" ? "invalid_website_fulfillment" : undefined });
+  return outcome;
+}
+
 
 /**
  * Brings linked products in line with the live website catalog: prices, variants with the
@@ -27,6 +50,7 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
   const result: LinkedSyncResult = { synced: 0, missing: [], failed: [] };
   if (!linked?.length) return result;
   const catalog = await fetchLinkedCatalogDocument(input.businessId);
+  result.fulfillment = await syncWebsiteFulfillment(input.businessId, catalog.fulfillment);
   const remote = new Map(catalog.products.map((p) => [p.id, p]));
   for (const product of linked) {
     const source = remote.get(product.external_id!);
@@ -57,5 +81,10 @@ export function describeSync(result: LinkedSyncResult): { success?: string; erro
   const parts = [`${result.synced} produkte u përditësuan nga webi.`];
   if (result.missing.length) parts.push(`Nuk janë më në katalogun e webit: ${result.missing.join(", ")}.`);
   if (result.failed.length) parts.push(result.failed.map((f) => `${f.name}: ${f.error}`).join(" "));
-  return result.failed.length || result.missing.length ? { error: parts.join(" ") } : { success: parts[0] };
+  if (result.fulfillment === "synced") parts.push("Dorëzimi dhe pagesat u përditësuan nga webi.");
+  if (result.fulfillment === "removed") parts.push("Webi nuk deklaron më dorëzim; mënyrat e tij u hoqën.");
+  if (result.fulfillment === "invalid") parts.push("Dorëzimi që deklaron webi nuk ka formatin e kontratës; mbeti ai i mëparshmi.");
+  if (result.fulfillment === "failed") parts.push("Dorëzimi nga webi nuk u ruajt; provo përsëri.");
+  const problem = result.failed.length || result.missing.length || result.fulfillment === "invalid" || result.fulfillment === "failed";
+  return problem ? { error: parts.join(" ") } : { success: parts.join(" ") };
 }

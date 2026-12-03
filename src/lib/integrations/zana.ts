@@ -68,7 +68,7 @@ export async function isExternalCatalogLinked(
 /** The website catalog as sent: products keep every field (contract v1 or v2). */
 export async function fetchLinkedCatalogDocument(
   businessId: string,
-): Promise<{ currency: string | null; products: Array<ExternalCatalogProduct & Record<string, unknown>> }> {
+): Promise<{ currency: string | null; products: Array<ExternalCatalogProduct & Record<string, unknown>>; fulfillment?: unknown }> {
   if (isIsolatedExecution()) refuseIsolatedEffect("provider.http", "external_catalog");
   const integration = await loadIntegrationRow(businessId);
   const configuredUrl = integration?.catalog_url?.trim() || null;
@@ -101,11 +101,14 @@ export async function fetchLinkedCatalogDocument(
   const json = (await response.json().catch(() => null)) as {
     currency?: unknown;
     products?: Array<ExternalCatalogProduct & Record<string, unknown>>;
+    fulfillment?: unknown;
   } | null;
   if (!json || !Array.isArray(json.products))
     throw new Error("Përgjigjja e katalogut nuk ka formatin e pritur.");
   return {
     currency: typeof json.currency === "string" ? json.currency : null,
+    // Contract 2.1: the website's own delivery and payment, as declared (read by fulfillment/website).
+    fulfillment: json.fulfillment,
     products: json.products.filter(
       (product) =>
         product &&
@@ -536,5 +539,40 @@ export async function amendExternalOrder(businessId: string, externalOrderId: st
     await createServiceSupabase().from("integration_logs").insert({ business_id: businessId, direction: "outbound", target: "order_change",
       status: result.status === "accepted" ? "ok" : "failed", error: result.status === "rejected" ? result.code ?? "rejected" : result.status === "uncertain" ? "uncertain" : null });
   } catch { /* the website's answer stands */ }
+  return result;
+}
+
+export type ExternalQuote = { ok: true; shipping: number } | { ok: false; code: string };
+
+/**
+ * POST {orders_url}/quote: the website's delivery fee for an order before the customer's review (contract 2.1).
+ * The body is the order's (version 2) without creating anything; the website answers {"ok":true,"shipping":300,...}.
+ * Never a fee the website did not give: any other answer is a failure with its code.
+ */
+export async function quoteExternalOrder(params: { businessId: string; payload: Record<string, unknown>; timeoutMs: number }): Promise<ExternalQuote> {
+  // A test conversation sends nothing to the business website.
+  if (isIsolatedExecution()) return { ok: false, code: "isolated" };
+  let result: ExternalQuote;
+  try {
+    const integration = await loadIntegrationRow(params.businessId);
+    const base = integration?.orders_url?.trim();
+    const url = base ? parseAbsoluteUrl(`${base.replace(/\/+$/, "")}/quote`) : null;
+    const secret = resolveBearerSecret({ secretCiphertext: integration?.secret_ciphertext });
+    if (!url || integration?.secret_ciphertext && !secret) result = { ok: false, code: "unconfigured" };
+    else {
+      const response = await fetch(url.toString(), {
+        method: "POST", redirect: "manual",
+        headers: { "Content-Type": "application/json", ...(secret ? { Authorization: `Bearer ${secret}` } : {}) },
+        body: JSON.stringify(params.payload), signal: AbortSignal.timeout(params.timeoutMs), cache: "no-store",
+      });
+      const json = await response.json().catch(() => null) as { ok?: unknown; shipping?: unknown; error?: unknown } | null;
+      const shipping = typeof json?.shipping === "number" && Number.isFinite(json.shipping) && json.shipping >= 0 && json.shipping <= 1_000_000_000 ? json.shipping : undefined;
+      const code = typeof json?.error === "string" && /^[a-z][a-z0-9_]{0,59}$/.test(json.error) ? json.error : `http_${response.status}`;
+      result = response.ok && json?.ok === true && shipping !== undefined ? { ok: true, shipping: Math.round(shipping * 100) / 100 } : { ok: false, code };
+    }
+  } catch (error) {
+    result = { ok: false, code: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "unreachable" };
+  }
+  await recordSystem("system.fulfillment_quote", result.ok ? "quoted" : "failed", { businessId: params.businessId, reason: result.ok ? undefined : result.code });
   return result;
 }

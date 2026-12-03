@@ -23,6 +23,8 @@ export type Environment = {
   serverFacts?: (definition: ProcessDefinition, instance: Instance) => Record<string, import("./contracts").Value>;
   bindDependencies?: (instance: Instance, eventId: string) => void;
   resolveDefinition?: (definition: ProcessDefinition, instance: Instance) => ProcessDefinition;
+  /** Delivery fees the business website gave in this turn, by request (contract 2.1); see FulfillmentQuoteRequired. */
+  fulfillmentQuotes?: Readonly<Record<string, number>>;
 };
 const closed = new Set<Instance["status"]>(["completed", "cancelled", "handoff", "failed"]);
 function fail(code: string): never { throw new TransitionError(code); }
@@ -200,7 +202,7 @@ function refreshServerFacts(state: Snapshot, instance: Instance, definition: Pro
   if (own && !env.serverFacts) fail("server_facts_unavailable");
   const lines = fields.some(f => f.id === linesId || f.id === feeId || f.id === deliveryId) ? basketLines(state, instance, env) : undefined;
   // The delivery fee and the submitted delivery and payment follow the customer's answers and the basket's total.
-  const delivery = fields.some(f => f.id === feeId || f.id === deliveryId) ? checkoutFulfillment(definition, instance.facts, lines!) : undefined;
+  const delivery = fields.some(f => f.id === feeId || f.id === deliveryId) ? checkoutFulfillment(definition, instance.facts, lines!, env.fulfillmentQuotes) : undefined;
   const values = { ...(own ? env.serverFacts!(definition, instance) : {}), ...(fields.some(f => f.id === linesId) ? { [linesId]: lines! } : {}),
     ...(delivery ? { [feeId]: delivery.fee, [deliveryId]: delivery.snapshot } : {}) };
   let changed = false;

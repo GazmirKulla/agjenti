@@ -6,18 +6,23 @@
 export const DELIVERY_FIELDS = ["city", "address", "zip", "floor", "landmark", "email", "note", "country"] as const;
 export type DeliveryFieldKey = typeof DELIVERY_FIELDS[number];
 export const METHOD_KINDS = ["courier", "pickup", "digital", "onsite"] as const;
+/** The fee modes an owner configures; a website's own method has the fee mode "external" (see WEBSITE_FEE). */
 export const FEE_MODES = ["none", "flat", "zone"] as const;
+/** The fee of a method the business website declared: the website computes it before the customer's review. */
+export const WEBSITE_FEE = "external" as const;
 export const PAYMENT_KINDS = ["cash_on_delivery", "bank_transfer", "pok", "pay_on_pickup"] as const;
 export const MAX_METHODS = 10, MAX_PAYMENTS = 10, MAX_ZONES = 30;
 
 export type FulfillmentZone = { id: string; label: string; fee: number; eta: string | null; isFallback: boolean };
 export type FulfillmentMethod = {
   id: string; kind: typeof METHOD_KINDS[number]; label: string; isActive: boolean;
-  feeMode: typeof FEE_MODES[number]; flatFee: number | null; freeAbove: number | null; eta: string | null; notes: string | null;
+  feeMode: typeof FEE_MODES[number] | typeof WEBSITE_FEE; flatFee: number | null; freeAbove: number | null; eta: string | null; notes: string | null;
   customerFields: { key: DeliveryFieldKey; required: boolean }[];
   zones: FulfillmentZone[]; paymentIds: string[];
+  /** The website's own id, for a method the business website declared (read only here; it changes on the website). */
+  externalId?: string | null;
 };
-export type PaymentMethod = { id: string; kind: typeof PAYMENT_KINDS[number]; label: string; instructions: string | null; isActive: boolean };
+export type PaymentMethod = { id: string; kind: typeof PAYMENT_KINDS[number]; label: string; instructions: string | null; isActive: boolean; externalId?: string | null };
 export type FulfillmentConfig = { methods: FulfillmentMethod[]; payments: PaymentMethod[] };
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,8 +36,14 @@ export function activeFulfillment(config: FulfillmentConfig | null | undefined):
   return methods.length ? { methods, payments } : null;
 }
 
-/** The fee of a method (and zone) for an items total; the same rule as order_fulfillment. */
+/** Whether the business website declared these methods: they change there, and the website computes their fee. */
+export const fromWebsite = (config: FulfillmentConfig | null | undefined) =>
+  Boolean(config?.methods.some(m => m.externalId) || config?.payments.some(p => p.externalId));
+
+/** The fee of a method (and zone) for an items total; the same rule as order_fulfillment. Null for a website's
+ * method, whose fee only the website computes. */
 export function quoteFulfillment(method: FulfillmentMethod, zoneId: string | null, itemsTotal: number): number | null {
+  if (method.feeMode === WEBSITE_FEE) return null;
   let fee: number;
   if (method.feeMode === "zone") {
     const zone = method.zones.find(z => z.id === zoneId);
@@ -54,7 +65,7 @@ export function fulfillmentConfigError(value: unknown): string | null {
   for (const p of payments) if (!p || !uuidPattern.test(p.id) || !PAYMENT_KINDS.includes(p.kind) || !label(p.label) || !short(p.instructions, 500)) return "invalid_payment_method";
   if (!unique(payments.map(p => p.label)) || !unique(payments.map(p => p.id))) return "duplicate_label";
   for (const m of methods) {
-    if (!m || !uuidPattern.test(m.id) || !METHOD_KINDS.includes(m.kind) || !label(m.label) || !FEE_MODES.includes(m.feeMode) || !short(m.eta, 120) || !short(m.notes, 500)) return "invalid_fulfillment_method";
+    if (!m || !uuidPattern.test(m.id) || !METHOD_KINDS.includes(m.kind) || !label(m.label) || !(FEE_MODES as readonly string[]).includes(m.feeMode) || !short(m.eta, 120) || !short(m.notes, 500)) return "invalid_fulfillment_method";
     if (m.feeMode === "flat" && !money(m.flatFee)) return "invalid_fee";
     if (m.freeAbove !== null && m.freeAbove !== undefined && !(money(m.freeAbove) && m.freeAbove > 0)) return "invalid_fee";
     if (!Array.isArray(m.customerFields) || m.customerFields.some(f => !DELIVERY_FIELDS.includes(f?.key) || typeof f.required !== "boolean")
@@ -77,6 +88,8 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null) {
     methods: active.methods.map(m => ({
       kind: m.kind, label: m.label, eta: m.eta, notes: m.notes,
       fee: m.feeMode === "none" ? 0 : m.feeMode === "flat" ? m.flatFee : null,
+      // The website computes this method's fee for the order: it is known at the review, never before.
+      ...(m.feeMode === WEBSITE_FEE ? { feeComputedByWebsite: true } : {}),
       zones: m.feeMode === "zone" ? m.zones.map(z => ({ label: z.label, fee: z.fee, eta: z.eta, otherPlaces: z.isFallback })) : undefined,
       freeAbove: m.freeAbove, asks: m.customerFields.map(f => f.key),
       payments: m.paymentIds.map(id => active.payments.find(p => p.id === id)!.label),
@@ -85,14 +98,14 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null) {
   };
 }
 
-const kindNames: Record<FulfillmentMethod["kind"], string> = { courier: "korrier", pickup: "marrje në dyqan", digital: "dixhitale", onsite: "në vend" };
+export const kindNames: Record<FulfillmentMethod["kind"], string> = { courier: "korrier", pickup: "marrje në dyqan", digital: "dixhitale", onsite: "në vend" };
 const fieldNames: Record<DeliveryFieldKey, string> = { city: "qyteti", address: "adresa", zip: "kodi postar", floor: "kati", landmark: "pika referuese", email: "email-i", note: "shënimi", country: "shteti" };
 /** One line per method, in Albanian, for the owner's review of a change. */
 export function describeFulfillment(config: FulfillmentConfig): string {
   if (!config.methods.length) return "Asnjë mënyrë (porositë kërkojnë emrin, telefonin, qytetin dhe adresën si më parë)";
   return config.methods.map(m => {
     const fee = m.feeMode === "zone" ? `zona: ${m.zones.map(z => `${z.label} ${z.fee}${z.isFallback ? " (të tjera)" : ""}`).join(", ")}`
-      : m.feeMode === "flat" ? `tarifa ${m.flatFee}` : "pa tarifë";
+      : m.feeMode === "flat" ? `tarifa ${m.flatFee}` : m.feeMode === WEBSITE_FEE ? "tarifa nga webi" : "pa tarifë";
     const payments = m.paymentIds.map(id => config.payments.find(p => p.id === id)?.label).filter(Boolean).join(", ");
     return `${m.label}${m.isActive ? "" : " (joaktive)"} — ${kindNames[m.kind]}, ${fee}${m.freeAbove ? `, falas mbi ${m.freeAbove}` : ""}`
       + `; kërkon: ${m.customerFields.map(f => fieldNames[f.key] + (f.required ? "" : " (opsionale)")).join(", ") || "asgjë"}; pagesa: ${payments || "—"}`;

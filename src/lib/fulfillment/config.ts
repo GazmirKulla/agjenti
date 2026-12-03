@@ -8,9 +8,9 @@ const num = (value: unknown) => value === null || value === undefined || value =
 export async function readFulfillmentConfig(businessId: string): Promise<FulfillmentConfig> {
   const db = createServiceSupabase();
   const [methods, zones, payments, links] = await Promise.all([
-    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,eta,notes,customer_fields,position").eq("business_id", businessId).order("position"),
+    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,eta,notes,customer_fields,position,external_id").eq("business_id", businessId).order("position"),
     db.from("fulfillment_zones").select("id,method_id,label,fee,eta,is_fallback,position").eq("business_id", businessId).order("position"),
-    db.from("payment_methods").select("id,kind,label,instructions,is_active,position").eq("business_id", businessId).order("position"),
+    db.from("payment_methods").select("id,kind,label,instructions,is_active,position,external_id").eq("business_id", businessId).order("position"),
     db.from("fulfillment_method_payments").select("method_id,payment_method_id").eq("business_id", businessId),
   ]);
   if (methods.error || zones.error || payments.error || links.error) throw new Error("fulfillment_configuration_unavailable");
@@ -22,8 +22,10 @@ export async function readFulfillmentConfig(businessId: string): Promise<Fulfill
         .map((f: { key: DeliveryFieldKey; required?: unknown }) => ({ key: f.key, required: f.required === true })),
       zones: (zones.data ?? []).filter(z => z.method_id === m.id).map(z => ({ id: z.id, label: z.label, fee: Number(z.fee), eta: z.eta, isFallback: z.is_fallback })),
       paymentIds: (links.data ?? []).filter(l => l.method_id === m.id).map(l => l.payment_method_id),
+      ...(m.external_id ? { externalId: m.external_id } : {}),
     })),
-    payments: (payments.data ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, instructions: p.instructions, isActive: p.is_active })),
+    payments: (payments.data ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, instructions: p.instructions, isActive: p.is_active,
+      ...(p.external_id ? { externalId: p.external_id } : {}) })),
   };
 }
 

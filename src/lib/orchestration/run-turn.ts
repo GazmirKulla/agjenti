@@ -1,11 +1,34 @@
-import { TransitionError, type CustomerEvent, type Observation, type Snapshot, type Transition } from "./contracts";
+import { FulfillmentQuoteRequired, TransitionError, type CustomerEvent, type FulfillmentQuoteRequest, type Observation, type Snapshot, type Transition } from "./contracts";
 import { digest } from "./definition";
 import { transitionCustomer, transitionActionResult, type Environment } from "./transition";
 import { executePreparedAction, validOutput, type ToolAdapter } from "./execute";
 import { commitProcessCheckpoint, processExecutionStore, type ProcessLease } from "./persistence";
 
+/** Asks the business website for a delivery fee; null when it gave none (the turn then asks the customer to wait). */
+export type QuoteFulfillment = (request: FulfillmentQuoteRequest) => Promise<number | null>;
+/** At most this many website quotes in one transition (a method and then its payment, say). */
+const MAX_QUOTES = 2;
+
+/**
+ * Runs a transition and, each time it needs the website's delivery fee, asks the website and runs it again with the
+ * fee (contract 2.1). Without an answer it fails as `fulfillment_quote_unavailable`: never a fee the website did not give.
+ */
+async function withQuotes(env: Environment, quote: QuoteFulfillment | undefined, run: (env: Environment) => Transition): Promise<Transition> {
+  const quotes: Record<string, number> = { ...env.fulfillmentQuotes };
+  for (let asked = 0; ; asked++) {
+    try { return run({ ...env, fulfillmentQuotes: quotes, now: Date.now() }); }
+    catch (error) {
+      if (!(error instanceof FulfillmentQuoteRequired)) throw error;
+      const fee = quote && asked < MAX_QUOTES ? await quote(error.request).catch(() => null) : null;
+      if (fee === null || !Number.isFinite(fee) || fee < 0) throw new TransitionError("fulfillment_quote_unavailable");
+      quotes[error.key] = fee;
+      env = { ...env, fulfillmentQuotes: quotes };
+    }
+  }
+}
+
 /** The second reading, applied to the first transition's state; only facts for the named instances count. */
-async function withRereading(first: Transition, input: { event: CustomerEvent; env: Environment;
+async function withRereading(first: Transition, input: { event: CustomerEvent; env: Environment; quote?: QuoteFulfillment;
   reread?: (state: Snapshot, first: Transition) => Promise<{ observation: Observation; instanceIds: string[] } | null> }): Promise<Transition> {
   if (!input.reread) return first;
   let second;
@@ -18,8 +41,8 @@ async function withRereading(first: Transition, input: { event: CustomerEvent; e
     // One turn moves the revision by one (the checkpoint requires it): the second reading continues from the
     // first one's state at the turn's revision. An attachment was already counted by the first reading.
     const base = { ...first.state, revision: first.state.revision - 1 };
-    const next = transitionCustomer(base, input.event, { revision: base.revision, needsClarification: false, commands },
-      { ...input.env, now: Date.now(), photoReceived: false, photoIds: undefined });
+    const next = await withQuotes({ ...input.env, photoReceived: false, photoIds: undefined }, input.quote,
+      env => transitionCustomer(base, input.event, { revision: base.revision, needsClarification: false, commands }, env));
     // The re-read instances ask again from where they are now; every other notice of the first reading stays.
     return { state: next.state, notices: [...first.notices.filter(n => !n.instanceId || !targets.has(n.instanceId)), ...next.notices], actions: [...first.actions, ...next.actions] };
   } catch (error) {
@@ -39,6 +62,8 @@ export async function runProcessTurn(input: {
   reread?: (state: Snapshot, first: Transition) => Promise<{ observation: Observation; instanceIds: string[] } | null>;
   onState?: (state: Snapshot) => void;
   validate?: (transition: Transition) => void;
+  /** The business website's delivery fee for an order whose method it prices (contract 2.1). */
+  quote?: QuoteFulfillment;
 }): Promise<Transition> {
   let state = structuredClone(input.state);
   const live = input.env.mode === "live";
@@ -75,7 +100,7 @@ export async function runProcessTurn(input: {
     const observation = await input.interpret();
     let availabilityQuery;
     try {
-      result = transitionCustomer(state, input.event, observation, { ...input.env, now: Date.now() });
+      result = await withQuotes(input.env, input.quote, env => transitionCustomer(state, input.event, observation, env));
       if (!observation.needsClarification && observation.availabilityQuery && input.event.message.includes(observation.availabilityQuery.evidence))
         availabilityQuery = observation.availabilityQuery;
       result = await withRereading(result, input);

@@ -155,6 +155,18 @@ export type Transition = { state: Snapshot; notices: RuntimeNotice[]; actions: A
 export class TransitionError extends Error {
   constructor(readonly code: string) { super(code); }
 }
+/** What the business website needs to give the delivery fee of an order (contract 2.1): its own method and payment ids. */
+export type FulfillmentQuoteRequest = {
+  methodId: string; kind: string; label: string; paymentId: string | null; fields: Record<string, string>;
+  currency: string | null; lines: { productId: string; quantity: number; unitAmount: number }[];
+};
+/**
+ * The order needs the website's fee and this turn has none for it: the turn asks the website (`key` names the
+ * request) and runs the transition again. The engine stays synchronous and never invents the fee.
+ */
+export class FulfillmentQuoteRequired extends TransitionError {
+  constructor(readonly key: string, readonly request: FulfillmentQuoteRequest) { super("fulfillment_quote_required"); }
+}
 export function initialSnapshot(businessId: string, conversationId: string, mode: Snapshot["mode"]): Snapshot {
   return { schemaVersion: 4, mode, businessId, conversationId, revision: 0, instances: {}, offers: {}, focusId: null };
 }

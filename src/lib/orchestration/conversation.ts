@@ -24,6 +24,7 @@ import { missingKnowledge, settleKnowledgeGap } from "./knowledge-gap";
 import { turnResult } from "./turn-result";
 import { emptyDomainContext, type AvailabilityRow, type EffectScope } from "./turn-domains";
 import { fulfillmentForAgent } from "@/lib/fulfillment/config";
+import { quoteWebsiteFulfillment } from "@/lib/fulfillment/website-quote";
 import { loadProcessVersion, compileProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import type { ProcessVersion } from "./linear-definition";
 import { processTrainingContext } from "./training-context";
@@ -189,6 +190,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (params.knowledgeResume && state.pendingTurn) throw new TransitionError("unfinished_process_turn");
   const result = params.knowledgeResume ? { state, notices: [], actions: [] } : await runProcessTurn({ state, event, env, deadline, lease: transport, adapters,
     onState: currentState => { state = currentState; },
+    // Delivery the website prices itself: its fee for this order, asked before the customer's review.
+    quote: request => mode === "live" ? quoteWebsiteFulfillment(params.businessId, request) : Promise.resolve(null),
     validate: transition => {
       if (transition.notices.some(n => n.kind === "handoff") && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
     },

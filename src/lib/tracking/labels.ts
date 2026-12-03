@@ -49,7 +49,7 @@ const pointLabels: Record<string, string> = {
 const reasonLabels: Record<string, string> = {
   out_of_stock: "produkti ka mbaruar", photo_unavailable: "fotoja e klientit nuk u lexua", price_on_request: "pa çmim të caktuar", product_information_only: "produkt vetëm për informim",
   product_unavailable: "produkti nuk është aktiv", product_changed: "produkti ndryshoi", commercial_terms_changed: "çmimi ndryshoi",
-  server_facts_unavailable: "të dhënat e produktit nuk u verifikuan", order_configuration_unverified: "porosia nuk u verifikua",
+  server_facts_unavailable: "të dhënat e produktit nuk u verifikuan", fulfillment_quote_unavailable: "webi nuk dha tarifën e dorëzimit", order_configuration_unverified: "porosia nuk u verifikua",
   order_definition_unavailable: "procesi i porosisë nuk u gjet", product_outside_workflow: "produkti nuk i përket procesit",
   booking_terms_changed: "kushtet e rezervimit ndryshuan", booking_terms_unavailable: "orari nuk u verifikua", invalid_booking_input: "të dhëna rezervimi të pavlefshme",
   booking_definition_unavailable: "procesi i rezervimit nuk u gjet", window_closed: "dritarja 24-orëshe ishte mbyllur", provider_error: "kanali refuzoi dërgimin",

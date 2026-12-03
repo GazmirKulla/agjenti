@@ -52,7 +52,7 @@ export function readProposal(raw: unknown, entries: Entry[]): FulfillmentProposa
   for (const m of answer.methods as Record<string, unknown>[]) {
     const label = clean(m?.label, 80);
     if (!label || !quoted(m.evidence) || !METHOD_KINDS.includes(m.kind as FulfillmentMethod["kind"]) || methods.some(x => same(x.label, label))) continue;
-    let feeMode = FEE_MODES.includes(m.feeMode as FulfillmentMethod["feeMode"]) ? m.feeMode as FulfillmentMethod["feeMode"] : "none";
+    let feeMode: typeof FEE_MODES[number] = FEE_MODES.includes(m.feeMode as typeof FEE_MODES[number]) ? m.feeMode as typeof FEE_MODES[number] : "none";
     const zones: FulfillmentMethod["zones"] = [];
     for (const z of Array.isArray(m.zones) ? m.zones as Record<string, unknown>[] : []) {
       const zoneLabel = clean(z?.label, 80), amount = fee(z?.fee);

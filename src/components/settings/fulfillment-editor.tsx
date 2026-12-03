@@ -7,7 +7,7 @@ import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type Fu
 import f from "./fulfillment-editor.module.css";
 
 const methodKinds: Record<FulfillmentMethod["kind"], string> = { courier: "Me korrier", pickup: "Marrje në dyqan", digital: "Dixhitale", onsite: "Në vend" };
-const feeModes: Record<FulfillmentMethod["feeMode"], string> = { none: "Pa tarifë", flat: "Tarifë fikse", zone: "Sipas zonës" };
+const feeModes: Record<Exclude<FulfillmentMethod["feeMode"], "external">, string> = { none: "Pa tarifë", flat: "Tarifë fikse", zone: "Sipas zonës" };
 const paymentKinds: Record<PaymentMethod["kind"], string> = { cash_on_delivery: "Cash në dorëzim", bank_transfer: "Transfertë bankare", pok: "POK", pay_on_pickup: "Paguan kur e merr" };
 const fieldNames: Record<DeliveryFieldKey, string> = { city: "Qyteti", address: "Adresa", zip: "Kodi postar", floor: "Kati / apartamenti", landmark: "Pika referuese", email: "Email-i", note: "Shënim për dërgesën", country: "Shteti" };
 const amount = (value: string) => value.trim() === "" ? null : Number(value.replace(",", "."));

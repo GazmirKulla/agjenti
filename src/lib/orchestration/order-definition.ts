@@ -1,6 +1,6 @@
-import type { Field, ProcessDefinition, Step, ToolPolicy } from "./contracts";
+import { FulfillmentQuoteRequired, type Field, type FulfillmentQuoteRequest, type ProcessDefinition, type Step, type ToolPolicy } from "./contracts";
 import { digest } from "./definition";
-import { quoteFulfillment, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
+import { quoteFulfillment, WEBSITE_FEE, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
 /** Bounds of an order quantity; the database checks the same (order_unit_quantity_ok). A product
  * without a price unit is always one item; one priced per unit (m³, m…) takes up to three decimals. */
 export const orderQuantityBounds = { min: 0.001, max: 100000, step: 0.001 } as const;
@@ -184,7 +184,8 @@ export function orderToolPolicy(): ToolPolicy {
  * The checkout's delivery fee and the delivery and payment it submits, from the customer's answers and the basket's
  * lines (the same rule as the database's order_fulfillment). Undefined until the method and its zone and payment are known.
  */
-export function checkoutFulfillment(definition: ProcessDefinition, facts: Record<string, { value: unknown } | undefined>, lines: string): { fee: number; snapshot: string } | undefined {
+export function checkoutFulfillment(definition: ProcessDefinition, facts: Record<string, { value: unknown } | undefined>, lines: string,
+  quotes?: Readonly<Record<string, number>>): { fee: number; snapshot: string } | undefined {
   const config = definition.fulfillment;
   if (!config) return;
   const { ids, payments } = fulfillmentFields(orderPrefix(definition.id), config);
@@ -195,16 +196,28 @@ export function checkoutFulfillment(definition: ProcessDefinition, facts: Record
   const allowed = payments(method);
   const payment = allowed.length === 1 ? allowed[0] : allowed.find(p => p.label === facts[ids.payment(method)]?.value);
   if (allowed.length && !payment) return;
-  let items = 0;
+  let items = 0, parsed: { productId?: unknown; unitAmount?: unknown; quantity?: unknown; currency?: unknown }[];
   try {
-    for (const line of JSON.parse(lines) as { unitAmount?: unknown; quantity?: unknown }[])
+    parsed = JSON.parse(lines);
+    for (const line of parsed)
       if (typeof line.unitAmount === "number") items += line.unitAmount * (typeof line.quantity === "number" ? line.quantity : 1);
   } catch { return; }
-  const fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100);
-  if (fee === null) return;
   const fields = Object.fromEntries(method.customerFields.flatMap(f => {
     const value = facts[`customer_${f.key}`]?.value;
     return typeof value === "string" && value.trim() ? [[f.key, value.trim()]] : [];
-  }));
+  })) as Record<string, string>;
+  let fee: number | null;
+  if (method.feeMode === WEBSITE_FEE) {
+    // The website computes its own fee: the turn asks it for this exact request, and only its answer is used.
+    if (!method.externalId || payment && !payment.externalId) return;
+    if (parsed.some(l => typeof l.productId !== "string" || typeof l.unitAmount !== "number")) return;
+    const request: FulfillmentQuoteRequest = { methodId: method.externalId, kind: method.kind, label: method.label, paymentId: payment?.externalId ?? null, fields,
+      currency: parsed.map(l => l.currency).find((c): c is string => typeof c === "string") ?? null,
+      lines: parsed.map(l => ({ productId: l.productId as string, quantity: typeof l.quantity === "number" ? l.quantity : 1, unitAmount: l.unitAmount as number })) };
+    const key = digest(request);
+    if (quotes?.[key] === undefined) throw new FulfillmentQuoteRequired(key, request);
+    fee = quotes[key];
+  } else fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100);
+  if (fee === null) return;
   return { fee, snapshot: JSON.stringify({ methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fee, fields }) };
 }

@@ -26,6 +26,18 @@ const catalogExample = {
     colors: [{ id: "ngjyra-1", name: "E bardhë" }],
   }],
 };
+/** Contract 2.1: the delivery and payment the website declares in its catalog; it prices each order itself (quote). */
+const websiteFulfillmentExample = {
+  fulfillment: {
+    methods: [{ id: "courier-al", kind: "courier", label: "Dërgesë me korrier", eta: "1–2 ditë", fields: [{ key: "city", required: true }, { key: "address", required: true }], payments: ["cod"] },
+      { id: "store", kind: "pickup", label: "Marrje në dyqan", fields: [], payments: ["cod", "bank"] }],
+    payments: [{ id: "cod", kind: "cash_on_delivery", label: "Para në dorë" }, { id: "bank", kind: "bank_transfer", label: "Transfertë bankare", instructions: "IBAN …" }],
+  },
+};
+const quoteExample = {
+  version: 2, currency: "ALL", expectedTotal: 1500, items: [{ productId: "poster-a3", quantity: 1, unitAmount: 1500 }],
+  fulfillment: { methodId: "courier-al", kind: "courier", label: "Dërgesë me korrier", fields: { city: "Durrës", address: "Rr. shembull 1" } }, payment: { methodId: "cod" },
+};
 /** Contract 2.1: what an agent order adds when the business configured delivery and payment (Cilësimet → Dorëzimi dhe pagesa). */
 const fulfillmentExample = {
   fulfillment: { methodId: "uuid", kind: "courier", label: "Postë Elite", zone: "Tiranë", fee: 200, fields: { city: "Tiranë", address: "Rr. shembull 1" } },
@@ -74,6 +86,7 @@ Kthe HTTP 200 me {"version":2,"currency":"ALL","orderFields":[],"products":[]}; 
 - fields: [{key, label, type, appliesTo, required, requiredWhen, min, max, maxLength}] — të dhënat që porosia kërkon për artikullin. type është një nga text, number, boolean, date, choice (me values), photo, file.
 orderFields përdor të njëjtën formë për të dhënat e gjithë porosisë (p.sh. email, mënyra e dorëzimit), përveç emrit, telefonit dhe adresës që Agjenti i dërgon gjithmonë.
 Deklaro vetëm atë që webi ka dhe kërkon realisht. Çdo rregull që checkout-i i webit e zbaton (masë, ngjyrë, foto, tekst personalizimi, email, dorëzim) duhet të dalë si opsion ose fushë me required: true, me requiredWhen për rastet e kushtëzuara (p.sh. {"variant":["format-2"]}). Mos jep opsione që nuk vlejnë për produktin, si ngjyra për një produkt pa ngjyra. Çmimet merren nga burimi live, pa rezerva të ruajtura; mos ndrysho monedhën ose njësinë në heshtje dhe mos shpik variante.
+Kontrata 2.1 (opsionale): kur webi ka mënyrat e veta të dorëzimit dhe pagesës, deklaroji te katalogu si "fulfillment": ${JSON.stringify(websiteFulfillmentExample)}. methods: deri në 10, me id të qëndrueshme (shkronja, shifra, _ . : -), kind (courier, pickup, digital, onsite), label unik, eta dhe notes opsionale, fields (city, address, zip, floor, landmark, email, note, country; secila me required) dhe payments (id nga lista payments). payments: deri në 10, me id, kind (cash_on_delivery, bank_transfer, pok, pay_on_pickup), label unik dhe instructions opsionale. Agjenti i ruan si mënyrat e webit (pronari nuk i ndryshon te Agjenti) dhe i përditëson me çdo sinkronizim; pa "fulfillment" i heq. Një deklarim që nuk ndjek këto rregulla refuzohet i tëri dhe mbeten mënyrat e mëparshme. Tarifën e llogarit webi me quote (seksioni 3).
 Për pajtueshmëri, ruaj edhe fushat e versionit 1 kur ekzistojnë: formats [{id, name, price}] dhe colors [{id, name}].
 Shembull ilustrues:
 ${JSON.stringify(catalogExample, null, 2)}
@@ -87,7 +100,7 @@ expectedTotal është shuma e artikujve (çmimi i variantit plus shtesat, herë 
 Shtesa 2.1 (opsionale; mungojnë kur biznesi nuk ka konfiguruar dorëzimin te Agjenti): ${JSON.stringify(fulfillmentExample)}. fulfillment është mënyra që zgjodhi klienti (kind: courier, pickup, digital ose onsite), zona dhe fushat e dorëzimit (city, address, zip, floor, landmark, email, note, country); payment është mënyra e pagesës (kind: cash_on_delivery, bank_transfer, pok ose pay_on_pickup), jo një pagesë e kryer; shipping është tarifa që pa klienti dhe total = expectedTotal + shipping. customer.city dhe customer.address vazhdojnë të vijnë për faqet e vjetra. Ruaji me porosinë; nëse webi llogarit transport tjetër, krijoje porosinë dhe ktheje shipping-un tënd te përgjigjja.
 Idempotenca: Agjenti dërgon header-in X-Agjenti-Submission-Id, unik për çdo porosi. Ruaje me indeks unik; për të njëjtin ID kthe të njëjtën përgjigje dhe mos krijo porosi të dytë.
 Kthe sukses vetëm pas ruajtjes së konfirmuar: HTTP 2xx me {"ok":true,"orderId":"id-reale","orderNumber":123,"total":2900,"shipping":200}. orderId (string), orderNumber, total (çfarë paguan klienti, me transportin) dhe shipping (number) janë opsionalë; Agjenti ia tregon pronarit totalin dhe transportin. Për dështim kthe status përkatës (400 të dhëna të pavlefshme, 409 konflikt, 5xx gabim i përkohshëm) dhe {"ok":false,"error":"kod_i_sigurt","field":"çelësi i fushës","item":2}: field është çelësi i katalogut ose customer.name, customer.phone, customer.address, customer.city; item është numri i artikullit (nga 1) kur gabimi i përket një artikulli.
-Opsionale: POST /api/integrations/agjenti/orders/quote me të njëjtin body kthen {"ok":true,"total":1500,"shipping":300,"lines":[...]} pa krijuar porosi.
+Quote — POST /api/integrations/agjenti/orders/quote (e detyrueshme kur katalogu deklaron "fulfillment"; përndryshe opsionale): para se klienti të shohë përmbledhjen, Agjenti dërgon ${JSON.stringify(quoteExample)}, me id-të e katalogut për produktet, mënyrën dhe pagesën. Kthe brenda 8 sekondave, pa krijuar porosi, {"ok":true,"total":1800,"shipping":300}: shipping (numër ≥ 0) është tarifa e dorëzimit që klienti sheh dhe konfirmon. Për mënyrë që nuk vlen për këtë adresë ose këto produkte kthe 4xx me {"ok":false,"error":"kod_i_sigurt"}. Pa përgjigje të vlefshme Agjenti nuk jep tarifë: i thotë klientit që kostoja e dërgesës nuk u konfirmua. Porosia që pason mban të njëjtat fulfillment.methodId dhe payment.methodId të webit dhe shipping-un e konfirmuar.
 Opsionale, ndryshimi i porosisë: GET /api/integrations/agjenti/orders/{orderId} mund të kthejë "editable": true|false (nëse porosia ndryshohet ende, p.sh. false kur është në prodhim ose e dërguar); pa të, Agjenti e ofron ndryshimin dhe mbështetet te përgjigja jote. PATCH /api/integrations/agjenti/orders/{orderId} me {"version":2,"changes":{"customer":{"name":"…","phone":"…","city":"…","address":"…"},"note":"…"}} ndryshon vetëm çelësat që vijnë (null për qytetin, adresën ose shënimin e fshin; emri dhe telefoni nuk mbeten kurrë bosh). Agjenti dërgon header-in X-Agjenti-Change-Id: apliko një ID vetëm një herë dhe kthe të njëjtën përgjigje për të. Kthe {"ok":true,...e njëjta pamje e porosisë si te GET} pas ruajtjes së konfirmuar; 409 {"ok":false,"error":"not_editable"} kur porosia nuk ndryshohet më; 400 {"ok":false,"error":"kod_i_sigurt","field":"customer.phone"} për të dhëna të pavlefshme. Pa këtë rrugë, Agjenti i thotë pronarit ta ndryshojë porosinë te webi. Kontrata 2.1: kur pronari ndryshon dorëzimin e një porosie, changes mban edhe fulfillment, payment, shipping dhe total (si te porosia e re), dhe customer.city/customer.address sipas adresës së re; rillogarit transportin ose ktheje 409 kur mënyra nuk vlen më.
 
 Opsionale, statusi i porosisë: GET /api/integrations/agjenti/orders/{orderId} kthen edhe "statusLabel" (emri i statusit siç e sheh stafi) dhe "statuses": [{"key":"…","label":"…"}] (të gjitha statuset e webit, sipas radhës së punës). POST /api/integrations/agjenti/orders/{orderId}/status me {"status":"key"} e kalon porosinë në atë status me të njëjtat rregulla si paneli i webit; kthe {"ok":true,...e njëjta pamje e porosisë si te GET}, 400 {"ok":false,"error":"invalid_status"}, ose 409 {"ok":false,"error":"status_changed"|"payment_not_confirmed"}. Kur statusi ndryshon te webi, dërgo POST te adresa që jep Agjenti (https://agjenti.app/api/integrations/{businessId}/order-status) me Authorization: Bearer <AGJENTI_APP_SECRET> dhe {"orderId":"…","status":"key","statusLabel":"…","changedAt":"ISO-8601"}; dërgo statusin aktual të porosisë, jo ngjarjen, që një dërgim i vonuar ose i përsëritur të jetë i padëmshëm.
@@ -129,6 +142,13 @@ export function WebsiteSpecifications({ language = "sq" }: { language?: "sq" | "
       <p className="muted-copy">Kontrata 2.1, kur biznesi ka konfiguruar dorëzimin: porosia e Agjentit shton <code>fulfillment</code> (mënyra, zona, fushat e dorëzimit), <code>payment</code> (mënyra e pagesës, jo pagesë e kryer), <code>shipping</code> dhe <code>total</code> = <code>expectedTotal</code> + <code>shipping</code>.</p>
       <pre className="overflow-x-auto text-sm p-3"><code>{JSON.stringify(fulfillmentExample, null, 2)}</code></pre>
     </details>
+    <details>
+      <summary>Dorëzimi nga webi · kontrata 2.1 · opsionale</summary>
+      <p className="muted-copy">Kur webi ka mënyrat e veta të dorëzimit dhe pagesës, katalogu i deklaron te <code>fulfillment</code>, me id të qëndrueshme. Agjenti i ruan si mënyrat e webit (vetëm për lexim te Cilësimet) dhe i përditëson me çdo sinkronizim; pa <code>fulfillment</code> i heq. Një deklarim i pavlefshëm refuzohet i tëri.</p>
+      <pre className="overflow-x-auto text-sm p-3"><code>{JSON.stringify(websiteFulfillmentExample, null, 2)}</code></pre>
+      <p className="muted-copy">Tarifën e llogarit webi: para përmbledhjes, Agjenti dërgon <code>POST …/orders/quote</code> me id-të e katalogut dhe pret brenda 8 sekondave <code>{'{"ok": true, "total": 1800, "shipping": 300}'}</code>, pa krijuar porosi. Pa përgjigje, Agjenti nuk jep tarifë. Porosia mban <code>fulfillment.methodId</code> dhe <code>payment.methodId</code> të webit.</p>
+      <pre className="overflow-x-auto text-sm p-3"><code>{JSON.stringify(quoteExample, null, 2)}</code></pre>
+    </details>
   </div></details>;
 }
 
@@ -157,6 +177,12 @@ function EnglishWebsiteSpecifications() {
         <p className="muted-copy"><code>expectedTotal</code> is the items total without shipping. The website recalculates it; when it differs, return HTTP 409 with <code>{'{"ok": false, "error": "price_changed", "total": 1300}'}</code>. On success return HTTP 2xx and <code>{'{"ok": true, "orderId": "order-1", "orderNumber": 123, "total": 2900, "shipping": 200}'}</code>; everything but <code>ok</code> is optional, and <code>total</code> includes shipping. On failure return an error status and <code>{'{"ok": false, "error": "missing_field", "field": "photo", "item": 2}'}</code>: <code>field</code> is the catalog key or <code>customer.address</code> (also <code>customer.name</code>, <code>customer.phone</code>, <code>customer.city</code>), <code>item</code> the item number from 1. Without an orders URL, this integration does not submit orders to the website. The catalog test does not verify the orders API.</p>
         <p className="muted-copy">Contract 2.1, when the business configured delivery: an agent order adds <code>fulfillment</code> (method, zone, delivery fields), <code>payment</code> (the payment method, not a completed payment), <code>shipping</code> and <code>total</code> = <code>expectedTotal</code> + <code>shipping</code>.</p>
         <pre className="overflow-x-auto text-sm p-3"><code>{JSON.stringify(fulfillmentExample, null, 2)}</code></pre>
+      </details>
+      <details><summary>Delivery from the website · contract 2.1 · optional</summary>
+        <p className="muted-copy">When the website has its own delivery and payment methods, the catalog declares them under <code>fulfillment</code>, with stable ids. Agjenti stores them as the website&apos;s methods (read only in Settings) and updates them on every sync; without <code>fulfillment</code> it removes them. An invalid declaration is refused as a whole.</p>
+        <pre className="overflow-x-auto text-sm p-3"><code>{JSON.stringify(websiteFulfillmentExample, null, 2)}</code></pre>
+        <p className="muted-copy">The website computes the fee: before the order summary, Agjenti sends <code>POST …/orders/quote</code> with the catalog&apos;s ids and expects, within 8 seconds, <code>{'{"ok": true, "total": 1800, "shipping": 300}'}</code> without creating an order. Without an answer, Agjenti gives no fee. The order carries the website&apos;s <code>fulfillment.methodId</code> and <code>payment.methodId</code>.</p>
+        <pre className="overflow-x-auto text-sm p-3"><code>{JSON.stringify(quoteExample, null, 2)}</code></pre>
       </details>
     </div>
   </details>;
