@@ -213,31 +213,21 @@ export async function loadSelectedContext(access: Access, context?: AssistantUIC
   const row = await loadRow(access, context.entityType, context.entityId);
   return Object.fromEntries(Object.entries(row).filter(([key]) => !["google_event_id", "google_calendar_id"].includes(key)));
 }
-export async function planRequest(
-  access: Access,
-  text: string,
-  history: { role: "user" | "assistant"; content: string }[],
-  uiContext?: AssistantUIContext,
-  pendingToken?: string,
-  materials: AssistantMaterial[] = [],
-  assistantName?: string,
-  recoveredPlan?: RecoverablePlan,
-  planningPreferences: PlanningPreferences = {},
-): Promise<PlanResult> {
-  const validatedContext = parseUIContext(uiContext);
-  if (!process.env.OPENAI_API_KEY)
-    throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
-  const db = createServiceSupabase();
-  // A failed read leaves the definitions marked unavailable; it never reads as "no fields".
-  const productSetupRead = access.modules.includes("products")
-    ? loadProductSetup(access.businessId).catch(() => unknownProductSetup()) : Promise.resolve(undefined);
-  const selectedProducts = validatedContext?.selectedEntityIds?.length && validatedContext.selectedEntityIds.length > 1
-    ? await Promise.all(validatedContext.selectedEntityIds.map(id => {
-      if (!access.modules.includes("products")) throw new AssistantError("Produktet nuk janë aktivë në këtë biznes.");
-      return loadRow(access,"product",id);
-    })) : [];
-  const selected = await loadSelectedContext(access, validatedContext);
-  const context: Record<string, unknown> = {};
+/** Everything one request reads before asking the model, and what its attempts learn along the way. */
+type Planning = {
+  access: Access; text: string; history: { role: "user" | "assistant"; content: string }[]; materials: AssistantMaterial[]; assistantName?: string;
+  ui: AssistantUIContext | undefined; recoveredPlan?: RecoverablePlan; pendingWorkflow?: Ticket;
+  /** The business data the model plans from; repairs and search results are added to it between attempts. */
+  context: Record<string, unknown>;
+  selected?: Row; selectedForModel?: Row; selectedProducts: Row[]; productSetup?: ProductSetup; timezone: string;
+  repairs: { workflow: number; proposal: number }; lastSearchKey?: string; resultBlocks: DataBlock[];
+};
+/** The attempt ends without a result: the model is asked again with what the server added to the context. */
+const RETRY = Symbol("retry");
+type Step = PlanResult | typeof RETRY;
+
+/** The guides the model plans with: a recovered plan as description, the owner's operations, workflow authoring, capabilities. */
+function plannerGuides(context: Record<string, unknown>, recoveredPlan: RecoverablePlan | undefined, planningPreferences: PlanningPreferences) {
   // Recovery is descriptive context, never an approval or a sealed ticket.
   if (recoveredPlan) {
     try { context.recoveredPlan = modelPlanContext(recoveredPlan, planningPreferences); }
@@ -251,6 +241,9 @@ export async function planRequest(
     resetBehavior: "reset produces exactly resetGraph with your requested name. Add only desired nodes and flows. Do not remove old nodes after reset; they are already gone. Preserve the start-to-end scaffold for the hub unless deliberately replacing it. Every new process needs put_flow. Terminal handoff/end nodes have NO outgoing edges.",
   };
   context.capabilityDefinitions = Object.values(capabilityRegistry).map(({ key, description }) => ({ key, description }));
+}
+
+async function readCapabilities(access: Access, context: Record<string, unknown>) {
   try {
     const capabilityAssessments = await assessBusinessCapabilities(access.businessId, { userId: access.userId });
     context.capabilities = summarizeCapabilityAssessments(capabilityAssessments);
@@ -264,14 +257,13 @@ export async function planRequest(
       missingRequirements: ["capability_assessment"],
     }));
   }
-  let pendingWorkflow: Ticket | undefined;
-  if (pendingToken) {
-    const ticket = openTicket(pendingToken, access);
-    if (ticket.action === "workflow_draft") pendingWorkflow = ticket;
-    else throw new AssistantError("Ky propozim nuk është rrjedhë.");
-  }
+}
+
+/** The records of the page's kinds (all kinds on other pages), at most 60 each, never credentials or another business's rows. */
+async function readRecords(access: Access, ui: AssistantUIContext | undefined, context: Record<string, unknown>) {
+  const db = createServiceSupabase();
   const relevant: Record<string,string[]> = {products:["product","profile"],services:["service","profile"],knowledge:["knowledge","profile"],agents:["agent","knowledge","profile"],bookings:["booking","service","profile"],calendar:["booking","service","profile"]};
-  const kinds = relevant[validatedContext?.page ?? ""] ?? [
+  const kinds = relevant[ui?.page ?? ""] ?? [
     "product",
     "service",
     "knowledge",
@@ -316,32 +308,40 @@ export async function planRequest(
       };
     }),
   );
-  if (selected && validatedContext?.entityType) {
-    const group = context[validatedContext.entityType] as {rows: Row[]};
+}
+
+/** What the owner selected on the page comes first in its group. */
+function selectedFirst(context: Record<string, unknown>, ui: AssistantUIContext | undefined, selected: Row | undefined, selectedProducts: Row[]) {
+  if (selected && ui?.entityType) {
+    const group = context[ui.entityType] as {rows: Row[]};
     group.rows = [selected, ...group.rows.filter(row => row.id !== selected.id)];
   }
   if (selectedProducts.length) {
     const group = context.product as {rows:Row[]};
     group.rows = [...selectedProducts, ...group.rows.filter(row => !selectedProducts.some(p => p.id === row.id))];
   }
-  const productSetup = await productSetupRead;
-  // The settings the owner can ask to change (stock, fields, questions, kind, sections, integrations), as stored.
-  try { context.businessSettings = await settingsContext(access.businessId, access.modules); } catch { context.businessSettings = { status: "unavailable" }; }
-  let selectedForModel = selected;
-  if (productSetup) {
-    const group = context.product as { rows: Row[]; returnedCount: number; partial: boolean; reason?: string } | undefined;
-    const productRows = group?.rows ?? (selected && validatedContext?.entityType === "product" ? [selected] : []);
-    const described = await describeProducts(access.businessId, productSetup, productRows);
-    context.productFields = { ...described.schema, variants: described.variants };
-    if (group) {
-      group.rows = described.rows;
-      group.returnedCount = described.rows.length;
-      if (described.cut) { group.partial = true; group.reason = "context_budget"; }
-    }
-    if (selected && validatedContext?.entityType === "product")
-      selectedForModel = described.rows.find(row => row.id === selected.id) ?? (await describeProducts(access.businessId, productSetup, [selected])).rows[0] ?? selected;
+}
+
+/** Products are described with the business's own fields and variants; returns the selected product as the model sees it. */
+async function describeProductContext(access: Access, context: Record<string, unknown>, ui: AssistantUIContext | undefined, productSetup: ProductSetup | undefined, selected: Row | undefined) {
+  if (!productSetup) return selected;
+  const group = context.product as { rows: Row[]; returnedCount: number; partial: boolean; reason?: string } | undefined;
+  const productRows = group?.rows ?? (selected && ui?.entityType === "product" ? [selected] : []);
+  const described = await describeProducts(access.businessId, productSetup, productRows);
+  context.productFields = { ...described.schema, variants: described.variants };
+  if (group) {
+    group.rows = described.rows;
+    group.returnedCount = described.rows.length;
+    if (described.cut) { group.partial = true; group.reason = "context_budget"; }
   }
-  if (validatedContext?.page === "workflows" && access.modules.includes("workflows")) context.workflow = await loadAssistantWorkflow(access);
+  if (selected && ui?.entityType === "product")
+    return described.rows.find(row => row.id === selected.id) ?? (await describeProducts(access.businessId, productSetup, [selected])).rows[0] ?? selected;
+  return selected;
+}
+
+/** The workflow on its page, or the draft waiting for review, checked against the stored revision. */
+async function readWorkflowContext(access: Access, ui: AssistantUIContext | undefined, context: Record<string, unknown>, pendingWorkflow: Ticket | undefined, recoveredPlan: RecoverablePlan | undefined) {
+  if (ui?.page === "workflows" && access.modules.includes("workflows")) context.workflow = await loadAssistantWorkflow(access);
   if (pendingWorkflow) {
     const card = await loadAssistantWorkflow(access);
     if (card.workspace.revision !== pendingWorkflow.before?.revision) throw new AssistantError("Rrjedha ndryshoi. Përgatite propozimin përsëri.");
@@ -351,270 +351,368 @@ export async function planRequest(
     if (card.workspace.revision !== recoveredPlan.visualDraft.revision) throw new AssistantError("Rrjedha ndryshoi. Rishqyrto draftin në editor.");
     context.workflow = { ...card, workspace: { ...card.workspace, graph: recoveredPlan.visualDraft.graph }, pendingDraft: true };
   }
+}
+
+/** Reads everything the model plans from, in this order: selections, guides, capabilities, a pending draft, records, settings, products, workflow, timezone. */
+async function readPlanning(access: Access, ui: AssistantUIContext | undefined, pendingToken: string | undefined, recoveredPlan: RecoverablePlan | undefined, planningPreferences: PlanningPreferences) {
+  // A failed read leaves the definitions marked unavailable; it never reads as "no fields".
+  const productSetupRead = access.modules.includes("products")
+    ? loadProductSetup(access.businessId).catch(() => unknownProductSetup()) : Promise.resolve(undefined);
+  const selectedProducts = ui?.selectedEntityIds?.length && ui.selectedEntityIds.length > 1
+    ? await Promise.all(ui.selectedEntityIds.map(id => {
+      if (!access.modules.includes("products")) throw new AssistantError("Produktet nuk janë aktivë në këtë biznes.");
+      return loadRow(access,"product",id);
+    })) : [];
+  const selected = await loadSelectedContext(access, ui);
+  const context: Record<string, unknown> = {};
+  plannerGuides(context, recoveredPlan, planningPreferences);
+  await readCapabilities(access, context);
+  let pendingWorkflow: Ticket | undefined;
+  if (pendingToken) {
+    const ticket = openTicket(pendingToken, access);
+    if (ticket.action === "workflow_draft") pendingWorkflow = ticket;
+    else throw new AssistantError("Ky propozim nuk është rrjedhë.");
+  }
+  await readRecords(access, ui, context);
+  selectedFirst(context, ui, selected, selectedProducts);
+  const productSetup = await productSetupRead;
+  // The settings the owner can ask to change (stock, fields, questions, kind, sections, integrations), as stored.
+  try { context.businessSettings = await settingsContext(access.businessId, access.modules); } catch { context.businessSettings = { status: "unavailable" }; }
+  const selectedForModel = await describeProductContext(access, context, ui, productSetup, selected);
+  await readWorkflowContext(access, ui, context, pendingWorkflow, recoveredPlan);
   const timezone = access.modules.includes("bookings")
     ? await timezoneFor(access.businessId)
     : defaultSettings.timezone;
+  return { context, selected, selectedForModel, selectedProducts, productSetup, timezone, pendingWorkflow };
+}
+
+/** A workflow draft that failed its checks goes back to the model with the diagnostic, at most twice. */
+function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknown) {
+  if (planning.repairs.workflow >= 2) throw new AssistantError("Nuk arrita të përgatis një ndryshim të vlefshëm pas korrigjimit automatik. Asgjë nuk u ruajt. Mund të vazhdojmë nga i njëjti propozim duke sqaruar rezultatin e dëshiruar.");
+  planning.repairs.workflow++;
+  planning.context.workflowRepair = { diagnostic, rejected, instruction: "Correct this proposal against the original loaded graph; do not execute it." };
+}
+
+// A proposal that breaks the action contract (a malformed search, an unregistered
+// operation key) goes back to the model with the server's diagnostic, at most twice.
+function repairProposal(planning: Planning, diagnostic: string, rejected: unknown) {
+  if (planning.repairs.proposal >= 2) throw new AssistantError(diagnostic.startsWith("invalid_proposal: ") ? diagnostic.slice("invalid_proposal: ".length)
+    : diagnostic === "invalid_search" || diagnostic === "repeated_search" ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe." : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.");
+  planning.repairs.proposal++;
+  planning.context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
+    ? "This exact search already ran; its result is data.searchResult. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
+    : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations." };
+}
+
+/** One attempt's question to the model: the proposal it returns, or RETRY after a repair was added to the context. */
+async function askModel(planning: Planning, client: OpenAI, attempt: number): Promise<Proposal | typeof RETRY> {
+  const { access, context, ui, text } = planning;
+  let rawProposal: unknown;
+  try {
+    const response = await client.responses.create({
+      model: modelFor("assistant"),
+      store: false,
+      max_output_tokens: 9000,
+      instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
+      input: JSON.stringify({
+        assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
+        now: new Date().toISOString(),
+        timezone: planning.timezone,
+        data: context,
+        uiContext: ui ? {...ui, selectedEntity: planning.selectedForModel} : undefined,
+        history: planning.history,
+        request: text,
+        materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
+        attemptsRemaining: 4 - attempt,
+      }),
+      text: {
+        format: {
+          type: "json_schema",
+          name: "business_action",
+          strict: true,
+          schema: proposalModelSchema(
+            // The actions the model may choose on this attempt; the server's check still knows every action.
+            actions.filter(action =>
+              (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
+              (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
+              !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
+              !(action === "workflow_load" && context.workflow) &&
+              !(attempt >= 4 && ["search","workflow_load"].includes(action))),
+            Boolean(context.workflowRepair),
+          ),
+        },
+      },
+    });
+    if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
+    rawProposal = JSON.parse(response.output_text);
+    const proposal = readProposal(rawProposal);
+    proposal.requestedText = text;
+    return proposal;
+  } catch (e) {
+    if (rawProposal && typeof rawProposal === "object" && (rawProposal as { action?: unknown }).action === "workflow_draft" && e instanceof AssistantError) {
+      repairWorkflow(planning, e.message, rawProposal);
+      return RETRY;
+    }
+    if (rawProposal && typeof rawProposal === "object" && e instanceof AssistantError) {
+      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" ? "invalid_search" : `invalid_proposal: ${e.message}`, rawProposal);
+      return RETRY;
+    }
+    if (e instanceof AssistantError) throw e;
+    throw new AssistantError(
+      "Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.",
+    );
+  }
+}
+
+// Only the model-authored caption uses Markdown. Server outcomes and operation fields stay literal.
+function finish(planning: Planning, proposal: Proposal, result: PlanResult): PlanResult {
+  return {
+    ...result,
+    ...(result.message === proposal.message && !result.saved
+      ? formatOwnerReply(result.message, proposal.action === "clarify" ? planning.resultBlocks : []) : {}),
+    ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
+  };
+}
+
+// The configuration review asked a question: the owner gets it as a reply, nothing is prepared or changed.
+function askInstead(planning: Planning, proposal: Proposal, error: unknown): Promise<PlanResult> {
+  if (!(error instanceof ConfigurationClarification)) throw error;
+  const capability = proposal.action.startsWith("configuration_") ? "assistant.configuration_apply" : assistantCapability(proposal.action, proposalOperationKey(proposal));
+  return trackAssistantPreparation(planning.access.businessId, capability, randomUUID(), async () => finish(planning, proposal, { message: error.message, clarifying: true }));
+}
+
+/** Continues a saved configuration plan: reviewed again against this request, renewed, then run (or shown, when it has authored content). */
+async function resumeConfiguration(planning: Planning, proposal: Proposal): Promise<Step> {
+  const { access, text, history, context } = planning;
+  const id = proposal.changes.find(c=>c.field === "plan_id")?.value;
+  if (!id || proposal.id !== null) throw new AssistantError("Zgjidh konfigurimin që dëshiron të vazhdosh.");
+  const plan = await loadConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
+  let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
+  try { review = await reviewConfigurationRequest(access.businessId, text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request}); }
+  catch (error) { return askInstead(planning, proposal, error); }
+  await renewConfigurationPlan(access.businessId,access.userId,plan,review,access.accessToken);
+  if (plan.steps.some(s => containsAuthoredContent(s.definition))) return configurationContentPreview(access, await loadConfigurationPlan(access.businessId, access.userId, id, access.accessToken));
+  const result=await executeConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
+  return finish(planning, proposal, {message:result.message,configuration:result,saved:true,replacePlan:true,
+    outcome:{status:result.state,action:"configuration_apply",reference:{table:"business_operation_plans",id}}});
+}
+
+/** A new configuration plan: its steps are validated (repaired up to the fourth attempt), reviewed, prepared and run (or shown). */
+async function applyConfigurationSteps(planning: Planning, proposal: Proposal, attempt: number): Promise<Step> {
+  const { access, text, history, context } = planning;
+  const raw = proposal.changes.find(c => c.field === "steps")?.value;
+  if (!raw || proposal.id !== null) throw new AssistantError("Mungojnë hapat e konfigurimit.");
+  let steps: ReturnType<typeof parseConfigurationSteps>;
+  try { steps = parseConfigurationSteps(JSON.parse(raw)); }
+  catch (error) {
+    if (attempt >= 3) throw new AssistantError("Plani i konfigurimit nuk kaloi validimin. Nuk u ndryshua biznesi.");
+    context.configurationRepair = {rejected:raw, diagnostic:error instanceof OperationError ? error.message : "Invalid configuration structure", instruction:"Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed."};
+    return RETRY;
+  }
+  for (const step of steps) if (step.key === "workflow.configure") step.input.request = text;
+  let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
+  try { review = await reviewConfigurationRequest(access.businessId, text, history, steps, context); }
+  catch (error) { return askInstead(planning, proposal, error); }
+  const plan = await prepareConfigurationPlan(access.businessId, access.userId, steps, review, access.accessToken);
+  if (steps.some(containsAuthoredContent)) return configurationContentPreview(access, plan);
+  const result = await executeConfigurationPlan(access.businessId, access.userId, plan.id, access.accessToken);
+  return finish(planning, proposal, { message: [result.message,review.remainingQuestion].filter(Boolean).join("\n\n"), configuration: result, saved: true, replacePlan: true,
+    outcome: {status: result.state, action: "configuration_apply", reference: {table: "business_operation_plans", id: plan.id}} });
+}
+
+async function planAutomation(planning: Planning, proposal: Proposal): Promise<Step> {
+  const { access, text } = planning;
+  const automation = await buildAutomationProposal({ mode: "plan", businessId: access.businessId, userId: access.userId,
+    request: text, intent: proposal.automation });
+  const actionPlan = toActionPlan(automation, text, proposal.automation!.clarificationQuestions);
+  // Do not echo model-authored claims of readiness/success or issue a mutation ticket.
+  return { actionPlan, message: "Ja plani për shqyrtim. Kontrollo gatishmërinë e secilit hap më poshtë. Asgjë nuk është ruajtur, aktivizuar ose publikuar." };
+}
+
+async function clarifyAutomation(planning: Planning, proposal: Proposal): Promise<Step> {
+  const { access, text, context } = planning;
+  const card = (context.workflow as WorkflowCard | undefined) ?? await loadAssistantWorkflow(access);
+  const automation = await buildAutomationProposal({ businessId: access.businessId, userId: access.userId,
+    revision: card.workspace.revision, publishedVersionId: card.workspace.publishedVersionId,
+    request: text, intent: proposal.automation, before: card.workspace.graph, after: card.workspace.graph, operations: [] });
+  return finish(planning, proposal, { message: automationMessage(automation), automation, clarifying: true, workflow: { ...card, simulation: simulateAutomation(card.workspace.graph, card.workspace.graph, automation), semanticSummary: summarizeWorkflowChanges(card.workspace.graph, card.workspace.graph, card.workspace.revision, card.workspace.publishedVersionId, automation) } });
+}
+
+async function importProducts(planning: Planning, proposal: Proposal): Promise<Step> {
+  const { access } = planning;
+  assertEnabled(access, proposal.action);
+  const csvs = planning.materials.filter(m => /\.csv$/i.test(m.name));
+  if (csvs.length !== 1) return finish(planning, proposal, { message: "Ngarko një CSV për vlerësim dhe miratim në grup.", clarifying: true });
+  try {
+    const source = await openImportSource(access, csvs[0].text, csvs[0].name);
+    if (proposal.changes.length) {
+      const selected = JSON.parse(proposal.changes[0].value);
+      if (!Array.isArray(selected) || !selected.length || selected.some(f => !importFields.includes(f))) throw Error("Fusha importi të pavlefshme.");
+      source.fields = [...new Set(selected)] as ImportField[];
+    }
+    return finish(planning, proposal, { message: "Skedari është gati për vlerësim. Para ruajtjes do të shohësh ndryshimet për miratim.", productImport: source }); }
+  catch (e) { throw new AssistantError((e as Error).message); }
+}
+
+/** A workflow action: loads the workflow when needed, checks a draft's wiring (repairing it), then applies through the workflow writer. */
+async function planWorkflow(planning: Planning, proposal: Proposal): Promise<Step> {
+  const { access, text, history, context, ui } = planning;
+  assertEnabled(access, proposal.action);
+  if (!["workflow_load", "workflow_read", "workflow_catalog"].includes(proposal.action) && ui?.workflowSelection?.dirty) throw new AssistantError("Ke ndryshime të paruajtura në editor. Ruaji para se Agjenti të ndryshojë rrjedhën.");
+  if (proposal.action === "workflow_load" || (!context.workflow && !["workflow_read", "workflow_catalog"].includes(proposal.action))) {
+    context.workflow = await loadAssistantWorkflow(access);
+    return RETRY;
+  }
+  if (proposal.action === "workflow_draft") {
+    if (!proposal.automation) {
+      repairWorkflow(planning, "workflow_draft requires a non-null automation object with requestedBehaviors, assumptions and clarificationQuestions.", proposal);
+      return RETRY;
+    }
+    try {
+      const base = (context.workflow as WorkflowCard).workspace.graph;
+      const candidate = applyWorkflowOperations(base, proposal.changes.find(change => change.field === "operations")?.value ?? "", text);
+      const problems = workflowProblems(candidate);
+      // An intentionally empty reset is a draft, never publishable. All actual
+      // processes must have valid wiring before offering the owner's review.
+      const emptyReset = candidate.version === 2 && !candidate.flows.length && (() => { const ops = JSON.parse(proposal.changes.find(change => change.field === "operations")?.value ?? "[]"); return ops.length === 1 && ops[0].op === "reset"; })();
+      if (problems.length && !emptyReset) {
+        repairWorkflow(planning, "Correct the reported node IDs and ports. Rewrite the full operations against the original graph, not the invalid candidate. Remove unreachable unused nodes or reconnect them; do not repeat the same invalid patch.", { proposal, candidate, validation: validateVisualGraph(candidate).errors });
+        return RETRY;
+      }
+    } catch (error) {
+      if (!(error instanceof WorkflowProposalError)) throw error;
+      repairWorkflow(planning, error.message, proposal);
+      return RETRY;
+    }
+  }
+  const pendingGraph = planning.pendingWorkflow?.values.graph ?? planning.recoveredPlan?.visualDraft?.graph;
+  // Publish a pending candidate through the same draft writer first. Its
+  // identity, scope and current request are independently reviewed below.
+  const applied = pendingGraph && proposal.action === "workflow_publish" ? { ...proposal, action: "workflow_draft" as const, changes: [] } : proposal;
+  return finish(planning, applied, await applyRequestedWorkflow(access, applied, text, history, (context.workflow as WorkflowCard | undefined)?.workspace.revision, pendingGraph));
+}
+
+/** A search runs on the server and its result joins the context for the next attempt; the same search twice is a repair. */
+async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> {
+  // The same search twice returns the same server facts: point the model at the result it already has.
+  const searchKey = JSON.stringify([...proposal.changes].sort((x, y) => x.field.localeCompare(y.field)));
+  if (searchKey === planning.lastSearchKey) {
+    repairProposal(planning, "repeated_search", proposal);
+    return RETRY;
+  }
+  planning.lastSearchKey = searchKey;
+  const searched = await searchContext(planning.access, proposal, planning.productSetup);
+  planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
+  const shownAsTable = planning.resultBlocks.length > 0;
+  planning.context.searchResult = { ...searched,
+    ...(shownAsTable ? { display: "table" } : {}),
+    note: `Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.${shownAsTable
+      ? " display table: if you reply with clarify, the owner sees these rows (and groups) as a table under your message, so do not list them again; give the answer and the exact counts in one or two sentences, naming products only when the answer is about specific ones." : ""}` };
+  return RETRY;
+}
+
+/** The row an update acts on, from the last search or the loaded records; the profile is the business itself. */
+function expectedRow(planning: Planning, proposal: Proposal): Row {
+  const kind = proposal.action.split("_")[0];
+  const initial = planning.context[kind] as { rows: Row[] } | undefined;
+  const searched = planning.context.searchResult as
+    | { kind: string; rows: Row[] }
+    | undefined;
+  const expected = [
+    ...(searched?.kind === kind ? searched.rows : []),
+    ...(initial?.rows ?? []),
+  ].find(
+    (row) =>
+      row.id === (kind === "profile" ? planning.access.businessId : proposal.id),
+  );
+  if (!expected)
+    throw new AssistantError(
+      "Elementi nuk u identifikua qartë. Specifiko emrin e saktë.",
+    );
+  return expected;
+}
+
+/** Removing "the listed products" means the catalog page's current search and filter. */
+function bindListedRemoval(planning: Planning, proposal: Proposal) {
+  if (!planning.access.modules.includes("products")) throw new AssistantError("Produktet nuk janë aktivë në këtë biznes.");
+  const change = proposal.changes.find(c => c.field === "input");
+  if (!change) return;
+  const input = JSON.parse(change.value);
+  if (input.scope !== "listed") return;
+  const ui = planning.ui;
+  if (ui?.page !== "products") throw new AssistantError("Hap katalogun ose përcakto produktet që dëshiron të heqësh.");
+  change.value = JSON.stringify({ scope: "listed", query: ui.searchQuery ?? "", status: ui.filters?.status ?? "all" });
+}
+
+/** Every other action becomes a reviewed proposal with a ticket; nothing is saved before the owner confirms. */
+async function prepareChange(planning: Planning, proposal: Proposal, registeredOperations: Set<string>): Promise<Step> {
+  if (proposal.action === "operation") {
+    const key = proposal.changes.find(change => change.field === "key")?.value;
+    if (!key || !registeredOperations.has(key)) {
+      repairProposal(planning, "unregistered_operation", proposal);
+      return RETRY;
+    }
+  }
+  if (planning.selectedProducts.length && !["clarify", "operation", "operation_plan", "operation_resume"].includes(proposal.action)) return { message: "Për ndryshimet e produkteve zgjidh një produkt. Një workflow mund ta lidhësh me disa produkte njëherësh." };
+  const expected = proposal.action.endsWith("_update") ? expectedRow(planning, proposal) : undefined;
+  if (proposal.action === "operation" && proposal.changes.find(c => c.field === "key")?.value === "product.remove") bindListedRemoval(planning, proposal);
+  // Review grounding before issuing the ticket; execution saves that exact ticket.
+  if (proposal.action === "operation" || proposal.action === "operation_plan") {
+    const values = Object.fromEntries(proposal.changes.map(c => [c.field, c.value]));
+    const steps = proposal.action === "operation"
+      ? [{ key: values.key, input: JSON.parse(values.input) }]
+      : JSON.parse(values.steps);
+    if (Array.isArray(steps) && steps.some(containsAuthoredContent))
+      try { await reviewConfigurationRequest(planning.access.businessId, planning.text, planning.history, steps, planning.context); }
+      catch (error) { return askInstead(planning, proposal, error); }
+  }
+  const prepared = await prepareProposal(planning.access, proposal, planning.timezone, expected);
+  return finish(planning, proposal, prepared);
+}
+
+/** What the server does with the model's proposal on this attempt. */
+function handleProposal(planning: Planning, proposal: Proposal, attempt: number, registeredOperations: Set<string>): Promise<Step> {
+  if (proposal.action === "configuration_resume") return resumeConfiguration(planning, proposal);
+  if (proposal.action === "configuration_apply") return applyConfigurationSteps(planning, proposal, attempt);
+  if (proposal.action === "automation_plan") return planAutomation(planning, proposal);
+  if (proposal.action === "clarify" && proposal.automation && planning.access.modules.includes("workflows")) return clarifyAutomation(planning, proposal);
+  if (proposal.action === "product_import") return importProducts(planning, proposal);
+  if (proposal.action.startsWith("workflow_")) return planWorkflow(planning, proposal);
+  if (proposal.action === "search") return runSearch(planning, proposal);
+  return prepareChange(planning, proposal, registeredOperations);
+}
+
+export async function planRequest(
+  access: Access,
+  text: string,
+  history: { role: "user" | "assistant"; content: string }[],
+  uiContext?: AssistantUIContext,
+  pendingToken?: string,
+  materials: AssistantMaterial[] = [],
+  assistantName?: string,
+  recoveredPlan?: RecoverablePlan,
+  planningPreferences: PlanningPreferences = {},
+): Promise<PlanResult> {
+  const ui = parseUIContext(uiContext);
+  if (!process.env.OPENAI_API_KEY)
+    throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
+  const read = await readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences);
+  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, resultBlocks: [] };
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 45_000,
     maxRetries: 0,
   });
-  let workflowRepairs = 0;
-  const repairWorkflow = (diagnostic: string, rejected: unknown) => {
-    if (workflowRepairs >= 2) throw new AssistantError("Nuk arrita të përgatis një ndryshim të vlefshëm pas korrigjimit automatik. Asgjë nuk u ruajt. Mund të vazhdojmë nga i njëjti propozim duke sqaruar rezultatin e dëshiruar.");
-    workflowRepairs++;
-    context.workflowRepair = { diagnostic, rejected, instruction: "Correct this proposal against the original loaded graph; do not execute it." };
-  };
-  // A proposal that breaks the action contract (a malformed search, an unregistered
-  // operation key) goes back to the model with the server's diagnostic, at most twice.
-  let proposalRepairs = 0;
-  let lastSearchKey: string | undefined;
-  let resultBlocks: DataBlock[] = [];
-  const repairProposal = (diagnostic: string, rejected: unknown) => {
-    if (proposalRepairs >= 2) throw new AssistantError(diagnostic.startsWith("invalid_proposal: ") ? diagnostic.slice("invalid_proposal: ".length)
-      : diagnostic === "invalid_search" || diagnostic === "repeated_search" ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe." : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.");
-    proposalRepairs++;
-    context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
-      ? "This exact search already ran; its result is data.searchResult. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
-      : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations." };
-  };
   const registeredOperations = new Set(assistantOperationCatalog().map(operation => operation.key));
   for (let attempt = 0; attempt < 5; attempt++) {
-    const flowId = validatedContext?.workflowSelection?.flowId;
-    const loadedGraph = (context.workflow as WorkflowCard | undefined)?.workspace.graph;
+    const flowId = ui?.workflowSelection?.flowId;
+    const loadedGraph = (planning.context.workflow as WorkflowCard | undefined)?.workspace.graph;
     if (flowId && loadedGraph && (loadedGraph.version !== 2 || !loadedGraph.flows.some(flow => flow.id === flowId)))
       throw new AssistantError("Rrjedha e zgjedhur nuk ekziston më. Zgjidhe përsëri në editor.");
-    let proposal: Proposal;
-    let rawProposal: unknown;
-    try {
-      const response = await client.responses.create({
-        model: modelFor("assistant"),
-        store: false,
-        max_output_tokens: 9000,
-        instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
-        input: JSON.stringify({
-          assistant: { name: readPersonalAssistantName(assistantName) ?? defaultPersonalAssistantName },
-          now: new Date().toISOString(),
-          timezone,
-          data: context,
-          uiContext: validatedContext ? {...validatedContext, selectedEntity: selectedForModel} : undefined,
-          history,
-          request: text,
-          materials: materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
-          attemptsRemaining: 4 - attempt,
-        }),
-        text: {
-          format: {
-            type: "json_schema",
-            name: "business_action",
-            strict: true,
-            schema: proposalModelSchema(
-              // The actions the model may choose on this attempt; the server's check still knows every action.
-              actions.filter(action =>
-                (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
-                (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
-                !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
-                !(action === "workflow_load" && context.workflow) &&
-                !(attempt >= 4 && ["search","workflow_load"].includes(action))),
-              Boolean(context.workflowRepair),
-            ),
-          },
-        },
-      });
-      if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
-      rawProposal = JSON.parse(response.output_text);
-      proposal = readProposal(rawProposal);
-      proposal.requestedText = text;
-    } catch (e) {
-      if (rawProposal && typeof rawProposal === "object" && (rawProposal as { action?: unknown }).action === "workflow_draft" && e instanceof AssistantError) {
-        repairWorkflow(e.message, rawProposal);
-        continue;
-      }
-      if (rawProposal && typeof rawProposal === "object" && e instanceof AssistantError) {
-        repairProposal((rawProposal as { action?: unknown }).action === "search" ? "invalid_search" : `invalid_proposal: ${e.message}`, rawProposal);
-        continue;
-      }
-      if (e instanceof AssistantError) throw e;
-      throw new AssistantError(
-        "Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.",
-      );
-    }
-    // Only the model-authored caption uses Markdown. Server outcomes and operation fields stay literal.
-    const finish = (result: PlanResult): PlanResult => ({
-      ...result,
-      ...(result.message === proposal.message && !result.saved
-        ? formatOwnerReply(result.message, proposal.action === "clarify" ? resultBlocks : []) : {}),
-      ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
-    });
-    // The configuration review asked a question: the owner gets it as a reply, nothing is prepared or changed.
-    const askInstead = (error: unknown): Promise<PlanResult> => {
-      if (!(error instanceof ConfigurationClarification)) throw error;
-      const capability = proposal.action.startsWith("configuration_") ? "assistant.configuration_apply" : assistantCapability(proposal.action, proposalOperationKey(proposal));
-      return trackAssistantPreparation(access.businessId, capability, randomUUID(), async () => finish({ message: error.message, clarifying: true }));
-    };
-    if (proposal.action === "configuration_resume") {
-      const id = proposal.changes.find(c=>c.field === "plan_id")?.value;
-      if (!id || proposal.id !== null) throw new AssistantError("Zgjidh konfigurimin që dëshiron të vazhdosh.");
-      const plan = await loadConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
-      let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
-      try { review = await reviewConfigurationRequest(access.businessId, text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request}); }
-      catch (error) { return askInstead(error); }
-      await renewConfigurationPlan(access.businessId,access.userId,plan,review,access.accessToken);
-      if (plan.steps.some(s => containsAuthoredContent(s.definition))) return configurationContentPreview(access, await loadConfigurationPlan(access.businessId, access.userId, id, access.accessToken));
-      const result=await executeConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
-      return finish({message:result.message,configuration:result,saved:true,replacePlan:true,
-        outcome:{status:result.state,action:"configuration_apply",reference:{table:"business_operation_plans",id}}});
-    }
-    if (proposal.action === "configuration_apply") {
-      const raw = proposal.changes.find(c => c.field === "steps")?.value;
-      if (!raw || proposal.id !== null) throw new AssistantError("Mungojnë hapat e konfigurimit.");
-      let steps: ReturnType<typeof parseConfigurationSteps>;
-      try { steps = parseConfigurationSteps(JSON.parse(raw)); }
-      catch (error) {
-        if (attempt >= 3) throw new AssistantError("Plani i konfigurimit nuk kaloi validimin. Nuk u ndryshua biznesi.");
-        context.configurationRepair = {rejected:raw, diagnostic:error instanceof OperationError ? error.message : "Invalid configuration structure", instruction:"Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed."};
-        continue;
-      }
-      for (const step of steps) if (step.key === "workflow.configure") step.input.request = text;
-      let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
-      try { review = await reviewConfigurationRequest(access.businessId, text, history, steps, context); }
-      catch (error) { return askInstead(error); }
-      const plan = await prepareConfigurationPlan(access.businessId, access.userId, steps, review, access.accessToken);
-      if (steps.some(containsAuthoredContent)) return configurationContentPreview(access, plan);
-      const result = await executeConfigurationPlan(access.businessId, access.userId, plan.id, access.accessToken);
-      return finish({ message: [result.message,review.remainingQuestion].filter(Boolean).join("\n\n"), configuration: result, saved: true, replacePlan: true,
-        outcome: {status: result.state, action: "configuration_apply", reference: {table: "business_operation_plans", id: plan.id}} });
-    }
-    if (proposal.action === "automation_plan") {
-      const automation = await buildAutomationProposal({ mode: "plan", businessId: access.businessId, userId: access.userId,
-        request: text, intent: proposal.automation });
-      const actionPlan = toActionPlan(automation, text, proposal.automation!.clarificationQuestions);
-      // Do not echo model-authored claims of readiness/success or issue a mutation ticket.
-      return { actionPlan, message: "Ja plani për shqyrtim. Kontrollo gatishmërinë e secilit hap më poshtë. Asgjë nuk është ruajtur, aktivizuar ose publikuar." };
-    }
-    if (proposal.action === "clarify" && proposal.automation && access.modules.includes("workflows")) {
-      const card = (context.workflow as WorkflowCard | undefined) ?? await loadAssistantWorkflow(access);
-      const automation = await buildAutomationProposal({ businessId: access.businessId, userId: access.userId,
-        revision: card.workspace.revision, publishedVersionId: card.workspace.publishedVersionId,
-        request: text, intent: proposal.automation, before: card.workspace.graph, after: card.workspace.graph, operations: [] });
-      return finish({ message: automationMessage(automation), automation, clarifying: true, workflow: { ...card, simulation: simulateAutomation(card.workspace.graph, card.workspace.graph, automation), semanticSummary: summarizeWorkflowChanges(card.workspace.graph, card.workspace.graph, card.workspace.revision, card.workspace.publishedVersionId, automation) } });
-    }
-    if (proposal.action === "product_import") {
-      assertEnabled(access, proposal.action);
-      const csvs = materials.filter(m => /\.csv$/i.test(m.name));
-      if (csvs.length !== 1) return finish({ message: "Ngarko një CSV për vlerësim dhe miratim në grup.", clarifying: true });
-      try {
-        const source = await openImportSource(access, csvs[0].text, csvs[0].name);
-        if (proposal.changes.length) {
-          const selected = JSON.parse(proposal.changes[0].value);
-          if (!Array.isArray(selected) || !selected.length || selected.some(f => !importFields.includes(f))) throw Error("Fusha importi të pavlefshme.");
-          source.fields = [...new Set(selected)] as ImportField[];
-        }
-        return finish({ message: "Skedari është gati për vlerësim. Para ruajtjes do të shohësh ndryshimet për miratim.", productImport: source }); }
-      catch (e) { throw new AssistantError((e as Error).message); }
-    }
-    if (proposal.action.startsWith("workflow_")) {
-      assertEnabled(access, proposal.action);
-      if (!["workflow_load", "workflow_read", "workflow_catalog"].includes(proposal.action) && validatedContext?.workflowSelection?.dirty) throw new AssistantError("Ke ndryshime të paruajtura në editor. Ruaji para se Agjenti të ndryshojë rrjedhën.");
-      if (proposal.action === "workflow_load" || (!context.workflow && !["workflow_read", "workflow_catalog"].includes(proposal.action))) {
-        context.workflow = await loadAssistantWorkflow(access);
-        continue;
-      }
-      if (proposal.action === "workflow_draft") {
-        if (!proposal.automation) {
-          repairWorkflow("workflow_draft requires a non-null automation object with requestedBehaviors, assumptions and clarificationQuestions.", proposal);
-          continue;
-        }
-        try {
-          const base = (context.workflow as WorkflowCard).workspace.graph;
-          const candidate = applyWorkflowOperations(base, proposal.changes.find(change => change.field === "operations")?.value ?? "", text);
-          const problems = workflowProblems(candidate);
-          // An intentionally empty reset is a draft, never publishable. All actual
-          // processes must have valid wiring before offering the owner's review.
-          const emptyReset = candidate.version === 2 && !candidate.flows.length && (() => { const ops = JSON.parse(proposal.changes.find(change => change.field === "operations")?.value ?? "[]"); return ops.length === 1 && ops[0].op === "reset"; })();
-          if (problems.length && !emptyReset) {
-            repairWorkflow("Correct the reported node IDs and ports. Rewrite the full operations against the original graph, not the invalid candidate. Remove unreachable unused nodes or reconnect them; do not repeat the same invalid patch.", { proposal, candidate, validation: validateVisualGraph(candidate).errors });
-            continue;
-          }
-        } catch (error) {
-          if (!(error instanceof WorkflowProposalError)) throw error;
-          repairWorkflow(error.message, proposal);
-          continue;
-        }
-      }
-      const pendingGraph = pendingWorkflow?.values.graph ?? recoveredPlan?.visualDraft?.graph;
-      // Publish a pending candidate through the same draft writer first. Its
-      // identity, scope and current request are independently reviewed below.
-      if (pendingGraph && proposal.action === "workflow_publish") proposal = { ...proposal, action: "workflow_draft", changes: [] };
-      return finish(await applyRequestedWorkflow(access, proposal, text, history, (context.workflow as WorkflowCard | undefined)?.workspace.revision, pendingGraph));
-    }
-    if (proposal.action === "search") {
-      // The same search twice returns the same server facts: point the model at the result it already has.
-      const searchKey = JSON.stringify([...proposal.changes].sort((x, y) => x.field.localeCompare(y.field)));
-      if (searchKey === lastSearchKey) {
-        repairProposal("repeated_search", proposal);
-        continue;
-      }
-      lastSearchKey = searchKey;
-      const searched = await searchContext(access, proposal, productSetup);
-      resultBlocks = searchBlocks(searched, productSetup ?? unknownProductSetup());
-      const shownAsTable = resultBlocks.length > 0;
-      context.searchResult = { ...searched,
-        ...(shownAsTable ? { display: "table" } : {}),
-        note: `Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.${shownAsTable
-          ? " display table: if you reply with clarify, the owner sees these rows (and groups) as a table under your message, so do not list them again; give the answer and the exact counts in one or two sentences, naming products only when the answer is about specific ones." : ""}` };
-      continue;
-    }
-    if (proposal.action === "operation") {
-      const key = proposal.changes.find(change => change.field === "key")?.value;
-      if (!key || !registeredOperations.has(key)) {
-        repairProposal("unregistered_operation", proposal);
-        continue;
-      }
-    }
-    if (selectedProducts.length && !["clarify", "operation", "operation_plan", "operation_resume"].includes(proposal.action)) return { message: "Për ndryshimet e produkteve zgjidh një produkt. Një workflow mund ta lidhësh me disa produkte njëherësh." };
-    let expected: Row | undefined;
-    if (proposal.action.endsWith("_update")) {
-      const kind = proposal.action.split("_")[0];
-      const initial = context[kind] as { rows: Row[] } | undefined;
-      const searched = context.searchResult as
-        | { kind: string; rows: Row[] }
-        | undefined;
-      expected = [
-        ...(searched?.kind === kind ? searched.rows : []),
-        ...(initial?.rows ?? []),
-      ].find(
-        (row) =>
-          row.id === (kind === "profile" ? access.businessId : proposal.id),
-      );
-      if (!expected)
-        throw new AssistantError(
-          "Elementi nuk u identifikua qartë. Specifiko emrin e saktë.",
-        );
-    }
-    if (proposal.action === "operation" && proposal.changes.find(c => c.field === "key")?.value === "product.remove") {
-      if (!access.modules.includes("products")) throw new AssistantError("Produktet nuk janë aktivë në këtë biznes.");
-      const change = proposal.changes.find(c => c.field === "input");
-      if (change) {
-        const input = JSON.parse(change.value);
-        if (input.scope === "listed") {
-          if (validatedContext?.page !== "products") throw new AssistantError("Hap katalogun ose përcakto produktet që dëshiron të heqësh.");
-          change.value = JSON.stringify({ scope: "listed", query: validatedContext.searchQuery ?? "", status: validatedContext.filters?.status ?? "all" });
-        }
-      }
-    }
-    // Review grounding before issuing the ticket; execution saves that exact ticket.
-    if (proposal.action === "operation" || proposal.action === "operation_plan") {
-      const values = Object.fromEntries(proposal.changes.map(c => [c.field, c.value]));
-      const steps = proposal.action === "operation"
-        ? [{ key: values.key, input: JSON.parse(values.input) }]
-        : JSON.parse(values.steps);
-      if (Array.isArray(steps) && steps.some(containsAuthoredContent))
-        try { await reviewConfigurationRequest(access.businessId, text, history, steps, context); }
-        catch (error) { return askInstead(error); }
-    }
-    const prepared = await prepareProposal(access, proposal, timezone, expected);
-    return finish(prepared);
+    const proposal = await askModel(planning, client, attempt);
+    if (proposal === RETRY) continue;
+    const step = await handleProposal(planning, proposal, attempt, registeredOperations);
+    if (step !== RETRY) return step;
   }
   return {
     message:

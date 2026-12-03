@@ -1,0 +1,1692 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a context read fails 1`] = `
+{
+  "result": {
+    "error": "Të dhënat nuk u lexuan. Provo përsëri pas pak.",
+  },
+  "sent": [],
+}
+`;
+
+exports[`a pending ticket that is not a workflow 1`] = `
+{
+  "result": {
+    "error": "Ky propozim nuk është rrjedhë.",
+  },
+  "sent": [],
+}
+`;
+
+exports[`a pending workflow is shown as the draft 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "c30e86181e7be5af",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflow",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": {
+        "pendingDraft": true,
+        "revision": 4,
+      },
+    },
+  ],
+}
+`;
+
+exports[`a pending workflow whose revision changed 1`] = `
+{
+  "result": {
+    "error": "Rrjedha ndryshoi. Përgatite propozimin përsëri.",
+  },
+  "sent": [],
+}
+`;
+
+exports[`a selected flow that no longer exists 1`] = `
+{
+  "result": {
+    "error": "Rrjedha e zgjedhur nuk ekziston më. Zgjidhe përsëri në editor.",
+  },
+  "sent": [],
+}
+`;
+
+exports[`a workflow change with unsaved editor changes 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "7d2fd61cbfabf38b",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflow",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": {
+        "pendingDraft": false,
+        "revision": 4,
+      },
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "18f95e286fa24d3c",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflow",
+        "workflowAuthoring",
+        "workflowRepair",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": {
+          "diagnostic": "Mungojnë ndryshimet e rrjedhës.",
+          "instruction": "Correct this proposal against the original loaded graph; do not execute it.",
+          "rejected": {
+            "action": "workflow_draft",
+            "automation": {
+              "assumptions": [],
+              "clarificationQuestions": [],
+              "requestedBehaviors": [],
+            },
+            "changes": [],
+            "choices": [],
+            "id": null,
+            "message": "Në rregull.",
+            "planRelation": null,
+          },
+        },
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": {
+        "pendingDraft": false,
+        "revision": 4,
+      },
+    },
+  ],
+}
+`;
+
+exports[`a workflow draft without its automation is repaired 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "c217294248e5a0d4",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflow",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": {
+        "pendingDraft": false,
+        "revision": 4,
+      },
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "043266012acbb204",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflow",
+        "workflowAuthoring",
+        "workflowRepair",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": {
+          "diagnostic": "workflow_draft requires a non-null automation object with requestedBehaviors, assumptions and clarificationQuestions.",
+          "instruction": "Correct this proposal against the original loaded graph; do not execute it.",
+          "rejected": {
+            "action": "workflow_draft",
+            "changes": [
+              {
+                "field": "operations",
+                "value": "[]",
+              },
+            ],
+            "choices": [],
+            "id": null,
+            "message": "Në rregull.",
+            "planRelation": null,
+            "requestedText": "Kërkesa e pronarit",
+          },
+        },
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": {
+        "pendingDraft": false,
+        "revision": 4,
+      },
+    },
+  ],
+}
+`;
+
+exports[`an operation plan with authored content is reviewed and prepared 1`] = `
+{
+  "result": {
+    "message": "Në rregull.",
+    "preview": {
+      "fields": [],
+      "subject": "Studio",
+      "title": "Plani",
+    },
+    "token": "<sealed>",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`an operation with authored content is reviewed first 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Çfarë teksti?",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`an unregistered operation is repaired 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "1fe3b6a46c8b09d5",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "proposalRepair",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": {
+          "diagnostic": "unregistered_operation",
+          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations.",
+          "rejected": {
+            "action": "operation",
+            "changes": [
+              {
+                "field": "key",
+                "value": "orders.delete",
+              },
+              {
+                "field": "input",
+                "value": "{}",
+              },
+            ],
+            "choices": [],
+            "id": null,
+            "message": "Në rregull.",
+            "planRelation": null,
+            "requestedText": "Kërkesa e pronarit",
+          },
+        },
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`an update does not find its row 1`] = `
+{
+  "result": {
+    "error": "Elementi nuk u identifikua qartë. Specifiko emrin e saktë.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`an update finds its row 1`] = `
+{
+  "result": {
+    "message": "Në rregull.",
+    "preview": {
+      "fields": [
+        {
+          "after": "8–18",
+          "before": "9–17",
+          "label": "Përmbajtja",
+        },
+      ],
+      "subject": "Orari",
+      "title": "Ndrysho njohuritë",
+    },
+    "token": "<sealed>",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_apply invalid on every attempt 1`] = `
+{
+  "result": {
+    "error": "Plani i konfigurimit nuk kaloi validimin. Nuk u ndryshua biznesi.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "86b32619d7f66a58",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "configurationRepair",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": {
+          "diagnostic": "Konfigurimi duhet të ketë 1–16 hapa.",
+          "instruction": "Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed.",
+          "rejected": "[]",
+        },
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 2,
+      "hash": "7c9c5bb9cdb6c178",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "configurationRepair",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": {
+          "diagnostic": "Konfigurimi duhet të ketë 1–16 hapa.",
+          "instruction": "Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed.",
+          "rejected": "[]",
+        },
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 1,
+      "hash": "148b60ce06135df3",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "configurationRepair",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": {
+          "diagnostic": "Konfigurimi duhet të ketë 1–16 hapa.",
+          "instruction": "Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed.",
+          "rejected": "[]",
+        },
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_apply repaired once, then valid 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "f4d96aadbf8ffc63",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "configurationRepair",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": {
+          "diagnostic": "Ky veprim nuk kryhet nga konfigurimi automatik.",
+          "instruction": "Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed.",
+          "rejected": "[{"key":"x"}]",
+        },
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 2,
+      "hash": "65a3644561308226",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "configurationRepair",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": {
+          "diagnostic": "Ky veprim nuk kryhet nga konfigurimi automatik.",
+          "instruction": "Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed.",
+          "rejected": "[{"key":"agent.behavior","input":{"voice":false}}]",
+        },
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_apply sets the request on a workflow step 1`] = `
+{
+  "result": {
+    "configuration": {
+      "message": "U zbatua.",
+      "state": "completed",
+    },
+    "message": "U zbatua.",
+    "outcome": {
+      "action": "configuration_apply",
+      "reference": {
+        "id": "plan-1",
+        "table": "business_operation_plans",
+      },
+      "status": "completed",
+    },
+    "replacePlan": true,
+    "saved": true,
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "904d71bc0a8a1438",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_apply the review asks a question 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "9010c492b3b710ab",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "configurationRepair",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": {
+          "diagnostic": "Ky veprim nuk kryhet nga konfigurimi automatik.",
+          "instruction": "Repair this same plan. References may contain only id:{step:priorZeroBasedIndex,output:'id'}, must target a preceding creation of the same entity type, must include that index in after, and must omit input.id. Omit references entirely when unused. Do not invent business facts or change scope. No effects have executed.",
+          "rejected": "[{"key":"agent.behavior","input":{"voice":false}}]",
+        },
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_apply with authored content asks for review 1`] = `
+{
+  "result": {
+    "message": "Shqyrto përmbajtjen e përgatitur nga biseda. Ruhet vetëm versioni që miraton.",
+    "preview": {
+      "fields": [
+        {
+          "after": "{
+  "title": "Pagesa",
+  "body": "Me transfertë."
+}",
+          "before": "—",
+          "label": "1. Ruaj njohurinë",
+        },
+      ],
+      "title": "Mirato përmbajtjen dhe ndryshimet",
+    },
+    "token": "<sealed>",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_apply without steps 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "3c5f2833ed8ae17c",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "proposalRepair",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": {
+          "diagnostic": "invalid_proposal: Nuk ka ndryshime për të ruajtur.",
+          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations.",
+          "rejected": {
+            "action": "configuration_apply",
+            "automation": null,
+            "changes": [],
+            "choices": [],
+            "id": null,
+            "message": "Në rregull.",
+            "planRelation": null,
+          },
+        },
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_resume runs the renewed plan 1`] = `
+{
+  "result": {
+    "configuration": {
+      "message": "U zbatua.",
+      "state": "completed",
+    },
+    "message": "U zbatua.",
+    "outcome": {
+      "action": "configuration_apply",
+      "reference": {
+        "id": "plan-1",
+        "table": "business_operation_plans",
+      },
+      "status": "completed",
+    },
+    "replacePlan": true,
+    "saved": true,
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_resume the review asks a question 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Cilën njohuri?",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_resume with authored content asks for review 1`] = `
+{
+  "result": {
+    "message": "Shqyrto përmbajtjen e përgatitur nga biseda. Ruhet vetëm versioni që miraton.",
+    "preview": {
+      "fields": [
+        {
+          "after": "{
+  "title": "Pagesa",
+  "body": "Me transfertë."
+}",
+          "before": "—",
+          "label": "1. Ruaj njohurinë",
+        },
+      ],
+      "title": "Mirato përmbajtjen dhe ndryshimet",
+    },
+    "token": "<sealed>",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`configuration_resume without a plan 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "38d6d986983336e3",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "proposalRepair",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": {
+          "diagnostic": "invalid_proposal: Nuk ka ndryshime për të ruajtur.",
+          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations.",
+          "rejected": {
+            "action": "configuration_resume",
+            "automation": null,
+            "changes": [],
+            "choices": [],
+            "id": null,
+            "message": "Në rregull.",
+            "planRelation": null,
+          },
+        },
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`five searches use every attempt 1`] = `
+{
+  "result": {
+    "message": "Nuk arrita ta përcaktoj veprimin. Më trego emrin e rrjedhës ose elementit dhe ndryshimin që dëshiron.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 3,
+      "hash": "949e7d4733203c11",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "searchResult",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": {
+        "kind": "knowledge",
+        "note": "Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.",
+        "partial": false,
+        "query": "a",
+        "rows": [
+          {
+            "body": "9–17",
+            "business_id": "business",
+            "id": "33333333-3333-4333-8333-333333333333",
+            "intent_key": null,
+            "is_active": true,
+            "title": "Orari",
+            "updated_at": "2026-11-24T09:00:00Z",
+          },
+        ],
+      },
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 2,
+      "hash": "0a7ccfd3d9f3d041",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "searchResult",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": {
+        "kind": "knowledge",
+        "note": "Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.",
+        "partial": false,
+        "query": "b",
+        "rows": [
+          {
+            "body": "9–17",
+            "business_id": "business",
+            "id": "33333333-3333-4333-8333-333333333333",
+            "intent_key": null,
+            "is_active": true,
+            "title": "Orari",
+            "updated_at": "2026-11-24T09:00:00Z",
+          },
+        ],
+      },
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 1,
+      "hash": "2179406ec509adc6",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "searchResult",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": {
+        "kind": "knowledge",
+        "note": "Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.",
+        "partial": false,
+        "query": "c",
+        "rows": [
+          {
+            "body": "9–17",
+            "business_id": "business",
+            "id": "33333333-3333-4333-8333-333333333333",
+            "intent_key": null,
+            "is_active": true,
+            "title": "Orari",
+            "updated_at": "2026-11-24T09:00:00Z",
+          },
+        ],
+      },
+      "selected": undefined,
+      "workflow": undefined,
+    },
+    {
+      "attemptsRemaining": 0,
+      "hash": "8c896de5a38e2996",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "searchResult",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": {
+        "kind": "knowledge",
+        "note": "Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.",
+        "partial": false,
+        "query": "d",
+        "rows": [
+          {
+            "body": "9–17",
+            "business_id": "business",
+            "id": "33333333-3333-4333-8333-333333333333",
+            "intent_key": null,
+            "is_active": true,
+            "title": "Orari",
+            "updated_at": "2026-11-24T09:00:00Z",
+          },
+        ],
+      },
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`one selected product is described for the model 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "9c9535962c0eb89d",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "22222222-2222-4222-8222-222222222222",
+        "11111111-1111-4111-8111-111111111111",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "Kapele",
+      },
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`removing products without the products module 1`] = `
+{
+  "result": {
+    "error": "Produktet nuk janë aktivë në këtë biznes.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "a5fc9424738e5029",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "workflowAuthoring",
+      ],
+      "productRows": undefined,
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`removing the listed products elsewhere 1`] = `
+{
+  "result": {
+    "error": "Hap katalogun ose përcakto produktet që dëshiron të heqësh.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "44106785d5991978",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": undefined,
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`removing the listed products on the catalog page 1`] = `
+{
+  "result": {
+    "message": "Veprimi: Studio. Shqyrto listën dhe konfirmo. Asgjë nuk është ndryshuar ende.",
+    "preview": {
+      "fields": [],
+      "subject": "Studio",
+      "title": "Veprimi",
+    },
+    "replacePlan": true,
+    "token": "<sealed>",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "2283d8db7544873b",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`several selected products lead the product rows 1`] = `
+{
+  "result": {
+    "clarifying": true,
+    "message": "Në rregull.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "7f62fcbd94d9957d",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "22222222-2222-4222-8222-222222222222",
+        "11111111-1111-4111-8111-111111111111",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`several selected products refuse a single-item change 1`] = `
+{
+  "result": {
+    "message": "Për ndryshimet e produkteve zgjidh një produkt. Një workflow mund ta lidhësh me disa produkte njëherësh.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "7f62fcbd94d9957d",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "22222222-2222-4222-8222-222222222222",
+        "11111111-1111-4111-8111-111111111111",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`several selected products without the products module 1`] = `
+{
+  "result": {
+    "error": "Produktet nuk janë aktivë në këtë biznes.",
+  },
+  "sent": [],
+}
+`;
+
+exports[`the model's answer did not complete 1`] = `
+{
+  "result": {
+    "error": "Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
+
+exports[`the model's answer is not JSON 1`] = `
+{
+  "result": {
+    "error": "Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.",
+  },
+  "sent": [
+    {
+      "attemptsRemaining": 4,
+      "hash": "28c29bd73e21ba24",
+      "keys": [
+        "businessSettings",
+        "capabilities",
+        "capabilityDefinitions",
+        "knowledge",
+        "ownerOperations",
+        "product",
+        "productFields",
+        "workflowAuthoring",
+      ],
+      "productRows": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+      "repairs": {
+        "configuration": undefined,
+        "proposal": undefined,
+        "workflow": undefined,
+      },
+      "search": undefined,
+      "selected": undefined,
+      "workflow": undefined,
+    },
+  ],
+}
+`;
