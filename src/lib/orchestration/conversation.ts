@@ -4,13 +4,12 @@ import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { defaultHandoffMessage } from "./automatic-process";
 import { randomUUID } from "node:crypto";
 import type { AgentTurnParams, AgentTurnResult } from "@/lib/conversations/process-agent-turn";
-import { emptyState } from "@/lib/workflows/state";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { agentConfigurationColumns, configurationRead } from "@/lib/agents/configuration";
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
-import { isIsolatedExecution, recordExternalAction, snapshotExternalActions } from "@/lib/runtime/execution-context";
+import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/ai/model-roles";
 import { initialSnapshot, TransitionError, type InstanceStatus, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
@@ -19,15 +18,11 @@ import { businessTime } from "./observation";
 import { recordPresentation, definitionFor, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
-import { processPreparedRequest } from "./prepared-request";
 import { composeProcessReply } from "./respond";
-import { orderDomain } from "./order-domain";
-import { bookingDomain } from "./booking-domain";
-import { readBookingChanges } from "./booking-change-domain";
-import { serviceDomain } from "./service-domain";
-import { orderStatusDomain } from "./order-status-domain";
-import { businessProvisionDomain } from "./business-provision-domain";
-import { emptyDomainContext, type AvailabilityRow, type DomainSetup, type EffectScope } from "./turn-domains";
+import { turnDomains } from "./domain-list";
+import { missingKnowledge, settleKnowledgeGap } from "./knowledge-gap";
+import { turnResult } from "./turn-result";
+import { emptyDomainContext, type AvailabilityRow, type EffectScope } from "./turn-domains";
 import { loadProcessVersion, compileProcessVersion, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import type { ProcessVersion } from "./linear-definition";
 import { processTrainingContext } from "./training-context";
@@ -40,7 +35,6 @@ import { businessProcessContext } from "@/lib/discovery/business-process";
 import { agentProfileContext, readProfile, statedSections } from "@/lib/business-profile/model";
 import { readAgentContact } from "@/lib/conversations/profile";
 import { prospectTurnContext } from "@/lib/prospects/turn-context";
-import { replyProductPhotos } from "@/lib/conversations/reply-photos";
 import { openKnowledgeRequests } from "@/lib/conversations/knowledge-requests";
 import { liveFactsFor } from "@/lib/knowledge/live-facts";
 import { loadAutomaticVersion } from "./automatic-process";
@@ -77,10 +71,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The business's optional customer details shape the order questions and the review.
   const optionalCustomer = await readOptionalCustomerFields(params.businessId);
   for (const version of versions.values()) withCustomerPolicy(version, optionalCustomer);
-  // The channel identity counts only for this conversation; a booking change reads the customer's own bookings with it.
+  // The channel identity counts only for this conversation.
   const ownIdentity = params.customerIdentity && (!params.processTransport || params.customerIdentity.conversationId === params.processTransport.conversationId) ? params.customerIdentity : undefined;
-  const changes = await readBookingChanges(params.businessId, [...versions.values()], ownIdentity);
-  const definitions = changes.definitions([...versions.values()].flatMap(compileProcessVersion));
+  const { definitions, domains } = await turnDomains({ businessId: params.businessId, mode, modules, versions: [...versions.values()], currentVersions, current, transport,
+    customerIdentity: params.customerIdentity, ownIdentity }, [...versions.values()].flatMap(compileProcessVersion));
   const editorStep = (version: ProcessVersion, stepId: string) => visualNodeForStep(version, stepId);
   if (!existing && leftoverSession(params.state)) throw new TransitionError("process_session_restart_required");
   const started = Date.now(), deadline = started + 38000;
@@ -92,10 +86,6 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // A conversation still inside an owner's process stops when the module is off; its progress is kept.
   if (!ownAllowed && definitions.some(d => !versions.get(d.versionId)?.automatic)) throw new CapabilityEnforcementError("module_disabled", "Workflow është çaktivizuar. Progresi yt është ruajtur.");
   let state: Snapshot = existing ? structuredClone(existing) : { ...initialSnapshot(params.businessId, transport?.conversationId ?? randomUUID(), mode), revision: transport?.revision ?? 0 };
-  const setup: DomainSetup = { businessId: params.businessId, mode, modules, versions: [...versions.values()], currentVersions, definitions, current, transport,
-    customerIdentity: params.customerIdentity, ownIdentity };
-  // Each request kind in one place; the order is the order of their catalog pins (products, then services).
-  const domains = [orderDomain(setup), bookingDomain(setup), changes.domain(setup), serviceDomain(setup), orderStatusDomain(setup), businessProvisionDomain(setup)];
   const catalogPins = [
     ...(state.catalogPresentation?.entities.map(entity => ({ kind: state.catalogPresentation!.kind, id: entity.id })) ?? []),
     ...Object.values(state.instances).flatMap(instance => domains.flatMap(domain => domain.pins?.(instance) ?? [])),
@@ -259,12 +249,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
     capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });
   }
-  // The owner's choice for a question the business's sources do not answer, with the questions already waiting for
-  // the owner. Unreadable requests leave the reply as before (it says it does not have the information), never silent.
+  // The questions already waiting for the owner; unreadable, the reply cannot wait for the owner.
   const requests = params.knowledgeResume ? null : await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
   if (!requests && !params.knowledgeResume) trace?.({ stage: "context", label: "Knowledge requests unavailable; reply cannot wait for the owner", status: "error" });
-  const missing = requests ? { requests, handoffMessage: handoffWording ?? defaultHandoffMessage,
-    mode: behavior.missingKnowledge === "handoff" && modules && !modules.includes("inbox") ? "wait" as const : behavior.missingKnowledge } : undefined;
+  const missing = missingKnowledge(requests, behavior, modules, handoffWording ?? defaultHandoffMessage);
   const resume = params.knowledgeResume;
   // Verified current values of the chosen knowledge that reads a live source; an outdated one is read again first
   // (live only). An unreadable store gives none, so such a question goes to the owner like any missing knowledge.
@@ -282,41 +270,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     if (used || fact.status === "unavailable") capabilityEvents.push({ capability: "customer.live_source", conversationId: state.conversationId, ref: `knowledge:${fact.knowledgeId}`,
       point: !used ? "unavailable" : fact.status === "stale" ? "stale_used" : "used" });
   }
-  // The reply's reading of a question the sources do not answer counts only with the customer's own words and a
-  // request the server offered (or a new one); then the owner's choice applies.
-  const unanswered = composed.unanswered && missing && quoted(composed.unanswered.evidence)
-    && (composed.unanswered.requestId === null || missing.requests.some(request => request.id === composed.unanswered!.requestId)) ? composed.unanswered : undefined;
-  if (composed.unanswered && !unanswered)
-    capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "refused",
-      reason: quoted(composed.unanswered.evidence) ? "request_not_offered" : "quote_not_in_message" });
-  // The customer is told the business will find out at most once per question: the server adds the reply's
-  // acknowledgement only when the owner chose so and this chat has not been told for that question already.
-  const toldBefore = Boolean(unanswered?.requestId && missing?.requests.some(request => request.id === unanswered.requestId && request.acknowledgedHere));
-  const acknowledgement = missing?.mode === "acknowledge" && unanswered && !toldBefore ? unanswered.acknowledgement : "";
-  if (acknowledgement) composed.reply = composed.targetIds.length ? `${acknowledgement}\n\n${composed.reply.trim()}` : [composed.reply.trim(), acknowledgement].filter(Boolean).join("\n\n");
-  // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait
-  // (or the customer was already told): no process question, approval, offer, handoff or other notice is left unsaid.
-  const suspended = Boolean(unanswered) && (missing?.mode === "wait" || missing?.mode === "acknowledge") && !composed.reply.trim()
-    && !composed.targetIds.length && !notices.length && !handoff;
-  // A resume whose question the customer no longer needs answered writes nothing; the server closes the wait.
-  const resumeAnswered = Boolean(resume) && composed.resumeRelevant === true && Boolean(composed.reply.trim());
-  if (resume) trace?.({ stage: "ai", label: "Knowledge resume", data: { linkId: resume.linkId, relevant: composed.resumeRelevant ?? null } });
-  if (!composed.reply.trim() && !suspended && !(resume && !resumeAnswered)) throw new Error("empty_process_reply");
-  if (resume && !resumeAnswered) composed.reply = "";
-  const gapHandoff = Boolean(unanswered) && missing?.mode === "handoff";
-  if (gapHandoff) {
-    handoff = true;
-    if (mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
-  }
-  const knowledgeGap = unanswered && missing ? { question: unanswered.question, requestId: unanswered.requestId, evidence: unanswered.evidence,
-    acknowledged: Boolean(acknowledgement), handoff: gapHandoff } : undefined;
-  if (knowledgeGap) {
-    if (mode === "test") recordExternalAction({ kind: "knowledge.request", disposition: "SIMULATED", detail: suspended ? "no_customer_message" : missing!.mode });
-    capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id,
-      point: suspended ? "suspended" : gapHandoff ? "handed_off" : knowledgeGap.acknowledged ? "acknowledged" : "partial" });
-  }
-  trace?.({ stage: "ai", label: "Missing knowledge", data: { mode: missing?.mode ?? null, offered: missing?.requests.map(request => request.id) ?? [],
-    reading: composed.unanswered ? { requestId: composed.unanswered.requestId, accepted: Boolean(unanswered) } : null, acknowledged: Boolean(acknowledgement), toldBefore, suspended } });
+  const settled = settleKnowledgeGap({ composed, missing, quoted, resume, othersToSay: notices.length > 0 || handoff, mode,
+    conversationId: state.conversationId, eventId: event.id, trace });
+  const { knowledgeGap, suspended, resumeAnswered } = settled;
+  capabilityEvents.push(...settled.events);
+  if (settled.gapHandoff) handoff = true;
   // The isolated session token is issued together with this reply. Live channels require the SQL delivery receipt.
   const expectedRevision = state.revision;
   delete state.pendingTurn;
@@ -340,36 +298,13 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     instances: Object.values(state.instances).map(i => ({ id: i.id, definitionId: i.definitionId, versionId: i.versionId, stepId: i.stepId, status: i.status, waitId: i.wait?.id })),
     presentedTargetIds: composed.targetIds, mode } });
   trace?.({ stage: "ai", label: "Process reply composed", data: { responseId: composed.responseId, usage: { input_tokens: composed.inputTokens, output_tokens: composed.outputTokens, total_tokens: composed.inputTokens + composed.outputTokens } } });
-  const productPhotos = composed.presented?.kind === "product"
-    ? await replyProductPhotos({ businessId: params.businessId, productIds: composed.presented.items.map(item => item.id), communication: agent?.communication,
-      conversationId: mode === "live" ? transport?.conversationId : null })
-    : [];
-  const active = state.focusId ? state.instances[state.focusId] : Object.values(state.instances).at(-1);
-  const definition = active ? definitionFor(state, active, env) : undefined;
-  const version = active ? versions.get(active.versionId) : current;
-  const nextState = { ...emptyState(), runtime: state, step_key: active?.stepId ?? null,
-    recentMessages: state.history };
-  return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(transport ? { processCheckpoint: { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } } : {}), reply: composed.reply, nextState, previousResponseId: null, productName: null, capabilityEvents,
-    ...(unhappy ? { escalation: unhappy } : {}),
-    ...(lead ? { interest: lead } : {}),
-    ...(knowledgeGap ? { knowledgeGap } : {}),
-    ...(suspended ? { suspended: true as const } : {}),
-    ...(resume ? { knowledgeResume: { linkId: resume.linkId, answered: resumeAnswered } } : {}),
-    ...(composed.presented?.kind === "product" ? { presentedProducts: [...composed.presented.items] } : {}),
-    ...(productPhotos.length ? { productPhotos } : {}),
-    ...(composed.presented?.kind === "service" ? { presentedServices: [...composed.presented.items] } : {}),
-    workflowProgress: definition?.fields.map(f => ({ key: f.id, label: f.label, kind: "text" as const,
-      status: active?.facts[f.id] ? "done" as const : active?.wait?.fieldId === f.id ? "current" as const : "pending" as const,
-      value: active?.facts[f.id] ? String(active.facts[f.id].value) : null })) ?? [],
-    ...(active && version ? { visualWorkflow: { graph: version.graph, traversedNodeIds: traversed,
-      state: { versionId: version.id, nodeId: editorStep(version, active.stepId), status: active.status === "completed" ? "completed" as const : active.status === "handoff" ? "handoff" as const : "waiting" as const,
-        visited: [...new Set((active.visited ?? []).map(id => editorStep(version, id)))], values: Object.fromEntries(Object.values(active.facts).map(f => [f.fieldId, String(f.value)])), awaiting: !!active.wait } } } : {}),
-    externalActions: snapshotExternalActions(),
-    ...(handoff ? { handoff: true, advisoryHandoff: mode === "test" } : {}),
+  return turnResult({ businessId: params.businessId, mode, state, env, versions, current, composed, conversationId: transport?.conversationId,
+    checkpoint: transport ? { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } : undefined,
+    capabilityEvents, escalation: unhappy, interest: lead, knowledgeGap, suspended, handoff, traversed, editorStep, communication: agent?.communication,
+    resume: resume ? { linkId: resume.linkId, answered: resumeAnswered } : undefined, started,
     debug: { model: modelUsed ?? modelFor("customer"), source: "ai", fallbackReason: null, agentConfigured: !!agent?.instructions, knowledgeCount: grounding.knowledge.records.length,
       knowledgeTitles: grounding.knowledge.records.map(record => record.title).slice(0, 12),
-      productCount: grounding.products.records.length, trainingMemoryIds: training.rules.map(r => r.id), workflowSteps: definition?.steps.map(s => s.id) ?? [], elapsedMs: Date.now() - started },
-  };
+      productCount: grounding.products.records.length, trainingMemoryIds: training.rules.map(r => r.id) } });
 }
 
 function leftoverSession(state?: AgentTurnParams["state"]) {
