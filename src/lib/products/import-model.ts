@@ -4,6 +4,7 @@ import { parseAmount } from "./page-extract";
 import { fieldKey, type BusinessField } from "@/lib/items/fields";
 import { MAX_CHOICES, splitChoices } from "./variants";
 import { priceModeLabels, type PriceMode } from "./pricing";
+import type { ImportPlan } from "./import-plan";
 
 export const importFields = ["name", "sku", "price_amount", "price_max", "price_unit", "currency", "description", "image_url"] as const;
 export type ImportField = typeof importFields[number];
@@ -25,7 +26,7 @@ export type ImportRow = { line: number; name: string; status: "create" | "update
 export type ImportPreview = { rows: ImportRow[]; token?: string; advice?: string; fieldLabels?: Record<string, string> };
 export type ImportSource = { token: string; headers: string[]; mapping: ImportOptions["mapping"]; count: number; name: string; raw: string; fields?: ImportField[];
   /** The reading plan the owner approved before for these same column titles. */
-  plan?: import("./import-plan").ImportPlan; options?: ImportOptions };
+  plan?: ImportPlan; options?: ImportOptions };
 /** The owner's words for a stored value in the review (e.g. the price mode). */
 export const importValueLabel = (field: string, value: unknown) => field === "price_mode" && typeof value === "string" && value in priceModeLabels ? priceModeLabels[value as PriceMode] : value;
 
