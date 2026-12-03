@@ -92,207 +92,237 @@ async function targetAgent(businessId: string, id?: string) {
   return agent;
 }
 
+/** What the parts of one proposal have prepared so far: the database's changes and the owner's preview lines, in order. */
+type Draft = { changes: Record<string, unknown>[]; lines: PreviewLine[] };
+
+type KnowledgeSave = Extract<ConfigurationRequest, { type: "knowledge.save" }>;
+/** The live source a knowledge part sets: absent keeps the stored one, null removes it. */
+type LivePart = { live_source: LiveSource | null } | Record<string, never>;
+function readLivePart(value: KnowledgeSave["live_source"]): LivePart {
+  if (value === undefined) return {};
+  if (value === null) return { live_source: null };
+  const parsed = parseLiveSource(value);
+  if ("error" in parsed) throw new ConfigurationError(parsed.error);
+  return { live_source: parsed.source };
+}
+const liveLabel = (source: unknown) => source && typeof source === "object" ? `${short((source as LiveSource).purpose, 60)} · ${short((source as LiveSource).url, 80)}` : "—";
+
+async function saveKnowledge(businessId: string, request: KnowledgeSave, draft: Draft) {
+  const title = typeof request.title === "string" ? request.title.trim() : "", body = typeof request.body === "string" ? request.body.trim() : "";
+  if (!title || !body || title.length > 8000 || body.length > 8000) throw new ConfigurationError("Plotëso titullin dhe përmbajtjen e njohurisë (deri në 8000 karaktere).");
+  if (request.is_active !== undefined && typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh nëse njohuria përdoret nga Agjenti.");
+  if (request.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
+  const live = readLivePart(request.live_source);
+  if (request.id) await editKnowledge(businessId, request, { title, body, live }, draft);
+  else createKnowledge(request, { title, body, live }, draft);
+}
+
+/** An existing entry: its stamp is checked, and only what differs is shown. */
+async function editKnowledge(businessId: string, request: KnowledgeSave, { title, body, live }: { title: string; body: string; live: LivePart }, draft: Draft) {
+  const before = await row<{ id: string; title: string; body: string; is_active: boolean; intent_key: string | null; updated_at: string; live_source: LiveSource | null }>("knowledge_entries", businessId, request.id, "id,title,body,is_active,intent_key,updated_at,live_source");
+  if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
+  if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen përpara ruajtjes.", "stale");
+  draft.changes.push({ type: "knowledge.save", id: before.id, title, body, ...(request.is_active !== undefined ? { is_active: request.is_active } : {}), ...live, expected: request.expected ?? before.updated_at, owner: true });
+  if ("live_source" in live && JSON.stringify(live.live_source) !== JSON.stringify(before.live_source))
+    draft.lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: liveLabel(before.live_source), after: liveLabel(live.live_source) });
+  if (before.title !== title) draft.lines.push({ label: `Njohuria “${short(before.title, 60)}” · titulli`, before: short(before.title), after: short(title) });
+  if (before.body !== body) draft.lines.push({ label: `Njohuria “${short(title, 60)}”`, before: short(before.body), after: short(body) });
+  if (request.is_active !== undefined && request.is_active !== before.is_active) draft.lines.push({ label: `Njohuria “${short(title, 60)}” · përdoret nga Agjenti`, before: onOff(before.is_active), after: onOff(request.is_active) });
+}
+
+/** A new entry: its id comes from the request, so a retried request creates it once. */
+function createKnowledge(request: KnowledgeSave, { title, body, live }: { title: string; body: string; live: LivePart }, draft: Draft) {
+  if (request.newId !== undefined && !isId(request.newId)) throw new ConfigurationError("Identiteti i njohurisë nuk është i vlefshëm.");
+  draft.changes.push({ type: "knowledge.save", id: request.newId ?? randomUUID(), title, body, is_active: request.is_active ?? true, intent_key: request.intent_key ?? null,
+    source: request.source ?? knowledgeSource("owner"), ...live });
+  draft.lines.push({ label: "Njohuri e re", before: "—", after: `${short(title, 60)}: ${short(body)}${request.is_active === false ? " (e fikur)" : ""}` });
+  if ("live_source" in live && live.live_source) draft.lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: "—", after: liveLabel(live.live_source) });
+}
+
+async function setKnowledgeActive(businessId: string, request: Extract<ConfigurationRequest, { type: "knowledge.active" }>, draft: Draft) {
+  if (typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh ndezur ose fikur.");
+  const before = await row<{ id: string; title: string; is_active: boolean; intent_key: string | null; updated_at: string }>("knowledge_entries", businessId, request.id, "id,title,is_active,intent_key,updated_at");
+  if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
+  if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen.", "stale");
+  draft.changes.push({ type: "knowledge.active", id: before.id, is_active: request.is_active, expected: request.expected ?? before.updated_at });
+  draft.lines.push({ label: `Njohuria “${short(before.title, 60)}” · përdoret nga Agjenti`, before: onOff(before.is_active), after: onOff(request.is_active) });
+}
+
+async function deleteKnowledge(businessId: string, request: Extract<ConfigurationRequest, { type: "knowledge.delete" }>, draft: Draft) {
+  const before = await row<{ id: string; title: string; intent_key: string | null; updated_at: string }>("knowledge_entries", businessId, request.id, "id,title,intent_key,updated_at");
+  if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
+  if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen.", "stale");
+  draft.changes.push({ type: "knowledge.delete", id: before.id, expected: request.expected ?? before.updated_at });
+  draft.lines.push({ label: "Njohuri që hiqet", before: short(before.title), after: "—" });
+}
+
+async function updateAgent(businessId: string, request: Extract<ConfigurationRequest, { type: "agent.update" }>, draft: Draft) {
+  const agent = await targetAgent(businessId, request.id);
+  if (request.instructions !== undefined && (typeof request.instructions !== "string" || !request.instructions.trim() || request.instructions.length > 8000))
+    throw new ConfigurationError("Plotëso udhëzimet e agjentit (deri në 8000 karaktere).");
+  if (request.communication !== undefined && (!request.communication || typeof request.communication !== "object" || Array.isArray(request.communication)))
+    throw new ConfigurationError("Mënyra e komunikimit nuk është e vlefshme.");
+  let current: ReturnType<typeof parseCommunicationPolicy>;
+  try { current = parseCommunicationPolicy(agent.communication); } catch { current = { ...defaultCommunicationPolicy }; }
+  let communication: ReturnType<typeof parseCommunicationPolicy>;
+  try { communication = parseCommunicationPolicy({ ...current, ...(request.communication ?? {}) }); } catch (error) { throw new ConfigurationError(error instanceof Error ? error.message : "Mënyra e komunikimit nuk është e vlefshme."); }
+  if (request.expected && !sameStamp(request.expected, agent.updated_at)) throw new ConfigurationError("Udhëzimet ndryshuan ndërkohë. Rifresko dhe rishqyrtoji.", "stale");
+  const instructions = request.instructions?.trim() ?? agent.instructions;
+  draft.changes.push({ type: "agent.update", id: agent.id, instructions, communication, expected: request.expected ?? agent.updated_at });
+  if (instructions !== agent.instructions) draft.lines.push({ label: `Udhëzimet e ${agent.name}`, before: short(agent.instructions, 400), after: short(instructions, 400) });
+  for (const [key, value] of Object.entries(communication)) {
+    const was = (current as Record<string, unknown>)[key];
+    if (JSON.stringify(was) !== JSON.stringify(value)) draft.lines.push({ label: `Komunikimi · ${key}`, before: short(was), after: short(value) });
+  }
+}
+
+async function decideAgentDraft(businessId: string, request: Extract<ConfigurationRequest, { type: "agent.draft" }>, draft: Draft) {
+  if (request.action !== "apply" && request.action !== "discard") throw new ConfigurationError("Zgjidh Zbato ose Hidh poshtë.");
+  const agent = await targetAgent(businessId, request.id);
+  if (!agent.configuration_draft) throw new ConfigurationError("Nuk ka më ndryshime në pritje. Rifresko faqen.", "stale");
+  if (request.expected && !sameStamp(request.expected, agent.updated_at)) throw new ConfigurationError("Udhëzimet ndryshuan ndërkohë. Rifresko faqen.", "stale");
+  draft.changes.push({ type: "agent.draft", id: agent.id, action: request.action, expected: request.expected ?? agent.updated_at });
+  draft.lines.push({ label: `Ndryshimet në pritje te ${agent.name}`, before: "Në pritje", after: request.action === "apply" ? "Zbatohen" : "Hidhen poshtë" });
+}
+
+async function setBehavior(businessId: string, request: Extract<ConfigurationRequest, { type: "behavior.set" }>, draft: Draft) {
+  if (request.voice !== undefined && typeof request.voice !== "boolean") throw new ConfigurationError("Zgjidh Po ose Jo për mesazhet zanore.");
+  if (request.escalation !== undefined && !["handoff", "notify", "off"].includes(request.escalation)) throw new ConfigurationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.");
+  if (request.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(request.missingKnowledge)) throw new ConfigurationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.");
+  if (request.orders !== undefined && typeof request.orders !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr porosi.");
+  const { data } = await createServiceSupabase().from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle();
+  const before = (data?.agent_behavior ?? {}) as Record<string, unknown>;
+  draft.changes.push({ type: "behavior.set", ...(request.voice !== undefined ? { voice: request.voice } : {}), ...(request.escalation ? { escalation: request.escalation } : {}),
+    ...(request.missingKnowledge ? { missingKnowledge: request.missingKnowledge } : {}), ...(request.orders !== undefined ? { orders: request.orders } : {}) });
+  if (request.voice !== undefined) draft.lines.push({ label: "Lexon mesazhet zanore", before: onOff(before.voice ?? true), after: onOff(request.voice) });
+  if (request.escalation) draft.lines.push({ label: "Klienti që i duhet një njeri", before: escalationWords[String(before.escalation ?? "handoff")] ?? "—", after: escalationWords[request.escalation] });
+  if (request.missingKnowledge) draft.lines.push({ label: "Kur Agjenti nuk e di përgjigjen", before: missingKnowledgeWords[String(before.missingKnowledge ?? "wait")] ?? "—", after: missingKnowledgeWords[request.missingKnowledge] });
+  if (request.orders !== undefined) draft.lines.push({ label: "Agjenti merr porosi", before: onOff(before.orders ?? true), after: onOff(request.orders) });
+}
+
+async function setServiceBooking(businessId: string, request: Extract<ConfigurationRequest, { type: "service.booking" }>, draft: Draft) {
+  if (typeof request.booking_enabled !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr rezervime për këtë shërbim.");
+  const before = await row<{ id: string; name: string; booking_enabled: boolean; updated_at: string }>("booking_services", businessId, request.id, "id,name,booking_enabled,updated_at");
+  if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Shërbimi ndryshoi. Rifresko faqen.", "stale");
+  draft.changes.push({ type: "service.booking", id: before.id, booking_enabled: request.booking_enabled, expected: request.expected ?? before.updated_at });
+  draft.lines.push({ label: `Shërbimi “${short(before.name, 60)}” · Agjenti merr rezervime`, before: onOff(before.booking_enabled),
+    after: request.booking_enabled ? "Po" : "Jo · jep vetëm informacion; rezervimin e merr stafi" });
+}
+
+async function setCalendarBooking(businessId: string, request: Extract<ConfigurationRequest, { type: "calendar.agent_booking" }>, draft: Draft) {
+  if (typeof request.enabled !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr rezervime.");
+  const { data, error } = await createServiceSupabase().from("business_calendar_settings").select("agent_booking_enabled").eq("business_id", businessId).maybeSingle();
+  if (error) throw new ConfigurationError("Kalendari nuk u lexua.", "unavailable");
+  if (!data) throw new ConfigurationError("Cakto fillimisht orarin te Rezervimet → Orari.", "missing");
+  draft.changes.push({ type: "calendar.agent_booking", enabled: request.enabled });
+  draft.lines.push({ label: "Agjenti merr rezervime në kalendar", before: onOff(data.agent_booking_enabled), after: onOff(request.enabled) });
+}
+
+async function saveTraining(businessId: string, request: Extract<ConfigurationRequest, { type: "training.save" }>, draft: Draft) {
+  const { type: _type, ...input } = request;
+  void _type;
+  validateTrainingInput(input);
+  let expected: number | undefined;
+  if (input.id) expected = (await row<{ revision: number }>("agent_training_memories", businessId, input.id, "revision")).revision;
+  if (input.id && input.revision !== undefined && input.revision !== expected) throw new ConfigurationError("Ky mësim është ndryshuar. Rifresko listën.", "stale");
+  draft.changes.push({ type: "training.save", id: input.id ?? randomUUID(), kind: input.kind, instruction: input.instruction.trim(),
+    customer_message: input.kind === "example" ? input.customerMessage?.trim() ?? "" : "", desired_response: input.kind === "example" ? input.desiredResponse?.trim() ?? "" : "",
+    visual_flow_id: input.visualFlowId ?? null, visual_node_id: input.visualNodeId ?? null,
+    ...(input.id ? { expected_revision: expected } : { source: input.receipt ? "test_feedback" : "manual" }) });
+  draft.lines.push({ label: input.kind === "example" ? "Shembull përgjigjeje" : input.kind === "workflow" ? "Mësim për procesin" : "Preferencë stili", before: input.id ? "Mësim ekzistues" : "—", after: short(input.instruction) });
+}
+
+async function changeTraining(businessId: string, request: Extract<ConfigurationRequest, { type: "training.active" | "training.delete" }>, draft: Draft) {
+  const before = await row<{ id: string; instruction: string; revision: number; is_active: boolean }>("agent_training_memories", businessId, request.id, "id,instruction,revision,is_active");
+  if (request.revision !== undefined && request.revision !== before.revision) throw new ConfigurationError("Ky mësim është ndryshuar ose është hequr. Rifresko listën.", "stale");
+  if (request.type === "training.active") {
+    if (typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh aktiv ose joaktiv.");
+    draft.changes.push({ type: "training.active", id: before.id, is_active: request.is_active, expected_revision: before.revision });
+    draft.lines.push({ label: `Mësimi “${short(before.instruction, 60)}”`, before: before.is_active ? "Aktiv" : "Joaktiv", after: request.is_active ? "Aktiv" : "Joaktiv" });
+  } else {
+    draft.changes.push({ type: "training.delete", id: before.id, expected_revision: before.revision });
+    draft.lines.push({ label: "Mësim që hiqet", before: short(before.instruction), after: "—" });
+  }
+}
+
+async function decideProposal(businessId: string, request: Extract<ConfigurationRequest, { type: "proposal.decide" }>, draft: Draft) {
+  if (request.decision !== "accept" && request.decision !== "reject") throw new ConfigurationError("Zgjidh Prano ose Refuzo.");
+  if (!Number.isFinite(Date.parse(request.expected))) throw new ConfigurationError("Propozimi nuk është i vlefshëm. Rifresko faqen.", "stale");
+  const before = await row<{ id: string; title: string; body: string }>("knowledge_entries", businessId, request.id, "id,title,body");
+  draft.changes.push({ type: "proposal.decide", id: before.id, decision: request.decision, expected: request.expected,
+    ...(request.decision === "accept" && request.title !== undefined ? { title: request.title } : {}), ...(request.decision === "accept" && request.body !== undefined ? { body: request.body } : {}) });
+  draft.lines.push({ label: `Propozim nga burimet: “${short(request.title ?? before.title, 60)}”`, before: "Në pritje", after: request.decision === "accept" ? "Pranohet dhe përdoret nga Agjenti" : "Refuzohet dhe hiqet" });
+}
+
+async function answerKnowledgeRequest(businessId: string, request: Extract<ConfigurationRequest, { type: "knowledge_request.answer" }>, draft: Draft) {
+  if (!["business", "customer", "dismiss"].includes(request.scope)) throw new ConfigurationError("Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.");
+  const before = await row<{ id: string; question: string; status: string }>("knowledge_requests", businessId, request.id, "id,question,status");
+  if (before.status !== "open") throw new ConfigurationError("Kjo pyetje është përgjigjur ose mbyllur ndërkohë. Rifresko faqen.", "stale");
+  const { data: waits, error } = await createServiceSupabase().from("knowledge_request_conversations").select("id,conversations!inner(last_inbound_at,channel)")
+    .eq("business_id", businessId).eq("request_id", before.id).eq("status", "waiting");
+  if (error) throw new ConfigurationError("Bisedat që presin nuk u lexuan. Provo përsëri.", "unavailable");
+  // The same rule the database applies when the answer is saved: only Instagram/WhatsApp chats within 24 hours.
+  const chats = (waits ?? []).map(row => row.conversations as unknown as { last_inbound_at: string | null; channel: string });
+  const reachable = chats.filter(chat => chat.channel !== "panel" && chat.last_inbound_at && Date.parse(chat.last_inbound_at) > Date.now() - 24 * 3600_000).length;
+  const waiting = chats.length, lapsed = waiting - reachable;
+  if (request.scope === "dismiss") {
+    draft.changes.push({ type: "knowledge_request.answer", id: before.id, scope: "dismiss" });
+    draft.lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
+      after: waiting ? `Mbyllet pa përgjigje; ${waiting} ${waiting === 1 ? "klient" : "klientë"} nuk marrin shkrim nga Agjenti` : "Mbyllet pa përgjigje" });
+    return;
+  }
+  const answer = typeof request.answer === "string" ? request.answer.trim() : "";
+  if (!answer || answer.length > 8000) throw new ConfigurationError("Shkruaj përgjigjen (deri në 8000 karaktere).");
+  if (request.scope === "business" && !draft.changes.some(change => change.type === "knowledge.save" && change.id === request.knowledge))
+    throw new ConfigurationError("Përgjigja si njohuri ruhet bashkë me njohurinë e re.");
+  draft.changes.push({ type: "knowledge_request.answer", id: before.id, scope: request.scope, answer, ...(request.scope === "business" ? { knowledge: request.knowledge } : {}) });
+  draft.lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
+    after: `${request.scope === "business" ? "Përgjigjet nga njohuria e re" : "Përgjigjet vetëm për klientët që e pyetën"}${reachable ? `; Agjenti u shkruan ${reachable} ${reachable === 1 ? "klienti që pret" : "klientëve që presin"}` : ""}${lapsed ? `; ${lapsed} ${lapsed === 1 ? "bisedë nuk e lejon" : "biseda nuk e lejojnë"} më (kaluan 24 orë ose është bisedë prove): shkruaju nga Bisedat` : ""}` });
+}
+
+async function setProfile(businessId: string, request: Extract<ConfigurationRequest, { type: "profile.set" }>, draft: Draft) {
+  const { data, error } = await createServiceSupabase().from("businesses").select("public_profile,public_profile_updated_at").eq("id", businessId).maybeSingle();
+  if (error || !data) throw new ConfigurationError("Profili nuk u lexua.", "unavailable");
+  if (request.expected && !sameStamp(request.expected, data.public_profile_updated_at)) throw new ConfigurationError("Profili ndryshoi ndërkohë. Rifresko dhe rishqyrtoje.", "stale");
+  const before = readProfile(data.public_profile);
+  const patch = request.patch && typeof request.patch === "object" ? request.patch : null;
+  if (!patch && request.profile === undefined) throw new ConfigurationError("Profili mungon.");
+  let profile;
+  try { profile = parseProfile(patch ? { ...before, ...Object.fromEntries(Object.entries(patch).filter(([key]) => ["identity", "contacts", "location", "hours"].includes(key))) } : request.profile); }
+  catch (error) { throw new ConfigurationError(error instanceof ProfileError ? error.message : "Profili nuk është i vlefshëm."); }
+  draft.changes.push({ type: "profile.set", profile, expected: request.expected ?? data.public_profile_updated_at });
+  draft.lines.push(...profileChanges(before, profile));
+}
+
+/** Each kind of part and the step that prepares it: reads what it touches, checks it, adds its change and preview lines. */
+const parts: { [T in ConfigurationRequest["type"]]: (businessId: string, request: Extract<ConfigurationRequest, { type: T }>, draft: Draft) => Promise<void> } = {
+  "knowledge.save": saveKnowledge,
+  "knowledge.active": setKnowledgeActive,
+  "knowledge.delete": deleteKnowledge,
+  "agent.update": updateAgent,
+  "agent.draft": decideAgentDraft,
+  "behavior.set": setBehavior,
+  "service.booking": setServiceBooking,
+  "calendar.agent_booking": setCalendarBooking,
+  "training.save": saveTraining,
+  "training.active": changeTraining,
+  "training.delete": changeTraining,
+  "proposal.decide": decideProposal,
+  "knowledge_request.answer": answerKnowledgeRequest,
+  "profile.set": setProfile,
+};
+
 /** Reads every object a request touches, records its stamp and states each change before → after. */
 export async function prepareConfiguration(businessId: string, requests: ConfigurationRequest[], options: { fence?: boolean } = {}): Promise<PreparedConfiguration> {
   if (!Array.isArray(requests) || !requests.length || requests.length > 60) throw new ConfigurationError("Ndryshimi duhet të ketë 1–60 pjesë.");
   const baseRevision = options.fence === false ? null : await currentConfigurationRevision(businessId);
-  const changes: Record<string, unknown>[] = [], lines: PreviewLine[] = [];
+  const draft: Draft = { changes: [], lines: [] };
   for (const request of requests) {
     if (!request || typeof request !== "object") throw new ConfigurationError("Pjesë e pavlefshme e ndryshimit.");
-    switch (request.type) {
-      case "knowledge.save": {
-        const title = typeof request.title === "string" ? request.title.trim() : "", body = typeof request.body === "string" ? request.body.trim() : "";
-        if (!title || !body || title.length > 8000 || body.length > 8000) throw new ConfigurationError("Plotëso titullin dhe përmbajtjen e njohurisë (deri në 8000 karaktere).");
-        if (request.is_active !== undefined && typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh nëse njohuria përdoret nga Agjenti.");
-        if (request.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
-        let live: { live_source: LiveSource | null } | Record<string, never> = {};
-        if (request.live_source !== undefined) {
-          if (request.live_source === null) live = { live_source: null };
-          else {
-            const parsed = parseLiveSource(request.live_source);
-            if ("error" in parsed) throw new ConfigurationError(parsed.error);
-            live = { live_source: parsed.source };
-          }
-        }
-        const liveLabel = (source: unknown) => source && typeof source === "object" ? `${short((source as LiveSource).purpose, 60)} · ${short((source as LiveSource).url, 80)}` : "—";
-        if (request.id) {
-          const before = await row<{ id: string; title: string; body: string; is_active: boolean; intent_key: string | null; updated_at: string; live_source: LiveSource | null }>("knowledge_entries", businessId, request.id, "id,title,body,is_active,intent_key,updated_at,live_source");
-          if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
-          if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen përpara ruajtjes.", "stale");
-          changes.push({ type: "knowledge.save", id: before.id, title, body, ...(request.is_active !== undefined ? { is_active: request.is_active } : {}), ...live, expected: request.expected ?? before.updated_at, owner: true });
-          if ("live_source" in live && JSON.stringify(live.live_source) !== JSON.stringify(before.live_source))
-            lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: liveLabel(before.live_source), after: liveLabel(live.live_source) });
-          if (before.title !== title) lines.push({ label: `Njohuria “${short(before.title, 60)}” · titulli`, before: short(before.title), after: short(title) });
-          if (before.body !== body) lines.push({ label: `Njohuria “${short(title, 60)}”`, before: short(before.body), after: short(body) });
-          if (request.is_active !== undefined && request.is_active !== before.is_active) lines.push({ label: `Njohuria “${short(title, 60)}” · përdoret nga Agjenti`, before: onOff(before.is_active), after: onOff(request.is_active) });
-        } else {
-          if (request.newId !== undefined && !isId(request.newId)) throw new ConfigurationError("Identiteti i njohurisë nuk është i vlefshëm.");
-          changes.push({ type: "knowledge.save", id: request.newId ?? randomUUID(), title, body, is_active: request.is_active ?? true, intent_key: request.intent_key ?? null,
-            source: request.source ?? knowledgeSource("owner"), ...live });
-          lines.push({ label: "Njohuri e re", before: "—", after: `${short(title, 60)}: ${short(body)}${request.is_active === false ? " (e fikur)" : ""}` });
-          if ("live_source" in live && live.live_source) lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: "—", after: liveLabel(live.live_source) });
-        }
-        break;
-      }
-      case "knowledge.active": {
-        if (typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh ndezur ose fikur.");
-        const before = await row<{ id: string; title: string; is_active: boolean; intent_key: string | null; updated_at: string }>("knowledge_entries", businessId, request.id, "id,title,is_active,intent_key,updated_at");
-        if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
-        if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen.", "stale");
-        changes.push({ type: "knowledge.active", id: before.id, is_active: request.is_active, expected: request.expected ?? before.updated_at });
-        lines.push({ label: `Njohuria “${short(before.title, 60)}” · përdoret nga Agjenti`, before: onOff(before.is_active), after: onOff(request.is_active) });
-        break;
-      }
-      case "knowledge.delete": {
-        const before = await row<{ id: string; title: string; intent_key: string | null; updated_at: string }>("knowledge_entries", businessId, request.id, "id,title,intent_key,updated_at");
-        if (before.intent_key === "service") throw new ConfigurationError("Njohuritë e shërbimeve ndryshohen te Shërbimet.");
-        if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Njohuria ndryshoi ose u hoq. Rifresko faqen.", "stale");
-        changes.push({ type: "knowledge.delete", id: before.id, expected: request.expected ?? before.updated_at });
-        lines.push({ label: "Njohuri që hiqet", before: short(before.title), after: "—" });
-        break;
-      }
-      case "agent.update": {
-        const agent = await targetAgent(businessId, request.id);
-        if (request.instructions !== undefined && (typeof request.instructions !== "string" || !request.instructions.trim() || request.instructions.length > 8000))
-          throw new ConfigurationError("Plotëso udhëzimet e agjentit (deri në 8000 karaktere).");
-        if (request.communication !== undefined && (!request.communication || typeof request.communication !== "object" || Array.isArray(request.communication)))
-          throw new ConfigurationError("Mënyra e komunikimit nuk është e vlefshme.");
-        let current: ReturnType<typeof parseCommunicationPolicy>;
-        try { current = parseCommunicationPolicy(agent.communication); } catch { current = { ...defaultCommunicationPolicy }; }
-        let communication: ReturnType<typeof parseCommunicationPolicy>;
-        try { communication = parseCommunicationPolicy({ ...current, ...(request.communication ?? {}) }); } catch (error) { throw new ConfigurationError(error instanceof Error ? error.message : "Mënyra e komunikimit nuk është e vlefshme."); }
-        if (request.expected && !sameStamp(request.expected, agent.updated_at)) throw new ConfigurationError("Udhëzimet ndryshuan ndërkohë. Rifresko dhe rishqyrtoji.", "stale");
-        const instructions = request.instructions?.trim() ?? agent.instructions;
-        changes.push({ type: "agent.update", id: agent.id, instructions, communication, expected: request.expected ?? agent.updated_at });
-        if (instructions !== agent.instructions) lines.push({ label: `Udhëzimet e ${agent.name}`, before: short(agent.instructions, 400), after: short(instructions, 400) });
-        for (const [key, value] of Object.entries(communication)) {
-          const was = (current as Record<string, unknown>)[key];
-          if (JSON.stringify(was) !== JSON.stringify(value)) lines.push({ label: `Komunikimi · ${key}`, before: short(was), after: short(value) });
-        }
-        break;
-      }
-      case "agent.draft": {
-        if (request.action !== "apply" && request.action !== "discard") throw new ConfigurationError("Zgjidh Zbato ose Hidh poshtë.");
-        const agent = await targetAgent(businessId, request.id);
-        if (!agent.configuration_draft) throw new ConfigurationError("Nuk ka më ndryshime në pritje. Rifresko faqen.", "stale");
-        if (request.expected && !sameStamp(request.expected, agent.updated_at)) throw new ConfigurationError("Udhëzimet ndryshuan ndërkohë. Rifresko faqen.", "stale");
-        changes.push({ type: "agent.draft", id: agent.id, action: request.action, expected: request.expected ?? agent.updated_at });
-        lines.push({ label: `Ndryshimet në pritje te ${agent.name}`, before: "Në pritje", after: request.action === "apply" ? "Zbatohen" : "Hidhen poshtë" });
-        break;
-      }
-      case "behavior.set": {
-        if (request.voice !== undefined && typeof request.voice !== "boolean") throw new ConfigurationError("Zgjidh Po ose Jo për mesazhet zanore.");
-        if (request.escalation !== undefined && !["handoff", "notify", "off"].includes(request.escalation)) throw new ConfigurationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.");
-        if (request.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(request.missingKnowledge)) throw new ConfigurationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.");
-        if (request.orders !== undefined && typeof request.orders !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr porosi.");
-        const { data } = await createServiceSupabase().from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle();
-        const before = (data?.agent_behavior ?? {}) as Record<string, unknown>;
-        changes.push({ type: "behavior.set", ...(request.voice !== undefined ? { voice: request.voice } : {}), ...(request.escalation ? { escalation: request.escalation } : {}),
-          ...(request.missingKnowledge ? { missingKnowledge: request.missingKnowledge } : {}), ...(request.orders !== undefined ? { orders: request.orders } : {}) });
-        if (request.voice !== undefined) lines.push({ label: "Lexon mesazhet zanore", before: onOff(before.voice ?? true), after: onOff(request.voice) });
-        if (request.escalation) lines.push({ label: "Klienti që i duhet një njeri", before: escalationWords[String(before.escalation ?? "handoff")] ?? "—", after: escalationWords[request.escalation] });
-        if (request.missingKnowledge) lines.push({ label: "Kur Agjenti nuk e di përgjigjen", before: missingKnowledgeWords[String(before.missingKnowledge ?? "wait")] ?? "—", after: missingKnowledgeWords[request.missingKnowledge] });
-        if (request.orders !== undefined) lines.push({ label: "Agjenti merr porosi", before: onOff(before.orders ?? true), after: onOff(request.orders) });
-        break;
-      }
-      case "service.booking": {
-        if (typeof request.booking_enabled !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr rezervime për këtë shërbim.");
-        const before = await row<{ id: string; name: string; booking_enabled: boolean; updated_at: string }>("booking_services", businessId, request.id, "id,name,booking_enabled,updated_at");
-        if (request.expected && !sameStamp(request.expected, before.updated_at)) throw new ConfigurationError("Shërbimi ndryshoi. Rifresko faqen.", "stale");
-        changes.push({ type: "service.booking", id: before.id, booking_enabled: request.booking_enabled, expected: request.expected ?? before.updated_at });
-        lines.push({ label: `Shërbimi “${short(before.name, 60)}” · Agjenti merr rezervime`, before: onOff(before.booking_enabled),
-          after: request.booking_enabled ? "Po" : "Jo · jep vetëm informacion; rezervimin e merr stafi" });
-        break;
-      }
-      case "calendar.agent_booking": {
-        if (typeof request.enabled !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr rezervime.");
-        const { data, error } = await createServiceSupabase().from("business_calendar_settings").select("agent_booking_enabled").eq("business_id", businessId).maybeSingle();
-        if (error) throw new ConfigurationError("Kalendari nuk u lexua.", "unavailable");
-        if (!data) throw new ConfigurationError("Cakto fillimisht orarin te Rezervimet → Orari.", "missing");
-        changes.push({ type: "calendar.agent_booking", enabled: request.enabled });
-        lines.push({ label: "Agjenti merr rezervime në kalendar", before: onOff(data.agent_booking_enabled), after: onOff(request.enabled) });
-        break;
-      }
-      case "training.save": {
-        const { type: _type, ...input } = request;
-        void _type;
-        validateTrainingInput(input);
-        let expected: number | undefined;
-        if (input.id) expected = (await row<{ revision: number }>("agent_training_memories", businessId, input.id, "revision")).revision;
-        if (input.id && input.revision !== undefined && input.revision !== expected) throw new ConfigurationError("Ky mësim është ndryshuar. Rifresko listën.", "stale");
-        changes.push({ type: "training.save", id: input.id ?? randomUUID(), kind: input.kind, instruction: input.instruction.trim(),
-          customer_message: input.kind === "example" ? input.customerMessage?.trim() ?? "" : "", desired_response: input.kind === "example" ? input.desiredResponse?.trim() ?? "" : "",
-          visual_flow_id: input.visualFlowId ?? null, visual_node_id: input.visualNodeId ?? null,
-          ...(input.id ? { expected_revision: expected } : { source: input.receipt ? "test_feedback" : "manual" }) });
-        lines.push({ label: input.kind === "example" ? "Shembull përgjigjeje" : input.kind === "workflow" ? "Mësim për procesin" : "Preferencë stili", before: input.id ? "Mësim ekzistues" : "—", after: short(input.instruction) });
-        break;
-      }
-      case "training.active":
-      case "training.delete": {
-        const before = await row<{ id: string; instruction: string; revision: number; is_active: boolean }>("agent_training_memories", businessId, request.id, "id,instruction,revision,is_active");
-        if (request.revision !== undefined && request.revision !== before.revision) throw new ConfigurationError("Ky mësim është ndryshuar ose është hequr. Rifresko listën.", "stale");
-        if (request.type === "training.active") {
-          if (typeof request.is_active !== "boolean") throw new ConfigurationError("Zgjidh aktiv ose joaktiv.");
-          changes.push({ type: "training.active", id: before.id, is_active: request.is_active, expected_revision: before.revision });
-          lines.push({ label: `Mësimi “${short(before.instruction, 60)}”`, before: before.is_active ? "Aktiv" : "Joaktiv", after: request.is_active ? "Aktiv" : "Joaktiv" });
-        } else {
-          changes.push({ type: "training.delete", id: before.id, expected_revision: before.revision });
-          lines.push({ label: "Mësim që hiqet", before: short(before.instruction), after: "—" });
-        }
-        break;
-      }
-      case "proposal.decide": {
-        if (request.decision !== "accept" && request.decision !== "reject") throw new ConfigurationError("Zgjidh Prano ose Refuzo.");
-        if (!Number.isFinite(Date.parse(request.expected))) throw new ConfigurationError("Propozimi nuk është i vlefshëm. Rifresko faqen.", "stale");
-        const before = await row<{ id: string; title: string; body: string }>("knowledge_entries", businessId, request.id, "id,title,body");
-        changes.push({ type: "proposal.decide", id: before.id, decision: request.decision, expected: request.expected,
-          ...(request.decision === "accept" && request.title !== undefined ? { title: request.title } : {}), ...(request.decision === "accept" && request.body !== undefined ? { body: request.body } : {}) });
-        lines.push({ label: `Propozim nga burimet: “${short(request.title ?? before.title, 60)}”`, before: "Në pritje", after: request.decision === "accept" ? "Pranohet dhe përdoret nga Agjenti" : "Refuzohet dhe hiqet" });
-        break;
-      }
-      case "knowledge_request.answer": {
-        if (!["business", "customer", "dismiss"].includes(request.scope)) throw new ConfigurationError("Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.");
-        const before = await row<{ id: string; question: string; status: string }>("knowledge_requests", businessId, request.id, "id,question,status");
-        if (before.status !== "open") throw new ConfigurationError("Kjo pyetje është përgjigjur ose mbyllur ndërkohë. Rifresko faqen.", "stale");
-        const { data: waits, error } = await createServiceSupabase().from("knowledge_request_conversations").select("id,conversations!inner(last_inbound_at,channel)")
-          .eq("business_id", businessId).eq("request_id", before.id).eq("status", "waiting");
-        if (error) throw new ConfigurationError("Bisedat që presin nuk u lexuan. Provo përsëri.", "unavailable");
-        // The same rule the database applies when the answer is saved: only Instagram/WhatsApp chats within 24 hours.
-        const chats = (waits ?? []).map(row => row.conversations as unknown as { last_inbound_at: string | null; channel: string });
-        const reachable = chats.filter(chat => chat.channel !== "panel" && chat.last_inbound_at && Date.parse(chat.last_inbound_at) > Date.now() - 24 * 3600_000).length;
-        const waiting = chats.length, lapsed = waiting - reachable;
-        if (request.scope === "dismiss") {
-          changes.push({ type: "knowledge_request.answer", id: before.id, scope: "dismiss" });
-          lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
-            after: waiting ? `Mbyllet pa përgjigje; ${waiting} ${waiting === 1 ? "klient" : "klientë"} nuk marrin shkrim nga Agjenti` : "Mbyllet pa përgjigje" });
-          break;
-        }
-        const answer = typeof request.answer === "string" ? request.answer.trim() : "";
-        if (!answer || answer.length > 8000) throw new ConfigurationError("Shkruaj përgjigjen (deri në 8000 karaktere).");
-        if (request.scope === "business" && !changes.some(change => change.type === "knowledge.save" && change.id === request.knowledge))
-          throw new ConfigurationError("Përgjigja si njohuri ruhet bashkë me njohurinë e re.");
-        changes.push({ type: "knowledge_request.answer", id: before.id, scope: request.scope, answer, ...(request.scope === "business" ? { knowledge: request.knowledge } : {}) });
-        lines.push({ label: `Pyetja e klientëve “${short(before.question, 80)}”`, before: "Pa përgjigje",
-          after: `${request.scope === "business" ? "Përgjigjet nga njohuria e re" : "Përgjigjet vetëm për klientët që e pyetën"}${reachable ? `; Agjenti u shkruan ${reachable} ${reachable === 1 ? "klienti që pret" : "klientëve që presin"}` : ""}${lapsed ? `; ${lapsed} ${lapsed === 1 ? "bisedë nuk e lejon" : "biseda nuk e lejojnë"} më (kaluan 24 orë ose është bisedë prove): shkruaju nga Bisedat` : ""}` });
-        break;
-      }
-      case "profile.set": {
-        const { data, error } = await createServiceSupabase().from("businesses").select("public_profile,public_profile_updated_at").eq("id", businessId).maybeSingle();
-        if (error || !data) throw new ConfigurationError("Profili nuk u lexua.", "unavailable");
-        if (request.expected && !sameStamp(request.expected, data.public_profile_updated_at)) throw new ConfigurationError("Profili ndryshoi ndërkohë. Rifresko dhe rishqyrtoje.", "stale");
-        const before = readProfile(data.public_profile);
-        const patch = request.patch && typeof request.patch === "object" ? request.patch : null;
-        if (!patch && request.profile === undefined) throw new ConfigurationError("Profili mungon.");
-        let profile;
-        try { profile = parseProfile(patch ? { ...before, ...Object.fromEntries(Object.entries(patch).filter(([key]) => ["identity", "contacts", "location", "hours"].includes(key))) } : request.profile); }
-        catch (error) { throw new ConfigurationError(error instanceof ProfileError ? error.message : "Profili nuk është i vlefshëm."); }
-        changes.push({ type: "profile.set", profile, expected: request.expected ?? data.public_profile_updated_at });
-        lines.push(...profileChanges(before, profile));
-        break;
-      }
-      default: throw new ConfigurationError("Pjesë e panjohur e ndryshimit.");
-    }
+    if (!Object.hasOwn(parts, request.type)) throw new ConfigurationError("Pjesë e panjohur e ndryshimit.");
+    await (parts[request.type] as (businessId: string, request: ConfigurationRequest, draft: Draft) => Promise<void>)(businessId, request, draft);
   }
+  const { changes, lines } = draft;
   // "Profili: Adresa, Orari · Njohuria …": the profile's fields under one name.
   const profile = lines.filter(line => line.label.startsWith("Profili · ")).map(line => line.label.slice("Profili · ".length));
   const labels = [...(profile.length ? [`Profili: ${profile.join(", ")}`] : []), ...lines.filter(line => !line.label.startsWith("Profili · ")).map(line => line.label)];

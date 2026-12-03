@@ -1,0 +1,1214 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a kind named like an object property 1`] = `
+{
+  "code": "invalid",
+  "error": "Pjesë e panjohur e ndryshimit.",
+}
+`;
+
+exports[`a part that is not an object 1`] = `
+{
+  "code": "invalid",
+  "error": "Pjesë e pavlefshme e ndryshimit.",
+}
+`;
+
+exports[`agent.draft: apply 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "action": "apply",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "33333333-3333-4333-8333-333333333333",
+      "type": "agent.draft",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Zbatohen",
+      "before": "Në pritje",
+      "label": "Ndryshimet në pritje te Agjenti",
+    },
+  ],
+  "summary": "Ndryshimet në pritje te Agjenti",
+}
+`;
+
+exports[`agent.draft: bad action 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh Zbato ose Hidh poshtë.",
+}
+`;
+
+exports[`agent.draft: discard 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "action": "discard",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "33333333-3333-4333-8333-333333333333",
+      "type": "agent.draft",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Hidhen poshtë",
+      "before": "Në pritje",
+      "label": "Ndryshimet në pritje te Agjenti",
+    },
+  ],
+  "summary": "Ndryshimet në pritje te Agjenti",
+}
+`;
+
+exports[`agent.draft: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Udhëzimet ndryshuan ndërkohë. Rifresko faqen.",
+}
+`;
+
+exports[`agent.update: by id, nothing changes 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "communication": {
+        "emoji": "light",
+        "language": "customer",
+        "length": "concise",
+        "productDetails": "helpful",
+        "productPhotos": "send",
+        "questions": "when_needed",
+        "tone": "warm",
+        "version": 1,
+      },
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "33333333-3333-4333-8333-333333333333",
+      "instructions": "Përgjigju shkurt.",
+      "type": "agent.update",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`agent.update: communication is a list 1`] = `
+{
+  "code": "invalid",
+  "error": "Mënyra e komunikimit nuk është e vlefshme.",
+}
+`;
+
+exports[`agent.update: empty instructions 1`] = `
+{
+  "code": "invalid",
+  "error": "Plotëso udhëzimet e agjentit (deri në 8000 karaktere).",
+}
+`;
+
+exports[`agent.update: instructions and communication 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "communication": {
+        "emoji": "none",
+        "language": "customer",
+        "length": "concise",
+        "productDetails": "helpful",
+        "productPhotos": "send",
+        "questions": "when_needed",
+        "tone": "formal",
+        "version": 1,
+      },
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "33333333-3333-4333-8333-333333333333",
+      "instructions": "Fol shqip.",
+      "type": "agent.update",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Fol shqip.",
+      "before": "Përgjigju shkurt.",
+      "label": "Udhëzimet e Agjenti",
+    },
+    {
+      "after": "formal",
+      "before": "warm",
+      "label": "Komunikimi · tone",
+    },
+    {
+      "after": "none",
+      "before": "light",
+      "label": "Komunikimi · emoji",
+    },
+  ],
+  "summary": "Udhëzimet e Agjenti · Komunikimi · tone · Komunikimi · emoji",
+}
+`;
+
+exports[`agent.update: invalid communication value 1`] = `
+{
+  "code": "invalid",
+  "error": "Konfigurimi i komunikimit nuk është i vlefshëm.",
+}
+`;
+
+exports[`agent.update: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Udhëzimet ndryshuan ndërkohë. Rifresko dhe rishqyrtoji.",
+}
+`;
+
+exports[`an unknown kind 1`] = `
+{
+  "code": "invalid",
+  "error": "Pjesë e panjohur e ndryshimit.",
+}
+`;
+
+exports[`behavior.set: bad escalation 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.",
+}
+`;
+
+exports[`behavior.set: bad missing knowledge 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.",
+}
+`;
+
+exports[`behavior.set: bad orders 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh nëse Agjenti merr porosi.",
+}
+`;
+
+exports[`behavior.set: bad voice 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh Po ose Jo për mesazhet zanore.",
+}
+`;
+
+exports[`behavior.set: every field 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "escalation": "off",
+      "missingKnowledge": "acknowledge",
+      "orders": false,
+      "type": "behavior.set",
+      "voice": true,
+    },
+  ],
+  "lines": [
+    {
+      "after": "Po",
+      "before": "Jo",
+      "label": "Lexon mesazhet zanore",
+    },
+    {
+      "after": "Asgjë",
+      "before": "Vetëm njofton stafin",
+      "label": "Klienti që i duhet një njeri",
+    },
+    {
+      "after": "I thotë klientit se do ta mësojë dhe pret",
+      "before": "Pret përgjigjen tënde pa i shkruar klientit",
+      "label": "Kur Agjenti nuk e di përgjigjen",
+    },
+    {
+      "after": "Jo",
+      "before": "Po",
+      "label": "Agjenti merr porosi",
+    },
+  ],
+  "summary": "Lexon mesazhet zanore · Klienti që i duhet një njeri · Kur Agjenti nuk e di përgjigjen · Agjenti merr porosi",
+}
+`;
+
+exports[`behavior.set: nothing 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "type": "behavior.set",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`calendar.agent_booking 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "enabled": true,
+      "type": "calendar.agent_booking",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Po",
+      "before": "Jo",
+      "label": "Agjenti merr rezervime në kalendar",
+    },
+  ],
+  "summary": "Agjenti merr rezervime në kalendar",
+}
+`;
+
+exports[`calendar.agent_booking: not boolean 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh nëse Agjenti merr rezervime.",
+}
+`;
+
+exports[`knowledge.active 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "is_active": false,
+      "type": "knowledge.active",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Jo",
+      "before": "Po",
+      "label": "Njohuria “Orari” · përdoret nga Agjenti",
+    },
+  ],
+  "summary": "Njohuria “Orari” · përdoret nga Agjenti",
+}
+`;
+
+exports[`knowledge.active: not an id 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh një element konkret.",
+}
+`;
+
+exports[`knowledge.active: not boolean 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh ndezur ose fikur.",
+}
+`;
+
+exports[`knowledge.active: service 1`] = `
+{
+  "code": "invalid",
+  "error": "Njohuritë e shërbimeve ndryshohen te Shërbimet.",
+}
+`;
+
+exports[`knowledge.active: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Njohuria ndryshoi ose u hoq. Rifresko faqen.",
+}
+`;
+
+exports[`knowledge.delete 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "type": "knowledge.delete",
+    },
+  ],
+  "lines": [
+    {
+      "after": "—",
+      "before": "Orari",
+      "label": "Njohuri që hiqet",
+    },
+  ],
+  "summary": "Njohuri që hiqet",
+}
+`;
+
+exports[`knowledge.delete: service 1`] = `
+{
+  "code": "invalid",
+  "error": "Njohuritë e shërbimeve ndryshohen te Shërbimet.",
+}
+`;
+
+exports[`knowledge.delete: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Njohuria ndryshoi ose u hoq. Rifresko faqen.",
+}
+`;
+
+exports[`knowledge.save: bad is_active 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh nëse njohuria përdoret nga Agjenti.",
+}
+`;
+
+exports[`knowledge.save: bad live source 1`] = `
+{
+  "code": "invalid",
+  "error": "Vetëm faqe publike me http ose https, pa emër përdoruesi apo fjalëkalim.",
+}
+`;
+
+exports[`knowledge.save: bad new id 1`] = `
+{
+  "code": "invalid",
+  "error": "Identiteti i njohurisë nuk është i vlefshëm.",
+}
+`;
+
+exports[`knowledge.save: empty 1`] = `
+{
+  "code": "invalid",
+  "error": "Plotëso titullin dhe përmbajtjen e njohurisë (deri në 8000 karaktere).",
+}
+`;
+
+exports[`knowledge.save: existing service entry 1`] = `
+{
+  "code": "invalid",
+  "error": "Njohuritë e shërbimeve ndryshohen te Shërbimet.",
+}
+`;
+
+exports[`knowledge.save: missing 1`] = `
+{
+  "code": "missing",
+  "error": "Elementi nuk u gjet në këtë biznes.",
+}
+`;
+
+exports[`knowledge.save: new with id and live source 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "Po",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "intent_key": "parking",
+      "is_active": false,
+      "live_source": {
+        "maxAgeMinutes": 60,
+        "purpose": "Menuja e ditës",
+        "url": "https://example.com/menu",
+      },
+      "source": {
+        "capturedAt": "2026-12-03T12:00:00.000Z",
+        "kind": "owner",
+      },
+      "title": "Parkimi",
+      "type": "knowledge.save",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Parkimi: Po (e fikur)",
+      "before": "—",
+      "label": "Njohuri e re",
+    },
+    {
+      "after": "Menuja e ditës · https://example.com/menu",
+      "before": "—",
+      "label": "Njohuria “Parkimi” · burimi i gjallë",
+    },
+  ],
+  "summary": "Njohuri e re · Njohuria “Parkimi” · burimi i gjallë",
+}
+`;
+
+exports[`knowledge.save: new without id 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "Po",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "intent_key": null,
+      "is_active": true,
+      "source": {
+        "kind": "assistant",
+      },
+      "title": "Parkimi",
+      "type": "knowledge.save",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Parkimi: Po",
+      "before": "—",
+      "label": "Njohuri e re",
+    },
+  ],
+  "summary": "Njohuri e re",
+}
+`;
+
+exports[`knowledge.save: same live source kept 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "Lexo faqen",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "live_source": {
+        "maxAgeMinutes": 60,
+        "purpose": "Menuja e ditës",
+        "url": "https://example.com/menu",
+      },
+      "owner": true,
+      "title": "Menuja",
+      "type": "knowledge.save",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`knowledge.save: same text, live source removed 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "9–17",
+      "expected": "2026-11-24T09:00:00.123456Z",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "live_source": null,
+      "owner": true,
+      "title": "Orari",
+      "type": "knowledge.save",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`knowledge.save: service intent 1`] = `
+{
+  "code": "invalid",
+  "error": "Njohuritë e shërbimeve ndryshohen te Shërbimet.",
+}
+`;
+
+exports[`knowledge.save: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Njohuria ndryshoi ose u hoq. Rifresko faqen përpara ruajtjes.",
+}
+`;
+
+exports[`knowledge.save: update every field and a live source 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "8–18",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "is_active": false,
+      "live_source": {
+        "maxAgeMinutes": 60,
+        "purpose": "Menuja e ditës",
+        "url": "https://example.com/menu",
+      },
+      "owner": true,
+      "title": "Orari i ri",
+      "type": "knowledge.save",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Menuja e ditës · https://example.com/menu",
+      "before": "—",
+      "label": "Njohuria “Orari i ri” · burimi i gjallë",
+    },
+    {
+      "after": "Orari i ri",
+      "before": "Orari",
+      "label": "Njohuria “Orari” · titulli",
+    },
+    {
+      "after": "8–18",
+      "before": "9–17",
+      "label": "Njohuria “Orari i ri”",
+    },
+    {
+      "after": "Jo",
+      "before": "Po",
+      "label": "Njohuria “Orari i ri” · përdoret nga Agjenti",
+    },
+  ],
+  "summary": "Njohuria “Orari i ri” · burimi i gjallë · Njohuria “Orari” · titulli · Njohuria “Orari i ri” · Njohuria “Orari i ri” · përdoret nga Agjenti",
+}
+`;
+
+exports[`knowledge_request.answer: bad scope 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh: ruaje si njohuri, vetëm për këta klientë, ose mbylle pa përgjigje.",
+}
+`;
+
+exports[`knowledge_request.answer: business without its knowledge 1`] = `
+{
+  "code": "invalid",
+  "error": "Përgjigja si njohuri ruhet bashkë me njohurinë e re.",
+}
+`;
+
+exports[`knowledge_request.answer: business, with its knowledge 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "Po",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "intent_key": null,
+      "is_active": true,
+      "source": {
+        "capturedAt": "2026-12-03T12:00:00.000Z",
+        "kind": "owner",
+      },
+      "title": "Parkimi",
+      "type": "knowledge.save",
+    },
+    {
+      "answer": "Po",
+      "id": "77777777-7777-4777-8777-777777777777",
+      "knowledge": "11111111-1111-4111-8111-111111111111",
+      "scope": "business",
+      "type": "knowledge_request.answer",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Parkimi: Po",
+      "before": "—",
+      "label": "Njohuri e re",
+    },
+    {
+      "after": "Përgjigjet nga njohuria e re; Agjenti u shkruan 1 klienti që pret; 2 biseda nuk e lejojnë më (kaluan 24 orë ose është bisedë prove): shkruaju nga Bisedat",
+      "before": "Pa përgjigje",
+      "label": "Pyetja e klientëve “A keni parkim?”",
+    },
+  ],
+  "summary": "Njohuri e re · Pyetja e klientëve “A keni parkim?”",
+}
+`;
+
+exports[`knowledge_request.answer: customer 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "answer": "Po",
+      "id": "77777777-7777-4777-8777-777777777777",
+      "scope": "customer",
+      "type": "knowledge_request.answer",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Përgjigjet vetëm për klientët që e pyetën; Agjenti u shkruan 1 klienti që pret; 2 biseda nuk e lejojnë më (kaluan 24 orë ose është bisedë prove): shkruaju nga Bisedat",
+      "before": "Pa përgjigje",
+      "label": "Pyetja e klientëve “A keni parkim?”",
+    },
+  ],
+  "summary": "Pyetja e klientëve “A keni parkim?”",
+}
+`;
+
+exports[`knowledge_request.answer: dismiss 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "scope": "dismiss",
+      "type": "knowledge_request.answer",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Mbyllet pa përgjigje; 3 klientë nuk marrin shkrim nga Agjenti",
+      "before": "Pa përgjigje",
+      "label": "Pyetja e klientëve “A keni parkim?”",
+    },
+  ],
+  "summary": "Pyetja e klientëve “A keni parkim?”",
+}
+`;
+
+exports[`knowledge_request.answer: empty answer 1`] = `
+{
+  "code": "invalid",
+  "error": "Shkruaj përgjigjen (deri në 8000 karaktere).",
+}
+`;
+
+exports[`no parts 1`] = `
+{
+  "code": "invalid",
+  "error": "Ndryshimi duhet të ketë 1–60 pjesë.",
+}
+`;
+
+exports[`not a list 1`] = `
+{
+  "code": "invalid",
+  "error": "Ndryshimi duhet të ketë 1–60 pjesë.",
+}
+`;
+
+exports[`pins the reads that fail 1`] = `
+{
+  "agent_configuration_snapshots": {
+    "code": "unavailable",
+    "error": "Versioni i konfigurimit nuk u lexua.",
+  },
+  "ai_agents": {
+    "code": "unavailable",
+    "error": "Agjenti nuk u lexua.",
+  },
+  "answered": {
+    "code": "stale",
+    "error": "Kjo pyetje është përgjigjur ose mbyllur ndërkohë. Rifresko faqen.",
+  },
+  "brokenCommunication": {
+    "baseRevision": 7,
+    "changes": [
+      {
+        "communication": {
+          "emoji": "light",
+          "language": "customer",
+          "length": "concise",
+          "productDetails": "helpful",
+          "productPhotos": "send",
+          "questions": "when_needed",
+          "tone": "warm",
+          "version": 1,
+        },
+        "expected": "2026-11-24T09:00:00.123456+00:00",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "instructions": "Fol shqip.",
+        "type": "agent.update",
+      },
+    ],
+    "lines": [
+      {
+        "after": "Fol shqip.",
+        "before": "x",
+        "label": "Udhëzimet e Agjenti",
+      },
+    ],
+    "summary": "Udhëzimet e Agjenti",
+  },
+  "business_calendar_settings": {
+    "code": "unavailable",
+    "error": "Kalendari nuk u lexua.",
+  },
+  "businesses": {
+    "code": "unavailable",
+    "error": "Profili nuk u lexua.",
+  },
+  "calendarMissing": {
+    "code": "missing",
+    "error": "Cakto fillimisht orarin te Rezervimet → Orari.",
+  },
+  "knowledge_entries": {
+    "code": "unavailable",
+    "error": "Konfigurimi nuk u lexua. Provo përsëri.",
+  },
+  "knowledge_request_conversations": {
+    "code": "unavailable",
+    "error": "Bisedat që presin nuk u lexuan. Provo përsëri.",
+  },
+  "noAgent": {
+    "code": "missing",
+    "error": "Zgjidh agjentin që do të ndryshosh.",
+  },
+  "noBehavior": {
+    "baseRevision": 7,
+    "changes": [
+      {
+        "orders": true,
+        "type": "behavior.set",
+        "voice": false,
+      },
+    ],
+    "lines": [
+      {
+        "after": "Jo",
+        "before": "Po",
+        "label": "Lexon mesazhet zanore",
+      },
+      {
+        "after": "Po",
+        "before": "Po",
+        "label": "Agjenti merr porosi",
+      },
+    ],
+    "summary": "Lexon mesazhet zanore · Agjenti merr porosi",
+  },
+  "noDraft": {
+    "code": "stale",
+    "error": "Nuk ka më ndryshime në pritje. Rifresko faqen.",
+  },
+}
+`;
+
+exports[`profile.set: invalid 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "profile": {
+        "version": 1,
+      },
+      "type": "profile.set",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`profile.set: nothing 1`] = `
+{
+  "code": "invalid",
+  "error": "Profili mungon.",
+}
+`;
+
+exports[`profile.set: patch 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "profile": {
+        "version": 1,
+      },
+      "type": "profile.set",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`profile.set: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Profili ndryshoi ndërkohë. Rifresko dhe rishqyrtoje.",
+}
+`;
+
+exports[`profile.set: whole profile 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "profile": {
+        "version": 1,
+      },
+      "type": "profile.set",
+    },
+  ],
+  "lines": [],
+  "summary": "",
+}
+`;
+
+exports[`proposal.decide: accept with edits 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "body": "Tekst i ri",
+      "decision": "accept",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "66666666-6666-4666-8666-666666666666",
+      "title": "Ndryshuar",
+      "type": "proposal.decide",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Pranohet dhe përdoret nga Agjenti",
+      "before": "Në pritje",
+      "label": "Propozim nga burimet: “Ndryshuar”",
+    },
+  ],
+  "summary": "Propozim nga burimet: “Ndryshuar”",
+}
+`;
+
+exports[`proposal.decide: bad decision 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh Prano ose Refuzo.",
+}
+`;
+
+exports[`proposal.decide: bad stamp 1`] = `
+{
+  "code": "stale",
+  "error": "Propozimi nuk është i vlefshëm. Rifresko faqen.",
+}
+`;
+
+exports[`proposal.decide: reject 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "decision": "reject",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "66666666-6666-4666-8666-666666666666",
+      "type": "proposal.decide",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Refuzohet dhe hiqet",
+      "before": "Në pritje",
+      "label": "Propozim nga burimet: “Ndryshuar”",
+    },
+  ],
+  "summary": "Propozim nga burimet: “Ndryshuar”",
+}
+`;
+
+exports[`service.booking: not boolean 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh nëse Agjenti merr rezervime për këtë shërbim.",
+}
+`;
+
+exports[`service.booking: off 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "booking_enabled": false,
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "44444444-4444-4444-8444-444444444444",
+      "type": "service.booking",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Jo · jep vetëm informacion; rezervimin e merr stafi",
+      "before": "Po",
+      "label": "Shërbimi “Konsulta” · Agjenti merr rezervime",
+    },
+  ],
+  "summary": "Shërbimi “Konsulta” · Agjenti merr rezervime",
+}
+`;
+
+exports[`service.booking: on 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "booking_enabled": true,
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "44444444-4444-4444-8444-444444444444",
+      "type": "service.booking",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Po",
+      "before": "Po",
+      "label": "Shërbimi “Konsulta” · Agjenti merr rezervime",
+    },
+  ],
+  "summary": "Shërbimi “Konsulta” · Agjenti merr rezervime",
+}
+`;
+
+exports[`service.booking: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Shërbimi ndryshoi. Rifresko faqen.",
+}
+`;
+
+exports[`several parts in order 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "type": "behavior.set",
+      "voice": true,
+    },
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "type": "knowledge.delete",
+    },
+    {
+      "booking_enabled": false,
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "44444444-4444-4444-8444-444444444444",
+      "type": "service.booking",
+    },
+    {
+      "expected_revision": 3,
+      "id": "55555555-5555-4555-8555-555555555555",
+      "type": "training.delete",
+    },
+    {
+      "action": "discard",
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "33333333-3333-4333-8333-333333333333",
+      "type": "agent.draft",
+    },
+    {
+      "enabled": true,
+      "type": "calendar.agent_booking",
+    },
+    {
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "is_active": false,
+      "type": "knowledge.active",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Po",
+      "before": "Jo",
+      "label": "Lexon mesazhet zanore",
+    },
+    {
+      "after": "—",
+      "before": "Orari",
+      "label": "Njohuri që hiqet",
+    },
+    {
+      "after": "Jo · jep vetëm informacion; rezervimin e merr stafi",
+      "before": "Po",
+      "label": "Shërbimi “Konsulta” · Agjenti merr rezervime",
+    },
+    {
+      "after": "—",
+      "before": "Fol me ju",
+      "label": "Mësim që hiqet",
+    },
+    {
+      "after": "Hidhen poshtë",
+      "before": "Në pritje",
+      "label": "Ndryshimet në pritje te Agjenti",
+    },
+    {
+      "after": "Po",
+      "before": "Jo",
+      "label": "Agjenti merr rezervime në kalendar",
+    },
+    {
+      "after": "Jo",
+      "before": "Po",
+      "label": "Njohuria “Orari” · përdoret nga Agjenti",
+    },
+  ],
+  "summary": "Lexon mesazhet zanore · Njohuri që hiqet · Shërbimi “Konsulta” · Agjenti merr rezervime · Mësim që hiqet · Ndryshimet në pritje te Agjenti · Agjenti merr rezervime në kalendar",
+}
+`;
+
+exports[`too many parts 1`] = `
+{
+  "code": "invalid",
+  "error": "Ndryshimi duhet të ketë 1–60 pjesë.",
+}
+`;
+
+exports[`training.active 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected_revision": 3,
+      "id": "55555555-5555-4555-8555-555555555555",
+      "is_active": false,
+      "type": "training.active",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Joaktiv",
+      "before": "Aktiv",
+      "label": "Mësimi “Fol me ju”",
+    },
+  ],
+  "summary": "Mësimi “Fol me ju”",
+}
+`;
+
+exports[`training.active: not boolean 1`] = `
+{
+  "code": "invalid",
+  "error": "Zgjidh aktiv ose joaktiv.",
+}
+`;
+
+exports[`training.active: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Ky mësim është ndryshuar ose është hequr. Rifresko listën.",
+}
+`;
+
+exports[`training.delete 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "expected_revision": 3,
+      "id": "55555555-5555-4555-8555-555555555555",
+      "type": "training.delete",
+    },
+  ],
+  "lines": [
+    {
+      "after": "—",
+      "before": "Fol me ju",
+      "label": "Mësim që hiqet",
+    },
+  ],
+  "summary": "Mësim që hiqet",
+}
+`;
+
+exports[`training.save: existing 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "customer_message": "",
+      "desired_response": "",
+      "expected_revision": 3,
+      "id": "55555555-5555-4555-8555-555555555555",
+      "instruction": "Fol shkurt",
+      "kind": "style",
+      "type": "training.save",
+      "visual_flow_id": null,
+      "visual_node_id": null,
+    },
+  ],
+  "lines": [
+    {
+      "after": "Fol shkurt",
+      "before": "Mësim ekzistues",
+      "label": "Preferencë stili",
+    },
+  ],
+  "summary": "Preferencë stili",
+}
+`;
+
+exports[`training.save: invalid 1`] = `
+{
+  "code": undefined,
+  "error": "Shkruaj një udhëzim deri në 1,500 karaktere.",
+}
+`;
+
+exports[`training.save: new example 1`] = `
+{
+  "baseRevision": 7,
+  "changes": [
+    {
+      "customer_message": "Hi",
+      "desired_response": "Përshëndetje",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "instruction": "Përshëndet",
+      "kind": "example",
+      "source": "test_feedback",
+      "type": "training.save",
+      "visual_flow_id": null,
+      "visual_node_id": null,
+    },
+  ],
+  "lines": [
+    {
+      "after": "Përshëndet",
+      "before": "—",
+      "label": "Shembull përgjigjeje",
+    },
+  ],
+  "summary": "Shembull përgjigjeje",
+}
+`;
+
+exports[`training.save: new style 1`] = `
+{
+  "code": undefined,
+  "error": "Toni dhe stili për gjithë biznesin ruhen te Udhëzimet e Agjentit (Agjenti → Si flet dhe kur thërret stafin), jo si mësim.",
+}
+`;
+
+exports[`training.save: stale 1`] = `
+{
+  "code": "stale",
+  "error": "Ky mësim është ndryshuar. Rifresko listën.",
+}
+`;
+
+exports[`without the version fence 1`] = `
+{
+  "baseRevision": null,
+  "changes": [
+    {
+      "enabled": true,
+      "type": "calendar.agent_booking",
+    },
+  ],
+  "lines": [
+    {
+      "after": "Po",
+      "before": "Jo",
+      "label": "Agjenti merr rezervime në kalendar",
+    },
+  ],
+  "summary": "Agjenti merr rezervime në kalendar",
+}
+`;
