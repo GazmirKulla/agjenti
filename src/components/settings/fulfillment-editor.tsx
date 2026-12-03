@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveFulfillment } from "@/lib/fulfillment/actions";
+import { proposeFulfillment, saveFulfillment } from "@/lib/fulfillment/actions";
+import type { KnowledgeSource } from "@/lib/fulfillment/from-knowledge";
 import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
 import f from "./fulfillment-editor.module.css";
 
@@ -22,9 +23,37 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
   const [pending, start] = useTransition();
   const setMethod = (id: string, patch: Partial<FulfillmentMethod>) => setConfig(c => ({ ...c, methods: c.methods.map(m => m.id === id ? { ...m, ...patch } : m) }));
   const setPayment = (id: string, patch: Partial<PaymentMethod>) => setConfig(c => ({ ...c, payments: c.payments.map(p => p.id === id ? { ...p, ...patch } : p) }));
-  const save = () => start(async () => { setStatus({}); setStatus(await saveFulfillment(slug, JSON.stringify(config))); });
+  // A draft read from the knowledge: shown in the editor, saved only with Ruaj; its source texts may then be switched off.
+  const [sources, setSources] = useState<(KnowledgeSource & { retire: boolean })[]>([]);
+  const [draft, setDraft] = useState(0);
+  const save = () => start(async () => {
+    setStatus({});
+    const result = await saveFulfillment(slug, JSON.stringify(config), sources.filter(x => x.retire).map(x => ({ id: x.id, stamp: x.stamp })));
+    setStatus(result);
+    if ("success" in result) setSources([]);
+  });
+  const propose = () => start(async () => {
+    if ((config.methods.length || config.payments.length) && !window.confirm("Propozimi nga njohuritë zëvendëson atë që sheh këtu (ruhet vetëm me Ruaj). Vazhdo?")) return;
+    setStatus({});
+    const result = await proposeFulfillment(slug);
+    if ("error" in result) return setStatus({ error: result.error });
+    setConfig(result.proposal.config);
+    setSources(result.proposal.sources.map(x => ({ ...x, retire: true })));
+    setDraft(n => n + 1);
+    setStatus({ success: "U plotësua nga njohuritë. Kontrolloje dhe shtyp Ruaj." });
+  });
 
-  return <div className={f.editor}>
+  return <div className={f.editor} key={draft}>
+    <section className={f.group}>
+      <div className={f.actions}>
+        <button type="button" className={f.add} disabled={pending} onClick={propose}>{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>
+        <span className={f.hint}>Agjenti lexon njohuritë dhe propozon mënyrat, tarifat dhe pagesat që përshkruajnë. Asgjë nuk ruhet pa Ruaj.</span>
+      </div>
+      {sources.length > 0 && <fieldset className={f.fields}><legend>Pas ruajtjes, Agjenti mos i lexojë më këto njohuri (rregullat i merr nga këtu):</legend>
+        {sources.map(x => <label key={x.id} className={f.check} title={x.evidence}><input type="checkbox" checked={x.retire}
+          onChange={e => setSources(list => list.map(y => y.id === x.id ? { ...y, retire: e.target.checked } : y))}/>{x.title}</label>)}
+      </fieldset>}
+    </section>
     <section className={f.group}>
       <h3>Pagesat</h3>
       {config.payments.map(p => <div key={p.id} className={f.card}>

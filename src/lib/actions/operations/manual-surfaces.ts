@@ -87,6 +87,7 @@ export const manualSurfaces = {
   "src/lib/items/actions.ts#saveItemSetup": {"operation": "structure.kind"},
   "src/lib/items/actions.ts#saveStockSettings": {"operation": "stock.settings"},
   "src/lib/fulfillment/actions.ts#saveFulfillment": {"operation": "fulfillment.manage"},
+  "src/lib/fulfillment/actions.ts#proposeFulfillment": {"exception": "Read-only: reads the business's active knowledge for its delivery and payment rules and returns a draft for the editor, each item with a quote checked in the knowledge; nothing is saved until the owner presses Ruaj."},
   "src/lib/items/actions.ts#saveProductFields": {"operation": "structure.fields"},
   "src/lib/items/actions.ts#saveCustomerQuestions": {"operation": "structure.questions"},
   "src/lib/dashboard/modules/actions.ts#saveModules": {"operation": "modules.configure"},

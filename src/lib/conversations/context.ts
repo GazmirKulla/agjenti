@@ -8,6 +8,8 @@ import { statusLabels as leadStatusLabels, type LeadStatus } from "@/lib/leads/m
 import { loadThreadConversation } from "./inbox-read";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
+import { orderFulfillmentView, type OrderFulfillmentView } from "@/lib/orders/fulfillment-view";
+import { readShipments, type ShipmentView } from "@/lib/couriers/shipments";
 
 /**
  * Everything the business already knows about one conversation, read in one
@@ -52,7 +54,11 @@ export type ConversationContext = {
     /** The delivery details this order was saved with. */
     delivery: { name: string | null; phone: string | null; city: string | null; address: string | null } | null;
     /** The order's status on the business website (its own workflow), as last read or notified; null when unknown. */
-    websiteStatus: { key: string; label: string } | null }[];
+    websiteStatus: { key: string; label: string } | null;
+    /** How the order is delivered and paid (method, zone, details, payment, fee); null before delivery was configured. */
+    fulfillment: OrderFulfillmentView | null;
+    /** The parcel at the business's courier, once the courier accepted it. */
+    shipment: { courier: string; trackingCode: string; trackingUrl: string | null; status: string | null; statusAt: string | null } | null }[];
   bookings: { id: string; service: string; startsAt: string; status: string; statusLabel: string }[];
   lead: { id: string; status: LeadStatus; statusLabel: string; interest: string } | null;
   /** Agjenti.app only: the invitation sent to this prospect and what was collected for it. */
@@ -210,9 +216,9 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       .eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
     db.from("conversation_states").select("collected").eq("business_id", businessId).eq("conversation_id", conversationId).maybeSingle(),
     conversation.customer_id
-      ? db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,delivery:payload->customer,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
+      ? db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .or(`conversation_id.eq.${conversationId},customer_id.eq.${conversation.customer_id}`).order("created_at", { ascending: false }).limit(10)
-      : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,delivery:payload->customer,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
+      : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10),
     db.from("workflow_booking_effects").select("booking_id").eq("business_id", businessId).eq("conversation_id", conversationId).limit(20),
     db.from("conversations").select("lead_status,lead_interest").eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
@@ -404,6 +410,8 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
     };
   }
 
+  // Each order's parcel at the courier; a failed read leaves the orders shown without it.
+  const parcels = await readShipments(businessId, (orders.data ?? []).map(order => String(order.id))).catch(() => new Map<string, ShipmentView>());
   const deliveryOf = (raw: unknown) => {
     const values = orderDelivery({ customer: raw });
     return values ? { name: values.name ?? null, phone: values.phone ?? null, city: values.city ?? null, address: values.address ?? null } : null;
@@ -446,6 +454,12 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       websiteStatus: typeof order.external_status === "string" && order.external_status
         ? { key: order.external_status, label: typeof order.external_status_label === "string" && order.external_status_label ? order.external_status_label : order.external_status }
         : null,
+      fulfillment: orderFulfillmentView({ ...order, delivery: order.fulfillment_delivery }),
+      shipment: (() => {
+        const parcel = parcels.get(order.id);
+        return parcel?.state === "created" && parcel.trackingCode
+          ? { courier: "Elite Post", trackingCode: parcel.trackingCode, trackingUrl: parcel.trackingUrl, status: parcel.status?.label ?? null, statusAt: parcel.status?.at ?? null } : null;
+      })(),
     })),
     bookings: (bookings.data ?? []).map((booking) => ({
       id: booking.id,

@@ -8,6 +8,7 @@ import { WebsiteStatusControl } from "@/components/dashboard/website-status-cont
 import { ShipmentControl } from "@/components/dashboard/shipment-control";
 import { readCourierAccount } from "@/lib/couriers/accounts";
 import { readShipments, type ShipmentView } from "@/lib/couriers/shipments";
+import { orderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { OrderOutputPhotos } from "@/components/dashboard/order-output-photos";
 import { Icon } from "@/components/dashboard/icon";
@@ -74,7 +75,7 @@ export default async function OrdersPage({
   if (!access) redirect("/auth/continue");
   const db = createServiceSupabase();
   let { data: orders, error } = await db.from("orders")
-    .select("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))")
+    .select("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))")
     .eq("business_id", access.business.id).order("created_at", { ascending: false }).limit(1000);
   // Before migration 20261120140000 the refusal is not there yet; the orders still load without it.
   if (error) ({ data: orders, error } = await db.from("orders")
@@ -135,6 +136,9 @@ export default async function OrdersPage({
           const items = orderLines(o.order_items as unknown as OrderItemRow[] | null, productFields);
           // What this order was saved and sent with; the customer card may have changed since.
           const delivery = orderDelivery({ customer: o.delivery });
+          // How the order is delivered and paid, as the customer confirmed it (orders placed with Dorëzimi dhe pagesa).
+          const fulfillment = "fulfillment" in o ? orderFulfillmentView({ ...o, delivery: (o as { fulfillment_delivery?: unknown }).fulfillment_delivery }) : null;
+          const extraDetails = (fulfillment?.details ?? []).filter(d => d.key !== "city" && d.key !== "address");
           const sent = o.external_system === "external" && Boolean(o.external_order_id);
           const websiteStatus = typeof o.external_status === "string" && o.external_status
             ? { key: o.external_status, label: typeof o.external_status_label === "string" && o.external_status_label ? o.external_status_label : o.external_status }
@@ -176,8 +180,9 @@ export default async function OrdersPage({
                     )}
                   </div>
                   <div className="order-detail-total">
-                    <span>{o.external_system ? "Totali, pa transportin" : "Totali"}</span>
+                    <span>{fulfillment?.fee != null ? "Totali me dërgesën" : o.external_system ? "Totali, pa transportin" : "Totali"}</span>
                     <strong>{money(o.total_amount, o.currency)}</strong>
+                    {fulfillment?.fee != null && <small>Artikujt {money(fulfillment.itemsTotal ?? Number(o.total_amount) - fulfillment.fee, o.currency)} · Dërgesa {fulfillment.fee ? money(fulfillment.fee, o.currency) : "falas"}</small>}
                     <StatusBadge status={o.status} />
                   </div>
                 </header>
@@ -265,7 +270,16 @@ export default async function OrdersPage({
                         <div><dt>Qyteti</dt><dd>{delivery.city || "—"}</dd></div>
                         <div className="order-delivery-wide"><dt>Adresa</dt><dd>{delivery.address || "—"}</dd></div>
                       </dl>
-                    ) : (
+                    ) : null}
+                    {fulfillment && (
+                      <dl className="order-facts order-delivery-facts">
+                        {fulfillment.method && <div><dt>Mënyra</dt><dd>{fulfillment.method}{fulfillment.zone ? ` · ${fulfillment.zone}` : ""}</dd></div>}
+                        {fulfillment.eta && <div><dt>Afati</dt><dd>{fulfillment.eta}</dd></div>}
+                        {fulfillment.payment && <div className="order-delivery-wide"><dt>Pagesa</dt><dd>{fulfillment.payment}{fulfillment.paymentInstructions ? ` · ${fulfillment.paymentInstructions}` : ""}</dd></div>}
+                        {extraDetails.map(d => <div key={d.key} className={d.key === "note" ? "order-delivery-wide" : undefined}><dt>{d.label}</dt><dd>{d.value}</dd></div>)}
+                      </dl>
+                    )}
+                    {delivery || fulfillment ? null : (
                       <p className="muted-copy">Kjo porosi nuk ka të dhëna dërgese të ruajtura.</p>
                     )}
                     {o.status !== "pending_reconciliation" && <OrderEditor businessId={access.business.id} orderId={o.id} />}
