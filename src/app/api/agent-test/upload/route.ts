@@ -1,6 +1,7 @@
 import { resolveMaterials } from "@/lib/business-assistant/materials";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { inspectAttachment, readAttachmentForm, sealAttachment } from "@/lib/agents/test-chat/attachments";
+import { inspectAttachment, readAttachmentForm, sealAttachment, UploadError } from "@/lib/agents/test-chat/attachments";
+import { AssistantError } from "@/lib/business-assistant/assistant-error";
 import { readAudioForm } from "@/lib/onboarding/audio-upload";
 import { transcribeAudio } from "@/lib/business-intelligence/transcription";
 import { meteredRoute } from "@/lib/ai/usage";
@@ -32,8 +33,9 @@ async function handlePOST(request: Request) {
     return json({ attachment: sealAttachment(content, user.id, access.business.id) });
   } catch (error) {
     // Provider errors may contain request details; never expose those to the browser.
-    const known = error instanceof Error && /^(Skedari|Dokumenti|Përdor|Konfiguro|Ngarko|Mungon)/.test(error.message);
-    return json({ error: known ? (error as Error).message : "Përpunimi nuk përfundoi. Provo përsëri." }, 400);
+    // Only errors written for the owner are shown (an upload's or a link's refusal); anything else gets the generic text.
+    const shown = error instanceof UploadError || error instanceof AssistantError;
+    return json({ error: shown ? error.message : "Përpunimi nuk përfundoi. Provo përsëri." }, 400);
   }
 }
 export const POST = meteredRoute(handlePOST);

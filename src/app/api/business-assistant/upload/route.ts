@@ -1,6 +1,7 @@
 import { getRequestUser, permittedWrite } from "@/lib/auth/request";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { inspectAttachment, readAttachmentForm, sealAttachment } from "@/lib/business-assistant/materials";
+import { UploadError } from "@/lib/agents/test-chat/attachments";
 import { meteredRoute } from "@/lib/ai/usage";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,8 +16,8 @@ async function handlePOST(request: Request) {
     const content = await inspectAttachment(await readAttachmentForm(request));
     return json({ attachment: sealAttachment(content, user.id, access.business.id) });
   } catch (error) {
-    const known = error instanceof Error && /^(Skedari|Dokumenti|Përdor|Konfiguro|Ngarko|Mungon)/.test(error.message);
-    return json({ error: known ? (error as Error).message : "Përpunimi nuk përfundoi. Provo përsëri." }, 400);
+    // Only errors written for the owner are shown; anything else gets the generic text.
+    return json({ error: error instanceof UploadError ? error.message : "Përpunimi nuk përfundoi. Provo përsëri." }, 400);
   }
 }
 export const POST = meteredRoute(handlePOST);

@@ -20,3 +20,11 @@ it("rejects oversized multipart bodies before extraction", async () => {
   const response = await POST(new Request("https://example.com/api/business-assistant/upload?slug=demo",{method:"POST",headers:{origin:"https://example.com","content-type":"multipart/form-data; boundary=x"},body:"x".repeat(4*1024*1024)}));
   expect(response.status).toBe(400);
 });
+it("shows the owner an upload's own refusal, and the generic text for any other error", async () => {
+  const response = await POST(new Request("https://example.com/api/business-assistant/upload?slug=demo",{method:"POST",headers:{origin:"https://example.com","content-type":"multipart/form-data; boundary=x"},body:"x".repeat(4*1024*1024)}));
+  expect((await response.json()).error).toBe("Skedari duhet të jetë deri në 3 MB.");
+  vi.stubEnv("TOKEN_ENCRYPTION_KEY", "");
+  const unsealed = await POST(request());
+  expect(unsealed.status).toBe(400);
+  expect((await unsealed.json()).error).toBe("Përpunimi nuk përfundoi. Provo përsëri.");
+});

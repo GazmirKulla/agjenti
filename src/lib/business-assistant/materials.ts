@@ -1,14 +1,14 @@
-import { inspectAttachment as inspectStandardAttachment, readAttachmentForm, readAttachment, sealAttachment } from "@/lib/agents/test-chat/attachments";
+import { inspectAttachment as inspectStandardAttachment, readAttachmentForm, readAttachment, sealAttachment, UploadError } from "@/lib/agents/test-chat/attachments";
 import { readPublicMaterial } from "./public-page";
 import { AssistantError } from "./model";
 export { readAttachmentForm, sealAttachment };
 export async function inspectAttachment(file: File) {
   if (!/\.csv$/i.test(file.name)) return inspectStandardAttachment(file);
-  if (!file.size || file.size > 512000) throw Error("Skedari CSV duhet të jetë deri në 500 KB.");
+  if (!file.size || file.size > 512000) throw new UploadError("Skedari CSV duhet të jetë deri në 500 KB.");
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); }
-  catch { throw Error("Skedari CSV duhet të jetë UTF-8."); }
-  if (!text.trim() || text.includes("\0") || text.length > 500000) throw Error("Skedari CSV nuk përmban tekst të vlefshëm.");
+  catch { throw new UploadError("Skedari CSV duhet të jetë UTF-8."); }
+  if (!text.trim() || text.includes("\0") || text.length > 500000) throw new UploadError("Skedari CSV nuk përmban tekst të vlefshëm.");
   return { name: file.name.replace(/[\x00-\x1f]/g, "").slice(0,120), kind: "document" as const, text };
 }
 export type AssistantMaterial = { name: string; text: string; kind: string; url?: string };
