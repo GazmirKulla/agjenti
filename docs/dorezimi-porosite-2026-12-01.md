@@ -84,8 +84,13 @@ Commit-i i fundit i kësaj pune: `3404f3b`.
   «E përcjellë», sepse porositë nuk kanë status anulimi. Kërkesa te `62d5bbb8-…` nuk ka buton refuzimi; skadon vetë
   më 7 dhjetor pa u dërguar. Te Biznes provë 2 mbeten shërbimi «Konsultë prove», rezervimet të ndezura dhe një
   rezervim i anuluar.
+- **Pas publikimit të `4576e186`** (Biznes provë 2): rrjedha «Ankesë» (Staf, me qëllim të shkruar) u publikua dhe
+  u aktivizua. Një bisedë e re rezervoi «Konsultë prove» me mesazh pa ë («te henen, ne oren 12:00») pranë procesit
+  të pronarit, pastaj ankesa kaloi nëpër rrjedhën e pronarit te stafi (biseda u pauzua). Biseda e nisur para
+  publikimit vazhdoi me versionin e vjetër të ngarkuar, mori emrin dhe telefonin nga mesazhet e mëparshme dhe
+  rezervoi sërish. Të gjitha rezervimet e provës janë anuluar/refuzuar.
 - **Vërejtje në përgjigje** (pa rregulluar): «[Konsultë prove]» me kllapa; «rezervimi mbetet në pritje» pasi stafi e
-  kishte konfirmuar; «u ruajt lokalisht në kalendar» (fjalë teknike për klientin).
+  kishte konfirmuar; «u ruajt lokalisht në kalendar» (fjalë teknike për klientin); përmbledhja e rezervimit herë-herë i shkruan detajet dy herë.
 
 ## 2. Çfarë ka mbetur (sipas rëndësisë)
 
