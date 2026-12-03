@@ -38,6 +38,7 @@ export function capabilityName(capability: string, label: string) {
 }
 
 const pointLabels: Record<string, string> = {
+  drift: "U gjet diçka e hapur përtej serverit", unreadable: "Kontrolli nuk u lexua",
   failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", execution_failed: "Ekzekutimi dështoi",
   attempt_failed: "Përpjekje e dështuar", handed_off: "Kaloi te stafi", ignored: "Pa përgjigje", left_unpaid: "U la pa paguar", rejected: "Webi e refuzoi", unverified: "Dërgimi nuk u verifikua",
   step_failed: "Një hap dështoi", webhook_failed: "Mesazhet nuk u aktivizuan", profile_incomplete: "Meta nuk ktheu llogarinë profesionale",
@@ -88,9 +89,21 @@ export const reasonHelp: Record<string, string> = {
   timeout: "Shërbimi tjetër nuk u përgjigj brenda kohës.",
   invalid_output: "Leximi i modelit për mesazhin e klientit nuk kaloi kontrollin e serverit. Pjesa para dy pikave tregon fushën që dështoi (p.sh. reading.commands.waitId); asgjë nuk u ndryshua dhe mesazhi provohet përsëri.", token_rejected: "Meta nuk e pranoi më token-in: llogaria duhet rilidhur.", assistant_refusal: "Asistenti e refuzoi kërkesën me një mesazh për pronarin.",
 };
+/** The daily database check: "anon_fn_3,no_rls_1" reads "3 funksione të hapura për anon, 1 tabelë pa RLS". */
+const driftParts: Record<string, string> = {
+  anon_fn: "funksione të hapura për anon", user_fn: "funksione të hapura për përdoruesit", no_rls: "tabela pa RLS",
+  anon_policy: "politika RLS për anon", default_grant: "të drejta të paracaktuara për funksionet e reja",
+};
+function driftLabel(code: string) {
+  const parts = code.split(",").map(part => /^([a-z_]+)_(\d+)$/.exec(part));
+  if (!parts.every(m => m && driftParts[m[1]])) return null;
+  return parts.map(m => `${m![2]} ${driftParts[m![1]]}`).join(", ");
+}
 /** A provider's code, readable: "Meta, kodi 100/33", "POK, statusi 502", "HTTP 503". */
 function codeLabel(code: string) {
   if (reasonLabels[code]) return reasonLabels[code];
+  const drift = driftLabel(code);
+  if (drift) return drift;
   const meta = /^meta_(\d+)(?:_(\d+))?$/.exec(code);
   if (meta) return `Meta refuzoi (kodi ${meta[1]}${meta[2] ? `/${meta[2]}` : ""})`;
   const status = /^(pok|provider|http)_(\d{3})$/.exec(code);

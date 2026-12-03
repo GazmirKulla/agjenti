@@ -594,7 +594,7 @@ Effort in engineer-days (d). "Now" = before the next large feature.
 |---|---|---|---|---|---|---|---|
 | P0-1 | Test suite is red and not a gate | Vitest exit 1 (22 unhandled rejections from 3 files); `build` script runs 2 test files; no CI | Fix the 3 Supabase mocks; add `yarn test` (+ `tsc --noEmit`) to `build` or to a CI workflow | Regressions are caught before deploy | Low / low | 1–2 d | **Now** |
 | P0-2 | **Done 2026-12-03.** *Originally: RLS in migrations for `marketing_*` (wrong: those tables were protected).* Real problem found: 201 `SECURITY DEFINER` functions executable by `anon`/`authenticated` in production | `has_function_privilege` on production; function bodies trust `p_user` | `20261203120000_function_execute_server_only.sql`: `EXECUTE` to `service_role` only, 4 policy helpers to `authenticated`, default privileges, self-check | Closes direct `/rpc` access with the public key or a self-registered account | Low / low (all app RPCs use the service client) | 0.5 d | Done |
-| P0-3 | Nothing detects privilege drift in production | The drift above went unnoticed | Scheduled check that records to Shëndeti any function open to `anon`/`authenticated` outside the allow-list, and any table without RLS | A future restore or manual grant is caught within a day | Low / low | 1 d | **Now** |
+| P0-3 | Nothing detects privilege drift in production | The drift above went unnoticed | Scheduled check that records to Shëndeti any function open to `anon`/`authenticated` outside the allow-list, and any table without RLS | A future restore or manual grant is caught within a day | Low / low | 1 d | **Done 2026-12-03** (daily `cron/capability-health` reads `privilege_drift()`, recorded as `system.database_privileges`) |
 
 ### P1 — High-impact improvements
 
@@ -693,7 +693,7 @@ No. The foundations are sound. What is needed are targeted structural changes (P
 - **More traffic:** 38-second synchronous turns inside the web process, and `console`-only diagnostics without correlation ids, would make incidents slow to diagnose. Scattered OpenAI calls would make provider outages, rate limits or a model switch a 35-file change.
 
 **What should be improved before introducing additional features?**
-P0-1 (green, gating test suite, done), P0-2 (server-only database functions, done), P0-3 (privilege drift check), P1-1 (module-boundary rules, at least preventing new back-edges), and P1-4's route-auth inventory test. P1-2 should precede the next new *process* domain.
+P0-1 (green, gating test suite, done), P0-2 (server-only database functions, done), P0-3 (privilege drift check, done), P1-1 (module-boundary rules, at least preventing new back-edges), and P1-4's route-auth inventory test. P1-2 should precede the next new *process* domain.
 
 **How far is it from a production-grade, enterprise-quality AI platform?**
 It is production-grade for its current scale and a small team. For enterprise quality it lacks:

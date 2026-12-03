@@ -11,6 +11,10 @@ describe("Platform Admin names every capability in Albanian and in a known group
     const technical = Object.entries(capabilities).filter(([id, spec]) => capabilityName(id, spec.label) === id.replace(/^assistant\./, "")).map(([id]) => id);
     expect(technical).toEqual([]);
   });
+  it("reads the daily database check in words", () => {
+    expect(exitLabel("drift", "anon_fn_3,no_rls_1")).toBe("U gjet diçka e hapur përtej serverit: 3 funksione të hapura për anon, 1 tabela pa RLS");
+    expect(exitLabel("drift", "anon_fn_3,something_2")).toBe("U gjet diçka e hapur përtej serverit: anon_fn_3,something_2");
+  });
   it("explains a known reason and keeps an unknown one visible", () => {
     expect(exitLabel("failed", "out_of_stock")).toBe("Dështoi: produkti ka mbaruar");
     expect(exitLabel("blocked", "a_new_code")).toBe("U ndal nga serveri: a_new_code");

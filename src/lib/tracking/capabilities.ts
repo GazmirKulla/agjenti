@@ -140,6 +140,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { connected: "success", failed: "failure" }, emittedBy: ["src/app/api/calendar/google/callback/route.ts"] },
   "system.google_sync": { agent: "system", module: "integrations", label: "Rezervimi në Google Calendar", entry: null,
     exits: { synced: "success", failed: "failure" }, emittedBy: ["src/lib/calendar/google.ts"] },
+  "system.database_privileges": { agent: "system", module: "jobs", label: "Të drejtat e databazës (asgjë e hapur përtej serverit)", entry: null,
+    exits: { clean: "success", drift: "failure", unreadable: "failure" }, emittedBy: ["src/lib/tracking/database-privileges.ts"] },
   "system.pok_payment": { agent: "system", module: "integrations", label: "Pagesa me POK", entry: null,
     exits: { checkout_opened: "success", checkout_failed: "failure", paid: "success", payment_failed: "failure", left_unpaid: "neutral" }, emittedBy: ["src/lib/billing/payments.ts"] },
   "system.order_dispatch": { agent: "system", module: "integrations", label: "Dërgimi i porosisë te webi i biznesit", entry: null,
