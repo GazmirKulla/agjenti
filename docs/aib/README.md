@@ -106,6 +106,18 @@ AIB_TASK=duplicates yarn aib:tool
   - any infrastructure error, such as a stale recording (`replay_unused`) or an invalid scenario.
 - A scenario that was already failing in the baseline (MF-63 today) gates only a further regression.
 
+## Follow-up measurement
+
+The experimental tier contains six additional scenarios for the first live run’s findings. They test waiting for the owner when a printing option is undocumented, answering documented questions in Italian, distinguishing a closing acknowledgement from one with a new question, and keeping equivalent and conflicting findings straight across languages. Their labelled replays check the server path. The first replay of the English acknowledgement reproduced MF-63 via `reply:empty_process_reply`. The semantic criteria await judging.
+
+```bash
+AIB_MODE=replay AIB_TIER=experimental AIB_ALLOW_PAID=0 yarn aib
+```
+
+Keep the experimental sample separate from the follow-up core measurement. The 70 scenario IDs and scenario hashes in the second stored live run (`2026-12-04T05-06-01-521Z-core-f8269aa2`) still match the repository. The current core also includes `cust.order.request-earlier-starts`. For an approved follow-up of the original sample, take the scenario IDs from that artifact and pass them as a comma-separated `AIB_IDS` to a core run. Use the original model and judge configuration and one repeat per scenario for this comparison. The dataset version has advanced, so compare the observations by scenario and requirement. The Lab may flag the run pair as incompatible for aggregate comparison.
+
+A live run requires separate approval for the paid scope. For the additional sample, the scope is six synthetic scenarios in the experimental tier. The runner counts system model calls against its call budget. The judge is outside that count, and the USD limit cannot guarantee spend when model prices are unavailable.
+
 ## Writing a scenario
 
 1. **Pick the subsystem and its adapter's setup and input shape** (`benchmark/adapters/<subsystem>.ts`). The setup is synthetic: fictional businesses, names and numbers.

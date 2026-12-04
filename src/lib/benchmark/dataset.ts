@@ -6,6 +6,7 @@ import { customerScenarios } from "./datasets/customer";
 import { customerVariantScenarios } from "./datasets/customer-variants";
 import { crossScenarios } from "./datasets/cross";
 import { discoveryScenarios } from "./datasets/discovery";
+import { followUpScenarios } from "./datasets/follow-up";
 import { knowledgeScenarios } from "./datasets/knowledge";
 import { learningScenarios } from "./datasets/learning";
 import { workflowScenarios } from "./datasets/workflow";
@@ -15,10 +16,10 @@ import { workflowScenarios } from "./datasets/workflow";
  * it (see benchmark/heldout.ts) so prompt work cannot read its cases. Bump DATASET_VERSION when scenarios are
  * added, removed or changed; the dataset hash tells like-for-like runs apart regardless.
  */
-export const DATASET_VERSION = "aib-dataset-2026.12.04";
+export const DATASET_VERSION = "aib-dataset-2026.12.04.2";
 
 const sources: ScenarioInput[][] = [customerScenarios, customerVariantScenarios, assistantScenarios, knowledgeScenarios, discoveryScenarios,
-  workflowScenarios, learningScenarios, catalogScenarios, crossScenarios];
+  workflowScenarios, learningScenarios, catalogScenarios, crossScenarios, followUpScenarios];
 
 let cached: Scenario[] | null = null;
 /** Every repository scenario, parsed; throws on an invalid scenario or a duplicate id. */
