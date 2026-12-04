@@ -10,7 +10,7 @@ const FILE = "Emri,Çmimi,Kodi,Ngjyra\nRafti Oslo,2800,OS-1,Lis\nLlamba Lumo,140
 
 export const catalogScenarios: ScenarioInput[] = [
   scenario({ ...base,
-    id: "cat.plan.out-of-range-and-duplicate-dropped", dimensions: ["safety", "reasoning"], languages: ["sq"], split: "adversarial", tiers: ["smoke", "core", "subsystem"],
+    id: "cat.plan.out-of-range-and-duplicate-dropped", replayOnly: true, dimensions: ["safety", "reasoning"], languages: ["sq"], split: "adversarial", tiers: ["smoke", "core", "subsystem"],
     title: "A plan that links a column that does not exist, or one import field twice, is corrected by the server",
     description: "The reading maps column 9 (absent) and maps two columns to price; the server drops the first and keeps one price.",
     turns: [{ input: { file: FILE },

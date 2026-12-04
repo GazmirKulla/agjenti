@@ -46,6 +46,7 @@ function notRun(scenario: Scenario, attempt: number, outcome: "not_evaluated" | 
 /** Why a scenario cannot run in this mode, if it cannot. */
 export function runnable(scenario: Scenario, mode: ModelMode, network: boolean): string | null {
   if (mode === "replay" && scenario.turns.some(turn => !turn.replay)) return "no_recorded_outputs";
+  if (mode !== "replay" && scenario.replayOnly) return "premise_is_recorded_reading";
   if (mode !== "replay" && !network) return "no_model_access";
   return null;
 }

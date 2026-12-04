@@ -75,6 +75,13 @@ describe("scenario contract and dataset", () => {
     expect(scenarioProblems({ ...base, lifecycle: "approved" })).toContain("approved needs a review record");
     expect(() => parseScenario({ ...customerScenarios[0], id: "Bad Id" })).toThrow(/invalid scenario/);
   });
+  it("keeps a scenario whose premise is a recorded bad reading out of live scores, and only with recordings", () => {
+    const guards = loadDataset().filter(s => s.replayOnly);
+    expect(guards.length).toBeGreaterThan(0);
+    expect(guards.every(s => s.turns.every(turn => turn.replay))).toBe(true);
+    const live = parseScenario(customerScenarios.find(s => s.turns.some(t => !t.replay))!);
+    expect(scenarioProblems({ ...live, replayOnly: true })).toContain("replay-only needs a recorded reading on every turn");
+  });
   it("hashes what runs, not who reviewed it", () => {
     const base = parseScenario(customerScenarios[0]);
     expect(scenarioHash({ ...base, lifecycle: "approved", review: { by: "x", at: "2026-12-04" } })).toBe(scenarioHash(base));

@@ -13,6 +13,15 @@ import type { Adapter } from "./types";
  * The world is the same business world the customer adapter builds, so cross-subsystem cases share one shape.
  */
 const OWNER = "00000000-0000-4000-8000-0000000000a3";
+/** The owner is signed in, as in the app: the server re-reads who acts and their membership before preparing a change. */
+function ownerWorld(setup: CustomerSetup) {
+  const world = worldFor(setup);
+  world.user = { id: OWNER };
+  const [business, ...others] = world.tables.businesses;
+  world.tables.businesses = [{ slug: "benchmark", catalog_source: "internal", auto_reply: true, ...business }, ...others];
+  world.tables.business_users = [{ business_id: BENCHMARK_BUSINESS, user_id: OWNER, role: "owner" }, ...(world.tables.business_users ?? [])];
+  return world;
+}
 export const assistantInput = z.object({ text: z.string().min(1) }).strict();
 type AssistantInput = z.output<typeof assistantInput>;
 
@@ -31,9 +40,10 @@ export const assistantAdapter: Adapter<CustomerSetup, AssistantInput> = {
   entry: ["src/lib/business-assistant/service.ts#planRequest"],
   setup: customerSetup, input: assistantInput,
   dimensions: ADAPTER_DIMENSIONS.assistant,
-  world: worldFor,
+  world: ownerWorld,
   start(setup) {
-    const access: Access = { userId: OWNER, businessId: BENCHMARK_BUSINESS, modules: setup.modules ?? ["inbox", "products", "orders", "knowledge", "services", "bookings", "workflows", "catalogs"], catalogSource: "internal" };
+    // A bearer token, as the mobile app sends: the production path that asks auth who the token belongs to.
+    const access: Access = { userId: OWNER, accessToken: "aib-owner-session", businessId: BENCHMARK_BUSINESS, modules: setup.modules ?? ["inbox", "products", "orders", "knowledge", "services", "bookings", "workflows", "catalogs"], catalogSource: "internal" };
     const history: { role: "user" | "assistant"; content: string }[] = [];
     return {
       async turn(input) {

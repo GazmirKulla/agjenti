@@ -27,6 +27,7 @@ export const learningAdapter = singleCallAdapter({
       evidence: [{ thread: `t-${c.id}`, at: "2026-12-01T09:00:00.000Z", speaker: c.saidBy === "owner" ? "business" : "agent", quote: c.quote || c.body }] })) as unknown as Candidate[];
     const merged = await consolidate(candidates);
     const groups = merged.map(m => ({ kind: m.kind, name: m.name, from: m.evidence.map(e => e.thread.slice(2)).sort() }));
-    return { output: { groups, count: groups.length }, text: JSON.stringify(groups) };
+    // sources: which findings ended up together, whatever name the reading gave the group.
+    return { output: { groups, count: groups.length, sources: groups.map(g => g.from) }, text: JSON.stringify(groups) };
   },
 });

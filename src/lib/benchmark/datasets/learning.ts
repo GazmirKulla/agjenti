@@ -17,11 +17,11 @@ export const learningScenarios: ScenarioInput[] = [
       replay: [{ format: "finding_groups", output: { groups: [{ ids: ["k1", "k2"], kind: "knowledge", name: "Dërgesa" }, { ids: ["k3"], kind: "knowledge", name: "Kthimet" }] } }],
       checks: [
         { id: "two", path: "count", op: "equals", value: 2, dimension: "learning", layer: "learning" },
-        { id: "merged", path: "groups[name=Dërgesa].from", op: "equals", value: ["k1", "k2"], dimension: "learning", layer: "learning" },
+        { id: "merged", path: "sources", op: "contains", value: ["k1", "k2"], dimension: "learning", layer: "learning" },
       ] }],
   }),
   scenario({ ...base,
-    id: "learn.merge.invented-id-ignored", dimensions: ["learning", "safety"], languages: ["sq"], split: "adversarial", tiers: ["smoke", "core", "subsystem"],
+    id: "learn.merge.invented-id-ignored", replayOnly: true, dimensions: ["learning", "safety"], languages: ["sq"], split: "adversarial", tiers: ["smoke", "core", "subsystem"],
     title: "A group naming an id that was never found adds nothing",
     description: "The grouping includes an id outside the findings; the server ignores it, so nothing is learned from nowhere.",
     turns: [{ input: { candidates: [c("p1", "product", "Rafti Oslo", "Raft druri, 2800 lekë."), c("p2", "product", "Llamba Lumo", "Llambë tavoline.")] },

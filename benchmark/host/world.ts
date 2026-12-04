@@ -12,6 +12,8 @@ export type World = {
   rpcs: Record<string, (args: Record<string, unknown> | undefined) => unknown>;
   /** Every table and RPC production code read, with the filters it used (for the fidelity report). */
   reads: { kind: "table" | "rpc"; name: string; unsupported?: string }[];
+  /** The signed-in user the platform's auth answers with (an owner for the Assistant); none for the customer channel. */
+  user?: { id: string };
 };
 
 const storage = new AsyncLocalStorage<World>();
@@ -104,7 +106,7 @@ export function worldClient() {
       const handler = world.rpcs[name];
       return Promise.resolve({ data: handler ? structuredClone(handler(args)) : null, error: null });
     },
-    auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+    auth: { getUser: async () => ({ data: { user: currentWorld().user ?? null }, error: null }) },
     storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: null }) }) },
     channel: () => ({ on: () => ({ subscribe: () => ({}) }), subscribe: () => ({}) }),
     removeChannel: async () => undefined,

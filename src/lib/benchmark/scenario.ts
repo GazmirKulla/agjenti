@@ -95,6 +95,10 @@ export const scenarioSchema = z.object({
     timeoutMs: z.number().int().min(1000).max(600000).default(90000),
   }).strict().default({ maxModelCalls: 12, timeoutMs: 90000 }),
   review: z.object({ by: z.string().max(80), at: z.string(), notes: z.string().max(1000).optional() }).strict().optional(),
+  /** The scenario's premise is its recorded reading (a bad reading the server must contain, such as invented evidence).
+   * A live model is not asked to make that mistake, so a live or record run leaves it NOT_EVALUATED instead of scoring
+   * whatever the model happened to read. Only for scenarios whose every turn has a replay. */
+  replayOnly: z.literal(true).optional(),
 }).strict();
 
 export type Check = z.output<typeof checkSchema>;
@@ -117,6 +121,7 @@ export function scenarioProblems(scenario: Scenario): string[] {
   if (scenario.lifecycle !== "draft" && scenario.lifecycle !== "generated" && scenario.provenance.source === "generated" && !scenario.review)
     problems.push("a generated scenario is trusted only after a person reviewed it");
   if (["reviewed", "approved", "active"].includes(scenario.lifecycle) && !scenario.review) problems.push(`${scenario.lifecycle} needs a review record`);
+  if (scenario.replayOnly && scenario.turns.some(turn => !turn.replay)) problems.push("replay-only needs a recorded reading on every turn");
   return problems;
 }
 

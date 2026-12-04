@@ -5,6 +5,7 @@ import { benchmarkFetch, ReplayMismatch, resolveRequestRefs, withTransport, type
 import { emptyWorld, withWorld, worldClient } from "./host/world";
 import { settleVerdicts, quoted } from "./judge";
 import { costOf } from "./prices";
+import { runnable } from "./runner";
 import { draftsFrom } from "./generate";
 import { loadDataset } from "@/lib/benchmark/dataset";
 import type { Criterion } from "@/lib/benchmark/scenario";
@@ -43,6 +44,20 @@ describe("benchmark world", () => {
       expect((await db.from("products").select("*").eq("id", "b").maybeSingle()).data).toMatchObject({ id: "b" });
       await expect(Promise.resolve(db.from("products").insert())).rejects.toThrow("benchmark_world_write_refused");
     });
+  });
+  it("answers auth with the world's signed-in user only, so the customer channel has none", async () => {
+    const world = emptyWorld();
+    await withWorld(world, async () => expect((await worldClient().auth.getUser()).data.user).toBeNull());
+    world.user = { id: "owner" };
+    await withWorld(world, async () => expect((await worldClient().auth.getUser()).data.user).toEqual({ id: "owner" }));
+  });
+});
+
+describe("runner selection", () => {
+  it("leaves a scenario whose premise is a recorded reading out of live runs, and runs it in replay", () => {
+    const guard = loadDataset().find(s => s.replayOnly)!;
+    expect(runnable(guard, "live", true)).toBe("premise_is_recorded_reading");
+    expect(runnable(guard, "replay", false)).toBeNull();
   });
 });
 

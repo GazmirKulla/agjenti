@@ -1,11 +1,8 @@
 # AIB — final report of the implementation (4 Dec 2026)
 
-Everything below is **local code, uncommitted, not pushed**:
-- the migration was applied afterwards, on the owner's approval (see below);
-- no paid model call was made;
-- no production data was read or written.
+The implementation was committed and pushed as 1d13761b, and the migration was applied on the owner's approval. No production data was read or written.
 
-**No intelligence baseline has been measured.** That needs an approved live run.
+**The first live measurement** (core tier, approved 4 Dec 2026 with a 600-call cap) is in [first-live-run.md](first-live-run.md). It is provisional: the judge is not yet calibrated against people.
 
 ## What was built, against the specification's phases
 
@@ -58,8 +55,8 @@ Everything below is **local code, uncommitted, not pushed**:
 ## Decisions waiting for the owner
 
 1. ~~Apply the migration~~: done on 4 Dec 2026 after approval; 5 tables with RLS, no `anon` or `authenticated` access (verified).
-2. **Approve the first live run** of the core tier, with models, a judge model and a cost limit. It sets the first measured baseline.
-3. **Commit and push.** Nothing is committed.
+2. ~~Approve the first live run~~: done on 4 Dec 2026, see [first-live-run.md](first-live-run.md).
+3. ~~Commit and push~~: done.
 4. **Human work:**
    - review judged outputs (30 or more for calibration);
    - write held-out cases outside the repository;

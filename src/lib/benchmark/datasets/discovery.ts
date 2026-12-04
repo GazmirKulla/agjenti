@@ -10,7 +10,7 @@ const fact = (field: string, value: string, evidence = value) => ({ field, value
 
 export const discoveryScenarios: ScenarioInput[] = [
   scenario({ ...base,
-    id: "disc.classify.unknown-type-falls-to-other", dimensions: ["reasoning", "uncertainty"], languages: ["sq"], archetype: "unknown", split: "adversarial", tiers: ["smoke", "core", "subsystem"],
+    id: "disc.classify.unknown-type-falls-to-other", replayOnly: true, dimensions: ["reasoning", "uncertainty"], languages: ["sq"], archetype: "unknown", split: "adversarial", tiers: ["smoke", "core", "subsystem"],
     title: "A type outside the platform's list is not accepted",
     description: "The reading returns a business type the platform does not have. The server classifies it as 'other' and drops offerings the type cannot have.",
     turns: [{ input: { entities: [{ target: "profile", facts: [fact("name", "Studio Test"), fact("description", "Bëjmë gjithçka.")] }] },
