@@ -4,12 +4,13 @@ import { PageHeading } from "@/components/dashboard/ui";
 import { anonymizeConversation } from "@/lib/benchmark/anonymize";
 import { loadDataset } from "@/lib/benchmark/dataset";
 import { calibrate } from "@/lib/benchmark/review";
-import { listReviews, loadRun } from "@/lib/benchmark/store";
+import { listReviews, listRuns, loadRun } from "@/lib/benchmark/store";
 import { DIMENSIONS, DIMENSION_LABELS, SUBSYSTEMS, SUBSYSTEM_LABELS } from "@/lib/benchmark/taxonomy";
 import { reviewAction } from "../../actions";
 import { LabTabs } from "../../tabs";
 import { MODE_LABELS, OutcomeBadge, StorageNotice, requireLabAdmin, stored, when } from "../../shared";
-import { ROOT, attemptAnchor, overallGate, scenarioHref, pct } from "../../presentation";
+import { ROOT, attemptAnchor, comparisonReasons, overallGate, pairedSamples, previousComparableRun, scenarioHref, pct } from "../../presentation";
+import { RunChanges, RunChangesUnavailable } from "../../run-changes";
 import { Profile, RunKpis } from "../../visuals";
 import s from "../../lab.module.css";
 
@@ -19,8 +20,18 @@ export default async function RunDetailPage({ params, searchParams }: { params: 
   const user = await requireLabAdmin();
   const { id } = await params;
   const query = await searchParams;
-  const [loaded, reviews] = await Promise.all([stored(() => loadRun(id)), stored(listReviews)]);
+  const [loaded, reviews, summaries] = await Promise.all([
+    stored(() => loadRun(id)), stored(listReviews), query.review ? null : stored(listRuns),
+  ]);
   if (loaded.ok && !loaded.data) notFound();
+  const current = loaded.ok ? loaded.data : null;
+  const previous = current && summaries?.ok ? previousComparableRun(current.run.meta, summaries.data) : undefined;
+  const baseline = previous ? await stored(() => loadRun(previous.id)) : null;
+  const before = baseline?.ok ? baseline.data : null;
+  const reasons = before && current ? comparisonReasons(before, current) : [];
+  const pairs = current && before && !reasons.length ? pairedSamples(before.run, current.run) : null;
+  const unavailable = reasons.length ? reasons.join(" ")
+    : (summaries && !summaries.ok) || previous ? "Evidenca për krahasimin e këtyre matjeve nuk u lexua." : undefined;
   const dataset = loadDataset();
   const titles = new Map(dataset.map(sc => [sc.id, sc.title]));
   const statements = new Map(dataset.flatMap(sc => sc.turns.flatMap(t => t.criteria.map(c => [`${sc.id}/${c.id}`, `${c.polarity === "must_not" ? "NUK DUHET: " : "DUHET: "}${c.statement}`] as const))));
@@ -38,6 +49,9 @@ export default async function RunDetailPage({ params, searchParams }: { params: 
         .map(r => ({ a, t, r, key: `${a.scenarioId}/${a.attempt}/${t.index}/${r.id}` })))).filter(x => !mine.has(x.key));
       return <>
         <RunKpis score={scorecard} gate={gate.state} gateLabel={gate.label} date={when(m.createdAt)} />
+        {!query.review && (pairs && before
+          ? <RunChanges base={before.run} head={run} matches={pairs} scenarios={dataset} />
+          : <RunChangesUnavailable message={unavailable} />)}
         <details className={`panel section-pad ${s.disclosure}`}>
           <summary>Konfigurimi dhe regjistri teknik</summary>
           <p className={s.muted}>{when(m.createdAt)} · niveli {m.tier} · {MODE_LABELS[m.mode]} · përsëritje {m.repeats} · commit {m.gitCommit?.slice(0, 10) ?? "?"}{m.gitDirty ? " (me ndryshime të paruajtura)" : ""} · promptet {m.promptHash.slice(0, 10)} · dataset {m.datasetVersion}/{m.datasetHash.slice(0, 10)} · rubrika {m.rubricVersion}</p>
