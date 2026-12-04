@@ -77,11 +77,12 @@ export function AppShell({
   }, []);
   useEffect(() => {
     try {
-      setIconsOnly(localStorage.getItem("agjenti.sidebar.icons") === "1");
+      const stored = localStorage.getItem("agjenti.sidebar.icons");
+      setIconsOnly(stored === "1" || (stored === null && !admin));
     } catch {
       /* Preference stays expanded when storage is unavailable. */
     }
-  }, []);
+  }, [admin]);
   const iconRail = iconsOnly && !mobile;
   useEffect(() => {
     const nav = sidebar.current?.querySelector("nav");
@@ -209,7 +210,7 @@ export function AppShell({
   const items = navigationItems;
   const workspace = organizeWorkspace(items);
   const section = workspaceSection(pathname, base, workspace);
-  const searchItems = admin ? items : workspace.search;
+  const searchItems = admin ? items : [...workspace.search, { id: "assistant", path: "assistant", label: "Asistenti", icon: "spark" }];
   const searchMatches = searchItems.filter(item =>
     [item.label, ...(admin ? [] : [workspaceLabel(item)])].some(label =>
       t(label).toLocaleLowerCase().includes(search.toLocaleLowerCase()),
@@ -219,7 +220,7 @@ export function AppShell({
   return (
     <div
       style={{"--assistant-panel-width": `${assistant?.panelWidth ?? 440}px`} as React.CSSProperties}
-      className={`dashboard-shell ${!admin ? s.shell : ""} ${iconRail ? "is-icons" : ""} ${!admin && slug ? "has-assistant-dock assistant-first-mobile assistant-workspace" : ""} ${!admin && pathname === base ? "mobile-assistant-home" : ""} ${assistant?.open && pathname !== base ? "assistant-panel-open" : ""} ${open ? "drawer-open" : ""} ${keyboardOpen ? "keyboard-open" : ""} ${inboxDetailView ? "inbox-detail-view" : ""}`}
+      className={`dashboard-shell ${pathname === `${base}/assistant` ? "assistant-page-open" : ""} ${!admin ? s.shell : ""} ${iconRail ? "is-icons" : ""} ${!admin && slug ? "has-assistant-dock assistant-first-mobile assistant-workspace" : ""} ${!admin && pathname === base ? "mobile-assistant-home" : ""} ${assistant?.open && pathname !== base && pathname !== `${base}/assistant` ? "assistant-panel-open" : ""} ${open ? "drawer-open" : ""} ${keyboardOpen ? "keyboard-open" : ""} ${inboxDetailView ? "inbox-detail-view" : ""}`}
     >
       <aside
         ref={sidebar}

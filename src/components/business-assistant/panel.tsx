@@ -4,6 +4,7 @@ import type { BookingSelection } from "@/lib/calendar/model";
 import "./workspace-layout.css";
 import "./mobile.css";
 import "./assistant-workspace.css";
+import "./assistant-page.css";
 import { businessGoals } from "./presentation";
 import { AgentEffectObservation, AgentInstructionNotice } from "./agent-configuration";
 import { AssistantAttention } from "./attention";
@@ -109,6 +110,8 @@ export function BusinessAssistant({
   slug,
   agentName,
   businessName,
+  userName,
+  inline = false,
   open,
   onClose,
   onOpen,
@@ -133,6 +136,7 @@ export function BusinessAssistant({
   requestKey?: number;
   userId: string;
   userName?: string;
+  inline?: boolean;
   historyOpen: boolean;
   onHistoryClose: () => void;
   onHistoryOpen: () => void;
@@ -187,8 +191,8 @@ export function BusinessAssistant({
   const [error, setError] = useState("");
   const [outgoing, setOutgoing] = useState<string | null>(null);
   const [mobile, setMobile] = useState(false);
-  // The assistant opens as a panel on every page; Home shows the business summary.
-  const visible = open || historyOpen;
+  // One conversation: a full page at /assistant, a contextual panel elsewhere.
+  const visible = inline || open || historyOpen;
   const [expanded, setExpanded] = useState(false);
   const [requestContext, setRequestContext] =
     useState<AssistantUIContext | null>(null);
@@ -264,23 +268,23 @@ export function BusinessAssistant({
     childModals.forEach(child => child.close());
     if (el.open) el.close();
     if (visible) {
-      if (mobile) el.showModal();
+      if (mobile && !inline) el.showModal();
       else el.show();
       childModals.forEach(child => child.showModal());
       if (childModals.some(child => focused && child.contains(focused))) focused?.focus();
       else if (retainFocus) focused.focus({ preventScroll: true });
-      else if (!wasVisible.current) composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+      else if (!wasVisible.current && !inline) composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
     } else if (wasVisible.current && returnFocus.current?.isConnected) {
       returnFocus.current.focus();
     }
     wasVisible.current = visible;
-  }, [visible, mobile]);
+  }, [visible, mobile, inline]);
   useEffect(() => {
-    if (!visible || !mobile) return;
+    if (!visible || !mobile || inline) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {document.body.style.overflow = previous;};
-  }, [visible, mobile]);
+  }, [visible, mobile, inline]);
   useEffect(() => {
     if (visible) {
       const plan = result?.actionPlan ? dialog.current?.querySelector(".action-plan") : null;
@@ -556,6 +560,7 @@ export function BusinessAssistant({
     resetRef.current = reset;
     return () => { resetRef.current = null; };
   });
+  const WelcomeHeading = inline ? "h1" : "h3";
   return (
     <>
       {launcherTarget && createPortal(
@@ -564,7 +569,7 @@ export function BusinessAssistant({
       )}
       <dialog
         ref={dialog}
-        className={`business-assistant assistant-workspace-panel ${historyOpen ? "history-open" : ""} ${context.page === "home" ? "is-home" : ""} ${expanded ? "is-expanded" : ""} ${mode === "audio" ? "is-voice" : ""}`}
+        className={`business-assistant assistant-workspace-panel ${inline ? "assistant-page" : ""} ${historyOpen ? "history-open" : ""} ${context.page === "home" ? "is-home" : ""} ${expanded ? "is-expanded" : ""} ${mode === "audio" ? "is-voice" : ""}`}
         style={
           {
             "--assistant-panel-width": `${panelWidth}px`,
@@ -578,11 +583,11 @@ export function BusinessAssistant({
           event.preventDefault();
           if (historyOpen) onHistoryClose();
           else if (mobile && workOpen && result?.preview) { event.preventDefault(); returnToConversation(); }
-          else onClose();
+          else if (!inline) onClose();
         }}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !mobile && event.target instanceof Element && event.target.closest("dialog") === dialog.current) {
-            if (historyOpen) onHistoryClose(); else onClose();
+            if (historyOpen) onHistoryClose(); else if (!inline) onClose();
           }
         }}
       >
@@ -595,7 +600,7 @@ export function BusinessAssistant({
             </p>
           </div>
           <button type="button" className="personal-assistant-settings" onClick={onHistoryOpen} aria-label="Historiku i asistentit" aria-expanded={historyOpen} aria-controls="assistant-history"><Icon name="history" size={17} /></button>
-          {mobile && (
+          {mobile && !inline && (
             <button
               type="button"
               className="assistant-expand"
@@ -605,16 +610,16 @@ export function BusinessAssistant({
               {expanded ? "↙" : "↗"}
             </button>
           )}
-          <button
+          {!inline && <button
             type="button"
             className="assistant-close"
             onClick={onClose}
             aria-label="Mbyll bisedën"
           >
             ×
-          </button>
+          </button>}
         </header>
-        {!mobile && (
+        {!mobile && !inline && (
           <label className="assistant-panel-resize">
             Gjerësia e panelit
             <input
@@ -629,7 +634,7 @@ export function BusinessAssistant({
         )}
         <div className={`assistant-body ${!history.length && !result && !error ? "is-empty" : ""}`} aria-busy={Boolean(busy)}>
           <div className="assistant-context-status" aria-label="Konteksti i kërkesës" role="status">
-            <span>{businessName} · {contextLabel(context)}{selectionLabel ? ` · ${selectionLabel}` : context.entityId ? ` · Elementi ${context.entityId.slice(0, 8)}` : ""}</span>
+            <span>{businessName} · {inline ? "Asistenti" : contextLabel(context)}{selectionLabel ? ` · ${selectionLabel}` : context.entityId ? ` · Elementi ${context.entityId.slice(0, 8)}` : ""}</span>
             {!!history.length && lastContext.current !== assistantContextKey(slug, context) && <p>Faqja ose zgjedhja ndryshoi. {agentName} përdor historikun e autorizuar të kësaj bisede dhe kontekstin e faqes; objektivi i një plani të hapur nuk ndryshon nga navigimi.</p>}
             {workflowRequest.current?.scope === assistantContextKey(slug, context) && <p>Kërkesa në vazhdim mbetet te rrjedha/nyja fillestare{requestLabel ? `: ${requestLabel}` : ""}. Për një zgjedhje tjetër, nis bisedë të re.</p>}
             {context.workflowSelection?.dirty && <p>Ka ndryshime të paruajtura në editor. Ruaji ose anuloji atje përpara se të aplikosh një ndryshim me {agentName}.</p>}
@@ -652,7 +657,8 @@ export function BusinessAssistant({
                 <Icon name="history" size={16} />
                 <span>Vazhdo bisedën e fundit<small>{archive.previous.title || "Bisedë"} · {lastActive(archive.previous.updated_at)}</small></span>
               </button>}
-              <h3>Çfarë dëshiron të ndryshosh?</h3>
+              {inline && <div className="assistant-welcome-mark" aria-hidden="true"><Icon name="spark" size={36} /></div>}
+              <WelcomeHeading>{inline ? `Si mund të të ndihmoj${userName ? `, ${userName.trim().split(/\s+/)[0]}` : ""}?` : "Çfarë dëshiron të ndryshosh?"}</WelcomeHeading>
               <p>
                 Menaxho produktet, shërbimet, njohuritë dhe takimet me një kërkesë.
               </p>
