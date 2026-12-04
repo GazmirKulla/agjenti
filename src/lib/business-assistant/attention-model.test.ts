@@ -36,3 +36,18 @@ it("accepts only an owner's choice: resolution, a dismissal without why, or a re
   for (const body of [{ sourceId: "a", state: "resolved" }, { sourceId: "a", state: "dismissed" }, { sourceId: "a", state: "useful", reason: "incorrect" }, { state: "useful" }, null])
     expect(parseOwnerFeedback(body)).toBeNull();
 });
+
+// The same lifecycle the daily SQL check was run through on 4 Dec, seen from Kreu.
+it("follows an item through dismissal, change, snooze, expiry and resolution on Kreu", () => {
+  const at = (hours: number) => new Date(now + hours * 3600_000).toISOString();
+  const two = item("x", "2 gabime"), three = item("x", "3 gabime");
+  const rows: FeedbackRow[] = [row("x", "dismissed", "2 gabime", at(0))];
+  expect(applyOwnerFeedback([two], rows, print, now + 3600_000)).toEqual([]);
+  expect(applyOwnerFeedback([three], rows, print, now + 3600_000)).toEqual([three]);
+  rows.push(row("x", "snoozed", "3 gabime", at(2), at(26)));
+  expect(applyOwnerFeedback([three], rows, print, now + 3 * 3600_000)).toEqual([]);
+  expect(applyOwnerFeedback([item("x", "4 gabime")], rows, print, now + 3 * 3600_000)).toEqual([]);
+  expect(applyOwnerFeedback([three], rows, print, now + 27 * 3600_000)).toEqual([three]);
+  rows.push(row("x", "resolved", "3 gabime", at(30)));
+  expect(applyOwnerFeedback([two], rows, print, now + 31 * 3600_000)).toEqual([two]);
+});

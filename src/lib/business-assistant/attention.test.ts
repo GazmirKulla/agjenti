@@ -70,3 +70,21 @@ it("refuses a choice for an item the business does not have now, and for another
   await expect(recordAttentionFeedback("foreign", "booking:sync", { state: "useful" })).rejects.toMatchObject({ status: 403 });
   expect(m.inserts).toEqual([]);
 });
+
+// The daily check (SQL) and Kreu (TypeScript) must compute the same fingerprint, or a dismissed item comes back as a
+// notice. The expected values were computed by Postgres in production on 4 Dec with the SQL expression below.
+it("computes the same fingerprint as the SQL daily check", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  for (const [title, detail, postgres] of [
+    ["2 rezervime me gabim sinkronizimi", "Rezervimet ekzistojnë. Kontrollo lidhjen dhe sinkronizimin; mos i krijo sërish.", "a0fe2f7fb501e133213671528459b72f"],
+    ["Proces me ndryshime të papublikuara", "", "59c2303a6e0dffdb1ed176366409f0f5"],
+    ["Pyetje “në thonjëza” — 😊", "rreshti 1\nrreshti 2", "522c206e692261d267733a2d083f9881"],
+  ]) expect(attentionFingerprint({ title, detail })).toBe(postgres);
+  // The latest definition of record_attention_check uses that expression for every item it fingerprints.
+  const latest = readdirSync("supabase/migrations").filter(name => name.endsWith(".sql")).sort().reverse()
+    .map(name => readFileSync(`supabase/migrations/${name}`, "utf8").replace(/--[^\n]*/g, "")).find(sql => sql.includes("function public.record_attention_check"))!;
+  const calls = latest.split("md5(").length - 1;
+  const canonical = [...latest.matchAll(/md5\(coalesce\((item|previous)->>'title', ''\) \|\| E'\\n' \|\| coalesce\(\1->>'detail', ''\)\)/g)].length;
+  expect(calls).toBeGreaterThan(0);
+  expect(canonical, "every md5( in record_attention_check is the fingerprint expression").toBe(calls);
+});
