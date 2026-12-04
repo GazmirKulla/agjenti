@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeSwitch } from "@/components/theme/theme-switch";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { signOut } from "@/lib/auth/actions";
@@ -24,7 +25,7 @@ export function ProfilePopover({ base, name, email, compact, onNavigate, links: 
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
+  const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled)') ?? []);
   const close = (restore = false) => { setOpen(false); if (restore) trigger.current?.focus(); };
   useEffect(() => {
     if (!open) return;
@@ -71,6 +72,7 @@ export function ProfilePopover({ base, name, email, compact, onNavigate, links: 
           aria-current={item.label !== "Cilësimet" && pathname === href.split("#")[0] ? "page" : undefined}
           onClick={() => { close(); onNavigate(); }}><Icon name={item.icon} size={17}/>{t(item.label)}</Link>;
       })}
+      <div className={s.profileTheme}><span>{t("Pamja")}</span><ThemeSwitch menu /></div>
       <form action={async () => {
         setPending(true); setError("");
         try { await signOut(); }

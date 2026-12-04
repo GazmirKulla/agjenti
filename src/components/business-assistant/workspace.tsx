@@ -163,10 +163,12 @@ export function AssistantRecordContext(props: Pick<PageAssistantContext, "entity
 }
 export function useWorkflowAssistantContext(selection: NonNullable<AssistantUIContext["workflowSelection"]>, selectionLabel?: string) { usePageAssistantContext({ workflowSelection: selection, selectionLabel }); }
 export function AssistantWorkspaceSurface() {
+  const pathname = usePathname();
   const w = useAssistantWorkspace();
   if (!w) return null;
   return (
     <BusinessAssistant
+      inline={pathname === `/b/${w.slug}/assistant`}
       materialDraft={w}
       userId={w.userId}
       userName={w.userName}

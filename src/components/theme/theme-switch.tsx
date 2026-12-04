@@ -25,7 +25,7 @@ export function applyTheme(preference: ThemePreference) {
   document.documentElement.style.colorScheme = resolved;
 }
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ menu = false }: { menu?: boolean }) {
   const [preference, setPreference] = useState<ThemePreference>("light");
 
   useEffect(() => {
@@ -48,12 +48,12 @@ export function ThemeSwitch() {
   }
 
   return (
-    <div className="theme-switch" role="radiogroup" aria-label="Pamja">
+    <div className="theme-switch" role={menu ? "group" : "radiogroup"} aria-label="Pamja">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
-          role="radio"
+          role={menu ? "menuitemradio" : "radio"}
           aria-checked={preference === option.value}
           aria-label={option.label}
           title={option.label}

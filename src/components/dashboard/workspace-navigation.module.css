@@ -28,3 +28,11 @@
 :global(.dashboard-shell.is-icons) .group .businessLinks{margin:0;padding:0;border:0}
 :global(.dashboard-shell.is-icons) .group .businessLinks a{padding:10px 0;gap:0}
 @media(max-width:760px){.group .businessLinks a{min-height:44px}.groupToggle{width:44px;height:44px}}
+
+/* Match the shared workspace scale without changing module visibility. */
+.groupHeading :global(.dashboard-nav) { font-size: 14px; min-height: 44px; border-radius: 14px; }
+.group .businessLinks { margin-left: 16px; padding-left: 8px; }
+.group .businessLinks a { min-height: 44px; font-size: 14px; border-radius: 12px; color: var(--ink-muted); }
+.group .businessLinks a:hover { background: var(--hover); color: var(--ink); }
+.group .businessLinks a[aria-current=page] { background: var(--surface); color: var(--ink); }
+.groupToggle { width: 44px; height: 44px; }

@@ -1,0 +1,59 @@
+/* The same persistent conversation, expanded into its own authenticated route. */
+.dashboard-shell.assistant-page-open .dashboard-content { max-width: none; padding-top: 0; }
+.dashboard-shell .business-assistant.assistant-page[open] {
+  position: relative; inset: auto; display: flex; flex-direction: column;
+  width: 100%; max-width: none; height: calc(100dvh - 116px); min-height: 500px;
+  max-height: none; margin: 0; padding: 0; border: 0; border-radius: 28px;
+  background: var(--paper); box-shadow: none; z-index: auto;
+}
+.assistant-page > .assistant-heading { padding: 16px 20px; border-bottom: 0; }
+.assistant-page .assistant-heading h2 { font-size: 16px; font-weight: 600; }
+.dashboard-shell .business-assistant.assistant-page > .assistant-body { padding: 20px max(24px, calc((100% - 780px) / 2)); }
+.dashboard-shell .business-assistant.assistant-page > .assistant-body.is-empty { display: flex; flex-direction: column; }
+.assistant-page .assistant-context-status { font-size: 12px; margin-bottom: 12px; }
+.assistant-page .assistant-welcome { width: 100%; max-width: 680px; margin: auto; padding: 32px 0; text-align: center; }
+.assistant-welcome-mark { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 24px; border-radius: 24px; color: var(--accent); background: var(--accent-soft); }
+.assistant-page .assistant-welcome h1 { font-size: clamp(28px, 3vw, 42px); line-height: 1.15; font-weight: 500; letter-spacing: -.04em; margin-bottom: 16px; }
+.assistant-page .assistant-welcome > p { font-size: 16px; max-width: 440px; margin: 0 auto 28px; }
+.assistant-page .assistant-examples { display: flex; flex-direction: column; gap: 0; padding: 4px 20px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); text-align: left; }
+.assistant-page .assistant-examples button { min-height: 60px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font-size: 15px; gap: 14px; }
+.assistant-page .assistant-examples button:last-child { border-bottom: 0; }
+.assistant-page .assistant-examples button:hover { color: var(--accent); }
+.assistant-page .assistant-examples button > svg { flex: none; color: var(--accent); }
+.assistant-page .assistant-examples button > span { margin-left: auto; }
+.dashboard-shell .business-assistant.assistant-page > .assistant-composer { width: min(100%, 840px); align-self: center; padding: 12px 24px 20px; border-top: 0; background: var(--paper); }
+.assistant-page .assistant-composer-top { padding: 0 8px; }
+.assistant-page .assistant-composer-top > small { font-size: 12px; }
+.assistant-page .unified-composer .assistant-prompt { border: 1px solid var(--line); border-radius: 26px; background: var(--surface); box-shadow: 0 4px 18px rgb(0 0 0 / 4%); }
+.assistant-page .unified-composer .assistant-prompt textarea { font-size: 16px; }
+.assistant-page .assistant-message { font-size: 16px; line-height: 1.7; }
+.assistant-page .assistant-message-user { border-radius: 20px 20px 6px 20px; background: var(--surface); }
+.assistant-page .assistant-message-assistant { background: transparent; }
+.assistant-page .assistant-work-trigger { border-radius: 20px; background: var(--surface); font-size: 14px; }
+@media (max-width: 760px) {
+  .dashboard-shell.assistant-page-open .dashboard-content { padding: 0 8px; }
+  .dashboard-shell .business-assistant.assistant-page[open] { height: calc(var(--assistant-viewport-height, 100dvh) - var(--mobile-header-height)); min-height: 0; border-radius: 0; }
+  .assistant-page > .assistant-heading { padding: 12px 8px; }
+  .dashboard-shell .business-assistant.assistant-page > .assistant-body { padding: 12px 16px; }
+  .assistant-page .assistant-heading h2 { font-size: 14px; }
+  .assistant-page .assistant-identity-role { display: none; }
+  .assistant-page .assistant-welcome { padding: 20px 0; }
+  .assistant-welcome-mark { width: 56px; height: 56px; border-radius: 18px; margin-bottom: 20px; }
+  .assistant-page .assistant-welcome h1 { font-size: 28px; }
+  .assistant-page .assistant-welcome > p { font-size: 14px; margin-bottom: 20px; }
+  .assistant-page .assistant-examples { padding-inline: 14px; border-radius: 20px; }
+  .assistant-page .assistant-examples button { min-height: 56px; font-size: 14px; }
+  .dashboard-shell .business-assistant.assistant-page > .assistant-composer { padding: 8px 8px max(12px, env(safe-area-inset-bottom)); }
+  .assistant-page .unified-composer .assistant-prompt button { min-width: 44px; min-height: 44px; }
+}
+
+.dashboard-shell .business-assistant.assistant-page > .assistant-composer .unified-composer { width: 100%; max-width: none; }
+
+.assistant-page .assistant-attention { display: block; padding: 14px 18px; margin: 8px 0 16px; }
+.assistant-page .assistant-attention ul:empty { margin: 0; }
+.assistant-page .assistant-attention small { display: block; font-size: 12px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .assistant-page .assistant-attention { padding: 12px 14px; }
+  .assistant-page .assistant-attention p { margin: 6px 0; }
+  .assistant-page .assistant-welcome { padding: 16px 0; }
+}
