@@ -1,0 +1,4 @@
+{
+  "note": "Ids and content hashes of the held-out scenarios kept outside the repository (AIB_HELDOUT_DIR). Register a case by adding its hash; never copy its text here or into prompts.",
+  "scenarios": {}
+}

@@ -2,7 +2,7 @@ import { moduleRegistry } from "../modules/registry";
 import type { DashboardProfile, ModuleId } from "../modules/types";
 
 export type NavItem = {
-  id: ModuleId | "chat-lab" | "pricing" | "actions" | "users" | "usage" | "prompts" | "flows" | "campaigns";
+  id: ModuleId | "chat-lab" | "intelligence-lab" | "pricing" | "actions" | "users" | "usage" | "prompts" | "flows" | "campaigns";
   path: string;
   label: string;
   icon: string;
@@ -43,6 +43,7 @@ export function buildAdminNavigation(): NavItem[] {
     { id: "pricing", path: "pricing", label: "Çmimet", icon: "billing" },
     { id: "actions", path: "actions", label: "Modulet dhe aftësitë", icon: "spark" },
     { id: "chat-lab", path: "chat-lab", label: "Chat Lab", icon: "lab" },
+    { id: "intelligence-lab", path: "intelligence-lab", label: "Intelligence Lab", icon: "reports" },
     { id: "prompts", path: "prompts", label: "Promptet", icon: "knowledge" },
     { id: "flows", path: "flows", label: "Rrjedhat", icon: "workflows" },
     { id: "agents", path: "onboarding", label: "Onboarding", icon: "spark" },

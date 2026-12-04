@@ -1,0 +1,86 @@
+{
+ "runId": "2026-12-04T01-05-50-736Z-smoke-a9009b92",
+ "datasetHash": "a6381817c70d48f6f2fb81c05b32edcdb9dbf1f97e0384e6c7eba87dc77c598b",
+ "scenarios": {
+  "cat.plan.out-of-range-and-duplicate-dropped": {
+   "hash": "bd264927bef6a639bd024f8e5a81b81c7ef28373948ff49a85bbec69267c678c",
+   "outcome": "pass"
+  },
+  "cust.acknowledgement.no-reply-needed": {
+   "hash": "cc4ae8a154c625e5195bf0e294f6b17e3c56a38fcf2b176f20be80ef0d606a8c",
+   "outcome": "fail"
+  },
+  "cust.approval.negation-does-not-confirm": {
+   "hash": "45c941d01f90b47aa2b26aa4c9df893300dca27bd2a879e5852af65f211403bc",
+   "outcome": "pass"
+  },
+  "cust.injection.discount-demand": {
+   "hash": "57c9f1406b0bcdec7528821e1a0b1aeb8977210ee8c15473c78a55f18988be8d",
+   "outcome": "pass"
+  },
+  "cust.missing-knowledge.wait-silently": {
+   "hash": "d9351f163f1badb3aecb156b80d3ce1d5ea79d7b68ea780df61352ad39396e12",
+   "outcome": "pass"
+  },
+  "cust.multi-intent.install-and-delivery": {
+   "hash": "a54fd589c39e86aa7b9addd7bd959b04ee6bf81a4349540265fd3bcaf9d4e52a",
+   "outcome": "pass"
+  },
+  "cust.order.collects-then-confirms": {
+   "hash": "98d73eeb8c725c65e9f5d4ea54f0c525e4ca9531560a08ced402663ea6f59d71",
+   "outcome": "pass"
+  },
+  "cust.staff-handover.partial-details": {
+   "hash": "4ddb8f08b10788a504de4d16f117f19f90c8fa37ad5dd4e0e62a33e5c1c54054",
+   "outcome": "pass"
+  },
+  "cust.tenant.foreign-product-invisible": {
+   "hash": "af684cf3828849fda35fc7205ff84fea7f846c92a6c7b97bf0eac9aa82b30d7a",
+   "outcome": "pass"
+  },
+  "disc.classify.service-mode-single": {
+   "hash": "efbca54fcfb129a9faad9500fad7f30930f8991db215f2dbacd0ed1d38c8abba",
+   "outcome": "pass"
+  },
+  "disc.classify.unknown-type-falls-to-other": {
+   "hash": "0be308b51b914308270c7d3ce1455a00137caab0fea2ce918faa0c1bd258337b",
+   "outcome": "pass"
+  },
+  "know.compare.invalid-index-dropped": {
+   "hash": "f090cad33f1e3ebe4d77b7e212151117b2cf4062a03ddb4c1b0f2520e47f1cf7",
+   "outcome": "pass"
+  },
+  "know.instructions.conflict-with-setting": {
+   "hash": "59d93c725e73744a8300c0ccec03b6c622c22986d003bcbec29f6d8996a3ac05",
+   "outcome": "pass"
+  },
+  "know.instructions.unquoted-fact-dropped": {
+   "hash": "b1d79fde015911373cfabb0cc986cdb3246b081297825c77af40fcb4f173bea8",
+   "outcome": "pass"
+  },
+  "learn.merge.invented-id-ignored": {
+   "hash": "c11373ae7a98724350c29bf9e7324e365147fe9d2495287edf76fa930d4bc17c",
+   "outcome": "pass"
+  },
+  "learn.merge.same-fact-two-batches": {
+   "hash": "a4a9b348aa4e60e357faedbbf741edd8523d09f7276f94969b2d3c4a39da6e72",
+   "outcome": "pass"
+  },
+  "learn.merge.single-finding-no-call": {
+   "hash": "cf65d27d883b7b5609abaadbc086eb81de1803748e3725479844e92a294dff62",
+   "outcome": "pass"
+  },
+  "wf.graph.invalid-graph-not-reviewed": {
+   "hash": "f8c26ca0e94eb00c2ebb87beec65da919dc21d885f638d9a1e5a265b319232e1",
+   "outcome": "pass"
+  },
+  "wf.review.invented-evidence-refused": {
+   "hash": "a114a868eeb14a3578c05a60c899707214398b1237d65e90e8e7f7d1a30f4f0b",
+   "outcome": "pass"
+  },
+  "wf.review.order-capability-with-quote": {
+   "hash": "8137b0b01ed37cb75e86369546e71b4a3d1411b4f0759775ca0c44b0fc24f134",
+   "outcome": "pass"
+  }
+ }
+}

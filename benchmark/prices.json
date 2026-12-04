@@ -1,0 +1,4 @@
+{
+  "note": "USD per million tokens. Fill from the provider's current price list before a paid run; a model missing here makes its cost unknown, never zero.",
+  "models": {}
+}

@@ -35,6 +35,7 @@ it("keeps every admin page, onboarding and pricing included, in the one admin me
     "pricing",
     "actions",
     "chat-lab",
+    "intelligence-lab",
     "prompts",
     "flows",
     "onboarding",

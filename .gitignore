@@ -40,3 +40,8 @@ next-env.d.ts
 /e2e/.e2e-local/
 /test-results/
 /playwright-report/
+
+# AIB benchmark: local run reports and the held-out cases (kept outside git by design).
+/benchmark/reports/
+/.aib-heldout/
+/benchmark/drafts/

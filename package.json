@@ -5,9 +5,12 @@
   "packageManager": "yarn@1.22.22",
   "scripts": {
     "dev": "next dev --turbopack --port 3003",
-    "build": "yarn test && yarn deps:check && next build",
+    "build": "yarn test && yarn aib:smoke && yarn deps:check && next build",
     "start": "next start --port 3003",
     "lint": "eslint",
+    "aib": "vitest run --config benchmark/vitest.config.ts benchmark/run.aib.ts",
+    "aib:smoke": "AIB_TIER=smoke vitest run --config benchmark/vitest.config.ts",
+    "aib:tool": "vitest run --config benchmark/vitest.config.ts benchmark/tools.aib.ts",
     "deps:check": "depcruise src --ignore-known --output-type err && node scripts/module-pairs.mjs",
     "deps:pairs": "node scripts/module-pairs.mjs",
     "deps:baseline": "depcruise src --output-type baseline --output-to .dependency-cruiser-known-violations.json",

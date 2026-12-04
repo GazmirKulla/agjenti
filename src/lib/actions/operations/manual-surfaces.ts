@@ -11,6 +11,13 @@ export const manualSurfaces = {
   "src/app/api/cron/campaigns/route.ts#POST": { exception: "CRON_SECRET authenticated continuation of owner-confirmed campaigns; every send rechecks consent, membership, quiet hours and shared quota in the database." },
   "src/app/api/agent-real/turns/route.ts#POST": { "exception": "Owner-only panel transport; effects pass the existing workflow action guards and explicit real-session confirmation." },
 
+  "src/app/admin/intelligence-lab/actions.ts#approveRunAction": {"exception": "Platform-administrator-only Intelligence Lab (benchmark) work on platform data; unavailable to the business-owner assistant."},
+  "src/app/admin/intelligence-lab/actions.ts#cancelRunAction": {"exception": "Platform-administrator-only Intelligence Lab (benchmark) work on platform data; unavailable to the business-owner assistant."},
+  "src/app/admin/intelligence-lab/actions.ts#failureDecisionAction": {"exception": "Platform-administrator-only Intelligence Lab (benchmark) work on platform data; unavailable to the business-owner assistant."},
+  "src/app/admin/intelligence-lab/actions.ts#registerFailureAction": {"exception": "Platform-administrator-only Intelligence Lab (benchmark) work on platform data; unavailable to the business-owner assistant."},
+  "src/app/admin/intelligence-lab/actions.ts#requestRunAction": {"exception": "Platform-administrator-only Intelligence Lab (benchmark) work on platform data; unavailable to the business-owner assistant."},
+  "src/app/admin/intelligence-lab/actions.ts#reviewAction": {"exception": "Platform-administrator-only Intelligence Lab (benchmark) work on platform data; unavailable to the business-owner assistant."},
+  "src/app/api/admin/intelligence-lab/runs/route.ts#POST": {"exception": "Platform-administrator-only upload of a benchmark run file to the Intelligence Lab."},
   "src/app/admin/users/actions.ts#manageUser": {"exception": "Platform-administrator-only account creation, password changes and manual email verification; unavailable to the business-owner assistant."},
   "src/app/api/business-sources/route.ts#POST": { exception: "Onboarding step 2: the owner previews and confirms what the agent learns from their own public Instagram and website." },
   "src/app/api/cron/business-discovery/route.ts#POST": { exception: "Internal worker hand-off authenticated by CRON_SECRET; it only continues scans the owner already started." },
