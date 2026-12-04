@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { ReplyUnavailable } from "./reading-failure";
 
 export type ReplySpec = {
   targets: string[];
@@ -48,6 +49,8 @@ export const replyModelSchema = (spec: ReplySpec) => modelJsonSchema(replyContra
 /** The model's reply with its answer and prompts checked; the tolerant fields are returned as the model wrote them. */
 export function checkReply(spec: ReplySpec, value: unknown): Record<string, unknown> & { answer: string; prompts: Record<string, string> } {
   const checked = z.object(requiredPart(spec)).safeParse(value);
-  if (!checked.success) throw Object.assign(new Error("invalid_reply_targets"), { path: checked.error.issues[0]?.path.join(".") ?? "" });
+  // Only the first part of the path is kept: the rest is a target id, which differs in every conversation.
+  const head = checked.success ? undefined : checked.error.issues[0]?.path[0];
+  if (!checked.success) throw new ReplyUnavailable("invalid_reply_targets", typeof head === "string" && /^[A-Za-z]{1,30}$/.test(head) ? head : undefined);
   return { ...(value as Record<string, unknown>), ...checked.data };
 }

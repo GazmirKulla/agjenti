@@ -108,6 +108,7 @@ The stored process state after the conversation [V-data]:
   - `turn_failed` cannot come from the reading. `interpret.ts` turns every failure into `InterpretationUnavailable`, which is recorded as `reading:…`. Engine errors become a clarification.
   - So the exception was thrown **after** the reading, most likely in the reply stage. `respond.ts` throws plain `reply_unavailable`, `reply_incomplete`, `empty_process_reply` or a provider error, and `knowledge-gap.ts:60` throws `empty_process_reply`.
   - **Strongest candidate [I, medium]:** `empty_process_reply`. Right after a suspended turn, the reply model treats "how do I order?" as missing knowledge and writes nothing. The newly started order still has a question to say (`othersToSay`), so the silence is refused. The model does this again on each retry, giving three identical failures.
+  - **Correction (4 Dec, reading the reply contract):** when the started order has a question, the reply cannot be empty: `checkReply` demands a non-empty prompt for every target and throws `invalid_reply_targets` otherwise, and the prompt text alone fills the reply. So in this turn `empty_process_reply` is unlikely. The candidates are `invalid_reply_targets` (the model left the order's prompt empty), unreadable output, a bad live slot, or a provider error or timeout. The cause stays **unknown**; since the repair below, the next such failure is recorded with its code.
   - Confirming it needs either the server log or a **paid** replay of the reply stage with this context (one call per attempt).
 - **Earlier hypotheses [I]:**
   - **(H-a)** A deterministic exception on the **first order start** for this business, after the interpreter emits `start`. Candidates: binding the product workflow, server facts for the product, or the order definition with `fulfillment: null`.
@@ -504,4 +505,8 @@ Together with MF-62–65, PD-15 and PD-16 (§5).
   - Every model input built from history passes it through `forModel` (reading, reply, catalog routing, reaction).
   - The reading, reply and reaction prompts say what it means.
   - The reply prompt also says details count as recorded only when processes hold them, and forbids saying they were noted otherwise. This is the prompt half of MF-41's claim check; the deterministic check is still open.
-- **Still open:** MF-62–65, MF-68, PD-15, PD-16, and the paid confirmation of P3's cause.
+- **P3 repair (local, not yet pushed).**
+  - A reply the server refuses (empty while something must be said, a missing prompt, a bad live slot, unreadable output) is composed once more, when at least 6 s of the turn are left. The instructions end with a "second attempt" section that says what the first lacked; nothing else changes (`conversation.ts`, `retrySection` in `respond.ts`).
+  - Every reply failure is a `ReplyUnavailable` with a code (`reading-failure.ts`). The queue records a failed attempt as `reply:<code>` or `reply.<field>:<code>` instead of `turn_failed`, and a recomposition as `customer.reply` / `recomposed` with the first failure's code.
+  - Not covered: a provider error or timeout is not recomposed (the turn usually has no time left); the queue still retries it as before.
+- **Still open:** MF-62–65, MF-68, PD-15, PD-16. P3's exact cause: read `customer.reply` failures after the next occurrence.

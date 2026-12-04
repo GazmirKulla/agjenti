@@ -41,6 +41,6 @@ describe("reply contract (Zod)", () => {
   });
   it("names the prompt that failed", () => {
     const error = (() => { try { checkReply(SPECS[2][1], { answer: "", prompts: { p1: "?", o1: " " }, reviewLabels: {} }); } catch (e) { return e; } })();
-    expect(error).toMatchObject({ message: "invalid_reply_targets", path: "prompts.o1" });
+    expect(error).toMatchObject({ message: "invalid_reply_targets", field: "prompts" });
   });
 });

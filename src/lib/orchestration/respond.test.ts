@@ -4,6 +4,7 @@ import { orderFields } from "./order-definition";
 import { bookingFields } from "./booking-definition";
 import { reviewLines } from "./review-summary";
 import { composeProcessReply, ownerInstructionsSection } from "./respond";
+import { modelFailureCode } from "./reading-failure";
 import { defaultCommunicationPolicy } from "@/lib/agents/communication-policy";
 import type { Environment } from "./transition";
 const { create } = vi.hoisted(() => ({ create: vi.fn() }));
@@ -188,9 +189,34 @@ describe("live values in the reply", () => {
   });
   it("adds no live section without live values, and fails a slot it cannot fill", async () => {
     create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Kursi është [[fact:f9]].", prompts: {}, reviewLabels: {} }) });
-    await expect(composeProcessReply({ ...input(), context: { instructions: "", knowledge: [], liveFacts } })).rejects.toThrow();
+    await expect(composeProcessReply({ ...input(), context: { instructions: "", knowledge: [], liveFacts } })).rejects.toMatchObject({ code: "invalid_live_slot", field: "unknown_fact", refused: true });
     create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Mirë.", prompts: {}, reviewLabels: {} }) });
     await composeProcessReply(input());
     expect(create.mock.calls.at(-1)![0].instructions).not.toContain("Live values.");
+  });
+});
+
+describe("a reply that fails", () => {
+  it("names the cause: the provider, unreadable output, a missing prompt", async () => {
+    create.mockRejectedValueOnce(new Error("socket hang up"));
+    await expect(composeProcessReply(input())).rejects.toMatchObject({ code: "reply_provider", refused: false });
+    create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: "{\"answer\": \"cut off" });
+    await expect(composeProcessReply(input())).rejects.toMatchObject({ code: "invalid_reply_output", refused: true });
+    create.mockResolvedValueOnce({ status: "incomplete", id: "r", output_text: "" });
+    await expect(composeProcessReply(input())).rejects.toMatchObject({ code: "reply_incomplete", refused: false });
+    create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Po", prompts: { "offer-id": " " }, reviewLabels: {} }) });
+    const missing = await composeProcessReply({ ...input(), notices: [{ kind: "offer", targetId: "offer-id" }] }).catch(error => error);
+    // The queue records it as the turn's cause; the target id is not part of the code.
+    expect(modelFailureCode(missing)).toBe("reply.prompts:invalid_reply_targets");
+    expect(modelFailureCode(new Error("other"))).toBeNull();
+  });
+  it("tells a second composition what the first one lacked, after every other rule", async () => {
+    respond({});
+    await composeProcessReply({ ...input(), retry: "empty" });
+    await composeProcessReply(input());
+    const [second, first] = create.mock.calls.map(call => call[0].instructions as string);
+    expect(second).toContain("Second attempt.");
+    expect(second.indexOf("Second attempt.")).toBeGreaterThan(second.indexOf("Write a grounded customer reply"));
+    expect(first).not.toContain("Second attempt.");
   });
 });

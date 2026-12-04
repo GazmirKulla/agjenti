@@ -28,6 +28,7 @@ import { emptyState } from "@/lib/workflows/engine";
 import { initialSnapshot, type Instance } from "@/lib/orchestration/contracts";
 import { sealAttachment } from "./attachments";
 import { configurationRead } from "@/lib/agents/configuration";
+import { ReplyUnavailable } from "@/lib/orchestration/reading-failure";
 const input = { slug: "zana", message: "Bluzë" };
 /** The state the process leaves after the order step ran in test mode (simulated: nothing created or sent). */
 function orderState(status: "simulated" | "failed" = "simulated", actionId = "action-1") {
@@ -425,7 +426,7 @@ it("retains sanitized failed-turn evidence for admins without a new checkpoint",
 
 it("records a safe compose failure code without leaking unknown throw text", async () => {
   mocks.access.mockResolvedValue({ admin: true, business: { id: "business-a", auto_reply: false } });
-  mocks.process.mockRejectedValue(new Error("invalid_reply_targets"));
+  mocks.process.mockRejectedValue(new ReplyUnavailable("invalid_reply_targets", "prompts"));
   const composed = await simulateAgentTurn(input);
   expect(composed).toMatchObject({
     error: "Prova nuk u përfundua. Kontrollo konfigurimin e agjentit dhe provo përsëri.",

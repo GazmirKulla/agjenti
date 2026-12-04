@@ -3,6 +3,7 @@ import { initialSnapshot } from "./contracts";
 import { emptyState } from "@/lib/workflows/state";
 import { runIsolated } from "@/lib/orchestration/isolated-run";
 import { processConversation } from "./conversation";
+import { ReplyUnavailable } from "./reading-failure";
 import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 
 const { load, auto, interpret, compose, slots, freeSlots, persist, fixture, requests, turnRun } = vi.hoisted(() => ({
@@ -227,6 +228,28 @@ describe("a question the business's sources do not answer", () => {
   it("never goes silent while a process question is still to be asked", async () => {
     compose.mockResolvedValue({ reply: "", unanswered: gap(), targetIds: ["wait-1"], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     await expect(turn()).rejects.toThrow("empty_process_reply");
+    // The refused reply was composed once more, told what it lacked, and no further.
+    expect(compose).toHaveBeenCalledTimes(2);
+    expect(compose.mock.calls[1][0].retry).toBe("empty");
+  });
+  it("sends the second composition when the first said nothing that had to be said, and records why", async () => {
+    compose.mockResolvedValueOnce({ reply: "", unanswered: gap(), targetIds: ["wait-1"], responseId: "reply", inputTokens: 1, outputTokens: 1 })
+      .mockResolvedValueOnce({ reply: "Kushton 20 €. Cilën masë dëshironi?", targetIds: ["wait-1"], responseId: "reply-2", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(result.reply).toBe("Kushton 20 €. Cilën masë dëshironi?");
+    expect(compose.mock.calls[0][0].retry).toBeUndefined();
+    expect(compose.mock.calls[1][0].retry).toBe("empty");
+    expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.reply", point: "recomposed", reason: "reply:empty_process_reply" }));
+  });
+  it("composes once more after a missing prompt, but not after a provider failure", async () => {
+    compose.mockRejectedValueOnce(new ReplyUnavailable("invalid_reply_targets", "prompts"))
+      .mockResolvedValueOnce({ reply: "Kushton 20 €.", targetIds: [], responseId: "reply-2", inputTokens: 1, outputTokens: 1 });
+    expect((await turn()).reply).toBe("Kushton 20 €.");
+    expect(compose.mock.calls[1][0].retry).toBe("targets");
+    compose.mockReset();
+    compose.mockRejectedValueOnce(new ReplyUnavailable("reply_provider"));
+    await expect(turn()).rejects.toThrow("reply_provider");
+    expect(compose).toHaveBeenCalledOnce();
   });
   it("cannot wait for the owner when the open questions cannot be read", async () => {
     requests.mockResolvedValue(null);

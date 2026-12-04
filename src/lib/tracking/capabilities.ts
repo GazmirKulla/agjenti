@@ -30,8 +30,8 @@ const abandoned = { abandoned: "failure" } as const;
 
 export const customerCapabilities = {
   "customer.reply": { agent: "customer", module: "inbox", label: "Përgjigjja te klienti", entry: null,
-    exits: { sent: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure" },
-    emittedBy: ["src/lib/conversations/workflow-queue.ts"] },
+    exits: { sent: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral" },
+    emittedBy: ["src/lib/conversations/workflow-queue.ts", "src/lib/orchestration/conversation.ts"] },
   "customer.voice": { agent: "customer", module: "inbox", label: "Lexon mesazhet zanore dhe videot", entry: null,
     exits: { transcribed: "success", not_heard: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.escalation": { agent: "customer", module: "inbox", label: "Kupton kur klientit i duhet një person", entry: null,

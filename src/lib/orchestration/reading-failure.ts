@@ -23,3 +23,30 @@ export function readingFailureCode(error: unknown): string | null {
   if (!(error instanceof InterpretationUnavailable)) return null;
   return `${error.field ? `reading.${error.field}` : "reading"}:${error.reason}`;
 }
+
+/**
+ * Why a reply to the customer was not produced. The message stays the code that Chat Lab and the tests know.
+ * Refused codes are replies the model wrote and the server could not accept: one more composition may succeed.
+ */
+export type ReplyFailureCode = "reply_unavailable" | "reply_incomplete" | "reply_provider" | "invalid_reply_output" | "invalid_reply_targets" | "invalid_live_slot" | "empty_process_reply";
+const refusedCodes: ReadonlySet<ReplyFailureCode> = new Set(["invalid_reply_output", "invalid_reply_targets", "invalid_live_slot", "empty_process_reply"]);
+
+export class ReplyUnavailable extends Error {
+  /** field: for invalid_reply_targets, the first part of the contract path that failed ("prompts", "answer");
+   * for invalid_live_slot, what was wrong with the slot ("unknown_fact"). */
+  constructor(readonly code: ReplyFailureCode, readonly field?: string) {
+    super(code);
+  }
+  get refused() { return refusedCodes.has(this.code); }
+}
+
+/** The recorded code of a failed reply: "reply:empty_process_reply", "reply.prompts:invalid_reply_targets"; null for other errors. */
+export function replyFailureCode(error: unknown): string | null {
+  if (!(error instanceof ReplyUnavailable)) return null;
+  return `${error.field ? `reply.${error.field}` : "reply"}:${error.code}`;
+}
+
+/** The recorded code of a failed turn's model stage, reading or reply; null when neither failed. */
+export function modelFailureCode(error: unknown): string | null {
+  return readingFailureCode(error) ?? replyFailureCode(error);
+}

@@ -12,17 +12,16 @@ import { issueTrainingReceipt } from "@/lib/agents/training/receipt";
 import { readAttachment } from "./attachments";
 import { collectTestConfiguration } from "./provenance";
 import { TransitionError } from "@/lib/orchestration/contracts";
-import { readingFailureCode } from "@/lib/orchestration/reading-failure";
+import { readingFailureCode, ReplyUnavailable } from "@/lib/orchestration/reading-failure";
 import { CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { labProspectRead } from "@/lib/prospects/lab";
 import { orderSimulatedThisTurn } from "./setup-order";
 
-const composeFailureCodes = new Set(["reply_unavailable", "invalid_reply_targets", "empty_process_reply", "reply_incomplete"]);
 
 function labTurnFailureCode(error: unknown) {
   if (error instanceof TransitionError) return error.code;
   if (error instanceof CapabilityEnforcementError) return error.code;
-  if (error instanceof Error && composeFailureCodes.has(error.message)) return error.message;
+  if (error instanceof ReplyUnavailable) return error.code;
   return readingFailureCode(error) ?? "turn_failed";
 }
 

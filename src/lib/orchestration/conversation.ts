@@ -18,7 +18,8 @@ import { businessTime } from "./observation";
 import { recordPresentation, definitionFor, carryRequestBoundary, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
-import { composeProcessReply } from "./respond";
+import { composeProcessReply, type ReplyRetry } from "./respond";
+import { ReplyUnavailable, replyFailureCode } from "./reading-failure";
 import { turnDomains } from "./domain-list";
 import { missingKnowledge, settleKnowledgeGap } from "./knowledge-gap";
 import { turnResult } from "./turn-result";
@@ -42,6 +43,14 @@ import { liveFactsFor } from "@/lib/knowledge/live-facts";
 import { loadAutomaticVersion } from "./automatic-process";
 
 /** One process runtime for authenticated live channels and isolated previews. */
+/** The least time left in the turn for a second composition of a refused reply. */
+const RECOMPOSE_BUDGET_MS = 6000;
+
+/** What the second composition is told the first one lacked. */
+function retryFor(error: ReplyUnavailable): ReplyRetry {
+  return error.code === "empty_process_reply" ? "empty" : error.code === "invalid_reply_targets" ? "targets" : error.code === "invalid_live_slot" ? "live" : "output";
+}
+
 export async function processConversation(params: AgentTurnParams): Promise<AgentTurnResult> {
   const existing = params.state?.runtime;
   const mode = params.mode === "test" && isIsolatedExecution() ? "test" : "live";
@@ -267,17 +276,27 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     return [];
   });
   if (liveFacts.length) trace?.({ stage: "context", label: "Live values for the reply", data: { facts: liveFacts.map(fact => ({ id: fact.id, knowledgeId: fact.knowledgeId, status: fact.status, sourceDate: fact.sourceDate })) } });
-  const composed = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source, missing,
-    ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
-    context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
-      documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline });
+  const compose = async (retry?: ReplyRetry) => {
+    const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source, missing,
+      ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
+      context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
+        documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });
+    return { composed: reply, settled: settleKnowledgeGap({ composed: reply, missing, quoted, resume, othersToSay: notices.length > 0 || handoff, mode,
+      conversationId: state.conversationId, eventId: event.id, trace }) };
+  };
+  // A reply the server refused (empty while something is still to be said, a missing prompt, a bad live slot,
+  // unreadable output) is composed once more, told what was missing, when the turn still has time for it.
+  const { composed, settled } = await compose().catch(async (error: unknown) => {
+    if (!(error instanceof ReplyUnavailable) || !error.refused || deadline - Date.now() < RECOMPOSE_BUDGET_MS) throw error;
+    trace?.({ stage: "ai", label: "Reply refused; composing once more", status: "error", data: { code: replyFailureCode(error) } });
+    capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "recomposed", reason: replyFailureCode(error)! });
+    return compose(retryFor(error));
+  });
   for (const fact of liveFacts) {
     const used = composed.liveFactsUsed?.includes(fact.id);
     if (used || fact.status === "unavailable") capabilityEvents.push({ capability: "customer.live_source", conversationId: state.conversationId, ref: `knowledge:${fact.knowledgeId}`,
       point: !used ? "unavailable" : fact.status === "stale" ? "stale_used" : "used" });
   }
-  const settled = settleKnowledgeGap({ composed, missing, quoted, resume, othersToSay: notices.length > 0 || handoff, mode,
-    conversationId: state.conversationId, eventId: event.id, trace });
   const { knowledgeGap, suspended, resumeAnswered } = settled;
   capabilityEvents.push(...settled.events);
   if (settled.gapHandoff) handoff = true;

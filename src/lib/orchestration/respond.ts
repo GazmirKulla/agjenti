@@ -9,9 +9,10 @@ import { basketPosition, definitionFor, type Environment } from "./transition";
 import { trainingPrompt, type TrainingContext } from "@/lib/agents/training/model";
 import { communicationPolicyInstructions, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { renderCatalogSlots } from "./catalog-presentation";
-import { renderLiveSlots } from "@/lib/knowledge/live-facts";
+import { LiveSlotError, renderLiveSlots } from "@/lib/knowledge/live-facts";
 import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summary";
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
+import { ReplyUnavailable } from "./reading-failure";
 
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
 export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit");
@@ -51,6 +52,21 @@ export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
 /** Customer reply instructions for verified live values (business.liveFacts); slots are filled by the server. */
 export const LIVE_FACTS_SECTION = "\n\nLive values. business.liveFacts are values the server read today from the source the owner chose for a piece of knowledge, each verified on that source: id, what it is (purpose), who publishes it, status, value and the date the source gives it. Use them only for what their purpose says. Never write a live value or a number computed from it yourself: write [[fact:<id>]] where the value goes, and [[calc:<expression>]] for a number computed from it, with only the ids, the customer's own numbers and + - * / ( ), for example [[calc:20*f1]] for 20 euros in lek at the rate f1; the server writes the result. Say whose value it is and its date when you give it (for example: according to the official rate of the Bank of Albania of 27.11). A value with status stale is older than the owner wanted: give it with its date as the latest known. A value with status unavailable could not be read: do not give or estimate it; it is information the sources do not contain. Round nothing yourself and add no other currency or unit.";
 
+/** Why the server refused the previous composition of this reply; the next one is told what was missing. */
+export type ReplyRetry = "empty" | "targets" | "live" | "output";
+
+/** The second composition of a reply the server refused, with what the first one lacked. */
+export function retrySection(retry: ReplyRetry) {
+  const lacked = retry === "empty"
+    ? "it said nothing to the customer, while something still had to be said: the customer's message, a notice, a process question or the owner's handoff. answer must now hold what the customer is to read, unless the only thing left unsaid is a question reported in unanswered"
+    : retry === "targets"
+      ? "a prompt the server required was missing or empty. Every key in prompts must hold the text that asks or tells the customer what that notice is about, in the conversation's language"
+      : retry === "live"
+        ? "a live value slot named a fact that business.liveFacts does not hold, or was not written in the form the live values rules give. Write a slot only for an id in business.liveFacts, exactly as those rules show"
+        : "it was not valid output for the reply schema. Fill every field of the schema";
+  return `\n\nSecond attempt. The server refused the previous composition of this reply: ${lacked}. Follow all the rules above; this changes nothing else.`;
+}
+
 export type ReplyContext = { instructions: string; communication?: unknown; training?: TrainingContext; businessProcess?: string;
   /** The business's public profile (contacts, address, opening hours) as the owner stated it; absent fields are unknown. */
   profile?: unknown;
@@ -74,9 +90,11 @@ export async function composeProcessReply(input: {
   /** Present: no new message; the owner answered what the customer asked earlier, and the reply decides from the
    * conversation whether the customer still needs it. */
   resume?: ResumeContext;
+  /** Present: this is the second composition, after the server refused the first for this reason. */
+  retry?: ReplyRetry;
 }): Promise<{ reply: string; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
-  if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("reply_unavailable");
+  if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new ReplyUnavailable("reply_unavailable");
   const notices = input.notices.map(n => {
     const instance = n.instanceId ? input.state.instances[n.instanceId] : undefined;
     const definition = instance ? definitionFor(input.state, instance, input.env) : undefined;
@@ -108,15 +126,16 @@ export async function composeProcessReply(input: {
   const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}`,
+    instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: replyModelSchema(spec) } },
-  });
-  if (response.status !== "completed" || Date.now() > input.deadline) throw new Error("reply_incomplete");
-  const parsed = checkReply(spec, JSON.parse(response.output_text));
+  }).catch((error: unknown) => { throw error instanceof ReplyUnavailable ? error : Object.assign(new ReplyUnavailable("reply_provider"), { cause: error }); });
+  if (response.status !== "completed" || Date.now() > input.deadline) throw new ReplyUnavailable("reply_incomplete");
+  const output = (() => { try { return JSON.parse(response.output_text) as unknown; } catch { throw new ReplyUnavailable("invalid_reply_output"); } })();
+  const parsed = checkReply(spec, output);
   const parts = [parsed.answer.trim(), ...targets.map(targetId => {
     const p = { targetId, text: parsed.prompts[targetId] as string };
     const notice = notices.find(n => n.targetId === p.targetId)!;
@@ -130,7 +149,7 @@ export async function composeProcessReply(input: {
   const unanswered = input.missing ? unansweredReading(parsed.unanswered) : undefined;
   // Nothing to say is only a valid outcome with an unanswered question: the coordinator decides whether to wait.
   const resumeRelevant = input.resume ? parsed.stillRelevant === true : undefined;
-  if (!parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new Error("empty_process_reply");
+  if (!parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
@@ -138,7 +157,10 @@ export async function composeProcessReply(input: {
   const morePhotosOf = sendsPhotos && typeof parsed.morePhotos === "string"
     ? catalogRows(input.context.products).find(row => row.id === parsed.morePhotos)?.id : undefined;
   // Live values and the arithmetic over them are written by the server; a slot it cannot fill fails the reply.
-  const live = renderLiveSlots(catalog.reply, input.context.liveFacts ?? []);
+  const live = (() => {
+    try { return renderLiveSlots(catalog.reply, input.context.liveFacts ?? []); }
+    catch (error) { throw error instanceof LiveSlotError ? new ReplyUnavailable("invalid_live_slot", /^[a-z_]{1,30}$/.test(error.message) ? error.message : undefined) : error; }
+  })();
   const rendered = { ...catalog, reply: live.text };
   return { reply: rendered.reply, ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
