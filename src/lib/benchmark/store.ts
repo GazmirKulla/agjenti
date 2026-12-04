@@ -22,6 +22,7 @@ function fail(error: DatabaseError, kind: "read_failed" | "write_failed"): never
 
 export type RunSummary = Pick<RunMeta, "id" | "createdAt" | "tier" | "mode" | "gitCommit" | "gitDirty" | "models" | "judgeModel" | "promptHash" | "datasetVersion" | "datasetHash" | "repeats"> & {
   status: string; scorecard: Scorecard; gateFailures: string[];
+  finishedAt?: string | null; requestId?: string | null; rubricVersion?: string; taxonomyVersion?: string; stopReason?: string;
 };
 
 /** Stores a finished run and its attempts. A run already stored is left as it is (the id is unique per run). */
@@ -46,22 +47,43 @@ export async function storeRun(run: RunResult, scorecard: Scorecard, gateFailure
 
 export async function listRuns(limit = 50): Promise<RunSummary[]> {
   const { data, error } = await createServiceSupabase().from("benchmark_runs")
-    .select("id,created_at,status,tier,mode,git_commit,git_dirty,models,judge_model,prompt_hash,dataset_version,dataset_hash,repeats,scorecard,gate_failures")
+    .select("id,created_at,finished_at,request_id,status,tier,mode,git_commit,git_dirty,models,judge_model,prompt_hash,dataset_version,dataset_hash,rubric_version,taxonomy_version,repeats,scorecard,gate_failures,stop_reason:meta->>stopReason")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) fail(error, "read_failed");
   return (data ?? []).map(r => ({ id: r.id, createdAt: r.created_at, status: r.status, tier: r.tier, mode: r.mode, gitCommit: r.git_commit, gitDirty: r.git_dirty,
+    finishedAt: r.finished_at, requestId: r.request_id, rubricVersion: r.rubric_version, taxonomyVersion: r.taxonomy_version, stopReason: r.stop_reason ?? undefined,
     models: r.models, judgeModel: r.judge_model, promptHash: r.prompt_hash, datasetVersion: r.dataset_version, datasetHash: r.dataset_hash, repeats: r.repeats,
     scorecard: r.scorecard as Scorecard, gateFailures: r.gate_failures as string[] }));
 }
 
-/** One run with its attempts, as the run detail and the comparison read it; null when there is no such run. */
-export async function loadRun(id: string): Promise<{ run: RunResult; scorecard: Scorecard; gateFailures: string[] } | null> {
+export type ScenarioOutcomeRow = Pick<ScenarioAttempt, "scenarioId" | "scenarioHash" | "attempt" | "outcome"> & { runId: string };
+
+/** Compact history for the Lab catalog. The run list bounds the query; transcripts stay in the run detail. */
+export async function listScenarioOutcomes(runIds: string[]): Promise<ScenarioOutcomeRow[]> {
+  if (runIds.length === 0) return [];
+  const db = createServiceSupabase();
+  const rows: ScenarioOutcomeRow[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db.from("benchmark_results")
+      .select("run_id,scenario_id,scenario_hash,attempt,outcome").in("run_id", runIds)
+      .order("run_id").order("scenario_id").order("attempt").range(offset, offset + pageSize - 1);
+    if (error) fail(error, "read_failed");
+    rows.push(...(data ?? []).map(r => ({ runId: r.run_id, scenarioId: r.scenario_id, scenarioHash: r.scenario_hash,
+      attempt: r.attempt, outcome: r.outcome as ScenarioAttempt["outcome"] })));
+    if (!data || data.length < pageSize) return rows;
+  }
+}
+
+/** One run with its attempts, optionally scoped to scenarios for the issue center. */
+export async function loadRun(id: string, scenarioIds?: readonly string[]): Promise<{ run: RunResult; scorecard: Scorecard; gateFailures: string[] } | null> {
   const db = createServiceSupabase();
   const head = await db.from("benchmark_runs").select("meta,scorecard,gate_failures").eq("id", id).maybeSingle();
   if (head.error) fail(head.error, "read_failed");
   if (!head.data) return null;
-  const results = await db.from("benchmark_results").select("scenario_id,attempt,scenario_hash,scenario_version,outcome,reason,latency_ms,cost_usd,diagnoses,turns")
-    .eq("run_id", id).order("scenario_id").limit(5000);
+  const attemptsQuery = db.from("benchmark_results").select("scenario_id,attempt,scenario_hash,scenario_version,outcome,reason,latency_ms,cost_usd,diagnoses,turns")
+    .eq("run_id", id).order("scenario_id").order("attempt").limit(5000);
+  const results = await (scenarioIds?.length ? attemptsQuery.in("scenario_id", scenarioIds) : attemptsQuery);
   if (results.error) fail(results.error, "read_failed");
   const attempts: ScenarioAttempt[] = (results.data ?? []).map(r => {
     const turns = r.turns as ScenarioAttempt["turns"];

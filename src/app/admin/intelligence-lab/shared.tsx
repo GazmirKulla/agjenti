@@ -37,11 +37,11 @@ export function RateText({ cell }: { cell: Pick<Cell, "rate" | "status"> }) {
   </span>;
 }
 
-const OUTCOME_LABELS: Record<Outcome, string> = { pass: "Kaloi", fail: "Dështoi", error: "Gabim", not_evaluated: "Pa matur", not_supported: "Pa mbështetje" };
+export const OUTCOME_LABELS: Record<Outcome, string> = { pass: "Kaloi", fail: "Dështoi", error: "Gabim", not_evaluated: "Pa matur", not_supported: "Pa mbështetje" };
 export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
   const tone = outcome === "pass" ? s.pass : outcome === "fail" ? s.fail : outcome === "error" ? s.error : s.none;
   return <span className={`${s.status} ${tone}`}>{OUTCOME_LABELS[outcome]}</span>;
 }
 
-export const when = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" }).format(new Date(value)) : "—";
+export const when = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane" }).format(new Date(value)) : "—";
 export const MODE_LABELS = { replay: "Riprodhim (pa model)", live: "Model i vërtetë", record: "Model i vërtetë + regjistrim" } as const;

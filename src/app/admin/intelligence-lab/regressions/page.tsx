@@ -3,45 +3,95 @@ import { PageHeading } from "@/components/dashboard/ui";
 import { loadDataset } from "@/lib/benchmark/dataset";
 import { failureScenarioDraft } from "@/lib/benchmark/failure-scenario";
 import { listFailureCases, listRuns, loadRun } from "@/lib/benchmark/store";
-import { SUBSYSTEMS, SUBSYSTEM_LABELS, type Outcome } from "@/lib/benchmark/taxonomy";
+import { SUBSYSTEMS, SUBSYSTEM_LABELS } from "@/lib/benchmark/taxonomy";
 import { failureDecisionAction, registerFailureAction } from "../actions";
 import { LabTabs } from "../tabs";
-import { OutcomeBadge, StorageNotice, requireLabAdmin, stored, when } from "../shared";
+import { OutcomeBadge, StorageNotice, requireLabAdmin, stored, when, type Stored } from "../shared";
+import { currentReadings, readHistory, REGRESSION_GROUPS, regressionAssessment, verifiedRecovery } from "../history";
+import { ROOT, attemptAnchor, runHref, scenarioHref } from "../presentation";
+import { panel } from "../visuals";
 import s from "../lab.module.css";
 
 export const metadata = { title: "Regresionet | Intelligence Lab" };
 const CASE_STATUS: Record<string, string> = { registered: "E regjistruar", scenario_drafted: "Me skenar në punë", accepted: "Me skenar në dataset", rejected: "E refuzuar" };
 const SPEAKER: Record<string, string> = { customer: "Klienti", agent: "Agjenti", staff: "Stafi" };
 
-export default async function RegressionsPage({ searchParams }: { searchParams: Promise<{ case?: string; expected?: string }> }) {
+export default async function RegressionsPage({ searchParams }: { searchParams: Promise<{ case?: string; expected?: string; scenario?: string }> }) {
   await requireLabAdmin();
   const query = await searchParams;
-  const guarded = loadDataset().filter(x => x.regressionRefs.length || x.split === "regression");
-  const runs = await stored(() => listRuns(10));
-  // The latest outcome of each regression scenario, from the newest stored run that ran it.
-  const latest = new Map<string, { outcome: Outcome; runId: string; at: string }>();
-  if (runs.ok) for (const summary of runs.data) {
-    const loaded = await stored(() => loadRun(summary.id));
-    if (!loaded.ok || !loaded.data) continue;
-    for (const a of loaded.data.run.attempts) if (!latest.has(a.scenarioId) && a.attempt === 1) latest.set(a.scenarioId, { outcome: a.outcome, runId: summary.id, at: summary.createdAt });
-    if (guarded.every(x => latest.has(x.id))) break;
+  const [runs, cases] = await Promise.all([stored(listRuns), stored(listFailureCases)]);
+  const history = runs.ok ? await readHistory(runs.data) : runs;
+  const index = history.ok ? history.data : undefined;
+  const guarded = loadDataset().filter(sc => sc.regressionRefs.length || sc.split === "regression"
+    || Boolean(index?.has(sc.id)));
+  const records = guarded.map(sc => {
+    const readings = index?.get(sc.id) ?? [];
+    return { sc, readings, ...regressionAssessment(sc, readings), ...currentReadings(sc, readings) };
+  });
+  const selected = records.find(r => r.sc.id === query.scenario);
+  const source = selected?.live ?? selected?.replay;
+  const byRun = new Map<string, Set<string>>();
+  for (const record of records) for (const reading of record.candidate ?? []) {
+    const ids = byRun.get(reading.run.id) ?? new Set<string>();
+    ids.add(record.sc.id);
+    byRun.set(reading.run.id, ids);
   }
-  const cases = await stored(() => listFailureCases(50));
+  if (selected && source) {
+    const ids = byRun.get(source.run.id) ?? new Set<string>();
+    ids.add(selected.sc.id);
+    byRun.set(source.run.id, ids);
+  }
+  const runDetails = new Map<string, Stored<Awaited<ReturnType<typeof loadRun>>>>();
+  const required = [...byRun];
+  // Verify each candidate against only the relevant scenarios, with bounded concurrency.
+  for (let i = 0; i < required.length; i += 4) {
+    await Promise.all(required.slice(i, i + 4).map(async ([id, scenarios]) =>
+      runDetails.set(id, await stored(() => loadRun(id, [...scenarios])))));
+  }
+  for (const record of records) {
+    if (!record.candidate) continue;
+    const [older, newer] = record.candidate.map(reading => runDetails.get(reading.run.id));
+    if (older?.ok && older.data && newer?.ok && newer.data && verifiedRecovery(record.sc.id, older.data.run, newer.data.run)) record.group = "recovered";
+  }
+  const evidence = source ? runDetails.get(source.run.id) : null;
+  const attempt = evidence?.ok && source ? evidence.data?.run.attempts.find(a =>
+    a.scenarioId === selected?.sc.id && a.scenarioHash === source.hash && a.attempt === source.attempt) : null;
   const open = cases.ok && query.case ? cases.data.find(c => c.id === query.case) ?? null : null;
   const draft = open && query.expected?.trim() ? failureScenarioDraft(open, query.expected, new Date().toISOString().slice(0, 10)) : null;
   return <div className={s.page}>
     <PageHeading eyebrow="Intelligence Lab" title="Regresionet" description="Skenarët që ruajnë gabime të njohura, rezultati i tyre i fundit dhe dështimet nga prodhimi që presin të bëhen skenarë." />
     <LabTabs current="regressions" />
-    {!runs.ok && <StorageNotice code={runs.code} />}
-    <section className={`panel section-pad ${s.card}`}>
-      <h2>Skenarët e regresionit ({guarded.length})</h2>
-      <div className={s.scroll}><table className={s.table}><thead><tr><th>Skenari</th><th>Ruan</th><th>Rezultati i fundit</th></tr></thead><tbody>
-        {guarded.map(x => { const l = latest.get(x.id); return <tr key={x.id}>
-          <td><Link href={`/admin/intelligence-lab/scenarios?id=${encodeURIComponent(x.id)}`}>{x.title}</Link><div className={s.muted}><code className={s.id}>{x.id}</code></div></td>
-          <td className={s.muted}>{x.regressionRefs.join(", ") || "—"}</td>
-          <td>{l ? <><OutcomeBadge outcome={l.outcome} /> <Link className={s.muted} href={`/admin/intelligence-lab/runs/${encodeURIComponent(l.runId)}`}>{when(l.at)}</Link></> : <span className={s.muted}>Pa ekzekutim të ruajtur</span>}</td></tr>; })}
-      </tbody></table></div>
-    </section>
+    {!history.ok && <StorageNotice code={history.code} />}
+    {selected && <section className={panel} id="evidenca">
+      <div className={s.sectionHead}><h2>{selected.sc.title}</h2><Link href={scenarioHref(selected.sc.id, source?.run.id)}>Hap skenarin dhe bisedën</Link></div>
+      <p>{selected.sc.description}</p>
+      <h3>Sjellja e pritur</h3>
+      <ul className={s.items}>{selected.sc.turns.flatMap(t => [
+        ...t.criteria.map(c => <li key={c.id}>{c.polarity === "must_not" && <strong>E ndaluar · </strong>}{c.statement}</li>),
+        ...t.checks.map(c => <li key={c.id}>{c.note ?? <code>{c.id} · {c.path} {c.op}</code>}</li>),
+      ])}</ul>
+      <h3>Sjellja e vëzhguar</h3>
+      {evidence && !evidence.ok && <StorageNotice code={evidence.code} />}
+      {attempt && source ? <>
+        <p><OutcomeBadge outcome={attempt.outcome} /> · <Link href={`${runHref(source.run.id)}#${attemptAnchor(attempt.scenarioId, attempt.attempt)}`}>Evidenca · {when(source.run.createdAt)}</Link></p>
+        {attempt.turns.some(t => t.requirements.some(r => r.outcome === "fail")) && <><h3>Kërkesat e dështuara</h3><ul className={s.items}>{attempt.turns.flatMap(t => t.requirements.filter(r => r.outcome === "fail").map(r => <li key={`${t.index}/${r.id}`}><code>{r.id}</code>{r.critical && " · Kritike"} · radha {t.index + 1}</li>))}</ul></>}
+      </> : <p className={s.muted}>Pa evidencë të ruajtur për këtë version.</p>}
+      <p className={s.muted}>Referenca · {[...new Set([...selected.sc.regressionRefs, selected.sc.provenance.reference].filter(Boolean))].join(", ") || "Pa referencë të regjistruar"}</p>
+      <details className={s.disclosure}><summary>Historiku i rezultateve</summary>
+        <ul className={s.items}>{selected.readings.map(r => <li key={`${r.run.id}/${r.hash}`}><Link href={`${runHref(r.run.id)}#${attemptAnchor(selected.sc.id, r.attempt)}`}>{when(r.run.createdAt)} · {r.run.mode === "replay" ? "Riprodhim" : "Model i vërtetë"}</Link> · <OutcomeBadge outcome={r.outcome} /></li>)}</ul>
+      </details>
+    </section>}
+    <div className={s.issueGroups}>{REGRESSION_GROUPS.map(([group, label]) => {
+      const items = records.filter(r => r.group === group);
+      return <details className={`panel section-pad ${s.disclosure}`} key={group} open={group === "new" || group === "open" || group === "unverified"}>
+        <summary>{label} ({items.length})</summary>
+        {items.length ? <ul className={s.items}>{items.map(({ sc, live, replay }) => <li key={sc.id} className={s.catalogRow}>
+          <div><Link href={`${ROOT}/regressions?scenario=${encodeURIComponent(sc.id)}#evidenca`}>{sc.title}</Link><div className={s.muted}>{SUBSYSTEM_LABELS[sc.subsystem]} · {sc.regressionRefs.join(", ") || sc.id}</div></div>
+          <div className={s.muted}>Model i vërtetë · {live ? <><OutcomeBadge outcome={live.outcome} /> <Link href={runHref(live.run.id)}>{when(live.run.createdAt)}</Link></> : "Pa ekzekutim të ruajtur"}<br />
+            Riprodhim · {replay ? <><OutcomeBadge outcome={replay.outcome} /> <Link href={runHref(replay.run.id)}>{when(replay.run.createdAt)}</Link></> : "Pa ekzekutim të ruajtur"}</div>
+        </li>)}</ul> : <p className={s.muted}>Asnjë skenar në këtë gjendje.</p>}
+      </details>;
+    })}</div>
     {!cases.ok ? null : <>
       <section className={`panel section-pad ${s.card}`}>
         <h2>Regjistro një dështim nga prodhimi</h2>

@@ -7,6 +7,7 @@ const tabs = [
   { id: "scenarios", href: "/admin/intelligence-lab/scenarios", label: "Skenarët" },
   { id: "compare", href: "/admin/intelligence-lab/compare", label: "Krahasimi" },
   { id: "regressions", href: "/admin/intelligence-lab/regressions", label: "Regresionet" },
+  { id: "cost", href: "/admin/intelligence-lab/cost", label: "Kostoja" },
   { id: "evolution", href: "/admin/intelligence-lab/evolution", label: "Evolucioni" },
 ] as const;
 

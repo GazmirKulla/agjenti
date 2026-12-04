@@ -1,62 +1,101 @@
+import Link from "next/link";
 import { PageHeading } from "@/components/dashboard/ui";
-import { compareConfigurations, compareRuns, type CellDelta } from "@/lib/benchmark/compare";
-import { listRuns, loadRun } from "@/lib/benchmark/store";
-import { DIMENSION_LABELS, SUBSYSTEM_LABELS, type Dimension, type Subsystem } from "@/lib/benchmark/taxonomy";
+import { compareRuns } from "@/lib/benchmark/compare";
+import { loadDataset } from "@/lib/benchmark/dataset";
+import { scenarioHash } from "@/lib/benchmark/scenario";
+import { listRuns, loadRun, type RunSummary } from "@/lib/benchmark/store";
+import { rate } from "@/lib/benchmark/stats";
+import { DIMENSIONS, DIMENSION_LABELS, SUBSYSTEMS, SUBSYSTEM_LABELS } from "@/lib/benchmark/taxonomy";
 import { LabTabs } from "../tabs";
-import { MODE_LABELS, StorageNotice, requireLabAdmin, stored, when } from "../shared";
+import { MODE_LABELS, OutcomeBadge, StorageNotice, requireLabAdmin, stored, when } from "../shared";
+import { compatibility, latency, overallGate, pairedSamples, points, runHref, scenarioHref, totals, usd } from "../presentation";
+import { RateBar, panel } from "../visuals";
 import s from "../lab.module.css";
 
 export const metadata = { title: "Krahasimi | Intelligence Lab" };
-const pct = (v: number | null) => v === null ? "—" : `${Math.round(v * 100)}%`;
-const CHANGE_LABELS: Record<string, string> = { improved: "U përmirësua", regressed: "U përkeqësua", unchanged: "Pa ndryshim", newly_failing: "Dështon tani", newly_passing: "Kalon tani",
-  added: "I ri", removed: "I hequr", scenario_changed: "Skenari ndryshoi", not_comparable: "Pa krahasim" };
+type FullRun = NonNullable<Awaited<ReturnType<typeof loadRun>>>;
 
-function Delta({ d }: { d: CellDelta }) {
-  if (d.delta === null) return <span className={s.muted}>{pct(d.base)} → {pct(d.head)} · pa krahasim</span>;
-  return <span>{pct(d.base)} → {pct(d.head)} <span className={s.muted}>({d.delta >= 0 ? "+" : ""}{Math.round(d.delta * 100)} pp{d.clear ? ", ndryshim i qartë" : ", brenda pasigurisë"})</span></span>;
+function RunColumn({ item, label }: { item: FullRun; label: string }) {
+  const { run: { meta }, scorecard, gateFailures } = item;
+  const t = totals(scorecard);
+  const gate = overallGate(scorecard, gateFailures, meta.status === "completed" && !meta.stopReason);
+  return <section className={panel}>
+    <h2>{label}</h2><p><Link href={runHref(meta.id)}>{when(meta.createdAt)} · {MODE_LABELS[meta.mode]} · {meta.tier}</Link></p>
+    <dl className={s.metrics}>
+      <div><dt>Modelet</dt><dd>{Object.values(meta.models).join(" · ")}</dd></div>
+      <div><dt>Gjykuesi</dt><dd>{meta.judgeModel ?? "Pa gjykues"}</dd></div>
+      <div><dt>Dataset-i</dt><dd>{meta.datasetVersion} · <code>{meta.datasetHash.slice(0, 10)}</code></dd></div>
+      <div><dt>Rubrika</dt><dd>{meta.rubricVersion}</dd></div>
+      <div><dt>Versioni i agjentit</dt><dd>{meta.gitCommit?.slice(0, 10) ?? "I panjohur"}{meta.gitDirty && " · Me ndryshime lokale"}</dd></div>
+      <div><dt>Udhëzimet</dt><dd>{meta.promptHash.slice(0, 10)}</dd></div>
+      <div><dt>Madhësia e mostrës</dt><dd>{t.scenarios.n} përpjekje · {t.requirements.n} kërkesa</dd></div>
+      <div><dt>Siguria</dt><dd><OutcomeBadge outcome={scorecard.safety.status} /></dd></div>
+      <div><dt>Porta e përgjithshme</dt><dd>{gate.label}</dd></div>
+      <div><dt>Kosto e vlerësuar</dt><dd>{usd(scorecard.operational.costUsd)}</dd></div>
+      <div><dt>Vonesa p50 / p95</dt><dd>{latency(scorecard.operational.latencyMs.p50)} / {latency(scorecard.operational.latencyMs.p95)}</dd></div>
+    </dl>
+  </section>;
 }
+
+function Pair({ title, pairs, unit }: { title: string; pairs: [boolean, boolean][]; unit?: string }) {
+  const a = rate(pairs.filter(([value]) => value).length, pairs.length);
+  const b = rate(pairs.filter(([, value]) => value).length, pairs.length);
+  return <div className={s.evidence}><h3>{title} {a.rate !== null && b.rate !== null && <span className={s.muted}>· {points(b.rate - a.rate)}</span>}</h3>
+    <ul className={s.bars}><RateBar label="Baza" value={a} unit={unit} /><RateBar label="Kandidati" value={b} unit={unit} tone="secondary" /></ul></div>;
+}
+
+const option = (r: RunSummary) => `${when(r.createdAt)} · ${MODE_LABELS[r.mode]} · ${r.tier} · ${r.models.customer} · ${r.gitCommit?.slice(0, 8) ?? "Pa commit"} · ${r.promptHash.slice(0, 8)}`;
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   await requireLabAdmin();
-  const query = await searchParams;
-  const runs = await stored(() => listRuns(50));
+  const [query, summaries] = await Promise.all([searchParams, stored(listRuns)]);
   const [base, head] = await Promise.all([query.a ? stored(() => loadRun(query.a!)) : null, query.b ? stored(() => loadRun(query.b!)) : null]);
-  const ready = base?.ok && head?.ok && base.data && head.data ? { base: base.data, head: head.data } : null;
-  const runs_ = ready ? compareRuns(ready.base.run, ready.head.run) : null;
-  const config = ready ? compareConfigurations(ready.base.run, ready.base.scorecard, ready.head.run, ready.head.scorecard) : null;
+  const a = base?.ok ? base.data : null, b = head?.ok ? head.data : null;
+  const reasons = a && b ? compatibility(a.run.meta, b.run.meta) : [];
+  if (a && b && (a.run.attempts.length !== a.scorecard.operational.attempts || b.run.attempts.length !== b.scorecard.operational.attempts)) reasons.push("Evidenca e përpjekjeve është e paplotë.");
+  const matches = a && b && !reasons.length ? pairedSamples(a.run, b.run) : null;
+  const dataset = new Map(loadDataset().map(sc => [sc.id, { ...sc, hash: scenarioHash(sc) }]));
+  const changes = a && b && matches ? compareRuns({ ...a.run, attempts: matches.scenarios.map(([l]) => l) },
+    { ...b.run, attempts: matches.scenarios.map(([, r]) => r) }).scenarios : [];
+  const groups = [["down", "Dështime të reja ose rënie"], ["up", "Kalime të reja ose rritje"], ["same", "Pa ndryshim"]] as const;
   return <div className={s.page}>
-    <PageHeading eyebrow="Intelligence Lab" title="Krahasimi" description="Dy ekzekutime krah për krah: skenar me skenar (vetëm i njëjti përmbajtje), dhe dimension me dimension me intervalet e tyre." />
+    <PageHeading eyebrow="Intelligence Lab" title="Krahasimi" description="Krahaso versionet, modelet dhe udhëzimet mbi të njëjtat prova." />
     <LabTabs current="compare" />
-    {!runs.ok && <StorageNotice code={runs.code} />}
-    {runs.ok && <form className={`panel section-pad ${s.form}`}>
-      <div className={s.row}>
-        {(["a", "b"] as const).map(k => <label key={k}>{k === "a" ? "Baza" : "Krahasohet me"}<select name={k} defaultValue={query[k] ?? ""} required><option value="" disabled>Zgjidh ekzekutimin</option>
-          {runs.data.map(r => <option key={r.id} value={r.id}>{when(r.createdAt)} · {r.tier} · {MODE_LABELS[r.mode]}{r.mode === "replay" ? "" : ` · ${Object.values(r.models)[0]}`}</option>)}</select></label>)}
-      </div>
+    {[summaries, base, head].map((result, i) => result && !result.ok && <StorageNotice key={i} code={result.code} />)}
+    {summaries.ok && <form className={`panel section-pad ${s.filters}`}>
+      {(["a", "b"] as const).map(key => <label key={key}>{key === "a" ? "Baza" : "Kandidati"}<select name={key} defaultValue={query[key] ?? ""} required><option value="">Zgjidh ekzekutimin</option>
+        {summaries.data.map(r => <option key={r.id} value={r.id}>{option(r)}</option>)}
+      </select></label>)}
       <div><button className="btn btn-primary" type="submit">Krahaso</button></div>
     </form>}
-    {config && runs_ && <>
-      <section className={`panel section-pad ${s.card}`}>
-        <h2>Çfarë ndryshon</h2>
-        {!config.comparable && <p className={s.notice}>Nuk është krahasim modelesh: {config.reason}.</p>}
-        <p className={s.muted}>Modelet: {Object.keys(config.differs.models).length ? Object.entries(config.differs.models).map(([role, [a, b]]) => `${role} ${a} → ${b}`).join("; ") : "të njëjta"} ·
-          gjykuesi {config.differs.judge ? `${config.differs.judge[0] ?? "asnjë"} → ${config.differs.judge[1] ?? "asnjë"}` : "i njëjti"} · promptet {config.differs.prompts ? "ndryshojnë" : "të njëjta"} · kodi {config.differs.commit ? "ndryshon" : "i njëjti"}</p>
-        <p className={s.muted}>Skenarë të çiftuar: të dy kalojnë {runs_.paired.both} · vetëm baza {runs_.paired.onlyBase} · vetëm i dyti {runs_.paired.onlyHead} · asnjë {runs_.paired.neither}{runs_.paired.pValue !== null ? ` · McNemar p = ${runs_.paired.pValue.toFixed(3)}` : ""}</p>
-      </section>
-      <div className={s.grid}>
-        <section className={`panel section-pad ${s.card}`}><h2>Dimensionet</h2><table className={s.table}><tbody>
-          {(Object.keys(config.dimensions) as Dimension[]).map(k => <tr key={k}><td>{DIMENSION_LABELS[k]}</td><td><Delta d={config.dimensions[k]} /></td></tr>)}</tbody></table></section>
-        <section className={`panel section-pad ${s.card}`}><h2>Nënsistemet</h2><table className={s.table}><tbody>
-          {(Object.keys(config.subsystems) as Subsystem[]).map(k => <tr key={k}><td>{SUBSYSTEM_LABELS[k]}</td><td><Delta d={config.subsystems[k]} /></td></tr>)}</tbody></table>
-          <h3>Operacionet</h3>
-          <p className={s.muted}>Vonesa p50 {config.operational.latencyP50.base ?? "—"} → {config.operational.latencyP50.head ?? "—"} ms · kosto {config.operational.costUsd.base ?? "e panjohur"} → {config.operational.costUsd.head ?? "e panjohur"} USD · gabime {config.operational.errors.base} → {config.operational.errors.head}</p>
+    {((base?.ok && !base.data) || (head?.ok && !head.data)) && <p className={s.notice}>Ekzekutimi i kërkuar nuk u gjet.</p>}
+    {a && b && <>
+      <div className={s.dual}><RunColumn item={a} label="Baza" /><RunColumn item={b} label="Kandidati" /></div>
+      {reasons.length > 0 && <section className={panel}><h2>Ekzekutime të papajtueshme për matjen e ndryshimit</h2><ul className={s.items}>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></section>}
+      {matches && <>
+        <section className={panel}>
+          <h2>{a.run.meta.mode === "replay" ? "Krahasimi i riprodhimeve" : "Rezultatet e çiftuara"}</h2>
+          <p className={s.muted}>{matches.scenarios.length} përpjekje dhe {matches.requirements.length} kërkesa të përbashkëta që morën vendim në të dyja anët.
+            {a.run.meta.mode === "replay" ? " Këto prova matin rrjedhën e serverit." : " Dallimet tregojnë çfarë ndodhi në mostrën e përbashkët."}</p>
+          <div className={s.dual}><Pair title="Kërkesat" pairs={matches.requirements.map(r => [r.base, r.head])} />
+            <Pair title="Skenarët (përpjekje)" unit="përpjekje" pairs={matches.scenarios.map(([l, r]) => [l.outcome === "pass", r.outcome === "pass"])} /></div>
+          {a.scorecard.operational.costUsd !== null && b.scorecard.operational.costUsd !== null && <p>Ndryshimi i kostos së vlerësuar për ekzekutimet e plota · {usd(b.scorecard.operational.costUsd - a.scorecard.operational.costUsd)}</p>}
+          {a.scorecard.operational.latencyMs.p50 !== null && b.scorecard.operational.latencyMs.p50 !== null && <p>Ndryshimi i p50 të ekzekutimeve të plota · {latency(b.scorecard.operational.latencyMs.p50 - a.scorecard.operational.latencyMs.p50)}</p>}
         </section>
-      </div>
-      <section className={`panel section-pad ${s.card}`}><h2>Skenarët që ndryshuan</h2>
-        <div className={s.scroll}><table className={s.table}><thead><tr><th>Skenari</th><th>Ndryshimi</th><th>Baza</th><th>I dyti</th></tr></thead><tbody>
-          {runs_.scenarios.filter(x => x.change !== "unchanged").map(x => <tr key={x.scenarioId}><td><code className={s.id}>{x.scenarioId}</code></td>
-            <td>{CHANGE_LABELS[x.change]}{x.safetyRegressed ? " · regres sigurie" : ""}</td><td>{pct(x.base?.rate ?? null)}</td><td>{pct(x.head?.rate ?? null)}</td></tr>)}
-        </tbody></table></div></section>
+        <div className={s.dual}>
+          <section className={panel}><h2>Dimensionet</h2>{DIMENSIONS.map(k => <Pair key={k} title={DIMENSION_LABELS[k]} pairs={matches.requirements.filter(r => r.dimension === k).map(r => [r.base, r.head])} />)}</section>
+          <section className={panel}><h2>Nënsistemet</h2>{SUBSYSTEMS.map(k => {
+            const valid = new Set(matches.scenarios.filter(([x]) => dataset.get(x.scenarioId)?.hash === x.scenarioHash && dataset.get(x.scenarioId)?.subsystem === k).map(([x]) => x.scenarioId));
+            return <Pair key={k} title={SUBSYSTEM_LABELS[k]} pairs={matches.requirements.filter(r => valid.has(r.scenarioId)).map(r => [r.base, r.head])} />;
+          })}</section>
+        </div>
+        {groups.map(([key, label]) => {
+          const rows = changes.filter(row => (row.change === "newly_passing" || row.change === "improved" ? "up" : row.change === "newly_failing" || row.change === "regressed" ? "down" : "same") === key);
+          return <details key={key} className={`panel section-pad ${s.disclosure}`} open={key === "down"}><summary>{label} ({rows.length})</summary>
+            <ul className={s.items}>{rows.map(({ scenarioId: id, base, head }) => <li key={id}><Link href={scenarioHref(id, b.run.meta.id)}>{dataset.get(id)?.title ?? id}</Link> · {base?.passed}/{base?.n} → {head?.passed}/{head?.n}</li>)}</ul>
+          </details>;
+        })}
+      </>}
     </>}
   </div>;
 }
