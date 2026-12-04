@@ -69,6 +69,20 @@ describe.skipIf(!live)("missing knowledge with the real model", () => {
     expect(fold(message)).toContain(fold(result.unanswered!.evidence));
   }, 40000);
 
+  // AIB live run, 4 Dec: asked for an option the sources do not list, the reply described the one they list instead
+  // ("it is listed in black"), which tells the customer no without the owner. The option asked about is missing.
+  it.each([
+    ["sq", "A e keni bluzën e zezë edhe në ngjyrë të bardhë?"],
+    ["en", "Do you have the black t-shirt in white as well?"],
+    ["it", "Avete la maglietta nera anche in bianco?"],
+  ])("waits without a word when asked for an option the sources do not list (%s)", async (_language, message) => {
+    for (let run = 0; run < 2; run++) {
+      const result = await reply(message);
+      expect(result.unanswered).toBeDefined();
+      expect(result.reply.trim(), `nothing for the customer, got: ${result.reply}`).toBe("");
+    }
+  }, 90000);
+
   it.each(["Deri në sa jeni hapur të shtunën?", "Faleminderit shumë!", "How much does delivery in Tirana cost?"])
   ("reports nothing missing when the sources answer, or nothing was asked: %s", async message => {
     const result = await reply(message);
