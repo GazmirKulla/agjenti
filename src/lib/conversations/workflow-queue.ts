@@ -20,6 +20,7 @@ import { fragmentKind, testInputBatch } from "./message-batch";
 import { handleInboundMessage } from "./handle-inbound";
 import { handleKnowledgeResume } from "./knowledge-resume";
 import { replyMedia, type WorkflowJob } from "./workflow-reply";
+import { notifyStaffOfUnansweredCustomer } from "./escalation";
 export async function enqueueWorkflowMessage(message: NormalizedIncomingMessage) {
     if (isIsolatedExecution()) refuseIsolatedEffect("background_job", "workflow_queue");
     if (isMetaDashboardTestMessage(message))
@@ -103,6 +104,22 @@ async function sendPrepared(job: WorkflowJob) {
         } catch { /* Retry receipt persistence only; sending is never replayed. */ }
     }
     throw new Error("Send receipt unavailable");
+}
+/** The claim gives up on a customer's message once it has been tried this many times (claim_workflow_transport). */
+const MAX_ATTEMPTS = 3;
+/** This failed attempt was the last one for a customer's message: the next claim marks it failed. */
+export const finalAttempt = (job: Pick<WorkflowJob, "attempts" | "operation_kind">) =>
+    (job.operation_kind ?? "inbound") === "inbound" && (job.attempts ?? 0) >= MAX_ATTEMPTS;
+/**
+ * MF-65: a customer's message that got no reply after every attempt is recorded as failed with its cause, and the
+ * owners are told in the panel, so the customer is never left unanswered with no one aware.
+ */
+async function reportUnanswered(job: WorkflowJob, cause: string) {
+    const conversationId = job.conversation_id ?? undefined;
+    await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "failed", mode: "live", reason: cause, conversationId, ref: `job:${job.id}` }]);
+    const told = await notifyStaffOfUnansweredCustomer(job.business_id, job.conversation_id ?? null, job.id).then(owners => owners ? "notified" : "no_owner", () => "notify_failed" as const);
+    await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.escalation", mode: "live", conversationId, ref: `job:${job.id}`,
+        point: told === "notified" ? "notified" : "notify_failed", reason: told === "notified" ? "reply_failed" : told }]);
 }
 export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: string; userId: string; streamId: string }) {
     const db = createServiceSupabase();
@@ -195,8 +212,10 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             const detail = error instanceof InboundPersistenceError ? error.message : "Workflow processing failed";
             await db.from("workflow_inbound_queue").update({ leased_until: new Date(Date.now() + 30000).toISOString(), error: detail }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", job.status).throwOnError();
             // Each failed attempt is counted; the job is retried and may still be sent.
+            const cause = error instanceof InboundPersistenceError ? "persistence_failed" : job.status === "prepared" ? "send_failed" : modelFailureCode(error) ?? "turn_failed";
             if (job.operation_kind !== "staff") await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "attempt_failed", mode: "live",
-                reason: error instanceof InboundPersistenceError ? "persistence_failed" : job.status === "prepared" ? "send_failed" : modelFailureCode(error) ?? "turn_failed", ref: `job:${job.id}` }]);
+                reason: cause, ref: `job:${job.id}` }]);
+            if (finalAttempt(job)) await reportUnanswered(job, cause);
         }
     }
     return processed;

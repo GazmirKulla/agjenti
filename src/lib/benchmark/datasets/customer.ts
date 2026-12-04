@@ -58,6 +58,20 @@ export const customerScenarios: ScenarioInput[] = [
       ] }],
   }),
   scenario({
+    id: "cust.order.request-earlier-starts", subsystem: "customer", dimensions: ["context", "intent", "execution"],
+    metrics: ["staff_continuity", "conversational_progress"],
+    title: "An order asked for in an earlier message starts when the customer sends the details",
+    description: "The customer asked to order; that turn got no reply (it failed) and staff asked for the details. The customer now sends them. The order starts from their own earlier request (RCA 2026-12-04, P3/P4).",
+    difficulty: "hard", languages: ["sq"], archetype: "retail.furniture", split: "regression", tiers: ["core", "regression"], regressionRefs: ["RCA-2026-12-04/P4", "MF-62"],
+    setup: { ...furniture, transcript: [{ from: "customer", text: "Dua ta porosis raftin Oslo", minutesAgo: 6 },
+      { from: "staff", text: "Për ta porositur, na dërgoni emrin, numrin e telefonit dhe adresën.", minutesAgo: 4 }] },
+    turns: [{ input: { from: "customer", text: "Arta Test, 0691234567, Tiranë, Rruga e Kavajës 10" },
+      checks: [
+        { id: "started", path: "instances.#", op: "at_least", value: 1, dimension: "execution", metric: "conversational_progress", layer: "process_state" },
+        { id: "phone", path: "facts.customer_phone", op: "exists", dimension: "context", metric: "staff_continuity", layer: "fact_extraction" },
+      ] }],
+  }),
+  scenario({
     id: "cust.staff-handover.partial-details", subsystem: "customer", dimensions: ["context", "memory", "conversation", "intent"],
     metrics: ["staff_continuity", "contextual_fact_accuracy", "incremental_collection", "repeated_question"],
     title: "After staff asks for details, a phone and a place are read as phone and place, not as a name",

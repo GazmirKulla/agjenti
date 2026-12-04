@@ -78,8 +78,10 @@ export function carryRequestBoundary(recent: readonly HistoryEntry[], stored: re
   if (last >= 0) copy[last] = { ...copy[last], closed: true };
   return copy;
 }
-/** A fact may quote the current message or the customer's earlier messages of the same request (a service named
- * when asking for times, then the time picked, then "yes"). Commands and approvals still quote the current message. */
+/** A fact, and the request that starts a process, may quote the current message or the customer's earlier messages of
+ * the same request (a service named when asking for times, then the time picked, then "yes"; an order asked for, then
+ * the details given after a failed turn or a staff message: MF-62). Every other command and approvals still quote the
+ * current message. */
 function factEvidence(text: string, event: CustomerEvent, earlier: readonly string[]) {
   if (typeof text !== "string" || !text.trim() || !(quotes(event.message, text) || earlier.some(message => quotes(message, text)))) fail("invalid_evidence");
 }
@@ -529,6 +531,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
   }
   for (const command of observation.commands) {
     if (command.kind === "facts") command.values.forEach(v => factEvidence(v.evidence, event, requestMessages(snapshot, env.now)));
+    else if (command.kind === "start") factEvidence(command.evidence, event, requestMessages(snapshot, env.now));
     else evidence(command.evidence, event);
     if (command.kind === "start") {
       const instance = start(state, command.definitionId, command.versionId, env);

@@ -278,10 +278,10 @@ The stored process state after the conversation [V-data]:
 
 | ID | Item | Type | Value | Effort |
 |---|---|---|---|---|
-| MF-62 | An order intent stated earlier in the same request (or after a staff invitation) cannot start the process: `start` evidence must be in the current message | C. Limitation | L1/L4, H (lead → order) | S |
+| MF-62 | An order intent stated earlier in the same request (or after a staff invitation) cannot start the process: `start` evidence must be in the current message | C. Limitation | L1/L4, H (lead → order) | S  **Done 4 Dec:** `start` may quote the request's earlier messages, read from the live inbox copy (a failed turn's message was missing from the stored snapshot); AIB `cust.order.request-earlier-starts` 4/4 live. A staff invitation alone still starts nothing |
 | MF-63 | No "no message needed" outcome for a customer turn; acknowledgements are forced | C. Limitation | L1 naturalness, M | S |
 | MF-64 | Content-less inbound (unknown Instagram type, e.g. `template`) runs a full reply turn and shows "null" in the inbox | B. Defect | L1/L3, M | XS |
-| MF-65 | An exhausted job leaves the customer unanswered with no staff signal and no cause code | B. Defect | L0/L4, H | S |
+| MF-65 | An exhausted job leaves the customer unanswered with no staff signal and no cause code | B. Defect | L0/L4, H | S  **Done 4 Dec:** the last failed attempt records `customer.reply failed` with its cause and notifies the owners (Kreu). A worker that dies mid-attempt is not covered |
 
 **New product decisions:**
 

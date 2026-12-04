@@ -35,7 +35,7 @@ export const customerCapabilities = {
   "customer.voice": { agent: "customer", module: "inbox", label: "Lexon mesazhet zanore dhe videot", entry: null,
     exits: { transcribed: "success", not_heard: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.escalation": { agent: "customer", module: "inbox", label: "Kupton kur klientit i duhet një person", entry: null,
-    exits: { handed_off: "handoff", notified: "handoff" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
+    exits: { handed_off: "handoff", notified: "handoff", notify_failed: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts", "src/lib/conversations/workflow-queue.ts"] },
   "customer.knowledge_gap": { agent: "customer", module: "knowledge", label: "Pyetja që njohuritë nuk e përgjigjen, te pronari", entry: null,
     exits: { suspended: "handoff", acknowledged: "handoff", handed_off: "handoff", partial: "neutral", refused: "failure", notify_failed: "failure" },
     emittedBy: ["src/lib/orchestration/knowledge-gap.ts", "src/lib/conversations/handle-inbound.ts", "src/lib/agents/panel-chat/execute.ts"] },

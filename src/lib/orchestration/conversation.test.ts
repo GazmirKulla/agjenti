@@ -61,6 +61,14 @@ it("requires durable transport even for a new live session", async () => {
   await expect(processConversation({ ...params(), state: emptyState(), mode: "production" })).rejects.toThrow("process_transport_cutover_required");
   expect(load).not.toHaveBeenCalled();
 });
+// MF-62: a customer message whose turn failed is in the inbox copy, not in the stored snapshot.
+it("reads the request's earlier messages from the live inbox copy, not only from the stored snapshot", async () => {
+  interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false }, model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
+  const at = Date.now() - 60000;
+  const recentMessages = [{ role: "user" as const, content: "I want to order the shelf", at }, { role: "assistant" as const, content: "Send your details", at, author: "staff" as const }];
+  await runIsolated(() => processConversation({ ...params(), state: { ...emptyState(), runtime: initialSnapshot("business", "conversation", "test"), recentMessages } } as unknown as AgentTurnParams));
+  expect(interpret.mock.calls[0][0].state.history).toEqual(recentMessages);
+});
 it("handles information without a configured workflow through the new engine", async () => {
   interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: false }, model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
   const result = await runIsolated(() => processConversation({ ...params(), state: emptyState() }));

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[], record: vi.fn() }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[], record: vi.fn(), notify: vi.fn() }));
+vi.mock("./escalation", () => ({ notifyStaffOfUnansweredCustomer: m.notify }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: m.from }) }));
 vi.mock("./handle-inbound", () => ({ handleInboundMessage: m.handle }));
 vi.mock("@/lib/tracking/events", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/tracking/events")>()), recordCapabilityEvents: m.record }));
@@ -52,6 +53,39 @@ it("sends persisted replies after recovery without regenerating or advancing sta
     expect(m.handle).not.toHaveBeenCalled();
     expect(m.send).toHaveBeenCalledWith(expect.objectContaining({ body: "Saved answer" }));
     expect(m.rpc).toHaveBeenCalledWith("finish_workflow_send", expect.objectContaining({ p_ok: true, p_external: "sent" }));
+});
+describe("a customer's message that fails every attempt (MF-65)", () => {
+    const failing = (attempts: number) => ({ ...structuredClone(job), status: "processing", attempts, operation_kind: "inbound", conversation_id: "conversation-1" });
+    const run = async (claimed: unknown) => {
+        m.rpc.mockResolvedValueOnce({ data: [claimed], error: null }).mockResolvedValue({ data: 0, error: null });
+        m.handle.mockRejectedValueOnce(new Error("boom"));
+        await runWorkflowQueue(1);
+    };
+    const points = () => m.record.mock.calls.flatMap(call => call[0] as { capability: string; point: string; reason?: string }[]);
+    it("records the last failure with its cause and tells the owners, so the customer is not left unseen", async () => {
+        m.notify.mockResolvedValue(true);
+        await run(failing(3));
+        expect(points()).toEqual(expect.arrayContaining([
+            expect.objectContaining({ capability: "customer.reply", point: "attempt_failed", reason: "turn_failed" }),
+            expect.objectContaining({ capability: "customer.reply", point: "failed", reason: "turn_failed", conversationId: "conversation-1" }),
+            expect.objectContaining({ capability: "customer.escalation", point: "notified", reason: "reply_failed" }),
+        ]));
+        expect(m.notify).toHaveBeenCalledWith(business, "conversation-1", 1);
+    });
+    it("waits for the retries before telling anyone", async () => {
+        await run(failing(2));
+        expect(points().map(p => p.point)).toEqual(["attempt_failed"]);
+        expect(m.notify).not.toHaveBeenCalled();
+    });
+    it("records a notice that could not be given instead of claiming it", async () => {
+        m.notify.mockRejectedValue(new Error("attention_notice_failed"));
+        await run(failing(3));
+        expect(points()).toEqual(expect.arrayContaining([expect.objectContaining({ capability: "customer.escalation", point: "notify_failed", reason: "notify_failed" })]));
+    });
+    it("never tells the owners about a staff send or a test turn", async () => {
+        await run({ ...failing(3), operation_kind: "staff" });
+        expect(m.notify).not.toHaveBeenCalled();
+    });
 });
 it("never sends when another worker owns the lease", async () => {
     m.rpc.mockResolvedValueOnce({ data: [structuredClone(job)], error: null }).mockResolvedValueOnce({ data: false, error: null }).mockResolvedValueOnce({ data: [], error: null });

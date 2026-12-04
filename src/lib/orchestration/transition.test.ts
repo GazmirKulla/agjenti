@@ -335,11 +335,26 @@ describe("facts quoting the customer's earlier messages of the same request", ()
       .toThrow("invalid_evidence");
   });
 
-  it("keeps commands and approvals bound to the current message", () => {
+  // MF-62 (RCA 4 Dec): the customer asked to order, that turn failed, and their next messages gave the details.
+  it("starts a process the customer asked for earlier in the same request", () => {
     const h = harness();
     const state = withHistory(h, [{ role: "user", content: "Register my business", at: 900 }]);
-    expect(() => h.turn(state, "ok", [{ kind: "start", initialFacts: [], definitionId: "registration", versionId: "v1", evidence: "Register my business" }]))
+    const result = h.turn(state, "ok", [{ kind: "start", initialFacts: [], definitionId: "registration", versionId: "v1", evidence: "Register my business" }]);
+    expect(Object.keys(result.state.instances)).toHaveLength(1);
+  });
+
+  it.each([
+    ["the business's or staff's words", [{ role: "assistant" as const, content: "Register my business here", at: 900 }]],
+    ["a request that already ended", [{ role: "user" as const, content: "Register my business", at: 800 }, { role: "assistant" as const, content: "Done.", at: 800, closed: true as const }]],
+    ["a message older than a day", [{ role: "user" as const, content: "Register my business", at: 1000 - 25 * 3600000 }]],
+  ])("does not start a process from %s", (_, history) => {
+    const h = harness();
+    expect(() => h.turn(withHistory(h, history), "ok", [{ kind: "start", initialFacts: [], definitionId: "registration", versionId: "v1", evidence: "Register my business" }]))
       .toThrow("invalid_evidence");
+  });
+
+  it("keeps approvals and other commands bound to the current message", () => {
+    const h = harness();
     const reviewed = { ...h.reviewed(), history: [{ role: "user" as const, content: "Go ahead", at: 900 }] };
     expect(() => h.turn(reviewed, "hmm", [{ kind: "approve", instanceId: reviewed.focusId!, waitId: reviewed.instances[reviewed.focusId!].wait!.id, evidence: "Go ahead" }]))
       .toThrow("invalid_evidence");

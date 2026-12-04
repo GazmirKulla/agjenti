@@ -172,6 +172,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const beforeRevision = state.revision;
   // Live: the inbox's copy, with each message's time and author; the end of the last finished request is kept on it.
   const history = params.state?.recentMessages?.length ? carryRequestBoundary(params.state.recentMessages, state.history) : state.history ?? [];
+  // The request's earlier messages (requestMessages) are read from this copy too, by the model and by the server's
+  // evidence check: a customer message whose turn failed was never stored in the snapshot, but the inbox has it
+  // (MF-62, RCA 2026-12-04 P3/P4). The turn stores this copy, plus the current message, when it commits.
+  state.history = history;
   const event = { id: transport ? `job:${transport.jobId}:customer` : randomUUID(), businessId: params.businessId, conversationId: state.conversationId, message: params.message, actor: "customer" as const };
   const effectScope: EffectScope | undefined = transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport, instance: id => state.instances[id] } : undefined;
   const adapters = domains.flatMap(domain => domain.adapters?.(effectScope) ?? []);
