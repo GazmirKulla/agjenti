@@ -3,7 +3,9 @@ import { authenticatedReadClient } from "@/lib/auth/read-client";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { BriefingError } from "./briefing";
 import { hasRecoverableWork } from "./persistence-model";
-import { workflowNeedsAttention, type AttentionItem, type AttentionSnapshot } from "./attention-model";
+import { createHash } from "node:crypto";
+import { createServiceSupabase } from "@/lib/supabase/service";
+import { applyOwnerFeedback, SNOOZE_HOURS, workflowNeedsAttention, type AttentionItem, type AttentionSnapshot, type FeedbackRow, type OwnerFeedback } from "./attention-model";
 import { openReviewFindings } from "@/lib/knowledge/review-check";
 
 /** Each source is read through the current user's RLS, scoped again by business.
@@ -18,7 +20,44 @@ export async function loadAttention(slug: string, request?: Request): Promise<At
   const membership = await db.rpc("current_user_module_allowed", { p_business: access.business.id, p_module: "inbox" });
   if (membership.error) throw new BriefingError(503);
   if (membership.data !== true) throw new BriefingError(403);
-  return snapshot;
+  const feedback = await readOwnerFeedback(access.business.id, user.id);
+  return { ...snapshot, items: applyOwnerFeedback(snapshot.items, feedback, attentionFingerprint, Date.now()) };
+}
+
+/** The item as the owner saw it: the same as the SQL monitor's md5(title || E'\n' || detail). */
+export const attentionFingerprint = (item: Pick<AttentionItem, "title" | "detail">) => createHash("md5").update(`${item.title}\n${item.detail}`).digest("hex");
+
+/** The owner's own choices, latest first; a business's items are never read across owners. */
+async function readOwnerFeedback(businessId: string, userId: string): Promise<FeedbackRow[]> {
+  const { data, error } = await createServiceSupabase().from("business_attention_feedback").select("source_id,state,fingerprint,snoozed_until,created_at")
+    .eq("business_id", businessId).eq("user_id", userId).eq("origin", "owner").order("created_at", { ascending: false }).limit(500);
+  if (error) throw new BriefingError(503);
+  return data ?? [];
+}
+
+/**
+ * Records what the owner did with an item on Kreu. The item must be one the business has right now, read again from
+ * the evidence: its kind and fingerprint come from there, never from the request. Changes nothing in the business.
+ */
+export async function recordAttentionFeedback(slug: string, sourceId: string, feedback: OwnerFeedback, request?: Request) {
+  const identity = await authenticatedReadClient(request);
+  if (!identity) throw new BriefingError(401);
+  const { db, user } = identity;
+  const access = await requireBusinessAccess(user.id, slug);
+  if (!access) throw new BriefingError(403);
+  const membership = await db.rpc("current_user_module_allowed", { p_business: access.business.id, p_module: "inbox" });
+  if (membership.error) throw new BriefingError(503);
+  if (membership.data !== true) throw new BriefingError(403);
+  const snapshot = await readAttentionEvidence(db, { businessId: access.business.id, userId: user.id, slug: access.business.slug });
+  const item = snapshot.items.find(candidate => candidate.id === sourceId);
+  // Gone since the owner's page was read (resolved, or never this business's): nothing to record.
+  if (!item) throw new BriefingError(409);
+  const { error } = await createServiceSupabase().from("business_attention_feedback").insert({
+    business_id: access.business.id, user_id: user.id, source_id: item.id, kind: item.kind, state: feedback.state,
+    reason: feedback.state === "dismissed" ? feedback.reason : null, fingerprint: attentionFingerprint(item),
+    snoozed_until: feedback.state === "snoozed" ? new Date(Date.now() + SNOOZE_HOURS * 3600_000).toISOString() : null,
+  });
+  if (error) throw new BriefingError(503);
 }
 /** Internal source reader, shared with the authenticated route and scheduled monitor.
  * Callers establish the scope; every private source is also filtered by owner. */

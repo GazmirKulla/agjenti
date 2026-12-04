@@ -1,17 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ user: vi.fn(), access: vi.fn(), rpc: vi.fn(), from: vi.fn(), reads: [] as {table: string; filters: [string,unknown][]}[], data: {} as Record<string, unknown>, fail: "" }));
+const m = vi.hoisted(() => ({ inserts: [] as {table: string; row: Record<string, unknown>}[], user: vi.fn(), access: vi.fn(), rpc: vi.fn(), from: vi.fn(), reads: [] as {table: string; filters: [string,unknown][]}[], data: {} as Record<string, unknown>, fail: "" }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabase: async () => ({ auth: {getUser:m.user}, rpc:m.rpc, from:m.from }) }));
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess:m.access }));
-import { loadAttention } from "./attention";
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:m.from }) }));
+import { attentionFingerprint, loadAttention, recordAttentionFeedback } from "./attention";
 beforeEach(() => {
-  vi.clearAllMocks(); m.reads=[]; m.data={}; m.fail="";
+  vi.clearAllMocks(); m.reads=[]; m.inserts=[]; m.data={}; m.fail="";
   m.user.mockResolvedValue({data:{user:{id:"owner"}},error:null});
   m.access.mockResolvedValue({business:{id:"tenant",slug:"canonical"}});
   m.rpc.mockResolvedValue({data:true,error:null});
   m.from.mockImplementation((table:string) => {
     const filters:[string,unknown][]=[];m.reads.push({table,filters});
-    const result=()=>({data:m.data[table]??null,count:0,error: m.fail===table ? {message:"unavailable"}:null});
-    const q={select:()=>q,eq:(key:string,value:unknown)=>{filters.push([key,value]);return q;},in:()=>q,is:()=>q,gt:()=>q,order:()=>q,limit:()=>q,or:()=>q,
+    const result=()=>({data:m.data[table]??null,count:(m.data[`${table}#count`] as number|undefined)??0,error: m.fail===table ? {message:"unavailable"}:null});
+    const q={insert:async(row:Record<string,unknown>)=>{m.inserts.push({table,row});return {error:m.fail===table?{message:"unavailable"}:null};},select:()=>q,eq:(key:string,value:unknown)=>{filters.push([key,value]);return q;},in:()=>q,is:()=>q,gt:()=>q,order:()=>q,limit:()=>q,or:()=>q,
       maybeSingle:async()=>result(),single:async()=>result(),then:(resolve:(r:unknown)=>unknown)=>Promise.resolve(result()).then(resolve)};
     return q;
   });
@@ -40,4 +41,32 @@ it("reports unavailable sources rather than claiming there are no problems", asy
 it("discards results if membership is revoked during the reads", async () => {
   m.rpc.mockResolvedValue({data:false,error:null});
   await expect(loadAttention("alias")).rejects.toMatchObject({status:403});
+});
+
+const syncItem = { title: "2 rezervime me gabim sinkronizimi", detail: "Rezervimet ekzistojnë. Kontrollo lidhjen dhe sinkronizimin; mos i krijo sërish." };
+const withSyncErrors = () => { m.data["bookings#count"] = 2; };
+
+it("hides an item the owner dismissed while it is unchanged, and shows it again once it changes", async () => {
+  withSyncErrors();
+  m.data.business_attention_feedback = [{ source_id: "booking:sync", state: "dismissed", fingerprint: attentionFingerprint(syncItem), snoozed_until: null, created_at: "2026-12-04T10:00:00Z" }];
+  expect((await loadAttention("alias")).items.map(item => item.id)).not.toContain("booking:sync");
+  expect(m.reads.find(r => r.table === "business_attention_feedback")?.filters).toEqual(expect.arrayContaining([["business_id", "tenant"], ["user_id", "owner"]]));
+  m.data.business_attention_feedback = [{ source_id: "booking:sync", state: "dismissed", fingerprint: attentionFingerprint({ ...syncItem, title: "1 rezervim me gabim sinkronizimi" }), snoozed_until: null, created_at: "2026-12-04T10:00:00Z" }];
+  expect((await loadAttention("alias")).items.map(item => item.id)).toContain("booking:sync");
+});
+
+it("records the owner's choice with the kind and fingerprint read from the current evidence", async () => {
+  withSyncErrors();
+  await recordAttentionFeedback("alias", "booking:sync", { state: "dismissed", reason: "incorrect" });
+  expect(m.inserts).toEqual([{ table: "business_attention_feedback", row: expect.objectContaining({ business_id: "tenant", user_id: "owner", source_id: "booking:sync",
+    kind: "booking_sync", state: "dismissed", reason: "incorrect", fingerprint: attentionFingerprint(syncItem), snoozed_until: null }) }]);
+  await recordAttentionFeedback("alias", "booking:sync", { state: "snoozed" });
+  expect(Date.parse(String(m.inserts[1].row.snoozed_until))).toBeGreaterThan(Date.now() + 23 * 3600_000);
+});
+
+it("refuses a choice for an item the business does not have now, and for another business", async () => {
+  await expect(recordAttentionFeedback("alias", "booking:sync", { state: "useful" })).rejects.toMatchObject({ status: 409 });
+  m.access.mockResolvedValue(null);
+  await expect(recordAttentionFeedback("foreign", "booking:sync", { state: "useful" })).rejects.toMatchObject({ status: 403 });
+  expect(m.inserts).toEqual([]);
 });

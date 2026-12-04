@@ -69,7 +69,10 @@ const ROUTES: Record<string, Entry> = {
   "api/billing/card": { kind: "user", checks: ["getRequestUser"] },
   "api/billing/payments/[id]/sync": { kind: "user", checks: ["getRequestUser"] },
   "api/billing/payments": { kind: "user", checks: ["getRequestUser"] },
-  "api/business-assistant/attention": { kind: "business", via: ["@/lib/business-assistant/attention", "loadAttention"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  "api/business-assistant/attention": {
+    GET: { kind: "business", via: ["@/lib/business-assistant/attention", "loadAttention"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+    POST: { kind: "business", via: ["@/lib/business-assistant/attention", "recordAttentionFeedback"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  },
   "api/business-assistant/briefing": { kind: "business", via: ["@/lib/business-assistant/briefing", "loadBriefing"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/capability-activation": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/business-assistant/conversations": { kind: "business", checks: ["requireBusinessAccess"] },

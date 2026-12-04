@@ -135,6 +135,7 @@ export const manualSurfaces = {
   "src/app/api/admin/businesses/route.ts#POST": {"exception": "Administrator-only provisioning and membership administration."},
   "src/app/api/agent-test/turns/route.ts#POST": {"exception": "Isolated customer-agent test, not a production business mutation."},
   "src/app/api/agent-test/upload/route.ts#POST": {"exception": "Isolated customer-agent test, not a production business mutation."},
+  "src/app/api/business-assistant/attention/route.ts#POST": { exception: "The owner's own reaction to an attention item on Kreu (opened, useful, dismissed, snoozed); it changes nothing in the business and is a signal about the Assistant, not an action for it." },
   "src/app/api/business-assistant/capability-activation/route.ts#POST": {"exception": "Existing reviewed activation pipeline; does not grant platform privileges."},
   "src/app/api/business-assistant/conversations/route.ts#POST": {"exception": "Private assistant chat lifecycle and revisions."},
   "src/app/api/business-assistant/route.ts#POST": {"exception": "Owner assistant dispatcher for reviewed capabilities."},
