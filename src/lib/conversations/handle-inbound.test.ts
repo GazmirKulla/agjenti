@@ -831,7 +831,7 @@ it("uses staff and paused customer history after reactivation without feeding it
   await handleInboundMessage(message, queuedJob());
   expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ message: message.text, previousResponseId: null,
     state: expect.objectContaining({ runtime: expect.objectContaining({ handoffRequested: false, instances: expect.objectContaining({ order: expect.objectContaining({ facts: expect.objectContaining({ size: expect.objectContaining({ value: "L" }) }) }) }) }), recentMessages: [
-      { role: "user", content: "Dua të ndryshoj adresën" }, { role: "assistant", content: "[Stafi] Mund të vazhdojmë porosinë" },
+      { role: "user", content: "Dua të ndryshoj adresën" }, { role: "assistant", content: "Mund të vazhdojmë porosinë", author: "staff" },
     ] }) }));
   expect(savedState.handoffRequested).toBe(true);
 });

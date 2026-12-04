@@ -15,7 +15,7 @@ import { initialSnapshot, TransitionError, type InstanceStatus, type Snapshot, t
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
 import { businessTime } from "./observation";
-import { recordPresentation, definitionFor, type Environment } from "./transition";
+import { recordPresentation, definitionFor, carryRequestBoundary, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
 import { composeProcessReply } from "./respond";
@@ -161,7 +161,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   for (const domain of domains) domain.retire?.(state, trace);
   for (const domain of domains) await domain.prepare?.(state, definitions);
   const beforeRevision = state.revision;
-  const history = params.state?.recentMessages?.length ? params.state.recentMessages : state.history ?? [];
+  // Live: the inbox's copy, with each message's time and author; the end of the last finished request is kept on it.
+  const history = params.state?.recentMessages?.length ? carryRequestBoundary(params.state.recentMessages, state.history) : state.history ?? [];
   const event = { id: transport ? `job:${transport.jobId}:customer` : randomUUID(), businessId: params.businessId, conversationId: state.conversationId, message: params.message, actor: "customer" as const };
   const effectScope: EffectScope | undefined = transport ? { businessId: params.businessId, conversationId: state.conversationId, lease: transport, instance: id => state.instances[id] } : undefined;
   const adapters = domains.flatMap(domain => domain.adapters?.(effectScope) ?? []);

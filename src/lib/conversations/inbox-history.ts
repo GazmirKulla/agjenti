@@ -8,6 +8,7 @@ export type InboxHistoryMessage = {
   sent_via?: string | null;
   delivery_status: string;
   external_message_id: string | null;
+  created_at?: string | null;
 };
 
 /** Rows are newest first. Current batch is recorded by the coordinator exactly once. */
@@ -17,9 +18,12 @@ export function inboxHistory(rows: InboxHistoryMessage[], currentIds: Set<string
       || row.direction === "outbound" && isAcceptedDelivery(row.delivery_status) && ["agent", "staff"].includes(row.source)));
   const lastHuman = previous.find(row => row.direction === "outbound" && row.sent_via !== "campaign" && row.sent_via !== "marketing_preference");
   const staffReplied = lastHuman?.source === "staff";
-  const messages: ConversationMessage[] = previous.filter(row => row.body?.trim()).slice(0, 10).reverse().map(row => ({
-    role: row.direction === "inbound" ? "user" : "assistant",
-    content: `${row.sent_via === "marketing_preference" ? "[Preferencat e ofertave] " : row.sent_via === "campaign" ? "[Fushatë] " : row.source === "staff" ? "[Stafi] " : ""}${row.body}`.slice(0, 1200),
-  }));
+  const messages: ConversationMessage[] = previous.filter(row => row.body?.trim()).slice(0, 10).reverse().map(row => {
+    const author = row.direction === "inbound" ? undefined
+      : row.sent_via === "marketing_preference" ? "offer_preferences" as const : row.sent_via === "campaign" ? "campaign" as const : row.source === "staff" ? "staff" as const : undefined;
+    const at = row.created_at ? Date.parse(row.created_at) : NaN;
+    return { role: row.direction === "inbound" ? "user" as const : "assistant" as const, content: (row.body ?? "").slice(0, 1200),
+      ...(Number.isFinite(at) ? { at } : {}), ...(author ? { author } : {}) };
+  });
   return { messages, staffReplied };
 }

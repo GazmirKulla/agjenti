@@ -4,6 +4,7 @@ import { type Observation, type Snapshot } from "./contracts";
 import { observationContext, observationHandles, observationInstructions, observationSchema, parseObservation, resolveObservation } from "./observation";
 import { requestMessages, type Environment } from "./transition";
 import { contractField, InterpretationUnavailable } from "./reading-failure";
+import { forModel, type ConversationMessage } from "@/lib/workflows/guidance";
 export { InterpretationUnavailable } from "./reading-failure";
 type ObservationExtras = Parameters<typeof observationContext>[2];
 
@@ -20,7 +21,7 @@ export async function interpretCustomer(input: {
   message: string;
   state: Snapshot;
   env: Environment;
-  history: { role: "user" | "assistant"; content: string }[];
+  history: ConversationMessage[];
   deadline: number;
   businessContext?: { instructions: string };
   observationExtras?: ObservationExtras;
@@ -37,7 +38,7 @@ export async function interpretCustomer(input: {
       instructions: observationInstructions(),
       input: JSON.stringify({ message: input.message, requestMessages: requestMessages(input.state, input.env.now),
         businessContext: input.businessContext, context: observationContext(input.state, input.env, input.observationExtras, handles),
-        history: input.history.slice(-12).map(m => ({ role: m.role, content: m.content.slice(0, 6000) })) }),
+        history: input.history.slice(-12).map(m => forModel(m)) }),
       text: { format: { type: "json_schema", name: "process_observation", strict: true, schema: observationSchema } },
     });
     if (Date.now() > input.deadline) throw new InterpretationUnavailable("budget");

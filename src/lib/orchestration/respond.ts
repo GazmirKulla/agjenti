@@ -1,3 +1,4 @@
+import { forModel, type ConversationMessage } from "@/lib/workflows/guidance";
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/ai/model-roles";
@@ -64,7 +65,7 @@ export type ReplyContext = { instructions: string; communication?: unknown; trai
   liveFacts?: import("@/lib/knowledge/live-facts").LiveFact[];
   availability?: { instanceId: string | null; serviceId: string; date: string; starts: string[]; status: string }[] };
 export async function composeProcessReply(input: {
-  message: string; history: { role: "user" | "assistant"; content: string }[]; state: Snapshot; env: Environment;
+  message: string; history: ConversationMessage[]; state: Snapshot; env: Environment;
   notices: RuntimeNotice[]; context: ReplyContext; deadline: number;
   /** Where the customer reads the reply, so the model writes the formatting that channel shows. */
   channel?: "instagram" | "whatsapp" | "admin_chat_lab" | "panel";
@@ -108,7 +109,7 @@ export async function composeProcessReply(input: {
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
     instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}`,
-    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12), business, notices,
+    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}) }),

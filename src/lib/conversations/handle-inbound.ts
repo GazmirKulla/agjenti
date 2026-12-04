@@ -436,7 +436,7 @@ async function readTurnContext(supabase: Db, message: NormalizedIncomingMessage,
   // Persisted inbox history also includes customers and staff who spoke while AI
   // was paused. Never replay those messages as workflow commands or field values.
   const [{ data: historyRows, error: historyError }, { data: lastOutbound, error: outboundError }] = await Promise.all([
-    supabase.from("messages").select("body,direction,source,sent_via,delivery_status,external_message_id,media")
+    supabase.from("messages").select("body,direction,source,sent_via,delivery_status,external_message_id,media,created_at")
       .eq("business_id", businessId).eq("conversation_id", conversationId)
       .or("and(direction.eq.inbound,source.eq.customer),and(direction.eq.outbound,delivery_status.in.(sent,delivered,read),source.in.(agent,staff))")
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10 + batch.originals.length),

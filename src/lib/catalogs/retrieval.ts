@@ -1,3 +1,4 @@
+import { forModel, type ConversationMessage } from "@/lib/workflows/guidance";
 import { prompt } from "@/lib/ai/prompts/files";
 import type { TraceObserver } from "@/lib/conversations/trace";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
@@ -55,7 +56,7 @@ export async function retrieveBusinessSources(
   rawContext: unknown,
   onTrace?: TraceObserver,
   onRead?: (result: BusinessGrounding["documents"]) => void,
-  execution?: { semanticRouting: true; deadline: number; history: { role: "user" | "assistant"; content: string }[] },
+  execution?: { semanticRouting: true; deadline: number; history: ConversationMessage[] },
 ) {
   const report = (status: BusinessGrounding["documents"]["status"], reason: string, records: BusinessGrounding["documents"]["records"] = []) =>
     onRead?.({ source: "catalog_sections", businessId, status, reason, retrievedAt: new Date().toISOString(), total: null, records });
@@ -148,7 +149,7 @@ export async function retrieveBusinessSources(
         store: false,
         max_output_tokens: 800,
         instructions: CATALOG_REQUIREMENTS_PROMPT(supported),
-        input: JSON.stringify({ message, pendingField: old?.pending, requirements: context.requirements, ...(execution ? { history: execution.history.slice(-8), previousQuery: old?.query } : {}) }),
+        input: JSON.stringify({ message, pendingField: old?.pending, requirements: context.requirements, ...(execution ? { history: execution.history.slice(-8).map(m => forModel(m)), previousQuery: old?.query } : {}) }),
         text: {
           format: {
             type: "json_schema",

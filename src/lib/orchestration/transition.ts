@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   TransitionError, type Action, type CustomerEvent, type Instance, type Observation,
-  type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field,
+  type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field, type HistoryEntry,
 } from "./contracts";
 import { digest, validFieldValue, validateDefinition } from "./definition";
 import { BASKET_EVENT, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields } from "./order-definition";
@@ -64,6 +64,19 @@ export function requestMessages(state: Snapshot, now: number): string[] {
   return history.slice(closed + 1)
     .filter(entry => entry.role === "user" && typeof entry.at === "number" && entry.at <= now && now - entry.at <= REQUEST_WINDOW_MS)
     .map(entry => entry.content).slice(-REQUEST_MESSAGES);
+}
+/**
+ * A live turn reads the conversation from the inbox (with each message's time), which replaces the stored history.
+ * The end of the last finished request (the entry marked closed) is carried onto that copy by time, so the
+ * customer's messages from before it still do not count for the current request.
+ */
+export function carryRequestBoundary(recent: readonly HistoryEntry[], stored: readonly HistoryEntry[] = []): HistoryEntry[] {
+  const copy = recent.map(({ closed: _closed, ...entry }) => ({ ...entry }) as HistoryEntry);
+  const closedAt = stored.findLast(entry => entry.closed === true && typeof entry.at === "number")?.at;
+  if (closedAt === undefined) return copy;
+  const last = copy.findLastIndex(entry => typeof entry.at === "number" && entry.at <= closedAt);
+  if (last >= 0) copy[last] = { ...copy[last], closed: true };
+  return copy;
 }
 /** A fact may quote the current message or the customer's earlier messages of the same request (a service named
  * when asking for times, then the time picked, then "yes"). Commands and approvals still quote the current message. */

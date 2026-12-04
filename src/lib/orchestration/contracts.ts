@@ -103,7 +103,7 @@ export type CatalogPresentation = {
   replyDigest: string;
   entities: { id: string; displayOrder: number }[];
 };
-export type HistoryEntry = { role: "user" | "assistant"; content: string; at?: number; closed?: true };
+export type HistoryEntry = { role: "user" | "assistant"; content: string; at?: number; closed?: true; author?: import("@/lib/workflows/guidance").MessageAuthor };
 export type Snapshot = {
   retrieval?: import("@/lib/catalogs/ranking").CatalogContext;
   catalogPresentation?: CatalogPresentation;

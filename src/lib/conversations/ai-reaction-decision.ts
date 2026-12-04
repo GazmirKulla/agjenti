@@ -1,7 +1,7 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import { structured } from "@/lib/ai/model";
 import type { ConversationStatePayload } from "@/lib/workflows/engine";
-import type { ConversationMessage } from "@/lib/workflows/guidance";
+import { forModel, type ConversationMessage } from "@/lib/workflows/guidance";
 import { reactionCapabilities } from "./reactions";
 import { z } from "zod";
 
@@ -75,7 +75,7 @@ export async function decideAiReaction(input: {
   if (!context || context.pendingWork) return none("unfinished_or_missing_context");
   // Do not truncate away a complaint or question in the current message/reply.
   if (text.length > 2000 || !context.preparedReply.trim() || context.preparedReply.length > 4000) return none("context_unavailable");
-  const history = context.history.slice(-10);
+  const history = context.history.slice(-10).map(m => forModel(m, Number.MAX_SAFE_INTEGER));
   if (!history.some(m => m.role === "user") || !history.some(m => m.role === "assistant")
     || history.some(m => !["user", "assistant"].includes(m.role) || !m.content.trim() || m.content.length > 1200)) return none("context_unavailable");
   const read = await structured({ role: "utility", name: "ai_reaction_context", schema: reactionContract(supported), timeoutMs: 4000, maxOutputTokens: 350,

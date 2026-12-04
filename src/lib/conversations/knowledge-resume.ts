@@ -44,7 +44,7 @@ export async function handleKnowledgeResume(job: WorkflowJob): Promise<{ skipped
   const conversationId = resume.conversationId;
   const [stateRead, historyRead, outboundRead] = await Promise.all([
     db.from("conversation_states").select("collected,revision").eq("conversation_id", conversationId).eq("business_id", job.business_id).maybeSingle(),
-    db.from("messages").select("body,direction,source,sent_via,delivery_status,external_message_id")
+    db.from("messages").select("body,direction,source,sent_via,delivery_status,external_message_id,created_at")
       .eq("business_id", job.business_id).eq("conversation_id", conversationId)
       .or("and(direction.eq.inbound,source.eq.customer),and(direction.eq.outbound,delivery_status.in.(sent,delivered,read),source.in.(agent,staff))")
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10),

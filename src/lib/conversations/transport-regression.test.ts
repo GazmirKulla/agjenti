@@ -33,6 +33,6 @@ describe("message transport regressions (synthetic provider, no network)", () =>
   it.each(["sent", "delivered", "read"])("retains %s assistant history and staff ownership", status => {
     const history = inboxHistory([{ body: "Përgjigjja e stafit", direction: "outbound", source: "staff", delivery_status: status, external_message_id: "synthetic" }], new Set());
     expect(history.staffReplied).toBe(true);
-    expect(history.messages).toEqual([{ role: "assistant", content: "[Stafi] Përgjigjja e stafit" }]);
+    expect(history.messages).toEqual([{ role: "assistant", content: "Përgjigjja e stafit", author: "staff" }]);
   });
 });
