@@ -158,12 +158,12 @@
 /* In-page tabs (Sjellja, Mëso Agjentin, Kreu periods, list filters): one segmented control, the active tab a white pill, as in the workspace menu. */
 .shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs, .home-periods, .record-chips, .catalog-source, .customer-views)) {
   display: flex; flex-wrap: nowrap; gap: 4px; width: fit-content; max-width: 100%;
-  padding: 4px; border: 0; border-radius: 16px; background: var(--paper-2); overflow-x: auto; scrollbar-width: none;
+  padding: 3px; border: 0; border-radius: calc(var(--ui-control-radius) + 3px); background: var(--paper-2); overflow-x: auto; scrollbar-width: none;
 }
 .shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a, .record-chips button, .catalog-source button, .customer-views a)) {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px;
-  border: 0; border-radius: 12px; background: transparent; color: var(--ink-muted);
-  font-size: 14px; font-weight: 550; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-control-h-sm); padding: 0 var(--ui-control-pad-x);
+  border: 0; border-radius: var(--ui-control-radius); background: transparent; color: var(--ink-muted);
+  font-size: var(--ui-text); font-weight: 550; white-space: nowrap;
 }
 .shell :global(:is(.settings-tabs button:hover, .learn-tabs a:not([aria-current]):hover, .home-periods a:not([aria-current]):hover, .customer-views a:not([aria-current]):hover, .record-chips button[aria-pressed="false"]:hover, .catalog-source button[aria-pressed="false"]:hover)) { background: var(--hover); color: var(--ink); }
 .shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"], .customer-views a[aria-current="page"], .record-chips button[aria-pressed="true"], .catalog-source button[aria-pressed="true"])) {
@@ -179,10 +179,9 @@
 }
 
 /* One page-title scale across the workspace (lists, settings, agent pages), like the page names in Hostinger. */
-.shell :global(.dashboard-content :is(.page-heading, .product-page-heading) h1) { font-size: 26px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; margin: 0; }
+.shell :global(.dashboard-content :is(.page-heading, .product-page-heading) h1) { font-size: var(--ui-title); font-weight: 650; line-height: 1.2; letter-spacing: -.02em; margin: 0; }
 .shell :global(.dashboard-content .product-page-heading) { margin-top: 0; }
 @media (max-width: 760px) {
-  .shell :global(.dashboard-content :is(.page-heading, .product-page-heading) h1) { font-size: 24px; }
 }
 
 /* Top bar, desktop frame: pill buttons (an icon in a round coin, bold label) and round icon buttons, as on hPanel.

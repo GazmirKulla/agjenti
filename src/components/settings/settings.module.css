@@ -19,7 +19,6 @@
 .content :global(.account-page-inner) { width: 100%; max-width: none; margin: 0; }
 .content :global(.account-panel) { padding: 0; background: transparent; border: 0; box-shadow: none; }
 .content :global(.page-heading) { margin-top: 0; }
-.content :global(.page-heading h1) { font-size: 24px; }
 .content :global(.billing-plans) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .section { padding: 0 0 26px; margin-bottom: 26px; border-bottom: 1px solid var(--line); }
 .section h2 { font-size: 20px; margin: 0 0 8px; }
@@ -33,7 +32,7 @@
 }
 @media(max-width:1000px) { .body { grid-template-columns: 210px minmax(0,1fr); } .content { padding-inline: 24px; } }
 @media(max-width:760px) {
-  .heading { padding: 0 0 8px; }.heading h1 { font-size: 24px; }
+  .heading { padding: 0 0 8px; }.heading h1 { font-size: var(--ui-title); }
   .body { display: block; }.column { padding: 0; background: transparent; border: 0; }.content { padding: 0; }.navigation { position: static; border-bottom: 1px solid var(--line); margin-bottom: 24px; padding-bottom: 12px; }
   .navigation>summary { display: block; cursor: pointer; padding: 10px 0; font-size: 14px; }.navigation>summary::after { content: "⌄"; float: right; }
   .navigation nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding-top: 12px; }.navigation section+section { margin-top: 0; }

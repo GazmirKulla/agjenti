@@ -23,8 +23,7 @@ export default async function Page({
       return (
         <>
           <PageHeading
-            eyebrow="Shërbimet"
-            title="Shërbimet e biznesit"
+            title="Shërbimet"
             description="Menaxho shërbimet dhe çmimet."
           />
           <div className="panel section-pad">
@@ -38,7 +37,6 @@ export default async function Page({
   return (
     <ServicesWorkspace
       slug={slug}
-      businessName={access.business.name}
       services={(result.data ?? []) as BusinessService[]}
       flowBindings={bindings.services.map(item => ({ id: item.id, flowId: item.flowId, name: item.flowLabel }))}
       workflowsEnabled={bindings.enabled}

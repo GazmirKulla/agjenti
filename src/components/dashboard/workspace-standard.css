@@ -1,0 +1,97 @@
+/*
+ * Masat e hapësirës së punës: one scale for every page inside the dashboard shell.
+ *
+ * Use the tokens, not new numbers. A component that needs another size adds a token here first.
+ * Desktop is compact (pages hold many rows); phones keep 44px touch targets.
+ * The rules below the tokens apply the scale to the shared elements (.btn, .field, searches,
+ * tables, .panel, list titles), so a page that uses those classes is already in the standard.
+ */
+.dashboard-shell {
+  /* Text */
+  --ui-text: 14px;          /* body, table cells, controls */
+  --ui-text-sm: 13px;       /* secondary lines, descriptions */
+  --ui-text-xs: 12px;       /* table headings, meta, counts */
+  --ui-title: 26px;         /* page title (h1) */
+  --ui-section-title: 16px; /* card and list titles (h2) */
+
+  /* Controls: buttons, fields, searches, filters, toolbar buttons */
+  --ui-control-h: 38px;
+  --ui-control-h-sm: 32px;
+  --ui-control-pad-x: 14px;
+  --ui-control-radius: 10px;
+
+  /* Surfaces */
+  --ui-card-radius: 18px;
+  --ui-card-pad: 22px;
+  --ui-gap: 16px;
+
+  /* Tables and lists */
+  --ui-table-head-h: 40px;
+  --ui-cell-pad-y: 10px;
+  --ui-cell-pad-x: 16px;
+  --ui-thumb: 36px;         /* product images, avatars and monograms in rows */
+}
+@media (max-width: 760px) {
+  .dashboard-shell {
+    --ui-title: 24px;
+    --ui-control-h: 44px;
+    --ui-control-h-sm: 40px;
+    --ui-card-pad: 16px;
+    --ui-cell-pad-x: 12px;
+  }
+}
+
+/* Buttons */
+.dashboard-shell .dashboard-content .btn {
+  min-height: var(--ui-control-h);
+  padding: 0 var(--ui-control-pad-x);
+  border-radius: var(--ui-control-radius);
+  font-size: var(--ui-text);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.dashboard-shell .dashboard-content .btn.btn-small,
+.dashboard-shell .dashboard-content .btn-small {
+  min-height: var(--ui-control-h-sm);
+  padding: 0 12px;
+  font-size: var(--ui-text-sm);
+}
+
+/* Fields and searches */
+.dashboard-shell .dashboard-content :is(input.field, select.field, .catalog-search) {
+  min-height: var(--ui-control-h);
+  padding-block: 0;
+  border-radius: var(--ui-control-radius);
+  font-size: var(--ui-text);
+}
+.dashboard-shell .dashboard-content textarea.field { border-radius: var(--ui-control-radius); font-size: var(--ui-text); }
+.dashboard-shell .dashboard-content .record-search { min-height: var(--ui-control-h); border-radius: var(--ui-control-radius); }
+.dashboard-shell .dashboard-content .record-search input { font-size: var(--ui-text); }
+.dashboard-shell .dashboard-content .record-search .btn { min-height: var(--ui-control-h-sm); }
+
+/* Surfaces and list titles */
+.dashboard-shell .dashboard-content .panel { border-radius: var(--ui-card-radius); }
+.dashboard-shell .dashboard-content :is(.record-toolbar h2, .services-title) { font-size: var(--ui-section-title); font-weight: 650; }
+
+/* Tables: the record lists (.data-table) and Produktet (.product-table) read the same. */
+.dashboard-shell .dashboard-content :is(.data-table, .product-table) { font-size: var(--ui-text); }
+.dashboard-shell .dashboard-content :is(.data-table, .product-table) th {
+  height: var(--ui-table-head-h);
+  padding: 0 var(--ui-cell-pad-x);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.dashboard-shell .dashboard-content :is(.data-table, .product-table) td {
+  padding: var(--ui-cell-pad-y) var(--ui-cell-pad-x);
+  vertical-align: middle;
+}
+.dashboard-shell .dashboard-content :is(.data-table, .product-table) td :is(small, .muted-copy) { font-size: var(--ui-text-xs); }
+.dashboard-shell .dashboard-content :is(.product-cell img, .product-cell .product-no-image, .order-avatar, .record-monogram) {
+  width: var(--ui-thumb);
+  height: var(--ui-thumb);
+  flex: none;
+}
+.dashboard-shell .dashboard-content .product-cell .product-no-image { font-size: var(--ui-text); }

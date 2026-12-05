@@ -4,6 +4,7 @@ import { useDashboardLanguage, useDashboardTranslator } from "./language";
 import { ProfilePopover } from "./profile-popover";
 import { NotificationsMenu, type TopbarNotification } from "./notifications-menu";
 import s from "./app-shell.module.css";
+import "./workspace-standard.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";

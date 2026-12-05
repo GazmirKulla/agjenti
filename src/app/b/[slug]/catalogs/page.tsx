@@ -27,8 +27,7 @@ export default async function Page({
   return (
     <>
       <PageHeading
-        eyebrow="Katalogë"
-        title={`Katalogët e ${business.name}`}
+        title="Katalogët"
         description="Broshura, koleksione, lista çmimesh dhe dokumente teknike. Agjenti zgjedh materialin sipas pyetjes së klientit."
       >
         <a className="btn btn-primary" href="#catalog-create">

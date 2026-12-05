@@ -280,14 +280,12 @@ function ServiceEditor({
 }
 export function ServicesWorkspace({
   slug,
-  businessName,
   services,
   flowBindings = [],
   workflowsEnabled = false,
   initialEditId,
 }: {
   slug: string;
-  businessName: string;
   services: BusinessService[];
   flowBindings?: { id: string; flowId: string; name: string }[];
   workflowsEnabled?: boolean;
@@ -342,8 +340,7 @@ export function ServicesWorkspace({
   return (
     <>
       <PageHeading
-        eyebrow="Shërbimet"
-        title={`Shërbimet e ${businessName}`}
+        title="Shërbimet"
         description="Menaxho shërbimet dhe çmimet. Aktivizo rezervimin me orar kur të nevojitet."
       >
         <button className="btn btn-primary" onClick={() => setEditor("new")}>
