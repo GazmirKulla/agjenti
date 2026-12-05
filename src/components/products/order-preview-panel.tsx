@@ -8,6 +8,7 @@ import type { OrderPreview, PreviewItem } from "@/lib/orders/order-preview";
 import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
 import { blockedText } from "./order-preview-text";
 import { formatDate } from "./format-date";
+import { Icon } from "@/components/dashboard/icon";
 
 const kindLabels: Record<PreviewItem["kind"], string> = {
   variant: "Variant", choice: "Zgjedhje", detail: "E dhënë", question: "Pyetje", photo: "Foto", quantity: "Sasia", customer: "Kontakti", delivery: "Dorëzimi", extra: "Shtesë",
@@ -72,7 +73,7 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
   return (
     <section className="panel order-preview" aria-labelledby={`order-preview-${productId}`}>
       <div className="product-detail-card-head">
-        <h2 id={`order-preview-${productId}`}>Si do ta marrë Agjenti porosinë</h2>
+        <h2 id={`order-preview-${productId}`}><Icon name="cart" size={17} />Si do ta marrë Agjenti porosinë</h2>
         <span className="order-preview-status">
           {reviewed ? `Rishikuar më ${formatDate(review!.reviewedAt)}` : review ? "Ndryshoi pas rishikimit të fundit" : "Ende pa u rishikuar"}
         </span>
@@ -83,16 +84,16 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
       <div className="order-preview-columns">
         <div>
           <h3>Plotësohet automatikisht</h3>
-          <ul className="order-preview-list">
-            {preview.automatic.map(key => <li key={key} className="order-preview-item"><span className="order-preview-label">{automaticLabels(preview, currency)[key]}</span></li>)}
+          <ul className="order-preview-auto">
+            {preview.automatic.map(key => <li key={key}><Icon name="check" size={15} /><span>{automaticLabels(preview, currency)[key]}</span></li>)}
           </ul>
           <p className="muted-copy">Çfarë klienti ka thënë tashmë në bisedë, Agjenti nuk e pyet sërish.</p>
         </div>
         <div>
           <h3>I kërkohet klientit, me këtë radhë</h3>
+          {!asked.length && <p className="order-preview-none">Asgjë për produktin: vetëm të dhënat e kontaktit dhe të dorëzimit.</p>}
           <ol className="order-preview-list">
-            {asked.length ? asked.map(item => <Item key={item.id} item={item} currency={currency} />)
-              : <li className="order-preview-item muted-copy">Asgjë për produktin: vetëm të dhënat e kontaktit dhe të dorëzimit.</li>}
+            {asked.map(item => <Item key={item.id} item={item} currency={currency} />)}
             {contact.map(item => <Item key={item.id} item={item} currency={currency} />)}
           </ol>
           {preview.optional.length > 0 && <>
@@ -105,9 +106,9 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
       </>}
       <div className="order-preview-actions">
         {!reviewed && !blocked && <button type="button" className="btn btn-primary" disabled={pending} onClick={confirm}>{pending ? "Duke ruajtur…" : "Në rregull"}</button>}
-        <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>Ndrysho</button>
+        <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}><Icon name="edit" size={15} />Ndrysho</button>
         {/* The real agent in test mode («Provo Agjentin»): nothing is saved as an order, no customer is messaged. */}
-        <Link className="btn btn-ghost" href={`/b/${slug}/agents/test?product=${productId}`}>Provoje</Link>
+        <Link className="btn btn-ghost" href={`/b/${slug}/agents/test?product=${productId}`}><Icon name="chat" size={15} />Provoje</Link>
         {notice && <span role="status" className={notice.error ? "form-error" : "muted-copy"}>{notice.text}</span>}
       </div>
       {editing && (

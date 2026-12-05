@@ -9,7 +9,6 @@ import { usePageAssistantContext } from "@/components/business-assistant/workspa
 import { useManualOperation } from "@/components/dashboard/operation-button";
 import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
 import { Icon } from "@/components/dashboard/icon";
-import { ProductBusinessWorkflow } from "./business-workflow";
 import { ReadinessList } from "./readiness-list";
 import { filledFields, productReadiness } from "@/lib/products/readiness";
 import { countsStock, effectiveQuantity, stockCustomerSentence, stockDeductLabels, stockModeLabels, stockReasonLabels, type StockMovement, type StockSettings } from "@/lib/products/stock";
@@ -21,13 +20,15 @@ import { ProductEditor } from "./editor";
 import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
 import type { FieldUsage } from "@/lib/items/field-visibility";
 
+/** Whether the owner already confirmed the order preview as it is now (or there is nothing to confirm). */
+const state = (preview: OrderPreviewState | null) => !preview || Boolean(preview.blocked) || preview.review?.current === true;
 const STATUS_LABEL: Record<string, string> = { archived: "I arkivuar", active: "Publik", draft: "Draft", unlinked: "I palidhur" };
 type Tab = "overview" | "variants" | "stock" | "media" | "workflow";
 
 
-/** The product page in view mode, in the layout of the new design: a header with name, status and
- * a menu; tabs; a summary card with three tiles; the key data as label–value rows. "Përditëso"
- * opens the existing form (`?edit=1`), so every field keeps working as before. */
+/** The product page in view mode: a header with name, status, «Përditëso» and a menu; tabs; the product itself
+ * first (photo, price, description) with what is not shown elsewhere; the key data as label–value rows; and
+ * on «Procesi» how the agent takes its order. "Përditëso" opens the existing form (`?edit=1`). */
 export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null }: {
   slug: string;
   product: ProductRow;
@@ -47,6 +48,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
 }) {
   usePageAssistantContext({ entityType: "product", entityId: product.id, selectionLabel: product.name });
   const [tab, setTab] = useState<Tab>("overview");
+  const [longText, setLongText] = useState(false);
   const base = `/b/${slug}/products/${product.id}`;
   const edit = (anchor = "") => `${base}?edit=1${anchor}`;
   const status = catalogStatus(product);
@@ -80,16 +82,15 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   const archive = useManualOperation(slug, product.archived_at ? "product.restore" : "product.archive");
   const removal = useManualOperation(slug, "product.delete", `/b/${slug}/products`);
   const menu: RowMenuItem[] = [
-    { label: "Përditëso produktin", href: edit() },
     { label: product.archived_at ? "Rikthe si draft" : "Arkivo produktin", disabled: archive.busy, onSelect: () => void archive.prepare({ id: product.id }) },
     { label: "Fshi produktin", danger: true, disabled: removal.busy, onSelect: () => void removal.prepare({ id: product.id }) },
   ];
-  const tabs: [Tab, string][] = [
-    ["overview", "Përmbledhje"],
-    ...(choices.length || variants.length ? [["variants", variants.length ? `Variante (${variants.length})` : "Variante"] as [Tab, string]] : []),
-    ...(stock ? [["stock", "Gjendja"] as [Tab, string]] : []),
-    ["media", "Media"],
-    ["workflow", "Procesi"],
+  const tabs: [Tab, string, string][] = [
+    ["overview", "Përmbledhje", "info"],
+    ...(choices.length || variants.length ? [["variants", variants.length ? `Variante (${variants.length})` : "Variante", "products"] as [Tab, string, string]] : []),
+    ...(stock ? [["stock", "Gjendja", "reports"] as [Tab, string, string]] : []),
+    ["media", photos.length ? `Media (${photos.length})` : "Media", "image"],
+    ["workflow", "Procesi", "orders"],
   ];
   const counted = countsStock(product);
   const stockFor = (variant?: { stock_quantity?: number | null }) => effectiveQuantity(product, variant);
@@ -97,6 +98,18 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
     : product.stock_mode === "unique" ? (stockFor() ?? 1) > 0 ? "Copë unike · në shitje" : "Copë unike · shitur"
     : stockFor() === null ? "Sipas varianteve" : `${stockFor()}${product.price_unit ? ` ${product.price_unit}` : ""}`;
 
+  const required = readiness.filter(item => !item.optional);
+  const allReady = readiness.every(item => item.done);
+  const description = (product.description ?? "").trim();
+  // Imported descriptions often run their bullet points on one line: each starts its own line here (display only).
+  const descriptionText = description.replace(/\s+•\s*/g, "\n• ");
+  const longDescription = descriptionText.length > 320 || descriptionText.split("\n").length > 5;
+  const unreviewed = !state(orderPreview);
+  const ordersCapability = businessWorkflow?.automatic?.readiness.find(r => r.capability === "orders");
+  const activeMethods = delivery?.filter(m => m.isActive) ?? [];
+  const deliveryText = product.fulfillment_method_ids
+    ? delivery?.filter(m => product.fulfillment_method_ids!.includes(m.id)).map(m => m.label).join(", ") || "Asnjë mënyrë aktive"
+    : "Me çdo mënyrë të biznesit";
   const preview = (
     <OrderPreviewPanel slug={slug} productId={product.id} state={orderPreview} currency={product.currency}
       editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} stock={stock} />} />
@@ -108,52 +121,60 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
         <div className="product-detail-title">
           <h1>{product.name}</h1>
           <span className={`product-status is-${status}`}>{STATUS_LABEL[status] ?? status}</span>
-          <span className="product-detail-menu"><RowMenu label={`Më shumë për ${product.name}`} title={product.name} items={menu} /></span>
+          <span className="product-detail-actions">
+            <Link className="btn btn-primary" href={edit()}><Icon name="edit" size={15} /> Përditëso</Link>
+            <RowMenu label={`Më shumë për ${product.name}`} title={product.name} items={menu} />
+          </span>
         </div>
-        <p>Detajet e produktit, çmimi, variantet dhe si e merr agjenti porosinë.</p>
       </header>
 
       <div className="product-detail-tabs" role="tablist" aria-label="Seksionet e produktit">
-        {tabs.map(([id, text]) => (
+        {tabs.map(([id, text, icon]) => (
           <button key={id} type="button" role="tab" id={`product-tab-${id}`} aria-selected={tab === id} aria-controls={`product-panel-${id}`}
-            className={tab === id ? "is-active" : ""} onClick={() => setTab(id)}>{text}</button>
+            className={tab === id ? "is-active" : ""} onClick={() => setTab(id)}><Icon name={icon} size={15} />{text}</button>
         ))}
       </div>
 
       {tab === "overview" && (
         <div className="product-detail-panel" role="tabpanel" id="product-panel-overview" aria-labelledby="product-tab-overview">
-          {/* After creating or importing, and after a change, until the owner marks it reviewed. */}
-          {orderPreview?.review?.current !== true && preview}
+          {/* After creating or importing, and after a change, until the owner marks the order preview reviewed. */}
+          {unreviewed && <div className="product-detail-notice" role="status">
+            <Icon name="info" size={18} />
+            <span><strong>{orderPreview?.review ? "Si e merr Agjenti porosinë ndryshoi." : "Shiko si e merr Agjenti porosinë."}</strong> Çfarë pyet klientin dhe me çfarë radhe, para se të marrë porosi.</span>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setTab("workflow")}>Rishiko <Icon name="arrow" size={14} /></button>
+          </div>}
           <section className="panel product-detail-summary">
             <div className="product-detail-photo">
-              {product.image_url ? <img src={product.image_url} alt={product.name} /> : <Icon name="products" size={40} />}
+              {product.image_url ? <img src={product.image_url} alt={product.name} /> : <Icon name="image" size={40} />}
             </div>
             <div className="product-detail-info">
-              <h2>{product.name}</h2>
               <strong className="product-detail-price">{price}</strong>
-              <div className="product-detail-chips">
-                {product.sku && <span className="product-chip">Kodi: {product.sku}</span>}
-                {product.availability && product.availability !== "available" && <span className={`product-availability is-${product.availability}`}>{availabilityLabels[product.availability]}</span>}
-              </div>
-              <p>{product.description || "Ende pa përshkrim."}</p>
+              <span className="product-detail-price-mode">{priceModeLabels[priceMode(product.price_mode)]}</span>
+              {product.availability && product.availability !== "available" && <div className="product-detail-chips">
+                <span className={`product-availability is-${product.availability}`}>{availabilityLabels[product.availability]}</span>
+              </div>}
+              {description ? <>
+                <p className={`product-detail-description${longDescription && !longText ? " is-clamped" : ""}`}>{descriptionText}</p>
+                {longDescription && <button type="button" className="product-detail-more" aria-expanded={longText} onClick={() => setLongText(v => !v)}>
+                  {longText ? "Shfaq më pak" : "Shfaq më shumë"}</button>}
+              </> : <p className="product-detail-description muted-copy">Ende pa përshkrim. <Link className="inline-link" href={edit("#product-identity")}>Shto përshkrim →</Link></p>}
             </div>
             <dl className="product-detail-tiles">
-              <div><dt>Statusi</dt><dd>{STATUS_LABEL[status] ?? status}</dd></div>
-              <div><dt>Variantet</dt><dd>{variants.length ? (activeVariants === variants.length ? variants.length : `${activeVariants} nga ${variants.length}`) : "—"}</dd></div>
-              <div><dt>Në katalog</dt><dd>{inCatalog ? "Po" : "Jo"}</dd></div>
-              {stockSummary && <div><dt>Gjendja</dt><dd>{stockSummary}</dd></div>}
+              {(variants.length > 0 || choices.length > 0) && <div><Icon name="products" size={18} /><dt>Variantet</dt>
+                <dd>{variants.length ? (activeVariants === variants.length ? variants.length : `${activeVariants} nga ${variants.length}`) : "Asnjë"}</dd></div>}
+              {stockSummary && <div><Icon name="reports" size={18} /><dt>Gjendja</dt><dd>{stockSummary}</dd></div>}
+              <div><Icon name="cart" size={18} /><dt>Porositë nga Agjenti</dt><dd>{product.agent_orders === false ? "Vetëm për informim" : inCatalog ? "Po" : "Pasi publikohet"}</dd></div>
+              {activeMethods.length > 1 && <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>{deliveryText}</dd></div>}
             </dl>
           </section>
 
           <div className="product-detail-columns">
             <section className="panel product-detail-card">
               <div className="product-detail-card-head">
-                <h2>Të dhënat kryesore</h2>
-                <Link className="btn btn-ghost" href={edit()}><Icon name="edit" size={15} /> Përditëso</Link>
+                <h2><Icon name="file" size={17} />Të dhënat kryesore</h2>
               </div>
               <dl className="product-detail-rows">
                 <div><dt>Kodi</dt><dd>{product.sku || "—"}</dd></div>
-                <div><dt>Çmimi</dt><dd>{price}<small>{priceModeLabels[priceMode(product.price_mode)]}</small></dd></div>
                 {details.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}
                 <div><dt>Krijuar më</dt><dd>{formatDate(product.created_at)}</dd></div>
                 <div><dt>Përditësuar më</dt><dd>{formatDate(product.updated_at)}</dd></div>
@@ -161,9 +182,11 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
             </section>
             <section className="panel product-detail-card">
               <div className="product-detail-card-head">
-                <h2>Gati për Agjentin</h2>
+                <h2><Icon name="spark" size={17} />Gati për Agjentin</h2>
+                <span className="product-detail-count">{required.filter(item => item.done).length}/{required.length}</span>
               </div>
-              <ReadinessList items={readiness} hrefFor={anchor => edit(`#${anchor}`)} />
+              {allReady ? <p className="product-detail-ready"><Icon name="check" size={16} />Agjenti ka gjithçka që i duhet për këtë produkt.</p>
+                : <ReadinessList headless items={readiness} hrefFor={anchor => edit(`#${anchor}`)} />}
             </section>
           </div>
         </div>
@@ -173,7 +196,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
         <div className="product-detail-panel" role="tabpanel" id="product-panel-variants" aria-labelledby="product-tab-variants">
           <section className="panel product-detail-card">
             <div className="product-detail-card-head">
-              <h2>Variantet dhe çmimet</h2>
+              <h2><Icon name="products" size={17} />Variantet dhe çmimet</h2>
               <Link className="btn btn-ghost" href={edit("#product-variants")}><Icon name="edit" size={15} /> Ndrysho</Link>
             </div>
             {lists.length > 0 && (
@@ -206,7 +229,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
         <div className="product-detail-panel" role="tabpanel" id="product-panel-stock" aria-labelledby="product-tab-stock">
           <section className="panel product-detail-card">
             <div className="product-detail-card-head">
-              <h2>Gjendja</h2>
+              <h2><Icon name="reports" size={17} />Gjendja</h2>
               {product.source !== "linked" && <Link className="btn btn-ghost" href={edit("#product-stock")}><Icon name="edit" size={15} /> Ndrysho</Link>}
             </div>
             {product.source === "linked" ? <p className="muted-copy">Ky produkt vjen nga uebi i biznesit: stoku i tij mbahet atje.</p>
@@ -241,7 +264,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
         <div className="product-detail-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media">
           <section className="panel product-detail-card">
             <div className="product-detail-card-head">
-              <h2>Foto</h2>
+              <h2><Icon name="image" size={17} />Foto</h2>
               <Link className="btn btn-ghost" href={edit("#product-media")}><Icon name="edit" size={15} /> {photos.length ? "Ndrysho fotot" : "Shto foto"}</Link>
             </div>
             {photos.length ? <ol className="product-detail-gallery">
@@ -259,19 +282,24 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
 
       {tab === "workflow" && (
         <div className="product-detail-panel" role="tabpanel" id="product-panel-workflow" aria-labelledby="product-tab-workflow">
+          {preview}
           <section className="panel product-detail-card">
             <div className="product-detail-card-head">
-              <h2>Si e merr agjenti porosinë</h2>
+              <h2><Icon name="workflows" size={17} />Porosia e këtij produkti</h2>
               <Link className="btn btn-ghost" href={edit("#product-process")}><Icon name="edit" size={15} /> Ndrysho</Link>
             </div>
-            <ProductBusinessWorkflow slug={slug} workflow={businessWorkflow} product={product} />
-            {delivery && delivery.filter(m => m.isActive).length > 1 && <dl className="product-detail-rows">
-              <div><dt>Dorëzimi</dt><dd>{product.fulfillment_method_ids
-                ? delivery.filter(m => product.fulfillment_method_ids!.includes(m.id)).map(m => m.label).join(", ") || "Asnjë mënyrë aktive"
-                : "Me çdo mënyrë të biznesit"}</dd></div>
-            </dl>}
+            <dl className="product-detail-rows">
+              <div><dt>Agjenti</dt><dd>{product.agent_orders === false
+                ? <>Vetëm për informim<small>E prezanton produktin, por nuk merr porosi për të.</small></>
+                : ordersCapability && !ordersCapability.ready ? <>Nuk merr porosi ende<small>{ordersCapability.reason}</small></>
+                : inCatalog ? "Merr porosi dhe e konfirmon me klientin para se ta ruajë" : <>Merr porosi pasi produkti publikohet<small>Tani është {STATUS_LABEL[status]?.toLowerCase() ?? status}.</small></>}</dd></div>
+              {activeMethods.length > 1 && <div><dt>Dorëzimi</dt><dd>{deliveryText}<small>Mënyrat te <Link className="inline-link" href={`/b/${slug}/orders/settings#delivery`}>Porositë → Cilësimet</Link></small></dd></div>}
+              <div><dt>Procesi</dt><dd>{businessWorkflow?.automatic
+                ? <>Agjenti e ndërton vetë nga produktet dhe cilësimet<small><Link className="inline-link" href={`/b/${slug}/agents/process`}>Çfarë bën Agjenti →</Link></small></>
+                : businessWorkflow ? <>{businessWorkflow.name} · {businessWorkflow.status}<small><Link className="inline-link" href={`/b/${slug}/workflows`}>Shiko procesin →</Link></small></>
+                : <span className="muted-copy">Nuk u verifikua. Provo përsëri pas pak.</span>}</dd></div>
+            </dl>
           </section>
-          {preview}
         </div>
       )}
       {archive.dialog}
