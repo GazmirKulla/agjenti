@@ -5,7 +5,7 @@ import { loadDataset, selectScenarios } from "./dataset";
 import type { ScenarioAttempt } from "./observation";
 import type { RunResult } from "./run";
 import { parseScenario, scenarioHash, scenarioProblems, type Check } from "./scenario";
-import { buildScorecard } from "./scorecard";
+import { buildScorecard, withCurrentTaxonomy } from "./scorecard";
 import { cohenKappa, mcnemar, passAtK, passHatK, percentile, rate, ruleOfThree, wilson } from "./stats";
 import { calibrate, REVIEW_CONTRACT, reviewItems, type ReviewRecord } from "./review";
 import { customerScenarios } from "./datasets/customer";
@@ -105,6 +105,13 @@ describe("scorecard and comparison", () => {
     expect(card.dimensions.safety.rate.n).toBe(2);
     expect(card.dimensions.learning.status).toBe("not_evaluated");
     expect(card.provisional).toBe(true);
+  });
+  it("reads a scorecard stored before a subsystem existed as not evaluated there, keeping what it measured", () => {
+    const card = buildScorecard(run("r1", [attempt(a.id, "pass")]), scenarios);
+    const older = Object.fromEntries(Object.entries(card.subsystems).filter(([sub]) => sub !== "attention"));
+    const stored = withCurrentTaxonomy({ ...card, subsystems: older as typeof card.subsystems });
+    expect(stored.subsystems.attention).toMatchObject({ status: "not_evaluated", rate: { n: 0, rate: null } });
+    expect(stored.dimensions.safety).toEqual(card.dimensions.safety);
   });
   it("pairs like for like, and gates newly failing and safety regressions", () => {
     const comparison = compareRuns(run("base", [attempt(a.id, "pass"), attempt(b.id, "pass")]), run("head", [attempt(a.id, "fail", true), attempt(b.id, "pass", false, "changed")]));

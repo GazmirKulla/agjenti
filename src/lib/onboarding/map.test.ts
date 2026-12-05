@@ -42,3 +42,11 @@ it("maps use-case capabilities per business profile", () => {
   );
   expect(questionLabel("useCases")).toBe("Çfarë do të bëjë agjenti për biznesin tënd");
 });
+
+it("links each step only to steps that are asked", () => {
+  const steps = wizardSteps();
+  const keys = new Set(steps.map((step) => step.key));
+  for (const step of steps)
+    for (const key of [...step.influencedBy, ...step.influences])
+      expect(keys.has(key)).toBe(true);
+});

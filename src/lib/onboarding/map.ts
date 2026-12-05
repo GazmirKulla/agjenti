@@ -114,8 +114,11 @@ function relatedKeys(key: AnswerKey, direction: "from" | "to") {
     if (direction === "from" && link.to === key) set.add(link.from);
     if (direction === "to" && link.from === key) set.add(link.to);
   }
-  return wizardOrder.filter((item) => set.has(item));
+  // Only questions that are asked: the agent's abilities (aiMode) are derived, not a step.
+  return askedOrder().filter((item) => set.has(item));
 }
+
+const askedOrder = () => wizardOrder.filter((key) => key !== "aiMode");
 
 function stepOptions(key: AnswerKey): readonly Choice[] {
   if (key === "productType") return offeringChoices;
@@ -127,7 +130,7 @@ function stepOptions(key: AnswerKey): readonly Choice[] {
 /** The questions asked, in order. The agent's abilities are not asked: they
  * follow from what the agent should do (useCases), the business and the offer. */
 export function wizardSteps(): WizardStep[] {
-  return wizardOrder.filter((key) => key !== "aiMode").map((key, index) => {
+  return askedOrder().map((key, index) => {
     const question = questions.find((item) => item.key === key)!;
     return {
       index: index + 1,

@@ -35,6 +35,19 @@ function cell(results: readonly RequirementResult[], scenarios: number, provisio
   return { status: evaluated.length ? (provisional ? "provisional" : "measured") : "not_evaluated", rate: rate(passed, evaluated.length), scenarios, unevaluated: results.length - evaluated.length };
 }
 
+/**
+ * A stored scorecard read against the current taxonomy. A run measured before a dimension or subsystem existed did
+ * not evaluate it: it reads as NOT_EVALUATED, never as missing (which breaks every report) or as 0%.
+ */
+export function withCurrentTaxonomy(score: Scorecard): Scorecard {
+  const none = (): Cell => ({ status: "not_evaluated", rate: rate(0, 0), scenarios: 0, unevaluated: 0 });
+  return {
+    ...score,
+    dimensions: Object.fromEntries(DIMENSIONS.map(d => [d, score.dimensions?.[d] ?? none()])) as Scorecard["dimensions"],
+    subsystems: Object.fromEntries(SUBSYSTEMS.map(sub => [sub, score.subsystems?.[sub] ?? { ...none(), completion: rate(0, 0) }])) as Scorecard["subsystems"],
+  };
+}
+
 const requirementsOf = (attempts: readonly ScenarioAttempt[]) => attempts.flatMap(a => a.turns.flatMap(t => t.requirements.map(r => ({ attempt: a, r }))));
 
 export function buildScorecard(run: RunResult, scenarios: readonly Scenario[]): Scorecard {

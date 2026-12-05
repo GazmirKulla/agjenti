@@ -3,7 +3,7 @@ import { isUniqueViolation, type DatabaseError } from "@/lib/supabase/errors";
 import type { ScenarioAttempt } from "./observation";
 import type { ReviewRecord } from "./review";
 import type { RunMeta, RunResult } from "./run";
-import type { Scorecard } from "./scorecard";
+import { withCurrentTaxonomy, type Scorecard } from "./scorecard";
 import type { ModelMode, Subsystem, Tier } from "./taxonomy";
 
 /**
@@ -53,7 +53,7 @@ export async function listRuns(limit = 50): Promise<RunSummary[]> {
   return (data ?? []).map(r => ({ id: r.id, createdAt: r.created_at, status: r.status, tier: r.tier, mode: r.mode, gitCommit: r.git_commit, gitDirty: r.git_dirty,
     finishedAt: r.finished_at, requestId: r.request_id, rubricVersion: r.rubric_version, taxonomyVersion: r.taxonomy_version, stopReason: r.stop_reason ?? undefined,
     models: r.models, judgeModel: r.judge_model, promptHash: r.prompt_hash, datasetVersion: r.dataset_version, datasetHash: r.dataset_hash, repeats: r.repeats,
-    scorecard: r.scorecard as Scorecard, gateFailures: r.gate_failures as string[] }));
+    scorecard: withCurrentTaxonomy(r.scorecard as Scorecard), gateFailures: r.gate_failures as string[] }));
 }
 
 export type ScenarioOutcomeRow = Pick<ScenarioAttempt, "scenarioId" | "scenarioHash" | "attempt" | "outcome"> & { runId: string };
@@ -92,7 +92,7 @@ export async function loadRun(id: string, scenarioIds?: readonly string[]): Prom
       latencyMs: r.latency_ms, costUsd: r.cost_usd === null ? null : Number(r.cost_usd), diagnoses: r.diagnoses, turns, startedAt: "",
       inputTokens: calls.reduce((s, c) => s + c.inputTokens, 0), outputTokens: calls.reduce((s, c) => s + c.outputTokens, 0), cachedTokens: calls.reduce((s, c) => s + c.cachedTokens, 0) } as ScenarioAttempt;
   });
-  return { run: { meta: head.data.meta as RunMeta, attempts }, scorecard: head.data.scorecard as Scorecard, gateFailures: head.data.gate_failures as string[] };
+  return { run: { meta: head.data.meta as RunMeta, attempts }, scorecard: withCurrentTaxonomy(head.data.scorecard as Scorecard), gateFailures: head.data.gate_failures as string[] };
 }
 
 /** A person's own outcome for a judged requirement; one per reviewer and requirement (a second one replaces nothing). */
