@@ -184,3 +184,49 @@
 @media (max-width: 760px) {
   .shell :global(.dashboard-content :is(.page-heading, .product-page-heading) h1) { font-size: 24px; }
 }
+
+/* Top bar, desktop frame: pill buttons (an icon in a round coin, bold label) and round icon buttons, as on hPanel.
+   Live mark, AI usage and the Assistant use .topbar-pill; the bell and the account sit at the far right. */
+.notifications { position: relative; }
+.shell :global(.topbar-pill-coin) { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.popoverDown { top: calc(100% + 8px); bottom: auto; left: auto; right: 0; }
+.shell .notificationsPanel { width: min(360px, calc(100vw - 32px)); }
+.notificationsPanel ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
+.notificationsPanel li a { display: grid; gap: 2px; align-items: start; padding: 10px 12px; white-space: normal; }
+.notificationsPanel li strong { font-size: 14px; font-weight: 600; }
+.notificationsPanel li span { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
+.notificationsPanel li small { color: var(--ink-muted); font-size: 12px; }
+.notificationsEmpty { margin: 0; padding: 18px 12px 20px !important; color: var(--ink-muted); font-size: 14px !important; text-align: center; }
+.shell .notificationsAll { justify-content: space-between; margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; color: var(--accent); font-weight: 600; }
+.shell :global(.topbar-account) { display: flex; align-items: center; gap: 8px; flex: none; }
+.shell :global(.topbar-icon-button) { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.shell :global(.topbar-icon-button:hover), .shell :global(.topbar-icon-button[aria-expanded="true"]) { background: var(--hover); }
+.shell :global(.topbar-icon-button:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shell :global(.topbar-account) .profileTrigger { width: 40px; min-height: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+.shell :global(.topbar-account) .profileTrigger :global(.profile-avatar) { width: 36px; height: 36px; }
+@media (max-width: 760px) {
+  /* Phones keep the account in the drawer; the bell stays in the header. */
+  .shell :global(.topbar-account) .profile { display: none; }
+}
+@media (min-width: 761px) {
+  .shell :global(.sidebar-account) { display: none; }
+  .shell :global(.topbar-account) { margin-left: 4px; }
+  .shell :global(.topbar-pill) {
+    display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; padding: 0 14px 0 4px;
+    border: 1px solid rgb(255 255 255 / 12%); border-radius: 999px; background: rgb(255 255 255 / 7%);
+    color: var(--frame-ink); font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+  }
+  .shell :global(.topbar-pill:hover) { background: rgb(255 255 255 / 13%); }
+  .shell :global(.topbar-pill:focus-visible) { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .shell :global(.topbar-pill strong) { color: inherit; font-size: 14px; font-weight: 700; }
+  .shell :global(.topbar-pill span:not(.topbar-pill-coin):not(.live-mark-dot):not(.personal-assistant-avatar)) { color: rgb(255 255 255 / 70%); font-weight: 600; }
+  .shell :global(:is(.topbar-pill-coin, .topbar-pill > .personal-assistant-avatar)) {
+    display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: rgb(255 255 255 / 14%); color: var(--brand-primary);
+  }
+  .shell :global(.topbar-pill .live-mark-channels) { border-left-color: rgb(255 255 255 / 20%); }
+  .shell :global(.topbar-icon-button) { color: var(--frame-ink); }
+  .shell :global(.topbar-icon-button:hover), .shell :global(.topbar-icon-button[aria-expanded="true"]) { background: var(--frame-control-hover); }
+  .shell :global(.topbar-account) .profileTrigger:hover { background: var(--frame-control-hover); }
+}

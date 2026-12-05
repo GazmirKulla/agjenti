@@ -12,7 +12,7 @@ export function PersonalAssistantWidget({ hidden, onOpen }: {
   hidden: boolean; onOpen: () => void;
 }) {
   return <section className="personal-assistant-widget" hidden={hidden} aria-label="Asistenti yt personal">
-    <button type="button" className="personal-assistant-open" onClick={onOpen} aria-label={`Hap bisedën me ${defaultPersonalAssistantName}`}>
+    <button type="button" className="personal-assistant-open topbar-pill" onClick={onOpen} aria-label={`Hap bisedën me ${defaultPersonalAssistantName}`}>
       <PersonalAssistantAvatar />
       <strong>{defaultPersonalAssistantName}</strong>
     </button>

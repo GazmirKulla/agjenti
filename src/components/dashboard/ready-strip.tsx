@@ -152,9 +152,9 @@ export function LiveMark({ slug, readiness }: { slug: string; readiness: Readine
   const channel = readiness.channel.instagram !== null ? "Instagram" : readiness.channel.whatsapp ? "WhatsApp" : "";
   const both = readiness.channel.instagram !== null && readiness.channel.whatsapp;
   return (
-    <Link href={readiness.live ? `/b/${slug}/integrations` : `/b/${slug}`} className={`live-mark ${readiness.live ? "is-live" : ""}`}
+    <Link href={readiness.live ? `/b/${slug}/integrations` : `/b/${slug}`} className={`live-mark topbar-pill ${readiness.live ? "is-live" : ""}`}
       title={readiness.live ? "Agjenti u përgjigjet klientëve vetë" : "Agjenti nuk u përgjigjet ende klientëve vetë"}>
-      <span className="live-mark-dot" aria-hidden="true" />
+      <span className="topbar-pill-coin" aria-hidden="true"><span className="live-mark-dot" /></span>
       {readiness.live ? "Live" : "Jo live"}
       {readiness.live && channel && <span className="live-mark-channels" aria-label={both ? "Instagram, WhatsApp" : channel}>
         {readiness.channel.instagram !== null && <Icon name="instagram" size={14} />}

@@ -11,10 +11,12 @@ import s from "./app-shell.module.css";
 
 export type ProfileLink = { href: string; label: string; icon: string };
 
-/** The account menu at the foot of the sidebar: the person's links and sign-out.
+/** The account menu (top bar on desktop, foot of the drawer on phones): the person's links and sign-out.
  * Business owners get their settings; platform admins pass their own links. */
-export function ProfilePopover({ base, name, email, compact, onNavigate, links: custom }: {
+export function ProfilePopover({ base, name, email, compact, onNavigate, links: custom, placement = "up" }: {
   base: string; name: string; email?: string; compact: boolean; onNavigate: () => void; links?: ProfileLink[];
+  /** "down" for the top bar, where the menu opens below the avatar, aligned right. */
+  placement?: "up" | "down";
 }) {
   const t = useDashboardTranslator();
   const pathname = usePathname();
@@ -54,7 +56,7 @@ export function ProfilePopover({ base, name, email, compact, onNavigate, links: 
       {!compact && <span className={s.profileCopy}><strong>{name}</strong><small>{t("Llogaria jote")}</small></span>}
       {!compact && <span aria-hidden>⌃</span>}
     </button>
-    {open && <div ref={menu} id={id} role="menu" aria-label={t("Menuja e profilit")} className={s.popover}
+    {open && <div ref={menu} id={id} role="menu" aria-label={t("Menuja e profilit")} className={`${s.popover} ${placement === "down" ? s.popoverDown : ""}`}
       onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {

@@ -15,3 +15,11 @@ export async function readOperationActivity(actor: CommandActor) {
 export async function readOperationReceipts(actor: CommandActor, ids: string[]) {
   return ids.length ? await createServiceSupabase().from("business_operation_receipts").select("id,state").eq("business_id", actor.business.id).eq("user_id", actor.userId).in("id", ids) : { data: [], error: null };
 }
+
+/** The latest follow-up notices for this person in this business, for the bell in the top bar. */
+export async function readAttentionNotifications(businessId: string, userId: string, limit = 6) {
+  const { data, error } = await createServiceSupabase().from("business_attention_events").select("id,title,detail,href,created_at")
+    .eq("business_id", businessId).eq("user_id", userId).order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error("Njoftimet nuk u lexuan.");
+  return data ?? [];
+}

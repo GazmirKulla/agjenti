@@ -55,6 +55,7 @@ const paths: Record<string, string> = {
     "M4 21V5l10-2v18 M14 9h6v12 M8 7v2 M8 12v2 M8 17v2 M17 12v2 M17 17v2 M2 21h20",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   arrow: "M5 12h14 M14 7l5 5-5 5",
+  bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0",
   spark: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
   // Conical lab flask (Chat Lab).
   lab: "M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.6a1 1 0 0 0 .9 1.4h12.8a1 1 0 0 0 .9-1.4l-5.1-10.2a2 2 0 0 1-.2-.9V2 M8.5 2h7 M7 16h10",

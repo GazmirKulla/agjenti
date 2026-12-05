@@ -2,6 +2,7 @@
 import { formatTokens } from "@/lib/ai/format-tokens";
 import { useDashboardLanguage, useDashboardTranslator } from "./language";
 import { ProfilePopover } from "./profile-popover";
+import { NotificationsMenu, type TopbarNotification } from "./notifications-menu";
 import s from "./app-shell.module.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -31,6 +32,7 @@ export function AppShell({
   aiUsage,
   channelsAttention,
   readiness,
+  notifications,
 }: {
   children: React.ReactNode;
   name: string;
@@ -47,6 +49,8 @@ export function AppShell({
   channelsAttention?: { instagram: boolean; whatsapp: boolean };
   /** Is the agent live, and what is left: the header mark and the home strip. */
   readiness?: Readiness | null;
+  /** Follow-up notices for the bell; null when they could not be read. Absent in the admin panel. */
+  notifications?: TopbarNotification[] | null;
 }) {
   const [nativeHost, setNativeHost] = useState(embedded);
   useEffect(() => { if (/AgjentiNative\/2\.0/.test(navigator.userAgent)) setNativeHost(true); }, []);
@@ -277,7 +281,7 @@ export function AppShell({
             );
           }) : <WorkspaceNavigation navigation={workspace} section={section} base={base} pathname={pathname} channelsAttention={channelsAttention} iconsOnly={iconRail} onNavigate={() => { setOpen(false); if (mobile) assistant?.setOpen(false); }} />}
         </nav>
-        <footer className="dashboard-sidebar-footer">
+        <footer className="dashboard-sidebar-footer sidebar-account">
           <ProfilePopover key={pathname} base={base} name={userName || email || name} email={email} compact={iconRail}
             links={admin ? [{ href: `${base}/account`, label: "Llogaria", icon: "customers" }] : undefined}
             onNavigate={() => { setOpen(false); assistant?.setOpen(false); }} />
@@ -388,15 +392,22 @@ export function AppShell({
           {!admin && readiness && slug && <LiveMark slug={slug} readiness={readiness} />}
           {!admin && aiUsage !== undefined && (
             <p
-              className="ai-usage-pill"
+              className="ai-usage-pill topbar-pill"
               title={`${t("Kosto AI e platformës, vetëm për administratorët")}: ${groupDigits(aiUsage.calls, language)} ${t("thirrje te OpenAI për këtë biznes që nga fillimi i muajit")}`}
             >
-              <Icon name="spark" size={16} />
+              <span className="topbar-pill-coin" aria-hidden="true"><Icon name="spark" size={14} /></span>
               <strong title={groupDigits(aiUsage.tokens, language)}>{formatTokens(aiUsage.tokens)}</strong>
               <span>{t("tokena këtë muaj")}</span>
             </p>
           )}
           {!admin && slug && <div id="personal-assistant-slot" className="personal-assistant-slot" />}
+          {/* Desktop: notices and the account at the top right; on phones the account stays in the drawer. */}
+          <div className="topbar-account">
+            {!admin && notifications !== undefined && <NotificationsMenu base={base} items={notifications} onNavigate={() => assistant?.setOpen(false)} />}
+            <ProfilePopover base={base} name={userName || email || name} email={email} compact placement="down"
+              links={admin ? [{ href: `${base}/account`, label: "Llogaria", icon: "customers" }] : undefined}
+              onNavigate={() => assistant?.setOpen(false)} />
+          </div>
         </header>
         <main className="dashboard-content">
           {/* Stable placement retains pending cards and the composer across navigation. */}

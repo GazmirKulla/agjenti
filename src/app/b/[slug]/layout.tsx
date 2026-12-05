@@ -19,6 +19,7 @@ import { loadBillingUsage } from "@/lib/billing/service";
 import { loadItemSetup } from "@/lib/items/business";
 import { channelAttention } from "@/lib/channels/service";
 import { loadReadiness } from "@/lib/setup/readiness";
+import { readAttentionNotifications } from "@/lib/actions/operations/activity-reads";
 import { BillingUsageNotice } from "@/components/dashboard/billing-usage-notice";
 import { isNativeEmbed } from "@/lib/native/embedded";
 import { aiUsageSummary, loadAiUsage } from "@/lib/ai/usage-report";
@@ -36,7 +37,7 @@ export default async function BusinessLayout({
   const access = await listMembershipsWithLogos(user.id);
   const business = (await requireBusinessAccess(user.id, slug))?.business;
   if (!business) redirect("/auth/continue");
-  const [settings, dashboardProfile, billingUsage, nativeHost, aiUsage, channelsAttention, readiness] = await Promise.all([
+  const [settings, dashboardProfile, billingUsage, nativeHost, aiUsage, channelsAttention, readiness, notifications] = await Promise.all([
     getAppSettings(),
     loadNavigationProfile(business.id),
     loadBillingUsage(business.id),
@@ -45,6 +46,8 @@ export default async function BusinessLayout({
     access.admin ? loadAiUsage(user.id, business.id, true) : null,
     channelAttention(business.id),
     loadReadiness(business),
+    // A read that fails shows the bell with an error, not an empty list that looks like "nothing new".
+    readAttentionNotifications(business.id, user.id).catch(() => null),
   ]);
   const [items, ownProcess] = await Promise.all([
     loadItemSetup(business.id),
@@ -77,6 +80,7 @@ export default async function BusinessLayout({
       aiUsage={aiUsage ? aiUsageSummary(aiUsage) : undefined}
       channelsAttention={channelsAttention}
       readiness={readiness}
+      notifications={notifications}
     >
       <RealtimeStatus />
       {settings.announcement && (
