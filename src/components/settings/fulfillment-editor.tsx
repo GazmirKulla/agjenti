@@ -43,85 +43,96 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
     setStatus({ success: "U plotësua nga njohuritë. Kontrolloje dhe shtyp Ruaj." });
   });
 
+  const zoneSet = (m: FulfillmentMethod, id: string, patch: Partial<FulfillmentMethod["zones"][number]>) =>
+    setMethod(m.id, { zones: m.zones.map(x => x.id === id ? { ...x, ...patch } : x) });
+
   return <div className={f.editor} key={draft}>
     <section className={f.group}>
       <div className={f.actions}>
-        <button type="button" className={f.add} disabled={pending} onClick={propose}>{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>
+        <button type="button" className="btn btn-ghost" disabled={pending} onClick={propose}>{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>
         <span className={f.hint}>Agjenti lexon njohuritë dhe propozon mënyrat, tarifat dhe pagesat që përshkruajnë. Asgjë nuk ruhet pa Ruaj.</span>
       </div>
-      {sources.length > 0 && <fieldset className={f.fields}><legend>Pas ruajtjes, Agjenti mos i lexojë më këto njohuri (rregullat i merr nga këtu):</legend>
-        {sources.map(x => <label key={x.id} className={f.check} title={x.evidence}><input type="checkbox" checked={x.retire}
-          onChange={e => setSources(list => list.map(y => y.id === x.id ? { ...y, retire: e.target.checked } : y))}/>{x.title}</label>)}
+      {sources.length > 0 && <fieldset className={f.options}><legend>Pas ruajtjes, Agjenti mos i lexojë më këto njohuri (rregullat i merr nga këtu):</legend>
+        {sources.map(x => <label key={x.id} className={f.option} title={x.evidence}><input type="checkbox" checked={x.retire}
+          onChange={e => setSources(list => list.map(y => y.id === x.id ? { ...y, retire: e.target.checked } : y))}/><span>{x.title}</span></label>)}
       </fieldset>}
     </section>
+
     <section className={f.group}>
       <h3>Pagesat</h3>
       {config.payments.map(p => <div key={p.id} className={f.card}>
-        <div className={f.row}>
-          <label>Lloji<select value={p.kind} onChange={e => setPayment(p.id, { kind: e.target.value as PaymentMethod["kind"] })}>
+        <header className={f.cardHead}>
+          <strong>{p.label || paymentKinds[p.kind]}</strong>
+          <label className={f.switch}><span>Aktive</span><input className="switch-input" type="checkbox" checked={p.isActive} onChange={e => setPayment(p.id, { isActive: e.target.checked })}/></label>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfig(c => ({ payments: c.payments.filter(x => x.id !== p.id), methods: c.methods.map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => id !== p.id) })) }))}>Hiq</button>
+        </header>
+        <div className={f.grid}>
+          <label>Lloji<select className="field" value={p.kind} onChange={e => setPayment(p.id, { kind: e.target.value as PaymentMethod["kind"] })}>
             {Object.entries(paymentKinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label>Emri që sheh klienti<input value={p.label} maxLength={80} onChange={e => setPayment(p.id, { label: e.target.value })}/></label>
-          <label className={f.check}><input type="checkbox" checked={p.isActive} onChange={e => setPayment(p.id, { isActive: e.target.checked })}/>Aktive</label>
+          <label>Emri që sheh klienti<input className="field" value={p.label} maxLength={80} onChange={e => setPayment(p.id, { label: e.target.value })}/></label>
+          <label className={f.wide}>Udhëzime (p.sh. IBAN ose kur paguhet)<input className="field" value={p.instructions ?? ""} maxLength={500} onChange={e => setPayment(p.id, { instructions: e.target.value || null })}/></label>
         </div>
-        <label>Udhëzime (p.sh. IBAN ose kur paguhet)<input value={p.instructions ?? ""} maxLength={500} onChange={e => setPayment(p.id, { instructions: e.target.value || null })}/></label>
-        <button type="button" className={f.remove} onClick={() => setConfig(c => ({ payments: c.payments.filter(x => x.id !== p.id), methods: c.methods.map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => id !== p.id) })) }))}>Hiq pagesën</button>
       </div>)}
-      <button type="button" className={f.add} onClick={() => setConfig(c => ({ ...c, payments: [...c.payments, { id: crypto.randomUUID(), kind: "cash_on_delivery", label: "Cash në dorëzim", instructions: null, isActive: true }] }))}>Shto pagesë</button>
+      <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, payments: [...c.payments, { id: crypto.randomUUID(), kind: "cash_on_delivery", label: "Cash në dorëzim", instructions: null, isActive: true }] }))}>＋ Shto pagesë</button>
     </section>
 
     <section className={f.group}>
       <h3>Mënyrat e dorëzimit</h3>
       {config.methods.map(m => <div key={m.id} className={f.card}>
-        <div className={f.row}>
-          <label>Lloji<select value={m.kind} onChange={e => setMethod(m.id, { kind: e.target.value as FulfillmentMethod["kind"] })}>
+        <header className={f.cardHead}>
+          <strong>{m.label || "Mënyrë e re"}</strong>
+          <label className={f.switch}><span>Aktive</span><input className="switch-input" type="checkbox" checked={m.isActive} onChange={e => setMethod(m.id, { isActive: e.target.checked })}/></label>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfig(c => ({ ...c, methods: c.methods.filter(x => x.id !== m.id) }))}>Hiq</button>
+        </header>
+        <div className={f.grid}>
+          <label>Lloji<select className="field" value={m.kind} onChange={e => setMethod(m.id, { kind: e.target.value as FulfillmentMethod["kind"] })}>
             {Object.entries(methodKinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label>Emri që sheh klienti<input value={m.label} maxLength={80} placeholder="p.sh. Postë Elite" onChange={e => setMethod(m.id, { label: e.target.value })}/></label>
-          <label className={f.check}><input type="checkbox" checked={m.isActive} onChange={e => setMethod(m.id, { isActive: e.target.checked })}/>Aktive</label>
-        </div>
-        <div className={f.row}>
-          <label>Tarifa<select value={m.feeMode} onChange={e => {
+          <label>Emri që sheh klienti<input className="field" value={m.label} maxLength={80} placeholder="p.sh. Postë Elite" onChange={e => setMethod(m.id, { label: e.target.value })}/></label>
+          <label>Tarifa<select className="field" value={m.feeMode} onChange={e => {
             const feeMode = e.target.value as FulfillmentMethod["feeMode"];
             setMethod(m.id, { feeMode, flatFee: feeMode === "flat" ? m.flatFee ?? 0 : null,
               zones: feeMode === "zone" && !m.zones.length ? [{ id: crypto.randomUUID(), label: "", fee: 0, eta: null, isFallback: false }] : m.zones });
           }}>{Object.entries(feeModes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          {m.feeMode === "flat" && <label>Shuma<input inputMode="decimal" defaultValue={m.flatFee ?? ""} onChange={e => setMethod(m.id, { flatFee: amount(e.target.value) })}/></label>}
-          <label>Falas mbi (opsionale)<input inputMode="decimal" defaultValue={m.freeAbove ?? ""} onChange={e => setMethod(m.id, { freeAbove: amount(e.target.value) })}/></label>
-          <label>Afati<input value={m.eta ?? ""} maxLength={120} placeholder="p.sh. 1–4 ditë pune" onChange={e => setMethod(m.id, { eta: e.target.value || null })}/></label>
+          {m.feeMode === "flat" && <label>Shuma<input className="field" inputMode="decimal" defaultValue={m.flatFee ?? ""} onChange={e => setMethod(m.id, { flatFee: amount(e.target.value) })}/></label>}
+          <label>Falas mbi (opsionale)<input className="field" inputMode="decimal" defaultValue={m.freeAbove ?? ""} onChange={e => setMethod(m.id, { freeAbove: amount(e.target.value) })}/></label>
+          <label>Afati<input className="field" value={m.eta ?? ""} maxLength={120} placeholder="p.sh. 1–4 ditë pune" onChange={e => setMethod(m.id, { eta: e.target.value || null })}/></label>
         </div>
         {m.feeMode === "zone" && <div className={f.zones}>
-          <p>Zonat: Agjenti e lidh vendin që thotë klienti me një nga këto. Shëno një zonë «për të gjitha vendet e tjera».</p>
-          {m.zones.map(z => <div key={z.id} className={f.row}>
-            <label>Zona<input value={z.label} maxLength={80} placeholder="p.sh. Tiranë" onChange={e => setMethod(m.id, { zones: m.zones.map(x => x.id === z.id ? { ...x, label: e.target.value } : x) })}/></label>
-            <label>Tarifa<input inputMode="decimal" defaultValue={z.fee} onChange={e => setMethod(m.id, { zones: m.zones.map(x => x.id === z.id ? { ...x, fee: amount(e.target.value) ?? 0 } : x) })}/></label>
-            <label>Afati<input value={z.eta ?? ""} maxLength={120} onChange={e => setMethod(m.id, { zones: m.zones.map(x => x.id === z.id ? { ...x, eta: e.target.value || null } : x) })}/></label>
-            <label className={f.check}><input type="radio" name={`fallback-${m.id}`} checked={z.isFallback} onChange={() => setMethod(m.id, { zones: m.zones.map(x => ({ ...x, isFallback: x.id === z.id })) })}/>Vendet e tjera</label>
-            <button type="button" className={f.remove} onClick={() => setMethod(m.id, { zones: m.zones.filter(x => x.id !== z.id) })}>Hiq</button>
+          <p className={f.hint}>Agjenti e lidh vendin që thotë klienti me një nga zonat. Shëno një zonë për «vendet e tjera».</p>
+          <div className={`${f.zoneRow} ${f.zoneHead}`} aria-hidden="true"><span>Zona</span><span>Tarifa</span><span>Afati</span><span>Vendet e tjera</span><span /></div>
+          {m.zones.map(z => <div key={z.id} className={f.zoneRow}>
+            <input className="field" aria-label="Zona" value={z.label} maxLength={80} placeholder="p.sh. Tiranë" onChange={e => zoneSet(m, z.id, { label: e.target.value })}/>
+            <input className="field" aria-label="Tarifa" placeholder="Tarifa" inputMode="decimal" defaultValue={z.fee} onChange={e => zoneSet(m, z.id, { fee: amount(e.target.value) ?? 0 })}/>
+            <input className="field" aria-label="Afati" value={z.eta ?? ""} maxLength={120} placeholder="Afati (opsional)" onChange={e => zoneSet(m, z.id, { eta: e.target.value || null })}/>
+            <label className={f.fallback}><input type="radio" name={`fallback-${m.id}`} checked={z.isFallback} onChange={() => setMethod(m.id, { zones: m.zones.map(x => ({ ...x, isFallback: x.id === z.id })) })}/>
+              <span className={f.mobileOnly}>Vendet e tjera</span></label>
+            <button type="button" className="btn btn-ghost btn-small" aria-label={`Hiq zonën ${z.label}`} onClick={() => setMethod(m.id, { zones: m.zones.filter(x => x.id !== z.id) })}>×</button>
           </div>)}
-          <button type="button" className={f.add} onClick={() => setMethod(m.id, { zones: [...m.zones, { id: crypto.randomUUID(), label: "", fee: 0, eta: null, isFallback: false }] })}>Shto zonë</button>
+          <button type="button" className={`btn btn-ghost btn-small ${f.add}`} onClick={() => setMethod(m.id, { zones: [...m.zones, { id: crypto.randomUUID(), label: "", fee: 0, eta: null, isFallback: false }] })}>＋ Shto zonë</button>
         </div>}
-        <fieldset className={f.fields}><legend>Çfarë i kërkohet klientit</legend>
+        <fieldset className={f.options}><legend>Çfarë i kërkohet klientit</legend>
           {DELIVERY_FIELDS.map(key => {
             const chosen = m.customerFields.find(x => x.key === key);
-            return <span key={key} className={f.field}>
-              <label className={f.check}><input type="checkbox" checked={!!chosen} onChange={e => setMethod(m.id, { customerFields: e.target.checked
-                ? [...m.customerFields, { key, required: true }] : m.customerFields.filter(x => x.key !== key) })}/>{fieldNames[key]}</label>
-              {chosen && <label className={f.check}><input type="checkbox" checked={chosen.required} onChange={e => setMethod(m.id, { customerFields: m.customerFields.map(x => x.key === key ? { ...x, required: e.target.checked } : x) })}/>e detyrueshme</label>}
-            </span>;
+            return <div key={key} className={`${f.option} ${chosen ? f.on : ""}`}>
+              <label><input type="checkbox" checked={!!chosen} onChange={e => setMethod(m.id, { customerFields: e.target.checked
+                ? [...m.customerFields, { key, required: true }] : m.customerFields.filter(x => x.key !== key) })}/><span>{fieldNames[key]}</span></label>
+              {chosen && <label className={f.required}><input type="checkbox" checked={chosen.required}
+                onChange={e => setMethod(m.id, { customerFields: m.customerFields.map(x => x.key === key ? { ...x, required: e.target.checked } : x) })}/>e detyrueshme</label>}
+            </div>;
           })}
         </fieldset>
-        <fieldset className={f.fields}><legend>Pagesat që pranon</legend>
-          {config.payments.length ? config.payments.map(p => <label key={p.id} className={f.check}><input type="checkbox" checked={m.paymentIds.includes(p.id)}
-            onChange={e => setMethod(m.id, { paymentIds: e.target.checked ? [...m.paymentIds, p.id] : m.paymentIds.filter(id => id !== p.id) })}/>{p.label || paymentKinds[p.kind]}</label>)
-            : <span className={f.hint}>Shto fillimisht një pagesë.</span>}
+        <fieldset className={f.options}><legend>Pagesat që pranon</legend>
+          {config.payments.length ? config.payments.map(p => <label key={p.id} className={`${f.option} ${m.paymentIds.includes(p.id) ? f.on : ""}`}><input type="checkbox" checked={m.paymentIds.includes(p.id)}
+            onChange={e => setMethod(m.id, { paymentIds: e.target.checked ? [...m.paymentIds, p.id] : m.paymentIds.filter(id => id !== p.id) })}/><span>{p.label || paymentKinds[p.kind]}</span></label>)
+            : <span className={f.hint}>Shto fillimisht një pagesë më sipër.</span>}
         </fieldset>
-        <label>Shënime për klientin (opsionale)<input value={m.notes ?? ""} maxLength={500} onChange={e => setMethod(m.id, { notes: e.target.value || null })}/></label>
-        <button type="button" className={f.remove} onClick={() => setConfig(c => ({ ...c, methods: c.methods.filter(x => x.id !== m.id) }))}>Hiq mënyrën</button>
+        <label className={f.label}>Shënime për klientin (opsionale)<input className="field" value={m.notes ?? ""} maxLength={500} onChange={e => setMethod(m.id, { notes: e.target.value || null })}/></label>
       </div>)}
-      <button type="button" className={f.add} onClick={() => setConfig(c => ({ ...c, methods: [...c.methods, newMethod(c.payments)] }))}>Shto mënyrë dorëzimi</button>
+      <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, methods: [...c.methods, newMethod(c.payments)] }))}>＋ Shto mënyrë dorëzimi</button>
     </section>
 
     <div className={f.actions}>
-      <button type="button" className={f.save} disabled={pending} onClick={save}>{pending ? "Duke ruajtur…" : "Ruaj"}</button>
+      <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>{pending ? "Duke ruajtur…" : "Ruaj"}</button>
       {status.error && <p role="alert" className={f.error}>{status.error}</p>}
       {status.success && <p role="status" className={f.success}>{status.success}</p>}
     </div>

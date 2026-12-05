@@ -1,25 +1,66 @@
-.editor { display: grid; gap: 28px; }
+/* Dorëzimi dhe pagesa: sizes from the --ui-* tokens (workspace-standard.css); fields are the shared .field. */
+.editor { display: grid; gap: calc(var(--ui-gap) * 1.5); }
 .group { display: grid; gap: 12px; }
-.group h3 { margin: 0; font-size: 16px; font-weight: 650; }
-.card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, transparent); }
+.group h3 { margin: 0; font-size: var(--ui-section-title); font-weight: 650; }
+.card { display: grid; gap: var(--ui-gap); padding: var(--ui-gap); border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--surface); }
 /* The courier form sits directly in its settings card. */
 .bare { padding: 0; border: 0; background: transparent; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
-.card label:not(.check) { display: grid; gap: 4px; font-size: 13px; color: var(--ink-muted); flex: 1 1 160px; min-width: 0; }
-.card input:not([type=checkbox]):not([type=radio]), .card select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; }
-.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 40px; }
-.zones { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: var(--accent-soft); }
-.zones p { margin: 0; font-size: 13px; color: var(--ink-muted); }
-.fields { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; padding: 0; margin: 0; }
-.fields legend { font-size: 13px; color: var(--ink-muted); margin-bottom: 4px; }
-.field { display: inline-flex; gap: 8px; }
-.hint { font-size: 13px; color: var(--ink-muted); }
-.add, .remove, .save { justify-self: start; min-height: 40px; padding: 8px 14px; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; }
-.add { border: 1px dashed var(--line); background: transparent; color: var(--accent); }
+
+/* A payment or method: its name, the Aktive switch and Hiq on one line. */
+.cardHead { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.cardHead strong { flex: 1; min-width: 0; font-size: var(--ui-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ui-text-sm); color: var(--ink-muted); cursor: pointer; }
+
+/* Labels with their field under them, in columns that wrap. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+.grid label, .label { display: grid; gap: 6px; min-width: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
+.wide { grid-column: 1 / -1; }
+.card :global(.field) { width: 100%; min-width: 0; }
+
+/* The courier form (courier-connection.tsx) keeps its own inputs: the same size as .field. */
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+.row label:not(.check) { display: grid; gap: 6px; min-width: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
+.row input:not([type=checkbox]):not([type=radio]):not(:global(.field)), .row select:not(:global(.field)) {
+  width: 100%; min-width: 0; min-height: var(--ui-control-h); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--ui-control-radius);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--ui-text);
+}
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-control-h); font-size: var(--ui-text-sm); }
+
+/* Zones as one small table: Zona | Tarifa | Afati | Vendet e tjera | ×. */
+.zones { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--paper); }
+.zoneRow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 104px var(--ui-control-h); gap: 8px; align-items: center; }
+.zoneHead { font-size: var(--ui-text-xs); color: var(--ink-muted); }
+.zoneHead span:nth-child(4) { text-align: center; }
+.fallback { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: var(--ui-control-h); font-size: var(--ui-text-sm); cursor: pointer; }
+.mobileOnly { display: none; }
+
+/* Choices (what the customer is asked, the payments a method takes) as a grid of tiles. */
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.options legend { margin-bottom: 8px; padding: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
+.option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ui-control-h); padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--ui-control-radius); font-size: var(--ui-text-sm); color: var(--ink); cursor: pointer; }
+.option label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+.option > input, .option label input { flex: none; }
+.option span { min-width: 0; }
+.option.on { border-color: var(--accent); background: var(--accent-soft); }
+.option .required { flex: none; gap: 6px; font-size: var(--ui-text-xs); color: var(--ink-muted); }
+
+.hint { margin: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
+.add { justify-self: start; }
+/* The courier form's own buttons. */
+.remove, .save { justify-self: start; min-height: var(--ui-control-h); padding: 0 var(--ui-control-pad-x); border-radius: var(--ui-control-radius); font: inherit; font-size: var(--ui-text); cursor: pointer; }
 .remove { border: 0; background: transparent; color: var(--ink-muted); padding-left: 0; }
 .save { border: 0; background: var(--accent); color: #fff; font-weight: 600; min-width: 120px; }
 .save:disabled { opacity: .6; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.error { margin: 0; color: var(--danger, #b42318); font-size: 13px; }
-.success { margin: 0; color: var(--success, #067647); font-size: 13px; }
-@media(max-width:760px) { .row { flex-direction: column; align-items: stretch; } }
+.error { margin: 0; color: var(--danger); font-size: var(--ui-text-sm); }
+.success { margin: 0; color: var(--success); font-size: var(--ui-text-sm); }
+
+@media (max-width: 760px) {
+  .zoneHead { display: none; }
+  .zoneRow { grid-template-columns: 1fr 1fr; padding: 10px; border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--surface); }
+  .zoneRow > input:first-child { grid-column: 1 / -1; }
+  .fallback { justify-content: flex-start; }
+  .zoneRow > :global(.btn) { justify-self: end; width: var(--ui-control-h); padding: 0; }
+  .mobileOnly { display: inline; }
+}
