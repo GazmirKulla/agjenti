@@ -21,7 +21,8 @@ export const FORM_KINDS: FormKind[] = ["order", "booking", "customer"];
 
 export const PREFILL_FIELDS = ["name", "phone", "email", "city", "address", "product_id", "quantity", "service_id", "date", "time", "note"] as const;
 export type PrefillKey = (typeof PREFILL_FIELDS)[number];
-export type PrefillValue = { value: string; source: "agjenti" | "biseda"; evidence: string };
+/** agjenti: already known (customer record, last order, agent) · biseda: read from the messages · kanali: the chat account's name. */
+export type PrefillValue = { value: string; source: "agjenti" | "biseda" | "kanali"; evidence: string };
 export type Prefill = {
   fields: Partial<Record<PrefillKey, PrefillValue>>;
   productName: string | null;
@@ -177,6 +178,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
   }
 
   const { fields, missing } = mergePrefill({ kind, collected, model, optional: context.forms.order.optionalCustomer });
+  if (fields.name?.source === "agjenti" && context.contact.name?.source === "channel") fields.name = { ...fields.name, source: "kanali" };
   const productId = fields.product_id?.value;
   const picked = kind === "order" && productId
     ? await pickSelection(db, businessId, productId, { lines, today, started }).catch((error: unknown) => {

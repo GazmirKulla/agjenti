@@ -10,7 +10,7 @@ async function post(url: string, body: object) {
   if (!res.ok) throw new Error(json.error || "Veprimi dështoi.");
 }
 
-type PrefillField = { value: string; source: "agjenti" | "biseda"; evidence: string };
+type PrefillField = { value: string; source: "agjenti" | "biseda" | "kanali"; evidence: string };
 type PrefillData = { fields: Partial<Record<string, PrefillField>>; productName: string | null; missing: string[]; workflowFields: string[]; scanned: number };
 
 /** Reads the conversation for a form (read-only) once it opens; `reload` reads it again. */
@@ -74,7 +74,7 @@ function SmartLabel({ label, field, children, wide }: { label: string; field?: P
         {t(label)}
         {field && (
           <span className="smart-field-badge" title={field.evidence ? `«${field.evidence}»` : undefined}>
-            {field.source === "agjenti" ? t("Nga agjenti") : t("Nga biseda")}
+            {field.source === "agjenti" ? t("Nga agjenti") : field.source === "kanali" ? t("Nga llogaria e bisedës") : t("Nga biseda")}
           </span>
         )}
       </span>
