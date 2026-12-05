@@ -177,7 +177,10 @@ export function BusinessAssistant({
   const [moduleShown, setModuleShown] = useState<string | null>(null);
   const refreshHistory = useRef(archive.refreshThreads);
   refreshHistory.current = archive.refreshThreads;
-  useEffect(() => { if (historyOpen) void refreshHistory.current(); }, [historyOpen]);
+  const [mobile, setMobile] = useState(false);
+  // On the full Assistant page (desktop) the conversations stay beside the chat as a column.
+  const historyPinned = inline && !mobile;
+  useEffect(() => { if (historyOpen || historyPinned) void refreshHistory.current(); }, [historyOpen, historyPinned]);
   const { history, setHistory } = archive;
   const lastMessage = history.at(-1);
   const pendingOnboarding = lastMessage?.kind === "onboarding" && archive.view && !archive.view.conversation.pending_request
@@ -190,7 +193,6 @@ export function BusinessAssistant({
   const sendAttempt = useRef<{ key: string; id: string } | null>(null);
   const [error, setError] = useState("");
   const [outgoing, setOutgoing] = useState<string | null>(null);
-  const [mobile, setMobile] = useState(false);
   // One conversation: a full page at /assistant, a contextual panel elsewhere.
   const visible = inline || open || historyOpen;
   const [expanded, setExpanded] = useState(false);
@@ -569,7 +571,7 @@ export function BusinessAssistant({
       )}
       <dialog
         ref={dialog}
-        className={`business-assistant assistant-workspace-panel ${inline ? "assistant-page" : ""} ${historyOpen ? "history-open" : ""} ${context.page === "home" ? "is-home" : ""} ${expanded ? "is-expanded" : ""} ${mode === "audio" ? "is-voice" : ""}`}
+        className={`business-assistant assistant-workspace-panel ${inline ? "assistant-page" : ""} ${historyOpen || historyPinned ? "history-open" : ""} ${context.page === "home" ? "is-home" : ""} ${expanded ? "is-expanded" : ""} ${mode === "audio" ? "is-voice" : ""}`}
         style={
           {
             "--assistant-panel-width": `${panelWidth}px`,
@@ -599,7 +601,7 @@ export function BusinessAssistant({
               Për biznesin {businessName}
             </p>
           </div>
-          <button type="button" className="personal-assistant-settings" onClick={onHistoryOpen} aria-label="Historiku i asistentit" aria-expanded={historyOpen} aria-controls="assistant-history"><Icon name="history" size={17} /></button>
+          {!historyPinned && <button type="button" className="personal-assistant-settings" onClick={onHistoryOpen} aria-label="Historiku i asistentit" aria-expanded={historyOpen} aria-controls="assistant-history"><Icon name="history" size={17} /></button>}
           {mobile && !inline && (
             <button
               type="button"
@@ -828,14 +830,14 @@ export function BusinessAssistant({
             ? <WorkflowChangeReview before={result.workflow.workspace.graph} after={result.workflow.proposed}
                 summary={result.workflow.semanticSummary} simulation={result.workflow.simulation} /> : undefined}
         </ConfirmationDialog>}
-      <AssistantHistory open={historyOpen} mobile={mobile} assistantName={agentName} businessName={businessName}
+      <AssistantHistory open={historyOpen || historyPinned} pinned={historyPinned} mobile={mobile} assistantName={agentName} businessName={businessName}
         selectedId={archive.view?.conversation.id} threads={archive.threads} busy={Boolean(busy) || archive.loading}
         loading={archive.loading || archive.listLoading} warning={archive.warning} onClose={onHistoryClose}
         onSelect={thread => {
           if (locked.current) return;
           reset(); void archive.selectThread(thread);
-          onHistoryClose(); onOpen();
-        }} onNew={() => { reset(); onHistoryClose(); onOpen(); }}
+          onHistoryClose(); if (!inline) onOpen();
+        }} onNew={() => { reset(); onHistoryClose(); if (!inline) onOpen(); }}
         onRename={archive.rename} onDelete={archive.remove}
         onMore={archive.next ? () => void archive.moreThreads() : undefined} />
       </dialog>

@@ -48,13 +48,13 @@ it("guards the whole nested workspace and derives identity from server access", 
 it("makes only supported destinations primary and retains optional modules in manual navigation", () => {
   const limited = organizeWorkspace(buildNavigationItems({ ...legacyDashboardProfile, navigationItems: ["dashboard", "inbox", "agents", "services", "settings"] }));
   // Activity and Reports are modules: a profile without them has no such entries.
-  expect(limited.main.map(item => item.path)).toEqual(["", "inbox"]);
+  expect(limited.main.map(item => item.path)).toEqual(["", "assistant", "inbox"]);
   expect(limited.bottom.map(item => item.path)).toEqual(["settings"]);
   expect(limited.management.at(-1)?.path).toBe("campaigns");
   expect(limited.search.some(item => item.path === "services")).toBe(true);
   expect(limited.search.some(item => item.path === "products" || item.path === "customers" || item.path === "workflows")).toBe(false);
   const withCustomers = organizeWorkspace(buildNavigationItems({ ...legacyDashboardProfile, navigationItems: ["dashboard", "inbox", "activity", "reports", "customers", "settings"] }));
-  expect(withCustomers.main.map(item => item.path)).toEqual(["", "inbox", "customers"]);
+  expect(withCustomers.main.map(item => item.path)).toEqual(["", "assistant", "inbox", "customers"]);
   expect(withCustomers.bottom.map(item => item.path)).toEqual(["activity", "reports", "settings"]);
 });
 it("has one distinct route per settings section", () => {

@@ -89,12 +89,7 @@ export function WorkspaceNavigation({ navigation, section, base, pathname, onNav
     </Link>;
   };
   return <>
-    {navigation.main.filter(item => item.id === "home").map(renderLink)}
-    <Link href={`${base}/assistant`} className={`dashboard-nav ${pathname === `${base}/assistant` ? "active" : ""}`}
-      aria-current={pathname === `${base}/assistant` ? "page" : undefined} data-tip={iconsOnly ? t("Asistenti") : undefined} onClick={onNavigate}>
-      <Icon name="spark"/><span className="nav-label">{t("Asistenti")}</span>
-    </Link>
-    {navigation.main.filter(item => item.id !== "home").map(renderLink)}
+    {navigation.main.map(renderLink)}
     <hr className={s.divider}/>
     <NavigationGroup id="management" label="Menaxhimi" icon="briefcase" href={`${base}/business`} links={navigation.management}
       base={base} pathname={pathname} iconsOnly={iconsOnly} onNavigate={onNavigate}/>

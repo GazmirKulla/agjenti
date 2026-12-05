@@ -1,10 +1,17 @@
 /* The same persistent conversation, expanded into its own authenticated route. */
-.dashboard-shell.assistant-page-open .dashboard-content { max-width: none; padding-top: 0; }
+.dashboard-shell.assistant-page-open .dashboard-content { max-width: none; padding: 0; }
 .dashboard-shell .business-assistant.assistant-page[open] {
   position: relative; inset: auto; display: flex; flex-direction: column;
-  width: 100%; max-width: none; height: calc(100dvh - 116px); min-height: 500px;
-  max-height: none; margin: 0; padding: 0; border: 0; border-radius: 28px;
+  width: 100%; max-width: none; height: calc(100dvh - var(--frame-top, 60px) - var(--frame-gap, 8px)); min-height: 500px;
+  max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0 var(--frame-radius, 20px) var(--frame-radius, 20px) 0;
   background: var(--paper); box-shadow: none; z-index: auto;
+}
+/* Desktop: the conversations stay as the page's second column, beside the chat. */
+@media (min-width: 761px) {
+  .dashboard-shell .business-assistant.assistant-page.history-open[open] { padding-left: 280px; }
+  .assistant-page .assistant-history-drawer.is-pinned { width: 280px; padding: 20px 14px; background: transparent; border-right: 1px solid var(--line); }
+  .assistant-page .assistant-history-drawer.is-pinned h2 { font-size: 15px; }
+  .assistant-page .assistant-history-drawer.is-pinned .assistant-primary { border-radius: 14px; }
 }
 .assistant-page > .assistant-heading { padding: 16px 20px; border-bottom: 0; }
 .assistant-page .assistant-heading h2 { font-size: 16px; font-weight: 600; }

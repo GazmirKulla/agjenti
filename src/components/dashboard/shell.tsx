@@ -210,7 +210,7 @@ export function AppShell({
   const items = navigationItems;
   const workspace = organizeWorkspace(items);
   const section = workspaceSection(pathname, base, workspace);
-  const searchItems = admin ? items : [...workspace.search, { id: "assistant", path: "assistant", label: "Asistenti", icon: "spark" }];
+  const searchItems = admin ? items : workspace.search;
   const searchMatches = searchItems.filter(item =>
     [item.label, ...(admin ? [] : [workspaceLabel(item)])].some(label =>
       t(label).toLocaleLowerCase().includes(search.toLocaleLowerCase()),
@@ -300,6 +300,10 @@ export function AppShell({
         <header
           className={`dashboard-topbar ${searchOpen ? "search-is-open" : ""}`}
         >
+          {/* Desktop frame: the brand sits in the top strip; the drawer keeps its own on phones. */}
+          {!admin && <Link href={platformAdmin ? "/admin" : base} className="topbar-brand" aria-label="Agjenti.app">
+            <BrandLogo size={30} />
+          </Link>}
           <button
             type="button"
             ref={menuButton}

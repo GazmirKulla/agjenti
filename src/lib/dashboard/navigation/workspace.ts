@@ -9,7 +9,7 @@ const workspaceLabels: Record<string, string> = {
   agents: "Si flet dhe kur thërret stafin", knowledge: "Oferta", sources: "Burimet", workflows: "Workflow Designer",
 };
 export function workspaceLabel(item: WorkspaceLink & { custom?: true }) { return item.custom ? item.label : workspaceLabels[item.id] ?? item.label; }
-export type WorkspaceSection = "home" | "conversations" | "agent" | "activity" | "reports" | "settings" | "integrations" | "business" | "products" | "services" | "orders" | "leads" | "customers";
+export type WorkspaceSection = "home" | "assistant" | "conversations" | "agent" | "activity" | "reports" | "settings" | "integrations" | "business" | "products" | "services" | "orders" | "leads" | "customers";
 const standaloneIds = ["products", "services", "orders", "leads", "customers"] as const;
 const agentIds = new Set(["agents", "knowledge", "workflows", "sources"]);
 const settingsIds = new Set(["settings"]);
@@ -63,6 +63,7 @@ export function organizeWorkspace(allItems: NavItem[]) {
   ].filter(group => group.items.length);
   const primary: (WorkspaceLink & { section: WorkspaceSection })[] = [
     { id: "home", section: "home", path: "", label: "Kreu", icon: "home" },
+    { id: "assistant", section: "assistant", path: "assistant", label: "Asistenti", icon: "spark" },
     { id: "conversations", section: "conversations", path: "inbox", label: "Bisedat", icon: "inbox" },
     ...standaloneIds.flatMap(id => {
       const item = items.find(item => item.id === id);
@@ -82,8 +83,8 @@ export function organizeWorkspace(allItems: NavItem[]) {
     { id: "agent-memory", path: "agents/memory", label: "Preferencat dhe shembujt", icon: "history" },
   ] : [];
   const search: WorkspaceLink[] = [...primary, ...items, ...agent, ...business, ...inner, ...settings, ...integrations].filter((item, index, all) => all.findIndex(other => other.path === item.path && other.label === item.label) === index);
-  // Home, conversations and customers at the top; activity, reports and settings after the groups.
-  const main = primary.filter(item => ["home", "conversations", "customers"].includes(item.section));
+  // Home, the Assistant, conversations and customers at the top; activity, reports and settings after the groups.
+  const main = primary.filter(item => ["home", "assistant", "conversations", "customers"].includes(item.section));
   const bottom = primary.filter(item => ["activity", "reports", "settings"].includes(item.section));
   const management: WorkspaceLink[] = items.filter(item => !agentIds.has(item.id) && !settingsIds.has(item.id) && !integrationIds.has(item.id) && !ownEntryIds.has(item.id) && !["dashboard", "inbox", "customers"].includes(item.id));
   if (hasAgent) management.unshift(agentBusinessLink);
@@ -119,6 +120,7 @@ export function activeWorkspaceLink(pathname: string, base: string, links: Works
 
 export function workspaceSection(pathname: string, base: string, navigation: ReturnType<typeof organizeWorkspace>): WorkspaceSection | undefined {
   if (pathname === base) return "home";
+  if (pathname === `${base}/assistant`) return "assistant";
   for (const id of standaloneIds) {
     if (navigation.primary.some(item => item.id === id) && (pathname === `${base}/${id}` || pathname.startsWith(`${base}/${id}/`))) return id;
   }

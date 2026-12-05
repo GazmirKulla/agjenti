@@ -4,7 +4,9 @@ import type { StoredConversation } from "@/lib/business-assistant/persistence-mo
 import "./history-drawer.css";
 
 type Props = {
-  open: boolean; mobile: boolean; assistantName: string; businessName: string;
+  open: boolean; mobile: boolean;
+  /** The full Assistant page on desktop: the list stays beside the conversation as its own column. */
+  pinned?: boolean; assistantName: string; businessName: string;
   threads: StoredConversation[]; selectedId?: string; busy: boolean; loading: boolean; warning: string;
   onClose: () => void; onSelect: (thread: StoredConversation) => void; onNew: () => void;
   onRename: (thread: StoredConversation, title: string) => Promise<boolean>;
@@ -75,12 +77,12 @@ function ConversationRow({ thread, selected, busy, onSelect, onRename, onDelete 
 
 /** Presentation only. The existing UX-3 hook remains the sole history owner. */
 export function AssistantHistoryDrawer(props: Props) {
-  const { open, mobile, assistantName, businessName, threads, selectedId, busy, loading, warning, onClose, onSelect, onNew, onRename, onDelete, onMore } = props;
+  const { open, mobile, pinned = false, assistantName, businessName, threads, selectedId, busy, loading, warning, onClose, onSelect, onNew, onRename, onDelete, onMore } = props;
   const root = useRef<HTMLElement>(null), closeRef = useRef(onClose);
   closeRef.current = onClose;
   const id = useId();
   useEffect(() => {
-    if (!open) return;
+    if (!open || pinned) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const frame = requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>("button")?.focus());
     const outside = (event: PointerEvent) => {
@@ -107,11 +109,11 @@ export function AssistantHistoryDrawer(props: Props) {
       if (mobile) document.body.style.overflow = overflow;
       if (trigger?.isConnected && !trigger.closest("[inert]")) trigger.focus({ preventScroll: true });
     };
-  }, [open, mobile]);
+  }, [open, mobile, pinned]);
   if (!open) return null;
-  return <aside ref={root} id="assistant-history" className="assistant-history-drawer" role={mobile ? "dialog" : "complementary"} aria-modal={mobile || undefined} aria-labelledby={`${id}-title`}
+  return <aside ref={root} id="assistant-history" className={`assistant-history-drawer ${pinned ? "is-pinned" : ""}`} role={mobile ? "dialog" : "complementary"} aria-modal={mobile || undefined} aria-labelledby={`${id}-title`}
     onKeyDown={event => {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
+      if (event.key === "Escape" && !pinned) { event.preventDefault(); event.stopPropagation(); onClose(); }
       if (event.key === "Tab" && mobile) {
         const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled)"));
         const first = items[0], last = items.at(-1);
@@ -119,7 +121,7 @@ export function AssistantHistoryDrawer(props: Props) {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }
     }}>
-    <header><div><h2 id={`${id}-title`}>Bisedat me {assistantName}</h2><p>Private · {businessName}</p></div><button type="button" onClick={onClose} aria-label="Mbyll historikun" title="Kthehu te biseda">←</button></header>
+    <header><div><h2 id={`${id}-title`}>Bisedat me {assistantName}</h2><p>Private · {businessName}</p></div>{!pinned && <button type="button" onClick={onClose} aria-label="Mbyll historikun" title="Kthehu te biseda">←</button>}</header>
     <button type="button" className="assistant-primary" disabled={busy} onClick={onNew}><span aria-hidden>+ </span>Bisedë e re</button>
     {warning && <p role="alert">{warning}</p>}
     {loading && <p role="status">Po ngarkohen bisedat…</p>}
