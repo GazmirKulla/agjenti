@@ -1,5 +1,5 @@
 import type { ScenarioAttempt } from "@/lib/benchmark/observation";
-import type { RunMeta, RunResult } from "@/lib/benchmark/run";
+import type { RunResult } from "@/lib/benchmark/run";
 import type { Scorecard } from "@/lib/benchmark/scorecard";
 import type { RunSummary } from "@/lib/benchmark/store";
 import type { Dimension, Outcome } from "@/lib/benchmark/taxonomy";
@@ -46,16 +46,30 @@ export function isMeasuredRun(run: Pick<RunSummary, "mode" | "status" | "scoreca
   return run.mode !== "replay" && run.status === "completed" && !run.stopReason && run.scorecard.coverage.evaluated > 0;
 }
 
-export function compatibility(base: RunMeta, head: RunMeta) {
+type ComparisonRun = Pick<RunSummary, "id" | "createdAt" | "mode" | "tier" | "datasetHash" | "judgeModel" | "rubricVersion" | "taxonomyVersion" | "repeats" | "status" | "stopReason">;
+
+export function compatibility(base: ComparisonRun, head: ComparisonRun) {
   const reasons: string[] = [];
   if (base.id === head.id) reasons.push("Është zgjedhur i njëjti ekzekutim.");
   if (base.mode !== head.mode) reasons.push("Mënyra e ekzekutimit ndryshon.");
   if (base.tier !== head.tier) reasons.push("Niveli i ekzekutimit ndryshon.");
-  if (base.datasetVersion !== head.datasetVersion || base.datasetHash !== head.datasetHash) reasons.push("Versioni ose përmbajtja e dataset-it ndryshon.");
+  if (!base.datasetHash || base.datasetHash !== head.datasetHash) reasons.push("Përmbajtja e mostrës ndryshon ose mungon.");
   if (base.judgeModel !== head.judgeModel) reasons.push("Modeli gjykues ndryshon.");
-  if (base.rubricVersion !== head.rubricVersion || base.taxonomyVersion !== head.taxonomyVersion) reasons.push("Rubrika ose taksonomia ndryshon.");
+  if (!base.rubricVersion || !base.taxonomyVersion || base.rubricVersion !== head.rubricVersion || base.taxonomyVersion !== head.taxonomyVersion) reasons.push("Rubrika ose taksonomia ndryshon.");
   if (base.repeats !== head.repeats) reasons.push("Numri i përsëritjeve ndryshon.");
   if ([base, head].some(m => m.status !== "completed" || m.stopReason)) reasons.push("Të paktën një ekzekutim ka mbetur i paplotë.");
+  return reasons;
+}
+
+export function previousComparableRun(current: ComparisonRun, newestFirst: readonly RunSummary[]) {
+  const started = Date.parse(current.createdAt);
+  return newestFirst.find(run => Date.parse(run.createdAt) < started && !compatibility(run, current).length);
+}
+
+type RunWithScorecard = { run: RunResult; scorecard: Scorecard };
+export function comparisonReasons(base: RunWithScorecard, head: RunWithScorecard) {
+  const reasons = compatibility(base.run.meta, head.run.meta);
+  if ([base, head].some(item => item.run.attempts.length !== item.scorecard.operational.attempts)) reasons.push("Evidenca e përpjekjeve është e paplotë.");
   return reasons;
 }
 
@@ -67,7 +81,10 @@ export function sameAttempt(a: Pick<ScenarioAttempt, "scenarioId" | "scenarioHas
 export function pairedSamples(base: RunResult, head: RunResult) {
   const byAttempt = new Map(head.attempts.map(a => [sameAttempt(a), a]));
   const scenarios: [ScenarioAttempt, ScenarioAttempt][] = [];
-  const requirements: { dimension: Dimension; scenarioId: string; base: boolean; head: boolean }[] = [];
+  const requirements: {
+    id: string; attempt: number; turn: number; critical: boolean;
+    dimension: Dimension; scenarioId: string; base: boolean; head: boolean;
+  }[] = [];
   for (const b of base.attempts) {
     const h = byAttempt.get(sameAttempt(b));
     if (!h || !decided(b.outcome) || !decided(h.outcome)) continue;
@@ -78,7 +95,10 @@ export function pairedSamples(base: RunResult, head: RunResult) {
       for (const r of turn.requirements) {
         const match = other.get(r.id);
         if (!match || r.by !== match.by || r.kind !== match.kind || r.critical !== match.critical || r.dimension !== match.dimension || !decided(r.outcome) || !decided(match.outcome)) continue;
-        requirements.push({ scenarioId: b.scenarioId, dimension: r.dimension as Dimension, base: r.outcome === "pass", head: match.outcome === "pass" });
+        requirements.push({
+          id: r.id, attempt: b.attempt, turn: turn.index, critical: r.critical,
+          scenarioId: b.scenarioId, dimension: r.dimension as Dimension, base: r.outcome === "pass", head: match.outcome === "pass",
+        });
       }
     }
   }

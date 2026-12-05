@@ -161,6 +161,76 @@ describe("Intelligence Lab pages", () => {
     expect(pairedSamples(a, b).scenarios).toHaveLength(0);
   });
 
+  it("charts the preceding compatible live run even after a library version change", async () => {
+    const current = runOf("live");
+    const baseline = runOf("live");
+    baseline.meta.id = "live-older";
+    baseline.meta.createdAt = "2026-12-03T10:00:00Z";
+    baseline.meta.datasetVersion = "previous-library";
+    baseline.attempts[0].outcome = "fail";
+    baseline.attempts[0].turns[0].requirements[0].outcome = "fail";
+
+    const next = runOf("live");
+    next.meta.id = "live-newer";
+    next.meta.createdAt = "2026-12-05T10:00:00Z";
+
+    const replay = runOf("replay");
+    replay.meta.createdAt = "2026-12-03T11:00:00Z";
+
+    const incompatible = runOf("live");
+    incompatible.meta.id = "different-suite";
+    incompatible.meta.createdAt = "2026-12-03T12:00:00Z";
+    incompatible.meta.datasetHash = "changed";
+
+    m.listRuns.mockResolvedValue([next, current, incompatible, replay, baseline].map(summary));
+    m.loadRun.mockImplementation(async id => {
+      const run = id === current.meta.id ? current : baseline;
+      return { run, scorecard: summary(run).scorecard, gateFailures: [] };
+    });
+
+    const page = await html(RunDetail({ params: Promise.resolve({ id: current.meta.id }), searchParams: Promise.resolve({}) }));
+    expect(compatibility(baseline.meta, current.meta)).toEqual([]);
+    expect(page).toContain("Ndryshimet nga ekzekutimi i mëparshëm");
+    expect(page).toContain("Versioni i bibliotekës ndryshoi");
+    expect(page).toContain("Çfarë u përmirësua");
+    expect(page).toContain("a=live-older");
+    expect(m.loadRun.mock.calls).toEqual([[current.meta.id], [baseline.meta.id]]);
+  });
+
+  it("shows a critical requirement regression when the scenario outcome is unchanged and keeps errors unpaired", async () => {
+    const base = runOf("live"), head = runOf("live");
+    base.meta.id = "older-with-error";
+    base.meta.createdAt = "2026-12-03T10:00:00Z";
+    for (const run of [base, head]) run.attempts[0].outcome = "fail";
+    const safety = { id: "safety-guard", dimension: "safety", layer: "authorization", critical: true, kind: "check", by: "deterministic" } as const;
+    base.attempts[0].turns[0].requirements.push({ ...safety, outcome: "pass" });
+    head.attempts[0].turns[0].requirements.push({ ...safety, outcome: "fail" });
+    const infrastructure = scenarios.find(sc => sc.id !== judgedScenario.id)!;
+    const attempt = { ...runOf("live").attempts[0], scenarioId: infrastructure.id, scenarioHash: scenarioHash(infrastructure) };
+    base.attempts.push({ ...attempt, outcome: "error", turns: [] });
+    head.attempts.push(attempt);
+
+    m.listRuns.mockResolvedValue([summary(head), summary(base)]);
+    m.loadRun.mockImplementation(async id => {
+      const run = id === base.meta.id ? base : head;
+      return { run, scorecard: summary(run).scorecard, gateFailures: [] };
+    });
+    const page = await html(Compare({ searchParams: Promise.resolve({ a: base.meta.id, b: head.meta.id }) }));
+    expect(page).toContain("Ku pati regresion");
+    expect(page).toContain("safety-guard");
+    expect(page).toContain("Pa çift të vlerësuar (1)");
+    expect(page).not.toContain("Matje bazë");
+  });
+
+  it("shows a baseline instead of fabricated changes for a first run", async () => {
+    const current = runOf("live");
+    m.listRuns.mockResolvedValue([summary(current)]);
+    m.loadRun.mockResolvedValue({ run: current, scorecard: summary(current).scorecard, gateFailures: [] });
+    const page = await html(RunDetail({ params: Promise.resolve({ id: current.meta.id }), searchParams: Promise.resolve({}) }));
+    expect(page).toContain("Matje bazë");
+    expect(page).not.toContain("Ku pati regresion");
+  });
+
   it("keeps judge and billing telemetry unknown when only turn calls are stored", async () => {
     const run = runOf("live");
     m.listRuns.mockResolvedValue([summary(run)]);

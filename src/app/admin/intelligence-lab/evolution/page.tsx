@@ -13,7 +13,7 @@ import s from "../lab.module.css";
 export const metadata = { title: "Evolucioni | Intelligence Lab" };
 const short = new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane" });
 const cohort = (r: RunSummary) => r.rubricVersion && r.taxonomyVersion ?
-  JSON.stringify([r.mode, r.tier, r.datasetVersion, r.datasetHash, r.rubricVersion, r.taxonomyVersion, r.judgeModel, r.repeats]) : r.id;
+  JSON.stringify([r.mode, r.tier, r.datasetHash, r.rubricVersion, r.taxonomyVersion, r.judgeModel, r.repeats]) : r.id;
 const percent = (value: number | null) => value === null ? null : Math.round(value * 1000) / 10;
 
 function Trend({ runs, title, note, metrics }: { runs: RunSummary[]; title: string; note?: string; metrics: { label: string; value: (r: RunSummary) => number | null }[] }) {

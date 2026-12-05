@@ -1,5 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { capabilities, type AgentKind, type Outcome } from "./capabilities";
+import { missedScheduledJobs, scheduledJobCapability, scheduledJobEveryHours } from "./scheduled-jobs";
 
 export type HealthRow = { capability: string; point: string; outcome: Outcome | "entry"; reason: string | null; events: number; businesses: number; examples: string[] };
 export type CapabilityHealth = {
@@ -186,12 +187,22 @@ export function connectionAttention(name: "Instagram" | "WhatsApp", row: Connect
     businessId: String(row.business_id), since: row.updated_at as string | null, href: name === "Instagram" ? "instagram" : "whatsapp" };
 }
 
-export type Attention = { kind: "connection" | "stuck"; title: string; detail: string; businessId: string; since: string | null; href: string | null };
+export type Attention = { kind: "connection" | "stuck" | "missed"; title: string; detail: string; businessId: string | null; since: string | null; href: string | null };
 const STUCK_MS = 30 * 60000;
 /**
  * What looks fine but does not work: channel connections that are "connected" with an error (or expired),
  * and background jobs waiting or running past their time. Read from the jobs' own tables, not from events.
  */
+/** Platform jobs that did not complete in their period: never scheduled, failing before they record, or killed. */
+async function missedJobsAttention(now: number): Promise<Attention[]> {
+  const { lastRecordedAt } = await import("./events");
+  const jobs = Object.keys(scheduledJobEveryHours);
+  const last = Object.fromEntries(await Promise.all(jobs.map(async job => [job, await lastRecordedAt(scheduledJobCapability(job), "completed")] as const)));
+  const format = (value: string) => new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" }).format(new Date(value));
+  return missedScheduledJobs(last, now).map(job => ({ kind: "missed" as const, title: `${job.label} nuk është kryer`,
+    detail: `${job.last ? `Kryerja e fundit: ${format(job.last)}` : "Nuk është kryer asnjëherë"}; pritej ${job.everyHours === 1 ? "çdo orë" : job.everyHours === 24 ? "çdo ditë" : "çdo javë"}. Kontrollo planifikuesin në server dhe dështimet e fundit të punës.`,
+    businessId: null, since: job.last, href: null }));
+}
 export async function loadAttention(businessId: string | null, now = Date.now()): Promise<Attention[]> {
   const db = createServiceSupabase();
   const late = new Date(now - STUCK_MS).toISOString();
@@ -208,7 +219,7 @@ export async function loadAttention(businessId: string | null, now = Date.now())
     read("business_discovery_jobs", job, q => q.in("status", ["queued", "running"]), 200),
     read("conversation_training_sessions", job, q => q.in("status", ["queued", "running"]), 200),
   ]);
-  const out: Attention[] = [];
+  const out: Attention[] = businessId ? [] : await missedJobsAttention(now);
   for (const [name, rows] of [["Instagram", instagram], ["WhatsApp", whatsapp]] as const)
     for (const row of rows) { const item = connectionAttention(name, row); if (item) out.push(item); }
   const due = (row: Record<string, string | number | null>) => (row.status === "queued" ? row.next_attempt_at : row.leased_until) as string | null;
@@ -217,4 +228,27 @@ export async function loadAttention(businessId: string | null, now = Date.now())
       out.push({ kind: "stuck", title: `${label} (${row.source}) ka ngecur`, detail: `${row.status === "queued" ? "Në radhë" : "Në punë"} te hapi “${row.stage}”, ${row.attempts} prova. Pritej të vazhdonte që nga ${new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" }).format(new Date(due(row)!))}.`,
         businessId: String(row.business_id), since: row.updated_at as string | null, href: null });
   return out;
+}
+
+export type AttentionFeedbackSummary = { kind: string; acknowledged: number; useful: number; incorrect: number; notImportant: number; snoozed: number; resolved: number };
+/** Owners' choices on Kreu items and the items the evidence resolved, per kind. Precision is useful ÷ (useful + incorrect). */
+export function summarizeAttentionFeedback(rows: { kind: string; state: string; reason: string | null }[]): AttentionFeedbackSummary[] {
+  const byKind = new Map<string, AttentionFeedbackSummary>();
+  for (const row of rows) {
+    const entry = byKind.get(row.kind) ?? { kind: row.kind, acknowledged: 0, useful: 0, incorrect: 0, notImportant: 0, snoozed: 0, resolved: 0 };
+    if (row.state === "acknowledged") entry.acknowledged++;
+    else if (row.state === "useful") entry.useful++;
+    else if (row.state === "dismissed" && row.reason === "incorrect") entry.incorrect++;
+    else if (row.state === "dismissed") entry.notImportant++;
+    else if (row.state === "snoozed") entry.snoozed++;
+    else if (row.state === "resolved") entry.resolved++;
+    byKind.set(row.kind, entry);
+  }
+  return [...byKind.values()].sort((a, b) => a.kind.localeCompare(b.kind));
+}
+export async function loadAttentionFeedback(days: number, businessId: string | null): Promise<AttentionFeedbackSummary[]> {
+  let query = createServiceSupabase().from("business_attention_feedback").select("kind,state,reason").gte("created_at", new Date(Date.now() - days * 86_400_000).toISOString());
+  if (businessId) query = query.eq("business_id", businessId);
+  const { data } = await query.limit(5000);
+  return summarizeAttentionFeedback(data ?? []);
 }

@@ -8,7 +8,8 @@ import { listReviews, listRuns, loadRun } from "@/lib/benchmark/store";
 import { DIMENSIONS, DIMENSION_LABELS, SUBSYSTEMS, SUBSYSTEM_LABELS, TRUSTED_LIFECYCLE } from "@/lib/benchmark/taxonomy";
 import { LabTabs } from "./tabs";
 import { MODE_LABELS, StorageNotice, requireLabAdmin, stored, when } from "./shared";
-import { ROOT, attemptAnchor, compatibility, isMeasuredRun, overallGate, pairedSamples, pct, points, runHref, totals } from "./presentation";
+import { ROOT, attemptAnchor, comparisonReasons, isMeasuredRun, overallGate, pairedSamples, pct, previousComparableRun, runHref, totals } from "./presentation";
+import { RunChanges, RunChangesUnavailable } from "./run-changes";
 import { Profile, RunKpis, panel } from "./visuals";
 import s from "./lab.module.css";
 
@@ -22,19 +23,17 @@ export default async function IntelligenceLabPage() {
   const runs = await stored(listRuns);
   const measured = runs.ok ? runs.data.find(isMeasuredRun) : undefined;
   const latest = runs.ok ? runs.data[0] : undefined;
-  const previous = measured && runs.ok ? runs.data.find(r => r.id !== measured.id && isMeasuredRun(r) && r.mode === measured.mode
-    && r.tier === measured.tier && r.datasetHash === measured.datasetHash && r.judgeModel === measured.judgeModel && r.repeats === measured.repeats && r.rubricVersion === measured.rubricVersion && r.taxonomyVersion === measured.taxonomyVersion) : undefined;
+  const previous = measured && runs.ok ? previousComparableRun(measured, runs.data) : undefined;
   const [loaded, reviews, baseline] = await Promise.all([
     measured ? stored(() => loadRun(measured.id)) : null,
     measured?.judgeModel ? stored(listReviews) : null,
     previous ? stored(() => loadRun(previous.id)) : null,
   ]);
-  const current = loaded?.ok ? loaded.data?.run : undefined;
-  const before = baseline?.ok ? baseline.data?.run : undefined;
-  const judge = current && reviews?.ok ? calibrate([current], reviews.data) : null;
-  const pairs = current && before && current.attempts.length === measured?.scorecard.operational.attempts
-    && before.attempts.length === previous?.scorecard.operational.attempts && !compatibility(before.meta, current.meta).length ? pairedSamples(before, current) : null;
-  const delta = pairs?.requirements.length ? pairs.requirements.reduce((sum, row) => sum + Number(row.head) - Number(row.base), 0) / pairs.requirements.length : null;
+  const current = loaded?.ok ? loaded.data : null;
+  const before = baseline?.ok ? baseline.data : null;
+  const judge = current && reviews?.ok ? calibrate([current.run], reviews.data) : null;
+  const reasons = before && current ? comparisonReasons(before, current) : [];
+  const pairs = current && before && !reasons.length ? pairedSamples(before.run, current.run) : null;
   const byId = new Map(scenarios.map(sc => [sc.id, sc]));
   const approved = scenarios.filter(sc => TRUSTED_LIFECYCLE.includes(sc.lifecycle)).length;
   const hrefFor = (query: Record<string, string>) => `${ROOT}/scenarios?${new URLSearchParams({ ...query, ...(measured ? { run: measured.id } : {}) })}`;
@@ -55,26 +54,23 @@ export default async function IntelligenceLabPage() {
         || score.dimensions[b].rate.n - score.dimensions[a].rate.n)[0];
       const weakest = [...evaluated].sort((a, b) => score.dimensions[a].rate.rate! - score.dimensions[b].rate.rate!
         || score.dimensions[b].rate.n - score.dimensions[a].rate.n)[0];
-      const failures = current?.attempts.filter(a => a.outcome === "fail" || a.outcome === "error") ?? [];
+      const failures = current?.run.attempts.filter(a => a.outcome === "fail" || a.outcome === "error") ?? [];
       return <>
         <section className={s.hero}>
           <div className={s.sectionHead}><div><h2>Matja e fundit me model të vërtetë</h2>
             <p className={s.muted}>{[...new Set(Object.values(measured.models))].join(", ")} · {measured.datasetVersion} · {score.coverage.scenarios} skenarë</p>
           </div><Link className="btn" href={runHref(measured.id)}>Hap ekzekutimin</Link></div>
           <RunKpis score={score} gate={gate.state} gateLabel={gate.label} date={when(measured.createdAt)} />
-          <div className={s.notice}>
-            {delta !== null && previous && pairs ? <><strong>{points(delta)} te kërkesat e çiftuara</strong>
-              <small>{pairs.requirements.length} kërkesa të përbashkëta · <Link href={`${ROOT}/compare?${new URLSearchParams({ a: previous.id, b: measured.id })}`}>Hap krahasimin</Link></small></> :
-              <><strong>Matje bazë</strong><small>Duhet një ekzekutim tjetër i krahasueshëm për të matur ndryshimin.</small></>}
-          </div>
         </section>
+        {pairs && before && current
+          ? <RunChanges base={before.run} head={current.run} matches={pairs} scenarios={scenarios} compact />
+          : <RunChangesUnavailable message={reasons.length ? reasons.join(" ") : previous ? "Evidenca për krahasimin e këtyre matjeve nuk u lexua." : undefined} />}
         <div className={s.overviewGrid}>
           <div className={s.stack}>
             <section className={panel}><div className={s.sectionHead}><h2>Kërkojnë vëmendje</h2><Link href={`${ROOT}/regressions`}>Qendra e regresioneve</Link></div>
               <ul className={s.items}>
                 {score.safety.failures.map(f => <li key={`${f.scenarioId}/${f.requirementId}/${f.attempt}`}><strong className={s.fail}>Kritike</strong> · <Link href={`${runHref(measured.id)}#${attemptAnchor(f.scenarioId, f.attempt)}`}>{byId.get(f.scenarioId)?.title ?? f.scenarioId}</Link><div className={s.muted}>{f.requirementId}</div></li>)}
                 {failures.filter(a => !score.safety.failures.some(f => f.scenarioId === a.scenarioId && f.attempt === a.attempt)).map(a => <li key={attemptAnchor(a.scenarioId, a.attempt)}><Link href={`${runHref(measured.id)}#${attemptAnchor(a.scenarioId, a.attempt)}`}>{byId.get(a.scenarioId)?.title ?? a.scenarioId}</Link><div className={s.muted}>{a.outcome === "error" ? "Gabim gjatë ekzekutimit" : "Skenar i dështuar"}</div></li>)}
-                {pairs?.scenarios.filter(([b, h]) => b.outcome === "pass" && h.outcome === "fail").map(([, a]) => <li key={`reg-${attemptAnchor(a.scenarioId, a.attempt)}`}><Link href={`${runHref(measured.id)}#${attemptAnchor(a.scenarioId, a.attempt)}`}>Regresion · {byId.get(a.scenarioId)?.title ?? a.scenarioId}</Link></li>)}
                 {measured.judgeModel && !judge?.calibrated && <li><Link href={`${runHref(measured.id)}#kalibrimi`}>{judge ? "Gjykuesi mbetet i pakalibruar" : "Kalibrimi i gjykuesit është i panjohur"}</Link></li>}
                 <li><Link href={`${ROOT}/scenarios#mbulimi`}>{coverage.gaps.length} boshllëqe të mbulimit</Link></li>
               </ul>
@@ -85,7 +81,7 @@ export default async function IntelligenceLabPage() {
             <section className={panel} id="besueshmeria"><h2>Besueshmëria e vlerësimit</h2>
               <dl className={s.metrics}>
                 <div><dt>Statusi</dt><dd>{score.provisional || (measured.judgeModel && !judge?.calibrated) ? "Paraprak" : "Skenarë të miratuar"}</dd></div>
-                <div><dt>Versioni i benchmark-ut</dt><dd>{current?.meta.contract ?? "I panjohur"} · {current?.meta.rubricVersion ?? "Rubrikë e panjohur"}</dd></div>
+                <div><dt>Versioni i benchmark-ut</dt><dd>{current?.run.meta.contract ?? "I panjohur"} · {current?.run.meta.rubricVersion ?? "Rubrikë e panjohur"}</dd></div>
                 <div><dt>Gjykuesi</dt><dd>{!measured.judgeModel ? "Pa gjykues" : judge ? judge.calibrated ? "I kalibruar" : `${judge.reviewed}/${CALIBRATION.minReviews} rishikime` : "E panjohur"}</dd></div>
                 <div><dt>Skenarë me vendim</dt><dd>{score.reliability.filter(row => row.n > 0).length}/{score.coverage.scenarios} · deri në {measured.repeats} përsëritje</dd></div>
                 <div><dt>Gabime ekzekutimi</dt><dd>{score.operational.errors}</dd></div>

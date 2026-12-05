@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { PageHeading } from "@/components/dashboard/ui";
-import { compareRuns } from "@/lib/benchmark/compare";
 import { loadDataset } from "@/lib/benchmark/dataset";
 import { scenarioHash } from "@/lib/benchmark/scenario";
 import { listRuns, loadRun, type RunSummary } from "@/lib/benchmark/store";
@@ -8,7 +7,8 @@ import { rate } from "@/lib/benchmark/stats";
 import { DIMENSIONS, DIMENSION_LABELS, SUBSYSTEMS, SUBSYSTEM_LABELS } from "@/lib/benchmark/taxonomy";
 import { LabTabs } from "../tabs";
 import { MODE_LABELS, OutcomeBadge, StorageNotice, requireLabAdmin, stored, when } from "../shared";
-import { compatibility, latency, overallGate, pairedSamples, points, runHref, scenarioHref, totals, usd } from "../presentation";
+import { comparisonReasons, latency, overallGate, pairedSamples, points, runHref, totals, usd } from "../presentation";
+import { RunChanges } from "../run-changes";
 import { RateBar, panel } from "../visuals";
 import s from "../lab.module.css";
 
@@ -51,13 +51,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const [query, summaries] = await Promise.all([searchParams, stored(listRuns)]);
   const [base, head] = await Promise.all([query.a ? stored(() => loadRun(query.a!)) : null, query.b ? stored(() => loadRun(query.b!)) : null]);
   const a = base?.ok ? base.data : null, b = head?.ok ? head.data : null;
-  const reasons = a && b ? compatibility(a.run.meta, b.run.meta) : [];
-  if (a && b && (a.run.attempts.length !== a.scorecard.operational.attempts || b.run.attempts.length !== b.scorecard.operational.attempts)) reasons.push("Evidenca e përpjekjeve është e paplotë.");
+  const reasons = a && b ? comparisonReasons(a, b) : [];
   const matches = a && b && !reasons.length ? pairedSamples(a.run, b.run) : null;
-  const dataset = new Map(loadDataset().map(sc => [sc.id, { ...sc, hash: scenarioHash(sc) }]));
-  const changes = a && b && matches ? compareRuns({ ...a.run, attempts: matches.scenarios.map(([l]) => l) },
-    { ...b.run, attempts: matches.scenarios.map(([, r]) => r) }).scenarios : [];
-  const groups = [["down", "Dështime të reja ose rënie"], ["up", "Kalime të reja ose rritje"], ["same", "Pa ndryshim"]] as const;
+  const scenarios = loadDataset();
+  const dataset = new Map(scenarios.map(sc => [sc.id, { ...sc, hash: scenarioHash(sc) }]));
   return <div className={s.page}>
     <PageHeading eyebrow="Intelligence Lab" title="Krahasimi" description="Krahaso versionet, modelet dhe udhëzimet mbi të njëjtat prova." />
     <LabTabs current="compare" />
@@ -73,15 +70,13 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <div className={s.dual}><RunColumn item={a} label="Baza" /><RunColumn item={b} label="Kandidati" /></div>
       {reasons.length > 0 && <section className={panel}><h2>Ekzekutime të papajtueshme për matjen e ndryshimit</h2><ul className={s.items}>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></section>}
       {matches && <>
-        <section className={panel}>
-          <h2>{a.run.meta.mode === "replay" ? "Krahasimi i riprodhimeve" : "Rezultatet e çiftuara"}</h2>
-          <p className={s.muted}>{matches.scenarios.length} përpjekje dhe {matches.requirements.length} kërkesa të përbashkëta që morën vendim në të dyja anët.
-            {a.run.meta.mode === "replay" ? " Këto prova matin rrjedhën e serverit." : " Dallimet tregojnë çfarë ndodhi në mostrën e përbashkët."}</p>
-          <div className={s.dual}><Pair title="Kërkesat" pairs={matches.requirements.map(r => [r.base, r.head])} />
-            <Pair title="Skenarët (përpjekje)" unit="përpjekje" pairs={matches.scenarios.map(([l, r]) => [l.outcome === "pass", r.outcome === "pass"])} /></div>
+        <RunChanges base={a.run} head={b.run} matches={matches} scenarios={scenarios} showCompareLink={false} />
+        {(a.scorecard.operational.costUsd !== null && b.scorecard.operational.costUsd !== null ||
+          a.scorecard.operational.latencyMs.p50 !== null && b.scorecard.operational.latencyMs.p50 !== null) && <section className={panel}>
+          <h2>Ndryshimet operacionale</h2>
           {a.scorecard.operational.costUsd !== null && b.scorecard.operational.costUsd !== null && <p>Ndryshimi i kostos së vlerësuar për ekzekutimet e plota · {usd(b.scorecard.operational.costUsd - a.scorecard.operational.costUsd)}</p>}
           {a.scorecard.operational.latencyMs.p50 !== null && b.scorecard.operational.latencyMs.p50 !== null && <p>Ndryshimi i p50 të ekzekutimeve të plota · {latency(b.scorecard.operational.latencyMs.p50 - a.scorecard.operational.latencyMs.p50)}</p>}
-        </section>
+        </section>}
         <div className={s.dual}>
           <section className={panel}><h2>Dimensionet</h2>{DIMENSIONS.map(k => <Pair key={k} title={DIMENSION_LABELS[k]} pairs={matches.requirements.filter(r => r.dimension === k).map(r => [r.base, r.head])} />)}</section>
           <section className={panel}><h2>Nënsistemet</h2>{SUBSYSTEMS.map(k => {
@@ -89,12 +84,6 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
             return <Pair key={k} title={SUBSYSTEM_LABELS[k]} pairs={matches.requirements.filter(r => valid.has(r.scenarioId)).map(r => [r.base, r.head])} />;
           })}</section>
         </div>
-        {groups.map(([key, label]) => {
-          const rows = changes.filter(row => (row.change === "newly_passing" || row.change === "improved" ? "up" : row.change === "newly_failing" || row.change === "regressed" ? "down" : "same") === key);
-          return <details key={key} className={`panel section-pad ${s.disclosure}`} open={key === "down"}><summary>{label} ({rows.length})</summary>
-            <ul className={s.items}>{rows.map(({ scenarioId: id, base, head }) => <li key={id}><Link href={scenarioHref(id, b.run.meta.id)}>{dataset.get(id)?.title ?? id}</Link> · {base?.passed}/{base?.n} → {head?.passed}/{head?.n}</li>)}</ul>
-          </details>;
-        })}
       </>}
     </>}
   </div>;

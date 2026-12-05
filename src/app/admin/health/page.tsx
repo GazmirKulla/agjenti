@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { PageHeading } from "@/components/dashboard/ui";
 import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { loadAttention, loadCapabilityHealth, loadRecentFailures, type CapabilityHealth } from "@/lib/tracking/health";
+import { loadAttention, loadAttentionFeedback, loadCapabilityHealth, loadRecentFailures, type CapabilityHealth } from "@/lib/tracking/health";
 import { capabilityName, exitLabel, failureKind, failureKindLabels, groupOf, moduleLabels } from "@/lib/tracking/labels";
 import { capabilities } from "@/lib/tracking/capabilities";
 import type { AgentKind } from "@/lib/tracking/capabilities";
@@ -18,6 +18,8 @@ const agents: Record<AgentKind, { title: string; hint: string }> = {
   assistant: { title: "Asistenti i biznesit", hint: "Kërkesat e pronarëve te paneli" },
   system: { title: "Platforma", hint: "Punët në sfond dhe integrimet: Instagram, WhatsApp, Google, POK" },
 };
+const noticeKinds: Record<string, string> = { conversation: "Plan i pambyllur te Asistenti", operation_plan: "Plan me hapa", workflow: "Proces i papublikuar", agent_draft: "Udhëzime të pazbatuara",
+  knowledge_review: "Rishikimi i njohurive", handoff: "Biseda te stafi", booking_sync: "Sinkronizimi i rezervimeve", knowledge_request: "Pyetje pa përgjigje" };
 const num = (value: number) => value.toLocaleString("sq-AL");
 const percent = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 const when = (value: string | null) => value ? new Intl.DateTimeFormat("sq-AL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" }).format(new Date(value)) : "asnjëherë";
@@ -62,7 +64,7 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
   const days = periods.find(p => String(p) === query.days) ?? 7;
   const { data: businesses } = await createServiceSupabase().from("businesses").select("id,name,slug").order("name").limit(500);
   const business = businesses?.find(b => b.id === query.business) ?? null;
-  const [report, failures, attention] = await Promise.all([loadCapabilityHealth(days, business?.id ?? null), loadRecentFailures(days, business?.id ?? null), loadAttention(business?.id ?? null)]);
+  const [report, failures, attention, noticeFeedback] = await Promise.all([loadCapabilityHealth(days, business?.id ?? null), loadRecentFailures(days, business?.id ?? null), loadAttention(business?.id ?? null), loadAttentionFeedback(days, business?.id ?? null)]);
   const nameOf = new Map((businesses ?? []).map(b => [b.id, b.name]));
   const slugOf = new Map((businesses ?? []).map(b => [b.id, b.slug]));
   const link = (params: Record<string, string | undefined>) => `/admin/health?${new URLSearchParams(Object.entries({ days: String(days), business: business?.id, outcome: failuresOnly ? "failure" : undefined, ...params }).filter((e): e is [string, string] => Boolean(e[1])))}`;
@@ -148,15 +150,26 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
 
     <section className="panel section-pad grid gap-3" aria-labelledby="attention">
       <h2 id="attention">Kërkon vëmendje tani · {attention.length}</h2>
-      <p className="muted-copy">Lidhje që duken aktive, por nuk punojnë, dhe punë në sfond që kanë ngecur më shumë se 30 minuta.</p>
+      <p className="muted-copy">Lidhje që duken aktive, por nuk punojnë, punë në sfond që kanë ngecur më shumë se 30 minuta, dhe punë të planifikuara që nuk janë kryer në kohën e tyre.</p>
       {!attention.length ? <p>✓ Asgjë e ngecur dhe asnjë lidhje me gabim.</p> : <ul className={s.failures}>
         {attention.map((a, i) => <li key={i}>
-          <span className={`${s.kind} ${a.kind === "stuck" ? s.kind_check : s.kind_external}`}>{a.kind === "stuck" ? "E ngecur" : "Lidhje"}</span>
-          <div className={s.failureText}><strong>{a.title}</strong><small>{nameOf.get(a.businessId) ?? "Biznes"} · {a.detail}</small></div>
-          {a.href && slugOf.get(a.businessId) ? <Link className="btn btn-ghost" href={`/b/${slugOf.get(a.businessId)}/${a.href}`}>Hap</Link> : <span />}
+          <span className={`${s.kind} ${a.kind === "connection" ? s.kind_external : s.kind_check}`}>{a.kind === "stuck" ? "E ngecur" : a.kind === "missed" ? "Nuk u krye" : "Lidhje"}</span>
+          <div className={s.failureText}><strong>{a.title}</strong><small>{a.businessId ? nameOf.get(a.businessId) ?? "Biznes" : "Platforma"} · {a.detail}</small></div>
+          {a.href && a.businessId && slugOf.get(a.businessId) ? <Link className="btn btn-ghost" href={`/b/${slugOf.get(a.businessId)}/${a.href}`}>Hap</Link> : <span />}
         </li>)}
       </ul>}
     </section>
+
+    {!failuresOnly && <section className="panel section-pad grid gap-3" aria-labelledby="notice-feedback">
+      <h2 id="notice-feedback">Punët për pronarët: si u pritën</h2>
+      <p className="muted-copy">Zgjedhjet e pronarëve te “Për t’u ndjekur” në Kreu, sipas llojit. Hapja nuk tregon dobi: saktësia është “e dobishme” ÷ (“e dobishme” + “jo e saktë”). “U zgjidh” e shënon kontrolli ditor kur prova nuk e tregon më punën (vetëm për bizneset me ndjekje ditore).</p>
+      {!noticeFeedback.length ? <p>Asnjë zgjedhje në këtë periudhë.</p> : <table className="w-full text-sm">
+        <thead><tr><th className="text-left">Lloji</th><th>Hapur</th><th>E dobishme</th><th>Jo e saktë</th><th>Pa rëndësi</th><th>Shtyrë</th><th>U zgjidh</th><th>Saktësia</th></tr></thead>
+        <tbody>{noticeFeedback.map(row => <tr key={row.kind}><td>{noticeKinds[row.kind] ?? row.kind}</td>
+          {[row.acknowledged, row.useful, row.incorrect, row.notImportant, row.snoozed, row.resolved].map((n, i) => <td key={i} className="text-center">{num(n)}</td>)}
+          <td className="text-center">{percent(row.useful + row.incorrect ? row.useful / (row.useful + row.incorrect) : null)}</td></tr>)}</tbody>
+      </table>}
+    </section>}
 
     <section className="panel section-pad grid gap-3" aria-labelledby="failures">
       <h2 id="failures">Dështimet e fundit · {failures.length}</h2>
