@@ -1901,9 +1901,6 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   display: grid;
   gap: 22px;
 }
-.settings-detail-block {
-  margin-top: 0;
-}
 @media (min-width: 1001px) {
   .settings-side {
     position: sticky;
@@ -5602,11 +5599,6 @@ button.order-photo-image:hover:not(:disabled) {
 /* The business's logo: in the avatar square instead of its initials; and its row in Cilësimet. */
 .workspace-avatar.has-logo { overflow: hidden; background: transparent; }
 .workspace-avatar.has-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.business-logo-settings { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.business-logo-settings .workspace-avatar { border-radius: 14px; }
-.business-logo-text { flex: 1 1 220px; display: grid; gap: 4px; }
-.business-logo-text h2, .business-logo-text p { margin: 0; }
-.business-logo-actions { display: flex; gap: 8px; }
 
 /* Back to the parent page (BackLink): one look everywhere, quiet until hovered. */
 .back-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-height: 32px; margin: 0 0 10px -10px; padding: 5px 12px 5px 10px; border-radius: 999px; color: var(--ink-muted); font-size: 13px; font-weight: 600; line-height: 1.2; text-decoration: none; transition: background-color .15s, color .15s; }
@@ -5737,10 +5729,6 @@ button.order-photo-image:hover:not(:disabled) {
 }
 
 /* Cilësimet → Biznesi: section titles with an icon, facts readable on narrow screens. */
-.settings-heading { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; }
-.settings-heading .profile-group-icon { width: 34px; height: 34px; border-radius: 10px; }
-.settings-facts > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.settings-facts dd { text-align: left; overflow-wrap: anywhere; }
 
 /* Quick filter chips above a list: each option with its count. */
 .record-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }

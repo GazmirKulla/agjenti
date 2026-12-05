@@ -3,14 +3,13 @@ import { loadSetupStatus } from "@/lib/setup/status";
 import { setBusinessAutoReply } from "@/lib/agents/auto-reply";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { loadItemSetup } from "@/lib/items/business";
-import Link from "next/link";
-import { Icon } from "@/components/dashboard/icon";
 import { PageHeading } from "@/components/dashboard/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { loadBusinessSettings } from "@/lib/businesses/settings";
 import { BusinessLogoSettings } from "@/components/settings/business-logo";
+import { SettingsCard, SettingsRow, settingsRowClass, settingsRowParts as part } from "@/components/settings/card";
 
 export default async function SettingsPage({
   params,
@@ -44,86 +43,36 @@ export default async function SettingsPage({
   return (
     <>
       <PageHeading
-        eyebrow="Cilësimet"
-        title={access.business.name}
-        description="Të dhënat e biznesit dhe përgjigjet automatike për klientët."
+        title="Emri dhe logoja"
+        description="Si shfaqet biznesi dhe a u përgjigjet Agjenti klientëve vetë."
       />
       <div className="grid gap-6">
-            {/* What the agent tells customers is edited in the Agjenti topics, in one place each. */}
-            <section className="panel section-pad settings-agent-links" aria-labelledby="settings-agent-links-title">
-              <h2 id="settings-agent-links-title" className="settings-heading"><span className="profile-group-icon" aria-hidden="true"><Icon name="agents" size={20} /></span>Çfarë u thotë Agjenti klientëve</h2>
-              <p className="muted-copy">Këto ndryshohen te Agjenti; Agjenti i lexon direkt nga aty.</p>
-              <Link className="settings-agent-link" href={`/b/${slug}/agents/business`}>
-                <Icon name="briefcase" size={18} />
-                <span><b>Profili publik</b><small>Përshkrimi, kontaktet, adresa dhe orari</small></span>
-                <span aria-hidden="true">→</span>
-              </Link>
-              <Link className="settings-agent-link" href={`/b/${slug}/knowledge`}>
-                <Icon name="knowledge" size={18} />
-                <span><b>Njohuritë</b><small>Çmimet, faktet dhe pyetjet e shpeshta</small></span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            </section>
-            <BusinessLogoSettings slug={slug} name={access.business.name} logoUrl={logo?.url ?? null} source={logo?.source ?? null}
-              instagramConnected={instagramConnected} available={Boolean(logo)} />
-            <ActionForm
-              action={saveBusiness}
-              className="panel section-pad grid gap-5"
-            >
-              <div className="section-title">
-                <h2 className="settings-heading"><span className="profile-group-icon" aria-hidden="true"><Icon name="store" size={20} /></span>Të dhënat e biznesit</h2>
-                <button className="btn btn-primary" type="submit">
-                  Ruaj
-                </button>
-              </div>
-              <div className="detail-block settings-detail-block">
-                <dl className="detail-fields settings-facts">
-                  <div>
-                    <dt>Emri i biznesit</dt>
-                    <dd>{access.business.name}</dd>
-                  </div>
-                  <div>
-                    <dt>Katalogu</dt>
-                    <dd>
-                      {linked
-                        ? "Lidhur me API të jashtme"
-                        : "Produkte të krijuara në panel"}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-              <label className="toggle-label">
-                <span>
-                  Përgjigje automatike
-                  <small>
-                    Agjenti u përgjigjet mesazheve të reja në bisedat aktive.
-                  </small>
-                </span>
-                <input
-                  type="checkbox"
-                  name="auto_reply"
-                  className="switch-input"
-                  defaultChecked={access.business.auto_reply}
-                />
-              </label>
-              {autoReplyBlocked && (
-                <p className="muted-copy" role="status">
-                  {autoReplyBlocked}{" "}
-                  <a className="soft-link" href={`/b/${slug}`}>
-                    Hap Dashboard →
-                  </a>
-                </p>
-              )}
-            </ActionForm>
-            <section className="panel section-pad settings-agent-links" aria-labelledby="product-structure-link-title">
-              <h2 id="product-structure-link-title" className="settings-heading"><span className="profile-group-icon" aria-hidden="true"><Icon name="products" size={20} /></span>Struktura</h2>
-              <p className="muted-copy">Çfarë shet biznesi, fushat e çdo artikulli, stoku dhe si i sheh Agjenti, në një vend te {items.names.plural}.</p>
-              <Link className="settings-agent-link" href={`/b/${slug}/products/structure`}>
-                <Icon name="products" size={18} />
-                <span><b>Hap strukturën</b><small>Fushat, zgjedhjet e klientit dhe stoku</small></span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            </section>
+        <SettingsCard id="settings-business-title" icon="store" title="Të dhënat e biznesit">
+          <SettingsRow label="Emri i biznesit">{access.business.name}</SettingsRow>
+          <BusinessLogoSettings slug={slug} name={access.business.name} logoUrl={logo?.url ?? null} source={logo?.source ?? null}
+            instagramConnected={instagramConnected} available={Boolean(logo)} />
+          <SettingsRow label="Katalogu">{linked ? "Lidhur me API të jashtme" : "Produkte të krijuara në panel"}</SettingsRow>
+          <ActionForm action={saveBusiness} className={settingsRowClass}>
+            <label className={part.label} htmlFor="settings-auto-reply">Përgjigje automatike
+              <small>Agjenti u përgjigjet mesazheve të reja në bisedat aktive.</small>
+              {autoReplyBlocked && <small role="status">{autoReplyBlocked} <a className="soft-link" href={`/b/${slug}`}>Hap Kreun →</a></small>}
+            </label>
+            <span className={part.value}>
+              <input id="settings-auto-reply" type="checkbox" name="auto_reply" className="switch-input" defaultChecked={access.business.auto_reply} />
+            </span>
+            <span className={part.action}><button className="btn btn-primary" type="submit">Ruaj</button></span>
+          </ActionForm>
+        </SettingsCard>
+        {/* What the agent tells customers is edited in the Agjenti topics, in one place each. */}
+        <SettingsCard id="settings-agent-links-title" icon="agents" title="Çfarë u thotë Agjenti klientëve"
+          description="Këto ndryshohen te Agjenti; Agjenti i lexon direkt nga aty.">
+          <SettingsRow label="Profili publik" href={`/b/${slug}/agents/business`}>Përshkrimi, kontaktet, adresa dhe orari</SettingsRow>
+          <SettingsRow label="Njohuritë" href={`/b/${slug}/knowledge`}>Çmimet, faktet dhe pyetjet e shpeshta</SettingsRow>
+        </SettingsCard>
+        <SettingsCard id="product-structure-link-title" icon="products" title="Struktura"
+          description={`Çfarë shet biznesi, fushat e çdo artikulli, stoku dhe si i sheh Agjenti, në një vend te ${items.names.plural}.`}>
+          <SettingsRow label="Struktura e artikujve" href={`/b/${slug}/products/structure`}>Fushat, zgjedhjet e klientit dhe stoku</SettingsRow>
+        </SettingsCard>
       </div>
     </>
   );

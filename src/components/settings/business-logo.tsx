@@ -3,6 +3,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BusinessAvatar } from "@/components/dashboard/business-avatar";
 import { deleteBusinessLogo, uploadBusinessLogo } from "@/lib/businesses/logo-actions";
+import { settingsRowClass, settingsRowParts as part } from "./card";
 
 const MAX_SIDE = 512;
 const KEEP_AS_IS = 1_000_000;
@@ -29,7 +30,7 @@ async function shrink(file: File): Promise<File> {
 }
 
 /**
- * The business's logo in Cilësimet: upload one from the device, or remove it. Without an uploaded
+ * The business's logo in Cilësimet, as a row of the business card: upload one from the device, or remove it. Without an uploaded
  * logo the connected Instagram account's profile photo is used, and without that the initials.
  */
 export function BusinessLogoSettings({ slug, name, logoUrl, source, instagramConnected, available }: {
@@ -74,17 +75,16 @@ export function BusinessLogoSettings({ slug, name, logoUrl, source, instagramCon
     : instagramConnected ? "Foto e Instagram-it do të merret automatikisht brenda ditës."
     : "Pa logo, paneli tregon inicialet. Kur lidh Instagram-in, foto e profilit merret vetë.";
 
-  return <section className="panel section-pad business-logo-settings" aria-labelledby="business-logo-title">
-    <BusinessAvatar name={name} logoUrl={logoUrl} size={64} />
-    <div className="business-logo-text">
-      <h2 id="business-logo-title">Logoja</h2>
-      <p className="muted-copy">{available ? origin : "Logoja do të jetë e disponueshme pas përditësimit të databazës."}</p>
-      {message && <p className={message.tone === "error" ? "text-sm text-danger" : "muted-copy"} role="status">{message.text}</p>}
-    </div>
-    {available && <div className="business-logo-actions">
+  return <div className={settingsRowClass}>
+    <span className={part.label}>Logoja
+      <small>{available ? origin : "Logoja do të jetë e disponueshme pas përditësimit të databazës."}</small>
+      {message && <small className={message.tone === "error" ? "text-danger" : undefined} role="status">{message.text}</small>}
+    </span>
+    <span className={part.value}><BusinessAvatar name={name} logoUrl={logoUrl} size={48} /></span>
+    <span className={part.action}>{available && <>
       <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => { upload(event.target.files?.[0]); event.target.value = ""; }} />
-      <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => picker.current?.click()}>{pending ? "Duke ruajtur…" : logoUrl ? "Ndrysho" : "Ngarko logo"}</button>
       {source === "manual" && <button type="button" className="btn btn-ghost" disabled={pending} onClick={remove}>Hiq</button>}
-    </div>}
-  </section>;
+      <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => picker.current?.click()}>{pending ? "Duke ruajtur…" : logoUrl ? "Ndrysho" : "Ngarko logo"}</button>
+    </>}</span>
+  </div>;
 }

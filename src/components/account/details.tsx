@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { ThemeSwitch } from "@/components/dashboard/theme-switch";
 import { signOut } from "@/lib/auth/actions";
 import { getSessionUser, listMemberships } from "@/lib/tenant/access";
+import { PageHeading } from "@/components/dashboard/ui";
+import { SettingsCard, SettingsRow } from "@/components/settings/card";
 
 export async function AccountDetails({ profileOnly = false }: { profileOnly?: boolean } = {}) {
   const user = await getSessionUser();
@@ -14,76 +16,27 @@ export async function AccountDetails({ profileOnly = false }: { profileOnly?: bo
 
   return (
     <div className="account-page-inner account-panel">
-        <div className="account-page-title">
-          <p>LLOGARIA JOTE</p>
-          <h1>{profileOnly ? "Profili" : "Profili dhe cilësimet"}</h1>
-          <span>{profileOnly ? "Të dhënat e llogarisë me të cilën je identifikuar." : "Menaxho të dhënat dhe preferencat e llogarisë tënde."}</span>
-        </div>
-
-        <section
-          className="account-card"
-          aria-labelledby="account-details-title"
-        >
-          <div className="account-user-summary">
-            <span className="account-avatar">
-              {displayName.slice(0, 2).toUpperCase()}
-            </span>
-            <div>
-              <h2>{displayName}</h2>
-              <p>
-                {access.admin ? "Administrator i platformës" : "Anëtar biznesi"}
-              </p>
-            </div>
-          </div>
-          <h2 id="account-details-title">Të dhënat e llogarisë</h2>
-          <dl className="account-details">
-            <div>
-              <dt>Emri</dt>
-              <dd>{displayName}</dd>
-            </div>
-            <div>
-              <dt>Email</dt>
-              <dd>{user.email || "—"}</dd>
-            </div>
-            <div>
-              <dt>Roli</dt>
-              <dd>{access.admin ? "Platform Admin" : "Përdorues biznesi"}</dd>
-            </div>
-            {!access.admin && access.businesses.length > 0 && (
-              <div>
-                <dt>Bizneset</dt>
-                <dd>
-                  {access.businesses
-                    .map((business) => business.name)
-                    .join(", ")}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </section>
-
-        {!profileOnly && <><section
-          className="account-card"
-          aria-labelledby="account-appearance-title"
-        >
-          <div>
-            <h2 id="account-appearance-title">Pamja</h2>
-            <p>Zgjidh mënyrën si shfaqet Agjenti.app në pajisjen tënde.</p>
-          </div>
-          <ThemeSwitch />
-        </section>
-
-        <section className="account-card account-signout">
-          <div>
-            <h2>Sesioni</h2>
-            <p>Dil nga llogaria në këtë pajisje.</p>
-          </div>
-          <form action={signOut}>
-            <button type="submit" className="btn btn-ghost">
-              Dil nga llogaria
-            </button>
-          </form>
-        </section></>}
+      <PageHeading title={profileOnly ? "Profili" : "Profili dhe cilësimet"}
+        description={profileOnly ? "Të dhënat e llogarisë me të cilën je identifikuar." : "Menaxho të dhënat dhe preferencat e llogarisë tënde."} />
+      <div className="grid gap-6">
+        <SettingsCard id="account-details-title" icon="customers" title="Të dhënat e llogarisë">
+          <SettingsRow label="Emri">{displayName}</SettingsRow>
+          <SettingsRow label="Email">{user.email || undefined}</SettingsRow>
+          <SettingsRow label="Roli">{access.admin ? "Administrator i platformës" : "Përdorues biznesi"}</SettingsRow>
+          {!access.admin && access.businesses.length > 0 && (
+            <SettingsRow label="Bizneset">{access.businesses.map((business) => business.name).join(", ")}</SettingsRow>
+          )}
+        </SettingsCard>
+        {!profileOnly && <>
+          <SettingsCard id="account-appearance-title" icon="display" title="Pamja">
+            <SettingsRow label="Tema" hint="Si shfaqet Agjenti.app në këtë pajisje."><ThemeSwitch /></SettingsRow>
+          </SettingsCard>
+          <SettingsCard id="account-session-title" icon="clock" title="Sesioni">
+            <SettingsRow label="Kjo pajisje" hint="Dil nga llogaria në këtë pajisje."
+              action={<form action={signOut}><button type="submit" className="btn btn-ghost">Dil nga llogaria</button></form>} />
+          </SettingsCard>
+        </>}
+      </div>
     </div>
   );
 }
