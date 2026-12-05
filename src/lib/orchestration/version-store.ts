@@ -2,7 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import type { ProcessVersion } from "./linear-definition";
 import { compileVisualProcesses } from "./visual-definition";
-import { activeFulfillment, readFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
+import { activeFulfillment, MAX_LIMITED_PRODUCTS, readFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
 /** The customer details this business made optional (empty: the defaults). */
 export async function readOptionalCustomerFields(businessId: string): Promise<string[]> {
   const { data, error } = await createServiceSupabase().from("businesses").select("optional_customer_fields").eq("id", businessId).maybeSingle();
@@ -11,7 +11,15 @@ export async function readOptionalCustomerFields(businessId: string): Promise<st
 }
 /** The delivery and payment the customer can choose (null: none configured, orders ask the four customer fields as before). */
 export async function readCheckoutFulfillment(businessId: string): Promise<FulfillmentConfig | null> {
-  try { return activeFulfillment(await readFulfillmentConfig(businessId)); } catch { throw new Error("process_configuration_unavailable"); }
+  let config: FulfillmentConfig | null;
+  try { config = activeFulfillment(await readFulfillmentConfig(businessId)); } catch { throw new Error("process_configuration_unavailable"); }
+  if (!config) return null;
+  // The products limited to some methods: the checkout offers a basket only what all of its items allow.
+  const { data, error } = await createServiceSupabase().from("products").select("id,fulfillment_method_ids").eq("business_id", businessId)
+    .not("fulfillment_method_ids", "is", null).limit(MAX_LIMITED_PRODUCTS);
+  if (error) throw new Error("process_configuration_unavailable");
+  const productMethods = Object.fromEntries((data ?? []).map(p => [p.id as string, (p.fulfillment_method_ids as string[]).filter(id => config!.methods.some(m => m.id === id))]));
+  return Object.keys(productMethods).length ? { ...config, productMethods } : config;
 }
 /** Marks loaded versions with the business's optional customer details and its delivery and payment before they are compiled. */
 export function withCustomerPolicy<T extends ProcessVersion | null | undefined>(version: T, optional: string[], fulfillment: FulfillmentConfig | null = null): T {

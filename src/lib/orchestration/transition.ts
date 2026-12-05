@@ -4,7 +4,8 @@ import {
   type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field, type HistoryEntry,
 } from "./contracts";
 import { digest, validFieldValue, validateDefinition } from "./definition";
-import { BASKET_EVENT, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields } from "./order-definition";
+import { BASKET_EVENT, FULFILLMENT_METHOD_FIELD, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields, restrictCheckout } from "./order-definition";
+import { methodsForProducts } from "@/lib/fulfillment/model";
 
 /** These capabilities and clocks come from the server, never from a model response. */
 export type Environment = {
@@ -36,7 +37,34 @@ function assertPolicy(instance: Instance, definition: ProcessDefinition) {
 export function definitionFor(state: Snapshot, instance: Pick<Instance, "definitionId" | "versionId">, env: Environment) {
   const found = env.definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId && d.businessId === state.businessId);
   if (!found) fail("definition_unavailable");
+  // A basket's checkout offers only the delivery methods all of its products allow.
+  if ("checkout" in instance && instance.checkout && found.fulfillment?.productMethods) return restrictCheckout(found, basketProductIds(state, instance as Instance), (instance as Instance).stepId);
   return "facts" in instance && env.resolveDefinition ? env.resolveDefinition(found, instance as Instance) : found;
+}
+/** The products of the basket a checkout orders. */
+function basketProductIds(state: Snapshot, checkout: Pick<Instance, "definitionId" | "versionId">) {
+  const productId = orderFields(checkout.definitionId).key("productId");
+  return basketItems(state, checkout).slice(0, MAX_BASKET_LINES).flatMap(item => typeof item.facts[productId]?.value === "string" ? [item.facts[productId]!.value as string] : []);
+}
+/**
+ * Items whose product cannot be delivered together with the rest of the basket stay out of it: none of the
+ * business's methods allows it with the items before it, or it excludes the method the customer already chose.
+ * The customer is told why (blocked); the database refuses such an order anyway (fulfillment_not_allowed).
+ */
+function keepDeliverable(state: Snapshot, items: Instance[], checkout: Instance | undefined, env: Environment, notices: RuntimeNotice[]) {
+  const config = items.length ? definitionFor(state, items[0], env).fulfillment : undefined;
+  if (!config?.productMethods) return;
+  const productId = orderFields(items[0].definitionId).key("productId");
+  const chosen = config.methods.length > 1 ? checkout?.facts[FULFILLMENT_METHOD_FIELD]?.value : undefined;
+  let allowed = config.methods;
+  for (const item of items) {
+    const id = item.facts[productId]?.value;
+    const next = typeof id === "string" ? methodsForProducts({ ...config, methods: allowed }, [id]) : allowed;
+    if (next.length && (typeof chosen !== "string" || next.some(m => m.label === chosen))) { allowed = next; continue; }
+    item.status = "failed"; item.lastError = methodsForProducts(config, typeof id === "string" ? [id] : []).length ? "fulfillment_not_shared" : "fulfillment_unavailable";
+    delete item.wait;
+    notices.push({ kind: "blocked", instanceId: item.id, reason: item.lastError });
+  }
 }
 function instanceFor(state: Snapshot, id: string) {
   return Object.hasOwn(state.instances, id) ? state.instances[id] : fail("unknown_instance");
@@ -321,7 +349,12 @@ function syncBaskets(state: Snapshot, env: Environment, notices: RuntimeNotice[]
       }
       continue;
     }
+    keepDeliverable(state, basketItems(state, group.items[0]), checkout, env, notices);
     const items = basketItems(state, group.items[0]);
+    if (!items.length) {
+      if (checkout && checkout.status !== "waiting_effect") { checkout.status = "cancelled"; delete checkout.wait; delete checkout.approval; if (state.focusId === checkout.id) state.focusId = null; }
+      continue;
+    }
     // One order holds at most MAX_BASKET_LINES items; a later one is not added.
     for (const extra of items.slice(MAX_BASKET_LINES)) {
       extra.status = "failed"; extra.lastError = "basket_full"; delete extra.wait;
@@ -338,6 +371,15 @@ function syncBaskets(state: Snapshot, env: Environment, notices: RuntimeNotice[]
       advance(state, instance, env, notices, actions);
       if (!state.focusId || readyItem(state.instances[state.focusId])) state.focusId = instance.id;
       continue;
+    }
+    // The basket now allows one method only while the checkout asks for it: there is nothing to choose.
+    if (checkout.status === "waiting_input" && checkout.wait?.fieldId === FULFILLMENT_METHOD_FIELD) {
+      const field = definitionFor(state, checkout, env).fields.find(f => f.id === FULFILLMENT_METHOD_FIELD);
+      if (field?.options?.length === 1) {
+        checkout.facts[field.id] = { fieldId: field.id, subject: field.subject, value: field.options[0], revision: state.revision + 1,
+          eventId: `server:${field.id}`, evidence: `server:${field.id}` };
+        advance(state, checkout, env, notices, actions);
+      }
     }
     if (checkout.status === "waiting_approval") {
       const linesId = orderFields(checkout.definitionId).key("lines");

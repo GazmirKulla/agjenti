@@ -108,7 +108,7 @@ const unauthorized = (status: number, body: Envelope<unknown> | null) => status 
 async function authorized<T>(auth: ElitePostAuth, path: string, init: { method: string; body?: unknown }) {
   let result = await call<T>(path, { ...init, token: await token(auth) });
   if (unauthorized(result.status, result.body) && auth.mode === "credentials") result = await call<T>(path, { ...init, token: await token(auth, true) });
-  if (unauthorized(result.status, result.body)) throw new ElitePostError("Elite Post nuk e pranoi llogarinë. Kontrollo kredencialet te Cilësimet → Dorëzimi dhe pagesa.", 401, false);
+  if (unauthorized(result.status, result.body)) throw new ElitePostError("Elite Post nuk e pranoi llogarinë. Kontrollo kredencialet te Porositë → Cilësimet → Dorëzimi dhe pagesa.", 401, false);
   return result;
 }
 

@@ -67,7 +67,7 @@
       "fields": [
         "enabled"
       ],
-      "description": "Authorize or disable automatic LOCAL order registration after customer confirmation. Disabled means collect-only: the agent still collects the details and the customer’s confirmation, and staff register the order from the conversation (Porositë → “Kur klienti konfirmon një porosi”). Never authorizes external dispatch or taking payment. One order holds up to 10 catalog items in one basket, each one item or an amount in the product's price unit (e.g. 0.5 m³) when it is priced per unit; when Dorëzimi dhe pagesa is configured the order also keeps the customer's delivery method, zone and payment and the fee the server computes. A courier parcel is the separate order.ship operation."
+      "description": "Authorize or disable automatic LOCAL order registration after customer confirmation. Disabled means collect-only: the agent still collects the details and the customer’s confirmation, and staff register the order from the conversation (Porositë → Cilësimet → “Kur klienti konfirmon një porosi”). Never authorizes external dispatch or taking payment. One order holds up to 10 catalog items in one basket, each one item or an amount in the product's price unit (e.g. 0.5 m³) when it is priced per unit; when Dorëzimi dhe pagesa is configured the order also keeps the customer's delivery method, zone and payment and the fee the server computes. A courier parcel is the separate order.ship operation."
     },
     "agent.configure": {
       "title": "Ndrysho konfigurimin e Agjentit",
@@ -123,7 +123,7 @@
         "defaultMode",
         "lowThreshold"
       ],
-      "description": "The business's stock rules (Produktet → Struktura → Stoku). deduct: when an order takes stock: confirmed (when the order is confirmed), accepted (when the order is accepted), manual (orders never change counts). display: what the customer agent tells customers: availability (only in stock / out of stock), low (also 'few left' when low), exact (the exact count). defaultMode: how a new product starts: off (stock not tracked), tracked, unique (one-of-a-kind piece). lowThreshold: count at or below which stock is 'low' (1–1000). Send only the rules the owner asked to change. Never changes a product's count."
+      "description": "The business's stock rules (Produktet → Cilësimet → Stoku). deduct: when an order takes stock: confirmed (when the order is confirmed), accepted (when the order is accepted), manual (orders never change counts). display: what the customer agent tells customers: availability (only in stock / out of stock), low (also 'few left' when low), exact (the exact count). defaultMode: how a new product starts: off (stock not tracked), tracked, unique (one-of-a-kind piece). lowThreshold: count at or below which stock is 'low' (1–1000). Send only the rules the owner asked to change. Never changes a product's count."
     },
     "structure.fields": {
       "title": "Ndrysho fushat e produkteve",
@@ -131,7 +131,7 @@
       "fields": [
         "fields"
       ],
-      "description": "The business's own product fields (Produktet → Struktura → Fushat): fields is the COMPLETE new list in order, each {key?, label, type: text|number|select|boolean, unit?, options?: string[], variant?: boolean}. Keep every existing field the owner did not ask to remove, with its existing key from data.businessSettings.fields; a field without key is new; an existing field left out is removed. variant true is a choice the customer makes before ordering (each value may get its own SKU and price); select needs options. The questions for customers are kept as they are (use structure.questions for them)."
+      "description": "The business's own product fields (Produktet → Cilësimet → Fushat): fields is the COMPLETE new list in order, each {key?, label, type: text|number|select|boolean, unit?, options?: string[], variant?: boolean}. Keep every existing field the owner did not ask to remove, with its existing key from data.businessSettings.fields; a field without key is new; an existing field left out is removed. variant true is a choice the customer makes before ordering (each value may get its own SKU and price); select needs options. The questions for customers are kept as they are (use structure.questions for them)."
     },
     "structure.questions": {
       "title": "Ndrysho pyetjet për klientin",
@@ -149,7 +149,7 @@
         "plural",
         "singular"
       ],
-      "description": "What the business lists and what it calls it (Produktet → Struktura): kind is one of product (items sold and ordered), property (properties for sale or rent), vehicle (vehicles for sale or rent), equipment (machines and equipment, sale or daily rent); plural is the menu name (2–30 characters, optional), singular what one item is called (optional). Existing items keep their own kind."
+      "description": "What the business lists and what it calls it (Produktet → Cilësimet): kind is one of product (items sold and ordered), property (properties for sale or rent), vehicle (vehicles for sale or rent), equipment (machines and equipment, sale or daily rent); plural is the menu name (2–30 characters, optional), singular what one item is called (optional). Existing items keep their own kind."
     },
     "modules.configure": {
       "title": "Ndrysho seksionet e panelit",
@@ -173,7 +173,7 @@
         "methods",
         "payments"
       ],
-      "description": "The business's delivery and payment (Cilësimet → Dorëzimi dhe pagesa), from which the customer agent answers delivery questions and the order computes its fee and total. methods and payments are each the COMPLETE new list (an omitted one stays as stored). A method: {id (uuid; keep an existing one's id, a new one gets a new uuid), kind courier|pickup|digital|onsite, label, isActive, feeMode none|flat|zone, flatFee (feeMode flat), freeAbove (number or null), eta, notes, customerFields [{key city|address|zip|floor|landmark|email|note|country, required}], zones [{id uuid, label, fee, eta, isFallback (one zone of a method may cover every other place)}] (feeMode zone), paymentIds [payment ids]}. A payment: {id uuid, kind cash_on_delivery|bank_transfer|pok|pay_on_pickup, label, instructions, isActive}. No method: orders ask the name, phone, city and address as before. Orders already placed keep their own delivery and fee."
+      "description": "The business's delivery and payment (Porositë → Cilësimet → Dorëzimi dhe pagesa), from which the customer agent answers delivery questions and the order computes its fee and total. methods and payments are each the COMPLETE new list (an omitted one stays as stored). A method: {id (uuid; keep an existing one's id, a new one gets a new uuid), kind courier|pickup|digital|onsite, label, isActive, feeMode none|flat|zone, flatFee (feeMode flat), freeAbove (number or null), eta, notes, customerFields [{key city|address|zip|floor|landmark|email|note|country, required}], zones [{id uuid, label, fee, eta, isFallback (one zone of a method may cover every other place)}] (feeMode zone), paymentIds [payment ids]}. A payment: {id uuid, kind cash_on_delivery|bank_transfer|pok|pay_on_pickup, label, instructions, isActive}. No method: orders ask the name, phone, city and address as before. Orders already placed keep their own delivery and fee."
     },
     "integrations.check": {
       "title": "Provo lidhjen me webin",
@@ -431,7 +431,7 @@
         "payment",
         "fields"
       ],
-      "description": "Change how an existing order is delivered and paid, after it was placed: orderNumber is the order's permanent number; method, zone and payment are labels (or ids) from Cilësimet → Dorëzimi dhe pagesa, each omitted one stays as the order has it; fields holds the method's details to change (city, address, zip, floor, landmark, email, note, country), the others kept from the order. The server computes the fee and the new total and shows them before confirmation. An order on the business website changes only when the website accepts it. Never use it for a new order or to change the items."
+      "description": "Change how an existing order is delivered and paid, after it was placed: orderNumber is the order's permanent number; method, zone and payment are labels (or ids) from Porositë → Cilësimet → Dorëzimi dhe pagesa, each omitted one stays as the order has it; fields holds the method's details to change (city, address, zip, floor, landmark, email, note, country), the others kept from the order. The server computes the fee and the new total and shows them before confirmation. An order on the business website changes only when the website accepts it. Never use it for a new order or to change the items."
     },
     "order.ship": {
       "title": "Krijo dërgesën te korrieri",
@@ -442,7 +442,7 @@
         "weight",
         "notes"
       ],
-      "description": "Create the parcel of a registered order at the business's own Elite Post account (Cilësimet → Dorëzimi dhe pagesa) and get its tracking code. orderNumber is the order's permanent number. The recipient, phone and address come from the order as saved. cashOnDelivery is the amount the courier collects: omit it to use the order's payment (its total when paid on delivery, 0 when paid otherwise); state it only when the owner says it, and it is required when the order has no saved payment. weight in kg and notes for the courier are optional. Never for an order on the business website (the website ships those) and never twice: an attempt without a clear answer must be checked at Elite Post first."
+      "description": "Create the parcel of a registered order at the business's own Elite Post account (Porositë → Cilësimet → Dorëzimi dhe pagesa) and get its tracking code. orderNumber is the order's permanent number. The recipient, phone and address come from the order as saved. cashOnDelivery is the amount the courier collects: omit it to use the order's payment (its total when paid on delivery, 0 when paid otherwise); state it only when the owner says it, and it is required when the order has no saved payment. weight in kg and notes for the courier are optional. Never for an order on the business website (the website ships those) and never twice: an attempt without a clear answer must be checked at Elite Post first."
     },
     "order.submit": {
       "title": "Dërgo porosinë e konfirmuar",

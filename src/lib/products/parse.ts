@@ -32,6 +32,9 @@ export type ParsedProductFields = {
   variants: ProductVariant[] | null;
   /** Null when the form does not carry the stock section: keep what is stored. */
   stock: ParsedStock | null;
+  /** The delivery methods the product allows: null for every method, undefined when the form does not carry the
+   * choice (keep what is stored). The ids are checked against the business's methods when saving. */
+  fulfillmentMethodIds?: string[] | null;
 };
 export type ParsedStock = { mode: StockMode; quantity: number | null; variants: { options: Record<string, string>; quantity: number | null }[] };
 
@@ -168,6 +171,7 @@ export function parseProductForm(
     availability,
     variants,
     stock: stock.stock,
+    ...(form.has("fulfillment_shown") ? { fulfillmentMethodIds: form.get("fulfillment_scope") === "some" ? form.getAll("fulfillment_method").map(String) : null } : {}),
   };
 }
 

@@ -1,6 +1,6 @@
 import { FulfillmentQuoteRequired, type Field, type FulfillmentQuoteRequest, type ProcessDefinition, type Step, type ToolPolicy } from "./contracts";
 import { digest } from "./definition";
-import { quoteFulfillment, WEBSITE_FEE, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
+import { methodsForProducts, quoteFulfillment, WEBSITE_FEE, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
 /** Bounds of an order quantity; the database checks the same (order_unit_quantity_ok). A product
  * without a price unit is always one item; one priced per unit (m³, m…) takes up to three decimals. */
 export const orderQuantityBounds = { min: 0.001, max: 100000, step: 0.001 } as const;
@@ -220,4 +220,60 @@ export function checkoutFulfillment(definition: ProcessDefinition, facts: Record
   } else fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100);
   if (fee === null) return;
   return { fee, snapshot: JSON.stringify({ methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fee, fields }) };
+}
+
+/** The field that holds the customer's delivery method, when the business has more than one. */
+export const FULFILLMENT_METHOD_FIELD = "customer_fulfillment_method";
+/**
+ * The checkout of a basket whose products allow only some of the business's methods (products.fulfillment_method_ids):
+ * the method question offers only those, its routing chooses among them, and with one left it is not asked at all
+ * (unless the checkout already waits at it: `atStep`);
+ * the fee and the submitted delivery come from that method (checkoutFulfillment reads `fulfillment`). Step ids stay
+ * as built, so a checkout in progress keeps its place. A basket with no common method is kept out by the runtime
+ * (an item that would leave none is not added); here it leaves the checkout as built.
+ */
+export function restrictCheckout(definition: ProcessDefinition, productIds: readonly string[], atStep?: string): ProcessDefinition {
+  const config = definition.fulfillment;
+  if (!config?.productMethods || config.methods.length < 2) return definition;
+  const allowed = methodsForProducts(config, productIds);
+  if (!allowed.length || allowed.length === config.methods.length) return definition;
+  const methodStep = definition.steps.find(s => s.kind === "collect" && s.fieldId === FULFILLMENT_METHOD_FIELD);
+  if (methodStep?.kind !== "collect") return definition;
+  // Where each method's own questions begin: follow the routing as built with that method's label.
+  const startOf = (label: string) => {
+    let at = definition.steps.find(s => s.id === methodStep.next);
+    for (let hops = 0; at?.kind === "condition" && at.fieldId === FULFILLMENT_METHOD_FIELD && hops < 12; hops++)
+      at = definition.steps.find(s => s.id === (at!.kind === "condition" && at!.value === label ? at!.yes : at!.kind === "condition" ? at!.no : ""));
+    return at?.id;
+  };
+  const starts = allowed.map(m => startOf(m.label));
+  if (starts.some(id => !id)) return definition;
+  // The questions of a method this basket cannot use: its own steps, from its start until they join the others.
+  const kept = new Set(starts as string[]);
+  const own = new Set<string>();
+  for (const method of config.methods) {
+    if (allowed.includes(method)) continue;
+    let at = definition.steps.find(s => s.id === startOf(method.label));
+    while (at?.kind === "collect" && !kept.has(at.id) && !own.has(at.id)) { own.add(at.id); at = definition.steps.find(s => s.id === (at as { next: string }).next); }
+  }
+  const composed = structuredClone(definition);
+  composed.steps = composed.steps.filter(s => !own.has(s.id));
+  composed.fulfillment = { ...config, methods: allowed };
+  const labels = allowed.map(m => m.label);
+  composed.fields = composed.fields.map(f => f.id === FULFILLMENT_METHOD_FIELD ? { ...f, options: labels } : f);
+  const routes = composed.steps.filter(s => s.kind === "condition" && s.fieldId === FULFILLMENT_METHOD_FIELD && s.operator === "equals");
+  composed.steps = composed.steps.map(step => {
+    if (step.id === methodStep.id) {
+      // One method left: nothing to ask; the step only passes on to its questions (kept when the checkout waits there).
+      if (allowed.length === 1 && atStep !== methodStep.id)
+        return { id: step.id, kind: "condition", fieldId: FULFILLMENT_METHOD_FIELD, operator: "present", yes: methodStep.next, no: starts[0]! } as Step;
+      return { ...step, prompt: `How will the customer receive the order? Options: ${labels.join(", ")}` } as Step;
+    }
+    const route = routes.findIndex(r => r.id === step.id);
+    if (route < 0 || step.kind !== "condition") return step;
+    // The routing over the allowed methods only; routes left over lead, in a chain, to the last allowed method.
+    const i = Math.min(route, allowed.length - 1);
+    return { ...step, value: labels[i], yes: starts[i]!, no: route + 1 < routes.length ? routes[route + 1].id : starts[allowed.length - 1]! };
+  });
+  return composed;
 }

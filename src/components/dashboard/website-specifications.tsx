@@ -38,7 +38,7 @@ const quoteExample = {
   version: 2, currency: "ALL", expectedTotal: 1500, items: [{ productId: "poster-a3", quantity: 1, unitAmount: 1500 }],
   fulfillment: { methodId: "courier-al", kind: "courier", label: "Dërgesë me korrier", fields: { city: "Durrës", address: "Rr. shembull 1" } }, payment: { methodId: "cod" },
 };
-/** Contract 2.1: what an agent order adds when the business configured delivery and payment (Cilësimet → Dorëzimi dhe pagesa). */
+/** Contract 2.1: what an agent order adds when the business configured delivery and payment (Porositë → Cilësimet → Dorëzimi dhe pagesa). */
 const fulfillmentExample = {
   fulfillment: { methodId: "uuid", kind: "courier", label: "Postë Elite", zone: "Tiranë", fee: 200, fields: { city: "Tiranë", address: "Rr. shembull 1" } },
   payment: { methodId: "uuid", kind: "cash_on_delivery", label: "Cash në dorëzim" },

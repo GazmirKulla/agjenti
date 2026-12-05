@@ -9,7 +9,8 @@ import { Icon } from "@/components/dashboard/icon";
  * server-owned order policy (business.orders); saving goes through the same confirmed operation the
  * Assistant uses. `enabled` is null when the policy could not be read.
  */
-export function OrderIntakeSetting({ slug, enabled, embedded = false }: { slug: string; enabled: boolean | null; embedded?: boolean }) {
+/** `untitled`: inside a card that already names the setting. */
+export function OrderIntakeSetting({ slug, enabled, embedded = false, untitled = false }: { slug: string; enabled: boolean | null; embedded?: boolean; untitled?: boolean }) {
   const [choice, setChoice] = useState<boolean>(enabled ?? false);
   const { prepare, busy, dialog } = useManualOperation(slug, "business.orders");
   if (enabled === null) return <p className="muted-copy">Nuk u lexua si i merr Agjenti porositë. Rifresko faqen.</p>;
@@ -20,7 +21,7 @@ export function OrderIntakeSetting({ slug, enabled, embedded = false }: { slug: 
     </label>
   );
   return <section className={embedded ? "grid gap-3" : "panel section-pad grid gap-3"} aria-labelledby="order-intake-title">
-    {embedded ? <h3 id="order-intake-title" className="capability-part-title"><Icon name="check" size={16} />Kur klienti konfirmon një porosi</h3> : <h2 id="order-intake-title" className="font-semibold">Kur klienti konfirmon një porosi</h2>}
+    {untitled ? null : embedded ? <h3 id="order-intake-title" className="capability-part-title"><Icon name="check" size={16} />Kur klienti konfirmon një porosi</h3> : <h2 id="order-intake-title" className="font-semibold">Kur klienti konfirmon një porosi</h2>}
     {option(true, "Agjenti e regjistron porosinë", "Porosia shfaqet te Porositë sapo klienti konfirmon përmbledhjen.")}
     {option(false, "Vetëm mblidh kërkesën", "Agjenti mbledh të dhënat dhe konfirmimin e klientit, por nuk krijon porosi. Stafi e shqyrton te biseda dhe e regjistron.")}
     <div><button type="button" className="btn btn-ghost" disabled={busy || choice === enabled} onClick={() => void prepare({ enabled: choice })}>Ruaj</button></div>

@@ -33,6 +33,7 @@ export default async function ProductDetailPage({
         movements={movements}
         orderPreview={orderPreview}
         usage={data.usage}
+        delivery={data.delivery}
       />
     );
   }
@@ -55,6 +56,7 @@ export default async function ProductDetailPage({
         fields={data.items.fields}
         usage={data.usage}
         stock={data.items.stock}
+        delivery={data.delivery}
       />
     </>
   );

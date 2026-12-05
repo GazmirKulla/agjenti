@@ -29,6 +29,8 @@ export type ProductRow = {
   stock_mode?: import("./stock").StockMode;
   /** False when the owner keeps the product for information only. Absent before the column existed. */
   agent_orders?: boolean;
+  /** The delivery methods (Porositë → Cilësimet) this product allows; null or absent: every method of the business. */
+  fulfillment_method_ids?: string[] | null;
   stock_quantity?: number | null;
   archived_at?: string | null;
   created_at?: string;

@@ -126,17 +126,19 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const { bookingLookups, businessTimezone } = Object.assign({ ...emptyDomainContext }, ...domainReads);
   // Relative and partial dates ("të martën", "data 27") are read in the business's own calendar.
   const businessZone = businessTimezone ?? (!businessRead.error ? businessRead.data?.timezone : null) ?? null;
+  const groundedContext = await processGroundingContext(grounding, [params.message, params.groundingHint].filter(Boolean).join("\n"), Math.min(deadline - 18000, Date.now() + 10000), {
+    productIds: catalogPins.filter(pin => pin.kind === "product").map(pin => pin.id),
+    serviceIds: catalogPins.filter(pin => pin.kind === "service").map(pin => pin.id),
+  });
   const context = {
     bookingLookups,
     businessTimezone,
     instructions: agent?.instructions ?? "", communication: agent?.communication,
     businessProcess: businessProcessContext(journey.process),
     profile: businessRead.error || !businessRead.data ? undefined : agentProfileContext(readProfile(businessRead.data.public_profile), businessRead.data.name, businessRead.data.timezone ?? null),
-    fulfillment: fulfillmentForAgent(checkoutFulfillment),
-    ...await processGroundingContext(grounding, [params.message, params.groundingHint].filter(Boolean).join("\n"), Math.min(deadline - 18000, Date.now() + 10000), {
-      productIds: catalogPins.filter(pin => pin.kind === "product").map(pin => pin.id),
-      serviceIds: catalogPins.filter(pin => pin.kind === "service").map(pin => pin.id),
-    }),
+    // Delivery and payment as configured, with the methods of each product in this context that allows only some.
+    fulfillment: fulfillmentForAgent(checkoutFulfillment, groundedContext.products.records.map(p => p.id)),
+    ...groundedContext,
     attachments: params.attachmentContext,
     campaigns: mode === "live" && transport ? await campaignContext(params.businessId, transport.conversationId) : undefined,
     prospect: await prospectRead,

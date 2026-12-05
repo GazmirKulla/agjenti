@@ -8,7 +8,7 @@ import { proposeFulfillmentFromKnowledge, ProposalUnavailable, type FulfillmentP
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 
 /**
- * Owner or platform administrator: the business's delivery and payment (Cilësimet → Dorëzimi dhe pagesa), as one whole.
+ * Owner or platform administrator: the business's delivery and payment (Porositë → Cilësimet → Dorëzimi dhe pagesa), as one whole.
  * `retire`: knowledge entries the owner chose to stop the agent reading, because these settings now say the same;
  * each is switched off through the versioned configuration change (Historiku brings it back), only once the settings are saved.
  */

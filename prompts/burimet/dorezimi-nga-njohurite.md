@@ -1,6 +1,6 @@
 ---
 titulli: Dorëzimi dhe pagesa nga njohuritë
-perdorimi: Cilësimet → Dorëzimi dhe pagesa → «Plotëso nga njohuritë». Lexon njohuritë aktive të biznesit dhe propozon mënyrat e dorëzimit, zonat, tarifat dhe pagesat që ato përshkruajnë; pronari i shqyrton para se t'i ruajë.
+perdorimi: Porositë → Cilësimet → Dorëzimi dhe pagesa → «Plotëso nga njohuritë». Lexon njohuritë aktive të biznesit dhe propozon mënyrat e dorëzimit, zonat, tarifat dhe pagesat që ato përshkruajnë; pronari i shqyrton para se t'i ruajë.
 merr: Njohuritë aktive të biznesit (indeksi, titulli, teksti).
 kthen: Mënyrat, zonat, tarifat, afatet, pagesat dhe njohuritë që i përshkruajnë, secila me citim fjalë për fjalë nga një njohuri.
 modeli: utility

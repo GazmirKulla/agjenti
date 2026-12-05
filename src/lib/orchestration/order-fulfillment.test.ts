@@ -6,7 +6,8 @@ import { fulfillmentFields, orderFields, orderPrefix, orderToolPolicy } from "./
 import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
 import { basketReviewLines } from "./review-summary";
 import { checkoutOf } from "./basket-test-support";
-import { activeFulfillment, fulfillmentConfigError, quoteFulfillment, type FulfillmentConfig } from "@/lib/fulfillment/model";
+import { activeFulfillment, fulfillmentConfigError, fulfillmentForAgent, methodsForProducts, productMethodsError, quoteFulfillment, type FulfillmentConfig } from "@/lib/fulfillment/model";
+import { validateDefinition } from "./definition";
 
 // Delivery and payment at the checkout: the method (when there is a choice), the method's own details, its zone and
 // payment, then the fee the server computes. The model's reading of each message is given as the structured
@@ -170,5 +171,77 @@ describe("the delivery configuration", () => {
     expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[0], customerFields: [{ key: "vat" as never, required: true }] }] })).toBe("invalid_fulfillment_field");
     expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[0], zones: config.methods[0].zones.map(z => ({ ...z, isFallback: true })) }] })).toBe("invalid_zone");
     expect(fulfillmentConfigError({ ...config, methods: [{ ...config.methods[1], feeMode: "flat", flatFee: -1 }] })).toBe("invalid_fee");
+  });
+});
+
+// A product limited to some methods (products.fulfillment_method_ids): the checkout offers a basket only what all of
+// its items allow, and an item that would leave nothing in common, or excludes the chosen method, stays out.
+describe("delivery methods by product", () => {
+  const book = "22222222-2222-4222-8222-222222222222", sofa = "33333333-3333-4333-8333-333333333333";
+  const limited: FulfillmentConfig = { ...config, productMethods: { [book]: [pickup], [sofa]: [courier] } };
+  const add = (h: ReturnType<typeof setup>, state: Snapshot, message: string, productId: string) =>
+    h.turn(state, message, [{ kind: "start", definitionId: "order", versionId: "v", evidence: message, initialFacts: [{ fieldId: key("productId"), value: productId, evidence: message }] }]);
+  const startWith = (h: ReturnType<typeof setup>, productId: string) => add(h, initialSnapshot("b", "c", "test"), "Dua këtë", productId);
+
+  it("a product with one allowed method skips the method question and orders with that method", () => {
+    const h = setup(limited);
+    const state = h.answer(startWith(h, book).state, "Ana, +355691234567", name).state;
+    expect(checkoutOf(state)!.status).toBe("waiting_approval");
+    expect(JSON.parse(String(h.approve(state).actions[0].input.fulfillment))).toEqual({ methodId: pickup, zoneId: null, paymentId: cash, fee: 0, fields: {} });
+  });
+
+  it("a product without a limit keeps every method; with a limited one in the basket only the common one is left", () => {
+    const h = setup(limited);
+    let state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567", name).state;
+    expect(h.asked(state)).toBe(ids.method);
+    state = add(h, state, "dhe librin", book).state;
+    const checkout = checkoutOf(state)!;
+    const definition = definitionFor(state, checkout, h.env);
+    expect(() => validateDefinition(definition)).not.toThrow();
+    expect(definition.fields.find(f => f.id === ids.method)?.options).toEqual(["Marrje në dyqan"]);
+    expect(checkout.status).toBe("waiting_approval");
+    expect(JSON.parse(String(h.approve(state).actions[0].input.fulfillment))).toMatchObject({ methodId: pickup, fee: 0 });
+  });
+
+  it("an item that cannot go with the others is not added, and the customer is told why", () => {
+    const h = setup(limited);
+    const first = startWith(h, sofa).state;
+    const added = add(h, first, "edhe librin", book);
+    expect(added.notices).toContainEqual(expect.objectContaining({ kind: "blocked", reason: "fulfillment_not_shared" }));
+    let state = h.answer(added.state, "Ana, +355691234567", name).state;
+    expect(h.asked(state)).toBe("customer_city");
+    state = h.answer(state, "Tiranë, Rr. 1", { customer_city: "Tiranë", customer_address: "Rr. 1" }).state;
+    const visible = recordPresentation(state, [checkoutOf(state)!.wait!.id], 10);
+    state = h.turn(visible, "jo", [{ kind: "skip_field", instanceId: checkoutOf(visible)!.id, waitId: checkoutOf(visible)!.wait!.id, evidence: "jo" }]).state;
+    state = h.answer(state, "Tiranë", { [ids.zone(config.methods[0])]: "Tiranë" }).state;
+    state = h.answer(state, "cash", { [ids.payment(config.methods[0])]: "Cash në dorëzim" }).state;
+    const order = h.approve(state).actions[0];
+    expect(JSON.parse(String(order.input.lines)).map((l: { productId: string }) => l.productId)).toEqual([sofa]);
+  });
+
+  it("an item that excludes the method the customer already chose is not added", () => {
+    const h = setup(limited);
+    let state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567", name).state;
+    state = h.answer(state, "me postë", { [ids.method]: "Postë Elite" }).state;
+    const added = add(h, state, "edhe librin", book);
+    expect(added.notices).toContainEqual(expect.objectContaining({ kind: "blocked", reason: "fulfillment_not_shared" }));
+    expect(definitionFor(added.state, checkoutOf(added.state)!, h.env).fields.find(f => f.id === ids.method)?.options).toEqual(["Postë Elite", "Marrje në dyqan"]);
+  });
+
+  it("a product whose methods are all switched off cannot be ordered", () => {
+    const h = setup({ ...config, productMethods: { [book]: [] } });
+    expect(startWith(h, book).notices).toContainEqual(expect.objectContaining({ kind: "blocked", reason: "fulfillment_unavailable" }));
+  });
+
+  it("finds the common methods, checks a product's limit, and tells the agent the limits of the products in context", () => {
+    expect(methodsForProducts(limited, [shirt]).map(m => m.id)).toEqual([courier, pickup]);
+    expect(methodsForProducts(limited, [shirt, book]).map(m => m.id)).toEqual([pickup]);
+    expect(methodsForProducts(limited, [book, sofa])).toEqual([]);
+    expect(productMethodsError(null, config.methods)).toBeNull();
+    expect(productMethodsError([pickup], config.methods)).toBeNull();
+    expect(productMethodsError([], config.methods)).toBe("product_methods_required");
+    expect(productMethodsError(["dddddddd-0000-4000-8000-000000000009"], config.methods)).toBe("invalid_product_methods");
+    expect(fulfillmentForAgent(limited, [shirt, book])?.productLimits).toEqual([{ productId: book, methods: ["Marrje në dyqan"] }]);
+    expect(fulfillmentForAgent(limited, [shirt])?.productLimits).toBeUndefined();
   });
 });

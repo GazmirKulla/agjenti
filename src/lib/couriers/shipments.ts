@@ -75,7 +75,7 @@ export async function prepareShipment(businessId: string, input: Input): Promise
   const byId = typeof input.orderId === "string" && /^[0-9a-f-]{36}$/i.test(input.orderId) ? input.orderId : null;
   if (!byId && (!Number.isSafeInteger(number) || number < 1)) throw new ShipmentError("Shkruaj numrin e porosisë (p.sh. 1003).");
   const courier = await loadCourierAuth(businessId).catch(() => { throw new ShipmentError("Llogaria e korrierit nuk u lexua. Provo përsëri."); });
-  if (!courier) throw new ShipmentError("Biznesi nuk ka lidhur Elite Post. Lidhe te Cilësimet → Dorëzimi dhe pagesa.");
+  if (!courier) throw new ShipmentError("Biznesi nuk ka lidhur Elite Post. Lidhe te Porositë → Cilësimet → Dorëzimi dhe pagesa.");
   const db = createServiceSupabase();
   const query = db.from("orders")
     .select("id,order_number,status,external_system,currency,total_amount,payment,delivery,fulfillment,customer:payload->customer,customers(display_name,phone),order_items(quantity,products(name)),updated_at")

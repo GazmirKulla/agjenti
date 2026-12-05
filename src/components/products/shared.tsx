@@ -21,7 +21,7 @@ export function ProductHeading({
   back?: boolean | { href: string; label: string };
   /** What the business calls its items (e.g. "Listimet" / "listim"). */
   names?: { plural: string; singular: string };
-  /** "add": only the add button, beside the title (the list keeps Struktura and the rest in its ⋯ menu); "none": no buttons. */
+  /** "add": Cilësimet and the add button, beside the title (the list keeps the rest in its ⋯ menu); "none": no buttons. */
   actions?: "all" | "add" | "none";
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -45,9 +45,9 @@ export function ProductHeading({
         >
           Më shumë
         </button>}
-        {actions === "all" && <Link className="btn btn-ghost" href={`/b/${slug}/products/structure`}>
-          Struktura
-        </Link>}
+        <Link className="btn btn-ghost" href={`/b/${slug}/products/structure`}>
+          <Icon name="settings" size={16} />Cilësimet
+        </Link>
         <Link className="btn btn-primary" href={`/b/${slug}/products/new`}>
           ＋ Shto {names.singular}
         </Link>

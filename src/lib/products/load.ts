@@ -6,11 +6,13 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { productCatalogColumns, type ProductRow, type Option } from "./catalog";
 import { loadItemSetup } from "@/lib/items/business";
 import { fieldUsage } from "@/lib/items/field-visibility";
+import { readFulfillmentConfig } from "@/lib/fulfillment/config";
+import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 /** The catalog with its stock columns; before the stock migration, without them. */
 async function readCatalog(businessId: string) {
   const db = createServiceSupabase();
   const read = (columns: string) => db.from("products").select(columns).eq("business_id", businessId).order("created_at", { ascending: false });
-  const counted = await read(`${productCatalogColumns},stock_mode,stock_quantity,agent_orders`);
+  const counted = await read(`${productCatalogColumns},stock_mode,stock_quantity,agent_orders,fulfillment_method_ids`);
   return (counted.error ? await read(productCatalogColumns) : counted) as unknown as { data: ProductRow[] | null; error: unknown };
 }
 async function readVariants(businessId: string) {
@@ -25,17 +27,22 @@ export const loadProducts = cache(async (slug: string) => {
   if (!user) redirect("/login");
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) redirect("/auth/continue");
-  const [products, choices, items, variants] = await Promise.all([
+  const [products, choices, items, variants, delivery] = await Promise.all([
     readCatalog(access.business.id),
     loadVisualFlowChoices(access.business.id),
     loadItemSetup(access.business.id),
     readVariants(access.business.id),
+    // The methods a product may be limited to; without them the product form leaves delivery out.
+    readFulfillmentConfig(access.business.id).then(c => c.methods.map((m): ProductDeliveryMethod => ({ id: m.id, label: m.label, kind: m.kind, isActive: m.isActive })))
+      .catch(() => null),
   ]);
   if (products.error)
     throw new Error("Nuk u ngarkua katalogu.");
   return {
     business: access.business,
     items,
+    /** The business's delivery methods (null: not read), for limiting a product to some of them. */
+    delivery,
     /** How often each field is filled across the catalog, for the product form. */
     usage: fieldUsage((products.data ?? []) as ProductRow[]),
     products: ((products.data ?? []) as ProductRow[]).map(product => {

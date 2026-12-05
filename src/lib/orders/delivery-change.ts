@@ -42,7 +42,7 @@ export async function prepareDeliveryChange(businessId: string, input: Input): P
   if (order.status === "pending_reconciliation") throw new DeliveryChangeError("Dërgimi i kësaj porosie te webi nuk është verifikuar ende. Kontrolloje para se ta ndryshosh.");
   let config: FulfillmentConfig | null;
   try { config = activeFulfillment(await readFulfillmentConfig(businessId)); } catch { throw new DeliveryChangeError("Dorëzimi dhe pagesa nuk u lexuan. Provo përsëri."); }
-  if (!config) throw new DeliveryChangeError("Biznesi nuk ka mënyra dorëzimi. Konfiguroji te Cilësimet → Dorëzimi dhe pagesa.");
+  if (!config) throw new DeliveryChangeError("Biznesi nuk ka mënyra dorëzimi. Konfiguroji te Porositë → Cilësimet → Dorëzimi dhe pagesa.");
   // The website prices and keeps its own delivery (contract 2.1): an order's delivery changes there.
   if (fromWebsite(config)) throw new DeliveryChangeError("Dorëzimi i kësaj porosie vjen nga webi i biznesit: ndryshohet te webi.");
   const current = (order.fulfillment ?? null) as { method_id?: string; zone_id?: string | null; label?: string; zone?: string | null } | null;

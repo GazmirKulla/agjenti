@@ -18,7 +18,7 @@ type Structure = {
 
 /**
  * Onboarding: the products' structure, confirmed before the dashboard opens. The same fields editor and
- * stock rules as Produktet → Struktura, with what the scan found on the business's pages to add. Each part
+ * stock rules as Produktet → Cilësimet, with what the scan found on the business's pages to add. Each part
  * saves on its own; "Vazhdo" moves on whether or not the owner changed anything.
  */
 export function ProductStructureStep({ slug, onDone }: { slug: string; onDone: () => void }) {
@@ -39,7 +39,7 @@ export function ProductStructureStep({ slug, onDone }: { slug: string; onDone: (
     <section className="onboarding-structure" aria-label="Struktura e produkteve">
       <p className="profile-review-lead">
         Kështu do të ruhen {structure.names.plural.toLocaleLowerCase("sq")} e tua. Çdo fushë është një e dhënë që Agjenti ua tregon klientëve
-        ose i pyet para porosisë. Ruaj çfarë të duhet; çdo gjë ndryshohet më vonë te {structure.names.plural} → Struktura.
+        ose i pyet para porosisë. Ruaj çfarë të duhet; çdo gjë ndryshohet më vonë te {structure.names.plural} → Cilësimet.
       </p>
       <ProductFieldsSettings slug={slug} fields={structure.fields} fixed={structure.fixed} suggested={structure.suggested} discovered={structure.discovered} />
       {structure.stock && (

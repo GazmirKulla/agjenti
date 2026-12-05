@@ -27,7 +27,7 @@ async function ownerOnly(businessId: string, userId: string) {
   const { data } = await createServiceSupabase().from("business_users").select("role").eq("business_id", businessId).eq("user_id", userId).maybeSingle();
   return data?.role === "owner" || await isPlatformAdmin(userId);
 }
-/** Delivery and payment (Cilësimet → Dorëzimi dhe pagesa): the whole configuration, owner only. */
+/** Delivery and payment (Porositë → Cilësimet → Dorëzimi dhe pagesa): the whole configuration, owner only. */
 export async function storeFulfillment(businessId: string, userId: string, raw: unknown): Promise<{ error: string } | { success: string }> {
   if (!await ownerOnly(businessId, userId)) return { error: "Vetëm pronari i ndryshon dorëzimin dhe pagesat." };
   const invalid = fulfillmentConfigError(raw);

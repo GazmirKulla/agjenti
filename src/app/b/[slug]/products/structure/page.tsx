@@ -12,6 +12,8 @@ import { fieldTemplateFor } from "@/lib/items/field-templates";
 import { supportedBusinessCategories } from "@/lib/onboarding/categories";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
+import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
+import { SettingsCard, SettingsRow } from "@/components/settings/card";
 
 /**
  * The shape of the business's products in one place: what it sells, the fields every product has,
@@ -24,10 +26,12 @@ export default async function ProductStructurePage({ params }: { params: Promise
   const access = await requireBusinessAccess(user.id, requested);
   if (!access) redirect("/auth/continue");
   const slug = access.business.slug;
-  const [items, view] = await Promise.all([
+  const [items, view, profile] = await Promise.all([
     loadItemSetup(access.business.id),
     agentProductView(createServiceSupabase(), access.business.id).catch(() => null),
+    loadDashboardProfile(access.business.id),
   ]);
+  const orders = profile.enabledModules.includes("orders");
   return (
     <>
       <ProductHeading
@@ -35,11 +39,11 @@ export default async function ProductStructurePage({ params }: { params: Promise
         names={items.names}
         actions="none"
         back={{ href: `/b/${slug}/products`, label: items.names.plural }}
-        title="Struktura"
+        title="Cilësimet"
         description="Çfarë shet biznesi, të dhënat e çdo artikulli, stoku dhe si i sheh Agjenti, në një vend."
       />
       <nav className="product-structure-nav" aria-label="Seksionet e strukturës">
-        <a href="#kind">Çfarë shet</a><a href="#fields">Fushat</a><a href="#stock">Stoku</a><a href="#agent-view-title">Si e sheh Agjenti</a>
+        <a href="#kind">Çfarë shet</a><a href="#fields">Fushat</a><a href="#stock">Stoku</a><a href="#agent-view-title">Si e sheh Agjenti</a>{orders && <a href="#product-related-title">Porositë dhe dorëzimi</a>}
       </nav>
       <div className="grid gap-5">
         <AgentProductView slug={slug} view={view} />
@@ -83,6 +87,11 @@ export default async function ProductStructurePage({ params }: { params: Promise
         {items.stockRead
           ? <StockSettingsForm settings={items.stock} action={saveStockSettings.bind(null, slug)} />
           : <p id="stock" className="form-feedback form-feedback-error" role="alert">Cilësimet e stokut nuk u lexuan. Rifresko faqen.</p>}
+        <SettingsCard id="product-related-title" icon="settings" title="Të lidhura">
+          {orders && <SettingsRow label="Cilësimet e porosive" href={`/b/${slug}/orders/settings`}>Marrja, pyetjet, dorëzimi, pagesa dhe korrieri</SettingsRow>}
+          <SettingsRow label="Lidhja me webin" href={`/b/${slug}/products?detail=website`}>Produktet dhe porositë nga faqja e biznesit</SettingsRow>
+          <SettingsRow label="Importo produkte" href={`/b/${slug}/products/imports`}>Nga një skedar, Instagram ose një katalog</SettingsRow>
+        </SettingsCard>
       </div>
     </>
   );

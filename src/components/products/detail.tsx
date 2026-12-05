@@ -28,7 +28,7 @@ type Tab = "overview" | "variants" | "stock" | "media" | "workflow";
 /** The product page in view mode, in the layout of the new design: a header with name, status and
  * a menu; tabs; a summary card with three tiles; the key data as label–value rows. "Përditëso"
  * opens the existing form (`?edit=1`), so every field keeps working as before. */
-export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage }: {
+export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null }: {
   slug: string;
   product: ProductRow;
   workflows: Option[];
@@ -42,6 +42,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   orderPreview?: OrderPreviewState | null;
   /** For the product editor that «Ndrysho» opens. */
   usage?: FieldUsage;
+  /** The business's delivery methods, to name the ones this product allows. */
+  delivery?: import("@/lib/fulfillment/model").ProductDeliveryMethod[] | null;
 }) {
   usePageAssistantContext({ entityType: "product", entityId: product.id, selectionLabel: product.name });
   const [tab, setTab] = useState<Tab>("overview");
@@ -195,7 +197,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
                   </tbody>
                 </table>
               </div>
-            ) : !lists.length && <p className="muted-copy">Ky produkt nuk ka ende variante. Shtoji te “Ndrysho”, ose shto fusha “Zgjedh klienti” te <Link className="inline-link" href={`/b/${slug}/products/structure#fields`}>Struktura</Link>.</p>}
+            ) : !lists.length && <p className="muted-copy">Ky produkt nuk ka ende variante. Shtoji te “Ndrysho”, ose shto fusha “Zgjedh klienti” te <Link className="inline-link" href={`/b/${slug}/products/structure#fields`}>Cilësimet</Link>.</p>}
           </section>
         </div>
       )}
@@ -263,6 +265,11 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
               <Link className="btn btn-ghost" href={edit("#product-process")}><Icon name="edit" size={15} /> Ndrysho</Link>
             </div>
             <ProductBusinessWorkflow slug={slug} workflow={businessWorkflow} product={product} />
+            {delivery && delivery.filter(m => m.isActive).length > 1 && <dl className="product-detail-rows">
+              <div><dt>Dorëzimi</dt><dd>{product.fulfillment_method_ids
+                ? delivery.filter(m => product.fulfillment_method_ids!.includes(m.id)).map(m => m.label).join(", ") || "Asnjë mënyrë aktive"
+                : "Me çdo mënyrë të biznesit"}</dd></div>
+            </dl>}
           </section>
           {preview}
         </div>

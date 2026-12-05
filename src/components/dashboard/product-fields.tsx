@@ -11,6 +11,8 @@ import { shownFieldKeys, type FieldUsage } from "@/lib/items/field-visibility";
 import type { ProductVariant } from "@/lib/products/variants";
 import { VariantEditor } from "@/components/products/variant-editor";
 import { StockSection } from "@/components/products/stock-section";
+import { ProductDelivery } from "@/components/products/product-delivery";
+import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 import { filledFields } from "@/lib/products/readiness";
 import type { StockMode, StockSettings } from "@/lib/products/stock";
 
@@ -27,6 +29,7 @@ type ProductFieldValues = {
   currency?: string | null;
   is_active?: boolean;
   agent_orders?: boolean;
+  fulfillment_method_ids?: string[] | null;
   attributes?: Record<string, string | number | boolean | string[]>;
   availability?: string;
   variants?: ProductVariant[];
@@ -57,6 +60,7 @@ export function ProductFields({
   usage,
   autoSuggest = false,
   stock,
+  delivery,
 }: {
   slug: string;
   product?: ProductFieldValues;
@@ -75,6 +79,8 @@ export function ProductFields({
   autoSuggest?: boolean;
   /** How the business counts stock; without it the form has no stock section. */
   stock?: StockSettings;
+  /** The business's delivery methods; with two or more the product may be limited to some of them. */
+  delivery?: ProductDeliveryMethod[] | null;
 }) {
   const showAvailability = !creating && (itemKind(kind ?? "product").availability.length > 1);
   const kindDefinition = kind ? itemKind(kind) : null;
@@ -341,6 +347,7 @@ export function ProductFields({
 
       <fieldset id="product-process" className="grid gap-3">
         <legend className="font-semibold">Si e porosit klienti</legend>
+        {delivery && <ProductDelivery slug={slug} methods={delivery} allowed={product?.fulfillment_method_ids} />}
         <ProductBusinessWorkflow slug={slug} workflow={workflows.find(w => w.businessWorkflow)?.businessWorkflow} product={product?.id ? { ...product, id: product.id } : undefined} />
         {itemDefinition && askFields(fields).length > 0 && <div className="grid gap-2">
           <span>Çfarë e pyet Agjenti klientin për këtë produkt <span className="muted-copy">(pas zgjedhjes, para përmbledhjes së porosisë)</span></span>

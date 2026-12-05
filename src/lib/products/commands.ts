@@ -29,8 +29,23 @@ import { requireCatalogActivation } from "./activation";
 import type { ParsedStock } from "./parse";
 import { keepProductPhoto, keepProductPhotos } from "./photo-copy";
 import { raisedCode } from "@/lib/supabase/errors";
+import { readFulfillmentConfig } from "@/lib/fulfillment/config";
+import { productMethodsError } from "@/lib/fulfillment/model";
 
 type ParsedProduct = Exclude<ReturnType<typeof parseProductForm>, { error: string }>;
+
+const productMethodsMessages: Record<string, string> = {
+  product_methods_required: "Zgjidh të paktën një mënyrë dorëzimi për produktin, ose «Me çdo mënyrë».",
+  invalid_product_methods: "Një mënyrë dorëzimi nuk është më te Porositë → Cilësimet. Rifresko faqen.",
+};
+/** A product limited to some delivery methods names only methods of this business (the database trusts the ids). */
+async function productMethodsCheck(businessId: string, parsed: ParsedProduct): Promise<string | null> {
+  if (parsed.fulfillmentMethodIds === undefined || parsed.fulfillmentMethodIds === null) return null;
+  let methods: { id: string }[];
+  try { methods = (await readFulfillmentConfig(businessId)).methods; } catch { return "Mënyrat e dorëzimit nuk u lexuan. Provo përsëri."; }
+  const code = productMethodsError(parsed.fulfillmentMethodIds, methods);
+  return code ? productMethodsMessages[code] : null;
+}
 
 /**
  * Photos from outside are kept in the platform's storage before they are saved (an Instagram link expires): the
@@ -61,6 +76,7 @@ function rowFromParsed(
     currency: parsed.currency,
     is_active: parsed.isActive,
     ...(parsed.agentOrders === null ? {} : { agent_orders: parsed.agentOrders }),
+    ...(parsed.fulfillmentMethodIds === undefined ? {} : { fulfillment_method_ids: parsed.fulfillmentMethodIds }),
     ...(parsed.itemKind ? { item_kind: parsed.itemKind, attributes: parsed.attributes, availability: parsed.availability } : {}),
     updated_at: new Date().toISOString(),
     ...(source ? { source } : {}),
@@ -76,6 +92,8 @@ export async function createProduct(
 
   const parsed = parseProductForm(form, { fields: (await loadItemSetup(access.business.id)).fields });
   if ("error" in parsed) return parsed;
+  const methodsProblem = await productMethodsCheck(access.business.id, parsed);
+  if (methodsProblem) return { error: methodsProblem };
   // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
   await keepParsedPhotos(access.business.id, parsed);
   if (form.get("save_mode") === "draft") parsed.isActive = false;
@@ -118,6 +136,8 @@ export async function updateProduct(
 
   const parsed = parseProductForm(form, { fields: (await loadItemSetup(access.business.id)).fields });
   if ("error" in parsed) return parsed;
+  const methodsProblem = await productMethodsCheck(access.business.id, parsed);
+  if (methodsProblem) return { error: methodsProblem };
   // A photo from outside is kept in the platform's storage before it is saved (an Instagram link expires).
   await keepParsedPhotos(access.business.id, parsed);
   if (form.get("save_mode") === "draft") parsed.isActive = false;

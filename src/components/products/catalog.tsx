@@ -190,7 +190,6 @@ export function ProductCatalog({
     { group: "Shto", label: "Ngarko CSV", href: `/b/${slug}/products/new?method=csv` },
     { group: "Shto", label: "Nga Instagram", href: `/b/${slug}/products/new?method=instagram` },
     { group: "Shto", label: "Importo / lidh katalog", href: `/b/${slug}/products/imports` },
-    { group: "Cilësimet", label: "Struktura", hint: "Llojet, fushat dhe stoku i produkteve", href: `/b/${slug}/products/structure` },
     // Deleting is never a menu item: it starts from a selection, in the bar that shows what is selected.
     {
       group: "Veprime",

@@ -69,9 +69,10 @@ export default async function SettingsPage({
           <SettingsRow label="Profili publik" href={`/b/${slug}/agents/business`}>Përshkrimi, kontaktet, adresa dhe orari</SettingsRow>
           <SettingsRow label="Njohuritë" href={`/b/${slug}/knowledge`}>Çmimet, faktet dhe pyetjet e shpeshta</SettingsRow>
         </SettingsCard>
-        <SettingsCard id="product-structure-link-title" icon="products" title="Struktura"
-          description={`Çfarë shet biznesi, fushat e çdo artikulli, stoku dhe si i sheh Agjenti, në një vend te ${items.names.plural}.`}>
-          <SettingsRow label="Struktura e artikujve" href={`/b/${slug}/products/structure`}>Fushat, zgjedhjet e klientit dhe stoku</SettingsRow>
+        <SettingsCard id="product-structure-link-title" icon="products" title="Produktet dhe porositë"
+          description="Cilësimet e tyre janë te faqet e veta, te butoni Cilësimet.">
+          <SettingsRow label={`${items.names.plural} → Cilësimet`} href={`/b/${slug}/products/structure`}>Fushat, zgjedhjet e klientit dhe stoku</SettingsRow>
+          <SettingsRow label="Cilësimet e porosive" href={`/b/${slug}/orders/settings`}>Marrja, pyetjet, dorëzimi, pagesa dhe korrieri</SettingsRow>
         </SettingsCard>
       </div>
     </>

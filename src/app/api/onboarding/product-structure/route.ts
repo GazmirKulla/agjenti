@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
 /**
  * The app's onboarding saves the structure the owner confirmed: `{ fields?, stock? }` with the whole field list
- * and the stock rules. Owner only, validated by the same stores as Produktet → Struktura.
+ * and the stock rules. Owner only, validated by the same stores as Produktet → Cilësimet.
  */
 export async function POST(request: Request) {
   if (!permittedWrite(request)) return NextResponse.json({ error: "Kërkesë e palejuar." }, { status: 403 });

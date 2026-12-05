@@ -13,6 +13,7 @@ export function BehaviorOrders({ business, userId, embedded = false }: { busines
     <AgentSpace test={<TopicTest slug={business.slug} businessId={business.id} businessName={business.name} userId={userId} />}>
       <ProductsSummary slug={business.slug} businessId={business.id} />
       <AgentCapabilities slug={business.slug} businessId={business.id} sections={["orders", "orderStatus"]} />
+      <p className="muted-copy topic-handoff-link">Dorëzimi, pagesa dhe korrieri, bashkë me këto cilësime: <Link className="inline-link" href={`/b/${business.slug}/orders/settings`}>Porositë → Cilësimet →</Link></p>
       {/* Handing the conversation to staff applies to every topic: it lives in one place. */}
       <p className="muted-copy topic-handoff-link">Kur Agjenti ia kalon bisedën stafit dhe çfarë i thotë klientit: <Link className="inline-link" href={`/b/${business.slug}/agents${embedded ? "/process?tab=communication" : ""}#capability-handoff`}>Si flet dhe kur thërret stafin →</Link></p>
       <ConfigurationHistory slug={business.slug} businessId={business.id} />

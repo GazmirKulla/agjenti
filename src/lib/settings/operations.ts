@@ -100,7 +100,7 @@ export async function executeSettingsOperation(businessId: string, userId: strin
     if (JSON.stringify(snapshot.fulfillment) !== JSON.stringify(current)) throw new SettingsError("Dorëzimi dhe pagesat ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
     const saved = await storeFulfillment(businessId, userId, { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments });
     if ("error" in saved) throw new SettingsError(saved.error);
-    return { message: saved.success, path: "settings/fulfillment" };
+    return { message: saved.success, path: "orders/settings" };
   }
   const current = await readBusinessSettings(businessId);
   const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);

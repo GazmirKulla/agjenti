@@ -6,7 +6,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { DELIVERY_FIELDS, FEE_MODES, fulfillmentConfigError, METHOD_KINDS, PAYMENT_KINDS, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "./model";
 
 /**
- * Cilësimet → Dorëzimi dhe pagesa → «Plotëso nga njohuritë»: the delivery and payment the business's active knowledge
+ * Porositë → Cilësimet → Dorëzimi dhe pagesa → «Plotëso nga njohuritë»: the delivery and payment the business's active knowledge
  * describes, read by meaning, as a draft the owner reviews before saving. Only what an entry states, with a quote the
  * server finds in that entry, is kept. Reads only; nothing is saved here.
  */

@@ -59,6 +59,7 @@ export default async function NewProductPage({
           fields={data.items.fields}
           usage={data.usage}
           stock={data.items.stock}
+          delivery={data.delivery}
         />
       ) : method === "website" ? (
         <ProductFromWebsite slug={slug} workflows={data.workflows} kind={data.items.kind.id} fields={data.items.fields} usage={data.usage} />

@@ -24,6 +24,7 @@ export function ProductEditor({
   usage,
   draft,
   stock,
+  delivery,
 }: {
   slug: string;
   product?: ProductRow;
@@ -36,6 +37,8 @@ export function ProductEditor({
   draft?: Partial<ProductRow>;
   /** How the business counts stock; the form's stock section follows it. */
   stock?: import("@/lib/products/stock").StockSettings;
+  /** The business's delivery methods, for limiting the product to some of them. */
+  delivery?: import("@/lib/fulfillment/model").ProductDeliveryMethod[] | null;
 }) {
   const initial = product ?? draft;
   usePageAssistantContext(product ? { entityType: "product", entityId: product.id, selectionLabel: product.name } : {});
@@ -145,6 +148,7 @@ export function ProductEditor({
               usage={usage}
               autoSuggest={!!draft}
               stock={stock}
+              delivery={delivery}
               creating={!product}
               photoAside
             />

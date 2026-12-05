@@ -100,10 +100,12 @@ export default async function OrdersPage({
       <PageHeading
         title="Porositë"
         description="Ndiq porositë e krijuara nga bisedat me klientët."
-      />
+      >
+        <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
+      </PageHeading>
       {localOrders !== null && <p className="muted-copy mb-3">
         {localOrders ? "Agjenti e regjistron porosinë sapo klienti konfirmon përmbledhjen." : "Agjenti vetëm mbledh kërkesën: stafi e shqyrton te biseda dhe e regjistron."}{" "}
-        <Link className="inline-link" href={`/b/${slug}/agents/process?tab=orders`}>Ndrysho te Sjellja →</Link>
+        <Link className="inline-link" href={`/b/${slug}/orders/settings#order-intake`}>Ndrysho →</Link>
       </p>}
       <RecordBrowser
         listTitle="Të gjitha porositë"

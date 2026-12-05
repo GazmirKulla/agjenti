@@ -23,7 +23,15 @@ export type FulfillmentMethod = {
   externalId?: string | null;
 };
 export type PaymentMethod = { id: string; kind: typeof PAYMENT_KINDS[number]; label: string; instructions: string | null; isActive: boolean; externalId?: string | null };
-export type FulfillmentConfig = { methods: FulfillmentMethod[]; payments: PaymentMethod[] };
+export type FulfillmentConfig = { methods: FulfillmentMethod[]; payments: PaymentMethod[];
+  /** For the checkout only: the methods each limited product allows (products.fulfillment_method_ids); a product not
+   * listed allows every method. The database checks the same rule (fulfillment_not_allowed). */
+  productMethods?: Record<string, string[]>;
+};
+/** A method as the product form offers it, for limiting a product to some methods. */
+export type ProductDeliveryMethod = Pick<FulfillmentMethod, "id" | "label" | "kind" | "isActive">;
+/** At most this many products limited to some methods are read for a conversation's checkout. */
+export const MAX_LIMITED_PRODUCTS = 5000;
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,6 +42,21 @@ export function activeFulfillment(config: FulfillmentConfig | null | undefined):
   const payments = config.payments.filter(p => p.isActive);
   const methods = config.methods.filter(m => m.isActive).map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => payments.some(p => p.id === id)) }));
   return methods.length ? { methods, payments } : null;
+}
+
+/** The methods every one of these products allows (the configuration's own order); all of them when none is limited. */
+export function methodsForProducts(config: FulfillmentConfig, productIds: readonly string[]): FulfillmentMethod[] {
+  const limits = productIds.flatMap(id => config.productMethods?.[id] ? [config.productMethods[id]] : []);
+  return config.methods.filter(m => limits.every(allowed => allowed.includes(m.id)));
+}
+
+/** A product's own delivery limit as the product form sends it: null for every method, or the chosen ids of this
+ * business's methods (at least one). Returns the error code for anything else. */
+export function productMethodsError(ids: readonly string[] | null, methods: readonly Pick<FulfillmentMethod, "id">[]): string | null {
+  if (ids === null) return null;
+  if (!ids.length) return "product_methods_required";
+  if (ids.length > MAX_METHODS || new Set(ids).size !== ids.length || ids.some(id => !uuidPattern.test(id) || !methods.some(m => m.id === id))) return "invalid_product_methods";
+  return null;
 }
 
 /** Whether the business website declared these methods: they change there, and the website computes their fee. */
@@ -80,11 +103,15 @@ export function fulfillmentConfigError(value: unknown): string | null {
 }
 
 
-/** The configuration as the agent reads it: what it may say about delivery and payment, and nothing else. */
-export function fulfillmentForAgent(config: FulfillmentConfig | null) {
+/** The configuration as the agent reads it: what it may say about delivery and payment, and nothing else.
+ * `productIds`: the catalog products in this turn's context; those limited to some methods are listed with them. */
+export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds: readonly string[] = []) {
   const active = activeFulfillment(config);
   if (!active) return null;
+  const limits = productIds.flatMap(id => config?.productMethods?.[id]
+    ? [{ productId: id, methods: active.methods.filter(m => config.productMethods![id].includes(m.id)).map(m => m.label) }] : []);
   return {
+    ...(limits.length ? { productLimits: limits } : {}),
     methods: active.methods.map(m => ({
       kind: m.kind, label: m.label, eta: m.eta, notes: m.notes,
       fee: m.feeMode === "none" ? 0 : m.feeMode === "flat" ? m.flatFee : null,
