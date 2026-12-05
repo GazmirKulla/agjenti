@@ -229,7 +229,7 @@ export const businessCapabilities: CapabilityModule[] = [
     name: "Raportet dhe Aktiviteti",
     items: [
       ["po", "Shfaq aktivitetin e periudhës me karta dhe lidhje te seksionet e biznesit"],
-      ["po", "Njoftimet për vëmendje"],
+      ["pjes", "Ndjekja ditore është publikuar. Sipas raportimit të pronarit, Filiz Store po e provon gjatë verifikimit 7-ditor. Interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim janë provuar lokalisht. Aktivizimi i secilit detektor kërkon zgjedhjen e biznesit nga administratori."],
       ["po", "Bisedat e fundit"],
       ["jo", "Suksesi i Agjentit në procese"],
       ["jo", "Pyetjet që Agjenti nuk diti, me propozim për njohuri të reja"],
@@ -368,7 +368,7 @@ export const mainProblems: { title: string; detail: string }[] = [
   { title: "Komentet në Instagram injorohen.", detail: "Webhook-u merr vetëm mesazhet në DM; komentet si “Sa kushton?” nën postime nuk i arrijnë Agjentit, ndonëse aty nis shumica e shitjeve." },
   { title: "Porosia nuk ka kuponë, ankesa apo kthime.", detail: "Shporta merr deri në 10 artikuj në një porosi, por kuponët, ankesat dhe kthimet i kalojnë stafit." },
   { title: "Agjenti nuk i sheh fotot.", detail: "Në Instagram dhe WhatsApp, kur klienti dërgon foto, Agjenti e di vetëm që u dërgua; mesazhet zanore dhe zërin e videove i kthen në tekst, por figurën e videos nuk e sheh. Në prova (Chat Lab) fotot i sheh, ndaj prova duket më mirë se realiteti." },
-  { title: "Agjenti nuk rikthehet te klienti.", detail: "Kur klienti e lë porosinë ose rezervimin në mes, askush nuk e kujton. Njoftimet i shkojnë vetëm pronarit, për lead-et pa përgjigje." },
+  { title: "Agjenti nuk rikthehet te klienti.", detail: "Kur klienti e lë porosinë ose rezervimin në mes, askush nuk e kujton. Ndjekja e interesave pa përgjigje është provuar lokalisht dhe i drejtohet pronarit." },
   { title: "Burimet rilexohen, por pa krahasim të plotë.", detail: "Rifreskimi (me dorë, nga Asistenti ose çdo javë) sjell propozime për çfarë është e re ose ndryshe dhe shënon njohuritë që faqja nuk i thotë më, por Instagram-i lexohet vetëm nga postimet e fundit dhe një profil publik lexohet vetëm një herë." },
   { title: "Bashkimi i propozimeve nga burimet humbet evidencën origjinale.", detail: "Riorganizimi i propozimeve nga website-i dhe Instagram-i ruan tekstin e rishkruar si evidencë me referencë të përgjithshme. Kur modeli identifikon të dy burimet, elementi ruhet me etiketën e website-it. Kjo e kufizon kontrollin e faktit kundrejt burimit ku është gjetur." },
   { title: "Varësia nga OpenAI pa sinjal.", detail: "Kur mbarojnë kreditë, ndalet gjithçka dhe pronari nuk paralajmërohet." },

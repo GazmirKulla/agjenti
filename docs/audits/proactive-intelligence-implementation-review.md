@@ -1,5 +1,7 @@
 # Proactive intelligence: implementation review (4 Dec 2026)
 
+**5 December update.** The owner reports both Coolify tasks were configured and manually ran successfully, with production records verified by Claude. Knowledge Review took 39 seconds and reported findings in two businesses. The Filiz Store owner enabled the daily monitor and the stale platform-admin preference was disabled. The seven-day Phase 0 production acceptance window is still open. Phase 1 has been implemented and tested locally with the detectors disabled by default. See the [validation and rollout plan](proactive-intelligence-phase-1-plan.md) for current status. The assessment below describes the 4 December snapshot.
+
 **Type:** assessment only. Nothing was changed in code, data or deployment for this review.
 
 **Scope:** the work since the owner approved phase 0 ("Proceed with Phase 0 and, after validating its acceptance criteria, Phase 1").

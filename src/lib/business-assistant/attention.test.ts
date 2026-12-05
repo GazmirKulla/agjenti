@@ -5,13 +5,13 @@ vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess:m.access }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:m.from }) }));
 import { attentionFingerprint, loadAttention, recordAttentionFeedback } from "./attention";
 beforeEach(() => {
-  vi.clearAllMocks(); m.reads=[]; m.inserts=[]; m.data={}; m.fail="";
+  vi.clearAllMocks(); m.reads=[]; m.inserts=[]; m.data={businesses:{attention_detectors:[],attention_detector_revision:0}}; m.fail="";
   m.user.mockResolvedValue({data:{user:{id:"owner"}},error:null});
   m.access.mockResolvedValue({business:{id:"tenant",slug:"canonical"}});
   m.rpc.mockResolvedValue({data:true,error:null});
   m.from.mockImplementation((table:string) => {
     const filters:[string,unknown][]=[];m.reads.push({table,filters});
-    const result=()=>({data:m.data[table]??null,count:(m.data[`${table}#count`] as number|undefined)??0,error: m.fail===table ? {message:"unavailable"}:null});
+    const result=()=>({data:table==="latest_attention_feedback" ? (m.data[table] as Record<string, unknown>[] ?? []).filter(row => filters.every(([key,value]) => !(key in row) || row[key] === value)) : m.data[table]??null,count:(m.data[`${table}#count`] as number|undefined)??0,error: m.fail===table ? {message:"unavailable"}:null});
     const q={insert:async(row:Record<string,unknown>)=>{m.inserts.push({table,row});return {error:m.fail===table?{message:"unavailable"}:null};},select:()=>q,eq:(key:string,value:unknown)=>{filters.push([key,value]);return q;},in:()=>q,is:()=>q,gt:()=>q,order:()=>q,limit:()=>q,or:()=>q,
       maybeSingle:async()=>result(),single:async()=>result(),then:(resolve:(r:unknown)=>unknown)=>Promise.resolve(result()).then(resolve)};
     return q;
@@ -48,10 +48,10 @@ const withSyncErrors = () => { m.data["bookings#count"] = 2; };
 
 it("hides an item the owner dismissed while it is unchanged, and shows it again once it changes", async () => {
   withSyncErrors();
-  m.data.business_attention_feedback = [{ source_id: "booking:sync", state: "dismissed", fingerprint: attentionFingerprint(syncItem), snoozed_until: null, created_at: "2026-12-04T10:00:00Z" }];
+  m.data.latest_attention_feedback = [{ source_id: "booking:sync", state: "dismissed", fingerprint: attentionFingerprint(syncItem), snoozed_until: null, created_at: "2026-12-04T10:00:00Z" }];
   expect((await loadAttention("alias")).items.map(item => item.id)).not.toContain("booking:sync");
-  expect(m.reads.find(r => r.table === "business_attention_feedback")?.filters).toEqual(expect.arrayContaining([["business_id", "tenant"], ["user_id", "owner"]]));
-  m.data.business_attention_feedback = [{ source_id: "booking:sync", state: "dismissed", fingerprint: attentionFingerprint({ ...syncItem, title: "1 rezervim me gabim sinkronizimi" }), snoozed_until: null, created_at: "2026-12-04T10:00:00Z" }];
+  expect(m.reads.find(r => r.table === "latest_attention_feedback")?.filters).toEqual(expect.arrayContaining([["business_id", "tenant"], ["user_id", "owner"]]));
+  m.data.latest_attention_feedback = [{ source_id: "booking:sync", state: "dismissed", fingerprint: attentionFingerprint({ ...syncItem, title: "1 rezervim me gabim sinkronizimi" }), snoozed_until: null, created_at: "2026-12-04T10:00:00Z" }];
   expect((await loadAttention("alias")).items.map(item => item.id)).toContain("booking:sync");
 });
 
@@ -83,8 +83,34 @@ it("computes the same fingerprint as the SQL daily check", async () => {
   // The latest definition of record_attention_check uses that expression for every item it fingerprints.
   const latest = readdirSync("supabase/migrations").filter(name => name.endsWith(".sql")).sort().reverse()
     .map(name => readFileSync(`supabase/migrations/${name}`, "utf8").replace(/--[^\n]*/g, "")).find(sql => sql.includes("function public.record_attention_check"))!;
-  const calls = latest.split("md5(").length - 1;
+  expect(latest).toContain("then md5(item->>'id')");
+  expect(latest).toContain("public.attention_item_fingerprint(prior)=fp");
+  expect(latest).toContain("fp:=public.attention_item_fingerprint(item)");
+  expect(latest).toContain("public.attention_item_fingerprint(previous),'evidence'");
+  const calls = latest.replace("md5(item->>'id')", "").split("md5(").length - 1;
   const canonical = [...latest.matchAll(/md5\(coalesce\((item|previous)->>'title', ''\) \|\| E'\\n' \|\| coalesce\(\1->>'detail', ''\)\)/g)].length;
   expect(calls).toBeGreaterThan(0);
   expect(canonical, "every md5( in record_attention_check is the fingerprint expression").toBe(calls);
+});
+
+it("Home sees a monitored recurrence after the SQL evidence resolved the original dismissal", async () => {
+  withSyncErrors();
+  const common = { business_id: "tenant", user_id: "owner", source_id: "booking:sync",
+    fingerprint: attentionFingerprint(syncItem), snoozed_until: null };
+  m.data.latest_attention_feedback = [
+    { ...common, state: "resolved", origin: "evidence", created_at: "2026-12-04T12:00:00Z" },
+    { ...common, state: "dismissed", origin: "owner", created_at: "2026-12-04T10:00:00Z" },
+  ];
+  expect((await loadAttention("alias")).items.map(item => item.id)).toContain("booking:sync");
+});
+
+it("keeps detector notice identity when the same object's title, detail, urgency or navigation changes", () => {
+  const item = { id: "lead:17", kind: "waiting_lead" as const, title: "Interesuar", detail: "Pritje", href: "/inbox/17", action: "Hap" };
+  expect(attentionFingerprint(item)).toBe(attentionFingerprint({ ...item, title: "Waiting lead", detail: "Waiting" }));
+  expect(attentionFingerprint(item)).not.toBe(attentionFingerprint({ ...item, id: "lead:18" }));
+});
+
+it("keeps an unreadable detector configuration distinct from an empty allowlist", async () => {
+  m.data.businesses = null;
+  expect((await loadAttention("alias")).unavailable).toContain("Cilësimet e ndjekjes");
 });

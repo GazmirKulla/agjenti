@@ -6,11 +6,17 @@ import { hasRecoverableWork } from "./persistence-model";
 import { createHash } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { applyOwnerFeedback, SNOOZE_HOURS, workflowNeedsAttention, type AttentionItem, type AttentionSnapshot, type FeedbackRow, type OwnerFeedback } from "./attention-model";
+import { readDetectors, type EvidenceScope } from "./attention-detectors";
+import { ATTENTION_LIMIT, detectorLabels, isDetector, type Detector } from "./attention-model";
 import { openReviewFindings } from "@/lib/knowledge/review-check";
 
 /** Each source is read through the current user's RLS, scoped again by business.
  * No task/status copies, provider calls or business writes are made by a refresh. */
 export async function loadAttention(slug: string, request?: Request): Promise<AttentionSnapshot> {
+  return (await readVisibleAttention(slug, request)).snapshot;
+}
+
+async function readVisibleAttention(slug: string, request?: Request) {
   const identity = await authenticatedReadClient(request);
   if (!identity) throw new BriefingError(401);
   const { db, user } = identity;
@@ -20,17 +26,23 @@ export async function loadAttention(slug: string, request?: Request): Promise<At
   const membership = await db.rpc("current_user_module_allowed", { p_business: access.business.id, p_module: "inbox" });
   if (membership.error) throw new BriefingError(503);
   if (membership.data !== true) throw new BriefingError(403);
-  const feedback = await readOwnerFeedback(access.business.id, user.id);
-  return { ...snapshot, items: applyOwnerFeedback(snapshot.items, feedback, attentionFingerprint, Date.now()) };
+  const feedback = await readOwnerFeedback(access.business.id, user.id, snapshot.items);
+  const { counts, unavailable, checkedAt } = snapshot;
+  const more = Object.fromEntries(Object.entries(counts).map(([kind,count]) => [kind, Math.max(0, count - ATTENTION_LIMIT)]));
+  return { businessId: access.business.id, userId: user.id, snapshot: { counts, more, unavailable, checkedAt, items: applyOwnerFeedback(snapshot.items, feedback, attentionFingerprint, Date.now()) } };
 }
 
-/** The item as the owner saw it: the same as the SQL monitor's md5(title || E'\n' || detail). */
-export const attentionFingerprint = (item: Pick<AttentionItem, "title" | "detail">) => createHash("md5").update(`${item.title}\n${item.detail}`).digest("hex");
+/** Keep legacy aggregate changes significant. A detector's object identity survives copy and severity changes. */
+export function attentionFingerprint(item: Pick<AttentionItem,"title"|"detail"> & Partial<Pick<AttentionItem,"kind"|"id">>) {
+  const value = item.kind && isDetector(item.kind) && item.id ? item.id : item.title + "\n" + item.detail;
+  return createHash("md5").update(value).digest("hex");
+}
 
 /** The owner's own choices, latest first; a business's items are never read across owners. */
-async function readOwnerFeedback(businessId: string, userId: string): Promise<FeedbackRow[]> {
-  const { data, error } = await createServiceSupabase().from("business_attention_feedback").select("source_id,state,fingerprint,snoozed_until,created_at")
-    .eq("business_id", businessId).eq("user_id", userId).eq("origin", "owner").order("created_at", { ascending: false }).limit(500);
+export async function readOwnerFeedback(businessId: string, userId: string, items: AttentionItem[]): Promise<FeedbackRow[]> {
+  if (!items.length) return [];
+  const { data, error } = await createServiceSupabase().from("latest_attention_feedback").select("source_id,state,fingerprint,snoozed_until,created_at")
+    .eq("business_id", businessId).eq("user_id", userId).in("source_id", items.map(item => item.id));
   if (error) throw new BriefingError(503);
   return data ?? [];
 }
@@ -52,23 +64,34 @@ export async function recordAttentionFeedback(slug: string, sourceId: string, fe
   const item = snapshot.items.find(candidate => candidate.id === sourceId);
   // Gone since the owner's page was read (resolved, or never this business's): nothing to record.
   if (!item) throw new BriefingError(409);
-  const { error } = await createServiceSupabase().from("business_attention_feedback").insert({
+  const row = {
     business_id: access.business.id, user_id: user.id, source_id: item.id, kind: item.kind, state: feedback.state,
     reason: feedback.state === "dismissed" ? feedback.reason : null, fingerprint: attentionFingerprint(item),
     snoozed_until: feedback.state === "snoozed" ? new Date(Date.now() + SNOOZE_HOURS * 3600_000).toISOString() : null,
-  });
-  if (error) throw new BriefingError(503);
+  };
+  const service = createServiceSupabase();
+  if (isDetector(item.kind)) {
+    const saved = await service.rpc("record_detector_feedback", { p_business: row.business_id, p_user: row.user_id,
+      p_revision: snapshot.revision, p_choice: row });
+    if (saved.error) throw new BriefingError(503);
+    if (saved.data !== true) throw new BriefingError(409);
+  } else {
+    const { error } = await service.from("business_attention_feedback").insert(row);
+    if (error) throw new BriefingError(503);
+  }
 }
 /** Internal source reader, shared with the authenticated route and scheduled monitor.
  * Callers establish the scope; every private source is also filtered by owner. */
-export async function readAttentionEvidence(db: SupabaseClient, scope: { businessId: string; userId: string; slug: string }): Promise<AttentionSnapshot> {
+export async function readAttentionEvidence(db: SupabaseClient, scope: EvidenceScope) {
   const businessId = scope.businessId, user = { id: scope.userId };
   const base = `/b/${encodeURIComponent(scope.slug)}`;
+  const truncated: string[] = [];
   const sources: { name: string; read: () => Promise<AttentionItem[]> }[] = [
     { name: "Planet me hapa", read: async () => {
       const result = await db.from("business_operation_plans").select("id,title,state").eq("business_id", businessId).eq("user_id", user.id)
         .in("state", ["pending", "blocked"]).order("updated_at", { ascending: false }).limit(20);
       if (result.error) throw result.error;
+      if (result.data?.length === 20) truncated.push("operation_plan");
       return (result.data ?? []).map(plan => ({ id: `operation-plan:${plan.id}`, kind: "operation_plan" as const, title: plan.title,
         detail: `Plani ${plan.id}: ${plan.state === "blocked" ? "kërkon kontroll të hapit të ndërprerë" : "pret konfirmimin tënd"}.`,
         href: `${base}/activity`, action: "Shiko punët" }));
@@ -80,6 +103,7 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
         .is("deleted_at", null).is("archived_at", null).gt("plan_revision", 0)
         .order("updated_at", { ascending: false }).limit(20);
       if (result.error) throw result.error;
+      if (result.data?.length === 20) truncated.push("conversation");
       const plans = await Promise.all((result.data ?? []).map(async conversation => {
         const plan = await db.from("assistant_plan_snapshots").select("snapshot")
           .eq("conversation_id", conversation.id).eq("revision", conversation.plan_revision).maybeSingle();
@@ -112,6 +136,7 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
     { name: "Udhëzimet e Agjentit", read: async () => {
       const result = await db.from("ai_agents").select("id,name").eq("business_id", businessId).not("configuration_draft", "is", null).limit(2);
       if (result.error) throw result.error;
+      if (result.data?.length === 2) truncated.push("agent_draft");
       return (result.data ?? []).map(agent => ({ id: `agent-draft:${agent.id}`, kind: "agent_draft" as const, title: `Ndryshime të pazbatuara te udhëzimet e ${agent.name}`,
         detail: "Agjenti nuk i përdor ende. Zbatoji ose hidhi poshtë te Agjenti → Si flet dhe kur thërret stafin.", href: `${base}/agents`, action: "Shqyrto ndryshimet" }));
     } },
@@ -159,8 +184,44 @@ export async function readAttentionEvidence(db: SupabaseClient, scope: { busines
         href: `${base}/agents/learn?tab=shqyrtim#pyetjet`, action: "Përgjigju" }] : [];
     } },
   ];
-  const results = await Promise.allSettled(sources.map(source => source.read()));
-  return { items: results.flatMap(result => result.status === "fulfilled" ? result.value : []),
-    unavailable: results.flatMap((result, index) => result.status === "rejected" ? [sources[index].name] : []),
-    checkedAt: new Date().toISOString() };
+  const [results, detectors] = await Promise.all([Promise.allSettled(sources.map(source => source.read())),
+    readDetectors(db, scope).catch(() => null)]);
+  const items = results.flatMap(result => result.status === "fulfilled" ? result.value : []);
+  const unavailable = results.flatMap((result, index) => result.status === "rejected" ? [sources[index].name] : []);
+  const resolved: string[] = [];
+  const counts: Partial<Record<Detector, number>> = {};
+  const retain = (scope.previous ?? []).filter(item => truncated.includes(item.kind)).map(item => item.id);
+  for (const run of detectors?.runs ?? []) {
+    if (run.result) {
+      items.push(...run.result.items);
+      counts[run.kind] = run.result.count;
+      retain.push(...run.result.retain);
+      resolved.push(...run.result.resolved);
+    } else unavailable.push(detectorLabels[run.kind]);
+  }
+  if (!detectors) unavailable.push("Cilësimet e ndjekjes");
+  return { items, unavailable, counts, retain, resolved, revision: detectors?.revision ?? 0, runs: detectors?.runs ?? [],
+    checkedAt: new Date(scope.now ?? Date.now()).toISOString() };
+}
+
+/** Candidate order for one check. SQL enforces the remaining daily quota across concurrent businesses
+ * and rechecks feedback under its lock. The full evidence, including uncapped items, is checkpointed. */
+export function noticeCandidates(items: AttentionItem[], previous: AttentionItem[], feedback: FeedbackRow[], now: number) {
+  const prior = new Map(previous.map(item => [item.id, attentionFingerprint(item)]));
+  return applyOwnerFeedback(items, feedback, attentionFingerprint, now)
+    .filter(item => prior.get(item.id) !== attentionFingerprint(item))
+    .sort((a,b) => Number(b.severity === "urgent") - Number(a.severity === "urgent"))
+    .slice(0, ATTENTION_LIMIT).map(item => item.id);
+}
+
+/** Only items actually rendered on Home qualify. Revalidate visibility and tenant scope before recording. */
+export async function recordShown(slug: string, ids: string[], request: Request) {
+  const { businessId, userId, snapshot } = await readVisibleAttention(slug, request);
+  const selected = new Set(ids);
+  const shown = snapshot.items.filter(item => isDetector(item.kind) && selected.has(item.id));
+  if (!shown.length) return;
+  const { error } = await createServiceSupabase().rpc("record_attention_impressions", {
+    p_business: businessId, p_user: userId, p_items: shown.map(({ id, kind }) => ({ id, kind })),
+  });
+  if (error) throw new BriefingError(503);
 }

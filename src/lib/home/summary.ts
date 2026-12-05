@@ -1,5 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { followUpHours } from "@/lib/leads/model";
+import { waitingLeadCriteria } from "@/lib/leads/model";
 import { loadBusinessReport } from "@/lib/reports/service";
 import { moduleDependencies, moduleRegistry } from "@/lib/dashboard/modules/registry";
 import type { DashboardProfile, ModuleId } from "@/lib/dashboard/modules/types";
@@ -106,11 +106,11 @@ export async function loadHomeModules(
   })());
   // Leads are the conversations whose customer showed buying interest (conversations.lead_status).
   if (on("leads")) cards.push((async () => {
-    const followUp = followUpHours(settings?.lead_settings) * 3_600_000;
+    const waitingCriteria = waitingLeadCriteria(settings?.lead_settings, now.getTime());
     const open = () => count("conversations").in("lead_status", ["new", "contacted"]);
     const [total, fresh, waiting] = await Promise.all([
       open(), open().gte("lead_at", range.from),
-      count("conversations").eq("lead_status", "new").lt("lead_at", new Date(now.getTime() - followUp).toISOString()),
+      count("conversations").eq("lead_status", waitingCriteria.status).lt("lead_at", waitingCriteria.before),
     ]);
     return { id: "leads", label: "Të interesuar", icon: moduleRegistry.leads.icon, href: `${base}/inbox?lead=open`, value: n(total), caption: "biseda",
       detail: added(n(fresh), "të reja"), detailTone: "up",

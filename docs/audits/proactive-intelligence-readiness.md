@@ -1,5 +1,7 @@
 # Proactive intelligence readiness (4 Dec 2026)
 
+**5 December update.** The owner reports both Coolify tasks were configured and manually ran successfully, with production records verified by Claude. Knowledge Review took 39 seconds and reported findings in two businesses. The Filiz Store owner enabled the daily monitor and the stale platform-admin preference was disabled. The seven-day Phase 0 production acceptance window is still open. Phase 1 has been implemented and tested locally with the detectors disabled by default. See the [validation and rollout plan](proactive-intelligence-phase-1-plan.md) for current status. The assessment below describes the 4 December snapshot.
+
 **Type:** assessment only. No code, prompt, dependency or production data was changed; no model was called.
 
 **Evidence:** the code at `41cd237b` (crons, tracking, attention, briefing, campaigns, operations, model port, isolation rules) and read-only production `SELECT`s on `capability_events`, `business_attention_events`, `business_attention_preferences`, `cron.job`, `mobile_*`, `marketing_campaigns`, `conversation_profiles` and the activity tables. Labels: **[code]** read in code, **[prod]** measured in production, **[inferred]** reasoning not yet verified.

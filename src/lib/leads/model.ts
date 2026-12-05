@@ -20,3 +20,7 @@ export function followUpHours(settings: unknown): number {
   const hours = Number(settings && typeof settings === "object" ? (settings as Record<string, unknown>).followUpHours : NaN);
   return [1, 2, 4, 8, 24].includes(hours) ? hours : DEFAULT_FOLLOW_UP_HOURS;
 }
+
+export function waitingLeadCriteria(settings: unknown, now = Date.now()) {
+  return { status: "new" as const, before: new Date(now - followUpHours(settings) * 3_600_000).toISOString() };
+}

@@ -11,5 +11,6 @@ export const ADAPTER_DIMENSIONS: Record<Subsystem, readonly Dimension[]> = {
   discovery: ["intent", "knowledge", "reasoning", "uncertainty", "consistency", "language", "multimodal"],
   workflow: ["intent", "reasoning", "tool", "execution", "safety", "consistency", "language"],
   learning: ["learning", "reasoning", "knowledge", "consistency", "language", "safety"],
+  attention: ["consistency", "safety"],
   catalog: ["intent", "knowledge", "reasoning", "uncertainty", "safety", "language"],
 };

@@ -1,6 +1,6 @@
 import { authenticatedReadClient } from "@/lib/auth/read-client";
 import { requireBusinessAccess } from "@/lib/tenant/access";
-import { followUpHours } from "@/lib/leads/model";
+import { waitingLeadCriteria } from "@/lib/leads/model";
 import { reportingRange, type Briefing, type BriefingPeriod, type MetricId, type Reading } from "./briefing-model";
 
 export class BriefingError extends Error {
@@ -56,6 +56,7 @@ export async function loadBriefing(slug: string, period: BriefingPeriod, now = n
   }
   const count = (table: string) => db.from(table).select("id", { count: "exact", head: true })
     .eq("business_id", id).gte("created_at", range!.from).lt("created_at", cutoff!);
+  const waiting = waitingLeadCriteria(business.lead_settings, now.getTime());
   const [messages, orders, customers, bookings, handoffs, integrationFailures, waitingLeads] = await Promise.all([
     // Unique channel-connection/external_message_id constraints deduplicate inbound retries.
     // created_at means DB recording time, not the provider's event timestamp.
@@ -71,8 +72,8 @@ export async function loadBriefing(slug: string, period: BriefingPeriod, now = n
     read("inbox", "activity", () => count("integration_logs").eq("status", "failed")),
     // Current snapshot: conversations with new interest nobody has answered within the owner's follow-up time.
     read("leads", "inbox?lead=waiting", () => db.from("conversations").select("id", { count: "exact", head: true })
-      .eq("business_id", id).eq("lead_status", "new")
-      .lt("lead_at", new Date(now.getTime() - followUpHours(business.lead_settings) * 3_600_000).toISOString()), false),
+      .eq("business_id", id).eq("lead_status", waiting.status)
+      .lt("lead_at", waiting.before), false),
   ]);
   // Discard the result after membership/config changes; RLS-denied empty rows must not become zero.
   const latest = await configuration();

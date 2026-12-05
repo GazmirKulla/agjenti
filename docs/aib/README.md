@@ -32,6 +32,10 @@ src/app/admin/intelligence-lab/  the Lab (Platform Admin)
 
 **Production code is not changed by the benchmark.** Everything between the two swapped edges is the same code a live chat runs. Nothing in `src/` outside `src/lib/benchmark` and the Lab knows the benchmark exists.
 
+## Deterministic attention
+
+The `attention` subsystem runs the production evidence readers, owner feedback filtering and notice candidate selection against a synthetic Supabase world. Run it with `AIB_TIER=subsystem AIB_SUBSYSTEMS=attention AIB_MODE=replay yarn aib`. No model responses are needed. The [isolated PostgreSQL suite](../../scripts/attention/test-sql.py) separately verifies the migration, storage constraints, lifecycle writes and notice concurrency.
+
 ## Running it
 
 **Smoke tier.** Replay, free and deterministic. It runs in `yarn build`:

@@ -1,4 +1,5 @@
-import { loadAttention, recordAttentionFeedback } from "@/lib/business-assistant/attention";
+import { permittedWrite } from "@/lib/auth/request";
+import { loadAttention, recordAttentionFeedback, recordShown } from "@/lib/business-assistant/attention";
 import { parseOwnerFeedback } from "@/lib/business-assistant/attention-model";
 import { BriefingError } from "@/lib/business-assistant/briefing";
 export const runtime = "nodejs";
@@ -14,12 +15,17 @@ export async function GET(request: Request) {
 
 /** The owner's choice for one item: opened, useful, dismissed with a reason, or snoozed. */
 export async function POST(request: Request) {
+  if (!permittedWrite(request)) return Response.json({ error: "Nuk ke leje." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const parsed = parseOwnerFeedback(body);
   const slug = typeof body?.slug === "string" ? body.slug : "";
-  if (!parsed || !slug) return Response.json({ error: "Kërkesë e pavlefshme." }, { status: 400 });
+  const shown = body?.shown;
+  const validShown = Array.isArray(shown) && shown.length > 0 && shown.length <= 15 &&
+    shown.every(id => typeof id === "string" && id.length > 0 && id.length <= 200);
+  if ((!parsed && !validShown) || !slug || (shown !== undefined && parsed)) return Response.json({ error: "Kërkesë e pavlefshme." }, { status: 400 });
   try {
-    await recordAttentionFeedback(slug, parsed.sourceId, parsed.feedback, request);
+    if (validShown) await recordShown(slug, shown, request);
+    else if (parsed) await recordAttentionFeedback(slug, parsed.sourceId, parsed.feedback, request);
     return Response.json({ ok: true });
   } catch (error) {
     const status = error instanceof BriefingError ? error.status : 503;

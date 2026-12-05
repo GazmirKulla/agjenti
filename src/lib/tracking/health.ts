@@ -232,23 +232,26 @@ export async function loadAttention(businessId: string | null, now = Date.now())
 
 export type AttentionFeedbackSummary = { kind: string; acknowledged: number; useful: number; incorrect: number; notImportant: number; snoozed: number; resolved: number };
 /** Owners' choices on Kreu items and the items the evidence resolved, per kind. Precision is useful ÷ (useful + incorrect). */
-export function summarizeAttentionFeedback(rows: { kind: string; state: string; reason: string | null }[]): AttentionFeedbackSummary[] {
+export function summarizeAttentionFeedback(rows: { kind: string; state: string; reason: string | null; total?: number }[]): AttentionFeedbackSummary[] {
   const byKind = new Map<string, AttentionFeedbackSummary>();
   for (const row of rows) {
     const entry = byKind.get(row.kind) ?? { kind: row.kind, acknowledged: 0, useful: 0, incorrect: 0, notImportant: 0, snoozed: 0, resolved: 0 };
-    if (row.state === "acknowledged") entry.acknowledged++;
-    else if (row.state === "useful") entry.useful++;
-    else if (row.state === "dismissed" && row.reason === "incorrect") entry.incorrect++;
-    else if (row.state === "dismissed") entry.notImportant++;
-    else if (row.state === "snoozed") entry.snoozed++;
-    else if (row.state === "resolved") entry.resolved++;
+    if (row.state === "acknowledged") entry.acknowledged += row.total ?? 1;
+    else if (row.state === "useful") entry.useful += row.total ?? 1;
+    else if (row.state === "dismissed" && row.reason === "incorrect") entry.incorrect += row.total ?? 1;
+    else if (row.state === "dismissed") entry.notImportant += row.total ?? 1;
+    else if (row.state === "snoozed") entry.snoozed += row.total ?? 1;
+    else if (row.state === "resolved") entry.resolved += row.total ?? 1;
     byKind.set(row.kind, entry);
   }
   return [...byKind.values()].sort((a, b) => a.kind.localeCompare(b.kind));
 }
-export async function loadAttentionFeedback(days: number, businessId: string | null): Promise<AttentionFeedbackSummary[]> {
-  let query = createServiceSupabase().from("business_attention_feedback").select("kind,state,reason").gte("created_at", new Date(Date.now() - days * 86_400_000).toISOString());
-  if (businessId) query = query.eq("business_id", businessId);
-  const { data } = await query.limit(5000);
-  return summarizeAttentionFeedback(data ?? []);
+type DetectorMetric = { kind: string; shown: number; incorrect_shown: number; observed: number; resolved: number; median_hours: number | null };
+type NoticeDay = { day: string; user_id: string; notices: number };
+export async function loadAttentionFeedback(days: number, businessId: string | null) {
+  const { data, error } = await createServiceSupabase().rpc("attention_pilot_metrics", {
+    p_since: new Date((Math.floor(Date.now() / 86_400_000) - days + 1) * 86_400_000).toISOString(), p_business: businessId,
+  });
+  if (error || !data) return null;
+  return { feedback: summarizeAttentionFeedback(data.feedback), detectors: data.detectors as DetectorMetric[], daily: data.daily as NoticeDay[] };
 }

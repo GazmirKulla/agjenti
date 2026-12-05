@@ -1,3 +1,4 @@
+import { detectorLabels } from "@/lib/business-assistant/attention-model";
 import { DataChart } from "@/components/charts/data-chart";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -18,7 +19,7 @@ const agents: Record<AgentKind, { title: string; hint: string }> = {
   assistant: { title: "Asistenti i biznesit", hint: "Kërkesat e pronarëve te paneli" },
   system: { title: "Platforma", hint: "Punët në sfond dhe integrimet: Instagram, WhatsApp, Google, POK" },
 };
-const noticeKinds: Record<string, string> = { conversation: "Plan i pambyllur te Asistenti", operation_plan: "Plan me hapa", workflow: "Proces i papublikuar", agent_draft: "Udhëzime të pazbatuara",
+const noticeKinds: Record<string, string> = { ...detectorLabels, conversation: "Plan i pambyllur te Asistenti", operation_plan: "Plan me hapa", workflow: "Proces i papublikuar", agent_draft: "Udhëzime të pazbatuara",
   knowledge_review: "Rishikimi i njohurive", handoff: "Biseda te stafi", booking_sync: "Sinkronizimi i rezervimeve", knowledge_request: "Pyetje pa përgjigje" };
 const num = (value: number) => value.toLocaleString("sq-AL");
 const percent = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
@@ -64,7 +65,7 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
   const days = periods.find(p => String(p) === query.days) ?? 7;
   const { data: businesses } = await createServiceSupabase().from("businesses").select("id,name,slug").order("name").limit(500);
   const business = businesses?.find(b => b.id === query.business) ?? null;
-  const [report, failures, attention, noticeFeedback] = await Promise.all([loadCapabilityHealth(days, business?.id ?? null), loadRecentFailures(days, business?.id ?? null), loadAttention(business?.id ?? null), loadAttentionFeedback(days, business?.id ?? null)]);
+  const [report, failures, attention, pilot] = await Promise.all([loadCapabilityHealth(days, business?.id ?? null), loadRecentFailures(days, business?.id ?? null), loadAttention(business?.id ?? null), loadAttentionFeedback(days, business?.id ?? null)]);
   const nameOf = new Map((businesses ?? []).map(b => [b.id, b.name]));
   const slugOf = new Map((businesses ?? []).map(b => [b.id, b.slug]));
   const link = (params: Record<string, string | undefined>) => `/admin/health?${new URLSearchParams(Object.entries({ days: String(days), business: business?.id, outcome: failuresOnly ? "failure" : undefined, ...params }).filter((e): e is [string, string] => Boolean(e[1])))}`;
@@ -163,12 +164,21 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
     {!failuresOnly && <section className="panel section-pad grid gap-3" aria-labelledby="notice-feedback">
       <h2 id="notice-feedback">Punët për pronarët: si u pritën</h2>
       <p className="muted-copy">Zgjedhjet e pronarëve te “Për t’u ndjekur” në Kreu, sipas llojit. Hapja nuk tregon dobi: saktësia është “e dobishme” ÷ (“e dobishme” + “jo e saktë”). “U zgjidh” e shënon kontrolli ditor kur prova nuk e tregon më punën (vetëm për bizneset me ndjekje ditore).</p>
-      {!noticeFeedback.length ? <p>Asnjë zgjedhje në këtë periudhë.</p> : <table className="w-full text-sm">
+      {!pilot ? <p role="alert">Matjet nuk u ngarkuan.</p> : !pilot.feedback.length ? <p>Asnjë zgjedhje në këtë periudhë.</p> : <table className="w-full text-sm">
         <thead><tr><th className="text-left">Lloji</th><th>Hapur</th><th>E dobishme</th><th>Jo e saktë</th><th>Pa rëndësi</th><th>Shtyrë</th><th>U zgjidh</th><th>Saktësia</th></tr></thead>
-        <tbody>{noticeFeedback.map(row => <tr key={row.kind}><td>{noticeKinds[row.kind] ?? row.kind}</td>
+        <tbody>{pilot.feedback.map(row => <tr key={row.kind}><td>{noticeKinds[row.kind] ?? row.kind}</td>
           {[row.acknowledged, row.useful, row.incorrect, row.notImportant, row.snoozed, row.resolved].map((n, i) => <td key={i} className="text-center">{num(n)}</td>)}
           <td className="text-center">{percent(row.useful + row.incorrect ? row.useful / (row.useful + row.incorrect) : null)}</td></tr>)}</tbody>
       </table>}
+      {pilot?.detectors.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><caption>Ndjekja pilot sipas llojit</caption>
+        <thead><tr>{["Lloji","Shfaqje ditore","Jo të sakta / shfaqje","Raste të ndjekura","Pjesa e zgjidhur","Koha mediane"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+        <tbody>{pilot.detectors.map(row => <tr key={row.kind}><td>{noticeKinds[row.kind]}</td><td>{num(row.shown)}</td>
+          <td>{percent(row.shown ? row.incorrect_shown / row.shown : null)}</td>
+          <td>{num(row.observed)}</td><td>{percent(row.observed ? row.resolved / row.observed : null)}</td>
+          <td>{row.median_hours === null ? "—" : num(Math.round(10 * row.median_hours) / 10) + " orë"}</td></tr>)}</tbody></table></div> : null}
+      {pilot?.daily.length ? <details><summary>Njoftime ditore për pronar (UTC)</summary><table className="w-full text-sm">
+        <thead><tr><th>Dita</th><th>Pronari</th><th>Njoftime</th></tr></thead><tbody>{pilot.daily.map(row =>
+          <tr key={row.day + row.user_id}><td>{row.day}</td><td>{row.user_id}</td><td>{row.notices}</td></tr>)}</tbody></table></details> : null}
     </section>}
 
     <section className="panel section-pad grid gap-3" aria-labelledby="failures">

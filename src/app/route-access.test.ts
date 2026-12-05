@@ -60,6 +60,7 @@ type Method = (typeof METHODS)[number];
 /** Keyed by the route's folder under src/app. */
 const ROUTES: Record<string, Entry> = {
   "api/account/deletion": { kind: "user", checks: ["getRequestUser"] },
+  "api/admin/businesses/[id]/attention-detectors": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/members": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/intelligence-lab/runs": { kind: "admin", checks: ["isPlatformAdmin"] },

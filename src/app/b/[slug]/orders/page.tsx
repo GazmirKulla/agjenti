@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isTransportId } from "@/lib/conversations/transport-access";
 import { ParticipantAvatar } from "@/components/dashboard/participant-avatar";
 import { participantAvatarUrl } from "@/lib/conversations/participant-avatar";
 import { refusalText } from "@/lib/orders/dispatch-detail";
@@ -74,14 +75,24 @@ export default async function OrdersPage({
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) redirect("/auth/continue");
   const db = createServiceSupabase();
-  let { data: orders, error } = await db.from("orders")
-    .select("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))")
-    .eq("business_id", access.business.id).order("created_at", { ascending: false }).limit(1000);
-  // Before migration 20261120140000 the refusal is not there yet; the orders still load without it.
-  if (error) ({ data: orders, error } = await db.from("orders")
-    .select("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))")
-    .eq("business_id", access.business.id).order("created_at", { ascending: false }).limit(1000) as unknown as { data: typeof orders; error: typeof error });
-  if (error) throw new Error("Nuk u ngarkuan porositë.");
+  const businessId = access.business.id;
+  async function readOrders(id?: string) {
+    const scoped = <S extends string>(columns: S) => {
+      const query = db.from("orders").select(columns).eq("business_id", businessId);
+      return id ? query.eq("id", id).limit(1) : query.order("created_at", { ascending: false }).limit(1000);
+    };
+    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    type Orders = NonNullable<typeof result.data>;
+    if (!result.error) return result.data;
+    // Older schemas lack the submission rejection and fulfillment fields.
+    const fallback = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    if (fallback.error) throw new Error("Nuk u ngarkuan porositë.");
+    return fallback.data as unknown as Orders;
+  }
+  const orders = await readOrders();
+  if (openOrder && isTransportId(openOrder) && !orders.some(row => row.id === openOrder)) {
+    orders.push(...await readOrders(openOrder));
+  }
   // What each order took from or gave back to counted stock, shown with the order.
   const movements = await loadOrderStockMovements(access.business.id, (orders ?? []).map(o => o.id));
   // The business's own courier (Elite Post) and each order's parcel there; orders on the website are shipped by it.

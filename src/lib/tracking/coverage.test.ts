@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { detectorIds } from "@/lib/business-assistant/attention-model";
 import { actions } from "@/lib/business-assistant/model";
 import { operationCatalog } from "@/lib/actions/operations/catalog";
 import { assistantCapability } from "./assistant-events";
@@ -43,6 +44,14 @@ describe("every capability the agents have is tracked at its entry and its exits
         if (!emits(point)) missing.push(`${id}.${point}`);
     }
     expect(missing, `Declared but never emitted: ${missing.join(", ")}`).toEqual([]);
+  });
+
+  it("requires a registered outcome and emitting source for each pilot detector", () => {
+    for (const kind of detectorIds) {
+      const spec = capabilities["system.attention_" + kind];
+      expect(spec?.exits).toEqual({ found: "success", clean: "success", failed: "failure" });
+      expect(spec.emittedBy).toContain("src/lib/business-assistant/attention-monitor.ts");
+    }
   });
 
   it("records abandoned processes for every customer capability that has an entry", () => {

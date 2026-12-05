@@ -47,6 +47,19 @@ const fulfillmentErrors: Record<string, string> = {
   fulfillment_zones_required: "Një mënyrë me zona ka nevojë për të paktën një zonë.", invalid_zone: "Kontrollo zonat: emri, tarifa dhe vetëm një «të tjera».",
 };
 
+/** Order settings for a business the caller has already authorized. */
+export async function readOrderSettings(businessId: string) {
+  const db = createServiceSupabase();
+  const [policy, business] = await Promise.all([
+    db.from("business_automation_policies").select("local_orders").eq("business_id", businessId).maybeSingle(),
+    db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
+  ]);
+  return {
+    localOrders: policy.error ? null : policy.data?.local_orders === true,
+    questions: business.error ? null : askFields(readBusinessFields(business.data?.product_fields)),
+  };
+}
+
 /** allowedModules: the package's modules when the caller already verified them (the Assistant's access). */
 export async function readBusinessSettings(businessId: string, allowedModules?: string[]): Promise<BusinessSettings> {
   const [business, profile, allowed] = await Promise.all([

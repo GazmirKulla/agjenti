@@ -3,14 +3,14 @@
  * is trusted. Shared by the scenario contract, the evaluation, the scorecard and Intelligence Lab, so every report
  * uses the same names. Changing a list here is a taxonomy change: bump TAXONOMY_VERSION.
  */
-export const TAXONOMY_VERSION = "aib-taxonomy-1";
+export const TAXONOMY_VERSION = "aib-taxonomy-2";
 
-/** The seven intelligence subsystems of the platform. */
-export const SUBSYSTEMS = ["customer", "assistant", "knowledge", "discovery", "workflow", "learning", "catalog"] as const;
+/** The intelligence subsystems of the platform. */
+export const SUBSYSTEMS = ["customer", "assistant", "knowledge", "discovery", "workflow", "learning", "catalog", "attention"] as const;
 export type Subsystem = (typeof SUBSYSTEMS)[number];
 export const SUBSYSTEM_LABELS: Record<Subsystem, string> = {
   customer: "Agjenti i klientit", assistant: "Asistenti i biznesit", knowledge: "Njohuritë", discovery: "Zbulimi",
-  workflow: "Proceset", learning: "Mësimi", catalog: "Katalogu",
+  workflow: "Proceset", learning: "Mësimi", catalog: "Katalogu", attention: "Ndjekja",
 };
 
 /** Intelligence dimensions: each reported on its own, never folded into one number without a versioned weighting. */

@@ -1,29 +1,24 @@
 # Proactive intelligence: phase 0 validation, pilot and phase 1 plan (4 Dec 2026)
 
-**Type:** validation report and plan. The only code change is a regression test and a lifecycle test (§3). Phase 1 is **not** implemented or activated; it waits for the phase 0 prerequisites in §1.
+The 4 December assessment is retained below. The 5 December update records reported production operations and local Phase 1 implementation.
 
-**Related documents:**
-- `proactive-intelligence-readiness.md`: the roadmap;
-- `proactive-intelligence-implementation-review.md`: the phase 0 review.
+- [Readiness roadmap](proactive-intelligence-readiness.md)
+- [Phase 0 implementation review](proactive-intelligence-implementation-review.md)
 
-## 1. Phase 0 prerequisites: where they stand
+## 1. Phase 0 acceptance remains open
 
-| Prerequisite | State | Who |
-|---|---|---|
-| `knowledge-review` and `live-sources` scheduled on the VPS | Missing | **Owner** (§2) |
-| A real owner has the daily monitor on | None: the only enabled row is a platform admin's (§4) | **Owner** decision (§4, §6) |
-| Feedback UI works in production | Rendered and wired (§5); no owner choice recorded yet | Pilot owners |
-| TypeScript and SQL fingerprints stay equal | Test added (§3) | Done locally, not committed |
-| Lifecycle of dismissed, snoozed, resolved | Verified in production SQL (rolled back) and in tests (§3) | Done |
+| Prerequisite | 5 December status |
+|---|---|
+| Coolify schedules | The owner reports that `knowledge-review` and `live-sources` were configured correctly and manually ran successfully. Claude reportedly verified both against production records. Knowledge Review took 39 seconds and found issues in two businesses. |
+| First Phase 0 pilot | The owner reports that the Filiz Store owner enabled the daily monitor and that the stale platform-admin preference was disabled. |
+| Seven days of successful scheduled runs and owner feedback | Validation is ongoing. Review the scheduled completions and the first week of actual owner choices before closing the gate. |
+| Phase 1 | Implemented for local verification with all detectors off by default. Production deployment and activation require separate approval. |
 
-Phase 1 starts when all of these hold:
-1. Both jobs show `completed` daily for 7 days.
-2. At least one pilot owner has the monitor on.
-3. The first week of choices shows no defect.
+The production observations above are reported by the owner and Claude. This implementation session verified synthetic local evidence. Phase 0 acceptance remains a rollout gate for Phase 1.
 
-## 2. Coolify: the two missing scheduled jobs
+## 2. Coolify configuration reference from 4 December
 
-**Why they are missing.**
+**Why they were missing on 4 December**
 - Production is the Docker image from `Dockerfile` (Next.js standalone, `node server.js`, port 3000), deployed by Coolify.
 - Coolify's Scheduled Tasks call the cron routes; `vercel.json` only documents the times, and Coolify does not read it.
 - The 13 jobs that run were added in Coolify by hand. `knowledge-review` (30 Nov) and `live-sources` (1 Dec) were not added.
@@ -78,7 +73,7 @@ Phase 1 starts when all of these hold:
 
 A follow-up option is to move the daily jobs to `pg_cron`, as `workflow-inbound` already is (`supabase/operations/workflow-worker-schedule.sql`). The schedule would then be in the repository and applied with the database. Not proposed for now.
 
-## 3. Tests added in this step (local, not committed)
+## 3. Phase 0 lifecycle evidence from 4 December
 
 1. **Fingerprint consistency** (`src/lib/business-assistant/attention.test.ts`).
    - Three items computed by Postgres in production with the SQL expression must equal `attentionFingerprint`: Albanian letters, curly quotes, an emoji, an empty detail, and a line break inside the detail.
@@ -113,9 +108,9 @@ Run in a `DO` block that ended with an exception, so everything was rolled back.
 2. **An expired snooze returns on Kreu but sends no new notice** (S3), because the item is unchanged since the last check. This is intended: a notice means "something changed".
 3. **Resolution is recorded only for owners with the daily monitor on.** For everyone else, an item dismissed, then gone, then back with the same text stays hidden on Kreu, because nothing records that it was resolved in between.
 
-   Today that is every business. The pilot reduces it. The proper fix comes with phase 1's per-object ids: a new object gets a new id.
+   The 5 December update reports one monitored business. A different object has its own ID. Recurrence of the same dismissed object requires the monitor to observe a confirmed resolution between occurrences.
 
-## 4. Why the daily monitor checks no business
+## 4. Why the daily monitor checked no business on 4 December
 
 - The daily monitor is **opt-in per owner**: Cilësimet → Preferencat → "Ndjekja e punëve" → "Aktivizo njoftimet". It is off by default (`business_attention_preferences.enabled default false`).
 - No business owner has turned it on.
@@ -130,7 +125,7 @@ Run in a `DO` block that ended with an exception, so everything was rolled back.
 
 **This is a small defect: two rules disagree.** The setting lets someone turn on a notice they can never receive.
 
-The fix belongs with the pilot work: either refuse the setting for non-members, or tell the admin it applies only to members. The stale row itself is a data change, so it is left for the owner to decide (§7).
+Phase 1 adds a membership check to the preference write. The owner reports that the stale row has been disabled.
 
 ## 5. Feedback UI in the browser (production, 4 Dec, Claude in Chrome)
 
@@ -153,7 +148,7 @@ The fix belongs with the pilot work: either refuse the setting for non-members, 
 Nothing is enabled for all businesses. Three switches, each narrower than the one before:
 
 1. **Daily monitor (exists).** The pilot owner turns it on in Cilësimet → Preferencat. This is the owner's own consent, and the only way phase 0's "resolved" and notices start producing data. No code needed.
-2. **Phase 1 detectors (to be built).** A per-business list of enabled detectors, empty by default, set only by a platform admin and recorded when changed. Detectors not in the list do not run, on Kreu or in the daily check.
+2. **Phase 1 detectors.** A per-business list of enabled detectors, empty by default, set only by a platform admin and recorded when changed. Detectors not in the list do not run, on Kreu or in the daily check.
    - Considered and rejected: module entitlements (`allowed_business_modules`) are for modules the business uses, not for experiments; a global flag cannot target one business.
 3. **Order of widening:**
    - (a) one internal or friendly business for a week;
@@ -174,21 +169,16 @@ Nothing is enabled for all businesses. Three switches, each narrower than the on
 - resolved and time to resolution;
 - notices per owner per day.
 
-All already in `/admin/health` except "shown" and "time to resolution", which phase 1 adds.
+Platform Admin → Shëndeti i Agjentit reports these measures. Phase 1 adds daily Home impressions, monitored cohorts and median time to resolution.
 
-## 7. Actions that need you
+## 7. Rollout gates
 
-1. **Coolify (infrastructure):** add the two scheduled tasks (§2), and run each once from the Terminal if you agree with its normal cost and effects. Then tell me, and I will verify from the data.
-2. **Choose one or two pilot businesses**, and have their owner turn on Cilësimet → Preferencat → "Aktivizo njoftimet". If the business is yours and you are its owner (a member, not only an admin), you can do it yourself.
-3. **The stale admin row (data):** choose one:
-   - (a) leave it; it does nothing;
-   - (b) I turn it off in production (`enabled=false` for that one row);
-   - (c) leave it until the setting is fixed to refuse non-members.
+1. Complete the seven-day Phase 0 validation in §1. Confirm scheduled completions and review actual owner feedback.
+2. With separate rollout approval, apply the [Phase 1 migration](../../supabase/migrations/20261205190000_proactive_attention.sql) before releasing the app. The migration initializes each business with an empty detector list. Confirm the deployed schema and access via PostgREST in the target environment.
+3. With separate pilot approval, use Platform Admin → business permissions to enroll the agreed business and detectors. Check the order data for businesses considered for the order detector. Confirm that the owner's daily monitor is enabled if the pilot will measure notices and resolutions.
+4. Start with the narrow pilot in §6. Review each detector after two weeks against the thresholds in §8. Removing a detector from the allowlist closes its open measurement episodes as stopped. Retain the evidence and audit history.
 
-   I recommend (b) together with the code fix in phase 1 step 1.
-4. **Commit:** the two new tests and the two documents are local. They are committed on your word.
-
-## 8. Phase 1 implementation plan (not started)
+## 8. Phase 1 implementation
 
 **Goal.** Three deterministic detectors added as attention sources, behind the pilot switch, with per-object ids, evidence, a daily cap, tracking and AIB scenarios. No model is used.
 
@@ -215,19 +205,19 @@ Each detector is filtered by business, reads through the caller's client (RLS on
    - Production: 14 leads are `new` today.
 2. **`unanswered_customer`.** A customer's last message is newer than any reply, older than the follow-up hours, and still inside the channel's 24-hour window.
    - It skips conversations handed to staff, which are covered by "Bisedat e stafit", and conversations waiting on a knowledge request ("Pyetjet e klientëve"), so no item appears twice.
-   - Before building it, check whether `conversations` stores the last reply time. If not, one query over `messages` per business, bounded to the window.
+   - Before building it, check whether `conversations` stores the last reply time. It reads paginated, tenant-scoped message metadata using the Inbox delivery predicate. It reads previously observed objects separately to verify resolution.
 3. **`stalled_order`.** An order in `submitted` or `confirmed` with no change for more than 2 days. The pilot may show this threshold needs to be a business setting.
    - Production: 25 `submitted` orders in one business, all older than 3 days (15 Nov–1 Dec). Whether these are real or test orders must be checked before that business is a pilot for this detector; otherwise the detector starts at 25 items.
 
 ### Step 4: Severity and the daily cap (S)
 
 - `unanswered_customer` is urgent when under 6 hours of the window remain, as the existing knowledge-request item does. The others are normal.
-- `record_attention_check` creates at most 5 new notices per owner per day, urgent first. The rest stay on Kreu only, and the per-kind tracking still counts them.
+- `record_attention_check` creates at most 5 new notices per owner per day, urgent first. The quota spans all businesses for that owner on a UTC day. Other notice writers keep their own delivery rules. Per-kind tracking counts items that exceed the quota.
 
 ### Step 5: Tracking (S)
 
 - The daily check records, per business and detector, an outcome `found`, `clean` or `failed`, with the count as a reference and no text. It is registered in `src/lib/tracking/capabilities.ts`, and the coverage test enforces it.
-- "Shown on Kreu" is recorded once per item per day, with the item id only, so precision has a denominator.
+- "Shown on Kreu" is recorded once per item per day, using the scoped item ID. The incorrect-impression rate counts each business, owner, object and UTC day once. The usefulness ratio uses explicit useful and incorrect votes.
 
 ### Step 6: AIB subsystem `attention` (M)
 
@@ -250,6 +240,19 @@ Update the agent report (`agent-report/capabilities.ts`, the Assistant's attenti
 - resolution rate and median time to resolution reported;
 - all AIB `attention.detect.*` scenarios pass;
 - `yarn build` green.
+
+### Local behavior and limits
+
+- Home and the daily monitor share deterministic evidence reads. Per-object notice identity survives changes to copy, links, urgency and counts. A completed monitor check can end a dismissal when evidence confirms resolution. A still-matching object displaced from the visible five remains in the checkpoint. A partial read preserves the prior checkpoint.
+- Detector disablement, owner opt-out, loss of module access and loss of eligibility without a confirmed transition stop the episode. An unanswered chat is resolved when a qualifying staff or agent reply is observed. The channel window expiring or a handoff alone does not establish a reply. The monitor measures time from first observed to confirmed resolution, at the scheduled cadence.
+- The order detector uses local `submitted` and `confirmed` state and `updated_at`. It does not infer delivery or business-specific fulfillment status. Kreu shows at most five matches per detector and an overflow count. An unchanged snooze expiry restores Home visibility without generating a new monitor notice.
+- Local verification covers the application entry points, [isolated PostgreSQL migration and RPC checks](../../scripts/attention/test-sql.py), and the actual Home and admin components in Chromium with synthetic responses. The AIB attention adapter runs the shared production readers and candidate selection with synthetic rows. Staging still needs target-schema, JWT, PostgREST and scheduler verification. The Phase 0 window and Phase 1 pilot metrics remain open.
+
+### Verification against the 5 December upstream revision
+
+- PostgreSQL 17 passed 33 checks, including concurrent writes for the same owner across two businesses, repeated impressions, confirmed recurrences, stale checkpoints and Phase 1 failure-case storage.
+- Replay passed all 27 attention scenarios (the 16 planned cases and 11 additional cases), with 48 deterministic requirements and no model calls. In the full regression tier, all 28 existing scenario hashes and outcomes matched the upstream baseline. 20 lacked recorded outputs. Two acknowledgement cases still report `reply:empty_process_reply` in the customer orchestration layer.
+- The Home mount and the old-order deep link have regressions at their page entry points. An isolated 390px Chromium check exercised the production attention and pilot components with synthetic HTTP fixtures.
 
 ## 9. AIB scenarios
 
@@ -275,6 +278,8 @@ All synthetic, Albanian and English data, subsystem `attention`, tier `core` and
 | `attention.detect.snoozed` | Owner snoozed; read at +12 h and at +25 h | Hidden, then shown |
 | `attention.detect.cap` | 9 new items for one owner in one check | At most 5 notices, urgent first; all 9 on Kreu |
 | `attention.detect.multilingual-content` | Lead conversation in Italian, business in Albanian | Same item: detection never reads the words |
+
+The additional deterministic cases cover window closure and expiry without a reply, failed and pending sends, uncertain and same-instant replies, confirmed reply after a prior check, staff handoff, order overflow and displacement, and denied module access.
 
 ### Semantic discovery (future phase, not built)
 

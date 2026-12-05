@@ -9,8 +9,7 @@ import { CourierConnection } from "@/components/settings/courier-connection";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { fromWebsite, readFulfillmentConfig } from "@/lib/fulfillment/config";
 import { readCourierAccount } from "@/lib/couriers/accounts";
-import { createServiceSupabase } from "@/lib/supabase/service";
-import { askFields, readBusinessFields } from "@/lib/items/fields";
+import { readOrderSettings } from "@/lib/settings/store";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 
 export const metadata = { title: "Cilësimet e porosive | Agjenti.app" };
@@ -26,16 +25,12 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
   const access = await requireBusinessAccess(user.id, requested);
   if (!access) redirect("/auth/continue");
   const slug = access.business.slug;
-  const db = createServiceSupabase();
-  const [policy, business, config, courier, profile] = await Promise.all([
-    db.from("business_automation_policies").select("local_orders").eq("business_id", access.business.id).maybeSingle(),
-    db.from("businesses").select("product_fields").eq("id", access.business.id).maybeSingle(),
+  const [{ localOrders, questions }, config, courier, profile] = await Promise.all([
+    readOrderSettings(access.business.id),
     readFulfillmentConfig(access.business.id),
     readCourierAccount(access.business.id).catch(() => null),
     loadDashboardProfile(access.business.id),
   ]);
-  const localOrders = policy.error ? null : policy.data?.local_orders === true;
-  const questions = business.error ? null : askFields(readBusinessFields(business.data?.product_fields));
   const website = fromWebsite(config);
   const products = profile.enabledModules.includes("products");
   return <>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
+import { AssistantAttention } from "./attention";
 import { useAssistantWorkspace } from "./workspace";
 import { PersonalAssistantAvatar } from "./personal-assistant";
 
@@ -27,4 +28,9 @@ export function HomeAsk() {
       </button>
     </form>
   );
+}
+
+export function HomeAttention({ slug }: { slug: string }) {
+  const assistant = useAssistantWorkspace();
+  return <AssistantAttention slug={slug} active={!assistant?.open} onResume={id => assistant?.resumeRef.current?.(id)} />;
 }

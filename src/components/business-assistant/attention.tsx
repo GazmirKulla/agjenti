@@ -1,14 +1,16 @@
 "use client";
 import { subscribeChanges } from "@/lib/realtime/browser";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { AttentionItem, AttentionSnapshot } from "@/lib/business-assistant/attention-model";
+import { detectorLabels, isDetector, type AttentionItem, type AttentionSnapshot } from "@/lib/business-assistant/attention-model";
 import "./attention.css";
 
 export function AssistantAttention({ slug, active, onResume }: {
   slug: string; active: boolean; onResume: (conversationId: string) => void;
 }) {
-  const [snapshot, setSnapshot] = useState<AttentionSnapshot | null>(null);
+  const [loaded, setLoaded] = useState<{slug: string; snapshot: AttentionSnapshot} | null>(null);
+  const snapshot = loaded?.slug === slug ? loaded.snapshot : null;
+  const impressions = useRef({ key: "", ids: new Set<string>() });
   const [error, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
@@ -40,8 +42,8 @@ export function AssistantAttention({ slug, active, onResume }: {
         });
         if (!response.ok) throw Error("unavailable");
         const data: AttentionSnapshot = await response.json();
-        if (alive) { setSnapshot(data); setError(false); }
-      } catch { if (alive) { setError(true); setSnapshot(null); } }
+        if (alive) { setLoaded({ slug, snapshot: data }); setError(false); }
+      } catch { if (alive) { setError(true); setLoaded(null); } }
       finally { pending = false; }
     }
     const unsubscribe = subscribeChanges(["assistant", "inbox", "business", "discovery"], read, true);
@@ -50,12 +52,25 @@ export function AssistantAttention({ slug, active, onResume }: {
     return () => { alive = false; controller.abort(); unsubscribe();
       document.removeEventListener("visibilitychange", read); window.removeEventListener("focus", read); };
   }, [slug, active, refresh]);
+  useEffect(() => {
+    if (!active || !snapshot || document.visibilityState !== "visible") return;
+    const key = slug + ":" + new Date().toISOString().slice(0, 10);
+    if (impressions.current.key !== key) impressions.current = { key, ids: new Set() };
+    const sent = impressions.current.ids;
+    const shown = snapshot.items.filter(item => isDetector(item.kind) && !sent.has(item.id)).map(item => item.id);
+    if (!shown.length) return;
+    shown.forEach(id => sent.add(id));
+    void fetch("/api/business-assistant/attention", { method: "POST", keepalive: true,
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, shown }) })
+      .then(response => { if (!response.ok) shown.forEach(id => sent.delete(id)); })
+      .catch(() => shown.forEach(id => sent.delete(id)));
+  }, [active, slug, snapshot]);
   if (!active) return null;
   return <section className="assistant-attention" aria-label="Punët për ndjekje">
     <header><h2>Për t’u ndjekur</h2><button type="button" onClick={() => setRefresh(value => value + 1)}>Rifresko</button></header>
     {error ? <p role="status">Nuk u kontrolluan punët. Provo përsëri.</p> : !snapshot ? <p>Po kontrolloj punët e pambaruara…</p> : <>
-      {snapshot.items.length === 0 && snapshot.unavailable.length === 0 && <p>Nuk u gjetën punë të hapura në burimet e kontrolluara.</p>}
-      <ul>{snapshot.items.map(item => <li key={item.id}><strong>{item.title}</strong><p>{item.detail}</p>
+      {snapshot.items.length === 0 && !Object.values(snapshot.more ?? {}).some(Boolean) && snapshot.unavailable.length === 0 && <p>Nuk u gjetën punë të hapura në burimet e kontrolluara.</p>}
+      <ul>{snapshot.items.map(item => <li key={item.id}><strong>{item.title}</strong>{item.severity === "urgent" && <span> · Urgjente</span>}<p>{item.detail}{item.evidence && <> <time dateTime={item.evidence.since}>{new Date(item.evidence.since).toLocaleString("sq-AL", { dateStyle: "short", timeStyle: "short" })}</time></>}</p>
         {item.conversationId ? <button type="button" onClick={() => { void tell(item, { state: "acknowledged" }); onResume(item.conversationId!); }}>{item.action} →</button>
           : <Link href={item.href} onClick={() => void tell(item, { state: "acknowledged" })}>{item.action} →</Link>}
         <div className="assistant-attention-feedback" role="group" aria-label="A ishte e vlefshme kjo?">
@@ -65,6 +80,7 @@ export function AssistantAttention({ slug, active, onResume }: {
           <button type="button" disabled={saving === item.id} onClick={() => void tell(item, { state: "dismissed", reason: "not_important" })}>Nuk ka rëndësi</button>
           <button type="button" disabled={saving === item.id} onClick={() => void tell(item, { state: "snoozed" })}>Më kujto nesër</button>
         </div></li>)}</ul>
+      {Object.entries(snapshot.more ?? {}).map(([kind, count]) => isDetector(kind) && count > 0 && <p key={kind}>{detectorLabels[kind]} · {count} të tjera</p>)}
       {feedbackError && <p role="alert">{feedbackError}</p>}
       {snapshot.unavailable.length > 0 && <p role="status">Kontroll i pjesshëm: nuk u lexuan {snapshot.unavailable.join(", ")}.</p>}
       <small>Kontroll automatik gjatë përdorimit. Propozimet kërkojnë konfirmimin tënd.</small>

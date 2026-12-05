@@ -3,7 +3,7 @@ import { conversationDisplayName } from "./ensure-customer";
 import { participantAvatarUrl } from "./participant-avatar";
 import { loadReplyQuotes } from "./reply-target";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
-import { followUpHours, type LeadFilter } from "@/lib/leads/model";
+import { waitingLeadCriteria, type LeadFilter } from "@/lib/leads/model";
 
 /** Shared by the web Inbox and the native app, so both read the same rows and tenant filters. */
 export class InboxReadError extends Error {
@@ -152,7 +152,8 @@ export async function loadInboxPage(
   else if (options.lead === "won" || options.lead === "lost") read = read.eq("lead_status", options.lead);
   else if (options.lead === "waiting") {
     const { data: business } = await db.from("businesses").select("lead_settings").eq("id", businessId).maybeSingle();
-    read = read.eq("lead_status", "new").lt("lead_at", new Date(Date.now() - followUpHours(business?.lead_settings) * 3_600_000).toISOString());
+    const waiting = waitingLeadCriteria(business?.lead_settings);
+    read = read.eq("lead_status", waiting.status).lt("lead_at", waiting.before);
   }
   const before = options.before;
   if (before)

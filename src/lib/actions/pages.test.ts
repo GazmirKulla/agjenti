@@ -33,7 +33,7 @@ function fixture() {
         monthly_limit: null,
       })),
     ),
-    businesses: [{ id: "source", name: "Agjenti", slug: "agjenti" }],
+    businesses: [{ id: "source", name: "Agjenti", slug: "agjenti", attention_detectors: [], attention_detector_revision: 0 }],
     business_actions: [
       {
         business_id: "source",
@@ -108,6 +108,8 @@ it("loads global policies independently and scopes exceptions to one business", 
   expect(html).toContain("Agjenti");
   expect(html).toContain('name="target" value="source"');
   expect(html).toContain("Lejo për këtë biznes");
+  expect(html.match(/name="detector"/g)).toHaveLength(3);
+  expect(html).not.toMatch(/name="detector"[^>]*checked/);
   expect(html).toContain("Sipas paketës");
 });
 

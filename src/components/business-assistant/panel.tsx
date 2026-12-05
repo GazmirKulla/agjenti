@@ -130,6 +130,7 @@ export function BusinessAssistant({
   onHistoryClose,
   onHistoryOpen,
   resetRef,
+  resumeRef,
 }: {
   materialDraft: ReturnType<typeof import("./materials").useMaterialDraft>;
   external: boolean;
@@ -141,6 +142,7 @@ export function BusinessAssistant({
   onHistoryClose: () => void;
   onHistoryOpen: () => void;
   resetRef: React.RefObject<(() => void) | null>;
+  resumeRef: React.RefObject<((id: string) => void) | null>;
   sendRef: React.RefObject<((prompt?: string) => void) | null>;
   slug: string;
   agentName: string;
@@ -548,6 +550,16 @@ export function BusinessAssistant({
     setError("");
     setMode("text");
   }
+  function resumeAttentionThread(id: string) {
+    if (locked.current) return;
+    reset();
+    void archive.selectThread({ id });
+    onOpen();
+  }
+  useEffect(() => {
+    resumeRef.current = resumeAttentionThread;
+    return () => { resumeRef.current = null; };
+  });
   // Reopened after the conversation went quiet (30 minutes, nothing waiting): start on a new one and offer the old.
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -648,10 +660,7 @@ export function BusinessAssistant({
           {recovered && <div className="assistant-recovery" role="status"><strong>Plan i rikthyer — jo autorizim për ekzekutim</strong><p>{archive.view?.recovery?.message || "Gatishmëria e mëparshme është historike. Rishqyrto përpara çdo veprimi."}</p>
             <button type="button" disabled={Boolean(busy)} onClick={() => { setText(`Rishqyrto planin e ruajtur dhe përgatit propozim të ri, pa ekzekutuar ose publikuar: ${archive.view?.plan?.snapshot.request ?? ""}`); composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus(); }}>Rishqyrto me {agentName}</button></div>}
           {archive.view?.before && <button type="button" disabled={Boolean(busy)} onClick={() => void archive.olderMessages()}>Mesazhe më të vjetra</button>}
-          <AssistantAttention key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen && !busy} onResume={id => {
-            if (locked.current) return;
-            reset(); void archive.selectThread({ id }); onOpen();
-          }} />
+          <AssistantAttention key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen && !busy} onResume={resumeAttentionThread} />
           {mode === "text" && !history.length && !result && (
             <div className="assistant-welcome">
               {archive.previous && !archive.loading && <button type="button" className="assistant-continue" disabled={Boolean(busy)}

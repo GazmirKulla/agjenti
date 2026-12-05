@@ -1,12 +1,24 @@
+export const detectorLabels = {
+  waiting_lead: "Interesuar, pa përgjigje",
+  unanswered_customer: "Klient pa përgjigje",
+  stalled_order: "Porosi pa ndryshim",
+} as const;
+export type Detector = keyof typeof detectorLabels;
+export const detectorIds = Object.keys(detectorLabels) as Detector[];
+export const isDetector = (kind: string): kind is Detector => Object.hasOwn(detectorLabels, kind);
+export const ATTENTION_LIMIT = 5;
+
 /** Descriptive evidence only. Suggestions never carry an execution ticket. */
 export type AttentionItem = {
   id: string;
-  kind: "conversation" | "workflow" | "agent_draft" | "knowledge_review" | "handoff" | "booking_sync" | "operation_plan" | "knowledge_request";
+  kind: Detector | "conversation" | "workflow" | "agent_draft" | "knowledge_review" | "handoff" | "booking_sync" | "operation_plan" | "knowledge_request";
   title: string;
   detail: string;
   href: string;
   action: string;
   conversationId?: string;
+  evidence?: { objectId: string; since: string };
+  severity?: "normal" | "urgent";
   /** The owner's latest choice for this item while it is unchanged: opened it, or marked it useful. */
   feedback?: "acknowledged" | "useful";
 };
@@ -14,6 +26,9 @@ export type AttentionSnapshot = {
   items: AttentionItem[];
   unavailable: string[];
   checkedAt: string;
+  /** Counts include matching objects outside the visible five. */
+  more?: Partial<Record<Detector, number>>;
+  counts?: Partial<Record<Detector, number>>;
 };
 
 export function workflowNeedsAttention(draft: unknown, published: unknown): boolean {
@@ -43,7 +58,7 @@ export function parseOwnerFeedback(value: unknown): { sourceId: string; feedback
 
 /**
  * The items the owner sees: without those they dismissed (while the item is unchanged) or snoozed (until then), and
- * with their latest choice. `fingerprint` is the item's title and detail as shown; rows are the owner's, any order.
+ * with their latest choice. Detector fingerprints identify the object. Legacy aggregates fingerprint the displayed evidence.
  */
 export function applyOwnerFeedback(items: AttentionItem[], rows: FeedbackRow[], fingerprint: (item: AttentionItem) => string, now: number): AttentionItem[] {
   const latest = new Map<string, FeedbackRow>();

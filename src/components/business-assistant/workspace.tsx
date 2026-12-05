@@ -55,6 +55,7 @@ type Workspace = ReturnType<typeof useMaterialDraft> & {
   historyOpen: boolean;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   resetRef: React.RefObject<(() => void) | null>;
+  resumeRef: React.RefObject<((id: string) => void) | null>;
 };
 const AssistantContext = createContext<Workspace | null>(null);
 export const useAssistantWorkspace = () => useContext(AssistantContext);
@@ -80,6 +81,7 @@ export function AssistantWorkspaceProvider({
   const pathname = usePathname();
   const sendRef = useRef<((prompt?: string) => void) | null>(null);
   const resetRef = useRef<(() => void) | null>(null);
+  const resumeRef = useRef<((id: string) => void) | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
@@ -142,7 +144,7 @@ export function AssistantWorkspaceProvider({
         assistantName: defaultPersonalAssistantName,
         launch,
         requestKey,
-        userId, userName, historyOpen, setHistoryOpen, resetRef,
+        userId, userName, historyOpen, setHistoryOpen, resetRef, resumeRef,
       }}
     >
       {children}
@@ -181,6 +183,7 @@ export function AssistantWorkspaceSurface() {
       onHistoryClose={() => w.setHistoryOpen(false)}
       onHistoryOpen={() => w.setHistoryOpen(true)}
       resetRef={w.resetRef}
+      resumeRef={w.resumeRef}
       external={w.external}
       requestKey={w.requestKey}
       sendRef={w.sendRef}

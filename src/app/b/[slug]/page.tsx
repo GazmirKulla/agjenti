@@ -8,7 +8,7 @@ import { loadHomeModules } from "@/lib/home/summary";
 import { HOME_PERIOD_LABELS, HOME_PERIODS, homePeriod, type HomeCard, type HomeMessages, type HomeModuleLink } from "@/lib/home/model";
 import { groupDigits, shortDate } from "@/lib/reports/model";
 import { HomeWaiting } from "@/components/learn/home-waiting";
-import { HomeAsk } from "@/components/business-assistant/home-ask";
+import { HomeAsk, HomeAttention } from "@/components/business-assistant/home-ask";
 import "./home.css";
 
 function MessagesCard({ messages, href, period }: { messages: HomeMessages; href: string; period: string }) {
@@ -109,6 +109,7 @@ export default async function BusinessDashboard({ params, searchParams }: {
         <p>Çfarë po ndodh në {access.business.name}.</p>
       </header>
       <HomeAsk />
+      <HomeAttention key={user.id + ":" + access.business.id} slug={access.business.slug} />
       <HomeWaiting businessId={access.business.id} base={base} />
       <div className="home-overview-head">
         <h2>Përmbledhja</h2>

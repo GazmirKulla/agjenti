@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({ createServerSupabase: m.cookie }));
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess: m.access }));
 // The owner's choices on attention items (none here) are read with the service client, filtered by business and owner.
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => {
-  const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [], error: null }) };
+  const q = { select: () => q, eq: () => q, in: async () => ({ data: [], error: null }) };
   return { from: () => q };
 } }));
 import { GET as briefing } from "@/app/api/business-assistant/briefing/route";
@@ -27,7 +27,7 @@ beforeEach(() => {
   const db = { auth: { getUser: m.user }, rpc: m.rpc, from(table: string) {
     const filters: [string, unknown][] = []; m.reads.push({ table, filters });
     const result = () => ({ error: m.fail === table ? Error("private database detail") : null, count: 2,
-      data: table === "businesses" ? { id: "tenant", name: "Shop", slug: "shop", timezone: "Europe/Tirane", dashboard_profile: {} }
+      data: table === "businesses" ? { id: "tenant", name: "Shop", slug: "shop", timezone: "Europe/Tirane", dashboard_profile: {}, attention_detectors: [], attention_detector_revision: 0 }
         : table === "assistant_conversations" ? (m.closed ? [] : [{ id: "chat", title: "Plan", plan_revision: 1 }])
         : table === "assistant_plan_snapshots" ? { snapshot: { version: 1, preview: { title: "Propozim", fields: [] } } } : null });
     const q = { select: () => q, eq: (key: string, value: unknown) => { filters.push([key, value]); return q; },

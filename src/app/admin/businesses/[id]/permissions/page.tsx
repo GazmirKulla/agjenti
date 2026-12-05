@@ -1,3 +1,4 @@
+import { AttentionPilot } from "@/components/business-assistant/attention-pilot";
 import { ModuleDescription } from "@/components/dashboard/module-description";
 import "@/components/dashboard/actions.css";
 import Link from "next/link";
@@ -17,7 +18,7 @@ export default async function BusinessPermissionsPage({ params }: { params: Prom
   const { id } = await params;
   const db = createServiceSupabase();
   const [record, overrides, events] = await Promise.all([
-    db.from("businesses").select("id,name,slug").eq("id", id).maybeSingle(),
+    db.from("businesses").select("id,name,slug,attention_detectors,attention_detector_revision").eq("id", id).maybeSingle(),
     db.from("business_actions").select("*").eq("business_id", id),
     db.from("action_executions").select("id,action_key,status,created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(30),
   ]);
@@ -34,7 +35,8 @@ export default async function BusinessPermissionsPage({ params }: { params: Prom
   return <>
     <Link className="soft-link" href="/admin/businesses">← Bizneset</Link>
     <PageHeading eyebrow="Specifikat e biznesit" title={business.name} description="Leje të veçanta për modulet dhe aftësitë. Sipas paketës përdor rregullin e paketës; bllokimi global dhe varësitë kanë përparësi." />
-            <div className="capability-grid">
+    <AttentionPilot businessId={id} enabled={business.attention_detectors} revision={business.attention_detector_revision} />
+    <div className="capability-grid">
               {Object.keys(policyCatalog).map(key => {
                 const definition = policyCatalog[key];
                 const existing = overrides.data?.find(o => o.business_id === business.id && o.action_key === key);

@@ -1,3 +1,4 @@
+import { attentionAdapter } from "./attention";
 import type { Subsystem } from "@/lib/benchmark/taxonomy";
 import type { Adapter } from "./types";
 import { assistantAdapter } from "./assistant";
@@ -11,6 +12,7 @@ import { workflowAdapter } from "./workflow";
 type AnyAdapter = Adapter<never, never>;
 /** The adapters the runner can drive; a subsystem without one is reported NOT_SUPPORTED. */
 const adapters: Partial<Record<Subsystem, AnyAdapter>> = {
+  attention: attentionAdapter as unknown as AnyAdapter,
   customer: customerAdapter as unknown as AnyAdapter,
   assistant: assistantAdapter as unknown as AnyAdapter,
   knowledge: knowledgeAdapter as unknown as AnyAdapter,

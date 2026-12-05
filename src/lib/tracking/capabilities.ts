@@ -112,6 +112,13 @@ const scheduledCapabilities: Record<string, CapabilitySpec> = Object.fromEntries
 
 /** Platform work behind the agents: background jobs of one business and integrations with other services. */
 export const systemCapabilities: Record<string, CapabilitySpec> = {
+  ...Object.fromEntries([
+    ["system.attention_waiting_lead", "Interesuar, pa përgjigje"], ["system.attention_unanswered_customer", "Klient pa përgjigje"],
+    ["system.attention_stalled_order", "Porosi pa ndryshim"],
+  ].map(([id,label]) => [id, { agent: "system", module: "jobs", label, entry: null,
+    exits: { found: "success", clean: "success", failed: "failure" }, emittedBy: ["src/lib/business-assistant/attention-monitor.ts"] } satisfies CapabilitySpec])),
+  "system.attention_pilot": { agent: "system", module: "jobs", label: "Ndryshim i ndjekjes pilot", entry: null,
+    exits: { enabled: "success", disabled: "success" }, emittedBy: ["supabase/migrations/20261205190000_proactive_attention.sql"] },
   "system.transport_wake": { agent: "system", module: "jobs", label: "Vazhdimi i dërgimeve pa klient të hapur", entry: null,
     exits: { scheduled: "success", waiting: "neutral", expired: "neutral", failed: "failure" }, emittedBy: ["src/lib/conversations/continue.ts"] },
   "system.panel_chat": { agent: "system", module: "jobs", label: "Biseda reale në ChatLab (përpunimi i mesazhit)", entry: null,
