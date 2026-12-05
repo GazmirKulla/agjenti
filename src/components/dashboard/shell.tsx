@@ -60,7 +60,8 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [iconsOnly, setIconsOnly] = useState(false);
+  // Same default on the server and the first paint as after reading the stored choice, so the menu does not flash wide.
+  const [iconsOnly, setIconsOnly] = useState(!admin);
   const [tip, setTip] = useState<{ text: string; top: number; left: number } | null>(null);
   const sidebar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
