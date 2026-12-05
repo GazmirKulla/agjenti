@@ -5,6 +5,8 @@ import { participantAvatarUrl } from "@/lib/conversations/participant-avatar";
 import { refusalText } from "@/lib/orders/dispatch-detail";
 import { orderDelivery } from "@/lib/customers/contact";
 import { OrderEditor } from "@/components/dashboard/order-editor";
+import { OrderDelete } from "@/components/dashboard/order-delete";
+import { isOwner } from "@/lib/team/service";
 import { WebsiteStatusControl } from "@/components/dashboard/website-status-control";
 import { ShipmentControl } from "@/components/dashboard/shipment-control";
 import { readCourierAccount } from "@/lib/couriers/accounts";
@@ -96,9 +98,10 @@ export default async function OrdersPage({
   // What each order took from or gave back to counted stock, shown with the order.
   const movements = await loadOrderStockMovements(access.business.id, (orders ?? []).map(o => o.id));
   // The business's own courier (Elite Post) and each order's parcel there; orders on the website are shipped by it.
-  const [courier, shipments] = await Promise.all([
+  const [courier, shipments, owner] = await Promise.all([
     readCourierAccount(access.business.id).catch(() => null),
     readShipments(access.business.id, (orders ?? []).filter(o => !o.external_system).map(o => o.id)).catch(() => new Map<string, ShipmentView>()),
+    isOwner(access.business.id, user.id).catch(() => false),
   ]);
   // Whether the agent registers a confirmed order or only collects it for staff (server-owned policy).
   const policy = await createServiceSupabase().from("business_automation_policies").select("local_orders").eq("business_id", access.business.id).maybeSingle();
@@ -296,6 +299,8 @@ export default async function OrdersPage({
                       <p className="muted-copy">Kjo porosi nuk ka të dhëna dërgese të ruajtura.</p>
                     )}
                     {o.status !== "pending_reconciliation" && <OrderEditor businessId={access.business.id} orderId={o.id} />}
+                    {/* Only what the owner can delete here: an order not sent to the website and without a parcel. */}
+                    {owner && !o.external_system && !o.order_submissions?.length && !shipments.get(o.id) && <OrderDelete businessId={access.business.id} orderId={o.id} label={`#${o.order_number}`} />}
                   </section>
                 </div>
 

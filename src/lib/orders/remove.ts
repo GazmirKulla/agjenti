@@ -1,0 +1,33 @@
+import { createServiceSupabase } from "@/lib/supabase/service";
+import { isOwner } from "@/lib/team/service";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type RemoveOrderOutcome = { ok: true } | { ok: false; status: number; error: string };
+
+/**
+ * The owner deletes an order of this business for good (a test or a mistake). Its items, changes and stock go
+ * with it: the database returns the reserved stock (orders_stock) and removes the items and changes.
+ * Kept, with the reason: an order sent to the business website (the website has it; order_submissions also
+ * refuses the delete) and an order with an Elite Post parcel (the parcel exists at the courier).
+ */
+export async function removeOrder({ businessId, userId, orderId }: { businessId: string; userId: string; orderId: string }): Promise<RemoveOrderOutcome> {
+  if (!uuid.test(businessId) || !uuid.test(orderId)) return { ok: false, status: 404, error: "Porosia nuk u gjet." };
+  if (!await isOwner(businessId, userId)) return { ok: false, status: 403, error: "Vetëm pronari e fshin një porosi." };
+  const db = createServiceSupabase();
+  const [order, submission, shipment] = await Promise.all([
+    db.from("orders").select("id").eq("business_id", businessId).eq("id", orderId).maybeSingle(),
+    db.from("order_submissions").select("order_id").eq("business_id", businessId).eq("order_id", orderId).limit(1),
+    db.from("order_shipments").select("order_id").eq("order_id", orderId).limit(1),
+  ]);
+  if (order.error || submission.error || shipment.error) return { ok: false, status: 503, error: "Porosia nuk u lexua. Provo përsëri." };
+  if (!order.data) return { ok: false, status: 404, error: "Porosia nuk u gjet ose është fshirë." };
+  if (submission.data?.length) return { ok: false, status: 409, error: "Kjo porosi iu dërgua webit të biznesit: anulohet atje, ndaj nuk fshihet këtu." };
+  if (shipment.data?.length) return { ok: false, status: 409, error: "Kjo porosi ka një pako te Elite Post: anuloje atje, ndaj nuk fshihet këtu." };
+  const { data, error } = await db.from("orders").delete().eq("business_id", businessId).eq("id", orderId).select("id");
+  // A submission or a parcel that appeared meanwhile refuses the delete in the database (foreign key).
+  if (error) return { ok: false, status: error.code === "23503" ? 409 : 503,
+    error: error.code === "23503" ? "Porosia u dërgua ndërkohë: nuk fshihet më këtu." : "Porosia nuk u fshi. Provo përsëri." };
+  if (!data?.length) return { ok: false, status: 404, error: "Porosia nuk u gjet ose është fshirë." };
+  return { ok: true };
+}

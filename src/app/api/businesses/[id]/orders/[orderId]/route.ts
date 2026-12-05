@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { amendOrder, readChangeValues, readOrderChanges } from "@/lib/orders/amend";
+import { removeOrder } from "@/lib/orders/remove";
 
 type Context = { params: Promise<{ id: string; orderId: string }> };
 const noStore = { "Cache-Control": "private, no-store" };
@@ -38,4 +39,14 @@ export async function PATCH(request: Request, context: Context) {
   const outcome = await amendOrder({ businessId, userId: access.userId, orderId, changeId: body.changeId, changes });
   if (outcome.ok) return NextResponse.json({ ok: true, change: outcome.change });
   return NextResponse.json({ ok: false, error: outcome.error, ...(outcome.change ? { change: outcome.change } : {}) }, { status: outcome.status });
+}
+
+/** The owner deletes the order for good (web and app); an order sent to the website or to Elite Post stays. */
+export async function DELETE(request: Request, context: Context) {
+  const { id: businessId, orderId } = await context.params;
+  if (!isTransportId(orderId)) return NextResponse.json({ error: "Porosia nuk u gjet." }, { status: 404 });
+  const access = await transportAccess(businessId, request);
+  if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const outcome = await removeOrder({ businessId, userId: access.userId, orderId });
+  return outcome.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ ok: false, error: outcome.error }, { status: outcome.status });
 }

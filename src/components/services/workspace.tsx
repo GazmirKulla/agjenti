@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { PageHeading } from "@/components/dashboard/ui";
-import { saveBusinessService } from "@/lib/services/actions";
+import { deleteBusinessService, saveBusinessService } from "@/lib/services/actions";
 import { servicePrice, type BusinessService } from "@/lib/services/model";
 import { dayNames, type Hours } from "@/lib/calendar/model";
 import { EntityFlowLink, entityWorkflowHref } from "@/components/workflows/entity-flow-link";
@@ -329,12 +329,22 @@ export function ServicesWorkspace({
     })),
     { group: "Veprime", label: "Shto shërbim", onSelect: () => setEditor("new") },
   ];
+  const router = useRouter();
+  const [removal, setRemoval] = useState<{ busy: boolean; error?: string }>({ busy: false });
+  async function remove(s: BusinessService) {
+    if (!window.confirm(`Fshi shërbimin «${s.name}»? Fshirja është përfundimtare. Një shërbim me rezervime nuk fshihet: çaktivizohet.`)) return;
+    setRemoval({ busy: true });
+    const result = await deleteBusinessService(slug, s.id, s.updated_at);
+    setRemoval({ busy: false, ...("error" in result && result.error ? { error: result.error } : {}) });
+    if (!("error" in result)) { if (editor !== "new" && editor?.id === s.id) setEditor(null); router.refresh(); }
+  }
   function serviceActions(s: BusinessService): RowMenuItem[] {
     const binding = flowBindings.find((item) => item.id === s.id);
     return [
       { label: "Ndrysho shërbimin", onSelect: () => setEditor(s) },
       ...(s.booking_enabled && s.is_active ? [{ label: "Rezervo", href: `/b/${slug}/bookings?service=${s.id}` }] : []),
       { label: binding ? `Ndrysho procesin e posaçëm: ${binding.name}` : "Shto proces të posaçëm (opsional)", href: entityWorkflowHref(slug, "service", s.id, binding?.flowId) },
+      { label: "Fshi shërbimin", danger: true, disabled: removal.busy, onSelect: () => void remove(s) },
     ];
   }
   return (
@@ -347,6 +357,7 @@ export function ServicesWorkspace({
           + Shto shërbim
         </button>
       </PageHeading>
+      {removal.error && <p className="form-feedback form-feedback-error" role="alert">{removal.error}</p>}
       {editor && (
         <ServiceEditor
           key={editor === "new" ? "new" : `${editor.id}:${editor.updated_at}`}
