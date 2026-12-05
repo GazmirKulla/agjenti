@@ -63,5 +63,8 @@
   "src/app/api/agent-test/turns/route.test.ts::computes the fragment hint on the server and ignores fabricated grouping/count fields": {
     "Emri: Drita": "separate",
     "po mundohem": "fragment"
+  },
+  "src/app/api/agent-test/turns/route.test.ts::accepts the app's bearer token in place of the browser cookie, never a cross-site one": {
+    "synthetic": "separate"
   }
 }

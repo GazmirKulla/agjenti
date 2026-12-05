@@ -1,7 +1,8 @@
 import { continueTransport } from "@/lib/conversations/continue";
 import { after, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
-import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
+import { requireBusinessAccess } from "@/lib/tenant/access";
+import { getRequestUser, permittedWrite } from "@/lib/auth/request";
 import { transportAccess, isTransportId } from "@/lib/conversations/transport-access";
 import { readTestSession } from "@/lib/agents/test-chat/session";
 import { decryptSecret } from "@/lib/crypto/tokens";
@@ -11,7 +12,9 @@ import type { TestChatInput, TestChatResult } from "@/lib/agents/test-chat/types
 export const maxDuration = 180;
 async function accessFor(request: Request) {
   const slug = new URL(request.url).searchParams.get("slug") ?? "";
-  const user = await getSessionUser();
+  // The browser's cookie, or the app's bearer token (never the cookie behind it).
+  if (request.method === "POST" && request.headers.has("authorization") && !permittedWrite(request)) return null;
+  const user = await getRequestUser(request);
   const access = user && await requireBusinessAccess(user.id, slug);
   const current = access && await transportAccess(access.business.id);
   return current && access ? { ...current, businessId: access.business.id, slug, admin: access.admin } : null;

@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const m=vi.hoisted(()=>({access:vi.fn(),session:vi.fn(),rpc:vi.fn(),from:vi.fn(),after:vi.fn(),run:vi.fn(),prior:null as unknown,retried:null as unknown,filters:[] as unknown[],rows:[] as unknown[]}));
+const m=vi.hoisted(()=>({user:vi.fn(async()=>({id:"user"})),access:vi.fn(),session:vi.fn(),rpc:vi.fn(),from:vi.fn(),after:vi.fn(),run:vi.fn(),prior:null as unknown,retried:null as unknown,filters:[] as unknown[],rows:[] as unknown[]}));
 vi.mock("@/lib/tenant/access",()=>({getSessionUser:async()=>({id:"user"}),requireBusinessAccess:async()=>({business:{id:"tenant"}})}));
+vi.mock("@/lib/auth/request",async original=>({...await original<typeof import("@/lib/auth/request")>(),getRequestUser:m.user}));
 vi.mock("@/lib/conversations/transport-access",async original=>({...await original<typeof import("@/lib/conversations/transport-access")>(),transportAccess:m.access}));
 vi.mock("@/lib/agents/test-chat/session",()=>({readTestSession:m.session}));
 vi.mock("@/lib/conversations/workflow-queue",()=>({runWorkflowQueue:m.run}));
@@ -73,4 +74,12 @@ it("strips stored admin traces when the current user only has business access",a
  const response=await GET(new Request(`http://local.test/api/agent-test/turns?slug=synthetic&stream=${input.streamId}`));
  const {jobs}=await response.json();
  expect(jobs[0].result).toEqual({reply:'answer',session:'sealed'});
+});
+it("accepts the app's bearer token in place of the browser cookie, never a cross-site one",async()=>{
+ const bearer=(headers:Record<string,string>={})=>new Request("http://local.test/api/agent-test/turns?slug=synthetic",{method:"POST",headers:{authorization:"Bearer app-token",...headers},body:JSON.stringify(input)});
+ expect((await POST(bearer())).status).toBe(202);
+ expect(m.user).toHaveBeenCalledWith(expect.any(Request));
+ m.rpc.mockClear();
+ expect((await POST(bearer({"sec-fetch-site":"cross-site"}))).status).toBe(403);
+ expect(m.rpc).not.toHaveBeenCalled();
 });
