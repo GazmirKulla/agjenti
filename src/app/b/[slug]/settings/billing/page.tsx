@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeading } from "@/components/dashboard/ui";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { billingState, loadBillingUsage, loadPayerEmail, loadUsageBreakdown, loadUsageKinds, plans, type BillingPlan } from "@/lib/billing/service";
@@ -81,7 +82,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const who = payer ? null : payerEmail ? `Paketën e menaxhon ${payerEmail}, që e paguan.` : "Paketën e menaxhon pronari që e paguan.";
 
   return <div className={s.panel}>
-    <h1 style={{ margin: 0, fontSize: 24 }}>Paketa dhe pagesat</h1>
+    <PageHeading title="Paketa dhe pagesat" description="Paketa jote, përdorimi i përgjigjeve dhe pagesat me POK." />
     <nav className={s.tabs} aria-label="Paketa dhe pagesat">
       {tabs.map(([id, label]) => <Link key={id} href={`${base}?tab=${id}`} aria-current={tab === id ? "page" : undefined}>{label}</Link>)}
     </nav>

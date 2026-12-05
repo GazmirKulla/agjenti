@@ -726,7 +726,7 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   }
   .dashboard-shell.is-icons .nav-label,
   .dashboard-shell.is-icons .brand-logo-text,
-  .dashboard-shell.is-icons .lang-full {
+  .dashboard-shell.is-icons .dashboard-sidebar .lang-full {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -739,7 +739,7 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   }
   .dashboard-shell.is-icons .dashboard-nav,
   .dashboard-shell.is-icons .brand-logo,
-  .dashboard-shell.is-icons .dashboard-language-switch button,
+  .dashboard-shell.is-icons .dashboard-sidebar .dashboard-language-switch button,
   .dashboard-shell.is-icons .workspace-switch {
     position: relative;
   }
@@ -759,15 +759,15 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   .dashboard-shell.is-icons .workspace-switch .ml-auto {
     display: none;
   }
-  .dashboard-shell.is-icons .dashboard-language-switch {
+  .dashboard-shell.is-icons .dashboard-sidebar .dashboard-language-switch {
     flex-direction: column;
     align-items: stretch;
     padding: 4px 0 8px;
   }
-  .dashboard-shell.is-icons .dashboard-language-switch button {
+  .dashboard-shell.is-icons .dashboard-sidebar .dashboard-language-switch button {
     padding: 6px 4px;
   }
-  .dashboard-shell.is-icons .lang-compact {
+  .dashboard-shell.is-icons .dashboard-sidebar .lang-compact {
     display: inline;
   }
   .dashboard-shell.is-icons .dashboard-sidebar-footer {

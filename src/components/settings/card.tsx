@@ -4,15 +4,17 @@ import { Icon } from "@/components/dashboard/icon";
 import s from "./card.module.css";
 
 /** A Cilësimet section: icon and title, an optional line under them, then its rows. */
-export function SettingsCard({ id, icon, title, description, children }: {
+export function SettingsCard({ id, icon, title, description, children, body = false }: {
   id: string; icon: string; title: string; description?: ReactNode; children: ReactNode;
+  /** Free content (a form or an editor) instead of rows. */
+  body?: boolean;
 }) {
   return <section className={`panel ${s.card}`} aria-labelledby={id}>
     <header className={s.head}>
       <h2 id={id}><span className={s.icon} aria-hidden="true"><Icon name={icon} size={18} /></span>{title}</h2>
       {description && <p>{description}</p>}
     </header>
-    <div className={s.rows}>{children}</div>
+    <div className={body ? s.body : s.rows}>{children}</div>
   </section>;
 }
 

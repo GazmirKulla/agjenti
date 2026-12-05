@@ -2,6 +2,8 @@
 .group { display: grid; gap: 12px; }
 .group h3 { margin: 0; font-size: 16px; font-weight: 650; }
 .card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, transparent); }
+/* The courier form sits directly in its settings card. */
+.bare { padding: 0; border: 0; background: transparent; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .card label:not(.check) { display: grid; gap: 4px; font-size: 13px; color: var(--ink-muted); flex: 1 1 160px; min-width: 0; }
 .card input:not([type=checkbox]):not([type=radio]), .card select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; }

@@ -176,10 +176,10 @@ it("preferences: reads this user's attention preference in this business", async
   m.results.business_attention_preferences = { data: { enabled: true, checked_at: null }, error: null };
   const page = unescape(await html(PreferencesPage({ params })));
   expect(m.queries).toEqual(['from(business_attention_preferences).select("enabled,checked_at").eq("business_id","biz-1").eq("user_id","user-1").maybeSingle()']);
-  expect(page).toContain("Gjendja: Aktive.");
+  expect(page).toMatch(/Gjendja<\/span><span[^>]*>Aktive</);
   expect(page).toContain('"input":{"enabled":false}');
   m.results.business_attention_preferences = { data: null, error: null };
-  expect(await html(PreferencesPage({ params }))).toContain("Gjendja: Joaktive.");
+  expect(await html(PreferencesPage({ params }))).toMatch(/Gjendja<\/span><span[^>]*>Joaktive</);
   m.results.business_attention_preferences = { data: null, error: { message: "x" } };
   await expect(PreferencesPage({ params })).rejects.toThrow("Preferenca e ndjekjes nuk u ngarkua.");
 });

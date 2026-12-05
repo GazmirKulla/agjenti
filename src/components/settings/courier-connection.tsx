@@ -27,7 +27,7 @@ export function CourierConnection({ slug, initial }: { slug: string; initial: Co
   });
   const disconnect = () => start(async () => { setStatus({}); setStatus(await disconnectCourier(slug)); });
 
-  return <div className={f.card}>
+  return <div className={`${f.card} ${f.bare}`}>
     <p className={f.hint}>{initial ? `E lidhur${initial.username ? ` si ${initial.username}` : " me API token"}. ` : ""}
       Me llogarinë tuaj Elite Post, te çdo porosi me korrier krijoni pakon me një klikim dhe ndiqni gjurmimin. Porositë që shkojnë në webin e biznesit i dërgon webi.</p>
     <div className={f.row}>
