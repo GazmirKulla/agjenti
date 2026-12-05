@@ -177,3 +177,10 @@
   /* Three learn tabs share the width on phones; the five behaviour tabs scroll. */
   .shell :global(.learn-tabs a) { flex: 1 1 0; justify-content: center; padding: 8px 6px; font-size: 13px; white-space: normal; text-align: center; line-height: 1.2; }
 }
+
+/* One page-title scale across the workspace (lists, settings, agent pages), like the page names in Hostinger. */
+.shell :global(.dashboard-content :is(.page-heading, .product-page-heading) h1) { font-size: 26px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; margin: 0; }
+.shell :global(.dashboard-content .product-page-heading) { margin-top: 0; }
+@media (max-width: 760px) {
+  .shell :global(.dashboard-content :is(.page-heading, .product-page-heading) h1) { font-size: 24px; }
+}

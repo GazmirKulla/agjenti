@@ -98,8 +98,7 @@ export default async function OrdersPage({
   return (
     <>
       <PageHeading
-        eyebrow="Porosi"
-        title={`Porositë e ${access.business.name}`}
+        title="Porositë"
         description="Ndiq porositë e krijuara nga bisedat me klientët."
       />
       {localOrders !== null && <p className="muted-copy mb-3">

@@ -70,8 +70,7 @@ export default async function CustomersPage({
   return (
     <>
       <PageHeading
-        eyebrow="Klientët e mi"
-        title={access.business.name}
+        title="Klientët"
         description="Klientët shtohen kur konfirmohet një porosi ose kur i shton ti nga një bisedë."
       />
       {archiveReady && <nav className="customer-views" aria-label="Pamjet e klientëve">
