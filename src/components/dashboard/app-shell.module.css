@@ -232,4 +232,6 @@
 
 /* List filters in the segmented control keep their counts as a quiet number beside the label. */
 .shell :global(:is(.record-chips, .catalog-source, .customer-views)) { margin-bottom: 12px; }
+/* Inside a list card the filters line up with its search row (.list-toolbar's inline padding), not with the card's edge. */
+.shell :global(.record-list > .record-chips) { margin-inline: 1rem; }
 .shell :global(:is(.record-chip, .catalog-source button) span) { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
