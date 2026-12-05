@@ -79,10 +79,10 @@ function ModuleList({ modules }: { modules: HomeModuleLink[] }) {
   );
 }
 
-/** Kreu: a greeting and a field that writes to the Assistant, then what is happening in the business. Incoming messages, then a card for
+/** Kreu: a greeting and a field that writes to the Assistant, then what is happening in the business. A card for
  * each module that suits the business or holds its records (its count, what
- * was added and one thing to act on, or the first step while empty), then
- * every other module as a link. Until the agent is live, the shell's "Gati për klientët" card is shown
+ * was added and one thing to act on, or the first step while empty), then the incoming messages
+ * (Përmbledhja, with its period), then every other module as a link. Until the agent is live, the shell's "Gati për klientët" card is shown
  * under the greeting (home.css orders it there). */
 export default async function BusinessDashboard({ params, searchParams }: {
   params: Promise<{ slug: string }>;
@@ -111,6 +111,12 @@ export default async function BusinessDashboard({ params, searchParams }: {
       <HomeAsk />
       <HomeAttention key={user.id + ":" + access.business.id} slug={access.business.slug} />
       <HomeWaiting businessId={access.business.id} base={base} />
+      {summary.cards.length > 0 && (
+        <section className="home-cards-section" aria-labelledby="home-cards-title">
+          <h2 id="home-cards-title">Për biznesin tënd</h2>
+          <div className="home-cards">{summary.cards.map((card) => <ModuleCard key={card.id} card={card} />)}</div>
+        </section>
+      )}
       <div className="home-overview-head">
         <h2>Përmbledhja</h2>
         <nav className="home-periods" aria-label="Periudha">
@@ -121,12 +127,6 @@ export default async function BusinessDashboard({ params, searchParams }: {
         </nav>
       </div>
       {summary.messages && <MessagesCard messages={summary.messages} href={`${base}/inbox`} period={label} />}
-      {summary.cards.length > 0 && (
-        <section className="home-cards-section" aria-labelledby="home-cards-title">
-          <h2 id="home-cards-title">Për biznesin tënd</h2>
-          <div className="home-cards">{summary.cards.map((card) => <ModuleCard key={card.id} card={card} />)}</div>
-        </section>
-      )}
       {summary.others.length > 0 && <ModuleList modules={summary.others} />}
     </div>
   );
