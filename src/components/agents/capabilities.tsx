@@ -80,7 +80,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
       <AgentBehaviorSetting key="nameFromChannel" slug={slug} kind="nameFromChannel" value={behavior.nameFromChannel} />,
       part("chat", "Çfarë e pyet klientin kur porosit",
         questions === null ? <p className="muted-copy">Pyetjet nuk u lexuan. Rifresko faqen.</p> : <CustomerQuestionsEditor slug={slug} questions={questions} />,
-        "Agjenti i bën pasi klienti zgjedh produktin, para përmbledhjes, dhe përgjigja shkon me porosinë. Te çdo produkt, te “Si e porosit klienti”, zgjedh cilat bën."),
+        "Pas produktit, para përmbledhjes. Çdo produkt zgjedh cilat bën."),
       // Older products set to "information only" before a product became simply public or a draft.
       (informationOnly.error || informationOnly.data?.length) ? part("products", "Produkte vetëm për informim", <>
         {informationOnly.error ? <p className="muted-copy">Nuk u lexuan. Rifresko faqen.</p> : <>

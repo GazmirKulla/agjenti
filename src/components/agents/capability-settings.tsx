@@ -35,8 +35,7 @@ export function CustomerQuestionsEditor({ slug, questions }: { slug: string; que
     if ("questions" in response && response.questions) { const next = response.questions.map(toQuestion); setRows(next); setSaved(JSON.stringify(next)); router.refresh(); }
   });
   return <div className="grid gap-2">
-    <p className="muted-copy">Emrin, telefonin dhe çfarë kërkon mënyra e dorëzimit (qytetin, adresën, zonën, pagesën) Agjenti i merr gjithmonë vetë. Mos i shto këtu: do t&apos;i pyeste dy herë.</p>
-    {rows.length === 0 && <p className="muted-copy">Asnjë pyetje shtesë: Agjenti pyet vetëm produktin, zgjedhjet e tij dhe të dhënat e klientit.</p>}
+    <p className="muted-copy">{rows.length === 0 ? "Asnjë pyetje shtesë. " : ""}Emri, telefoni dhe dorëzimi pyeten gjithmonë: mos i shto këtu.</p>
     {rows.map((row, i) => (
       <fieldset key={row.key ?? `new-${i}`} className="grid gap-2" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, margin: 0 }}>
         <legend className="sr-only">Pyetja {i + 1}</legend>
@@ -142,7 +141,7 @@ export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind
   </div>;
   if (kind === "nameFromChannel") return <div className="grid gap-2">
     <label className="toggle-label">
-      <span>Merr emrin nga llogaria e bisedës<small>Kur klienti nuk e ka dhënë emrin, porosia e merr nga llogaria e tij në Instagram ose WhatsApp, dhe Agjenti nuk e pyet. Klienti e sheh te përmbledhja dhe mund ta ndryshojë. Fike nëse dërgon me korrier dhe të duhet emri i plotë.</small></span>
+      <span>Merr emrin nga llogaria e bisedës<small>Nga Instagram ose WhatsApp, kur klienti nuk e jep. Klienti mund ta ndryshojë te përmbledhja.</small></span>
       <input className="switch-input" type="checkbox" checked={value === true} disabled={pending} onChange={e => save({ nameFromChannel: e.target.checked })} />
     </label>
     <Feedback result={result} />

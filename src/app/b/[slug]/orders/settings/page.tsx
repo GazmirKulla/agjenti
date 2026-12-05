@@ -46,7 +46,7 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
         <OrderIntakeSetting slug={slug} enabled={localOrders} embedded untitled />
       </SettingsCard></div>
       <div id="order-questions"><SettingsCard id="order-questions-title" icon="chat" title="Çfarë e pyet klientin kur porosit" body
-        description="Agjenti i bën pasi klienti zgjedh produktin, para përmbledhjes, dhe përgjigja shkon me porosinë. Te çdo produkt, te «Si e porosit klienti», zgjedh cilat bën.">
+        description="Pas produktit, para përmbledhjes. Çdo produkt zgjedh cilat bën.">
         <div className="grid gap-4">
           <AgentBehaviorSetting slug={slug} kind="nameFromChannel" value={behavior.nameFromChannel} />
           {questions === null ? <p className="muted-copy">Pyetjet nuk u lexuan. Rifresko faqen.</p> : <CustomerQuestionsEditor slug={slug} questions={questions} />}
