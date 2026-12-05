@@ -12,6 +12,8 @@ const paths: Record<string, string> = {
   play: "M8 5.5v13l10.5-6.5z",
   up: "M12 19V5 M5 12l7-7 7 7",
   down: "M12 5v14 M5 12l7 7 7-7",
+  /** Opens and closes a section (turned when open). */
+  chevron: "M6 9l6 6 6-6",
   download: "M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5",
   car: "M5 17h14 M3 13l2-6h14l2 6v4H3z M7 17v2 M17 17v2 M7 13h.01 M17 13h.01",
   reports: "M4 20h16 M7 16v-5 M12 16V6 M17 16v-8",

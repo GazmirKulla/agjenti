@@ -4,11 +4,21 @@ import { Icon } from "@/components/dashboard/icon";
 import s from "./card.module.css";
 
 /** A Cilësimet section: icon and title, an optional line under them, then its rows. */
-export function SettingsCard({ id, icon, title, description, children, body = false }: {
+export function SettingsCard({ id, icon, title, description, children, body = false, collapsible = false, open = true }: {
   id: string; icon: string; title: string; description?: ReactNode; children: ReactNode;
   /** Free content (a form or an editor) instead of rows. */
   body?: boolean;
+  /** The title opens and closes the card (a native <details>, no script); `open` is how it starts. */
+  collapsible?: boolean; open?: boolean;
 }) {
+  if (collapsible) return <details className={`panel ${s.card} ${s.collapsible}`} open={open}>
+    <summary className={s.head}>
+      <h2 id={id}><span className={s.icon} aria-hidden="true"><Icon name={icon} size={18} /></span>{title}
+        <span className={s.chevron} aria-hidden="true"><Icon name="chevron" size={18} /></span></h2>
+      {description && <p>{description}</p>}
+    </summary>
+    <div className={body ? s.body : s.rows}>{children}</div>
+  </details>;
   return <section className={`panel ${s.card}`} aria-labelledby={id}>
     <header className={s.head}>
       <h2 id={id}><span className={s.icon} aria-hidden="true"><Icon name={icon} size={18} /></span>{title}</h2>

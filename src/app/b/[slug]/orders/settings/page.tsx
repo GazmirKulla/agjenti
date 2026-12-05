@@ -60,7 +60,7 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
           : website ? <WebsiteFulfillment config={config}/> : <FulfillmentEditor slug={slug} initial={config}/>}
       </SettingsCard></div>
       {/* A courier connected before the orders went to the website stays visible, so it can be disconnected. */}
-      {(ordersWebsite === null || courier) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" title="Korrieri: Elite Post" body>
+      {(ordersWebsite === null || courier) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" title="Korrieri: Elite Post" body collapsible open={Boolean(courier)}>
         <CourierConnection slug={slug} initial={courier}/>
       </SettingsCard></div>}
       <SettingsCard id="order-related-title" icon="settings" title="Të lidhura">

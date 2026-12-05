@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { proposeFulfillment, saveFulfillment } from "@/lib/settings/fulfillment-actions";
 import type { KnowledgeSource } from "@/lib/fulfillment/from-knowledge";
 import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
+import { Icon } from "@/components/dashboard/icon";
 import f from "./fulfillment-editor.module.css";
 
 const methodKinds: Record<FulfillmentMethod["kind"], string> = { courier: "Me korrier", pickup: "Marrje në dyqan", digital: "Dixhitale", onsite: "Në vend" };
@@ -49,7 +50,7 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
   return <div className={f.editor} key={draft}>
     <section className={f.group}>
       <div className={f.actions}>
-        <button type="button" className="btn btn-ghost" disabled={pending} onClick={propose}>{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>
+        <button type="button" className="btn btn-ghost" disabled={pending} onClick={propose}><Icon name="spark" size={15} />{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>
         <span className={f.hint}>Agjenti lexon njohuritë dhe propozon mënyrat, tarifat dhe pagesat që përshkruajnë. Asgjë nuk ruhet pa Ruaj.</span>
       </div>
       {sources.length > 0 && <fieldset className={f.options}><legend>Pas ruajtjes, Agjenti mos i lexojë më këto njohuri (rregullat i merr nga këtu):</legend>
@@ -59,7 +60,7 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
     </section>
 
     <section className={f.group}>
-      <h3>Pagesat</h3>
+      <h3><Icon name="billing" size={16} />Pagesat</h3>
       {config.payments.map(p => <div key={p.id} className={f.card}>
         <header className={f.cardHead}>
           <strong>{p.label || paymentKinds[p.kind]}</strong>
@@ -73,11 +74,11 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
           <label className={f.wide}>Udhëzime (p.sh. IBAN ose kur paguhet)<input className="field" value={p.instructions ?? ""} maxLength={500} onChange={e => setPayment(p.id, { instructions: e.target.value || null })}/></label>
         </div>
       </div>)}
-      <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, payments: [...c.payments, { id: crypto.randomUUID(), kind: "cash_on_delivery", label: "Cash në dorëzim", instructions: null, isActive: true }] }))}>＋ Shto pagesë</button>
+      <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, payments: [...c.payments, { id: crypto.randomUUID(), kind: "cash_on_delivery", label: "Cash në dorëzim", instructions: null, isActive: true }] }))}><Icon name="plus" size={15} />Shto pagesë</button>
     </section>
 
     <section className={f.group}>
-      <h3>Mënyrat e dorëzimit</h3>
+      <h3><Icon name="car" size={16} />Mënyrat e dorëzimit</h3>
       {config.methods.map(m => <div key={m.id} className={f.card}>
         <header className={f.cardHead}>
           <strong>{m.label || "Mënyrë e re"}</strong>
@@ -128,11 +129,11 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
         </fieldset>
         <label className={f.label}>Shënime për klientin (opsionale)<input className="field" value={m.notes ?? ""} maxLength={500} onChange={e => setMethod(m.id, { notes: e.target.value || null })}/></label>
       </div>)}
-      <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, methods: [...c.methods, newMethod(c.payments)] }))}>＋ Shto mënyrë dorëzimi</button>
+      <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, methods: [...c.methods, newMethod(c.payments)] }))}><Icon name="plus" size={15} />Shto mënyrë dorëzimi</button>
     </section>
 
     <div className={f.actions}>
-      <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>{pending ? "Duke ruajtur…" : "Ruaj"}</button>
+      <button type="button" className="btn btn-primary" disabled={pending} onClick={save}><Icon name="check" size={15} />{pending ? "Duke ruajtur…" : "Ruaj"}</button>
       {status.error && <p role="alert" className={f.error}>{status.error}</p>}
       {status.success && <p role="status" className={f.success}>{status.success}</p>}
     </div>

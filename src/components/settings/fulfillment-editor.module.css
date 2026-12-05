@@ -1,7 +1,8 @@
 /* Dorëzimi dhe pagesa: sizes from the --ui-* tokens (workspace-standard.css); fields are the shared .field. */
 .editor { display: grid; gap: calc(var(--ui-gap) * 1.5); }
 .group { display: grid; gap: 12px; }
-.group h3 { margin: 0; font-size: var(--ui-section-title); font-weight: 650; }
+.group h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--ui-section-title); font-weight: 650; }
+.group h3 svg { color: var(--ink-muted); flex: none; }
 .card { display: grid; gap: var(--ui-gap); padding: var(--ui-gap); border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--surface); }
 /* The courier form sits directly in its settings card. */
 .bare { padding: 0; border: 0; background: transparent; }
