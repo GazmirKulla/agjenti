@@ -6,12 +6,14 @@
  *
  * Rule: the most recently written value wins. A value without a known time
  * (the agent's in-conversation copy) only fills an empty field. On equal times
- * an order beats the customer record, which beats the agent's memory.
+ * an order beats the customer record, which beats the agent's memory. The chat
+ * account's name (Instagram, WhatsApp) only fills a name no source holds, when
+ * the business keeps "Merr emrin nga llogaria e bisedës" on.
  */
 export const CONTACT_KEYS = ["name", "phone", "email", "city", "address"] as const;
 export type ContactKey = (typeof CONTACT_KEYS)[number];
-/** crm: the saved customer · order: the delivery of the latest order · agent: what the agent collected. */
-export type ContactSource = "crm" | "order" | "agent";
+/** crm: the saved customer · order: the delivery of the latest order · agent: what the agent collected · channel: the chat account's name. */
+export type ContactSource = "crm" | "order" | "agent" | "channel";
 export type ContactCandidate = { value: string; source: ContactSource; at: string | null };
 export type ContactValue = ContactCandidate & {
   /** Other sources that hold a different value for this field, newest first. */
@@ -24,9 +26,11 @@ export type ContactInputs = {
   crm?: { values: Values; at: string | null } | null;
   order?: { values: Values; at: string | null } | null;
   agent?: { values: Values; at: string | null } | null;
+  /** The chat account's display name; only for a business that keeps the setting on. */
+  channelName?: string | null;
 };
 
-const RANK: Record<ContactSource, number> = { order: 0, crm: 1, agent: 2 };
+const RANK: Record<ContactSource, number> = { order: 0, crm: 1, agent: 2, channel: 3 };
 
 /** Formats only: phones compare by digits, text ignores spacing and case. */
 function sameValue(key: ContactKey, a: string, b: string) {
@@ -49,6 +53,9 @@ export function resolveContact(inputs: ContactInputs): ResolvedContact {
       const value = entry?.values[key]?.trim();
       if (value) candidates.push({ value, source, at: entry?.at ?? null });
     }
+    // Styled letters some accounts use (𝑭.𝑳𝑳𝑰) become plain letters (F.LLI), as a courier label needs them.
+    const channel = key === "name" ? inputs.channelName?.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120) : undefined;
+    if (!candidates.length && channel && channel.length >= 2) candidates.push({ value: channel, source: "channel", at: null });
     candidates.sort((a, b) => {
       const ta = time(a.at), tb = time(b.at);
       if (ta !== null && tb !== null && ta !== tb) return tb - ta;
@@ -84,4 +91,5 @@ export const contactSourceLabels: Record<ContactSource, string> = {
   crm: "Kartela e klientit",
   order: "Porosia e fundit",
   agent: "Mbledhur nga agjenti",
+  channel: "Llogaria e bisedës",
 };

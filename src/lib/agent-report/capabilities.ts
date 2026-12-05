@@ -73,6 +73,7 @@ export const customerCapabilities: CapabilityModule[] = [
     name: "Klientët",
     items: [
       ["po", "Mban mend emrin, telefonin, qytetin dhe adresën: provuar live më 28 nëntor (agjenti.test te Filiz Store): porosia e dytë shkoi direkt te përmbledhja me të dhënat e porosisë së parë dhe u krijua (#1003) me një konfirmim. Të dhënat e ripërdorura shfaqen gjithmonë te përmbledhja"],
+      ["pjes", "Emri nga llogaria e bisedës (Porositë → Cilësimet, i ndezur si fillim): kur asnjë burim nuk ka emër, porosia nis me emrin e llogarisë në Instagram ose WhatsApp dhe Agjenti nuk e pyet; forma “Krijo porosi” del e plotësuar me të. Emri shfaqet te përmbledhja dhe klienti mund ta korrigjojë. Emri i llogarisë shpesh nuk është emër personi (p.sh. “Yuki Cat 🐾”): pronari që dërgon me korrier e fik. 5 dhjetor, provuar me teste lokale, ende jo live"],
       ["po", "Njeh klientin që kthehet: nga klienti i ruajtur dhe porosia e fundit e tij. Provuar live më 28 nëntor: “Ku është porosia ime?” tregoi #1002 dhe statusin pa i kërkuar asgjë klientit"],
       ["pjes", "Përditëson të dhënat kur klienti i ndryshon"],
     ],

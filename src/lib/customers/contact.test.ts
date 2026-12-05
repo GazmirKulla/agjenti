@@ -57,6 +57,15 @@ describe("resolveContact", () => {
     expect(contact.phone?.others.map((o) => o.source)).toEqual(["crm", "agent"]);
   });
 
+  it("the chat account's name fills only a name no source holds", () => {
+    expect(resolveContact({ channelName: " Yuki Cat 🐾 " }).name).toEqual({ value: "Yuki Cat 🐾", source: "channel", at: null, others: [] });
+    const known = resolveContact({ agent: { values: { name: "Yuki Hoxha" }, at: null }, channelName: "Yuki Cat 🐾" });
+    expect(known.name).toEqual({ value: "Yuki Hoxha", source: "agent", at: null, others: [] });
+    expect(resolveContact({ channelName: "Ana" }).phone).toBeNull();
+    expect(resolveContact({ channelName: "A" }).name).toBeNull();
+    expect(resolveContact({ channelName: "𝑭.𝑳𝑳𝑰 𝑵𝑨𝑹𝑫𝑰" }).name?.value).toBe("F.LLI NARDI");
+  });
+
   it("empty sources give empty fields", () => {
     const contact = resolveContact({ crm: { values: { name: "  " }, at: null } });
     expect(Object.values(contact).every((v) => v === null)).toBe(true);

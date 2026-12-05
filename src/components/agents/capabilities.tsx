@@ -77,6 +77,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
     <div className="capability-list">
     {show.has("orders") && enabled.has("orders") && card("orders", titles.orders, [
       <OrderIntakeSetting key="intake" slug={slug} enabled={localOrders} embedded />,
+      <AgentBehaviorSetting key="nameFromChannel" slug={slug} kind="nameFromChannel" value={behavior.nameFromChannel} />,
       part("chat", "Çfarë e pyet klientin kur porosit",
         questions === null ? <p className="muted-copy">Pyetjet nuk u lexuan. Rifresko faqen.</p> : <CustomerQuestionsEditor slug={slug} questions={questions} />,
         "Agjenti i bën pasi klienti zgjedh produktin, para përmbledhjes, dhe përgjigja shkon me porosinë. Te çdo produkt, te “Si e porosit klienti”, zgjedh cilat bën."),

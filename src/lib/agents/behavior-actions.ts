@@ -5,7 +5,7 @@ import { storeAgentBehavior } from "./behavior";
 
 /** Çfarë bën Agjenti and the activation switches: voice messages, what the agent does when a customer needs a person
  * or knowledge is missing, and whether it takes orders. */
-export async function saveAgentBehavior(slug: string, patch: { voice?: boolean; escalation?: string; missingKnowledge?: string; orders?: boolean }): Promise<{ error?: string; success?: string }> {
+export async function saveAgentBehavior(slug: string, patch: { voice?: boolean; escalation?: string; missingKnowledge?: string; orders?: boolean; nameFromChannel?: boolean }): Promise<{ error?: string; success?: string }> {
   const user = await getSessionUser();
   const access = user ? await requireBusinessAccess(user.id, slug) : null;
   if (!user || !access) return { error: "Nuk ke qasje në këtë biznes." };

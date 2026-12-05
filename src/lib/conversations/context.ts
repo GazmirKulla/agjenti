@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptSecret } from "@/lib/crypto/tokens";
 import { readProcessProfileEntry } from "@/lib/conversations/profile";
+import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { orderDelivery, resolveContact, type ResolvedContact } from "@/lib/customers/contact";
 import type { Field, Snapshot, Value } from "@/lib/orchestration/contracts";
 import { compileProcessVersion, loadProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "@/lib/orchestration/version-store";
@@ -243,6 +244,7 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
   const executionIds = (executions.data ?? []).map((row) => row.id);
   const optionalCustomer = readOptionalCustomerFields(businessId).catch(() => [] as string[]);
   const checkoutFulfillment = readCheckoutFulfillment(businessId).catch(() => null);
+  const behavior = loadAgentBehavior(businessId);
   const [savedMemory, , [byEffect, byConversation], [modules, services], invitations] = await Promise.all([
     participant
       ? readProcessProfileEntry(businessId, participant, conversation.channel === "whatsapp" ? "whatsapp" : "instagram").catch(() => undefined)
@@ -424,6 +426,7 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       : null,
     order: latestDelivery?.values ? { values: latestDelivery.values, at: latestDelivery.at } : null,
     agent: { values: profile, at: memoryAt },
+    channelName: (await behavior).nameFromChannel ? conversation.participant_display_name : null,
   });
   const leadRow = lead.data;
   return {

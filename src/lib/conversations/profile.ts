@@ -2,6 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { profileKeys, validValue, type Fact } from "@/lib/workflows/context";
 import type { ProfileMemory } from "@/lib/orchestration/contracts";
 import { CONTACT_KEYS, orderDelivery, resolveContact } from "@/lib/customers/contact";
+import { loadAgentBehavior } from "@/lib/agents/behavior";
 
 /** Native runtime read. Never copies CRM values into instance facts or legacy fields. */
 export async function readProcessProfile(businessId: string, participantId: string, channel: "instagram" | "whatsapp" = "instagram"): Promise<ProfileMemory | undefined> {
@@ -31,10 +32,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function readAgentContact(businessId: string, identity: { conversationId: string; instagramParticipantId: string; channel?: "instagram" | "whatsapp" }): Promise<ProfileMemory | undefined> {
     if (!UUID.test(businessId) || !UUID.test(identity.conversationId)) return undefined;
     const db = createServiceSupabase();
-    const [conversation, saved] = await Promise.all([
-        db.from("conversations").select("customer_id,customers(business_id,display_name,phone,created_at,updated_at)")
+    const [conversation, saved, behavior] = await Promise.all([
+        db.from("conversations").select("customer_id,participant_display_name,customers(business_id,display_name,phone,created_at,updated_at)")
             .eq("business_id", businessId).eq("id", identity.conversationId).maybeSingle(),
         readProcessProfileEntry(businessId, identity.instagramParticipantId, identity.channel ?? "instagram").catch(() => ({ memory: undefined, updatedAt: null })),
+        loadAgentBehavior(businessId),
     ]);
     if (conversation.error || !conversation.data) return saved.memory;
     const customerId = typeof conversation.data.customer_id === "string" && UUID.test(conversation.data.customer_id) ? conversation.data.customer_id : null;
@@ -51,6 +53,8 @@ export async function readAgentContact(businessId: string, identity: { conversat
         crm: customer ? { values: { name: customer.display_name, phone: customer.phone }, at: customer.updated_at ?? customer.created_at } : null,
         order: latest?.values ? { values: latest.values, at: latest.at } : null,
         agent: saved.memory ? { values: Object.fromEntries(Object.entries(saved.memory).map(([key, item]) => [key, item?.value])), at: saved.updatedAt } : null,
+        // The chat account's name starts an order that has none yet; the review shows it and the customer can correct it.
+        channelName: behavior.nameFromChannel && typeof conversation.data.participant_display_name === "string" ? conversation.data.participant_display_name : null,
     });
     const memory: ProfileMemory = {};
     for (const key of CONTACT_KEYS) {

@@ -35,7 +35,7 @@ export function CustomerQuestionsEditor({ slug, questions }: { slug: string; que
     if ("questions" in response && response.questions) { const next = response.questions.map(toQuestion); setRows(next); setSaved(JSON.stringify(next)); router.refresh(); }
   });
   return <div className="grid gap-2">
-    <p className="muted-copy">Emrin, telefonin dhe çfarë kërkon mënyra e dorëzimit (qytetin, adresën, zonën, pagesën) Agjenti i pyet gjithmonë vetë. Mos i shto këtu: do t&apos;i pyeste dy herë.</p>
+    <p className="muted-copy">Emrin, telefonin dhe çfarë kërkon mënyra e dorëzimit (qytetin, adresën, zonën, pagesën) Agjenti i merr gjithmonë vetë. Mos i shto këtu: do t&apos;i pyeste dy herë.</p>
     {rows.length === 0 && <p className="muted-copy">Asnjë pyetje shtesë: Agjenti pyet vetëm produktin, zgjedhjet e tij dhe të dhënat e klientit.</p>}
     {rows.map((row, i) => (
       <fieldset key={row.key ?? `new-${i}`} className="grid gap-2" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, margin: 0 }}>
@@ -123,11 +123,11 @@ export function HandoffMessageForm({ slug, message, updatedAt, fallback }: { slu
 }
 
 /** Whether the agent reads voice messages and videos, what it does when a customer needs a person, and when it does not know the answer. */
-export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind: "voice" | "escalation" | "missingKnowledge"; value: boolean | string }) {
+export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind: "voice" | "escalation" | "missingKnowledge" | "nameFromChannel"; value: boolean | string }) {
   const router = useRouter();
   const [result, setResult] = useState<Result>({});
   const [pending, start] = useTransition();
-  const save = (patch: { voice?: boolean; escalation?: string; missingKnowledge?: string }) => start(async () => {
+  const save = (patch: { voice?: boolean; escalation?: string; missingKnowledge?: string; nameFromChannel?: boolean }) => start(async () => {
     setResult({});
     const response = await saveAgentBehavior(slug, patch);
     setResult(response);
@@ -137,6 +137,13 @@ export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind
     <label className="toggle-label">
       <span>Lexo mesazhet zanore dhe videot<small>Agjenti e kthen në tekst atë që thotë klienti dhe i përgjigjet si një mesazhi të shkruar. Nga videoja kupton vetëm çfarë thuhet. Transkripti shfaqet te biseda.</small></span>
       <input className="switch-input" type="checkbox" checked={value === true} disabled={pending} onChange={e => save({ voice: e.target.checked })} />
+    </label>
+    <Feedback result={result} />
+  </div>;
+  if (kind === "nameFromChannel") return <div className="grid gap-2">
+    <label className="toggle-label">
+      <span>Merr emrin nga llogaria e bisedës<small>Kur klienti nuk e ka dhënë emrin, porosia e merr nga llogaria e tij në Instagram ose WhatsApp, dhe Agjenti nuk e pyet. Klienti e sheh te përmbledhja dhe mund ta ndryshojë. Fike nëse dërgon me korrier dhe të duhet emri i plotë.</small></span>
+      <input className="switch-input" type="checkbox" checked={value === true} disabled={pending} onChange={e => save({ nameFromChannel: e.target.checked })} />
     </label>
     <Feedback result={result} />
   </div>;

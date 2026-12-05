@@ -25,7 +25,7 @@ export type ConfigurationRequest =
   | { type: "knowledge.delete"; id: string; expected?: string }
   | { type: "agent.update"; id?: string; instructions?: string; communication?: Record<string, unknown>; expected?: string }
   | { type: "agent.draft"; id: string; action: "apply" | "discard"; expected?: string }
-  | { type: "behavior.set"; voice?: boolean; escalation?: "handoff" | "notify" | "off"; missingKnowledge?: "wait" | "acknowledge" | "handoff"; orders?: boolean }
+  | { type: "behavior.set"; voice?: boolean; escalation?: "handoff" | "notify" | "off"; missingKnowledge?: "wait" | "acknowledge" | "handoff"; orders?: boolean; nameFromChannel?: boolean }
   | { type: "service.booking"; id: string; booking_enabled: boolean; expected?: string }
   | { type: "calendar.agent_booking"; enabled: boolean }
   | ({ type: "training.save" } & TrainingInput)
@@ -190,14 +190,17 @@ async function setBehavior(businessId: string, request: Extract<ConfigurationReq
   if (request.escalation !== undefined && !["handoff", "notify", "off"].includes(request.escalation)) throw new ConfigurationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.");
   if (request.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(request.missingKnowledge)) throw new ConfigurationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.");
   if (request.orders !== undefined && typeof request.orders !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr porosi.");
+  if (request.nameFromChannel !== undefined && typeof request.nameFromChannel !== "boolean") throw new ConfigurationError("Zgjidh nëse porosia merr emrin nga llogaria e bisedës.");
   const { data } = await createServiceSupabase().from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle();
   const before = (data?.agent_behavior ?? {}) as Record<string, unknown>;
   draft.changes.push({ type: "behavior.set", ...(request.voice !== undefined ? { voice: request.voice } : {}), ...(request.escalation ? { escalation: request.escalation } : {}),
-    ...(request.missingKnowledge ? { missingKnowledge: request.missingKnowledge } : {}), ...(request.orders !== undefined ? { orders: request.orders } : {}) });
+    ...(request.missingKnowledge ? { missingKnowledge: request.missingKnowledge } : {}), ...(request.orders !== undefined ? { orders: request.orders } : {}),
+    ...(request.nameFromChannel !== undefined ? { nameFromChannel: request.nameFromChannel } : {}) });
   if (request.voice !== undefined) draft.lines.push({ label: "Lexon mesazhet zanore", before: onOff(before.voice ?? true), after: onOff(request.voice) });
   if (request.escalation) draft.lines.push({ label: "Klienti që i duhet një njeri", before: escalationWords[String(before.escalation ?? "handoff")] ?? "—", after: escalationWords[request.escalation] });
   if (request.missingKnowledge) draft.lines.push({ label: "Kur Agjenti nuk e di përgjigjen", before: missingKnowledgeWords[String(before.missingKnowledge ?? "wait")] ?? "—", after: missingKnowledgeWords[request.missingKnowledge] });
   if (request.orders !== undefined) draft.lines.push({ label: "Agjenti merr porosi", before: onOff(before.orders ?? true), after: onOff(request.orders) });
+  if (request.nameFromChannel !== undefined) draft.lines.push({ label: "Emri nga llogaria e bisedës", before: onOff(before.nameFromChannel ?? true), after: onOff(request.nameFromChannel) });
 }
 
 async function setServiceBooking(businessId: string, request: Extract<ConfigurationRequest, { type: "service.booking" }>, draft: Draft) {

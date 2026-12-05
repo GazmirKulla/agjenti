@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { BackLink, PageHeading } from "@/components/dashboard/ui";
 import { SettingsCard, SettingsRow } from "@/components/settings/card";
 import { OrderIntakeSetting } from "@/components/dashboard/order-intake-setting";
-import { CustomerQuestionsEditor } from "@/components/agents/capability-settings";
+import { AgentBehaviorSetting, CustomerQuestionsEditor } from "@/components/agents/capability-settings";
 import { FulfillmentEditor } from "@/components/settings/fulfillment-editor";
 import { WebsiteFulfillment } from "@/components/settings/website-fulfillment";
 import { CourierConnection } from "@/components/settings/courier-connection";
@@ -11,6 +11,7 @@ import { fromWebsite, readFulfillmentConfig } from "@/lib/fulfillment/config";
 import { readCourierAccount } from "@/lib/couriers/accounts";
 import { readOrderSettings } from "@/lib/settings/store";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
+import { loadAgentBehavior } from "@/lib/agents/behavior";
 
 export const metadata = { title: "Cilësimet e porosive | Agjenti.app" };
 
@@ -25,11 +26,12 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
   const access = await requireBusinessAccess(user.id, requested);
   if (!access) redirect("/auth/continue");
   const slug = access.business.slug;
-  const [{ localOrders, questions }, config, courier, profile] = await Promise.all([
+  const [{ localOrders, questions }, config, courier, profile, behavior] = await Promise.all([
     readOrderSettings(access.business.id),
     readFulfillmentConfig(access.business.id),
     readCourierAccount(access.business.id).catch(() => null),
     loadDashboardProfile(access.business.id),
+    loadAgentBehavior(access.business.id),
   ]);
   const website = fromWebsite(config);
   const products = profile.enabledModules.includes("products");
@@ -43,7 +45,10 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
       </SettingsCard></div>
       <div id="order-questions"><SettingsCard id="order-questions-title" icon="chat" title="Çfarë e pyet klientin kur porosit" body
         description="Agjenti i bën pasi klienti zgjedh produktin, para përmbledhjes, dhe përgjigja shkon me porosinë. Te çdo produkt, te «Si e porosit klienti», zgjedh cilat bën.">
-        {questions === null ? <p className="muted-copy">Pyetjet nuk u lexuan. Rifresko faqen.</p> : <CustomerQuestionsEditor slug={slug} questions={questions} />}
+        <div className="grid gap-4">
+          <AgentBehaviorSetting slug={slug} kind="nameFromChannel" value={behavior.nameFromChannel} />
+          {questions === null ? <p className="muted-copy">Pyetjet nuk u lexuan. Rifresko faqen.</p> : <CustomerQuestionsEditor slug={slug} questions={questions} />}
+        </div>
       </SettingsCard></div>
       <div id="delivery"><SettingsCard id="fulfillment-methods-title" icon="car" title="Dorëzimi dhe pagesa" body
         description="Agjenti u përgjigjet pyetjeve vetëm nga këto rregulla, dhe porosia llogarit tarifën dhe totalin me to. Pa asnjë mënyrë, porositë kërkojnë emrin, telefonin, qytetin dhe adresën.">

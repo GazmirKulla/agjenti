@@ -47,3 +47,14 @@ it("reads nothing for an identity that is not a conversation id", async () => {
   expect(await readAgentContact(business, { ...identity, conversationId: "x' or 1=1" })).toBeUndefined();
   expect(m.filters).toEqual([]);
 });
+
+it("starts with the chat account's name only when no source has a name and the business keeps the setting on", async () => {
+  m.reads = { conversations: { customer_id: null, participant_display_name: "Yuki Cat 🐾", customers: null }, orders: [] };
+  expect(await readAgentContact(business, identity)).toEqual({ name: { value: "Yuki Cat 🐾", type: "text" } });
+
+  m.reads = { conversations: { customer_id: null, participant_display_name: "Yuki Cat 🐾", customers: null }, orders: [{ created_at: "2026-11-27T00:32:48Z", delivery: { name: "Yuki Hoxha" } }] };
+  expect(await readAgentContact(business, identity)).toEqual({ name: { value: "Yuki Hoxha", type: "text" } });
+
+  m.reads = { conversations: { customer_id: null, participant_display_name: "Yuki Cat 🐾", customers: null }, orders: [], businesses: { agent_behavior: { nameFromChannel: false } } };
+  expect(await readAgentContact(business, identity)).toBeUndefined();
+});

@@ -25,3 +25,12 @@ it("saves the orders switch as a versioned configuration change, only for the ow
   expect(await storeAgentBehavior("b", "u", { orders: true })).toEqual({ error: expect.stringContaining("pronari") });
   expect(m.save).toHaveBeenCalledTimes(1);
 });
+
+it("starts an order with the chat account's name unless the owner switched it off", async () => {
+  expect(readAgentBehavior({}).nameFromChannel).toBe(true);
+  expect(readAgentBehavior({ nameFromChannel: false }).nameFromChannel).toBe(false);
+  expect(readAgentBehavior({ nameFromChannel: "no" }).nameFromChannel).toBe(true);
+  expect(await storeAgentBehavior("b", "u", { nameFromChannel: false })).toEqual({ behavior: expect.objectContaining({ nameFromChannel: false, orders: true }) });
+  expect(m.save).toHaveBeenCalledWith("b", "u", [{ type: "behavior.set", nameFromChannel: false }], "owner");
+  expect(await storeAgentBehavior("b", "u", { nameFromChannel: "off" })).toEqual({ error: expect.stringContaining("emrin") });
+});
