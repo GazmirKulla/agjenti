@@ -30,8 +30,9 @@ type Workspace = ReturnType<typeof useMaterialDraft> & {
   setPageContext: Dispatch<
     SetStateAction<{ path: string; data: PageAssistantContext } | null>
   >;
-  send: () => void;
-  sendRef: React.RefObject<(() => void) | null>;
+  /** Sends a request in the open conversation; with a prompt, that text is sent instead of the composer's. */
+  send: (prompt?: string) => void;
+  sendRef: React.RefObject<((prompt?: string) => void) | null>;
   slug: string;
   panelWidth: number;
   setPanelWidth: Dispatch<SetStateAction<number>>;
@@ -77,7 +78,7 @@ export function AssistantWorkspaceProvider({
   const materialDraft = useMaterialDraft();
   useEffect(() => { clearLegacyAssistantAppearance(); }, []);
   const pathname = usePathname();
-  const sendRef = useRef<(() => void) | null>(null);
+  const sendRef = useRef<((prompt?: string) => void) | null>(null);
   const resetRef = useRef<(() => void) | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [open, setOpen] = useState(false);
@@ -118,7 +119,11 @@ export function AssistantWorkspaceProvider({
       value={{
         ...materialDraft,
         setPageContext,
-        send: () => sendRef.current?.(),
+        send: (prompt?: string) => {
+          const native = (window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView;
+          if (prompt !== undefined && (native || !sendRef.current)) launch(prompt);
+          else sendRef.current?.(prompt);
+        },
         sendRef,
         slug,
         panelWidth,

@@ -155,23 +155,23 @@
   .shell :global(.assistant-workspace-panel.is-home) { left: calc(var(--sidebar-width) + var(--frame-gap)); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }
 }
 
-/* In-page tabs (Sjellja, Mëso Agjentin): one segmented control, the active tab a white pill, as in the workspace menu. */
-.shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs)) {
+/* In-page tabs (Sjellja, Mëso Agjentin, Kreu periods): one segmented control, the active tab a white pill, as in the workspace menu. */
+.shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs, .home-periods)) {
   display: flex; flex-wrap: nowrap; gap: 4px; width: fit-content; max-width: 100%;
   padding: 4px; border: 0; border-radius: 16px; background: var(--paper-2); overflow-x: auto; scrollbar-width: none;
 }
-.shell :global(:is(.settings-tabs button, .learn-tabs a)) {
+.shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a)) {
   display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px;
   border: 0; border-radius: 12px; background: transparent; color: var(--ink-muted);
   font-size: 14px; font-weight: 550; white-space: nowrap;
 }
-.shell :global(:is(.settings-tabs button:hover, .learn-tabs a:not([aria-current]):hover)) { background: var(--hover); color: var(--ink); }
-.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"])) {
+.shell :global(:is(.settings-tabs button:hover, .learn-tabs a:not([aria-current]):hover, .home-periods a:not([aria-current]):hover)) { background: var(--hover); color: var(--ink); }
+.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"])) {
   background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: 0 2px 6px rgb(0 0 0 / 6%);
 }
-.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"]) svg) { color: var(--accent); }
-:global(html[data-resolved="dark"]) .shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"])) { background: #3a3a40; box-shadow: none; }
-.shell :global(:is(.settings-tabs button, .learn-tabs a):focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"]) svg) { color: var(--accent); }
+:global(html[data-resolved="dark"]) .shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"])) { background: #3a3a40; box-shadow: none; }
+.shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a):focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 760px) {
   .shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs)) { width: 100%; }
   /* Three learn tabs share the width on phones; the five behaviour tabs scroll. */

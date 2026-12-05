@@ -8,6 +8,7 @@ import { loadHomeModules } from "@/lib/home/summary";
 import { HOME_PERIOD_LABELS, HOME_PERIODS, homePeriod, type HomeCard, type HomeMessages, type HomeModuleLink } from "@/lib/home/model";
 import { groupDigits, shortDate } from "@/lib/reports/model";
 import { HomeWaiting } from "@/components/learn/home-waiting";
+import { HomeAsk } from "@/components/business-assistant/home-ask";
 import "./home.css";
 
 function MessagesCard({ messages, href, period }: { messages: HomeMessages; href: string; period: string }) {
@@ -78,11 +79,11 @@ function ModuleList({ modules }: { modules: HomeModuleLink[] }) {
   );
 }
 
-/** Kreu: what is happening in the business. Incoming messages, then a card for
+/** Kreu: a greeting and a field that writes to the Assistant, then what is happening in the business. Incoming messages, then a card for
  * each module that suits the business or holds its records (its count, what
  * was added and one thing to act on, or the first step while empty), then
- * every other module as a link. The assistant opens from the header; until the agent is
- * live, the "Gati për klientët" card sits above this. */
+ * every other module as a link. Until the agent is live, the shell's "Gati për klientët" card is shown
+ * under the greeting (home.css orders it there). */
 export default async function BusinessDashboard({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -97,22 +98,27 @@ export default async function BusinessDashboard({ params, searchParams }: {
   const summary = await loadHomeModules(access.business, profile, period, { userId: user.id });
   const base = `/b/${encodeURIComponent(access.business.slug)}`;
   const label = HOME_PERIOD_LABELS[period].toLowerCase();
+  const fullName = [user.user_metadata?.full_name, user.user_metadata?.name].find((value): value is string => typeof value === "string" && value.trim() !== "");
+  const first = fullName?.trim().split(/\s+/)[0];
+  const firstName = first ? first.charAt(0).toLocaleUpperCase("sq") + first.slice(1) : undefined;
 
   return (
     <div className="home-summary">
       <header className="home-head">
-        <div>
-          <h1>Përmbledhja e biznesit</h1>
-          <p>Çfarë po ndodh në {access.business.name}.</p>
-        </div>
+        <h1>{firstName ? `Mirë se erdhe, ${firstName}!` : "Mirë se erdhe!"}</h1>
+        <p>Çfarë po ndodh në {access.business.name}.</p>
+      </header>
+      <HomeAsk />
+      <HomeWaiting businessId={access.business.id} base={base} />
+      <div className="home-overview-head">
+        <h2>Përmbledhja</h2>
         <nav className="home-periods" aria-label="Periudha">
           {HOME_PERIODS.map((value) => (
             <Link key={value} href={value === "today" ? base : `${base}?period=${value}`} aria-current={value === period ? "page" : undefined}
               className={value === period ? "is-active" : undefined}>{HOME_PERIOD_LABELS[value]}</Link>
           ))}
         </nav>
-      </header>
-      <HomeWaiting businessId={access.business.id} base={base} />
+      </div>
       {summary.messages && <MessagesCard messages={summary.messages} href={`${base}/inbox`} period={label} />}
       {summary.cards.length > 0 && (
         <section className="home-cards-section" aria-labelledby="home-cards-title">

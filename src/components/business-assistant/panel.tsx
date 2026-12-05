@@ -141,7 +141,7 @@ export function BusinessAssistant({
   onHistoryClose: () => void;
   onHistoryOpen: () => void;
   resetRef: React.RefObject<(() => void) | null>;
-  sendRef: React.RefObject<(() => void) | null>;
+  sendRef: React.RefObject<((prompt?: string) => void) | null>;
   slug: string;
   agentName: string;
   businessName: string;
@@ -443,10 +443,10 @@ export function BusinessAssistant({
     }
   }
   useEffect(() => {
-    sendRef.current = () => {
+    sendRef.current = (prompt?: string) => {
       setMode("text");
       onOpen();
-      void analyze();
+      void analyze(undefined, prompt);
     };
     return () => {
       sendRef.current = null;
