@@ -2,8 +2,9 @@
 import { OperationButton } from "@/components/dashboard/operation-button";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ProductFields, PublishSwitch } from "@/components/dashboard/product-fields";
+import { HoldSelect, ProductFields, PublishSwitch } from "@/components/dashboard/product-fields";
 import { ReadinessList } from "./readiness-list";
+import { Icon } from "@/components/dashboard/icon";
 import { filledFields, productReadiness } from "@/lib/products/readiness";
 import { fieldsOf } from "@/lib/items/kinds";
 import { attributeFields } from "@/lib/items/fields";
@@ -133,18 +134,6 @@ export function ProductEditor({
           {product && (
             <><input type="hidden" name="product_id" value={product.id} /><input type="hidden" name="updated_at" value={product.updated_at ?? ""} /></>
           )}
-          {product && (
-            <section className="panel product-summary">
-              {product.image_url && (
-                <img src={product.image_url} alt={product.name} />
-              )}
-              <div>
-                <h2>{product.name}</h2>
-                {product.sku && <p className="muted-copy">SKU: {product.sku}</p>}
-                <p>{product.description || "Shto përshkrimin e produktit."}</p>
-              </div>
-            </section>
-          )}
           <div className="panel product-editor-card">
             <nav
               className="product-editor-nav"
@@ -167,7 +156,6 @@ export function ProductEditor({
               autoSuggest={!!draft}
               stock={stock}
               delivery={delivery}
-              creating={!product}
               photoAside
             />
           </div>
@@ -179,12 +167,15 @@ export function ProductEditor({
           </div>
           <section className="panel section-pad">
             <h2>Gati për Agjentin</h2>
-            <ReadinessList items={readiness} hrefFor={anchor => `#${anchor}`} />
+            {readiness.every(item => item.done)
+              ? <p className="product-detail-ready"><Icon name="check" size={16} />Agjenti ka gjithçka që i duhet për këtë produkt.</p>
+              : <ReadinessList headless items={readiness} hrefFor={anchor => `#${anchor}`} />}
           </section>
         </aside>
         {/* Always in reach at the bottom of the screen: the status, and «Ruaj» once something changed. */}
         <div className="product-savebar" id="product-save">
           <PublishSwitch defaultChecked={initial?.is_active ?? false} />
+          <HoldSelect kind={kind} value={initial?.availability} />
           {error ? <p role="alert" className="form-feedback-error">{error}</p>
             : success && !dirty ? <p role="status">{success}</p>
             : dirty && product ? <p className="muted-copy">Ke ndryshime të paruajtura.</p> : null}

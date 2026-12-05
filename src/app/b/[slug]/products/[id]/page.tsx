@@ -43,7 +43,6 @@ export default async function ProductDetailPage({
         slug={slug}
         names={data.items.names}
         title="Përditëso produktin"
-        description="Ndrysho informacionin, çmimin, variantet dhe procesin e porosisë."
         back={{ href: `/b/${slug}/products/${product.id}`, label: product.name }}
         actions="none"
       />

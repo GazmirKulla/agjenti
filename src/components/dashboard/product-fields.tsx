@@ -49,13 +49,28 @@ export function PublishSwitch({ defaultChecked }: { defaultChecked: boolean }) {
   </label>;
 }
 
+/**
+ * Beside Publik, for kinds held by hand (a flat reserved, a car rented): the owner's hold. "Sold" is not chosen
+ * here: it follows the stock (a unique piece whose count is 0), so it is shown, not offered.
+ */
+export function HoldSelect({ kind, value }: { kind?: string; value?: string }) {
+  const holds = itemKind(kind ?? "product").availability;
+  if (holds.length < 2) return null;
+  if (value === "sold") return <span className="product-hold-sold" title="Ndryshohet te Gjendja: “Është ende në shitje”">{availabilityLabels.sold} · nga stoku</span>;
+  return <label className="product-hold">
+    <span className="sr-only">Gjendja e ofertës</span>
+    <select name="availability" className="field" defaultValue={holds.includes(value as never) ? value : holds[0]}>
+      {holds.map(h => <option key={h} value={h}>{availabilityLabels[h]}</option>)}
+    </select>
+  </label>;
+}
+
 export function ProductFields({
   slug,
   product,
   workflows,
   kind,
   fields = [],
-  creating = false,
   photoAside = false,
   usage,
   autoSuggest = false,
@@ -65,12 +80,10 @@ export function ProductFields({
   slug: string;
   product?: ProductFieldValues;
   workflows: Option[];
-  /** The item kind; when given, its own fields and availability are part of the form. */
+  /** The item kind; when given, its own fields are part of the form. */
   kind?: string;
   /** The business's own product fields and variant choices. */
   fields?: BusinessField[];
-  /** A new product from the manual form: no step template and no sold/available status (it starts available). */
-  creating?: boolean;
   /** The photo is edited beside the form, so there is no Media section here. */
   photoAside?: boolean;
   /** How many of the business's products fill each field: decides which fields show at once. */
@@ -82,7 +95,6 @@ export function ProductFields({
   /** The business's delivery methods; with two or more the product may be limited to some of them. */
   delivery?: ProductDeliveryMethod[] | null;
 }) {
-  const showAvailability = !creating && (itemKind(kind ?? "product").availability.length > 1);
   const kindDefinition = kind ? itemKind(kind) : null;
   const itemDefinition = kindDefinition ? { ...kindDefinition, fields: fieldsOf(kindDefinition.id, attributeFields(fields)) } : null;
   const choices = variantFields(fields);
@@ -135,7 +147,7 @@ export function ProductFields({
     suggest();
   });
   const [mode, setMode] = useState(priceMode(product?.price_mode));
-  const [stockMode, setStockMode] = useState<StockMode>(product?.stock_mode ?? (product?.id ? "off" : stock?.defaultMode ?? "off"));
+  const [stockMode, setStockMode] = useState<StockMode>(product?.stock_mode ?? (product?.id ? "off" : itemKind(kind ?? "product").stockDefault ?? stock?.defaultMode ?? "off"));
   const [stockQuantity, setStockQuantity] = useState(product?.stock_quantity == null ? "" : String(product.stock_quantity));
   return (
     <>
@@ -224,14 +236,6 @@ export function ProductFields({
                 </label>
               );
             })}
-            {showAvailability && (
-              <label className="form-label">
-                Statusi
-                <select name="availability" className="field" defaultValue={product?.availability ?? itemDefinition.availability[0]}>
-                  {itemDefinition.availability.map((a) => <option key={a} value={a}>{availabilityLabels[a]}</option>)}
-                </select>
-              </label>
-            )}
           </div>
           {waiting.length > 0 && (
             <label className="form-label">
@@ -244,7 +248,7 @@ export function ProductFields({
             </label>
           )}
           <p className="muted-copy">
-            {itemDefinition.fields.length > 0 && <>Agjenti i përdor këto të dhëna për të gjetur atë që kërkon klienti.{showAvailability ? " Artikujt e shitur nuk u ofrohen klientëve." : ""} </>}
+            {itemDefinition.fields.length > 0 && <>Agjenti i përdor këto të dhëna për të gjetur atë që kërkon klienti. </>}
             <Link className="inline-link" href={`/b/${slug}/products/structure#fields`}>{itemDefinition.fields.length > 0 ? "Ndrysho fushat" : "Shto fushat"} →</Link>
           </p>
         </fieldset>

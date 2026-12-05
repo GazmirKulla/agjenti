@@ -1,7 +1,12 @@
 /** What a business lists: a plain product, a property, a vehicle, a machine…
  * Every kind is stored as a product; the kind adds its own fields, its own
- * words in the menu and its own availability wording. Adding a kind is adding
- * an entry here — no new table, page or agent tool. */
+ * words in the menu and the hold states the owner sets by hand. Adding a kind is adding
+ * an entry here — no new table, page or agent tool.
+ *
+ * products.availability answers one question per source: "sold" only from the stock (a unique piece
+ * whose count is 0, kept by the database trigger product_availability_rule); "reserved" and "rented"
+ * by the owner, for the kinds that have them; "available" otherwise. Whether it is offered at all is
+ * Publik / Draft / archived, not availability. */
 
 export type FieldType = "text" | "number" | "select" | "boolean";
 export type KindField = {
@@ -26,8 +31,10 @@ export type ItemKind = {
   detailTitle: string;
   newTitle: string;
   fields: KindField[];
-  /** Which availability states make sense for this kind (first = default). */
-  availability: Availability[];
+  /** The states the owner sets by hand (first = default). Never "sold": the stock says that. */
+  availability: Exclude<Availability, "sold">[];
+  /** How a new item counts its stock when the kind is one of a kind (a flat, a car): then "sold" follows it. */
+  stockDefault?: "unique";
 };
 
 export const ITEM_KINDS: Record<string, ItemKind> = {
@@ -35,13 +42,13 @@ export const ITEM_KINDS: Record<string, ItemKind> = {
     id: "product", plural: "Produktet", singular: "produkt",
     description: "Artikuj që shiten dhe porositen.",
     detailTitle: "Detajet e produktit", newTitle: "Shto produkt të ri",
-    fields: [], availability: ["available", "sold"],
+    fields: [], availability: ["available"],
   },
   property: {
     id: "property", plural: "Listimet", singular: "listim",
     description: "Prona për shitje ose me qira: apartamente, shtëpi, zyra, toka.",
     detailTitle: "Detajet e listimit", newTitle: "Shto listim të ri",
-    availability: ["available", "reserved", "sold", "rented"],
+    availability: ["available", "reserved", "rented"], stockDefault: "unique",
     fields: [
       { key: "deal", label: "Shitje apo qira", type: "select", summary: true, options: [{ value: "sale", label: "Shitje" }, { value: "rent", label: "Qira" }] },
       { key: "property_type", label: "Lloji i pronës", type: "select", summary: true, options: [
@@ -59,7 +66,7 @@ export const ITEM_KINDS: Record<string, ItemKind> = {
     id: "vehicle", plural: "Automjetet", singular: "automjet",
     description: "Makina, motorë dhe mjete për shitje ose me qira.",
     detailTitle: "Detajet e automjetit", newTitle: "Shto automjet të ri",
-    availability: ["available", "reserved", "sold", "rented"],
+    availability: ["available", "reserved", "rented"], stockDefault: "unique",
     fields: [
       { key: "make", label: "Marka", type: "text", summary: true, placeholder: "P.sh. Volkswagen" },
       { key: "model", label: "Modeli", type: "text", summary: true, placeholder: "P.sh. Golf" },
@@ -76,7 +83,7 @@ export const ITEM_KINDS: Record<string, ItemKind> = {
     id: "equipment", plural: "Pajisjet", singular: "pajisje",
     description: "Makineri dhe pajisje pune, për shitje ose me qira ditore.",
     detailTitle: "Detajet e pajisjes", newTitle: "Shto pajisje të re",
-    availability: ["available", "reserved", "sold", "rented"],
+    availability: ["available", "reserved", "rented"], stockDefault: "unique",
     fields: [
       { key: "category", label: "Kategoria", type: "text", summary: true, placeholder: "P.sh. Eskavator" },
       { key: "brand", label: "Marka", type: "text", summary: true },
@@ -149,9 +156,10 @@ export function parseAttributes(kindId: string, form: FormData, extra: KindField
   return { attributes };
 }
 
-export function parseAvailability(kindId: string, value: unknown): Availability {
+/** The owner's hold from a form: only what the kind allows by hand, never "sold" (the database derives it from the stock). */
+export function parseAvailability(kindId: string, value: unknown): Exclude<Availability, "sold"> {
   const allowed = itemKind(kindId).availability;
-  return allowed.includes(value as Availability) ? (value as Availability) : allowed[0];
+  return allowed.includes(value as Exclude<Availability, "sold">) ? (value as Exclude<Availability, "sold">) : allowed[0];
 }
 
 function formatValue(field: KindField, value: unknown) {

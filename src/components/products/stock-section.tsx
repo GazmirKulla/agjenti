@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { stockCustomerSentence, stockDeductLabels, stockModeLabels, stockModes, type StockMode, type StockSettings } from "@/lib/products/stock";
+import { stockDeductLabels, stockModeLabels, stockModes, type StockMode, type StockSettings } from "@/lib/products/stock";
 
 /**
  * The product's stock: how it is counted, its count and, in the agent's words, what a customer who
@@ -18,8 +18,6 @@ export function StockSection({ slug, settings, mode, onMode, quantity, onQuantit
       <p className="muted-copy">Ky produkt vjen nga uebi i biznesit: stoku i tij mbahet atje dhe nuk ndryshohet këtu.</p>
     </fieldset>
   );
-  const count = quantity.trim() === "" ? null : Number(quantity.replace(",", "."));
-  const preview = mode === "off" ? null : Number.isFinite(count) ? count : null;
   return (
     <fieldset id="product-stock" className="grid gap-3">
       <legend className="font-semibold">Gjendja</legend>
@@ -48,10 +46,6 @@ export function StockSection({ slug, settings, mode, onMode, quantity, onQuantit
           <input type="hidden" name="stock_quantity" value={quantity === "0" ? "0" : "1"} />
         </label>
       )}
-      <p className="product-stock-preview" role="status">
-        <strong>Nëse klienti pyet, Agjenti thotë:</strong> {stockCustomerSentence(preview, settings, unit)}
-        {mode === "tracked" && hasVariantFields && " Për variantet e thotë për secilin veç."}
-      </p>
       {mode !== "off" && (
         <p className="muted-copy">
           {stockDeductLabels[settings.deduct].effect}{" "}

@@ -11,7 +11,7 @@ import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
 import { Icon } from "@/components/dashboard/icon";
 import { ReadinessList } from "./readiness-list";
 import { filledFields, productReadiness } from "@/lib/products/readiness";
-import { countsStock, effectiveQuantity, stockCustomerSentence, stockDeductLabels, stockModeLabels, stockReasonLabels, type StockMovement, type StockSettings } from "@/lib/products/stock";
+import { countsStock, effectiveQuantity, stockDeductLabels, stockModeLabels, stockReasonLabels, type StockMovement, type StockSettings } from "@/lib/products/stock";
 import { BackLink } from "@/components/dashboard/ui";
 import { OrderPreviewPanel } from "./order-preview-panel";
 import { formatDate } from "./format-date";
@@ -244,7 +244,6 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
                 </dl>
                 <dl className="product-detail-rows">
                   {variants.filter(v => v.is_active && v.stock_quantity != null).map((v, i) => <div key={v.id ?? i}><dt>{label(v.options)}</dt><dd>{v.stock_quantity}</dd></div>)}
-                  <div><dt>Kur klienti pyet</dt><dd>{variants.some(v => v.stock_quantity != null) ? "Agjenti e thotë për çdo variant veç." : stockCustomerSentence(stockFor(), stock, product.price_unit)}</dd></div>
                   <div><dt>Me porositë</dt><dd>{stockDeductLabels[stock.deduct].effect}<small><Link className="inline-link" href={`/b/${slug}/products/structure#stock`}>Ndrysho rregullin →</Link></small></dd></div>
                 </dl>
                 <h3 className="product-stock-history-title"><Icon name="history" size={16} />Historiku</h3>

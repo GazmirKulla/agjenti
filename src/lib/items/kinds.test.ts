@@ -23,9 +23,11 @@ it("reads only the kind's own fields, typed and validated", () => {
   expect(parseAttributes("vehicle", form({ attr_year: "abc" })).error).toMatch(/Viti/);
 });
 
-it("keeps availability to what the kind allows", () => {
+it("keeps availability to what the kind allows by hand, and never takes sold from a form", () => {
   expect(parseAvailability("product", "rented")).toBe("available");
+  expect(parseAvailability("product", "sold")).toBe("available");
   expect(parseAvailability("property", "rented")).toBe("rented");
+  expect(parseAvailability("property", "sold")).toBe("available");
 });
 
 it("summarizes the fields marked for lists", () => {
