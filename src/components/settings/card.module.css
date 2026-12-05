@@ -1,8 +1,10 @@
 .card { padding: 0; overflow: hidden; border-radius: var(--ui-card-radius); }
 .head { display: grid; gap: 6px; padding: 18px var(--ui-card-pad) 14px; }
 .head h2 { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink); font-size: var(--ui-section-title); font-weight: 650; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .head p { margin: 0; color: var(--ink-muted); font-size: var(--ui-text-sm); line-height: 1.5; }
 .icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.logo { background: var(--surface); border: 1px solid var(--line); }
 .rows { display: grid; }
 /* A card that closes from its title. */
 .collapsible > summary { cursor: pointer; list-style: none; }

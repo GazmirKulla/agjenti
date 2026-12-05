@@ -26,36 +26,58 @@ export function CustomerQuestionsEditor({ slug, questions }: { slug: string; que
   const [result, setResult] = useState<Result>({});
   const [pending, start] = useTransition();
   const update = (i: number, patch: Partial<Question>) => setRows(current => current.map((row, j) => j === i ? { ...row, ...patch } : row));
+  // One empty row always waits at the end: typing in it adds the question and a new empty row appears.
+  const [draft, setDraft] = useState<Question>({ label: "", type: "text", options: "" });
+  const updateDraft = (patch: Partial<Question>) => {
+    const next = { ...draft, ...patch };
+    if (next.label.trim()) { setRows(current => [...current, next]); setDraft({ label: "", type: "text", options: "" }); }
+    else setDraft(next);
+  };
+  const filled = rows.filter(r => r.label.trim());
   const save = () => start(async () => {
     setResult({});
-    const payload = rows.map(r => ({ ...(r.key ? { key: r.key } : {}), label: r.label, type: r.type,
+    const payload = filled.map(r => ({ ...(r.key ? { key: r.key } : {}), label: r.label, type: r.type,
       options: r.type === "select" ? r.options.split(/[,;\n]/).map(o => o.trim()).filter(Boolean) : [] }));
     const response = await saveCustomerQuestions(slug, JSON.stringify(payload));
     setResult(response);
     if ("questions" in response && response.questions) { const next = response.questions.map(toQuestion); setRows(next); setSaved(JSON.stringify(next)); router.refresh(); }
   });
+  const columns = { display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1.2fr) 40px", gap: 8 } as const;
+  const box = { border: "1px solid var(--line)", borderRadius: 12, padding: 10, margin: 0 } as const;
+  const fields = (row: Question, change: (patch: Partial<Question>) => void, remove?: () => void) => <>
+    <div style={columns}>
+      <input className="field" aria-label="Pyetja" value={row.label} maxLength={40} placeholder="P.sh. Teksti në bluzë" onChange={e => change({ label: e.target.value })} />
+      <select className="field" aria-label="Lloji i përgjigjes" value={row.type} onChange={e => change({ type: e.target.value as Question["type"] })}>
+        {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+      {remove && <button type="button" className="btn btn-ghost" aria-label={`Hiq pyetjen ${row.label}`} onClick={remove}>×</button>}
+    </div>
+    {row.type === "select" && <input className="field" aria-label="Vlerat" value={row.options} placeholder="Vlerat, të ndara me presje: p.sh. Dhuratë, E thjeshtë" onChange={e => change({ options: e.target.value })} />}
+  </>;
   return <div className="grid gap-2">
-    <p className="muted-copy">{rows.length === 0 ? "Asnjë pyetje shtesë. " : ""}Emri, telefoni dhe dorëzimi pyeten gjithmonë: mos i shto këtu.</p>
-    {rows.map((row, i) => (
-      <fieldset key={row.key ?? `new-${i}`} className="grid gap-2" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, margin: 0 }}>
-        <legend className="sr-only">Pyetja {i + 1}</legend>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1.2fr) 40px", gap: 8 }}>
-          <input className="field" aria-label="Pyetja" value={row.label} maxLength={40} placeholder="P.sh. Teksti në bluzë" onChange={e => update(i, { label: e.target.value })} />
-          <select className="field" aria-label="Lloji i përgjigjes" value={row.type} onChange={e => update(i, { type: e.target.value as Question["type"] })}>
-            {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <button type="button" className="btn btn-ghost" aria-label={`Hiq pyetjen ${row.label || i + 1}`} onClick={() => setRows(current => current.filter((_, j) => j !== i))}>×</button>
-        </div>
-        {row.type === "select" && <input className="field" aria-label="Vlerat" value={row.options} placeholder="Vlerat, të ndara me presje: p.sh. Dhuratë, E thjeshtë" onChange={e => update(i, { options: e.target.value })} />}
-      </fieldset>
-    ))}
+    {/* Asked in every order by the engine itself: shown so the owner sees the whole list, never edited here. */}
+    {always.map(label => <div key={label} style={{ ...box, ...columns, background: "var(--paper)" }}>
+      <input className="field" style={fixed} aria-label="Pyetja" value={label} readOnly disabled />
+      <input className="field" style={fixed} aria-label="Lloji i përgjigjes" value="Pyetet gjithmonë" readOnly disabled />
+    </div>)}
+    {/* One list, so the empty row keeps its place (and the focus) when its first letter makes it a question. */}
+    {[...rows, ...(rows.length < 12 ? [draft] : [])].map((row, i) => i === rows.length
+      ? <fieldset key={`new-${i}`} className="grid gap-2" style={{ ...box, borderStyle: "dashed" }}>
+          <legend className="sr-only">Pyetje e re</legend>
+          {fields(draft, updateDraft)}
+        </fieldset>
+      : <fieldset key={row.key ?? `new-${i}`} className="grid gap-2" style={box}>
+          <legend className="sr-only">Pyetja {i + 1}</legend>
+          {fields(row, patch => update(i, patch), () => setRows(current => current.filter((_, j) => j !== i)))}
+        </fieldset>)}
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button type="button" className="btn btn-ghost" disabled={pending || rows.length >= 12} onClick={() => setRows(current => [...current, { label: "", type: "text", options: "" }])}>+ Shto pyetje</button>
-      <button type="button" className="btn btn-primary" disabled={pending || JSON.stringify(rows) === saved} onClick={save}>{pending ? "Duke ruajtur…" : "Ruaj pyetjet"}</button>
+      <button type="button" className="btn btn-primary" disabled={pending || JSON.stringify(filled) === saved} onClick={save}>{pending ? "Duke ruajtur…" : "Ruaj pyetjet"}</button>
     </div>
     <Feedback result={result} />
   </div>;
 }
+const always = ["Emri", "Telefoni", "Adresa e dorëzimit"];
+const fixed = { background: "transparent", color: "var(--ink-muted)", cursor: "default" } as const;
 
 /** Whether the agent books by itself, within the calendar's hours. */
 export function AgentBookingSwitch({ slug, enabled }: { slug: string; enabled: boolean }) {

@@ -36,6 +36,8 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
     readOrdersWebsite(access.business.id).catch(() => undefined),
   ]);
   const website = fromWebsite(config);
+  const deliveryCard = { id: "fulfillment-methods-title", icon: "car", title: "Dorëzimi dhe pagesa" };
+  const deliveryRules = "Agjenti u përgjigjet pyetjeve vetëm nga këto rregulla, dhe porosia llogarit tarifën dhe totalin me to. Pa asnjë mënyrë, porositë kërkojnë emrin, telefonin, qytetin dhe adresën.";
   const products = profile.enabledModules.includes("products");
   return <>
     <BackLink href={`/b/${slug}/orders`}>Porositë</BackLink>
@@ -52,15 +54,14 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
           {questions === null ? <p className="muted-copy">Pyetjet nuk u lexuan. Rifresko faqen.</p> : <CustomerQuestionsEditor slug={slug} questions={questions} />}
         </div>
       </SettingsCard></div>
-      <div id="delivery"><SettingsCard id="fulfillment-methods-title" icon="car" title="Dorëzimi dhe pagesa" body
-        description={ordersWebsite ? "Si dorëzohen dhe paguhen porositë që merr webi i biznesit."
-          : "Agjenti u përgjigjet pyetjeve vetëm nga këto rregulla, dhe porosia llogarit tarifën dhe totalin me to. Pa asnjë mënyrë, porositë kërkojnë emrin, telefonin, qytetin dhe adresën."}>
-        {ordersWebsite === undefined ? <p className="muted-copy">Lidhja me webin nuk u lexua. Rifresko faqen.</p>
-          : ordersWebsite ? <OrdersOnWebsite website={ordersWebsite} config={config} slug={slug}/>
-          : website ? <WebsiteFulfillment config={config}/> : <FulfillmentEditor slug={slug} initial={config}/>}
-      </SettingsCard></div>
+      <div id="delivery">{ordersWebsite === null && !website
+        ? <FulfillmentEditor slug={slug} initial={config} card={{ ...deliveryCard, description: deliveryRules }}/>
+        : <SettingsCard {...deliveryCard} body description={ordersWebsite ? "Si dorëzohen dhe paguhen porositë që merr webi i biznesit." : deliveryRules}>
+          {ordersWebsite === undefined ? <p className="muted-copy">Lidhja me webin nuk u lexua. Rifresko faqen.</p>
+            : ordersWebsite ? <OrdersOnWebsite website={ordersWebsite} config={config} slug={slug}/> : <WebsiteFulfillment config={config}/>}
+        </SettingsCard>}</div>
       {/* A courier connected before the orders went to the website stays visible, so it can be disconnected. */}
-      {(ordersWebsite === null || courier) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" title="Korrieri: Elite Post" body collapsible open={Boolean(courier)}>
+      {(ordersWebsite === null || courier) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" image="/brand/elite-post.png" title="Korrieri: Elite Post" body collapsible open={Boolean(courier)}>
         <CourierConnection slug={slug} initial={courier}/>
       </SettingsCard></div>}
       <SettingsCard id="order-related-title" icon="settings" title="Të lidhura">

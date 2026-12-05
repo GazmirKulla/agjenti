@@ -5,11 +5,19 @@ import { proposeFulfillment, saveFulfillment } from "@/lib/settings/fulfillment-
 import type { KnowledgeSource } from "@/lib/fulfillment/from-knowledge";
 import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
 import { Icon } from "@/components/dashboard/icon";
+import { SettingsCard } from "./card";
 import f from "./fulfillment-editor.module.css";
 
 const methodKinds: Record<FulfillmentMethod["kind"], string> = { courier: "Me korrier", pickup: "Marrje në dyqan", digital: "Dixhitale", onsite: "Në vend" };
 const feeModes: Record<Exclude<FulfillmentMethod["feeMode"], "external">, string> = { none: "Pa tarifë", flat: "Tarifë fikse", zone: "Sipas zonës" };
 const paymentKinds: Record<PaymentMethod["kind"], string> = { cash_on_delivery: "Cash në dorëzim", bank_transfer: "Transfertë bankare", pok: "POK", pay_on_pickup: "Paguan kur e merr" };
+/** What the customer is told for each kind: only a transfer needs the account; the others take an optional note. */
+const paymentNotes: Record<PaymentMethod["kind"], { label: string; placeholder: string }> = {
+  bank_transfer: { label: "IBAN dhe udhëzimet e pagesës", placeholder: "p.sh. IBAN AL…, banka, emri i llogarisë" },
+  pok: { label: "Udhëzimet për POK", placeholder: "p.sh. lidhja e pagesës dërgohet pas konfirmimit" },
+  cash_on_delivery: { label: "Shënim (opsional)", placeholder: "p.sh. paguhet korrierit në dorëzim" },
+  pay_on_pickup: { label: "Shënim (opsional)", placeholder: "p.sh. paguhet në dyqan kur e merr" },
+};
 const fieldNames: Record<DeliveryFieldKey, string> = { city: "Qyteti", address: "Adresa", zip: "Kodi postar", floor: "Kati / apartamenti", landmark: "Pika referuese", email: "Email-i", note: "Shënim për dërgesën", country: "Shteti" };
 const amount = (value: string) => value.trim() === "" ? null : Number(value.replace(",", "."));
 
@@ -18,7 +26,8 @@ function newMethod(payments: PaymentMethod[]): FulfillmentMethod {
     customerFields: [{ key: "city", required: true }, { key: "address", required: true }], zones: [], paymentIds: payments.map(p => p.id) };
 }
 
-export function FulfillmentEditor({ slug, initial }: { slug: string; initial: FulfillmentConfig }) {
+/** The whole Dorëzimi dhe pagesa card: the editor, with "Plotëso nga njohuritë" in the card's header. */
+export function FulfillmentEditor({ slug, initial, card }: { slug: string; initial: FulfillmentConfig; card: { id: string; icon: string; title: string; description: string } }) {
   const [config, setConfig] = useState<FulfillmentConfig>(initial);
   const [status, setStatus] = useState<{ error?: string; success?: string }>({});
   const [pending, start] = useTransition();
@@ -47,17 +56,11 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
   const zoneSet = (m: FulfillmentMethod, id: string, patch: Partial<FulfillmentMethod["zones"][number]>) =>
     setMethod(m.id, { zones: m.zones.map(x => x.id === id ? { ...x, ...patch } : x) });
 
-  return <div className={f.editor} key={draft}>
-    <section className={f.group}>
-      <div className={f.actions}>
-        <button type="button" className="btn btn-ghost" disabled={pending} onClick={propose}><Icon name="spark" size={15} />{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>
-        <span className={f.hint}>Agjenti lexon njohuritë dhe propozon mënyrat, tarifat dhe pagesat që përshkruajnë. Asgjë nuk ruhet pa Ruaj.</span>
-      </div>
-      {sources.length > 0 && <fieldset className={f.options}><legend>Pas ruajtjes, Agjenti mos i lexojë më këto njohuri (rregullat i merr nga këtu):</legend>
-        {sources.map(x => <label key={x.id} className={f.option} title={x.evidence}><input type="checkbox" checked={x.retire}
-          onChange={e => setSources(list => list.map(y => y.id === x.id ? { ...y, retire: e.target.checked } : y))}/><span>{x.title}</span></label>)}
-      </fieldset>}
-    </section>
+  const fill = <button type="button" className="btn btn-ghost btn-small" disabled={pending} onClick={propose}
+    title="Agjenti lexon njohuritë dhe propozon mënyrat, tarifat dhe pagesat që përshkruajnë. Asgjë nuk ruhet pa Ruaj.">
+    <Icon name="spark" size={15} />{pending ? "Duke lexuar…" : "Plotëso nga njohuritë"}</button>;
+
+  return <SettingsCard {...card} body action={fill}><div className={f.editor} key={draft}>
 
     <section className={f.group}>
       <h3><Icon name="billing" size={16} />Pagesat</h3>
@@ -68,10 +71,10 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfig(c => ({ payments: c.payments.filter(x => x.id !== p.id), methods: c.methods.map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => id !== p.id) })) }))}>Hiq</button>
         </header>
         <div className={f.grid}>
-          <label>Lloji<select className="field" value={p.kind} onChange={e => setPayment(p.id, { kind: e.target.value as PaymentMethod["kind"] })}>
+          <label>Lloji<select className="field" value={p.kind} onChange={e => { const kind = e.target.value as PaymentMethod["kind"]; setPayment(p.id, { kind, ...(!p.label.trim() || p.label === paymentKinds[p.kind] ? { label: paymentKinds[kind] } : {}) }); }}>
             {Object.entries(paymentKinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label>Emri që sheh klienti<input className="field" value={p.label} maxLength={80} onChange={e => setPayment(p.id, { label: e.target.value })}/></label>
-          <label className={f.wide}>Udhëzime (p.sh. IBAN ose kur paguhet)<input className="field" value={p.instructions ?? ""} maxLength={500} onChange={e => setPayment(p.id, { instructions: e.target.value || null })}/></label>
+          <label className={f.wide}>{paymentNotes[p.kind].label}<input className="field" value={p.instructions ?? ""} maxLength={500} placeholder={paymentNotes[p.kind].placeholder} onChange={e => setPayment(p.id, { instructions: e.target.value || null })}/></label>
         </div>
       </div>)}
       <button type="button" className={`btn btn-ghost ${f.add}`} onClick={() => setConfig(c => ({ ...c, payments: [...c.payments, { id: crypto.randomUUID(), kind: "cash_on_delivery", label: "Cash në dorëzim", instructions: null, isActive: true }] }))}><Icon name="plus" size={15} />Shto pagesë</button>
@@ -137,5 +140,5 @@ export function FulfillmentEditor({ slug, initial }: { slug: string; initial: Fu
       {status.error && <p role="alert" className={f.error}>{status.error}</p>}
       {status.success && <p role="status" className={f.success}>{status.success}</p>}
     </div>
-  </div>;
+  </div></SettingsCard>;
 }

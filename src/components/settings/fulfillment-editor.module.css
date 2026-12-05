@@ -18,13 +18,9 @@
 .wide { grid-column: 1 / -1; }
 .card :global(.field) { width: 100%; min-width: 0; }
 
-/* The courier form (courier-connection.tsx) keeps its own inputs: the same size as .field. */
+/* The courier form (courier-connection.tsx): the same columns, with the checkbox as a plain line. */
 .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: end; }
 .row label:not(.check) { display: grid; gap: 6px; min-width: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
-.row input:not([type=checkbox]):not([type=radio]):not(:global(.field)), .row select:not(:global(.field)) {
-  width: 100%; min-width: 0; min-height: var(--ui-control-h); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--ui-control-radius);
-  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--ui-text);
-}
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-control-h); font-size: var(--ui-text-sm); }
 
 /* Zones as one small table: Zona | Tarifa | Afati | Vendet e tjera | ×. */
@@ -48,11 +44,6 @@
 
 .hint { margin: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
 .add { justify-self: start; }
-/* The courier form's own buttons. */
-.remove, .save { justify-self: start; min-height: var(--ui-control-h); padding: 0 var(--ui-control-pad-x); border-radius: var(--ui-control-radius); font: inherit; font-size: var(--ui-text); cursor: pointer; }
-.remove { border: 0; background: transparent; color: var(--ink-muted); padding-left: 0; }
-.save { border: 0; background: var(--accent); color: #fff; font-weight: 600; min-width: 120px; }
-.save:disabled { opacity: .6; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .error { margin: 0; color: var(--danger); font-size: var(--ui-text-sm); }
 .success { margin: 0; color: var(--success); font-size: var(--ui-text-sm); }

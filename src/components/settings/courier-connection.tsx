@@ -31,22 +31,24 @@ export function CourierConnection({ slug, initial }: { slug: string; initial: Co
     <p className={f.hint}>{initial ? `E lidhur${initial.username ? ` si ${initial.username}` : " me API token"}. ` : ""}
       Me llogarinë tuaj Elite Post, te çdo porosi me korrier krijoni pakon me një klikim dhe ndiqni gjurmimin. Porositë që shkojnë në webin e biznesit i dërgon webi.</p>
     <div className={f.row}>
-      <label>Hyrja<select value={mode} onChange={e => setMode(e.target.value as "credentials" | "token")}>
+      <label>Hyrja<select className="field" value={mode} onChange={e => setMode(e.target.value as "credentials" | "token")}>
         <option value="credentials">Email dhe fjalëkalim</option><option value="token">API token</option></select></label>
-      {mode === "credentials" && <label>Email-i i llogarisë<input type="email" autoComplete="off" value={username} maxLength={200} onChange={e => setUsername(e.target.value)}/></label>}
-      <label>{mode === "token" ? "API token" : "Fjalëkalimi"}<input type="password" autoComplete="new-password" value={secret} maxLength={2000}
+      {mode === "credentials" && <label>Email-i i llogarisë<input className="field" type="email" autoComplete="off" value={username} maxLength={200} onChange={e => setUsername(e.target.value)}/></label>}
+      <label>{mode === "token" ? "API token" : "Fjalëkalimi"}<input className="field" type="password" autoComplete="new-password" value={secret} maxLength={2000}
         placeholder={initial ? "Lëre bosh për ta mbajtur" : ""} onChange={e => setSecret(e.target.value)}/></label>
     </div>
     <div className={f.row}>
-      <label>Pesha e zakonshme (kg)<input inputMode="decimal" value={weight} onChange={e => setWeight(e.target.value)}/></label>
+      <label>Pesha e zakonshme (kg)<input className="field" inputMode="decimal" value={weight} onChange={e => setWeight(e.target.value)}/></label>
       <label className={f.check}><input type="checkbox" checked={canOpen} onChange={e => setCanOpen(e.target.checked)}/>Klienti mund ta hapë pakon në dorëzim</label>
     </div>
-    <label>Sekreti i njoftimeve (webhook)<input type="password" autoComplete="new-password" value={webhookSecret} maxLength={500}
+    <div className={f.row}>
+      <label className={f.wide}>Sekreti i njoftimeve (webhook)<input className="field" type="password" autoComplete="new-password" value={webhookSecret} maxLength={500}
       placeholder={initial?.hasWebhookSecret ? "I ruajtur. Lëre bosh për ta mbajtur" : "Sekreti që vendosni te Elite Post për webhook-un"} onChange={e => setWebhookSecret(e.target.value)}/></label>
+    </div>
     {initial?.webhookUrl && <p className={f.hint}>Adresa e njoftimeve për Elite Post: <code>{initial.webhookUrl}</code>. Pa njoftime, gjurmimi rifreskohet nga porosia.</p>}
     <div className={f.actions}>
-      <button type="button" className={f.save} disabled={pending} onClick={save}>{pending ? "Duke kontrolluar…" : initial ? "Ruaj" : "Lidh Elite Post"}</button>
-      {initial && <button type="button" className={f.remove} disabled={pending} onClick={disconnect}>Shkëput</button>}
+      <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>{pending ? "Duke kontrolluar…" : initial ? "Ruaj" : "Lidh Elite Post"}</button>
+      {initial && <button type="button" className="btn btn-ghost" disabled={pending} onClick={disconnect}>Shkëput</button>}
       {status.error && <p role="alert" className={f.error}>{status.error}</p>}
       {status.success && <p role="status" className={f.success}>{status.success}</p>}
     </div>

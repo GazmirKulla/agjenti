@@ -1,19 +1,26 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/dashboard/icon";
 import s from "./card.module.css";
 
 /** A Cilësimet section: icon and title, an optional line under them, then its rows. */
-export function SettingsCard({ id, icon, title, description, children, body = false, collapsible = false, open = true }: {
+export function SettingsCard({ id, icon, image, title, description, action, children, body = false, collapsible = false, open = true }: {
   id: string; icon: string; title: string; description?: ReactNode; children: ReactNode;
+  /** A control for the whole card (a button), at the right of the title. */
+  action?: ReactNode;
+  /** A partner's logo (a file under /public) shown instead of the icon. */
+  image?: string;
   /** Free content (a form or an editor) instead of rows. */
   body?: boolean;
   /** The title opens and closes the card (a native <details>, no script); `open` is how it starts. */
   collapsible?: boolean; open?: boolean;
 }) {
+  const mark = image ? <span className={`${s.icon} ${s.logo}`} aria-hidden="true"><Image src={image} alt="" width={22} height={22} /></span>
+    : <span className={s.icon} aria-hidden="true"><Icon name={icon} size={18} /></span>;
   if (collapsible) return <details className={`panel ${s.card} ${s.collapsible}`} open={open}>
     <summary className={s.head}>
-      <h2 id={id}><span className={s.icon} aria-hidden="true"><Icon name={icon} size={18} /></span>{title}
+      <h2 id={id}>{mark}{title}
         <span className={s.chevron} aria-hidden="true"><Icon name="chevron" size={18} /></span></h2>
       {description && <p>{description}</p>}
     </summary>
@@ -21,7 +28,7 @@ export function SettingsCard({ id, icon, title, description, children, body = fa
   </details>;
   return <section className={`panel ${s.card}`} aria-labelledby={id}>
     <header className={s.head}>
-      <h2 id={id}><span className={s.icon} aria-hidden="true"><Icon name={icon} size={18} /></span>{title}</h2>
+      {action ? <div className={s.title}><h2 id={id}>{mark}{title}</h2>{action}</div> : <h2 id={id}>{mark}{title}</h2>}
       {description && <p>{description}</p>}
     </header>
     <div className={body ? s.body : s.rows}>{children}</div>
