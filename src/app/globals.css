@@ -1102,11 +1102,29 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 }
 .empty-state {
   text-align: center;
-  padding: 42px 20px;
+  padding: 56px 20px;
 }
 .empty-state h3 {
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 650;
   margin: 16px 0 6px;
+  color: var(--ink);
+}
+.empty-state-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.empty-state-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
 }
 .empty-state p {
   font-size: 13px;

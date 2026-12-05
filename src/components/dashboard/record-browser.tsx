@@ -37,6 +37,7 @@ export function RecordBrowser({
   placeholder = "Kërko…",
   emptyTitle = "Nuk ka të dhëna",
   emptyDescription = "Të dhënat do të shfaqen këtu pasi t’i shtosh.",
+  emptyIcon = "inbox",
   listTitle = "Të gjitha",
   createForm,
   createLabel = "Shto të re",
@@ -68,6 +69,8 @@ export function RecordBrowser({
   placeholder?: string;
   emptyTitle?: string;
   emptyDescription?: string;
+  /** The empty list's icon, the section's own. */
+  emptyIcon?: string;
   listTitle?: string;
   createForm?: ReactNode;
   createLabel?: string;
@@ -337,6 +340,7 @@ export function RecordBrowser({
           )
         ) : (
           <EmptyState
+            icon={serverPage?.search || query || activeFilters ? "search" : emptyIcon}
             title={
               serverPage?.search || query || activeFilters
                 ? "Nuk u gjet asnjë rezultat"
@@ -347,6 +351,9 @@ export function RecordBrowser({
                 ? "Provo një emër, term ose filtër tjetër."
                 : emptyDescription
             }
+            action={serverPage?.search ? <Link className="btn btn-ghost" href={serverPage.path}>Pastro kërkimin</Link>
+              : query || activeFilters ? <button type="button" className="btn btn-ghost" onClick={() => { setQuery(""); setChosen((current) => (facetChips && current[facetChips] ? { [facetChips]: current[facetChips] } : {})); setPage(0); }}>Pastro kërkimin</button>
+              : undefined}
           />
         )}
         {serverPage ? (

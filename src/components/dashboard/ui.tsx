@@ -62,20 +62,27 @@ export function StatCard({
     </div>
   );
 }
+/** An empty list or page, as on hPanel: a round icon, what is missing, and what to do about it. */
 export function EmptyState({
   title,
   description,
+  icon = "inbox",
+  action,
 }: {
   title: string;
   description: string;
+  icon?: string;
+  /** A link or button that fills the list or clears what hides it. */
+  action?: React.ReactNode;
 }) {
   return (
     <div className="empty-state">
-      <span className="icon-tile">
-        <Icon name="inbox" size={24} />
+      <span className="empty-state-icon" aria-hidden="true">
+        <Icon name={icon} size={28} />
       </span>
       <h3>{title}</h3>
       <p>{description}</p>
+      {action && <div className="empty-state-action">{action}</div>}
     </div>
   );
 }

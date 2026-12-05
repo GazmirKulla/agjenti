@@ -155,23 +155,23 @@
   .shell :global(.assistant-workspace-panel.is-home) { left: calc(var(--sidebar-width) + var(--frame-gap)); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }
 }
 
-/* In-page tabs (Sjellja, Mëso Agjentin, Kreu periods): one segmented control, the active tab a white pill, as in the workspace menu. */
-.shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs, .home-periods)) {
+/* In-page tabs (Sjellja, Mëso Agjentin, Kreu periods, list filters): one segmented control, the active tab a white pill, as in the workspace menu. */
+.shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs, .home-periods, .record-chips, .catalog-source, .customer-views)) {
   display: flex; flex-wrap: nowrap; gap: 4px; width: fit-content; max-width: 100%;
   padding: 4px; border: 0; border-radius: 16px; background: var(--paper-2); overflow-x: auto; scrollbar-width: none;
 }
-.shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a)) {
+.shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a, .record-chips button, .catalog-source button, .customer-views a)) {
   display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px;
   border: 0; border-radius: 12px; background: transparent; color: var(--ink-muted);
   font-size: 14px; font-weight: 550; white-space: nowrap;
 }
-.shell :global(:is(.settings-tabs button:hover, .learn-tabs a:not([aria-current]):hover, .home-periods a:not([aria-current]):hover)) { background: var(--hover); color: var(--ink); }
-.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"])) {
+.shell :global(:is(.settings-tabs button:hover, .learn-tabs a:not([aria-current]):hover, .home-periods a:not([aria-current]):hover, .customer-views a:not([aria-current]):hover, .record-chips button[aria-pressed="false"]:hover, .catalog-source button[aria-pressed="false"]:hover)) { background: var(--hover); color: var(--ink); }
+.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"], .customer-views a[aria-current="page"], .record-chips button[aria-pressed="true"], .catalog-source button[aria-pressed="true"])) {
   background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: 0 2px 6px rgb(0 0 0 / 6%);
 }
-.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"]) svg) { color: var(--accent); }
-:global(html[data-resolved="dark"]) .shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"])) { background: #3a3a40; box-shadow: none; }
-.shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a):focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"], .customer-views a[aria-current="page"], .record-chips button[aria-pressed="true"], .catalog-source button[aria-pressed="true"]) svg) { color: var(--accent); }
+:global(html[data-resolved="dark"]) .shell :global(:is(.settings-tabs button[aria-selected="true"], .learn-tabs a[aria-current="page"], .home-periods a[aria-current="page"], .customer-views a[aria-current="page"], .record-chips button[aria-pressed="true"], .catalog-source button[aria-pressed="true"])) { background: #3a3a40; box-shadow: none; }
+.shell :global(:is(.settings-tabs button, .learn-tabs a, .home-periods a, .record-chips button, .catalog-source button, .customer-views a):focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 760px) {
   .shell:global(.dashboard-shell) :global(:is(.settings-tabs, .learn-tabs)) { width: 100%; }
   /* Three learn tabs share the width on phones; the five behaviour tabs scroll. */
@@ -230,3 +230,7 @@
   .shell :global(.topbar-icon-button:hover), .shell :global(.topbar-icon-button[aria-expanded="true"]) { background: var(--frame-control-hover); }
   .shell :global(.topbar-account) .profileTrigger:hover { background: var(--frame-control-hover); }
 }
+
+/* List filters in the segmented control keep their counts as a quiet number beside the label. */
+.shell :global(:is(.record-chips, .catalog-source, .customer-views)) { margin-bottom: 12px; }
+.shell :global(:is(.record-chip, .catalog-source button) span) { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 600; }

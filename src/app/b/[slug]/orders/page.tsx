@@ -115,6 +115,7 @@ export default async function OrdersPage({
         detailAsModal
         detailClassName="order-record-modal"
         initialOpenId={openOrder}
+        emptyIcon="orders"
         emptyTitle="Ende nuk ka porosi"
         emptyDescription="Konfirmo një porosi nga biseda me klientin për ta parë këtu."
         records={(orders ?? []).map((o) => {

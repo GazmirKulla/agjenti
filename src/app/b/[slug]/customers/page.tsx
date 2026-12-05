@@ -92,6 +92,7 @@ export default async function CustomersPage({
         listTitle={archivedView ? "Klientët e arkivuar" : "Lista e klientëve"}
         placeholder="Kërko emër ose Instagram…"
         columns={["Klienti", "Telefoni", "Klient që nga"]}
+        emptyIcon="customers"
         emptyTitle={archivedView ? "Nuk ka klientë të arkivuar" : "Ende nuk ka klientë"}
         emptyDescription={archivedView
           ? "Klientët që heq nga lista shfaqen këtu. Mund t’i rikthesh ose t’i fshish përgjithmonë."
