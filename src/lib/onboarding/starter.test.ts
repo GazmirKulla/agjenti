@@ -4,17 +4,23 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   profile: vi.fn(),
   maybeSingle: vi.fn(),
+  update: vi.fn(),
+  upsert: vi.fn(),
+  connectedElsewhere: vi.fn(),
 }));
+vi.mock("@/lib/instagram/account-rules", () => ({ connectedToAnotherBusiness: mocks.connectedElsewhere }));
 vi.mock("@/lib/tenant/access", () => ({
   listMemberships: mocks.memberships,
 }));
 vi.mock("@/lib/supabase/service", () => ({
   createServiceSupabase: () => ({
     rpc: mocks.rpc,
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({ maybeSingle: mocks.maybeSingle }),
       }),
+      update: (values: unknown) => ({ eq: async (_: string, id: string) => { mocks.update(table, values, id); return { error: null }; } }),
+      upsert: async (values: unknown) => { mocks.upsert(table, values); return { error: null }; },
     }),
   }),
 }));
@@ -34,6 +40,22 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: "studio-lule", error: null });
   mocks.maybeSingle.mockResolvedValue({ data: { id: "biz-1" } });
   mocks.profile.mockResolvedValue({});
+  mocks.connectedElsewhere.mockResolvedValue(false);
+});
+
+it("keeps the Instagram and website given with the name, before anything is read", async () => {
+  const result = await createStarterWorkspace("user-1", { name: "Studio Lule", instagramUsername: "@Studio.Lule", website: "studio-lule.al" });
+  expect(result).toMatchObject({ ok: true, instagramUsername: "studio.lule" });
+  expect(mocks.update).toHaveBeenCalledWith("businesses", { instagram_username: "studio.lule" }, "biz-1");
+  expect(mocks.upsert).toHaveBeenCalledWith("business_source_previews", expect.objectContaining({
+    business_id: "biz-1", instagram: { username: "studio.lule" }, website: { url: "https://studio-lule.al/" } }));
+});
+
+it("does not take an Instagram account another business connected", async () => {
+  mocks.connectedElsewhere.mockResolvedValue(true);
+  await createStarterWorkspace("user-1", { name: "Studio Lule", instagramUsername: "studio.lule" });
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.upsert).toHaveBeenCalledWith("business_source_previews", expect.objectContaining({ instagram: null }));
 });
 
 it("accepts a public business type and a name", () => {

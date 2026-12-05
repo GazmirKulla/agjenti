@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { ContinuationItem, ContinuationQuestion } from "@/lib/onboarding/continuation";
+import type { SuggestedAnswer } from "@/lib/onboarding/suggest";
 import "./profile-questions.css";
 
 type View = { question: ContinuationQuestion | null; progress: { answered: number; total: number }; items: ContinuationItem[]; instructions?: "updated" | "kept" | "none" };
@@ -9,13 +10,16 @@ type Answer = { values: string[] } | { text: string } | { skip: true };
 /** The onboarding profile questions inside the "Gati për klientët" card: one
  * question at a time, with back, "Më vonë" and the answers given so far. The
  * server checks every answer; the card only shows and sends them. */
-export function ProfileQuestions({ slug, onFinished, core = false, step = "profile" }: {
+export function ProfileQuestions({ slug, onFinished, core = false, step = "profile", suggestions }: {
   slug: string;
   onFinished: () => void;
   /** Onboarding: only the short questions; the details wait for the Home card. */
   core?: boolean;
   /** Which questions: the business profile, or those about the agent (Udhëzimet). */
   step?: ContinuationItem["step"];
+  /** Onboarding, after the scan: answers read from the confirmed sources, shown
+   *  already chosen on a question not answered yet. The owner still confirms each. */
+  suggestions?: Record<string, SuggestedAnswer>;
 }) {
   const path = `/api/business-onboarding?slug=${encodeURIComponent(slug)}`;
   const [view, setView] = useState<View | null>(null);
@@ -26,6 +30,7 @@ export function ProfileQuestions({ slug, onFinished, core = false, step = "profi
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [kept, setKept] = useState(false);
+  const [fromSources, setFromSources] = useState(false);
 
   // This step's questions (in onboarding only the short ones); the next is the first still open.
   const mine = useCallback((entry: ContinuationItem) => entry.step === step && (!core || entry.core), [core, step]);
@@ -35,10 +40,13 @@ export function ProfileQuestions({ slug, onFinished, core = false, step = "profi
     setView(next);
     setField(at);
     const item = next.items.find((entry) => entry.field === at);
-    setValues(Array.isArray(item?.value) ? item.value : []);
-    setText(typeof item?.value === "string" ? item.value : "");
+    const given = Array.isArray(item?.value) ? item.value.length > 0 : typeof item?.value === "string" && item.value.trim() !== "";
+    const suggested = !given && at ? suggestions?.[at] : undefined;
+    setValues(Array.isArray(item?.value) && given ? item.value : suggested && "values" in suggested ? suggested.values : []);
+    setText(typeof item?.value === "string" && given ? item.value : suggested && "text" in suggested ? suggested.text : "");
+    setFromSources(Boolean(suggested));
     setError("");
-  }, [mine]);
+  }, [mine, suggestions]);
 
   useEffect(() => {
     let live = true;
@@ -92,6 +100,7 @@ export function ProfileQuestions({ slug, onFinished, core = false, step = "profi
           <p className="profile-q-count">Pyetja {index + 1} nga {view.items.length}</p>
           <h3 id="profile-q-title">{item.title}</h3>
           {item.hint && <p className="profile-q-hint">{item.hint}</p>}
+          {fromSources && <p className="profile-q-hint">Zgjedhur nga Instagram-i dhe website-i yt. Ndryshoje nëse nuk është e saktë.</p>}
           {choice ? (
             <div className="profile-q-options" role={item.kind === "multiple" ? "group" : "radiogroup"} aria-labelledby="profile-q-title">
               {item.options.map((option) => {

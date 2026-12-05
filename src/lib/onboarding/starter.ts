@@ -3,6 +3,7 @@ import { listMemberships } from "@/lib/tenant/access";
 import { normalizeInstagramUsername } from "@/lib/instagram/public-profile";
 import { normalizeWebsite } from "@/lib/discovery/onboarding-sources";
 import { persistGeneratedProfile } from "@/lib/dashboard/profile/service";
+import { connectedToAnotherBusiness } from "@/lib/instagram/account-rules";
 import { emptyDetails } from "./audio-fields";
 import { businessCategories } from "./categories";
 import { basicInstructions, emptyAnswers } from "./model";
@@ -136,6 +137,7 @@ export async function createStarterWorkspace(
           ...starterCapabilities,
         });
       }
+      if (business?.id) await keepStarterSources(db, business.id, parsed);
     } catch (error) {
       console.error("[dashboard profile]", error);
     }
@@ -146,4 +148,22 @@ export async function createStarterWorkspace(
       status: 503,
     };
   }
+}
+
+/** The Instagram and website given with the name are kept from the start, so
+ * leaving onboarding before the sources screen loses neither: Burimet opens with
+ * them and the business shows its username. Nothing is read until the owner
+ * confirms; an account another business connected is not taken. */
+async function keepStarterSources(db: ReturnType<typeof createServiceSupabase>, businessId: string,
+  sources: { instagramUsername: string | null; website: string | null }) {
+  if (!sources.instagramUsername && !sources.website) return;
+  const username = sources.instagramUsername && !(await connectedToAnotherBusiness(sources.instagramUsername, businessId, db)) ? sources.instagramUsername : null;
+  if (username) await db.from("businesses").update({ instagram_username: username }).eq("id", businessId);
+  const { error } = await db.from("business_source_previews").upsert({
+    business_id: businessId,
+    instagram: username ? { username } : null,
+    website: sources.website ? { url: sources.website } : null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "business_id", ignoreDuplicates: true });
+  if (error) console.error("[onboarding sources]", error.code);
 }

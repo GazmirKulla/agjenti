@@ -6,7 +6,7 @@ import "../onboarding.css";
 
 export const metadata = { title: "Disa pyetje | Agjenti.app" };
 
-/** Onboarding step 2: the short questions, while the sources are read. */
+/** Onboarding step 3: the short questions, their answers chosen from the scan. */
 export default async function OnboardingQuestionsPage({ searchParams }: { searchParams: Promise<{ slug?: string }> }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
@@ -14,7 +14,7 @@ export default async function OnboardingQuestionsPage({ searchParams }: { search
   const access = slug ? await requireBusinessAccess(user.id, slug) : null;
   if (!access) redirect("/auth/continue");
   return (
-    <OnboardingShell step={2} email={user.email}>
+    <OnboardingShell step={3} email={user.email}>
       <QuestionsStep slug={access.business.slug} />
     </OnboardingShell>
   );

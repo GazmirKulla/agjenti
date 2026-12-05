@@ -6,7 +6,7 @@ import "../onboarding.css";
 
 export const metadata = { title: "Çfarë mësoi Agjenti | Agjenti.app" };
 
-/** Onboarding step 3: confirm what the agent learned from the sources. */
+/** Onboarding step 2: the scan of the confirmed sources and what the agent learned from it. */
 export default async function OnboardingLearnedPage({ searchParams }: { searchParams: Promise<{ slug?: string }> }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
@@ -14,7 +14,7 @@ export default async function OnboardingLearnedPage({ searchParams }: { searchPa
   const access = slug ? await requireBusinessAccess(user.id, slug) : null;
   if (!access) redirect("/auth/continue");
   return (
-    <OnboardingShell step={3} email={user.email}>
+    <OnboardingShell step={2} email={user.email}>
       <LearnedStep slug={access.business.slug} />
     </OnboardingShell>
   );

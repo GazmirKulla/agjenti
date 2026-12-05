@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
 import type { SourcesPreview } from "@/lib/discovery/sources-step";
-import { onboardingQuestionsPath } from "@/lib/onboarding/steps";
+import { onboardingLearnedPath, onboardingQuestionsPath } from "@/lib/onboarding/steps";
 
 type Stage = "form" | "reading" | "confirm";
 type Decision = "yes" | "no" | null;
@@ -119,7 +119,8 @@ export function SourcesStep({ slug, initialInstagram = "", initialWebsite = "", 
       await post({ action: "learn", confirmed: { instagram: nextDecision.instagram === "yes", website: nextDecision.website === "yes" } });
       // The scan goes on in the background; the questions come next.
       if (onLearning) { onLearning(); setBusy(false); return; }
-      window.location.assign(next);
+      // The scan is waited for, so the questions after it open with their answers chosen.
+      window.location.assign(onboardingLearnedPath(slug));
     } catch (e) { setError(e instanceof Error ? e.message : "Analiza nuk nisi."); setBusy(false); }
   }
 

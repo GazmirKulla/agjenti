@@ -4,20 +4,23 @@ import { useCallback, useEffect, useState } from "react";
 import { SourcesReview } from "@/components/dashboard/sources-review";
 import { DiscoveryScanDialog } from "@/components/setup/scan-dialog";
 import type { SourcesState } from "@/lib/discovery/sources-step";
-import { onboardingChannelPath } from "@/lib/onboarding/steps";
+import { onboardingQuestionsPath } from "@/lib/onboarding/steps";
+
+/** How long the owner waits for the scan before "Vazhdo pa pritur" appears. */
+export const SCAN_PATIENCE_MS = 60000;
 import { ProfileReview } from "./profile-review";
 import { ProductStructureStep } from "./product-structure-step";
 import { ProgressRows, sourceLabel } from "./sources-step";
 
 const isRunning = (state: SourcesState | null) => state?.scans.some((scan) => ["queued", "running"].includes(scan.status)) ?? true;
 
-/** Onboarding step 3: the scan of the confirmed sources goes on, shown large
- * (the owner can minimize it); then what it found, merged into one list to
- * accept, reject or edit; then the profile questions prefilled from it.
- * Without sources the channel comes next. */
+/** Onboarding, right after the owner confirmed the sources: the scan of the
+ * last posts (and the website), waited for; then what it found, merged into one
+ * list to accept, reject or edit; then the profile. The questions come next,
+ * their answers chosen from it. Only a scan that takes too long can be left. */
 export function LearnedStep({ slug }: { slug: string }) {
   const endpoint = `/api/business-sources?slug=${encodeURIComponent(slug)}`;
-  const next = onboardingChannelPath(slug);
+  const next = onboardingQuestionsPath(slug);
   const [state, setState] = useState<SourcesState | null>(null);
   // The scan is shown large when the step opens, running or already finished
   // ("Gati" with its count); the owner minimizes it or moves on from it.
@@ -34,6 +37,12 @@ export function LearnedStep({ slug }: { slug: string }) {
     setDialogOpen((open) => open ?? data.scans.length > 0);
   }, [endpoint]);
   const running = isRunning(state);
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setTimeout(() => setPatient(false), SCAN_PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, [running]);
   useEffect(() => { void load(); }, [load, slug]);
   useEffect(() => {
     const unsubscribe = subscribeChanges(["discovery"], load, false, slug);
@@ -52,7 +61,7 @@ export function LearnedStep({ slug }: { slug: string }) {
         <h1>{structureStep ? "Struktura e produkteve" : profile ? "Profili i biznesit" : review ? "Çfarë mësoi Agjenti" : running ? "Agjenti po lexon faqet" : "Agjenti mbaroi së lexuari"}</h1>
         <p>{structureStep || profile ? ""
           : review ? "Agjenti bashkoi në një listë atë që gjeti."
-          : running ? "Edhe pak. Mund ta zvogëlosh pamjen dhe të vazhdosh ndërkohë; i konfirmon më vonë nga paneli."
+          : running ? (patient ? "Agjenti po lexon postimet e fundit. Pyetjet që vijnë do të kenë përgjigjet e zgjedhura nga ajo që gjen." : "Po zgjat më shumë se zakonisht. Mund të vazhdosh; Agjenti mbaron së lexuari vetë.")
           : ""}</p>
       </div>
       <div className="onboarding-found">
@@ -75,7 +84,7 @@ export function LearnedStep({ slug }: { slug: string }) {
           <div className="onboarding-actions">
             <span />
             <div className="onboarding-actions-end">
-              <a className={review ? "onboarding-skip" : "onboarding-next"} href={next}>{review ? "Konfirmo më vonë" : running ? "Vazhdo ndërkohë" : "Vazhdo"}</a>
+              {running && patient ? null : <a className={review ? "onboarding-skip" : "onboarding-next"} href={next}>{review ? "Konfirmo më vonë" : running ? "Vazhdo pa pritur" : "Vazhdo"}</a>}
             </div>
           </div>
         )}
