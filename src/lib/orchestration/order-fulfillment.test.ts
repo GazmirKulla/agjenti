@@ -8,6 +8,7 @@ import { basketReviewLines } from "./review-summary";
 import { checkoutOf } from "./basket-test-support";
 import { activeFulfillment, fulfillmentConfigError, fulfillmentForAgent, methodsForProducts, productMethodsError, quoteFulfillment, type FulfillmentConfig } from "@/lib/fulfillment/model";
 import { validateDefinition } from "./definition";
+import { buildOrderPreview } from "@/lib/orders/order-preview";
 
 // Delivery and payment at the checkout: the method (when there is a choice), the method's own details, its zone and
 // payment, then the fee the server computes. The model's reading of each message is given as the structured
@@ -243,5 +244,34 @@ describe("delivery methods by product", () => {
     expect(productMethodsError(["dddddddd-0000-4000-8000-000000000009"], config.methods)).toBe("invalid_product_methods");
     expect(fulfillmentForAgent(limited, [shirt, book])?.productLimits).toEqual([{ productId: book, methods: ["Marrje në dyqan"] }]);
     expect(fulfillmentForAgent(limited, [shirt])?.productLimits).toBeUndefined();
+  });
+});
+
+describe("the owner's order preview with delivery and payment", () => {
+  const data = { variants: [], lists: {}, attributes: {}, priceUnit: null, spec: null, fields: [] };
+  const courierMethod = config.methods[0];
+  it("asks what the checkout asks: the method, then each method's own details, zone and payment", () => {
+    const preview = buildOrderPreview(data, [], { fulfillment: config, productId: shirt });
+    expect(preview.asked.map(a => [a.id, a.kind, a.methods ?? null])).toEqual([
+      ["customer_name", "customer", null], ["customer_phone", "customer", null],
+      [ids.method, "delivery", null],
+      ["customer_city", "customer", ["Postë Elite"]], ["customer_address", "customer", ["Postë Elite"]], ["customer_zip", "customer", ["Postë Elite"]],
+      [ids.zone(courierMethod), "delivery", ["Postë Elite"]], [ids.payment(courierMethod), "delivery", ["Postë Elite"]],
+    ]);
+    expect(preview.asked.find(a => a.id === ids.method)?.options).toEqual(["Postë Elite", "Marrje në dyqan"]);
+    expect(preview.automatic).toContain("fee");
+    expect(preview.signature).not.toBe(buildOrderPreview(data).signature);
+  });
+  it("a product limited to one method: only that method's questions, and no method question", () => {
+    const limited = { ...config, productMethods: { [shirt]: [pickup] } };
+    const preview = buildOrderPreview(data, [], { fulfillment: limited, productId: shirt });
+    expect(preview.asked.map(a => a.id)).toEqual(["customer_name", "customer_phone"]);
+    expect(preview.automatic).not.toContain("fee");
+  });
+  it("one method for the business: its details are asked with no note of which method", () => {
+    const one = { ...config, methods: [courierMethod] };
+    const preview = buildOrderPreview(data, [], { fulfillment: one, productId: shirt });
+    expect(preview.asked.map(a => [a.id, a.methods ?? null])).toEqual([["customer_name", null], ["customer_phone", null],
+      ["customer_city", null], ["customer_address", null], ["customer_zip", null], [ids.zone(courierMethod), null], [ids.payment(courierMethod), null]]);
   });
 });

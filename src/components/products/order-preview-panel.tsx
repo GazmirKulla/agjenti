@@ -10,14 +10,15 @@ import { blockedText } from "./order-preview-text";
 import { formatDate } from "./format-date";
 
 const kindLabels: Record<PreviewItem["kind"], string> = {
-  variant: "Variant", choice: "Zgjedhje", detail: "E dhënë", question: "Pyetje", photo: "Foto", quantity: "Sasia", customer: "Kontakti", extra: "Shtesë",
+  variant: "Variant", choice: "Zgjedhje", detail: "E dhënë", question: "Pyetje", photo: "Foto", quantity: "Sasia", customer: "Kontakti", delivery: "Dorëzimi", extra: "Shtesë",
 };
 const customerLabels: Record<string, string> = {
   customer_name: "Emri", customer_phone: "Telefoni", customer_city: "Qyteti", customer_address: "Adresa", customer_email: "Email",
+  customer_zip: "Kodi postar", customer_floor: "Kati / apartamenti", customer_landmark: "Pikë referimi pranë adresës", customer_note: "Shënim për dërgesën", customer_country: "Shteti",
 };
 const automaticLabels = (preview: OrderPreview, currency: string): Record<OrderPreview["automatic"][number], string> => ({
   product: "Produkti", price: preview.priceByVariant ? "Çmimi, sipas variantit që zgjedh klienti" : "Çmimi nga produkti",
-  currency: `Monedha (${currency})`, quantity: "Sasia: 1 copë",
+  currency: `Monedha (${currency})`, quantity: "Sasia: 1 copë", fee: "Tarifa e dërgesës, sipas Dorëzimit dhe pagesës",
 });
 
 function Item({ item, currency, optional = false }: { item: PreviewItem; currency: string; optional?: boolean }) {
@@ -28,6 +29,7 @@ function Item({ item, currency, optional = false }: { item: PreviewItem; currenc
         {item.kind === "customer" ? customerLabels[item.id] ?? item.label : item.kind === "quantity" ? `Sasia${item.label ? ` (${item.label})` : ""}` : item.label}
         {item.price !== undefined && <> · +{item.price} {currency}</>}
         {!item.required && !optional && <small> (klienti mund ta lërë)</small>}
+        {item.methods && <small> (vetëm për {item.methods.join(", ")})</small>}
         {item.options?.length ? <small className="order-preview-options">{item.options.join(" · ")}</small> : null}
       </span>
       {item.fromWebsite && <span className="product-chip" title="Ndryshohet te uebi; «Rifresko nga webi» e merr sërish">Nga uebi</span>}
@@ -54,7 +56,9 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
   const [pending, start] = useTransition();
   if (!state) return <section className="panel order-preview"><h2>Si do ta marrë Agjenti porosinë</h2><p className="muted-copy">Pamja nuk u ngarkua. Rifresko faqen.</p></section>;
   const { preview, review } = state;
-  const asked = preview.asked.filter(a => a.kind !== "customer"), contact = preview.asked.filter(a => a.kind === "customer");
+  // The product's own questions, then the checkout's: contact, delivery and payment, in the order the agent asks.
+  const checkout = (item: PreviewItem) => item.kind === "customer" || item.kind === "delivery";
+  const asked = preview.asked.filter(a => !checkout(a)), contact = preview.asked.filter(checkout);
   const reviewed = review?.current === true;
   const blocked = state.blocked;
   const confirm = () => start(async () => {
@@ -88,7 +92,7 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
           <h3>I kërkohet klientit, me këtë radhë</h3>
           <ol className="order-preview-list">
             {asked.length ? asked.map(item => <Item key={item.id} item={item} currency={currency} />)
-              : <li className="order-preview-item muted-copy">Asgjë për produktin: vetëm të dhënat e kontaktit.</li>}
+              : <li className="order-preview-item muted-copy">Asgjë për produktin: vetëm të dhënat e kontaktit dhe të dorëzimit.</li>}
             {contact.map(item => <Item key={item.id} item={item} currency={currency} />)}
           </ol>
           {preview.optional.length > 0 && <>
