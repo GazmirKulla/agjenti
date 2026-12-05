@@ -532,10 +532,29 @@
 .product-checklist li.is-complete {
   color: var(--success);
 }
-.product-save-actions {
-  display: grid;
-  gap: 0.7rem;
+/* The editor's save bar: across the form, held at the bottom of the screen. */
+.product-savebar {
+  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap);
+  padding: 10px var(--ui-gap);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-card-radius);
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.12);
 }
+.product-savebar .product-publish-switch { flex: 0 1 auto; gap: 12px; padding: 0; }
+.product-savebar .product-publish-switch small { display: none; }
+.product-savebar > p { flex: 1; min-width: 0; margin: 0; font-size: var(--ui-text-sm); text-align: right; }
+.product-savebar > .btn { flex: none; margin-left: auto; }
+.product-savebar > p + .btn { margin-left: 0; }
+.product-publish-toggle { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
+.product-publish-toggle label { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ui-text-sm); font-weight: 600; color: var(--ink-muted); cursor: pointer; }
+.product-publish-toggle small { flex-basis: 100%; max-width: 280px; text-align: right; }
 .product-summary {
   display: flex;
   gap: 1.2rem;
@@ -659,9 +678,6 @@
   }
   .product-table-scroll {
     max-width: 100%;
-  }
-  .product-save-actions {
-    padding-bottom: 1rem;
   }
   .product-editor-fields .field {
     font-size: 16px;
@@ -1305,6 +1321,9 @@
   .product-detail-title { flex-wrap: wrap; }
   .product-detail-actions { width: 100%; margin-left: 0; }
   .product-detail-actions .btn-primary { flex: 1; }
+  .product-savebar { bottom: 8px; flex-wrap: wrap; }
+  .product-savebar > p { flex-basis: 100%; order: 3; text-align: left; }
+  .product-savebar > .btn { flex: 1; }
   .product-detail-notice { flex-wrap: wrap; }
   .product-detail-summary {
     grid-template-columns: 96px minmax(0, 1fr);
@@ -1699,7 +1718,6 @@
 .product-ai-fill.is-empty p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink); }
 
 /* The one status switch, in the save column: no extra box. */
-.product-save-actions .product-publish-switch { padding: 4px 0 6px; }
 
 /* «Si do ta marrë Agjenti porosinë» */
 .order-preview { display: grid; gap: 14px; padding: 18px; }

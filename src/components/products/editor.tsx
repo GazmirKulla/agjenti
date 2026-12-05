@@ -1,6 +1,6 @@
 "use client";
 import { OperationButton } from "@/components/dashboard/operation-button";
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ProductFields, PublishSwitch } from "@/components/dashboard/product-fields";
 import { ReadinessList } from "./readiness-list";
@@ -60,6 +60,17 @@ export function ProductEditor({
   const [success, setSuccess] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
+  // «Ruaj» lights up only when the form differs from what was loaded (a prefilled draft is new: always savable).
+  const formRef = useRef<HTMLFormElement>(null);
+  const baseline = useRef<string | null>(null);
+  const [dirty, setDirty] = useState(Boolean(draft));
+  const snapshot = (form: HTMLFormElement) => JSON.stringify([...new FormData(form)].map(([key, value]) => [key, typeof value === "string" ? value : `${value.name}:${value.size}`]));
+  const check = useCallback(() => requestAnimationFrame(() => {
+    if (!formRef.current || baseline.current === null) return;
+    setDirty(Boolean(draft) || snapshot(formRef.current) !== baseline.current);
+  }), [draft]);
+  // After the form's own fields have set their initial values.
+  useEffect(() => { const frame = requestAnimationFrame(() => { if (formRef.current) baseline.current = snapshot(formRef.current); }); return () => cancelAnimationFrame(frame); }, []);
   const readiness = productReadiness({ name: preview.name, description: preview.description, image: preview.image,
     price_amount: preview.price, price_mode: preview.mode, price_max: preview.max, currency: preview.currency, details: preview.details,
     workflow: true,
@@ -67,8 +78,13 @@ export function ProductEditor({
   return (
     <>
       <form
+        ref={formRef}
         className="product-editor products-workspace"
+        onChange={check}
+        // Rows added or removed with buttons (variants, questions) change the form without an input event.
+        onClick={check}
         onInput={(e) => {
+          check();
           const form = e.currentTarget;
           const d = new FormData(form);
           const price = String(d.get("price") ?? ""), max = String(d.get("price_max") ?? "");
@@ -102,6 +118,8 @@ export function ProductEditor({
               if (result.error) setError(result.error);
               else {
                 setSuccess(result.success ?? "U ruajt.");
+                if (formRef.current) baseline.current = snapshot(formRef.current);
+                setDirty(false);
                 if (!product) router.push(`/b/${slug}/products`);
                 router.refresh();
               }
@@ -157,25 +175,23 @@ export function ProductEditor({
         <aside className="product-side">
           <div id="product-photo">
             <ProductPhotos slug={slug} initial={initial ? productPhotos(initial) : []} name={preview.name}
-              onChange={photos => setPreview(current => ({ ...current, image: photos[0]?.url ?? "" }))} />
+              onChange={photos => { setPreview(current => ({ ...current, image: photos[0]?.url ?? "" })); check(); }} />
           </div>
           <section className="panel section-pad">
             <h2>Gati për Agjentin</h2>
             <ReadinessList items={readiness} hrefFor={anchor => `#${anchor}`} />
           </section>
-          <div className="product-save-actions" id="product-save">
-            <PublishSwitch defaultChecked={initial?.is_active ?? false} />
-            <button className="btn btn-primary" disabled={pending} type="submit">
-              {pending ? "Duke ruajtur…" : product ? "Ruaj ndryshimet" : "Ruaj produktin"}
-            </button>
-            {error && (
-              <p role="alert" className="form-feedback-error">
-                {error}
-              </p>
-            )}
-            {success && <p role="status">{success}</p>}
-          </div>
         </aside>
+        {/* Always in reach at the bottom of the screen: the status, and «Ruaj» once something changed. */}
+        <div className="product-savebar" id="product-save">
+          <PublishSwitch defaultChecked={initial?.is_active ?? false} />
+          {error ? <p role="alert" className="form-feedback-error">{error}</p>
+            : success && !dirty ? <p role="status">{success}</p>
+            : dirty && product ? <p className="muted-copy">Ke ndryshime të paruajtura.</p> : null}
+          <button className="btn btn-primary" disabled={pending || !dirty} type="submit">
+            {pending ? "Duke ruajtur…" : product ? (dirty ? "Ruaj ndryshimet" : "Pa ndryshime") : "Ruaj produktin"}
+          </button>
+        </div>
       </form>
       {product && (
         <div className="products-workspace product-detail-extras">

@@ -17,6 +17,7 @@ import { OrderPreviewPanel } from "./order-preview-panel";
 import { formatDate } from "./format-date";
 import { productPhotos } from "@/lib/products/photos";
 import { ProductEditor } from "./editor";
+import { ProductPublishToggle } from "./publish-toggle";
 import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
 import type { FieldUsage } from "@/lib/items/field-visibility";
 
@@ -120,8 +121,9 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
         <BackLink href={`/b/${slug}/products`}>Produktet</BackLink>
         <div className="product-detail-title">
           <h1>{product.name}</h1>
-          <span className={`product-status is-${status}`}>{STATUS_LABEL[status] ?? status}</span>
+          {!(status === "active" || status === "draft") && <span className={`product-status is-${status}`}>{STATUS_LABEL[status] ?? status}</span>}
           <span className="product-detail-actions">
+            {(status === "active" || status === "draft") && <ProductPublishToggle slug={slug} id={product.id} active={product.is_active} updatedAt={product.updated_at} />}
             <Link className="btn btn-primary" href={edit()}><Icon name="edit" size={15} /> Përditëso</Link>
             <RowMenu label={`Më shumë për ${product.name}`} title={product.name} items={menu} />
           </span>
