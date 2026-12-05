@@ -63,7 +63,7 @@ vi.mock("@/components/settings/business-logo", async () => ({ BusinessLogoSettin
 vi.mock("@/components/dashboard/modules-settings", async () => ({ ModulesSettingsPanel: await ui.stub("ModulesSettingsPanel") }));
 vi.mock("@/components/dashboard/operation-button", async () => ({ OperationButton: await ui.stub("OperationButton") }));
 vi.mock("@/components/dashboard/language", async () => ({ DashboardLanguageSwitch: await ui.stub("DashboardLanguageSwitch") }));
-vi.mock("@/components/theme/theme-switch", async () => ({ ThemeSwitch: await ui.stub("ThemeSwitch") }));
+vi.mock("@/components/dashboard/theme-switch", async () => ({ ThemeSwitch: await ui.stub("ThemeSwitch") }));
 vi.mock("@/components/dashboard/pok-pay-button", async () => ({ PokPayButton: await ui.stub("PokPayButton") }));
 import ActionsPage from "./actions/page";
 import BillingPage from "./billing/page";

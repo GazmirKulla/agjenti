@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Icon } from "@/components/dashboard/icon";
+import { Icon } from "./icon";
 import {
   THEME_STORAGE_KEY,
   readThemePreference,

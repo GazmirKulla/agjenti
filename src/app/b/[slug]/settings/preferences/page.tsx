@@ -1,5 +1,5 @@
 import { DashboardLanguageSwitch } from "@/components/dashboard/language";
-import { ThemeSwitch } from "@/components/theme/theme-switch";
+import { ThemeSwitch } from "@/components/dashboard/theme-switch";
 import s from "@/components/settings/settings.module.css";
 import { manualCommandActor } from "@/lib/actions/command-actor";
 import { loadAttentionPreference } from "@/lib/business-assistant/attention-preference";

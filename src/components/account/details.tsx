@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { ThemeSwitch } from "@/components/theme/theme-switch";
+import { ThemeSwitch } from "@/components/dashboard/theme-switch";
 import { signOut } from "@/lib/auth/actions";
 import { getSessionUser, listMemberships } from "@/lib/tenant/access";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ThemeSwitch } from "@/components/theme/theme-switch";
+import { ThemeSwitch } from "@/components/dashboard/theme-switch";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { signOut } from "@/lib/auth/actions";

@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { BrandLogo } from "@/components/brand/logo";
-import { ThemeSwitch } from "@/components/theme/theme-switch";
+import { ThemeSwitch } from "@/components/dashboard/theme-switch";
 import { DELETED_ACCOUNT_CODE, DELETED_ACCOUNT_MESSAGE } from "@/lib/account/deletion-notice";
 import { EXISTING_ACCOUNT_MESSAGE, isExistingAccount } from "@/lib/auth/existing-account";
 import "./auth.css";
