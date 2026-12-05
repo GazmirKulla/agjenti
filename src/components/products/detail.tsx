@@ -235,25 +235,35 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
             {product.source === "linked" ? <p className="muted-copy">Ky produkt vjen nga uebi i biznesit: stoku i tij mbahet atje.</p>
               : !counted ? <p className="muted-copy">Stoku i këtij produkti nuk ndiqet. Agjenti nuk flet për sasi dhe porosia nuk kufizohet. <Link className="inline-link" href={edit("#product-stock")}>Fillo ta ndjekësh →</Link></p>
               : <>
-                <dl className="product-detail-rows">
-                  <div><dt>Mënyra</dt><dd>{stockModeLabels[product.stock_mode ?? "off"].label}</dd></div>
-                  {stockFor() !== null && <div><dt>Sasia</dt><dd>{stockFor()}{product.price_unit ? ` ${product.price_unit}` : ""}</dd></div>}
-                  {variants.filter(v => v.is_active && v.stock_quantity != null).map((v, i) => <div key={v.id ?? i}><dt>{label(v.options)}</dt><dd>{v.stock_quantity}</dd></div>)}
-                  <div><dt>Nëse klienti pyet</dt><dd>{variants.some(v => v.stock_quantity != null) ? "Agjenti e thotë për çdo variant veç." : stockCustomerSentence(stockFor(), stock, product.price_unit)}</dd></div>
-                  <div><dt>Porositë</dt><dd>{stockDeductLabels[stock.deduct].effect} <Link className="inline-link" href={`/b/${slug}/products/structure#stock`}>Ndrysho rregullin →</Link></dd></div>
+                <dl className="product-detail-tiles product-stock-tiles">
+                  <div><Icon name="reports" size={18} /><dt>Në gjendje</dt><dd>{stockSummary}</dd></div>
+                  <div><Icon name="check" size={18} /><dt>Mënyra</dt><dd>{stockModeLabels[product.stock_mode ?? "off"].label}</dd></div>
+                  <div><Icon name="cart" size={18} /><dt>Ulet</dt><dd>{stockDeductLabels[stock.deduct].label}</dd></div>
                 </dl>
-                <h3 className="product-stock-history-title">Historiku</h3>
+                <dl className="product-detail-rows">
+                  {variants.filter(v => v.is_active && v.stock_quantity != null).map((v, i) => <div key={v.id ?? i}><dt>{label(v.options)}</dt><dd>{v.stock_quantity}</dd></div>)}
+                  <div><dt>Kur klienti pyet</dt><dd>{variants.some(v => v.stock_quantity != null) ? "Agjenti e thotë për çdo variant veç." : stockCustomerSentence(stockFor(), stock, product.price_unit)}</dd></div>
+                  <div><dt>Me porositë</dt><dd>{stockDeductLabels[stock.deduct].effect}<small><Link className="inline-link" href={`/b/${slug}/products/structure#stock`}>Ndrysho rregullin →</Link></small></dd></div>
+                </dl>
+                <h3 className="product-stock-history-title"><Icon name="history" size={16} />Historiku</h3>
                 {movements.length ? (
-                  <ul className="product-stock-history">
-                    {movements.map(m => (
-                      <li key={m.id}>
-                        <strong className={m.delta < 0 ? "is-out" : "is-in"}>{m.delta > 0 ? "+" : ""}{m.delta}</strong>
-                        <span>{stockReasonLabels[m.reason]}{m.order_id && <> · <Link className="inline-link" href={`/b/${slug}/orders?order=${m.order_id}`}>porosia</Link></>}
-                          {m.variant_id && variants.find(v => v.id === m.variant_id) ? ` · ${label(variants.find(v => v.id === m.variant_id)!.options)}` : ""}</span>
-                        <small>{m.quantity_after !== null ? `mbeten ${m.quantity_after} · ` : ""}{formatDate(m.created_at)}</small>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="product-table-scroll product-detail-variants">
+                    <table className="product-table product-stock-table">
+                      <thead><tr><th>Ndryshimi</th><th>Arsyeja</th><th>Mbeten</th><th>Data</th></tr></thead>
+                      <tbody>
+                        {movements.map(m => {
+                          const variant = m.variant_id ? variants.find(v => v.id === m.variant_id) : undefined;
+                          return <tr key={m.id}>
+                            <td><strong className={m.delta < 0 ? "is-out" : "is-in"}>{m.delta > 0 ? "+" : ""}{m.delta}</strong></td>
+                            <td>{stockReasonLabels[m.reason]}{variant ? ` · ${label(variant.options)}` : ""}
+                              {m.order_id && <small><Link className="inline-link" href={`/b/${slug}/orders?order=${m.order_id}`}>Shiko porosinë →</Link></small>}</td>
+                            <td>{m.quantity_after ?? "—"}</td>
+                            <td>{formatDate(m.created_at)}</td>
+                          </tr>;
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : <p className="muted-copy">Ende pa ndryshime.</p>}
               </>}
           </section>

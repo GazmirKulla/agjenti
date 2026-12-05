@@ -1655,16 +1655,19 @@
 .product-stock-badge { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--line); }
 .product-stock-badge.is-out { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
 .product-stock-badge.is-low { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: transparent; }
-.product-stock-history-title { margin: 16px 0 6px; font-size: 14px; }
-.product-stock-history { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.product-stock-history li { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
-.product-stock-history strong.is-out { color: var(--danger); }
-.product-stock-history strong.is-in { color: var(--success); }
-.product-stock-history small { color: var(--ink-muted); }
-@media (max-width: 560px) {
-  .product-stock-history li { grid-template-columns: 48px 1fr; }
-  .product-stock-history small { grid-column: 2; }
+.product-stock-tiles { margin-bottom: 8px; }
+.product-stock-history-title { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: var(--ui-text); font-weight: 650; }
+.product-stock-history-title svg { color: var(--ink-muted); }
+.product-stock-table strong.is-out { color: var(--danger); }
+.product-stock-table strong.is-in { color: var(--success); }
+.product-stock-table td small { display: block; margin-top: 2px; white-space: nowrap; }
+.product-stock-table td:nth-child(4) { white-space: nowrap; }
+@media (max-width: 600px) {
+  .product-stock-tiles { grid-template-columns: minmax(0, 1fr); }
+  .product-stock-table th:nth-child(3), .product-stock-table td:nth-child(3) { display: none; }
+  .dashboard-shell .dashboard-content .product-detail-variants .product-stock-table :is(th, td) { padding-inline: calc(var(--ui-cell-pad-x) / 1.5); }
 }
+.product-stock-table td:nth-child(3), .product-stock-table th:nth-child(3) { font-variant-numeric: tabular-nums; }
 
 /* Structure page: section links and the agent's view of one product. */
 .product-structure-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
