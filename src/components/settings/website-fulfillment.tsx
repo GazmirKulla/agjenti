@@ -1,5 +1,6 @@
 import f from "./fulfillment-editor.module.css";
-import { kindNames, WEBSITE_FEE, type FulfillmentConfig } from "@/lib/fulfillment/model";
+import Link from "next/link";
+import { forWebsiteOrders, kindNames, WEBSITE_FEE, type FulfillmentConfig } from "@/lib/fulfillment/model";
 
 /** The delivery and payment the business website declares (contract 2.1): shown, never edited here. */
 export function WebsiteFulfillment({ config }: { config: FulfillmentConfig }) {
@@ -20,6 +21,24 @@ export function WebsiteFulfillment({ config }: { config: FulfillmentConfig }) {
         <strong>{p.label}</strong>
         {p.instructions ? <span className={f.hint}>{p.instructions}</span> : null}
       </div>)}
+    </div> : null}
+  </div>;
+}
+
+/**
+ * While the business's orders go to its website, the website delivers them: what it declares is shown, and the
+ * Agent's own methods (kept from before) are listed as not used. The editor opens again when the orders stay here.
+ */
+export function OrdersOnWebsite({ website, config, slug }: { website: string; config: FulfillmentConfig; slug: string }) {
+  const declared = forWebsiteOrders(config);
+  const unused = config.methods.filter(m => !m.externalId);
+  return <div className={f.editor}>
+    <p className={f.hint}>Porositë i dërgohen webit të biznesit (<strong>{website}</strong>). Dorëzimin, tarifën, pagesën dhe dërgesën me postë i menaxhon webi. Këto cilësime hapen këtu kur porositë mbeten te Agjenti (pa adresë porosish te <Link className="inline-link" href={`/b/${slug}/products?detail=website`}>Lidhja me webin</Link>).</p>
+    {declared.methods.length ? <WebsiteFulfillment config={declared} /> : <p className={f.hint}>Webi nuk deklaron mënyra dorëzimi: Agjenti pyet emrin, telefonin, qytetin dhe adresën, dhe webi vendos si dorëzohet porosia.</p>}
+    {unused.length ? <div className={f.group}>
+      <h3>Mënyrat e Agjentit që nuk përdoren</h3>
+      <p className={f.hint}>U vendosën para lidhjes me webin. Agjenti nuk i ofron, sepse porositë i merr webi; ruhen për kur porositë të mbeten te Agjenti.</p>
+      {unused.map(m => <div key={m.id} className={f.card}><strong>{m.label}</strong><span className={f.hint}>{kindNames[m.kind]}</span></div>)}
     </div> : null}
   </div>;
 }

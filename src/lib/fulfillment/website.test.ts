@@ -58,3 +58,20 @@ describe("a method the website prices", () => {
     expect(fulfillmentConfigError(config)).toBe("invalid_fulfillment_method");
   });
 });
+
+describe("orders that go to the website", () => {
+  it("offer only the website's methods and payments; the Agent's own are kept but not offered", async () => {
+    const { forWebsiteOrders } = await import("./model");
+    const own = { id: "own", kind: "pickup" as const, label: "Marrje në dyqan", isActive: true, feeMode: "none" as const, flatFee: null, freeAbove: null, eta: null, notes: null,
+      customerFields: [], zones: [], paymentIds: ["cash", "web-cod"] };
+    const web = { ...own, id: "web", label: "Korrier", kind: "courier" as const, feeMode: "external" as const, externalId: "courier-al", paymentIds: ["web-cod", "cash"] };
+    const config = { methods: [own, web], payments: [
+      { id: "cash", kind: "cash_on_delivery" as const, label: "Cash", instructions: null, isActive: true },
+      { id: "web-cod", kind: "cash_on_delivery" as const, label: "Para në dorë", instructions: null, isActive: true, externalId: "cod" }] };
+    const offered = forWebsiteOrders(config);
+    expect(offered.methods.map(m => m.id)).toEqual(["web"]);
+    expect(offered.methods[0].paymentIds).toEqual(["web-cod"]);
+    expect(offered.payments.map(p => p.id)).toEqual(["web-cod"]);
+    expect(forWebsiteOrders({ methods: [own], payments: [config.payments[0]] })).toEqual({ methods: [], payments: [] });
+  });
+});

@@ -6,7 +6,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { productCatalogColumns, type ProductRow, type Option } from "./catalog";
 import { loadItemSetup } from "@/lib/items/business";
 import { fieldUsage } from "@/lib/items/field-visibility";
-import { readFulfillmentConfig } from "@/lib/fulfillment/config";
+import { readOfferedFulfillment } from "@/lib/fulfillment/config";
 import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 /** The catalog with its stock columns; before the stock migration, without them. */
 async function readCatalog(businessId: string) {
@@ -33,7 +33,8 @@ export const loadProducts = cache(async (slug: string) => {
     loadItemSetup(access.business.id),
     readVariants(access.business.id),
     // The methods a product may be limited to; without them the product form leaves delivery out.
-    readFulfillmentConfig(access.business.id).then(c => c.methods.map((m): ProductDeliveryMethod => ({ id: m.id, label: m.label, kind: m.kind, isActive: m.isActive })))
+    readOfferedFulfillment(access.business.id).then(({ config, website }) => ({ website,
+      methods: config.methods.map((m): ProductDeliveryMethod => ({ id: m.id, label: m.label, kind: m.kind, isActive: m.isActive })) }))
       .catch(() => null),
   ]);
   if (products.error)
@@ -42,7 +43,9 @@ export const loadProducts = cache(async (slug: string) => {
     business: access.business,
     items,
     /** The business's delivery methods (null: not read), for limiting a product to some of them. */
-    delivery,
+    delivery: delivery?.methods ?? null,
+    /** The website the orders go to (its host), which then handles delivery; null when the Agent keeps them or unread. */
+    ordersWebsite: delivery?.website ?? null,
     /** How often each field is filled across the catalog, for the product form. */
     usage: fieldUsage((products.data ?? []) as ProductRow[]),
     products: ((products.data ?? []) as ProductRow[]).map(product => {

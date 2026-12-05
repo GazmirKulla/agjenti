@@ -1,6 +1,7 @@
 import { decryptSecret, encryptSecret } from "@/lib/crypto/tokens";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isOwner } from "@/lib/team/service";
+import { readOrdersWebsite } from "@/lib/fulfillment/config";
 import { checkElitePostAccount, ElitePostError, type ElitePostAuth } from "./elite-post";
 
 /**
@@ -73,6 +74,9 @@ const text = (value: unknown, max: number) => typeof value === "string" ? value.
  */
 export async function saveCourierAccount(businessId: string, userId: string, input: CourierAccountInput): Promise<{ error: string } | { success: string }> {
   if (!await isOwner(businessId, userId)) return { error: "Vetëm pronari e lidh llogarinë e korrierit." };
+  // The website that takes the orders also sends them; the courier opens here once the orders stay with the Agent.
+  try { const website = await readOrdersWebsite(businessId); if (website) return { error: `Porositë i merr webi i biznesit (${website}), që i dërgon edhe me postë. Korrieri lidhet këtu kur porositë mbeten te Agjenti.` }; }
+  catch { return { error: "Lidhja me webin nuk u lexua. Provo përsëri." }; }
   if (input.mode !== "credentials" && input.mode !== "token") return { error: "Zgjidh si hyn Agjenti në Elite Post." };
   const username = text(input.username, 200);
   if (input.mode === "credentials" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(username)) return { error: "Shkruaj email-in e llogarisë Elite Post." };

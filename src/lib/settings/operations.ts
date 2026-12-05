@@ -8,7 +8,7 @@ import { moduleRegistry } from "@/lib/dashboard/modules/registry";
 import type { ModuleId } from "@/lib/dashboard/modules/types";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { readBusinessSettings, storeFulfillment, storeItemSetup, storeModules, storeOwnFields, storeQuestions } from "./store";
-import { describeFulfillment, fromWebsite, fulfillmentConfigError, readFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
+import { describeFulfillment, fromWebsite, fulfillmentConfigError, readFulfillmentConfig, readOrdersWebsite, type FulfillmentConfig } from "@/lib/fulfillment/config";
 
 /**
  * The Assistant's confirmed operations on the business settings. Each prepares a preview of before and
@@ -39,7 +39,8 @@ const stockLines = (before: StockSettings, after: StockSettings): Line[] => [
 /** What the operation will change, checked against the stored settings; the snapshot is what it expects to find. */
 export async function prepareSettingsOperation(businessId: string, key: SettingsOperation, input: Record<string, unknown>) {
   if (key === "fulfillment.manage") {
-    const current = await readFulfillmentConfig(businessId);
+    const [current, website] = await Promise.all([readFulfillmentConfig(businessId), readOrdersWebsite(businessId)]);
+    if (website) throw new SettingsError(`Porositë i merr webi i biznesit (${website}): dorëzimin dhe pagesën i menaxhon webi. Mënyrat e Agjentit vendosen kur porositë mbeten te Agjenti.`);
     if (fromWebsite(current)) throw new SettingsError("Dorëzimi dhe pagesat vijnë nga webi i biznesit: ndryshohen atje dhe përditësohen këtu me sinkronizimin e katalogut.");
     const next = { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments };
     if (fulfillmentConfigError(next)) throw new SettingsError("Konfigurimi i dorëzimit nuk është i vlefshëm: kontrollo mënyrat, zonat, tarifat dhe pagesat (çdo id është një UUID).");

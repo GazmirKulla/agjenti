@@ -1,6 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isPlatformAdmin } from "@/lib/tenant/access";
-import { fromWebsite, fulfillmentConfigError, readFulfillmentConfig, saveFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
+import { fromWebsite, fulfillmentConfigError, readFulfillmentConfig, readOrdersWebsite, saveFulfillmentConfig, type FulfillmentConfig } from "@/lib/fulfillment/config";
 import { ITEM_KINDS } from "@/lib/items/kinds";
 import { storeProductFields } from "@/lib/items/fields-store";
 import { askFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
@@ -33,7 +33,12 @@ export async function storeFulfillment(businessId: string, userId: string, raw: 
   const invalid = fulfillmentConfigError(raw);
   if (invalid) return { error: fulfillmentErrors[invalid] ?? "Konfigurimi nuk është i vlefshëm." };
   // The website's methods change on the website (contract 2.1); the database refuses the same.
-  try { if (fromWebsite(await readFulfillmentConfig(businessId))) return { error: fulfillmentErrors.fulfillment_from_website }; }
+  try {
+    // While the orders go to the website, it handles their delivery: the Agent's own methods would not be used.
+    const website = await readOrdersWebsite(businessId);
+    if (website) return { error: `Porositë i merr webi i biznesit (${website}): dorëzimin dhe pagesën i menaxhon webi. Mënyrat e Agjentit vendosen kur porositë mbeten te Agjenti.` };
+    if (fromWebsite(await readFulfillmentConfig(businessId))) return { error: fulfillmentErrors.fulfillment_from_website };
+  }
   catch { return { error: "Dorëzimi dhe pagesat nuk u lexuan. Provo përsëri." }; }
   try { await saveFulfillmentConfig(businessId, raw as FulfillmentConfig); }
   catch (error) { return { error: fulfillmentErrors[error instanceof Error ? error.message : ""] ?? "Dorëzimi dhe pagesat nuk u ruajtën." }; }

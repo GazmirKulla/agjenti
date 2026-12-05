@@ -1,5 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { activeFulfillment, fromWebsite, quoteFulfillment, readFulfillmentConfig, DELIVERY_FIELDS, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/config";
+import { activeFulfillment, fromWebsite, quoteFulfillment, readOfferedFulfillment, DELIVERY_FIELDS, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/config";
 import { amendOrder, type DeliveryChoice } from "./amend";
 
 /**
@@ -41,7 +41,10 @@ export async function prepareDeliveryChange(businessId: string, input: Input): P
   if (!order) throw new DeliveryChangeError(`Porosia #${number} nuk u gjet.`);
   if (order.status === "pending_reconciliation") throw new DeliveryChangeError("Dërgimi i kësaj porosie te webi nuk është verifikuar ende. Kontrolloje para se ta ndryshosh.");
   let config: FulfillmentConfig | null;
-  try { config = activeFulfillment(await readFulfillmentConfig(businessId)); } catch { throw new DeliveryChangeError("Dorëzimi dhe pagesa nuk u lexuan. Provo përsëri."); }
+  let website: string | null;
+  try { const offered = await readOfferedFulfillment(businessId); config = activeFulfillment(offered.config); website = offered.website; }
+  catch { throw new DeliveryChangeError("Dorëzimi dhe pagesa nuk u lexuan. Provo përsëri."); }
+  if (website) throw new DeliveryChangeError(`Porositë i merr webi i biznesit (${website}): dorëzimi i kësaj porosie ndryshohet te webi.`);
   if (!config) throw new DeliveryChangeError("Biznesi nuk ka mënyra dorëzimi. Konfiguroji te Porositë → Cilësimet → Dorëzimi dhe pagesa.");
   // The website prices and keeps its own delivery (contract 2.1): an order's delivery changes there.
   if (fromWebsite(config)) throw new DeliveryChangeError("Dorëzimi i kësaj porosie vjen nga webi i biznesit: ndryshohet te webi.");

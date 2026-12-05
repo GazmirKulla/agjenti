@@ -4,10 +4,10 @@ import { SettingsCard, SettingsRow } from "@/components/settings/card";
 import { OrderIntakeSetting } from "@/components/dashboard/order-intake-setting";
 import { AgentBehaviorSetting, CustomerQuestionsEditor } from "@/components/agents/capability-settings";
 import { FulfillmentEditor } from "@/components/settings/fulfillment-editor";
-import { WebsiteFulfillment } from "@/components/settings/website-fulfillment";
+import { OrdersOnWebsite, WebsiteFulfillment } from "@/components/settings/website-fulfillment";
 import { CourierConnection } from "@/components/settings/courier-connection";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { fromWebsite, readFulfillmentConfig } from "@/lib/fulfillment/config";
+import { fromWebsite, readFulfillmentConfig, readOrdersWebsite } from "@/lib/fulfillment/config";
 import { readCourierAccount } from "@/lib/couriers/accounts";
 import { readOrderSettings } from "@/lib/settings/store";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
@@ -26,12 +26,14 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
   const access = await requireBusinessAccess(user.id, requested);
   if (!access) redirect("/auth/continue");
   const slug = access.business.slug;
-  const [{ localOrders, questions }, config, courier, profile, behavior] = await Promise.all([
+  const [{ localOrders, questions }, config, courier, profile, behavior, ordersWebsite] = await Promise.all([
     readOrderSettings(access.business.id),
     readFulfillmentConfig(access.business.id),
     readCourierAccount(access.business.id).catch(() => null),
     loadDashboardProfile(access.business.id),
     loadAgentBehavior(access.business.id),
+    // undefined: the link could not be read, so neither the editor nor the website's note is shown as fact.
+    readOrdersWebsite(access.business.id).catch(() => undefined),
   ]);
   const website = fromWebsite(config);
   const products = profile.enabledModules.includes("products");
@@ -51,12 +53,16 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
         </div>
       </SettingsCard></div>
       <div id="delivery"><SettingsCard id="fulfillment-methods-title" icon="car" title="Dorëzimi dhe pagesa" body
-        description="Agjenti u përgjigjet pyetjeve vetëm nga këto rregulla, dhe porosia llogarit tarifën dhe totalin me to. Pa asnjë mënyrë, porositë kërkojnë emrin, telefonin, qytetin dhe adresën.">
-        {website ? <WebsiteFulfillment config={config}/> : <FulfillmentEditor slug={slug} initial={config}/>}
+        description={ordersWebsite ? "Si dorëzohen dhe paguhen porositë që merr webi i biznesit."
+          : "Agjenti u përgjigjet pyetjeve vetëm nga këto rregulla, dhe porosia llogarit tarifën dhe totalin me to. Pa asnjë mënyrë, porositë kërkojnë emrin, telefonin, qytetin dhe adresën."}>
+        {ordersWebsite === undefined ? <p className="muted-copy">Lidhja me webin nuk u lexua. Rifresko faqen.</p>
+          : ordersWebsite ? <OrdersOnWebsite website={ordersWebsite} config={config} slug={slug}/>
+          : website ? <WebsiteFulfillment config={config}/> : <FulfillmentEditor slug={slug} initial={config}/>}
       </SettingsCard></div>
-      <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" title="Korrieri: Elite Post" body>
+      {/* A courier connected before the orders went to the website stays visible, so it can be disconnected. */}
+      {(ordersWebsite === null || courier) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" title="Korrieri: Elite Post" body>
         <CourierConnection slug={slug} initial={courier}/>
-      </SettingsCard></div>
+      </SettingsCard></div>}
       <SettingsCard id="order-related-title" icon="settings" title="Të lidhura">
         <SettingsRow label="Si flet Agjenti për porositë" href={`/b/${slug}/agents/process?tab=orders`}>Sjellja → Porositë, me provën e Agjentit</SettingsRow>
         {products && <SettingsRow label="Cilësimet e produkteve" href={`/b/${slug}/products/structure`}>Llojet, fushat, zgjedhjet e klientit dhe stoku</SettingsRow>}

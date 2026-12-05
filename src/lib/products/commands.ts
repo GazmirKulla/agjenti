@@ -29,7 +29,7 @@ import { requireCatalogActivation } from "./activation";
 import type { ParsedStock } from "./parse";
 import { keepProductPhoto, keepProductPhotos } from "./photo-copy";
 import { raisedCode } from "@/lib/supabase/errors";
-import { readFulfillmentConfig } from "@/lib/fulfillment/config";
+import { readOfferedFulfillment } from "@/lib/fulfillment/config";
 import { productMethodsError } from "@/lib/fulfillment/model";
 
 type ParsedProduct = Exclude<ReturnType<typeof parseProductForm>, { error: string }>;
@@ -42,7 +42,7 @@ const productMethodsMessages: Record<string, string> = {
 async function productMethodsCheck(businessId: string, parsed: ParsedProduct): Promise<string | null> {
   if (parsed.fulfillmentMethodIds === undefined || parsed.fulfillmentMethodIds === null) return null;
   let methods: { id: string }[];
-  try { methods = (await readFulfillmentConfig(businessId)).methods; } catch { return "Mënyrat e dorëzimit nuk u lexuan. Provo përsëri."; }
+  try { methods = (await readOfferedFulfillment(businessId)).config.methods; } catch { return "Mënyrat e dorëzimit nuk u lexuan. Provo përsëri."; }
   const code = productMethodsError(parsed.fulfillmentMethodIds, methods);
   return code ? productMethodsMessages[code] : null;
 }

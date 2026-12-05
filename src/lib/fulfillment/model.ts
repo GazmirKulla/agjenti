@@ -44,6 +44,13 @@ export function activeFulfillment(config: FulfillmentConfig | null | undefined):
   return methods.length ? { methods, payments } : null;
 }
 
+/** A business whose orders go to its website (orders_url) offers only the website's own methods and payments: the
+ * website delivers those orders, so the Agent's own methods (kept from before the link) are not offered. */
+export function forWebsiteOrders(config: FulfillmentConfig): FulfillmentConfig {
+  const payments = config.payments.filter(p => p.externalId);
+  return { methods: config.methods.filter(m => m.externalId).map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => payments.some(p => p.id === id)) })), payments };
+}
+
 /** The methods every one of these products allows (the configuration's own order); all of them when none is limited. */
 export function methodsForProducts(config: FulfillmentConfig, productIds: readonly string[]): FulfillmentMethod[] {
   const limits = productIds.flatMap(id => config.productMethods?.[id] ? [config.productMethods[id]] : []);

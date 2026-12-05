@@ -3,12 +3,13 @@ import type { FulfillmentConfig } from "@/lib/fulfillment/model";
 
 // The Assistant's change of an order's delivery: the configured method, zone and payment by label or id, the details
 // kept from the order unless changed, and the fee and total the database will compute shown before confirmation.
-const m = vi.hoisted(() => ({ order: null as Record<string, unknown> | null, config: null as unknown, amend: vi.fn() }));
+const m = vi.hoisted(() => ({ order: null as Record<string, unknown> | null, config: null as unknown, website: null as string | null, amend: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: () => {
   const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: m.order, error: null }) };
   return chain;
 } }) }));
-vi.mock("@/lib/fulfillment/config", async original => ({ ...await original<object>(), readFulfillmentConfig: async () => m.config }));
+vi.mock("@/lib/fulfillment/config", async original => ({ ...await original<object>(), readFulfillmentConfig: async () => m.config,
+  readOfferedFulfillment: async () => ({ config: m.config, website: m.website }) }));
 vi.mock("./amend", async original => ({ ...await original<object>(), amendOrder: m.amend }));
 import { applyDeliveryChange, prepareDeliveryChange } from "./delivery-change";
 import { readDeliveryChoice } from "./amend";
@@ -32,9 +33,13 @@ const order = (extra: Record<string, unknown> = {}) => ({ id: "order-1", order_n
   fulfillment_fee: 200, fulfillment: { method_id: courier, zone_id: tirana, label: "Postë Elite", zone: "Tiranë" }, delivery: { city: "Tiranë", address: "Rr. 1" },
   payment: { method_id: cash, label: "Cash në dorëzim" }, customer: { name: "Ana", city: "Tiranë", address: "Rr. 1" }, updated_at: "2026-12-03T10:00:00Z", ...extra });
 
-beforeEach(() => { m.order = order(); m.config = config; m.amend.mockReset(); });
+beforeEach(() => { m.order = order(); m.config = config; m.website = null; m.amend.mockReset(); });
 
 describe("changing an order's delivery", () => {
+  it("refuses while the orders go to the website, which delivers them", async () => {
+    m.website = "zana.example";
+    await expect(prepareDeliveryChange("b", { orderNumber: 1003, zone: "Tiranë" })).rejects.toThrow("zana.example");
+  });
   it("moves an order to another zone: keeps its address and payment, and previews the new fee and total", async () => {
     const prepared = await prepareDeliveryChange("b", { orderNumber: "#1003", zone: "të tjera", fields: { city: "Durrës" } });
     expect(prepared.choice).toEqual({ methodId: courier, zoneId: other, paymentId: cash, fields: { city: "Durrës", address: "Rr. 1" } });

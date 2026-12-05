@@ -1,5 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { DELIVERY_FIELDS, fulfillmentConfigError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
+import { DELIVERY_FIELDS, forWebsiteOrders, fulfillmentConfigError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
 
 export * from "./model";
 const num = (value: unknown) => value === null || value === undefined || value === "" ? null : Number(value);
@@ -27,6 +27,25 @@ export async function readFulfillmentConfig(businessId: string): Promise<Fulfill
     payments: (payments.data ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, instructions: p.instructions, isActive: p.is_active,
       ...(p.external_id ? { externalId: p.external_id } : {}) })),
   };
+}
+
+/**
+ * The website the business's orders go to (the host of its orders URL), or null when the Agent keeps them. While they
+ * go there the website handles delivery, payment and the parcel: the Agent offers only the website's own methods,
+ * and its own delivery and courier settings open again once the orders URL is removed. Throws when it cannot be read.
+ */
+export async function readOrdersWebsite(businessId: string): Promise<string | null> {
+  const { data, error } = await createServiceSupabase().from("integrations").select("orders_url").eq("business_id", businessId).eq("kind", "http").maybeSingle();
+  if (error) throw new Error("orders_website_unavailable");
+  const url = data?.orders_url?.trim();
+  if (!url) return null;
+  try { return new URL(url).hostname; } catch { return url.slice(0, 80); }
+}
+
+/** The configuration the business offers: only the website's methods while its orders go to the website. */
+export async function readOfferedFulfillment(businessId: string): Promise<{ config: FulfillmentConfig; website: string | null }> {
+  const [config, website] = await Promise.all([readFulfillmentConfig(businessId), readOrdersWebsite(businessId)]);
+  return { config: website ? forWebsiteOrders(config) : config, website };
 }
 
 export async function saveFulfillmentConfig(businessId: string, config: FulfillmentConfig) {

@@ -30,7 +30,7 @@ type Tab = "overview" | "variants" | "stock" | "media" | "workflow";
 /** The product page in view mode: a header with name, status, «Përditëso» and a menu; tabs; the product itself
  * first (photo, price, description) with what is not shown elsewhere; the key data as label–value rows; and
  * on «Procesi» how the agent takes its order. "Përditëso" opens the existing form (`?edit=1`). */
-export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null }: {
+export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null, ordersWebsite = null }: {
   slug: string;
   product: ProductRow;
   workflows: Option[];
@@ -46,6 +46,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   usage?: FieldUsage;
   /** The business's delivery methods, to name the ones this product allows. */
   delivery?: import("@/lib/fulfillment/model").ProductDeliveryMethod[] | null;
+  /** The website the orders go to (its host): it then delivers them, whatever this product's methods. */
+  ordersWebsite?: string | null;
 }) {
   usePageAssistantContext({ entityType: "product", entityId: product.id, selectionLabel: product.name });
   const [tab, setTab] = useState<Tab>("overview");
@@ -166,7 +168,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
                 <dd>{variants.length ? (activeVariants === variants.length ? variants.length : `${activeVariants} nga ${variants.length}`) : "Asnjë"}</dd></div>}
               {stockSummary && <div><Icon name="reports" size={18} /><dt>Gjendja</dt><dd>{stockSummary}</dd></div>}
               <div><Icon name="cart" size={18} /><dt>Porositë nga Agjenti</dt><dd>{product.agent_orders === false ? "Vetëm për informim" : inCatalog ? "Po" : "Pasi publikohet"}</dd></div>
-              {activeMethods.length > 1 && <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>{deliveryText}</dd></div>}
+              {ordersWebsite ? <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>Nga webi</dd></div>
+                : activeMethods.length > 1 && <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>{deliveryText}</dd></div>}
             </dl>
           </section>
 
@@ -304,7 +307,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
                 ? <>Vetëm për informim<small>E prezanton produktin, por nuk merr porosi për të.</small></>
                 : ordersCapability && !ordersCapability.ready ? <>Nuk merr porosi ende<small>{ordersCapability.reason}</small></>
                 : inCatalog ? "Merr porosi dhe e konfirmon me klientin para se ta ruajë" : <>Merr porosi pasi produkti publikohet<small>Tani është {STATUS_LABEL[status]?.toLowerCase() ?? status}.</small></>}</dd></div>
-              {activeMethods.length > 1 && <div><dt>Dorëzimi</dt><dd>{deliveryText}<small>Mënyrat te <Link className="inline-link" href={`/b/${slug}/orders/settings#delivery`}>Porositë → Cilësimet</Link></small></dd></div>}
+              {ordersWebsite && activeMethods.length <= 1 ? <div><dt>Dorëzimi</dt><dd>Nga webi<small>Porositë i dërgohen {ordersWebsite}, që menaxhon dorëzimin dhe pagesën. <Link className="inline-link" href={`/b/${slug}/orders/settings#delivery`}>Porositë → Cilësimet</Link></small></dd></div>
+                : activeMethods.length > 1 && <div><dt>Dorëzimi</dt><dd>{deliveryText}<small>{ordersWebsite ? `Mënyrat e webit (${ordersWebsite}), që i dërgon porositë. ` : ""}Mënyrat te <Link className="inline-link" href={`/b/${slug}/orders/settings#delivery`}>Porositë → Cilësimet</Link></small></dd></div>}
               <div><dt>Procesi</dt><dd>{businessWorkflow?.automatic
                 ? <>Agjenti e ndërton vetë nga produktet dhe cilësimet<small><Link className="inline-link" href={`/b/${slug}/agents/process`}>Çfarë bën Agjenti →</Link></small></>
                 : businessWorkflow ? <>{businessWorkflow.name} · {businessWorkflow.status}<small><Link className="inline-link" href={`/b/${slug}/workflows`}>Shiko procesin →</Link></small></>
