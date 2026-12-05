@@ -4,8 +4,9 @@ type OAuthState = {
 	businessId: string;
 	userId: string;
 	exp: number;
-	/** Where to come back after connecting: the onboarding channel step. */
-	returnTo?: "onboarding";
+	/** Where to come back after connecting: the onboarding channel step, or
+	 *  the native app (its `agjenti://instagram` link closes the sign-in sheet). */
+	returnTo?: "onboarding" | "app";
 };
 
 function secret(): string {

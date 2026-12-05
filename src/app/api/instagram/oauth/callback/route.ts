@@ -13,13 +13,25 @@ import { refreshInstagramBusinessLogo } from "@/lib/businesses/logo";
 import { requestOrigin } from "@/lib/http/request-origin";
 export const maxDuration = 180;
 
+/** Back to the native app: its sign-in sheet closes on this link. Only the outcome
+ *  and the business's slug travel in it, never a token. */
+function toApp(ig: "connected" | "denied" | "error", slug?: string | null, webhookFailed = false) {
+	const back = new URL("agjenti://instagram");
+	back.searchParams.set("ig", ig);
+	if (slug) back.searchParams.set("slug", slug);
+	if (webhookFailed) back.searchParams.set("webhook_sub", "error");
+	return NextResponse.redirect(back);
+}
+
 export async function GET(request: Request) {
 	const url = new URL(request.url);
 	const err = url.searchParams.get("error");
+	const state = verifyOAuthState(url.searchParams.get("state"));
+	const app = state?.returnTo === "app";
 	if (err) {
+		if (app) return toApp("denied");
 		return NextResponse.redirect(new URL(`/auth/continue?ig=denied`, requestOrigin(request)));
 	}
-	const state = verifyOAuthState(url.searchParams.get("state"));
 	const code = url.searchParams.get("code");
 	if (!state || !code) {
 		return NextResponse.redirect(new URL(`/login?error=oauth`, requestOrigin(request)));
@@ -81,6 +93,7 @@ export async function GET(request: Request) {
 				after(async () => { await runDiscoveryQueue(state.businessId).catch(() => console.error("[discovery] worker unavailable")); });
 			}
 		} catch { console.error("[discovery] analysis could not be queued"); }
+		if (app) return toApp("connected", business?.slug, !subscription.ok);
 		// Without a slug the business destination is unknown; let the role-based router choose it.
 		const destination = business?.slug && state.returnTo === "onboarding"
 			? `/onboarding/channel?slug=${encodeURIComponent(business.slug)}&${connectedQuery}`
@@ -91,6 +104,7 @@ export async function GET(request: Request) {
 	} catch (error) {
 		console.error("[instagram oauth]", error);
 		await recordSystem("system.instagram_connect", "failed", { businessId: state.businessId, reason: stepFailure("system.instagram_connect", "connect", error) });
+		if (app) return toApp("error");
 		return NextResponse.redirect(new URL(`/auth/continue?ig=error`, requestOrigin(request)));
 	}
 }

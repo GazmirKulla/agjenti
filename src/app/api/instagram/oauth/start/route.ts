@@ -3,6 +3,7 @@ import { instagramAuthorizeUrl, signOAuthState } from "@/lib/instagram/oauth";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isPlatformAdmin } from "@/lib/tenant/access";
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { bearerToken, getRequestUser, permittedWrite } from "@/lib/auth/request";
 
 function escapeHtml(value: string): string {
 	return value
@@ -10,6 +11,33 @@ function escapeHtml(value: string): string {
 		.replaceAll("<", "&lt;")
 		.replaceAll('"', "&quot;")
 		.replaceAll("'", "&#39;");
+}
+
+/** A platform admin, or a member of the business. */
+async function mayConnect(userId: string, businessId: string): Promise<boolean> {
+	if (await isPlatformAdmin(userId)) return true;
+	const { data: member } = await createServiceSupabase()
+		.from("business_users")
+		.select("user_id")
+		.eq("business_id", businessId)
+		.eq("user_id", userId)
+		.maybeSingle();
+	return Boolean(member);
+}
+
+/** The native app's start: its bearer token instead of the browser cookie, and the
+ *  Instagram link back as JSON. The app opens it in the system sign-in sheet; the
+ *  callback then returns to `agjenti://instagram`, which closes that sheet. */
+export async function POST(request: Request) {
+	if (!bearerToken(request) || !permittedWrite(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	const user = await getRequestUser(request);
+	if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	const body = (await request.json().catch(() => null)) as { businessId?: unknown } | null;
+	const businessId = typeof body?.businessId === "string" ? body.businessId : "";
+	if (!businessId) return NextResponse.json({ error: "Mungon businessId" }, { status: 400 });
+	if (!(await mayConnect(user.id, businessId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+	const state = signOAuthState({ businessId, userId: user.id, returnTo: "app" });
+	return NextResponse.json({ url: instagramAuthorizeUrl(state) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function GET(request: Request) {
@@ -22,17 +50,7 @@ export async function GET(request: Request) {
 	const businessId = new URL(request.url).searchParams.get("businessId");
 	if (!businessId) return NextResponse.json({ error: "Mungon businessId" }, { status: 400 });
 
-	const service = createServiceSupabase();
-	const admin = await isPlatformAdmin(user.id);
-	if (!admin) {
-		const { data: member } = await service
-			.from("business_users")
-			.select("user_id")
-			.eq("business_id", businessId)
-			.eq("user_id", user.id)
-			.maybeSingle();
-		if (!member) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-	}
+	if (!(await mayConnect(user.id, businessId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
 	const returnTo = new URL(request.url).searchParams.get("return") === "onboarding" ? "onboarding" as const : undefined;
 	const state = signOAuthState({ businessId, userId: user.id, ...(returnTo ? { returnTo } : {}) });

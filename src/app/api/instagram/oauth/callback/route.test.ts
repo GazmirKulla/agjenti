@@ -53,3 +53,25 @@ describe("Instagram discovery handoff", () => {
     expect(m.enqueue).not.toHaveBeenCalled();
   });
 });
+describe("Instagram connect started from the native app", () => {
+  it("returns to agjenti://instagram with the outcome and slug, after storing the connection", async () => {
+    m.state.mockReturnValue({ businessId: "business", userId: "verified-user", returnTo: "app" });
+    expect((await GET(request())).headers.get("location")).toBe("agjenti://instagram?ig=connected&slug=studio");
+    expect(m.enqueue).toHaveBeenCalledWith("business", "verified-user", "instagram");
+  });
+  it("tells the app when the webhook subscription failed or the connection was not stored", async () => {
+    m.state.mockReturnValue({ businessId: "business", userId: "verified-user", returnTo: "app" });
+    m.subscribe.mockResolvedValue({ ok: false, error: "x" });
+    expect((await GET(request())).headers.get("location")).toBe("agjenti://instagram?ig=connected&slug=studio&webhook_sub=error");
+    m.saved.error = { code: "database_error" };
+    expect((await GET(request())).headers.get("location")).toBe("agjenti://instagram?ig=error");
+  });
+  it("returns a refusal to the app, but keeps the web page for a browser start", async () => {
+    m.state.mockReturnValue({ businessId: "business", userId: "verified-user", returnTo: "app" });
+    const denied = new Request("http://localhost/api/instagram/oauth/callback?state=valid&error=access_denied");
+    expect((await GET(denied)).headers.get("location")).toBe("agjenti://instagram?ig=denied");
+    m.state.mockReturnValue(null);
+    expect((await GET(denied)).headers.get("location")).toBe("http://localhost/auth/continue?ig=denied");
+    expect(m.exchange).not.toHaveBeenCalled();
+  });
+});
