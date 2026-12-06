@@ -1,5 +1,5 @@
 /** Turns one product of the website catalog (contract v1 or v2) into what a linked product stores. */
-import { readOtherPrices, type OtherPrices } from "@/lib/products/other-prices";
+import { readOtherPrices, type OtherPrices } from "@/lib/currency/other-prices";
 
 export type LinkedOptionValue = { id: string; name: string };
 export type LinkedOption = { key: string; label: string; required: boolean; affectsPrice: boolean; values: LinkedOptionValue[] };

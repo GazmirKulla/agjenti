@@ -10,7 +10,7 @@ import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceL
 import { orderablePrice } from "@/lib/products/pricing";
 import { hasStockFor } from "@/lib/products/stock";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
-import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/products/other-prices";
+import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 export type OrderTerms = { productId: string; productName: string; unitAmount: number; currency: string; quantity: number };
 /** What the customer orders of a product priced per unit (m³, m…): a number in that unit, asked after the product. */
 export const orderQuantityField = "order_quantity";

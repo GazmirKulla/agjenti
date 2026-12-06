@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileVisualProcesses } from "./visual-definition";
 import { composeOrderForProduct, offeredCurrencies, orderCurrencyField, pricedLine, type ProductPricing } from "./order-context";
-import { addonPriceIn, productCurrencies, readOtherPrices, unitPriceIn } from "@/lib/products/other-prices";
+import { addonPriceIn, productCurrencies, readOtherPrices, unitPriceIn } from "@/lib/currency/other-prices";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
 import type { ProductVariant } from "@/lib/products/variants";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";

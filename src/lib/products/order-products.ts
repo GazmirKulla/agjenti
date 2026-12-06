@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { variantLabel } from "@/lib/products/variants";
 import { orderablePrice } from "@/lib/products/pricing";
-import { productCurrencies, unitPriceIn, type OtherPrices } from "@/lib/products/other-prices";
+import { productCurrencies, unitPriceIn, type OtherPrices } from "@/lib/currency/other-prices";
 import type { LinkedAddon, LinkedField, LinkedOption, LinkedSpec } from "@/lib/integrations/linked-catalog";
 
 /** prices: its own price in each other currency the product is sold in (absent: none in that one). */

@@ -7,7 +7,7 @@ import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceDetails, choiceLists, variantDetails, type ProductVariant } from "@/lib/products/variants";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
-import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/products/other-prices";
+import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 import { productPhotos } from "@/lib/products/photos";
 import { defaultStockSettings, effectiveQuantity, productStockFact, readStockSettings, stockFact, type StockSettings } from "@/lib/products/stock";
 
