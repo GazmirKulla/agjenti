@@ -248,6 +248,13 @@ it("tags only the persisted staff operation using the current conversation windo
  expect(m.send).toHaveBeenCalledWith(expect.objectContaining({humanAgent: {lastInboundAt: expect.any(String)}}));
  expect(m.filters).toContainEqual(["id", "conversation"]);
 });
+it("a staff message on Instagram goes with its *bold* as bold letters, as the agent's does", async () => {
+ const staff = { ...structuredClone(job), operation_kind: "staff", conversation_id: "conversation", operator_user_id: "operator",
+   reply: "Bateria zgjat *2–3 muaj*.\n\n• Përdorim normal", payload: { ...structuredClone(job).payload, channel: "instagram" } };
+ m.rpc.mockResolvedValueOnce({data:[staff],error:null}).mockResolvedValueOnce({data:true,error:null}).mockResolvedValueOnce({data:null,error:null}).mockResolvedValueOnce({data:[],error:null});
+ await runWorkflowQueue();
+ expect(m.send).toHaveBeenCalledWith(expect.objectContaining({ body: "Bateria zgjat 𝟮–𝟯 𝗺𝘂𝗮𝗷.\n\n• Përdorim normal" }));
+});
 it("sends a staff photo as an image with its caption, not as text", async () => {
  m.sendImage.mockResolvedValue({ ok: true, messageId: "photo" });
  const staff = { ...structuredClone(job), operation_kind: "staff", conversation_id: "conversation", operator_user_id: "operator", reply: "Ja si do dalë",

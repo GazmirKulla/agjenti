@@ -14,8 +14,10 @@ import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summar
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
 import { ReplyUnavailable } from "./reading-failure";
 
+/** Prompt text: prompts/agjenti-i-klienteve/pjeset/paraqitja.md (shared with the owner's reply suggestion) */
+export const REPLY_LAYOUT_PROMPT = () => prompt("agjenti-i-klienteve/pjeset/paraqitja");
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
-export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit");
+export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit", { paraqitja: REPLY_LAYOUT_PROMPT() });
 
 /** The owner's confirmed instructions as a section of the model's instructions, under the platform contract. */
 export function ownerInstructionsSection(text: string) {

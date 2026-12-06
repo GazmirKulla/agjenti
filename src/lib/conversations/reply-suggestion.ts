@@ -14,7 +14,7 @@ import { businessProcessContext } from "@/lib/discovery/business-process";
 import { loadBusinessProcess } from "@/lib/discovery/load-process";
 import { renderCatalogSlots } from "@/lib/orchestration/catalog-presentation";
 import { processGroundingContext } from "@/lib/orchestration/grounding-context";
-import { ownerInstructionsSection } from "@/lib/orchestration/respond";
+import { ownerInstructionsSection, REPLY_LAYOUT_PROMPT } from "@/lib/orchestration/respond";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { loadConversationContext, type ConversationContext } from "./context";
@@ -112,7 +112,7 @@ export async function composeSuggestion(input: {
   if (remaining < 5_000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("suggestion_unavailable");
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: remaining, maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(input.policy)}\n${prompt("agjenti-i-klienteve/sugjerimi-per-pronarin")}${ownerInstructionsSection(input.instructions)}`,
+    instructions: `${communicationPolicyInstructions(input.policy)}\n${prompt("agjenti-i-klienteve/sugjerimi-per-pronarin", { paraqitja: REPLY_LAYOUT_PROMPT() })}${ownerInstructionsSection(input.instructions)}`,
     input: JSON.stringify({ channel: input.channel, conversation: input.lines.join("\n"), availableActions: input.allowed,
       business: input.business, thisConversation: input.thisConversation }),
     text: { format: { type: "json_schema", name: "owner_reply_suggestion", strict: true, schema: suggestionSchema } },

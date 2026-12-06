@@ -74,8 +74,9 @@ async function sendPrepared(job: WorkflowJob) {
     };
     const target = { accountId: String("phone_number_id" in connection ? connection.phone_number_id : connection.ig_user_id), token: String(token), to: job.participant_id, onPart, ...(humanAgent ? { humanAgent } : {}) };
     const photos = job.operation_kind !== "staff" ? replyMedia(job.reply_media) : null;
-    // The agent marks key words with *bold*; Instagram shows that only as bold letters. Staff text goes as typed.
-    const body = job.operation_kind !== "staff" && job.payload.channel === "instagram" ? instagramBold(job.reply ?? "") : job.reply ?? "";
+    // *bold* (the agent's, or the business's own from the Inbox, often a suggestion) is shown on Instagram only as
+    // bold letters, as WhatsApp shows it itself; the stored message keeps the marks.
+    const body = job.payload.channel === "instagram" ? instagramBold(job.reply ?? "") : job.reply ?? "";
     const sent = allowed
       ? await (image ? adapter.sendImage({ ...target, url: image, caption: job.reply })
         : photos ? sendReplyWithPhotos({ ...target, channel: job.payload.channel, body, photos })
