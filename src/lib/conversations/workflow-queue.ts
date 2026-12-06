@@ -21,6 +21,16 @@ import { handleInboundMessage } from "./handle-inbound";
 import { handleKnowledgeResume } from "./knowledge-resume";
 import { replyMedia, type WorkflowJob } from "./workflow-reply";
 import { notifyStaffOfUnansweredCustomer } from "./escalation";
+
+/**
+ * How long the customer waited: from their message (the first one of a batch) to the provider's receipt of the reply,
+ * the batching pause included. None for a reply after the owner answered a question, which waited for a person.
+ */
+export function replyLatency(job: Pick<WorkflowJob, "payload" | "knowledge_link_id">, now = Date.now()): number | undefined {
+    if (job.knowledge_link_id) return undefined;
+    const received = new Date(job.payload?.timestamp as unknown as string | Date).getTime();
+    return Number.isFinite(received) && now >= received ? Math.round(now - received) : undefined;
+}
 export async function enqueueWorkflowMessage(message: NormalizedIncomingMessage) {
     if (isIsolatedExecution()) refuseIsolatedEffect("background_job", "workflow_queue");
     if (isMetaDashboardTestMessage(message))
@@ -99,7 +109,7 @@ async function sendPrepared(job: WorkflowJob) {
                 // The customer's reply, once its receipt is stored. Staff messages are not the agent's.
                 if (job.operation_kind !== "staff") await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", mode: "live",
                     point: confirmed ? "sent" : "failed", reason: confirmed ? undefined : !allowed ? "window_closed" : sent.ok ? "receipt_missing" : tokenRejected ? "token_rejected" : "provider_error",
-                    conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}` }]);
+                    conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}`, durationMs: replyLatency(job) }]);
                 return;
             }
         } catch { /* Retry receipt persistence only; sending is never replayed. */ }
@@ -203,7 +213,8 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             else if (job.status !== "suspended" && job.status !== "ignored")
             {
                 await db.from("workflow_inbound_queue").update({ status: "ignored", leased_until: null }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", "processing").throwOnError();
-                await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "ignored", reason: skipped ?? "no_reply_prepared", mode: "live", ref: `job:${job.id}` }]);
+                await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "ignored", reason: skipped ?? "no_reply_prepared", mode: "live",
+                    conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}` }]);
             }
             processed++;
             });
@@ -215,7 +226,7 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             // Each failed attempt is counted; the job is retried and may still be sent.
             const cause = error instanceof InboundPersistenceError ? "persistence_failed" : job.status === "prepared" ? "send_failed" : modelFailureCode(error) ?? "turn_failed";
             if (job.operation_kind !== "staff") await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "attempt_failed", mode: "live",
-                reason: cause, ref: `job:${job.id}` }]);
+                reason: cause, conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}` }]);
             if (finalAttempt(job)) await reportUnanswered(job, cause);
         }
     }

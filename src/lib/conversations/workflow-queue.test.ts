@@ -6,7 +6,7 @@ vi.mock("./handle-inbound", () => ({ handleInboundMessage: m.handle }));
 vi.mock("@/lib/tracking/events", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/tracking/events")>()), recordCapabilityEvents: m.record }));
 vi.mock("@/lib/instagram/send", () => ({ sendInstagramText: m.send, sendInstagramImage: m.sendImage }));
 vi.mock("@/lib/crypto/tokens", () => ({ decryptSecret: () => "test-token" }));
-import { runWorkflowQueue, enqueueWorkflowMessage } from "./workflow-queue";
+import { runWorkflowQueue, enqueueWorkflowMessage, replyLatency } from "./workflow-queue";
 import { prepareWorkflowReply } from "./workflow-reply";
 import type { AgentTurnResult } from "./process-agent-turn";
 import type { NormalizedIncomingMessage } from "@/lib/instagram/types";
@@ -66,7 +66,7 @@ describe("a customer's message that fails every attempt (MF-65)", () => {
         m.notify.mockResolvedValue(true);
         await run(failing(3));
         expect(points()).toEqual(expect.arrayContaining([
-            expect.objectContaining({ capability: "customer.reply", point: "attempt_failed", reason: "turn_failed" }),
+            expect.objectContaining({ capability: "customer.reply", point: "attempt_failed", reason: "turn_failed", conversationId: "conversation-1" }),
             expect.objectContaining({ capability: "customer.reply", point: "failed", reason: "turn_failed", conversationId: "conversation-1" }),
             expect.objectContaining({ capability: "customer.escalation", point: "notified", reason: "reply_failed" }),
         ]));
@@ -414,4 +414,29 @@ it("commits a successful silent turn without a prepared reply or a send", async 
     expect(m.send).not.toHaveBeenCalled();
     expect(m.writes).toHaveLength(0);
     expect(m.record).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ point: "no_reply" })]);
+});
+describe("what Shëndeti can trace back to a conversation", () => {
+    const recorded = () => m.record.mock.calls.flatMap(call => call[0] as { point: string; conversationId?: string; durationMs?: number }[]);
+    it("names the conversation of a message the Agent did not answer", async () => {
+        m.rpc.mockResolvedValueOnce({ data: [{ ...structuredClone(job), status: "processing", operation_kind: "inbound", conversation_id: "conversation-2" }], error: null }).mockResolvedValue({ data: 0, error: null });
+        m.handle.mockResolvedValueOnce({ skipped: "auto_reply_off" });
+        await runWorkflowQueue(1);
+        expect(recorded()).toEqual([expect.objectContaining({ point: "ignored", reason: "auto_reply_off", conversationId: "conversation-2" })]);
+    });
+    it("records how long the customer waited for a sent reply", async () => {
+        const asked = new Date(Date.now() - 4000).toISOString();
+        m.rpc.mockResolvedValueOnce({ data: [{ ...structuredClone(job), payload: { channel: "instagram", timestamp: asked }, conversation_id: "conversation-3" }], error: null })
+            .mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: [], error: null });
+        await runWorkflowQueue();
+        const sent = recorded().find(e => e.point === "sent")!;
+        expect(sent.conversationId).toBe("conversation-3");
+        expect(sent.durationMs).toBeGreaterThanOrEqual(4000);
+        expect(sent.durationMs).toBeLessThan(60000);
+    });
+    it("measures from the customer's message, and not for a reply that waited for the owner", () => {
+        const payload = { timestamp: "2026-12-06T10:00:00.000Z" } as unknown as NormalizedIncomingMessage;
+        expect(replyLatency({ payload }, Date.parse("2026-12-06T10:00:07.500Z"))).toBe(7500);
+        expect(replyLatency({ payload, knowledge_link_id: "link" }, Date.parse("2026-12-06T10:05:00Z"))).toBeUndefined();
+        expect(replyLatency({ payload: { timestamp: "not a date" } as unknown as NormalizedIncomingMessage })).toBeUndefined();
+    });
 });
