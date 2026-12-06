@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
+import { productCurrencyLabel } from "@/lib/products/currencies";
 import type { LeadStatus } from "@/lib/leads/model";
 
 async function post(url: string, body: object) {
@@ -239,14 +240,18 @@ type DeclaredField = { key: string; label: string; type: "text" | "number" | "bo
 /** What the business website declares for a linked product: choices beyond the variant, extras and the data the order needs. */
 type Declared = {
   options: { key: string; label: string; required: boolean; values: DeclaredValue[] }[];
-  addons: { id: string; name: string; price: number; appliesToVariants?: string[] }[];
+  addons: { id: string; name: string; price: number; appliesToVariants?: string[]; prices?: Record<string, number> }[];
   fields: DeclaredField[];
 };
 type ProductOption = {
   id: string; name: string; price: number | null; currency: string | null; unit?: string | null;
-  variants?: { id: string; label: string; price: number; externalId?: string | null }[];
+  variants?: { id: string; label: string; price: number; externalId?: string | null; prices?: Record<string, number> }[];
   declared?: Declared; sendsToWebsite?: boolean; websiteDiscounts?: boolean;
+  /** Other currencies it is sold in, with its own price in each (prices on the variants when it has them). */
+  currencies?: string[]; prices?: Record<string, number>;
 };
+/** The currencies a product can be ordered in: its own first. */
+const currenciesOf = (product: ProductOption) => [...(product.currency ? [product.currency] : []), ...(product.currencies ?? [])];
 type Selection = { options: Record<string, string>; fields: Record<string, string | number | boolean>; files: Record<string, string[]>; addons: string[] };
 const emptySelection = (): Selection => ({ options: {}, fields: {}, files: {}, addons: [] });
 type Submission = { status: "local_only" | "pending_reconciliation" | "accepted" | "rejected"; externalOrderId?: string | null; reason?: string;
@@ -294,6 +299,8 @@ async function copyChatPhoto(base: string, photoId: string): Promise<string> {
 /** The choices, extras and fields a linked product needs, built from the website's declaration. */
 function DeclaredInputs(props: {
   base: string; declared: Declared; variantExternalId: string | null; currency: string | null;
+  /** Set when the order is in a currency other than the product's: an extra shows its own price in it. */
+  otherCurrency?: boolean;
   selection: Selection; onChange: (next: Selection) => void;
 }) {
   const t = useDashboardTranslator();
@@ -363,7 +370,7 @@ function DeclaredInputs(props: {
         <label key={a.id} className="smart-form-check">
           <input type="checkbox" checked={selection.addons.includes(a.id)}
             onChange={(e) => onChange({ ...selection, addons: e.target.checked ? [...selection.addons, a.id] : selection.addons.filter((id) => id !== a.id) })} />
-          {a.name} · +{a.price} {props.currency ?? ""}
+          {a.name} · {props.otherCurrency ? (a.prices?.[props.currency ?? ""] != null ? `+${a.prices[props.currency ?? ""]} ${props.currency}` : t("pa çmim në këtë monedhë")) : `+${a.price} ${props.currency ?? ""}`}
         </label>
       ))}
       {declared.fields.map((f) => {
@@ -576,14 +583,21 @@ const newLine = (productId = "", quantity = "", chosenName: string | null = null
   key: crypto.randomUUID(), productId, chosenName, variantId: "", quantity, selection: emptySelection(), product: null,
 });
 
-/** Unit price with extras × quantity, as the server computes it; null while it is not known. */
-function linePrice(line: OrderLine): { total: number | null; currency: string | null } {
+/**
+ * Unit price with extras × quantity, as the server computes it, in the order's currency when it has one (the
+ * business's own prices in it, never converted); null while it is not known or when there is no price in it.
+ */
+function linePrice(line: OrderLine, currency = ""): { total: number | null; currency: string | null } {
   const product = line.product;
+  const other = Boolean(product && currency && currency !== product.currency);
   const variant = product?.variants?.find((v) => v.id === line.variantId);
-  const base = variant ? variant.price : product?.variants?.length ? null : product?.price ?? null;
-  const extras = (product?.declared?.addons ?? []).filter((a) => line.selection.addons.includes(a.id)).reduce((sum, a) => sum + a.price, 0);
+  const base = other ? (variant ? variant.prices?.[currency] : product?.variants?.length ? null : product?.prices?.[currency]) ?? null
+    : variant ? variant.price : product?.variants?.length ? null : product?.price ?? null;
+  const chosen = (product?.declared?.addons ?? []).filter((a) => line.selection.addons.includes(a.id));
+  const prices = chosen.map((a) => (other ? a.prices?.[currency] : a.price));
+  const extras = prices.some((price) => price === undefined) ? null : prices.reduce<number>((sum, price) => sum + (price ?? 0), 0);
   const quantity = Number(line.quantity) || 1;
-  return { total: base != null ? Math.round((base + extras) * quantity * 100) / 100 : null, currency: product?.currency ?? null };
+  return { total: base != null && extras != null ? Math.round((base + extras) * quantity * 100) / 100 : null, currency: other ? currency : product?.currency ?? null };
 }
 
 /** The body of one item for the order request. */
@@ -600,6 +614,8 @@ function lineBody(line: OrderLine) {
 /** Search, product, variant, declared choices and quantity of one order item. */
 function OrderLineEditor(props: {
   base: string; open: boolean; index: number; count: number; line: OrderLine; fields: PrefillData["fields"];
+  /** The order's currency, when the owner chose one other than the products' own. */
+  currency: string;
   onChange: (update: (line: OrderLine) => OrderLine) => void; onRemove?: () => void;
 }) {
   const t = useDashboardTranslator();
@@ -628,7 +644,8 @@ function OrderLineEditor(props: {
   const selected = line.product?.id === line.productId ? line.product : listed;
   const variant = selected?.variants?.find((v) => v.id === line.variantId);
   const measure = selected?.unit ?? null;
-  const { total } = linePrice({ ...line, product: selected ?? null });
+  const { total, currency: lineCurrency } = linePrice({ ...line, product: selected ?? null }, props.currency);
+  const other = Boolean(selected && props.currency && props.currency !== selected.currency);
   const first = props.index === 0;
   return (
     <fieldset className="smart-form-group">
@@ -655,13 +672,14 @@ function OrderLineEditor(props: {
               onChange((current) => ({ ...current, variantId, selection: { ...current.selection, addons: [] } }));
             }}>
             <option value="">{t("Zgjidh variantin")}</option>
-            {selected.variants.map((v) => <option key={v.id} value={v.id}>{v.label} · {v.price} {selected.currency ?? ""}</option>)}
+            {selected.variants.map((v) => <option key={v.id} value={v.id}>{v.label} · {other ? (v.prices?.[props.currency] != null ? `${v.prices[props.currency]} ${props.currency}` : t("pa çmim në këtë monedhë"))
+              : `${v.price} ${selected.currency ?? ""}`}</option>)}
           </select>
         </SmartLabel>
       ) : null}
       {selected?.declared && (
         <DeclaredInputs base={base} declared={selected.declared} variantExternalId={variant?.externalId ?? null}
-          currency={selected.currency} selection={line.selection} onChange={(selection) => onChange((current) => ({ ...current, selection }))} />
+          currency={other ? props.currency : selected.currency} otherCurrency={other} selection={line.selection} onChange={(selection) => onChange((current) => ({ ...current, selection }))} />
       )}
       <SmartLabel label={measure ? `${t("Sasia")} (${measure})` : "Sasia"} field={first ? props.fields.quantity : undefined}>
         <input className="field" type="number" inputMode={measure ? "decimal" : "numeric"} min={measure ? 0.001 : 1} max={measure ? 100000 : 999} step={measure ? 0.001 : 1}
@@ -670,7 +688,8 @@ function OrderLineEditor(props: {
             onChange((current) => ({ ...current, quantity }));
           }} />
       </SmartLabel>
-      {total != null && props.count > 1 && <p className="muted-copy">{t("Shuma e artikullit")}: {total} {selected?.currency}</p>}
+      {total != null && props.count > 1 && <p className="muted-copy">{t("Shuma e artikullit")}: {total} {lineCurrency}</p>}
+      {other && total == null && (!selected?.variants?.length || line.variantId) && <p role="alert" className="smart-form-error">{t("Ky artikull nuk ka çmim në monedhën e zgjedhur.")}</p>}
       {props.onRemove && (
         <button type="button" className="btn btn-ghost" onClick={props.onRemove}>{t("Hiq artikullin")}</button>
       )}
@@ -733,7 +752,12 @@ export function ManualOrderForm(props: {
   const [message, setMessage] = useState<{ error?: string; success?: string }>({});
   const updateLine = useCallback((key: string) => (update: (line: OrderLine) => OrderLine) =>
     setLines((current) => current.map((line) => (line.key === key ? update(line) : line))), []);
-  const prices = lines.map(linePrice);
+  // The order's currency: offered when every chosen product has its own price in more than one (no conversion).
+  const [currencyChoice, setCurrencyChoice] = useState("");
+  const chosenProducts = lines.flatMap((line) => (line.product ? [line.product] : []));
+  const offeredCurrencies = chosenProducts.length ? currenciesOf(chosenProducts[0]).filter((code) => chosenProducts.every((p) => currenciesOf(p).includes(code))) : [];
+  const orderCurrency = offeredCurrencies.length > 1 && offeredCurrencies.includes(currencyChoice) ? currencyChoice : "";
+  const prices = lines.map((line) => linePrice(line, orderCurrency));
   const currencies = new Set(prices.map((p) => p.currency).filter(Boolean));
   const total = prices.every((p) => p.total != null) && currencies.size <= 1
     ? Math.round(prices.reduce((sum, p) => sum + (p.total ?? 0), 0) * 100) / 100 : null;
@@ -773,6 +797,7 @@ export function ManualOrderForm(props: {
               note: values.note,
               requestKey,
               ...(discountBody ? { discount: discountBody } : {}),
+              ...(orderCurrency ? { currency: orderCurrency } : {}),
             }) });
             const json = (await res.json().catch(() => ({}))) as { error?: string; submission?: Submission };
             if (!res.ok) throw new Error(json.error || "Veprimi dështoi.");
@@ -792,7 +817,7 @@ export function ManualOrderForm(props: {
       >
         <PrefillStatus prefill={prefill} />
         {lines.map((line, index) => (
-          <OrderLineEditor key={line.key} base={base} open={open} index={index} count={lines.length} line={line} fields={fields}
+          <OrderLineEditor key={line.key} base={base} open={open} index={index} count={lines.length} line={line} fields={fields} currency={orderCurrency}
             onChange={updateLine(line.key)}
             onRemove={lines.length > 1 ? () => setLines((current) => current.filter((l) => l.key !== line.key)) : undefined} />
         ))}
@@ -823,6 +848,14 @@ export function ManualOrderForm(props: {
             {tooMuch && <p role="alert" className="smart-form-error">{t("Ulja është më e madhe se vlera e artikujve.")}</p>}
           </fieldset>
         )}
+        {offeredCurrencies.length > 1 && (
+          <label className="smart-field">
+            <span className="smart-field-label">{t("Monedha")}</span>
+            <select className="field" value={orderCurrency || offeredCurrencies[0]} onChange={(e) => setCurrencyChoice(e.target.value)}>
+              {offeredCurrencies.map((code) => <option key={code} value={code}>{productCurrencyLabel(code)}</option>)}
+            </select>
+          </label>
+        )}
         {total != null && lines.some((line) => line.product) && (off != null && !tooMuch
           ? <p className="smart-form-total">{t("Artikujt")}: {total} · {t("Ulja")}: −{off} · {t("Totali")}: <strong>{Math.round((total - off) * 100) / 100} {[...currencies][0] ?? ""}</strong></p>
           : <p className="smart-form-total">{t("Totali")}: <strong>{total} {[...currencies][0] ?? ""}</strong></p>
@@ -847,7 +880,8 @@ export function ManualOrderForm(props: {
             <textarea className="field" rows={2} value={values.note} maxLength={1000} placeholder={t("Masa, ngjyra, koha e dërgesës…")} onChange={set("note")} />
           </SmartLabel>
         </fieldset>
-        <button type="submit" className="btn btn-primary w-full" disabled={pending || lines.some((line) => !line.productId) || tooMuch || Boolean(discount.kind) && off == null && !toWebsite}>
+        <button type="submit" className="btn btn-primary w-full" disabled={pending || lines.some((line) => !line.productId) || tooMuch || Boolean(discount.kind) && off == null && !toWebsite
+          || Boolean(orderCurrency) && prices.some((price, i) => price.total == null && Boolean(lines[i].product) && (!lines[i].product?.variants?.length || Boolean(lines[i].variantId)))}>
           {pending ? t("Duke ruajtur…") : t("Ruaj porosinë")}
         </button>
         {message.error && <p role="alert" className="smart-form-error">{t(message.error)}</p>}

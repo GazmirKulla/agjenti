@@ -1,8 +1,10 @@
 /** Turns one product of the website catalog (contract v1 or v2) into what a linked product stores. */
+import { readOtherPrices, type OtherPrices } from "@/lib/products/other-prices";
 
 export type LinkedOptionValue = { id: string; name: string };
 export type LinkedOption = { key: string; label: string; required: boolean; affectsPrice: boolean; values: LinkedOptionValue[] };
-export type LinkedAddon = { id: string; name: string; price: number; appliesToVariants?: string[] };
+/** prices: the extra's own price in other currencies (contract 2.3), e.g. {"EUR": 6}; price is in the product's currency. */
+export type LinkedAddon = { id: string; name: string; price: number; appliesToVariants?: string[]; prices?: OtherPrices };
 export type LinkedFieldType = "text" | "number" | "boolean" | "date" | "choice" | "photo" | "file";
 /**
  * input: what the customer gives for the order (asked by the agent). output: what the business makes for
@@ -17,10 +19,14 @@ export type LinkedField = {
 };
 /** Stored on products.external_spec; the database checks a selection against it. */
 export type LinkedSpec = { version: 1 | 2; options: LinkedOption[]; addons: LinkedAddon[]; fields: LinkedField[] };
-export type LinkedVariant = { external_id: string; options: Record<string, string>; sku: string | null; price_amount: number | null; is_active: boolean };
+export type LinkedVariant = { external_id: string; options: Record<string, string>; sku: string | null; price_amount: number | null; is_active: boolean;
+  /** The variant's own price in other currencies (contract 2.3). */
+  other_prices: OtherPrices };
 export type LinkedProduct = {
   priceMode: "fixed" | "from" | "range" | "request";
   price: number | null; priceMax: number | null; priceUnit: string | null; currency: string;
+  /** The product's own price in other currencies (contract 2.3), for a product priced as one number. */
+  otherPrices: OtherPrices;
   variants: LinkedVariant[]; spec: LinkedSpec;
   /** The website's main photo of the product (https), or null. */
   imageUrl: string | null;
@@ -71,8 +77,8 @@ function fromV1(raw: Record<string, unknown>, currency: string): LinkedProduct {
   const price = own ?? (prices.length ? Math.min(...prices) : null);
   return {
     priceMode: price === null ? "request" : prices.length > 1 && new Set(prices).size > 1 ? "from" : "fixed",
-    price, priceMax: null, priceUnit: null, currency,
-    variants: dedupe(formats.map((f) => ({ external_id: f.id, options: { format: f.name }, sku: null, price_amount: f.price, is_active: true }))),
+    price, priceMax: null, priceUnit: null, currency, otherPrices: {},
+    variants: dedupe(formats.map((f) => ({ external_id: f.id, options: { format: f.name }, sku: null, price_amount: f.price, is_active: true, other_prices: {} }))),
     spec: { version: 1, options, addons: [], fields: [] },
     imageUrl: imageOf(raw),
   };
@@ -113,14 +119,15 @@ export function normalizeLinkedProduct(raw: Record<string, unknown>, catalogCurr
       if (!name) return [];
       named[key] = name;
     }
-    return [{ external_id: id, options: named, sku: str(v.sku, 80), price_amount: amount(v.price), is_active: v.active !== false }];
+    return [{ external_id: id, options: named, sku: str(v.sku, 80), price_amount: amount(v.price), is_active: v.active !== false, other_prices: readOtherPrices(v.prices, currency) }];
   }));
 
   const addons: LinkedAddon[] = list(raw.addons).flatMap((a) => {
     const id = str(a.id, 200), name = str(a.name, 80), price = amount(a.price);
     if (!id || !name || price === null) return [];
     const applies = Array.isArray(a.appliesToVariants) ? a.appliesToVariants.filter((x): x is string => typeof x === "string") : undefined;
-    return [{ id, name, price, ...(applies ? { appliesToVariants: applies } : {}) }];
+    const prices = readOtherPrices(a.prices, currency);
+    return [{ id, name, price, ...(applies ? { appliesToVariants: applies } : {}), ...(Object.keys(prices).length ? { prices } : {}) }];
   }).slice(0, 40);
 
   const fields: LinkedField[] = list(raw.fields).flatMap((f) => {
@@ -152,6 +159,8 @@ export function normalizeLinkedProduct(raw: Record<string, unknown>, catalogCurr
   }
   return {
     priceMode, price, priceMax, priceUnit: str(raw.priceUnit, 20), currency, variants,
+    // Only a product priced as one number has its own price in another currency; variants carry theirs.
+    otherPrices: priceMode === "fixed" ? readOtherPrices(raw.prices, currency) : {},
     spec: { version: 2, options, addons, fields },
     imageUrl: imageOf(raw),
   };

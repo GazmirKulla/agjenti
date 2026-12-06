@@ -41,6 +41,8 @@ type OrderHeader = {
   note: string;
   requestKey: string;
   discount?: OrderDiscount | null;
+  /** The order's currency when it is not its products' own: one they each have their own price in (no conversion). */
+  currency?: string | null;
 };
 
 export const MAX_ORDER_LINES = 10;
@@ -71,6 +73,7 @@ const errors: Record<string, [string, number]> = {
   invalid_selection: ["Një zgjedhje nuk është më mes vlerave të produktit. Rifresko formularin.", 409],
   invalid_lines: [`Porosia duhet të ketë nga 1 deri në ${MAX_ORDER_LINES} artikuj.`, 400],
   mixed_currency: ["Të gjithë artikujt e porosisë duhet të kenë të njëjtën monedhë.", 400],
+  price_currency: ["Ky artikull nuk ka çmim në monedhën e zgjedhur. Zgjidh monedhën e produktit ose vendos çmimin te webi/Produktet.", 409],
   invalid_discount: ["Ulja nuk vlen: duhet të jetë më e madhe se zero dhe jo më shumë se vlera e artikujve (përqindja deri në 100).", 400],
   discount_website: ["Kjo porosi i dërgohet webit të biznesit, i cili nuk ka deklaruar ende që pranon ulje: ulja nuk zbatohet këtu. Shënoje te shënimi ose zbatoje te webi.", 409],
 };
@@ -96,6 +99,7 @@ export async function createManualOrderLines(input: ManualOrderLinesInput): Prom
       variantId: line.variantId ?? null,
       quantity: line.quantity,
       selection: line.selection ?? null,
+      ...(input.currency ? { currency: input.currency } : {}),
     })),
     p_customer: input.customer,
     p_note: input.note,

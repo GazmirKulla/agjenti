@@ -11,6 +11,8 @@ export type ProductVariant = {
   is_active: boolean;
   /** The variant's own count when the product's stock is tracked; null uses the product's count. */
   stock_quantity?: number | null;
+  /** Its own price in other currencies ({"EUR": 25}); see other-prices.ts. */
+  other_prices?: unknown;
 };
 
 export const MAX_VARIANTS = 100;

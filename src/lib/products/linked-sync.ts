@@ -79,7 +79,7 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
       const { error: syncError } = await db.rpc("sync_linked_product", {
         p_business: input.businessId, p_user: input.userId, p_product: product.id,
         p_price_mode: next.priceMode, p_price: next.price, p_price_max: next.priceMax, p_price_unit: next.priceUnit,
-        p_currency: next.currency, p_variants: next.variants, p_spec: next.spec,
+        p_currency: next.currency, p_variants: next.variants, p_spec: next.spec, p_other_prices: next.otherPrices,
       });
       if (syncError) throw new Error(errors[syncError.message] ?? "Produkti nuk u përditësua nga webi.");
       // A product without a photo takes the website's, kept in the platform's storage; one the owner chose (stored there)

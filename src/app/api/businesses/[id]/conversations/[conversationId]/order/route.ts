@@ -80,6 +80,8 @@ export async function POST(request: Request, context: Context) {
       note: field(body?.note, 1000),
       requestKey,
       discount,
+      // The order's currency, when the owner chose one other than the products' own; the database prices it.
+      currency: typeof body?.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : null,
     });
     if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
     // The order is saved; sending it to the business website is recorded on its own and never repeated.

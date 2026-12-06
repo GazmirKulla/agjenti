@@ -7,6 +7,7 @@ import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceDetails, choiceLists, variantDetails, type ProductVariant } from "@/lib/products/variants";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
+import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/products/other-prices";
 import { productPhotos } from "@/lib/products/photos";
 import { defaultStockSettings, effectiveQuantity, productStockFact, readStockSettings, stockFact, type StockSettings } from "@/lib/products/stock";
 
@@ -30,6 +31,12 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   choices?: string;
   /** A website product's paid extras with their price, e.g. "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza)". Part of the order only when the customer chooses one. */
   extras?: string;
+  /**
+   * The business's own prices in other currencies, e.g. "EUR: Formati A4: 25; Formati A3: 30; Kompozim: +6". The order
+   * is in one currency: in one of these only when the customer pays in it. Never converted: an item without a price
+   * here cannot be ordered in that currency.
+   */
+  otherCurrencies?: string;
   /** Present only when the item is not simply available (reserved or rented); sold items are never read. */
   availability?: "reserved" | "rented";
   /** Only for counted stock, already limited by the business's display setting: "në gjendje", "ka mbaruar"… Never a raw count unless the business shows exact counts. */
@@ -39,11 +46,33 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** The product's photos in order, by their titles, e.g. "1. Kopertina: Bllokues automatik; 2. Rezistent ndaj ujit – IP67". */
   photos?: string };
 const baseProductColumns = "id,name,sku,description,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
-const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos`;
+const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos,other_prices`;
 type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings };
 const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings };
 type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown;
-  image_url?: string | null; photos?: unknown };
+  image_url?: string | null; photos?: unknown; other_prices?: unknown };
+/** The product's prices in each other currency it has, in words: its own price or each variant's, then its extras'. */
+function otherCurrencyDetails(row: { price_amount?: number | null; price_mode?: string | null; currency?: string | null; other_prices?: unknown; external_spec?: unknown },
+  variants: ProductVariant[], fields: BusinessField[]): string {
+  const pricing = { currency: row.currency ?? null, basePrice: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), otherPrices: row.other_prices };
+  const byKey = new Map(fields.map(f => [f.key, f.label]));
+  const addons = row.external_spec && typeof row.external_spec === "object" && Array.isArray((row.external_spec as { addons?: unknown }).addons)
+    ? (row.external_spec as { addons: { name?: unknown; price?: unknown; prices?: unknown }[] }).addons : [];
+  return productCurrencies(pricing, variants).slice(1).map(code => {
+    const items = variants.length
+      ? variants.filter(v => v.is_active).flatMap(v => {
+        const price = unitPriceIn(pricing, v, code);
+        return price === null ? [] : [`${Object.entries(v.options).map(([key, value]) => `${byKey.get(key) ?? key} ${value}`).join(", ")}: ${price}`];
+      })
+      : [unitPriceIn(pricing, undefined, code)].flatMap(price => price === null ? [] : [String(price)]);
+    const extras = addons.flatMap(a => {
+      if (typeof a.name !== "string" || typeof a.price !== "number") return [];
+      const price = addonPriceIn({ price: a.price, prices: a.prices }, pricing.currency, code);
+      return price === null ? [] : [`${a.name}: +${price}`];
+    });
+    return items.length ? `${code}: ${[...items, ...extras].join("; ")}` : "";
+  }).filter(Boolean).join(" | ");
+}
 /** A linked product's paid extras in words, with the variants each is offered for. */
 function extraDetails(spec: unknown, variants: ProductVariant[], currency: string): string {
   const addons = spec && typeof spec === "object" && Array.isArray((spec as { addons?: unknown }).addons) ? (spec as { addons: { name?: unknown; price?: unknown; appliesToVariants?: unknown }[] }).addons : [];
@@ -70,7 +99,9 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
-  return { ...rest, ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
+  const { other_prices, ...shown } = rest;
+  const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, extras.fields);
+  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(agent_orders === false ? { ordering: "information_only" as const } : {}), ...(photos ? { photos } : {}) };
 }
 /**
@@ -106,13 +137,13 @@ async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promis
   const [business, settings, counted] = await Promise.all([
     db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
     db.from("businesses").select("stock_settings").eq("id", businessId).maybeSingle(),
-    variantRead("product_id,external_id,options,sku,price_amount,is_active,stock_quantity"),
+    variantRead("product_id,external_id,options,sku,price_amount,is_active,stock_quantity,other_prices"),
   ]);
   // Before the stock migration the count column is absent: the variants are still read, without stock.
   const variants = counted.error ? await variantRead("product_id,options,sku,price_amount,is_active") : counted;
   const map = new Map<string, ProductVariant[]>();
   for (const v of (variants.error ? [] : variants.data ?? []) as unknown as (ProductVariant & { product_id: string })[])
-    map.set(v.product_id, [...(map.get(v.product_id) ?? []), { external_id: v.external_id ?? null, options: v.options, sku: v.sku, price_amount: v.price_amount, is_active: v.is_active, stock_quantity: v.stock_quantity ?? null }]);
+    map.set(v.product_id, [...(map.get(v.product_id) ?? []), { external_id: v.external_id ?? null, options: v.options, sku: v.sku, price_amount: v.price_amount, is_active: v.is_active, stock_quantity: v.stock_quantity ?? null, other_prices: v.other_prices }]);
   return { fields: business.error ? [] : readBusinessFields(business.data?.product_fields), variants: map,
     stock: settings.error ? defaultStockSettings : readStockSettings(settings.data?.stock_settings) };
 }

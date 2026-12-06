@@ -10,15 +10,22 @@ import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceL
 import { orderablePrice } from "@/lib/products/pricing";
 import { hasStockFor } from "@/lib/products/stock";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
+import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/products/other-prices";
 export type OrderTerms = { productId: string; productName: string; unitAmount: number; currency: string; quantity: number };
 /** What the customer orders of a product priced per unit (m³, m…): a number in that unit, asked after the product. */
 export const orderQuantityField = "order_quantity";
 const quantityField: Field = { id: orderQuantityField, subject: "order_line", label: "Quantity", type: "number", required: true, ...orderQuantityBounds };
 export const validOrderQuantity = (value: unknown): value is number => typeof value === "number" && validFieldValue(quantityField, value);
+/**
+ * The currency the customer pays in, for a product with prices in more than one (2200 ALL, 25 EUR): optional, read
+ * from what the customer says; without it the order is in the product's own currency. Only the currencies the item
+ * has a price in are offered; the server prices the line in it and the database checks it again.
+ */
+export const orderCurrencyField = "order_currency";
 const priceUnitOf = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
 /** The product's active variants (sizes, lengths…); empty when it has none. */
 export async function readProductVariants(businessId: string, productId: string): Promise<ProductVariant[]> {
-  const { data, error } = await createServiceSupabase().from("product_variants").select("id,external_id,options,sku,price_amount,is_active")
+  const { data, error } = await createServiceSupabase().from("product_variants").select("id,external_id,options,sku,price_amount,is_active,other_prices")
     .eq("business_id", businessId).eq("product_id", productId).eq("is_active", true).order("position");
   if (error) throw new TransitionError("product_unavailable");
   return (data ?? []) as ProductVariant[];
@@ -32,7 +39,29 @@ export function variantUnitAmount(variants: ProductVariant[], productPrice: numb
   const prices = variants.flatMap(v => typeof v.price_amount === "number" ? [v.price_amount] : []);
   return productPrice ?? (prices.length ? Math.min(...prices) : null);
 }
-type OrderProduct = { terms: OrderTerms; basePrice: number | null; lists: ChoiceLists; priceUnit: string | null;
+/** The product's prices: its own currency and fixed price, and its own prices in other currencies. */
+export type ProductPricing = { currency: string | null; basePrice: number | null; otherPrices?: unknown };
+/** The currencies the item can be ordered in with the variant chosen so far (all of them before it is chosen). */
+export function offeredCurrencies(pricing: ProductPricing, variants: ProductVariant[], chosen?: Record<string, unknown>) {
+  const variant = chosen ? matchVariant(variants, chosen) : undefined;
+  const all = productCurrencies(pricing, variants);
+  return variant || !variants.length ? all.filter(c => unitPriceIn(pricing, variant, c) !== null) : all;
+}
+/**
+ * The line's currency and unit price with the chosen extras: the customer's currency when the item has a price in
+ * it (its variant's and each chosen extra's), else the product's own. The database applies the same rule.
+ */
+export function pricedLine(pricing: ProductPricing, variants: ProductVariant[], spec: LinkedSpec | null, chosen: Record<string, unknown> = {}) {
+  const own = { currency: pricing.currency, unit: priceWithExtras(variantUnitAmount(variants, pricing.basePrice, chosen), spec, chosen) };
+  const wanted = chosen[orderCurrencyField];
+  if (typeof wanted !== "string" || wanted === pricing.currency || !pricing.currency) return own;
+  const variant = variants.length ? matchVariant(variants, chosen) : undefined;
+  if (variants.length && !variant) return own;
+  const unit = unitPriceIn(pricing, variant, wanted);
+  const extras = priceWithExtras(unit, spec, chosen, { productCurrency: pricing.currency, currency: wanted });
+  return extras === null ? own : { currency: wanted, unit: extras };
+}
+type OrderProduct = { terms: OrderTerms; basePrice: number | null; lists: ChoiceLists; priceUnit: string | null; pricing: ProductPricing; variants: ProductVariant[];
   /** The product's stored attributes: which of the business's customer questions it uses. */
   attributes: unknown;
   /** A product linked to the business website: what its catalog declares the order needs. */
@@ -41,22 +70,24 @@ type OrderProduct = { terms: OrderTerms; basePrice: number | null; lists: Choice
 async function readOrderProduct(businessId: string, productId: string, collectionOnly: boolean, chosen?: Record<string, unknown>, requested?: unknown): Promise<OrderProduct> {
   await requireRuntimeModules(businessId, collectionOnly ? ["products"] : ["products", "orders"]);
   const [{ data, error }, variants] = await Promise.all([
-    createServiceSupabase().from("products").select("id,name,price_amount,price_mode,price_unit,currency,attributes,source,external_spec,agent_orders")
+    createServiceSupabase().from("products").select("id,name,price_amount,price_mode,price_unit,currency,other_prices,attributes,source,external_spec,agent_orders")
       .eq("business_id", businessId).eq("id", productId).eq("is_active", true).maybeSingle(),
     readProductVariants(businessId, productId),
   ]);
   // Only a fixed product price is orderable; "from", ranges and on-request prices need a priced variant.
   const basePrice = data ? orderablePrice(data) : null;
   const spec = data?.source === "linked" ? readSpec(data.external_spec) : null;
-  const unitAmount = data ? priceWithExtras(variantUnitAmount(variants, basePrice, chosen), spec, chosen) : null;
-  if (error || !data || !collectionOnly && (typeof unitAmount !== "number" || unitAmount < 0 || !/^[A-Z]{3}$/.test(data.currency ?? ""))) throw new TransitionError("product_unavailable");
+  const pricing: ProductPricing = { currency: data?.currency ?? null, basePrice, otherPrices: data?.other_prices };
+  const line = data ? pricedLine(pricing, variants, spec, chosen) : null;
+  const unitAmount = line?.unit ?? null;
+  if (error || !data || !collectionOnly && (typeof unitAmount !== "number" || unitAmount < 0 || !/^[A-Z]{3}$/.test(line?.currency ?? ""))) throw new TransitionError("product_unavailable");
   // The owner keeps this product for information only: the agent never takes an order for it.
   if (!collectionOnly && data.agent_orders === false) throw new TransitionError("product_information_only");
   const priceUnit = priceUnitOf(data.price_unit);
   if (priceUnit && requested !== undefined && !validOrderQuantity(requested)) throw new TransitionError("invalid_quantity");
   const quantity = priceUnit && validOrderQuantity(requested) ? requested : 1;
-  return { basePrice, lists: choiceLists(data.attributes), attributes: data.attributes, priceUnit, spec,
-    terms: { productId: data.id, productName: data.name, unitAmount: unitAmount ?? 0, currency: data.currency ?? "unpriced", quantity } };
+  return { basePrice, lists: choiceLists(data.attributes), attributes: data.attributes, priceUnit, spec, pricing, variants,
+    terms: { productId: data.id, productName: data.name, unitAmount: unitAmount ?? 0, currency: line?.currency ?? "unpriced", quantity } };
 }
 /**
  * Whether the business's counted stock covers this order: the chosen variant's count, else the product's.
@@ -94,10 +125,19 @@ export function offeredAddons(spec: LinkedSpec, variant?: ProductVariant) {
   return spec.addons.filter(a => validKey(addonFieldId(a.id)) && typeof a.price === "number" && a.price >= 0
     && (!variant || !a.appliesToVariants?.length || a.appliesToVariants.includes(variant.external_id ?? "")));
 }
-/** The unit price with the extras the customer chose; the database adds the same (order_addon_amount). */
-export function priceWithExtras(unit: number | null, spec: LinkedSpec | null, chosen?: Record<string, unknown>) {
+/**
+ * The unit price with the extras the customer chose; the database adds the same (order_addon_amount). In another
+ * currency each chosen extra needs its own price in it: null when one has none.
+ */
+export function priceWithExtras(unit: number | null, spec: LinkedSpec | null, chosen?: Record<string, unknown>, other?: { productCurrency: string | null; currency: string }) {
   if (unit === null || !spec || !chosen) return unit;
-  const extra = spec.addons.reduce((sum, a) => chosen[addonFieldId(a.id)] === true && typeof a.price === "number" ? sum + a.price : sum, 0);
+  let extra = 0;
+  for (const a of spec.addons) {
+    if (chosen[addonFieldId(a.id)] !== true || typeof a.price !== "number") continue;
+    const price = other ? addonPriceIn(a, other.productCurrency, other.currency) : a.price;
+    if (price === null) return null;
+    extra += price;
+  }
   return Math.round((unit + extra) * 100) / 100;
 }
 /** The facts a linked product's catalog asks for, by key: its variant choices (variant_<key>), the rest under the catalog's own key, and its extras. */
@@ -260,8 +300,22 @@ export function productQuestionsOpened(state: Snapshot, eventId: string, env: En
     return composed.fields.some(f => !base?.fields.some(b => b.id === f.id) && f.source !== "server" && f.type !== "photo" && !Object.hasOwn(instance.facts, f.id));
   }).map(instance => instance.id);
 }
+/**
+ * For a product priced in more than one currency: the currency the customer pays in, as an optional choice the model
+ * fills only from what the customer says (never asked as its own step; without it the product's own currency stays).
+ */
+export function composeOrderCurrency(definition: ProcessDefinition, offered: string[], own: string | null): ProcessDefinition {
+  if (offered.length < 2 || definition.fields.some(f => f.id === orderCurrencyField)) return definition;
+  const composed = structuredClone(definition);
+  composed.fields.push({ id: orderCurrencyField, subject: "order_line", type: "choice", required: false, options: offered.slice(0, 6),
+    label: `Currency the customer pays in, when the customer says it or it follows from where they are (otherwise ${own ?? offered[0]})` });
+  if (composed.fields.length > 64) throw new TransitionError("product_composition_limit");
+  return validateDefinition(composed);
+}
 /** What the order of one product needs, from the product's own data. */
 export type OrderProductData = { variants: ProductVariant[]; lists: ChoiceLists; attributes: unknown; priceUnit: string | null;
+  /** Its prices: the currencies it can be ordered in. */
+  pricing?: ProductPricing;
   /** A product linked to the business website: what its catalog declares. */
   spec: LinkedSpec | null;
   /** The business's product fields (variant fields and customer questions). */
@@ -271,7 +325,8 @@ export type OrderProductData = { variants: ProductVariant[]; lists: ChoiceLists;
  * and the owner's preview shows. `chosen`: the customer's variant answers so far (extras follow the variant).
  */
 export function composeOrderForProduct(definition: ProcessDefinition, data: OrderProductData, chosen: Record<string, unknown> = {}): ProcessDefinition {
-  const measured = data.priceUnit ? composeOrderQuantity(definition, data.priceUnit) : definition;
+  const quantity = data.priceUnit ? composeOrderQuantity(definition, data.priceUnit) : definition;
+  const measured = data.pricing ? composeOrderCurrency(quantity, offeredCurrencies(data.pricing, data.variants, chosen), data.pricing.currency) : quantity;
   // A linked product: its catalog declares the variant and everything else, under the website's keys.
   if (data.spec) return composeSpecChoices(measured, data.spec, data.variants, matchVariant(data.variants, chosen));
   const withChoices = data.variants.length || Object.keys(data.lists).length ? composeVariantChoices(measured, data.variants, data.fields, data.lists) : measured;
@@ -287,6 +342,7 @@ export function orderContext(versions: ProcessVersion[]) {
   const attributes = new Map<string, unknown>();
   const units = new Map<string, string | null>();
   const specs = new Map<string, LinkedSpec | null>();
+  const pricings = new Map<string, ProductPricing>();
   let fields: BusinessField[] = [];
   const chosenOf = (instance: Instance) => Object.fromEntries(Object.entries(instance.facts).filter(([id]) => id.startsWith("variant_")).map(([id, fact]) => [id, fact.value]));
   return {
@@ -295,7 +351,8 @@ export function orderContext(versions: ProcessVersion[]) {
       const productId = instance.facts[orderFields(definition.id).key("productId")]?.value;
       if (typeof productId !== "string") return definition;
       return composeOrderForProduct(definition, { variants: variants.get(productId) ?? [], lists: lists.get(productId) ?? {},
-        attributes: attributes.get(productId), priceUnit: units.get(productId) ?? null, spec: specs.get(productId) ?? null, fields }, chosenOf(instance));
+        attributes: attributes.get(productId), priceUnit: units.get(productId) ?? null, spec: specs.get(productId) ?? null, fields,
+        ...(pricings.has(productId) ? { pricing: pricings.get(productId) } : {}) }, chosenOf(instance));
     },
     /** A different product never keeps the previous product's variant answers or quantity. */
     clearVariants(instance: Instance, previousProductId: string | undefined, eventId: string) {
@@ -328,7 +385,7 @@ export function orderContext(versions: ProcessVersion[]) {
         ...[...ids].map(async ([cacheKey, { id, collectionOnly }]) => {
           try {
             const read = await readOrderProduct(state.businessId, id, collectionOnly);
-            terms.set(cacheKey, read.terms); bases.set(id, read.basePrice); lists.set(id, read.lists); attributes.set(id, read.attributes); units.set(id, read.priceUnit); specs.set(id, read.spec);
+            terms.set(cacheKey, read.terms); bases.set(id, read.basePrice); pricings.set(id, read.pricing); lists.set(id, read.lists); attributes.set(id, read.attributes); units.set(id, read.priceUnit); specs.set(id, read.spec);
           } catch (error) {
             terms.delete(cacheKey);
             if (error instanceof TransitionError && error.code === "product_information_only") informationOnly.add(cacheKey);
@@ -353,10 +410,12 @@ export function orderContext(versions: ProcessVersion[]) {
       const spec = specs.get(productId);
       if (spec) for (const id of specFieldIds(spec, own)) if (instance.facts[id] && !Object.hasOwn(options, id)) options[id] = instance.facts[id].value;
       const facts = Object.fromEntries(Object.entries(instance.facts).map(([id, fact]) => [id, fact.value]));
-      const base = own.length ? variantUnitAmount(own, bases.has(productId) ? bases.get(productId)! : current.unitAmount, chosenOf(instance)) ?? current.unitAmount
-        : bases.has(productId) && bases.get(productId) !== null ? bases.get(productId)! : current.unitAmount;
-      // The chosen paid extras are part of the unit price, as the database computes it.
-      const priced: Partial<OrderTerms> = { ...current, unitAmount: priceWithExtras(base, spec ?? null, facts) ?? current.unitAmount };
+      // The customer's currency goes with the order, so the server prices the line in it again (readOrderTerms).
+      if (typeof facts[orderCurrencyField] === "string") options[orderCurrencyField] = facts[orderCurrencyField];
+      const pricing = pricings.get(productId);
+      // The chosen paid extras are part of the unit price, as the database computes it, in the line's currency.
+      const line = pricing ? pricedLine({ ...pricing, basePrice: bases.has(productId) ? bases.get(productId)! : pricing.basePrice }, own, spec ?? null, facts) : null;
+      const priced: Partial<OrderTerms> = { ...current, unitAmount: line?.unit ?? current.unitAmount, currency: line?.currency ?? current.currency };
       // Priced per unit: the quantity is the customer's answer; until it is given, there is none to review.
       if (units.get(productId)) {
         const ordered = instance.facts[orderQuantityField]?.value;

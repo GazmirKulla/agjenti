@@ -25,12 +25,29 @@ describe("normalizeLinkedProduct", () => {
     });
     expect(product).toMatchObject({ priceMode: "from", price: 1200, currency: "ALL" });
     expect(product.variants).toEqual([
-      { external_id: "f2", options: { format: "2" }, sku: null, price_amount: 1200, is_active: true },
-      { external_id: "f10", options: { format: "10" }, sku: null, price_amount: 1400, is_active: true },
+      { external_id: "f2", options: { format: "2" }, sku: null, price_amount: 1200, is_active: true, other_prices: {} },
+      { external_id: "f10", options: { format: "10" }, sku: null, price_amount: 1400, is_active: true, other_prices: {} },
     ]);
     expect(product.spec.options.find((o) => o.key === "color")).toMatchObject({ required: true, values: [{ id: "white", name: "E bardhë" }] });
     expect(product.spec.addons).toEqual([{ id: "base", name: "Bazë", price: 400, appliesToVariants: ["f10"] }]);
     expect(product.spec.fields.map((f) => f.key)).toEqual(["character", "photo"]);
+  });
+
+  it("reads the website's own prices in other currencies (2.3), keeping only valid ones", () => {
+    const product = normalizeLinkedProduct({
+      id: "puzzle", priceMode: "from", price: 2200, currency: "ALL",
+      options: [{ key: "format", label: "Formati", values: [{ id: "a4", name: "A4" }, { id: "a3", name: "A3" }] }],
+      variants: [
+        { id: "a4", options: { format: "a4" }, price: 2200, prices: { EUR: 25 } },
+        { id: "a3", options: { format: "a3" }, price: 2700, prices: { EUR: 30, ALL: 1, eur: 9, USD: -1, GBP: "5" } },
+      ],
+      addons: [{ id: "tray", name: "Bazë", price: 400, prices: { EUR: 4.5 } }, { id: "wrap", name: "Letër", price: 100 }],
+    });
+    expect(product.variants.map((v) => v.other_prices)).toEqual([{ EUR: 25 }, { EUR: 30 }]);
+    expect(product.spec.addons).toEqual([{ id: "tray", name: "Bazë", price: 400, prices: { EUR: 4.5 } }, { id: "wrap", name: "Letër", price: 100 }]);
+    // A product priced from its variants has no price of its own in another currency; a fixed one does.
+    expect(product.otherPrices).toEqual({});
+    expect(normalizeLinkedProduct({ id: "mug", priceMode: "fixed", price: 900, currency: "ALL", prices: { EUR: 9 }, options: [], variants: [] }).otherPrices).toEqual({ EUR: 9 });
   });
 
   it("reads a v1 product: formats become variants, colors an optional choice", () => {
