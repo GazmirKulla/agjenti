@@ -314,9 +314,9 @@ function beginError(code: string, courierName: string) {
   return known[code] ?? "Dërgesa nuk u nis. Provo përsëri.";
 }
 
-type ShipmentRow = { id: string; provider: string; tracking_code: string | null; state: string; carrier_status_label: string | null };
+type ShipmentRow = { id: string; provider: string; tracking_code: string | null; state: string };
 async function shipmentRow(businessId: string, orderId: string) {
-  const { data, error } = await createServiceSupabase().from("order_shipments").select("id,provider,tracking_code,state,carrier_status_label")
+  const { data, error } = await createServiceSupabase().from("order_shipments").select("id,provider,tracking_code,state")
     .eq("business_id", businessId).eq("order_id", orderId).maybeSingle();
   if (error) throw new ShipmentError("Dërgesa nuk u lexua. Provo përsëri.");
   return data as ShipmentRow | null;
@@ -325,10 +325,7 @@ const providerOf = (row: { provider: string }): CourierProvider => isCourierProv
 
 /** The parcel's tracking at its courier now, or null when the courier does not know the code. */
 async function readTracking(courier: CourierAuth, code: string): Promise<ElitePostTrackingEntry[] | null> {
-  if (courier.provider === "express24") {
-    const entry = await readExpress24Status(courier.auth, code);
-    return entry ? [entry] : null;
-  }
+  if (courier.provider === "express24") return readExpress24Status(courier.auth, code);
   const found = await readElitePostTracking(courier.auth, [code]);
   return found.has(code.toLowerCase()) ? found.get(code.toLowerCase()) ?? [] : null;
 }
@@ -346,8 +343,6 @@ export async function refreshShipment(businessId: string, orderId: string): Prom
     throw new ShipmentError(cause instanceof Error ? cause.message : "Gjurmimi nuk u lexua.");
   }
   await track("tracked", businessId, provider, row.id);
-  // Express 24 tells only the status now: a new entry only when it changed.
-  if (provider === "express24") entries = entries.filter(e => e.label !== row.carrier_status_label);
   await recordTracking(row.id, entries, "refresh");
   return readShipment(businessId, orderId);
 }
@@ -391,8 +386,14 @@ export async function cancelShipment(businessId: string, orderId: string): Promi
   if (provider !== "express24") throw new ShipmentError(`Dërgesa anulohet te ${COURIER_NAMES[provider]}.`);
   const courier = await connected(businessId, provider);
   if (courier.provider !== "express24") throw new ShipmentError("Korrieri ndryshoi.");
-  try { await cancelExpress24Package(courier.auth, row.tracking_code); }
+  let reply: string;
+  try { reply = await cancelExpress24Package(courier.auth, row.tracking_code); }
   catch (cause) { throw new ShipmentError(`Express 24 nuk e anuloi: ${cause instanceof Error ? cause.message : "gabim"}`); }
+  // The order is freed only when Express 24 no longer knows the parcel, whatever its reply says.
+  let left: ElitePostTrackingEntry[] | null;
+  try { left = await readExpress24Status(courier.auth, row.tracking_code); }
+  catch { throw new ShipmentError(`Anulimi u dërgua, por nuk u kontrollua te Express 24. Shiko pakon ${row.tracking_code} atje para se ta ridërgosh.`); }
+  if (left) throw new ShipmentError(`Express 24 nuk e anuloi pakon ${row.tracking_code}${reply ? ` (${reply})` : ""}. Statusi i saj mund të mos e lejojë më.`);
   await track("canceled", businessId, provider, row.id);
   const db = createServiceSupabase();
   const now = new Date().toISOString();

@@ -133,16 +133,40 @@ export async function cancelExpress24Package(auth: Express24Auth, trackingCode: 
   return words(answer, "Express 24 e mori kërkesën për anulim.");
 }
 
+/** Express 24 writes times in Albania's local time without a zone ("2026-12-06 14:43:46"). */
+export function tiranaTime(text: string): string | null {
+  const m = text.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Tirane", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(asUtc)).map(p => [p.type, p.value]));
+  const offset = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second) - asUtc;
+  return new Date(asUtc - offset).toISOString();
+}
+
 /**
- * The status of a parcel now, as one tracking entry (Express 24 gives no notices; the status is read on request).
- * Null when the courier does not know the code.
+ * The parcel's history from v=Status ({wisata: [{status, notes, date}]}, as Express 24 sends it), oldest first.
+ * Null when the courier does not know the code (no entry).
  */
-export async function readExpress24Status(auth: Express24Auth, trackingCode: string, now = new Date()): Promise<Express24TrackingEntry | null> {
+export function readStatusEntries(json: unknown): Express24TrackingEntry[] | null {
+  const list = json && typeof json === "object" && !Array.isArray(json) ? Object.values(json as Record<string, unknown>).find(Array.isArray) : Array.isArray(json) ? json : null;
+  const entries = ((list ?? []) as unknown[]).flatMap(item => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const label = typeof row.status === "string" && row.status.trim() ? row.status.trim().slice(0, 120) : null;
+    const at = typeof row.date === "string" ? tiranaTime(row.date) : null;
+    if (!label || !at) return [];
+    return [{ statusId: null, label, notes: typeof row.notes === "string" && row.notes.trim() ? row.notes.trim().slice(0, 500) : null, occurredAt: at }];
+  });
+  return entries.length ? entries.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)) : null;
+}
+
+/** The parcel's tracking history (Express 24 gives no notices; it is read on request), or null for an unknown code. */
+export async function readExpress24Status(auth: Express24Auth, trackingCode: string): Promise<Express24TrackingEntry[] | null> {
   const answer = await call(DATA_PATH, { method: "GET", params: { v: "Status", code: trackingCode, token: auth.token } });
   if (answer.status === 404) return null;
   if (answer.status >= 400) throw new Express24Error(words(answer, `Gjurmimi nuk u lexua (HTTP ${answer.status}).`), answer.status, answer.status >= 500);
-  const label = words(answer, "").slice(0, 120);
-  return label ? { statusId: null, label, notes: null, occurredAt: now.toISOString() } : null;
+  return readStatusEntries(answer.json);
 }
 
 /** The parcel's printable label (HTML with QR and barcode), or null when the courier does not know the code. */
@@ -150,5 +174,7 @@ export async function readExpress24Label(auth: Express24Auth, trackingCode: stri
   const answer = await call(LABEL_PATH, { method: "POST", params: { trackingcode: trackingCode, ...credentials(auth) }, accept: "text/html" });
   if (answer.status === 404) return null;
   if (answer.status !== 200 || !answer.text.trim()) throw new Express24Error(`Etiketa nuk u gjenerua (HTTP ${answer.status}).`, answer.status, answer.status >= 500);
-  return answer.text;
+  // The label names its QR code and logo relative to Express 24's own page.
+  const base = `<base href="${BASE_URL}/">`;
+  return /<head[^>]*>/i.test(answer.text) ? answer.text.replace(/<head[^>]*>/i, m => `${m}${base}`) : `${base}${answer.text}`;
 }

@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // and an attempt without a clear answer left for staff instead of being sent again.
 const m = vi.hoisted(() => ({
   order: null as Record<string, unknown> | null, shipment: null as Record<string, unknown> | null,
-  rpc: vi.fn(), create: vi.fn(), setStatus: vi.fn(), add: vi.fn(), cities: vi.fn(), accounts: [] as unknown[],
+  rpc: vi.fn(), create: vi.fn(), setStatus: vi.fn(), add: vi.fn(), cities: vi.fn(), cancel: vi.fn(), status: vi.fn(), updates: [] as unknown[], accounts: [] as unknown[],
   courier: { accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } } as unknown,
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
   from: (table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const name of ["select", "eq", "in", "order", "limit", "or", "update", "upsert"]) chain[name] = () => chain;
+    for (const name of ["select", "eq", "in", "order", "limit", "or", "upsert", "insert"]) chain[name] = () => chain;
+    chain.update = (values: unknown) => { m.updates.push(values); return chain; };
     chain.maybeSingle = async () => ({ data: table === "orders" ? m.order : m.shipment, error: null });
     chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
     return chain;
@@ -20,10 +21,10 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
 vi.mock("@/lib/tracking/system-events", () => ({ recordSystem: async () => undefined }));
 vi.mock("./accounts", async original => ({ ...await original<object>(), loadCourierAuth: async () => m.courier, readCourierAccounts: async () => m.accounts }));
 vi.mock("./elite-post", async original => ({ ...await original<object>(), createElitePostPackage: m.create, setElitePostStatus: m.setStatus }));
-vi.mock("./express24", async original => ({ ...await original<object>(), createExpress24Package: m.add, readExpress24Cities: m.cities }));
+vi.mock("./express24", async original => ({ ...await original<object>(), createExpress24Package: m.add, readExpress24Cities: m.cities, cancelExpress24Package: m.cancel, readExpress24Status: m.status }));
 import { ElitePostError } from "./elite-post";
 import { Express24Error } from "./express24";
-import { createShipment, matchCity, prepareShipment, shipmentReady } from "./shipments";
+import { cancelShipment, createShipment, matchCity, prepareShipment, shipmentReady } from "./shipments";
 
 const elitePost = () => ({ accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } });
 const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, username: "u", password: "p", token: "t" }, settings: { weight: 2, canOpen: false, fragile: true } });
@@ -35,7 +36,8 @@ const order = (extra: Record<string, unknown> = {}) => ({ id: "order-1", order_n
 
 beforeEach(() => {
   m.order = order(); m.shipment = null; m.courier = elitePost(); m.accounts = [];
-  for (const fn of [m.rpc, m.create, m.setStatus, m.add, m.cities]) fn.mockReset();
+  for (const fn of [m.rpc, m.create, m.setStatus, m.add, m.cities, m.cancel, m.status]) fn.mockReset();
+  m.updates = [];
   m.cities.mockResolvedValue(["Durrës", "Tirane", "Vlorë"]);
 });
 
@@ -159,5 +161,28 @@ describe("creating the parcel", () => {
     m.rpc.mockResolvedValue({ data: null, error: { message: "shipment_exists" } });
     await expect(createShipment("b", "u", await prepareShipment("b", { orderNumber: 1003 }), "req")).rejects.toThrow("e ka tashmë");
     expect(m.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("canceling an Express 24 parcel", () => {
+  const created = { id: "ship-1", provider: "express24", tracking_code: "4474-4002273", state: "created" };
+  it("frees the order only once Express 24 no longer knows the parcel", async () => {
+    m.courier = express24("x24-e");
+    m.shipment = created;
+    m.cancel.mockResolvedValue("Deleted");
+    m.status.mockResolvedValue(null);
+    await cancelShipment("b", "order-1");
+    expect(m.cancel).toHaveBeenCalledWith(expect.anything(), "4474-4002273");
+    expect(m.updates).toContainEqual(expect.objectContaining({ state: "failed", error: "canceled_at_courier", tracking_code: null }));
+  });
+  it("keeps the parcel when Express 24 still has it, or when it cannot be checked", async () => {
+    m.courier = express24("x24-f");
+    m.shipment = created;
+    m.cancel.mockResolvedValue("Nuk mund të fshihet");
+    m.status.mockResolvedValueOnce([{ statusId: null, label: "Në dorëzim", notes: null, occurredAt: "2026-12-06T13:00:00.000Z" }]);
+    await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk e anuloi pakon 4474-4002273");
+    m.status.mockRejectedValueOnce(new Express24Error("timeout", null, true));
+    await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk u kontrollua");
+    expect(m.updates).toEqual([]);
   });
 });

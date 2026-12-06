@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkExpress24Account, createExpress24Package, Express24Error, readCityNames, readCreatedCode, readExpress24Status } from "./express24";
+import { checkExpress24Account, createExpress24Package, Express24Error, readCityNames, readCreatedCode, readExpress24Label, readExpress24Status } from "./express24";
 
 // Express 24's legacy API documents no fixed answer: what is not clearly a success after the request left is uncertain.
 const auth = { accountId: "a", username: "user", password: "pass", token: "tok" };
@@ -20,13 +20,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("reading answers", () => {
   it("finds the tracking code anywhere in the answer, or none", () => {
-    expect(readCreatedCode({ text: "", json: { status: "ok", data: { code: "4136-3404045" } } })).toBe("4136-3404045");
+    expect(readCreatedCode({ text: "", json: { wisata: [{ code: "4474-4002273" }] } })).toBe("4474-4002273");
     expect(readCreatedCode({ text: "Pakoja u regjistrua me kodin 4136-3404045", json: null })).toBe("4136-3404045");
     expect(readCreatedCode({ text: "", json: { status: "ok" } })).toBeNull();
   });
   it("reads city names from a list of names or of records", () => {
     expect(readCityNames(["Vlorë", "Durrës", "Vlorë"])).toEqual(["Durrës", "Vlorë"]);
-    expect(readCityNames({ data: [{ id: "1", emri: "Tirane" }, { id: 2, emri: "Korçë" }] })).toEqual(["Korçë", "Tirane"]);
+    expect(readCityNames({ wisata: [{ id: "1", name: "Tirane" }, { id: "40", name: "Korçë" }] })).toEqual(["Korçë", "Tirane"]);
     expect(readCityNames({ error: "token" })).toEqual([]);
   });
 });
@@ -63,10 +63,25 @@ describe("checking the account", () => {
 });
 
 describe("tracking", () => {
-  it("reads the status now, or null for an unknown code", async () => {
-    serve(answer(200, JSON.stringify({ status: "Në dorëzim" })));
-    expect(await readExpress24Status(auth, "4136-3404045", new Date("2026-12-06T10:00:00Z"))).toEqual({ statusId: null, label: "Në dorëzim", notes: null, occurredAt: "2026-12-06T10:00:00.000Z" });
+  // The shape Express 24 sent for a real parcel on 6 December (times in Albania's local time).
+  it("reads the history, oldest first, or null for an unknown code", async () => {
+    serve(answer(200, '{"wisata": [{"id":"2","status":"Në dorëzim","notes":"","date":"2026-07-01 09:05:00"},{"id":"1","status":"U krijua","notes":"U krijua nga klienti","date":"2026-12-06 14:43:46"}]}'));
+    expect(await readExpress24Status(auth, "4474-4002273")).toEqual([
+      { statusId: null, label: "Në dorëzim", notes: null, occurredAt: "2026-07-01T07:05:00.000Z" },
+      { statusId: null, label: "U krijua", notes: "U krijua nga klienti", occurredAt: "2026-12-06T13:43:46.000Z" },
+    ]);
+    serve(answer(200, '{"wisata": []}'));
+    expect(await readExpress24Status(auth, "x")).toBeNull();
     serve(answer(404, ""));
     expect(await readExpress24Status(auth, "x")).toBeNull();
+  });
+});
+
+describe("the label", () => {
+  it("loads its QR code and logo from Express 24, where the label names them", async () => {
+    serve(answer(200, '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><img src="QrCodeImages/1-2.png"></body></html>'));
+    expect(await readExpress24Label(auth, "1-2")).toContain('<head><base href="https://express24.al/login/"><meta');
+    serve(answer(404, ""));
+    expect(await readExpress24Label(auth, "x")).toBeNull();
   });
 });

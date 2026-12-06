@@ -18,7 +18,7 @@ export async function GET(request: Request, context: Context) {
     if (!html) return NextResponse.json({ error: "Kjo porosi nuk ka etiketë te Express 24." }, { status: 404 });
     return new NextResponse(html, { headers: {
       "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "sandbox allow-scripts allow-modals; default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; script-src 'unsafe-inline' https:; font-src https: data:",
+      "Content-Security-Policy": "sandbox allow-scripts allow-modals; default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; script-src 'unsafe-inline'; font-src https: data:",
       "Referrer-Policy": "no-referrer",
     } });
   } catch (error) {

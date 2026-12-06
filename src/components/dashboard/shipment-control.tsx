@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Icon } from "@/components/dashboard/icon";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import type { ShipmentView } from "@/lib/couriers/shipments";
 
@@ -109,8 +110,9 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
         </>}
       </div>}
       {preview && !preview.ready && preview.cities && <p className="order-failure" role="note">{t("Zgjidh qytetin nga lista e Express 24, pastaj shiko sërish përmbledhjen.")}</p>}
-      {preview && preview.ready ? <button type="button" className="btn btn-small" disabled={busy} onClick={create}>{busy ? t("Duke krijuar…") : t("Konfirmo dhe krijo pakon")}</button>
-        : <button type="button" className="btn btn-small" disabled={busy} onClick={prepare}>{drafting ? t("Shiko përmbledhjen") : state === "failed" && !canceled ? t("Provo sërish") : `${t("Krijo dërgesën te")} ${name}`}</button>}
+      {preview && preview.ready ? <button type="button" className="btn btn-primary btn-small order-shipment-start" disabled={busy} onClick={create}>
+          <Icon name="check" size={15} />{busy ? t("Duke krijuar…") : t("Konfirmo dhe krijo pakon")}</button>
+        : <button type="button" className="btn btn-primary btn-small order-shipment-start" disabled={busy} onClick={prepare}><Icon name="car" size={15} />{drafting ? t("Shiko përmbledhjen") : state === "failed" && !canceled ? t("Provo sërish") : `${t("Krijo dërgesën te")} ${name}`}</button>}
     </>}
     {message.error && <p role="alert" className="form-error">{message.error}</p>}
     {message.success && <p role="status" className="muted-copy">{message.success}</p>}

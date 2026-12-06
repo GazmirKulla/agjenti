@@ -5797,6 +5797,7 @@ button.order-photo-image:hover:not(:disabled) {
 .order-shipment-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .order-shipment-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-muted); flex: 1 1 140px; }
 .order-shipment-form input, .order-shipment-form select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; }
+.order-shipment .order-shipment-start { justify-self: start; gap: 6px; }
 .order-shipment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .order-shipment-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .order-shipment-events li { display: flex; justify-content: space-between; gap: 12px; }
