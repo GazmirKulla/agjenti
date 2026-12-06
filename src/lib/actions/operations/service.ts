@@ -9,6 +9,7 @@ import { workerOrigin } from "@/lib/discovery/continue";
 import { startInbox } from "@/lib/conversation-training/sessions";
 import { continueTraining } from "@/lib/conversation-training/continue";
 import { customProcessRefusal } from "@/lib/business-assistant/custom-process-policy";
+import { readMembership } from "@/lib/business-assistant/attention-preference";
 import { setupGateMessage } from "@/lib/setup/model";
 import { executeAgentTestTurn } from "@/lib/agents/test-chat/execute-turn";
 import { createIsolatedExecution, runWithExecution } from "@/lib/runtime/execution-context";
@@ -224,6 +225,10 @@ const readers: Partial<Record<OperationKey, Reader>> = {
   },
   "attention.configure": async (businessId, userId, input) => {
     if (typeof input.enabled !== "boolean") throw Error("Specifiko Po ose Jo për njoftimet.");
+    const member = await readMembership(businessId, userId);
+    if (member === null) throw Error("Preferenca nuk u lexua.");
+    // Each member follows the check for themself; a platform admin who is not a member would never receive it.
+    if (!member) throw new OperationError("Njoftimet i ndez çdo anëtar i biznesit për vete. Ti nuk je anëtar i këtij biznesi.");
     const current = await createServiceSupabase().from("business_attention_preferences").select("enabled").eq("business_id", businessId).eq("user_id", userId).maybeSingle();
     if (current.error) throw Error("Preferenca nuk u lexua.");
     return { snapshot: { enabled: current.data?.enabled ?? false } };

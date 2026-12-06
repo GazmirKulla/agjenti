@@ -9,6 +9,7 @@ import { applyOwnerFeedback, SNOOZE_HOURS, workflowNeedsAttention, type Attentio
 import { readDetectors, type EvidenceScope } from "./attention-detectors";
 import { ATTENTION_LIMIT, detectorLabels, isDetector, type Detector } from "./attention-model";
 import { openReviewFindings } from "@/lib/knowledge/review-check";
+import { readMembership } from "./attention-preference";
 import { describeSubjects } from "./attention-subjects";
 
 /** Each source is read through the current user's RLS, scoped again by business.
@@ -40,10 +41,9 @@ async function readVisibleAttention(slug: string, request?: Request) {
 /** Membership itself, not access: a platform admin can open any business, but the pilot measures its owners' choices.
  * The detector RPCs check the same row in SQL; the other kinds are written here, so this is their check. */
 async function isBusinessMember(businessId: string, userId: string) {
-  const { data, error } = await createServiceSupabase().from("business_users").select("user_id")
-    .eq("business_id", businessId).eq("user_id", userId).maybeSingle();
-  if (error) throw new BriefingError(503);
-  return Boolean(data);
+  const member = await readMembership(businessId, userId);
+  if (member === null) throw new BriefingError(503);
+  return member;
 }
 
 /** Keep legacy aggregate changes significant. A detector's object identity survives copy and severity changes. */

@@ -73,6 +73,7 @@ beforeEach(() => {
     knowledge_requests: [{ id: question, business_id: "b", question: "A keni parkim?", status: "open" }],
     business_automation_policies: [{ business_id: "b", revision: 3, local_orders: true }],
     business_attention_preferences: [{ business_id: "b", user_id: "u", enabled: true }],
+    business_users: [{ business_id: "b", user_id: "u" }],
   };
 });
 
@@ -192,4 +193,13 @@ it("pins the branches that depend on the business, the database and the configur
   m.removal.mockResolvedValueOnce({ rows: [{ id: product, operation: "delete", updated_at: "2026-01-01T00:00:00Z" }], preview: { title: "x", subject: "x", fields: [] } });
   results.deleteStale = await run("product.delete", { id: product });
   expect(results).toMatchSnapshot();
+});
+
+// Each member follows the attention check for themself; a platform admin who is not a member is told why, before
+// anything is prepared (configure_attention refuses them too, which used to surface as a generic failure).
+it("refuses the attention preference for someone who is not a member of the business", async () => {
+  m.tables.business_users = [];
+  expect(await run("attention.configure", { enabled: true })).toEqual({ error: "Njoftimet i ndez çdo anëtar i biznesit për vete. Ti nuk je anëtar i këtij biznesi.", code: "check_failed", kind: "OperationError" });
+  m.failing = new Set(["business_users"]);
+  expect(await run("attention.configure", { enabled: true })).toMatchObject({ error: "Preferenca nuk u lexua." });
 });

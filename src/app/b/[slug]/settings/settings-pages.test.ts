@@ -173,13 +173,31 @@ it("modules: offers provisioning only when this user may provision for this busi
 });
 
 it("preferences: reads this user's attention preference in this business", async () => {
-  m.results.business_attention_preferences = { data: { enabled: true, checked_at: null }, error: null };
+  m.results.business_users = { data: [{ user_id: "user-1" }, { user_id: "user-2" }], error: null };
+  m.results.business_attention_preferences = { data: [{ user_id: "user-1" }, { user_id: "former-member" }], error: null };
   const page = unescape(await html(PreferencesPage({ params })));
-  expect(m.queries).toEqual(['from(business_attention_preferences).select("enabled,checked_at").eq("business_id","biz-1").eq("user_id","user-1").maybeSingle()']);
+  expect(m.queries).toEqual([
+    'from(business_users).select("user_id").eq("business_id","biz-1")',
+    'from(business_attention_preferences).select("user_id").eq("business_id","biz-1").eq("enabled",true)',
+  ]);
   expect(page).toMatch(/Gjendja<\/span><span[^>]*>Aktive</);
   expect(page).toContain('"input":{"enabled":false}');
-  m.results.business_attention_preferences = { data: null, error: null };
-  expect(await html(PreferencesPage({ params }))).toMatch(/Gjendja<\/span><span[^>]*>Joaktive</);
+  m.results.business_attention_preferences = { data: [{ user_id: "user-2" }], error: null };
+  const off = unescape(await html(PreferencesPage({ params })));
+  expect(off).toMatch(/Gjendja<\/span><span[^>]*>Joaktive</);
+  expect(off).toContain('"input":{"enabled":true}');
   m.results.business_attention_preferences = { data: null, error: { message: "x" } };
   await expect(PreferencesPage({ params })).rejects.toThrow("Preferenca e ndjekjes nuk u ngarkua.");
+});
+
+// A platform admin opens any business but is not a member: the switch is each member's own, so a refused switch is
+// replaced by how many members follow the check (only current members count).
+it("preferences: a platform admin who is not a member sees the members' state instead of a switch", async () => {
+  m.access.mockResolvedValue({ admin: true, business });
+  m.results.business_users = { data: [{ user_id: "owner-1" }, { user_id: "owner-2" }], error: null };
+  m.results.business_attention_preferences = { data: [{ user_id: "owner-1" }, { user_id: "owner-2" }, { user_id: "user-1" }], error: null };
+  const page = unescape(await html(PreferencesPage({ params })));
+  expect(page).toContain("Aktive për 2 nga 2 anëtarë");
+  expect(page).toContain("E sheh këtë biznes si administrator.");
+  expect(page).not.toContain("attention.configure");
 });
