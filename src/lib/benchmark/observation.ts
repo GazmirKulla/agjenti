@@ -13,6 +13,7 @@ export type ModelCall = {
   ok: boolean;
   /** Answered from the scenario's recorded outputs, not by a model. */
   replayed: boolean;
+  configuration?: { instructionHash: string | null; maxOutputTokens: number | null; temperature: number | null; topP: number | null; reasoningEffort: string | null };
 };
 
 /** A failure that stopped the turn, with the layer its code belongs to. */
@@ -30,6 +31,8 @@ export type TurnObservation = {
   latencyMs: number;
   /** Stage labels of the production trace (no data), for diagnosis. */
   stages: string[];
+  /** Local replay diagnostic only; excluded from uploaded run records. */
+  diagnostic?: { stage: string; value: unknown }[];
 };
 
 /** The outcome of one requirement of one turn. */

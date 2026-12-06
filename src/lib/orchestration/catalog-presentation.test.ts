@@ -26,13 +26,13 @@ it("exposes live presentation only after the same reply was delivered", () => {
 it("does not treat names as the presentation digest", () => {
   expect(catalogPresentationFromReply("business", "First", { kind: "product", items: products }, 1)?.replyDigest).toBe(digest("First"));
 });
-it("puts a photo title that runs on after the last sentence on its own paragraph", () => {
+it("keeps product mentions in the text where they were supplied", () => {
   const rendered = renderCatalogSlots("Përshëndetje! Kushton 4,900 ALL. [[product:p1]]", products, []);
-  expect(rendered.reply).toBe("Përshëndetje! Kushton 4,900 ALL.\n\nFirst");
+  expect(rendered.reply).toBe("Përshëndetje! Kushton 4,900 ALL. First");
   expect(renderCatalogSlots("Ju rekomandoj [[product:p1]]", products, []).reply).toBe("Ju rekomandoj First");
 });
-it("keeps the presented order when the photo title repeats a product named above", () => {
+it("drops a duplicate photo title while preserving the displayed order", () => {
   const rendered = renderCatalogSlots("Përshëndetje!\n\n[[product:p2]]\n• 10 ALL\n\n[[product:p1]]\n• 20 ALL\n\n[[product:p2]]", products, []);
-  expect(rendered.reply).toBe("Përshëndetje!\n\nSecond\n• 10 ALL\n\nFirst\n• 20 ALL\n\nSecond");
+  expect(rendered.reply).toBe("Përshëndetje!\n\nSecond\n• 10 ALL\n\nFirst\n• 20 ALL");
   expect(rendered.presented?.items.map(item => item.id)).toEqual(["p2", "p1"]);
 });

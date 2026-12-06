@@ -67,8 +67,7 @@ export async function replyProductPhotos(input: {
 export async function sendReplyWithPhotos(params: {
   channel: MessagingChannel; accountId: string; token: string; to: string; body: string;
   photos: readonly { url: string }[]; onPart?: PartObserver;
-}): Promise<SendInstagramResult> {
-  const adapter = channelAdapter(params.channel);
+}, adapter: Pick<ReturnType<typeof channelAdapter>, "send" | "sendImage"> = channelAdapter(params.channel)): Promise<SendInstagramResult> {
   const body = params.body.trim();
   const textParts = params.channel === "whatsapp" ? 1 : splitInstagramText(body).length;
   const total = textParts + params.photos.length;

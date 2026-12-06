@@ -99,17 +99,22 @@ export async function runProcessTurn(input: {
   } else {
     const observation = await input.interpret();
     let availabilityQuery;
+    let closure: true | undefined;
     try {
       result = await withQuotes(input.env, input.quote, env => transitionCustomer(state, input.event, observation, env));
       if (!observation.needsClarification && observation.availabilityQuery && input.event.message.includes(observation.availabilityQuery.evidence))
         availabilityQuery = observation.availabilityQuery;
       result = await withRereading(result, input);
+      if (!observation.needsClarification && !observation.commands.length && !observation.conditions?.length
+        && !observation.availabilityQuery && !observation.escalation && !observation.interest
+        && !result.notices.length && !result.actions.length && observation.closure
+        && input.event.message.trim() && observation.closure.evidence.trim() === input.event.message.trim()) closure = true;
     }
     catch (error) {
       if (!(error instanceof TransitionError)) throw error;
       result = { state: { ...state, revision: state.revision + 1 }, notices: [{ kind: "clarify", reason: error.code }], actions: [] };
     }
-    result.state.pendingTurn = { eventId: input.event.id, messageDigest, ...(availabilityQuery ? { availabilityQuery } : {}), notices: result.notices };
+    result.state.pendingTurn = { eventId: input.event.id, messageDigest, ...(availabilityQuery ? { availabilityQuery } : {}), ...(closure ? { closure } : {}), notices: result.notices };
     input.validate?.(result);
     if (live) {
       const receipt = await commitProcessCheckpoint({ event: input.event, expectedRevision: state.revision, transition: result, lease: input.lease! });

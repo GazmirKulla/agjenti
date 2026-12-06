@@ -16,7 +16,7 @@ export const LAYER_CODE: Partial<Record<FailureLayer, string[]>> = {
   memory: ["src/lib/orchestration/conversation.ts (profileMemory)", "src/lib/orchestration/transition.ts#requestMessages"],
   approval_handling: ["src/lib/orchestration/transition.ts (approve/decline)", "src/lib/orchestration/review-summary.ts"],
   authorization: ["src/lib/runtime/execution-context.ts", "src/lib/capabilities/enforcement.ts"],
-  response_generation: ["src/lib/orchestration/respond.ts", "prompts/pergjigja-ndaj-klientit.md"],
+  response_generation: ["src/lib/orchestration/respond.ts", "prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md"],
   response_rendering: ["src/lib/orchestration/catalog-presentation.ts", "src/lib/knowledge/live-facts.ts"],
   response_necessity: ["src/lib/orchestration/knowledge-gap.ts", "src/lib/orchestration/respond.ts"],
   response_consistency: ["src/lib/orchestration/respond.ts"],

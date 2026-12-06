@@ -1,3 +1,8 @@
+import { createHash } from "node:crypto";
+import { INBOX_HISTORY_LIMIT, eligibleInboxMessage, inboxHistory, type InboxHistoryMessage } from "@/lib/conversations/inbox-history";
+import { sendReplyWithPhotos, type ReplyProductPhoto } from "@/lib/conversations/reply-photos";
+import { checkpointReply } from "@/lib/conversations/workflow-reply";
+import { defaultCommunicationPolicy, parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { z } from "zod";
 import { ADAPTER_DIMENSIONS } from "@/lib/benchmark/adapters-dimensions";
 import { processConversation } from "@/lib/orchestration/conversation";
@@ -7,6 +12,7 @@ import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 import type { Snapshot } from "@/lib/orchestration/contracts";
 import type { ConversationMessage } from "@/lib/workflows/guidance";
 import { currentWorld, emptyWorld, type Row } from "../host/world";
+import { currentTransport } from "../host/transport";
 import type { Adapter } from "./types";
 
 /**
@@ -21,6 +27,7 @@ const MODULES = ["inbox", "products", "orders", "knowledge", "services", "bookin
 const product = z.object({
   id: z.string().uuid(), name: z.string().min(1), description: z.string().default(""),
   price: z.number().nonnegative().nullable(), currency: z.string().default("ALL"),
+  photos: z.array(z.string().url()).default([]),
   availability: z.enum(["in_stock", "low_stock", "sold", "preorder"]).default("in_stock"),
   orderable: z.boolean().default(true), attributes: z.record(z.string(), z.unknown()).default({}),
 }).strict();
@@ -31,6 +38,7 @@ const service = z.object({
 const knowledge = z.object({ id: z.string().uuid(), title: z.string().min(1), body: z.string().min(1) }).strict();
 
 export const customerSetup = z.object({
+  projection: z.enum(["coordinator", "inbox"]).default("coordinator"),
   business: z.object({ name: z.string().min(1), timezone: z.string().default("Europe/Tirane"), profile: z.unknown().optional() }).strict(),
   agent: z.object({ instructions: z.string().default(""), communication: z.unknown().optional() }).strict().default({ instructions: "" }),
   behavior: z.object({ missingKnowledge: z.enum(["wait", "acknowledge", "handoff"]).optional(), escalation: z.enum(["handoff", "notify", "off"]).optional(),
@@ -41,7 +49,7 @@ export const customerSetup = z.object({
   knowledge: z.array(knowledge).default([]),
   openKnowledgeRequests: z.array(z.object({ id: z.string().uuid(), question: z.string().min(1) }).strict()).default([]),
   /** Earlier messages of the chat, as the inbox holds them (oldest first). */
-  transcript: z.array(z.object({ from: z.enum(["customer", "agent", "staff"]), text: z.string(), minutesAgo: z.number().nonnegative() }).strict()).default([]),
+  transcript: z.array(z.object({ from: z.enum(["customer", "agent", "staff"]), text: z.string(), minutesAgo: z.number().nonnegative(), photos: z.array(z.string().url()).optional(), delivery: z.enum(["sent", "failed", "uncertain"]).optional() }).strict()).default([]),
   /** Rows of other tables, for what the typed fields above do not cover (another business's rows for isolation cases). */
   rows: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).default({}),
 }).strict();
@@ -67,7 +75,7 @@ export function worldFor(setup: CustomerSetup) {
   const products: Row[] = setup.products.map((p, index) => ({ id: p.id, business_id: b, name: p.name, description: p.description, price_amount: p.price,
     price_mode: p.price === null ? "on_request" : "fixed", price_max: null, price_unit: null, currency: p.currency, availability: p.availability,
     is_active: true, archived_at: null, agent_orders: p.orderable, agent_order_review: null, item_kind: "product", attributes: p.attributes, source: null,
-    external_spec: null, external_id: null, image_url: null, stock_mode: "untracked", stock_quantity: null, sku: null,
+    external_spec: null, external_id: null, image_url: p.photos[0] ?? null, photos: p.photos.map(url => ({ url, title: "" })), stock_mode: "untracked", stock_quantity: null, sku: null,
     created_at: stamp, updated_at: new Date(Date.parse(stamp) + index * 1000).toISOString() }));
   const services: Row[] = setup.services.map(s => ({ id: s.id, business_id: b, name: s.name, description: s.description, price_amount: s.price, currency: s.currency,
     price_mode: s.price === null ? "on_request" : "fixed", duration_minutes: s.durationMinutes, buffer_minutes: 0, booking_enabled: s.bookable, is_active: true, updated_at: stamp }));
@@ -105,9 +113,24 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
   world: worldFor,
   start(setup) {
     const now = Date.now();
-    // The inbox copy the live queue hands the coordinator: authors and times, oldest first.
-    const inbox: ConversationMessage[] = setup.transcript.map(message => ({ role: message.from === "customer" ? "user" : "assistant", content: message.text,
-      at: now - message.minutesAgo * 60000, ...(message.from === "staff" ? { author: "staff" as const } : {}) }));
+    const conversationId = "00000000-0000-4000-8000-00000000a1c1";
+    type Message = InboxHistoryMessage & { business_id: string; conversation_id: string; media: { kind: string; sourceUrl: string }[] | null };
+    const messages: Message[] = [];
+    const inbox: ConversationMessage[] = [];
+    const append = (from: "customer" | "agent" | "staff", text: string, at: number, photos: string[] = [], delivery = "sent") => {
+      const id = String(messages.length + 1);
+      messages.unshift({ business_id: BENCHMARK_BUSINESS, conversation_id: conversationId, body: text,
+        direction: from === "customer" ? "inbound" : "outbound", source: from,
+        delivery_status: from === "customer" ? "delivered" : delivery, external_message_id: id, created_at: new Date(at).toISOString(),
+        media: photos.length ? photos.map(sourceUrl => ({ kind: "image", sourceUrl })) : null });
+      inbox.push({ role: from === "customer" ? "user" : "assistant", content: text,
+        at, ...(from === "staff" ? { author: "staff" as const } : {}) });
+      return id;
+    };
+    for (const message of setup.transcript) append(message.from, message.text, now - message.minutesAgo * 60000, message.photos, message.delivery);
+    const policy = setup.agent.communication == null ? defaultCommunicationPolicy : parseCommunicationPolicy(setup.agent.communication);
+    const configuration = { projection: setup.projection, policy: { ...policy, handoffMessage: undefined }, behavior: setup.behavior,
+      ownerInstructionsHash: createHash("sha256").update(setup.agent.instructions).digest("hex") };
     let state = emptyState() as AgentTurnParams["state"];
     let before = observe(undefined);
     return {
@@ -123,23 +146,60 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
           return { output: { owner: true, knowledgeChanged: input.knowledge.map(k => k.id), ...before }, stages: ["owner knowledge change"] };
         }
         if (input.from === "staff") {
-          inbox.push({ role: "assistant", content: input.text, at: Date.now(), author: "staff" });
+          append("staff", input.text, Date.now());
           return { output: { staff: true, ...before }, stages: ["staff message"] };
         }
-        const stages: string[] = [];
+        const scope = currentTransport();
+        const stages = scope?.stages ?? [];
+        const current = append("customer", input.text, Date.now());
+        const projected = setup.projection === "inbox" ? inboxHistory(messages.filter(eligibleInboxMessage).slice(0, INBOX_HISTORY_LIMIT + 1), new Set([current])).messages : inbox.slice(0, -1);
+        const prior = state?.runtime as Snapshot | undefined;
+        currentWorld().tables.messages = [...messages, ...(setup.rows.messages ?? [])];
         const result = await runIsolated(() => processConversation({ businessId: BENCHMARK_BUSINESS, message: input.text, hasPhoto: false, mode: "test",
-          state: { ...state, recentMessages: inbox.map(message => ({ ...message })) } as AgentTurnParams["state"],
+          state: { ...state, recentMessages: projected } as AgentTurnParams["state"],
+          replyDiagnostic: {
+            ...(setup.projection === "inbox" ? { mediaConversationId: conversationId } : {}),
+            capture: (stage, value) => scope?.diagnostic?.push({ stage, value }),
+          },
           onTrace: event => { stages.push(`${event.stage}:${event.label}${event.status === "error" ? " (error)" : ""}`); } }));
-        const after = observe(result.nextState.runtime as Snapshot | undefined);
+        const runtime = result.nextState.runtime as Snapshot | undefined;
+        const after = observe(runtime);
         const reply = result.suspended ? "" : result.reply.trim();
-        inbox.push({ role: "user", content: input.text, at: Date.now() });
-        if (reply) inbox.push({ role: "assistant", content: reply, at: Date.now() });
+        const eligibleMedia = reply ? result.productPhotos ?? [] : [];
+        const outgoingMedia: ReplyProductPhoto[] = [];
+        if (reply && setup.projection === "inbox") {
+          // Execute the real text/photo sequence with a synthetic channel receipt for each accepted part.
+          const delivery = await runIsolated(() => sendReplyWithPhotos({
+            channel: "instagram", accountId: "synthetic", token: "mock", to: "synthetic", body: reply, photos: eligibleMedia,
+          }, {
+            send: async () => ({ ok: true as const, messageId: "benchmark-text" }),
+            sendImage: async ({ url }: { url: string }) => {
+              const photo = eligibleMedia.find(item => item.url === url);
+              if (!photo) throw new Error("unexpected_benchmark_media");
+              outgoingMedia.push(photo);
+              return { ok: true as const, messageId: `benchmark-image-${outgoingMedia.length}` };
+            },
+          }));
+          if (!delivery.ok) throw new Error("benchmark_delivery_unconfirmed");
+          stages.push("transport:synthetic channel accepted reply");
+        }
+        const payload = checkpointReply(result, result.presentedTargetIds ?? []);
+        const prepared = payload ? { ...payload, media: eligibleMedia } : null;
+        scope?.diagnostic?.push({ stage: "prepared_in_isolation", value: prepared });
+        if (reply) append("agent", reply, Date.now(), outgoingMedia.map(photo => photo.url));
         state = result.nextState;
-        // Fields the process still waited for before this turn and waits for again after it: a question asked again.
-        const askedAgain = after.waiting.filter(field => before.waiting.includes(field));
+        // A presented question repeats a fact only if the same instance already held it and its version is unchanged.
+        // An overlapping wait, an invalidation or an unanswered question is not a repeated information request.
+        const askedAgain = Object.values(runtime?.instances ?? {}).flatMap(instance => {
+          const wait = instance.wait;
+          if (!wait?.fieldId || !result.presentedTargetIds?.includes(wait.id)) return [];
+          const previous = prior?.instances[instance.id]?.facts[wait.fieldId];
+          return previous && instance.facts[wait.fieldId]?.revision === previous.revision ? [wait.fieldId] : [];
+        });
         before = after;
         return { text: reply, stages, output: {
-          reply, replied: Boolean(reply), suspended: Boolean(result.suspended), ...after, askedAgain,
+          reply, replied: Boolean(reply), suspended: Boolean(result.suspended), noReply: result.noReply === true, ...after, askedAgain, configuration, inboxMessages: projected.length,
+          presentedProductIds: result.presentedProducts?.map(p => p.id) ?? [], eligibleMedia, outgoingMedia,
           knowledgeGap: result.knowledgeGap ?? null, handoff: Boolean(result.escalation?.action === "handoff" || result.knowledgeGap?.handoff),
           interest: result.interest?.kind ?? null,
           effects: (result.externalActions ?? []).map(action => ({ kind: action.kind, disposition: action.disposition })),

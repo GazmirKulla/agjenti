@@ -2411,6 +2411,25 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
   "needsClarification": {
    "type": "boolean"
   },
+  "closure": {
+   "anyOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "evidence": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "evidence"
+     ]
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
   "availabilityQuery": {
    "anyOf": [
     {
@@ -2853,6 +2872,7 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
  "required": [
   "revision",
   "needsClarification",
+  "closure",
   "availabilityQuery",
   "conditions",
   "commands",

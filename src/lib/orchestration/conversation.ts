@@ -92,6 +92,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The model that actually answered, as reported by OpenAI (not the placeholder).
   let modelUsed: string | null = null;
   const trace = params.onTrace;
+  const diagnostic = mode === "test" ? params.replyDiagnostic : undefined;
   trace?.({ stage: "overview", label: "Process runtime v4", data: { mode, businessId: params.businessId, versionIds: [...versions.keys()] } });
   const db = createServiceSupabase();
   // A conversation still inside an owner's process stops when the module is off; its progress is kept.
@@ -273,7 +274,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The questions already waiting for the owner; unreadable, the reply cannot wait for the owner.
   const requests = params.knowledgeResume ? null : await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
   if (!requests && !params.knowledgeResume) trace?.({ stage: "context", label: "Knowledge requests unavailable; reply cannot wait for the owner", status: "error" });
-  const missing = missingKnowledge(requests, behavior, modules, handoffWording ?? defaultHandoffMessage);
+  const missing = missingKnowledge(requests?.offers ?? null, behavior, modules, handoffWording ?? defaultHandoffMessage);
   const resume = params.knowledgeResume;
   // Verified current values of the chosen knowledge that reads a live source; an outdated one is read again first
   // (live only). An unreadable store gives none, so such a question goes to the owner like any missing knowledge.
@@ -282,8 +283,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     return [];
   });
   if (liveFacts.length) trace?.({ stage: "context", label: "Live values for the reply", data: { facts: liveFacts.map(fact => ({ id: fact.id, knowledgeId: fact.knowledgeId, status: fact.status, sourceDate: fact.sourceDate })) } });
+  const mayRemainSilent = Boolean(state.pendingTurn?.closure && !notices.length && !handoff && !unhappy && !lead && !resume
+    && !params.hasPhoto && !params.attachmentContext && requests && !requests.waitingHere
+    && !state.handoffRequested && !Object.keys(state.offers).length
+    && Object.values(state.instances).every(instance => ["completed", "cancelled", "failed"].includes(instance.status)
+      && !instance.wait && (!instance.action || !["running", "unknown", "prepared"].includes(instance.action.status)))
+    && history.some(message => message.role === "assistant" && !message.author));
   const compose = async (retry?: ReplyRetry) => {
-    const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.channel ?? params.source, missing,
+    const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.channel ?? params.source, missing, mayRemainSilent, capture: diagnostic?.capture,
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
         documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });
@@ -305,6 +312,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   }
   const { knowledgeGap, suspended, resumeAnswered } = settled;
   capabilityEvents.push(...settled.events);
+  if (composed.noReply) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
+    ref: event.id, point: "no_reply", reason: "conversation_closed" });
   if (settled.gapHandoff) handoff = true;
   // The isolated session token is issued together with this reply. Live channels require the SQL delivery receipt.
   const expectedRevision = state.revision;
@@ -312,7 +321,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (documents) state.retrieval = documents.context;
   const catalogPresentation = catalogPresentationFromReply(params.businessId, composed.reply, composed.presented, Date.now());
   if (catalogPresentation) state.catalogPresentation = catalogPresentation;
-  else delete state.catalogPresentation;
+  else if (!composed.noReply) delete state.catalogPresentation;
   state.handoffRequested = handoff;
   if (mode === "test") state = recordPresentation(state, composed.targetIds, Date.now());
   else state.revision++;
@@ -322,14 +331,15 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const closed = handoff || Object.values(state.instances).some(instance => ended.has(instance.status)
     && !(Object.hasOwn(startState.instances, instance.id) && ended.has(startState.instances[instance.id].status)));
   const storedAt = Date.now();
-  // A suspended turn wrote nothing to the customer: the history keeps only what they said.
-  state.history = [...history, ...(resume ? [] : [{ role: "user" as const, content: params.message, at: storedAt }]),
-    ...(suspended || resume && !resumeAnswered ? [] : [{ role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }])].slice(-16);
+  // Silence keeps the inbound and closes its request evidence boundary without adding an assistant message.
+  state.history = [...history, ...(resume ? [] : [{ role: "user" as const, content: params.message, at: storedAt, ...(composed.noReply ? { closed: true as const } : {}) }]),
+    ...(suspended || composed.noReply || resume && !resumeAnswered ? [] : [{ role: "assistant" as const, content: composed.reply, at: storedAt, ...(closed ? { closed: true as const } : {}) }])].slice(-16);
   trace?.({ stage: "workflow", label: "Process checkpoint prepared", data: { eventId: event.id, previousRevision: beforeRevision, revision: state.revision,
     instances: Object.values(state.instances).map(i => ({ id: i.id, definitionId: i.definitionId, versionId: i.versionId, stepId: i.stepId, status: i.status, waitId: i.wait?.id })),
     presentedTargetIds: composed.targetIds, mode } });
   trace?.({ stage: "ai", label: "Process reply composed", data: { responseId: composed.responseId, usage: { input_tokens: composed.inputTokens, output_tokens: composed.outputTokens, total_tokens: composed.inputTokens + composed.outputTokens } } });
-  return turnResult({ businessId: params.businessId, mode, state, env, versions, current, composed, conversationId: transport?.conversationId,
+  diagnostic?.capture("composed", composed.reply);
+  return turnResult({ businessId: params.businessId, mode, state, env, versions, current, composed, conversationId: transport?.conversationId ?? diagnostic?.mediaConversationId,
     checkpoint: transport ? { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } : undefined,
     capabilityEvents, escalation: unhappy, interest: lead, knowledgeGap, suspended, handoff, traversed, editorStep, communication: agent?.communication,
     resume: resume ? { linkId: resume.linkId, answered: resumeAnswered } : undefined, started,

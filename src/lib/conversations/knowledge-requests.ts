@@ -22,7 +22,7 @@ async function readOpenRequests(businessId: string, conversationId: string | nul
   if (open.error || waiting.error) return null;
   const here = new Set((waiting.data ?? []).map(row => row.request_id));
   const told = new Set((waiting.data ?? []).filter(row => row.acknowledged_at).map(row => row.request_id));
-  return (open.data ?? []).map(row => ({ id: row.id as string, question: row.question as string, waitingHere: here.has(row.id), acknowledgedHere: told.has(row.id) }));
+  return { waitingHere: here.size > 0, offers: (open.data ?? []).map(row => ({ id: row.id as string, question: row.question as string, waitingHere: here.has(row.id), acknowledgedHere: told.has(row.id) })) };
 }
 
 export type RecordedGap = { requestId: string; created: boolean; linkId: string };

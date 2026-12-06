@@ -11,14 +11,20 @@ export type InboxHistoryMessage = {
   created_at?: string | null;
 };
 
+export const INBOX_HISTORY_LIMIT = 10;
+
+export function eligibleInboxMessage(row: InboxHistoryMessage) {
+  return row.direction === "inbound" && row.source === "customer"
+    || row.direction === "outbound" && isAcceptedDelivery(row.delivery_status) && (row.source === "agent" || row.source === "staff");
+}
+
 /** Rows are newest first. Current batch is recorded by the coordinator exactly once. */
 export function inboxHistory(rows: InboxHistoryMessage[], currentIds: Set<string>) {
   const previous = rows.filter(row => !currentIds.has(row.external_message_id ?? "")
-    && (row.direction === "inbound" && row.source === "customer"
-      || row.direction === "outbound" && isAcceptedDelivery(row.delivery_status) && ["agent", "staff"].includes(row.source)));
+    && eligibleInboxMessage(row));
   const lastHuman = previous.find(row => row.direction === "outbound" && row.sent_via !== "campaign" && row.sent_via !== "marketing_preference");
   const staffReplied = lastHuman?.source === "staff";
-  const messages: ConversationMessage[] = previous.filter(row => row.body?.trim()).slice(0, 10).reverse().map(row => {
+  const messages: ConversationMessage[] = previous.filter(row => row.body?.trim()).slice(0, INBOX_HISTORY_LIMIT).reverse().map(row => {
     const author = row.direction === "inbound" ? undefined
       : row.sent_via === "marketing_preference" ? "offer_preferences" as const : row.sent_via === "campaign" ? "campaign" as const : row.source === "staff" ? "staff" as const : undefined;
     const at = row.created_at ? Date.parse(row.created_at) : NaN;

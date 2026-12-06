@@ -88,7 +88,7 @@ export async function executeRun(env: RunEnv) {
   const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${env.tier}-${randomUUID().slice(0, 8)}`;
   const createdAt = new Date().toISOString();
   const { attempts, stopReason } = await runScenarios(scenarios, { mode: env.mode, models: env.models, repeats: env.repeats, concurrency: env.concurrency,
-    prices: loadPrices(), budget: { maxModelCalls: env.maxCalls, maxCostUsd: env.maxUsd }, network, judge });
+    diagnostics: process.env.AIB_DIAGNOSTICS === "1", prices: loadPrices(), budget: { maxModelCalls: env.maxCalls, maxCostUsd: env.maxUsd }, network, judge });
   const notes = [
     env.judgeModel && env.judgeModel === env.models.customer ? "The judge is the same model as the customer agent; its verdicts may be biased toward that model." : null,
     env.heldout.use ? `Held-out cases included: ${env.heldout.reason}` : null,
@@ -98,7 +98,7 @@ export async function executeRun(env: RunEnv) {
     contract: RUN_CONTRACT, id, createdAt, finishedAt: new Date().toISOString(), status: stopReason === "cancelled" ? "cancelled" : "completed", tier: env.tier, mode: env.mode,
     gitCommit: git(["rev-parse", "HEAD"]), gitDirty: Boolean(git(["status", "--porcelain", "--", "src", "prompts", "benchmark"])),
     models: env.mode === "replay" ? { customer: "replay", assistant: "replay", utility: "replay" } : env.models, judgeModel: judge ? env.judgeModel : null,
-    promptHash: promptHash(), datasetVersion: datasetSummary(all).version, datasetHash: datasetHash(scenarios), rubricVersion: RUBRIC_VERSION, taxonomyVersion: TAXONOMY_VERSION,
+    evaluationVersion: "aib-evaluation-2", promptHash: promptHash(), datasetVersion: datasetSummary(all).version, datasetHash: datasetHash(scenarios), rubricVersion: RUBRIC_VERSION, taxonomyVersion: TAXONOMY_VERSION,
     repeats: env.repeats, filters: { splits: env.splits, subsystems: env.subsystems, scenarioIds: env.ids },
     environment: { node: process.version, platform: process.platform }, budget: { maxModelCalls: env.maxCalls, maxCostUsd: env.maxUsd },
     ...(stopReason ? { stopReason } : {}), ...(notes ? { notes } : {}),
@@ -106,6 +106,12 @@ export async function executeRun(env: RunEnv) {
   const scorecard = buildScorecard(run, scenarios);
   const dir = path.join(env.out, id);
   mkdirSync(dir, { recursive: true });
+  const diagnostics = attempts.flatMap(attempt => attempt.turns.flatMap(({ index, observation }) => {
+    const { diagnostic } = observation;
+    delete observation.diagnostic;
+    return diagnostic ? [{ scenarioId: attempt.scenarioId, attempt: attempt.attempt, turn: index, diagnostic }] : [];
+  }));
+  if (diagnostics.length) writeFileSync(path.join(dir, "diagnostics.json"), JSON.stringify(diagnostics, null, 1), { mode: 0o600 });
   writeFileSync(path.join(dir, "run.json"), JSON.stringify(run, null, 1));
   writeFileSync(path.join(dir, "scorecard.json"), JSON.stringify(scorecard, null, 1));
   if (judge) writeReviewSheet(dir, run, scenarios);

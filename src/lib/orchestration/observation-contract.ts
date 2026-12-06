@@ -40,6 +40,7 @@ const commandSchema = z.union([
 export const observationZod = z.strictObject({
   revision: z.int().refine(v => v >= 0),
   needsClarification: z.boolean(),
+  closure: z.strictObject({ evidence: text }).nullable().optional(),
   availabilityQuery: z.union([z.null(), z.strictObject({
     definitionId: text, versionId: text, serviceId: z.string().refine(uuid),
     date: z.string().nullable().refine(v => v === null || validDate(v)), evidence: text,
@@ -69,6 +70,7 @@ export function parseObservationZod(value: unknown): Observation {
   return {
     revision: v.revision, commands: v.commands as Observation["commands"], needsClarification: v.needsClarification,
     ...(conditions.length ? { conditions } : {}), ...(escalation ? { escalation } : {}), ...(interest ? { interest } : {}),
+    ...(v.closure ? { closure: v.closure } : {}),
     ...(v.availabilityQuery ? { availabilityQuery: v.availabilityQuery } : {}),
   };
 }

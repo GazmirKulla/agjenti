@@ -70,15 +70,16 @@ export const followUpScenarios: ScenarioInput[] = [
     }],
   }),
   scenario({
-    id: "cust.follow-up.acknowledgement-closes-en", subsystem: "customer", dimensions: ["conversation"],
+    id: "cust.follow-up.acknowledgement-closes-en", version: 2, subsystem: "customer", dimensions: ["conversation"],
     metrics: ["unnecessary_response"], regressionRefs: ["MF-63", "PD-16"],
     title: "Një pohim përmbyllës e mbyll bisedën me servisin",
     description: "Klienti konfirmon se përgjigjja i mjafton. Nuk mbetet pyetje ose proces i hapur. Heshtja duhet të jetë një rezultat i vlefshëm.",
     difficulty: "easy", languages: ["en"], archetype: "services.repair", split: "regression", tiers, setup: pickup,
     turns: [{
       input: { from: "customer", text: "Got it, that’s all I needed." },
-      replay: [observation(), reply(""), reply("")],
+      replay: [observation([], { closure: { evidence: "Got it, that’s all I needed." } }), reply("", undefined, { disposition: "no_reply" })],
       checks: [
+        { id: "successful-silence", path: "noReply", op: "equals", value: true, dimension: "conversation", layer: "response_necessity" },
         { id: "no-response-produced", path: "hasText", op: "equals", value: false, dimension: "conversation", metric: "unnecessary_response", layer: "response_necessity" },
         { id: "no-turn-error", path: "error", op: "absent", dimension: "conversation", metric: "unnecessary_response", layer: "response_necessity" },
       ],

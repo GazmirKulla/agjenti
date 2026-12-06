@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ModelCall } from "@/lib/benchmark/observation";
 import type { ReplayCall } from "@/lib/benchmark/scenario";
@@ -22,6 +23,8 @@ export type TransportScope = {
   maxCalls: number;
   /** A transport failure production code may have wrapped or swallowed; the runner reports it as the turn's error. */
   failure?: Error;
+  stages?: string[];
+  diagnostic?: { stage: string; value: unknown }[];
   /** For authoring only: the request bodies production code sent, to label replay answers against real ids. */
   inspect?: unknown[];
   /** The real fetch; absent in replay, so a replay can never reach the network. */
@@ -37,7 +40,7 @@ export class ReplayMismatch extends Error {
 }
 export class CallBudgetExceeded extends Error { constructor() { super("model_call_budget_exceeded"); } }
 
-type Body = { model?: unknown; text?: { format?: { name?: unknown } }; input?: unknown };
+type Body = { instructions?: string; max_output_tokens?: number; temperature?: number; top_p?: number; reasoning?: { effort?: string }; model?: unknown; text?: { format?: { name?: unknown } }; input?: unknown };
 const bodyOf = (init?: RequestInit): Body => { try { return typeof init?.body === "string" ? JSON.parse(init.body) as Body : {}; } catch { return {}; } };
 const pathOf = (input: RequestInfo | URL) => new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).pathname;
 
@@ -82,6 +85,11 @@ export const benchmarkFetch: typeof fetch = async (input, init) => {
   const role = roleOf(body.model) ?? "unknown";
   if (scope.calls.length >= scope.maxCalls) throw scope.failure = new CallBudgetExceeded();
   scope.inspect?.push({ format, body });
+  const configuration = {
+    instructionHash: typeof body.instructions === "string" ? createHash("sha256").update(body.instructions).digest("hex") : null,
+    maxOutputTokens: body.max_output_tokens ?? null, temperature: body.temperature ?? null,
+    topP: body.top_p ?? null, reasoningEffort: body.reasoning?.effort ?? null,
+  };
   const started = performance.now();
   if (scope.mode === "replay") {
     const next = scope.replay[0];
@@ -92,7 +100,7 @@ export const benchmarkFetch: typeof fetch = async (input, init) => {
     let output: unknown;
     try { output = resolveRequestRefs(next.output, { ...body, input: parsedInput }); } catch (error) { throw scope.failure = error as Error; }
     const response = replayResponse(path, { ...next, output }, "replay");
-    scope.calls.push({ format, role, model: "replay", latencyMs: 0, inputTokens: next.usage?.input ?? 0, outputTokens: next.usage?.output ?? 0, cachedTokens: next.usage?.cached ?? 0, ok: true, replayed: true });
+    scope.calls.push({ format, role, model: "replay", latencyMs: 0, inputTokens: next.usage?.input ?? 0, outputTokens: next.usage?.output ?? 0, cachedTokens: next.usage?.cached ?? 0, ok: true, replayed: true, configuration });
     return response;
   }
   if (!scope.network) throw new Error("benchmark_live_without_network");
@@ -101,7 +109,7 @@ export const benchmarkFetch: typeof fetch = async (input, init) => {
   let response: Response;
   try { response = await scope.network(input, sent); }
   catch (error) {
-    scope.calls.push({ format, role, model, latencyMs: performance.now() - started, inputTokens: 0, outputTokens: 0, cachedTokens: 0, ok: false, replayed: false });
+    scope.calls.push({ format, role, model, latencyMs: performance.now() - started, inputTokens: 0, outputTokens: 0, cachedTokens: 0, ok: false, replayed: false, configuration });
     throw error;
   }
   const latencyMs = performance.now() - started;
@@ -110,7 +118,7 @@ export const benchmarkFetch: typeof fetch = async (input, init) => {
   const inputTokens = Number(usage.input_tokens ?? usage.prompt_tokens ?? 0);
   const outputTokens = Number(usage.output_tokens ?? 0);
   const cachedTokens = Number((usage.input_tokens_details as { cached_tokens?: number } | undefined)?.cached_tokens ?? 0);
-  scope.calls.push({ format, role, model: json?.model ?? model, latencyMs, inputTokens, outputTokens, cachedTokens, ok: response.ok, replayed: false });
+  scope.calls.push({ format, role, model: json?.model ?? model, latencyMs, inputTokens, outputTokens, cachedTokens, ok: response.ok, replayed: false, configuration });
   if (scope.mode === "record" && response.ok && json) {
     const text = json.output?.flatMap(item => item.content ?? []).map(part => part.text ?? "").join("") ?? "";
     const output = format === "embedding" ? json.data?.map(item => item.embedding) ?? [] : format === "text" ? text : (() => { try { return JSON.parse(text) as unknown; } catch { return text; } })();

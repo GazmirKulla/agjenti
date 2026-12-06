@@ -3,24 +3,17 @@ import { renderPriceSlots, renderProductReferences, type ReferenceProduct } from
 import type { CatalogPresentation, Snapshot } from "./contracts";
 import { digest } from "./definition";
 
-/** A product slot standing after a finished sentence at the end of a line is the title of the photo that follows the
- * reply: it goes on its own paragraph instead of running on after the sentence. Layout only, never meaning. */
-export function separatePhotoTitles(reply: string) {
-  return reply.replace(/([.!?…:])[ \t]+(\[\[\s*product\s*:[^\]\[\s]+\s*\]\])[ \t]*(?=\n|$)/g, "$1\n\n$2");
-}
-
 const trailingTitle = /\n\n\[\[\s*product\s*:\s*([^\]\[\s]+)\s*\]\]\s*$/;
 
 export function renderCatalogSlots(reply: string, products: readonly ReferenceProduct[], services: readonly ReferenceProduct[]) {
-  const laidOut = separatePhotoTitles(reply);
-  // The photo title repeats a product the reply already presented: it is the name over its photo, not a second
-  // mention, so it leaves the presented list (and its order) as it is.
+  const laidOut = reply;
+  // Older compositions can end with a second slot used solely as a photo title.
+  // A detached duplicate is not part of the text or the customer-visible entity order.
   const title = laidOut.match(trailingTitle);
   const titled = title ? products.find(p => p.id === title[1]) : undefined;
   const repeatsTitle = titled && laidOut.slice(0, title!.index).match(new RegExp(`\\[\\[\\s*product\\s*:\\s*${titled.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\]\\]`));
   const body = repeatsTitle ? laidOut.slice(0, title!.index) : laidOut;
-  const rendered = renderProductReferences(body, products, "product");
-  const product = repeatsTitle ? { ...rendered, reply: `${rendered.reply}\n\n${titled!.name}` } : rendered;
+  const product = renderProductReferences(body, products, "product");
   const service = renderProductReferences(product.reply, services, "service");
   const mixed = product.presentedProducts.length > 0 && service.presentedProducts.length > 0;
   return {

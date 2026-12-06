@@ -47,17 +47,18 @@ export async function turnResult(turn: FinishedTurn): Promise<AgentTurnResult> {
   const presentedIds = composed.presented?.kind === "product" ? composed.presented.items.map(item => item.id) : [];
   const productPhotos = presentedIds.length || composed.morePhotosOf
     ? await replyProductPhotos({ businessId: turn.businessId, productIds: presentedIds, communication: turn.communication,
-      conversationId: turn.mode === "live" ? turn.conversationId : null, galleryOf: composed.morePhotosOf ?? null })
+      conversationId: turn.conversationId, galleryOf: composed.morePhotosOf ?? null })
     : [];
   const active = state.focusId ? state.instances[state.focusId] : Object.values(state.instances).at(-1);
   const definition = active ? definitionFor(state, active, env) : undefined;
   const version = active ? versions.get(active.versionId) : turn.current;
   const nextState = { ...emptyState(), runtime: state, step_key: active?.stepId ?? null,
     recentMessages: state.history };
-  return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(turn.checkpoint ? { processCheckpoint: turn.checkpoint } : {}), reply: composed.reply, nextState, previousResponseId: null, productName: null, capabilityEvents: turn.capabilityEvents,
+  return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(turn.checkpoint ? { processCheckpoint: turn.checkpoint } : {}), reply: composed.reply, presentedTargetIds: composed.targetIds, nextState, previousResponseId: null, productName: null, capabilityEvents: turn.capabilityEvents,
     ...(turn.escalation ? { escalation: turn.escalation } : {}),
     ...(turn.interest ? { interest: turn.interest } : {}),
     ...(turn.knowledgeGap ? { knowledgeGap: turn.knowledgeGap } : {}),
+    ...(composed.noReply ? { noReply: true as const } : {}),
     ...(turn.suspended ? { suspended: true as const } : {}),
     ...(turn.resume ? { knowledgeResume: turn.resume } : {}),
     ...(composed.presented?.kind === "product" ? { presentedProducts: [...composed.presented.items] } : {}),
