@@ -10,6 +10,7 @@ import { processGroundingContext } from "@/lib/orchestration/grounding-context";
 import { isolatedCopy, readStoredConversationState } from "@/lib/orchestration/stored-state";
 import { emptyState } from "@/lib/workflows/state";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
+import { createServiceSupabase } from "@/lib/supabase/service";
 import { chatBold } from "@/lib/instagram/bold-text";
 import { loadConversationContext, type ConversationContext } from "./context";
 import { FORM_KINDS, type FormKind } from "./form-prefill";
@@ -26,7 +27,7 @@ import { modelJsonSchema } from "@/lib/ai/model-schema";
  * business's sources do not answer comes from that turn too. The action is read from the whole conversation by a
  * small reading of its own, because the Agent's turn reads only the messages not yet answered: a request made
  * earlier, while the Agent was paused, is never replayed as a command, yet the owner should still see it.
- * Read-only: nothing is sent, created or stored; the owner edits and sends the message and saves the action through
+ * Nothing is sent or created; the suggestion is kept only to measure how it was used. The owner edits and sends the message and saves the action through
  * each form's own route. The server checks the action against what this conversation offers and every quote against
  * the customer's own messages.
  */
@@ -140,6 +141,21 @@ async function agentDraft(db: SupabaseClient, businessId: string, conversationId
   };
 }
 
+/**
+ * Keeps the suggestion the owner is shown (reply_suggestions), so it can later be compared with what the business
+ * sent in this conversation: sent as suggested, edited or not used. Measurement only: a failure to store never
+ * withholds the suggestion.
+ */
+async function storeSuggestion(businessId: string, conversationId: string, suggestion: ReplySuggestion) {
+  try {
+    const { error } = await createServiceSupabase().from("reply_suggestions").insert({ business_id: businessId, conversation_id: conversationId,
+      based_on: suggestion.basedOn, reply: suggestion.reply.slice(0, 8000), action: suggestion.action?.kind ?? null, unanswered: Boolean(suggestion.unanswered) });
+    if (error) console.error("reply_suggestion_store_failed", error.code);
+  } catch (error) {
+    console.error("reply_suggestion_store_unavailable", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+  }
+}
+
 /** Null when the conversation is not in this business. */
 export async function suggestReply(db: SupabaseClient, businessId: string, conversationId: string):
   Promise<{ suggestion: ReplySuggestion } | { refused: SuggestionRefusal } | null> {
@@ -187,6 +203,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
     };
     const [draft, next] = await Promise.all([agentDraft(db, businessId, conversationId, context.conversation.channel, all), action()]);
     const suggestion: ReplySuggestion = { ...draft, action: next, basedOn: all.at(-1)?.id ?? null };
+    await storeSuggestion(businessId, conversationId, suggestion);
     await record(suggestion.reply || suggestion.action ? "suggested" : suggestion.unanswered ? "unanswered" : "nothing_open", suggestion.action?.kind);
     return { suggestion };
   } catch (error) {

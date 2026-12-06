@@ -8,12 +8,16 @@ type Row = { id: string; source: string; body: string | null; direction: string;
   external_message_id: string | null; created_at: string; customer_deleted_at: string | null };
 let rows: Row[] = [];
 let stored: unknown = null;
+const kept: unknown[] = [];
+let keepError: unknown = null;
 
 vi.mock("@/lib/ai/openai", () => ({ default: class { responses = { create }; } }));
 vi.mock("@/lib/ai/prompts/files", () => ({ prompt: () => "action prompt" }));
 vi.mock("./context", () => ({ loadConversationContext: async () => context }));
 vi.mock("./process-conversation-message", () => ({ processConversationMessage: turn }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: async (events: { point: string; reason?: string }[]) => { recorded.push(...events); } }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: (table: string) => ({
+  insert: async (row: unknown) => { if (table === "reply_suggestions") kept.push(row); return { error: keepError }; } }) }) }));
 vi.mock("@/lib/capabilities/enforcement", () => ({ runtimeModules: async () => null }));
 vi.mock("@/lib/agents/business-grounding", () => ({ readBusinessGrounding: async () => ({}) }));
 vi.mock("@/lib/discovery/load-process", () => ({ loadBusinessProcess: async () => ({ process: null }) }));
@@ -48,7 +52,7 @@ const live = { schemaVersion: 4, mode: "live", businessId: "b", conversationId: 
 
 beforeEach(() => {
   create.mockReset(); turn.mockReset();
-  recorded.length = 0; stored = null;
+  recorded.length = 0; stored = null; kept.length = 0; keepError = null;
   process.env.OPENAI_API_KEY = "test";
 });
 
@@ -112,6 +116,18 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     expect(JSON.parse(create.mock.calls[0][0].input).conversation).toBe("klienti: doja te blija dy barriera\nbiznesi: Patjetër.\nklienti: sa zgjat bateria");
     expect(result && "suggestion" in result && result.suggestion).toMatchObject({ reply: "Rreth 2–3 muaj.", action: { kind: "order" } });
     expect(recorded).toMatchObject([{ point: "suggested", reason: "order" }]);
+    // Kept as the owner saw it, to compare later with what the business sent.
+    expect(kept).toEqual([{ business_id: "b", conversation_id: "c", based_on: "3", reply: "Rreth 2–3 muaj.", action: "order", unanswered: false }]);
+  });
+
+  it("still gives the suggestion when it cannot be kept", async () => {
+    context = conversationContext("paused", false);
+    rows = [message("1", "customer", "sa zgjat bateria")];
+    turn.mockResolvedValue(agentTurn("Rreth 2–3 muaj."));
+    keepError = { code: "42P01" };
+    const result = await suggestReply(db, "b", "c");
+    expect(result && "suggestion" in result && result.suggestion).toMatchObject({ reply: "Rreth 2–3 muaj." });
+    expect(recorded).toMatchObject([{ point: "suggested" }]);
   });
 
   it("writes no draft when the business already answered everything", async () => {
@@ -136,6 +152,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     await expect(suggestReply(db, "b", "c")).rejects.toThrow("suggestion_reply_fallback");
     turn.mockRejectedValue(new Error("timeout"));
     await expect(suggestReply(db, "b", "c")).rejects.toThrow("timeout");
+    expect(kept).toEqual([]);
     expect(recorded).toMatchObject([{ point: "failed", reason: "suggestion_reply_fallback" }, { point: "failed", reason: "model_failed" }]);
   });
 });

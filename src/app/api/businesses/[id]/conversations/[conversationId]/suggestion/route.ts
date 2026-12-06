@@ -12,7 +12,7 @@ const refusals = {
 } as const;
 
 /** Read-only: the draft and next action "Sugjerim nga Agjenti" shows the owner (web Inbox and native app).
- * POST because every call reads the conversation with the model; nothing is sent or stored. */
+ * POST because every call reads the conversation with the model; nothing is sent, and the suggestion is kept only to measure its use. */
 async function handlePOST(request: Request, context: Context) {
   const { id: businessId, conversationId } = await context.params;
   if (!isTransportId(conversationId)) return NextResponse.json({ error: "Biseda nuk u gjet." }, { status: 404 });
