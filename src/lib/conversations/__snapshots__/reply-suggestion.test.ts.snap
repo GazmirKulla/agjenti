@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`suggestReply: the Agent's own turn, isolated > asks the model exactly as before: model, prompt, contract, limits and client options (request snapshot) 1`] = `
+{
+  "apiKey": "test",
+  "maxRetries": 0,
+  "timeout": true,
+}
+`;
+
+exports[`suggestReply: the Agent's own turn, isolated > asks the model exactly as before: model, prompt, contract, limits and client options (request snapshot) 2`] = `
+{
+  "input": "{"conversation":"klienti: doja te blija dy barriera\\nbiznesi: Patjetër.","availableActions":["order"],"business":{"products":{"records":[]},"services":{"records":[]},"businessProcess":""},"thisConversation":{"savedCustomer":true,"collected":[],"orders":[],"bookings":[],"orderAwaitingConfirmation":false}}",
+  "instructions": "action prompt",
+  "max_output_tokens": 800,
+  "model": "agjenti:customer",
+  "store": false,
+  "text": {
+    "format": {
+      "name": "owner_suggested_action",
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "null",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "evidence": {
+                    "type": "string",
+                  },
+                  "kind": {
+                    "enum": [
+                      "order",
+                      "booking",
+                      "customer",
+                    ],
+                    "type": "string",
+                  },
+                  "reason": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "reason",
+                  "evidence",
+                ],
+                "type": "object",
+              },
+            ],
+          },
+        },
+        "required": [
+          "action",
+        ],
+        "type": "object",
+      },
+      "strict": true,
+      "type": "json_schema",
+    },
+  },
+}
+`;

@@ -11,7 +11,8 @@ let stored: unknown = null;
 const kept: unknown[] = [];
 let keepError: unknown = null;
 
-vi.mock("@/lib/ai/openai", () => ({ default: class { responses = { create }; } }));
+const clients: Record<string, unknown>[] = [];
+vi.mock("@/lib/ai/openai", () => ({ default: class { constructor(options: Record<string, unknown>) { clients.push(options); } responses = { create }; } }));
 vi.mock("@/lib/ai/prompts/files", () => ({ prompt: () => "action prompt" }));
 vi.mock("./context", () => ({ loadConversationContext: async () => context }));
 vi.mock("./process-conversation-message", () => ({ processConversationMessage: turn }));
@@ -51,7 +52,7 @@ const agentTurn = (reply: string, extra: Record<string, unknown> = {}) => ({ rep
 const live = { schemaVersion: 4, mode: "live", businessId: "b", conversationId: "c", revision: 3, instances: {}, offers: {}, focusId: null, history: [] };
 
 beforeEach(() => {
-  create.mockReset(); turn.mockReset();
+  create.mockReset(); turn.mockReset(); clients.length = 0;
   recorded.length = 0; stored = null; kept.length = 0; keepError = null;
   process.env.OPENAI_API_KEY = "test";
 });
@@ -118,6 +119,38 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     expect(recorded).toMatchObject([{ point: "suggested", reason: "order" }]);
     // Kept as the owner saw it, to compare later with what the business sent.
     expect(kept).toEqual([{ business_id: "b", conversation_id: "c", based_on: "3", reply: "Rreth 2–3 muaj.", action: "order", unanswered: false }]);
+  });
+
+  it("asks the model exactly as before: model, prompt, contract, limits and client options (request snapshot)", async () => {
+    context = conversationContext("paused");
+    rows = [message("1", "customer", "doja te blija dy barriera"), message("2", "staff", "Patjetër.")];
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: null }) });
+    await suggestReply(db, "b", "c");
+    const client = clients.find(options => "maxRetries" in options)!;
+    expect({ ...client, timeout: typeof client.timeout === "number" && client.timeout > 5_000 && client.timeout <= 50_000 }).toMatchSnapshot();
+    expect(create.mock.calls[0][0]).toMatchSnapshot();
+  });
+
+  it("turns a failed or unusable reading into the same outcomes as before", async () => {
+    context = conversationContext("paused");
+    rows = [message("1", "customer", "doja te blija dy barriera"), message("2", "staff", "Patjetër.")];
+    // A quote the customer never wrote, or a form this conversation does not offer: no action, still a suggestion.
+    create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: { kind: "order", reason: "Do barriera.", evidence: "dua tre barriera" } }) });
+    create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: { kind: "booking", reason: "Takim.", evidence: "doja te blija dy barriera" } }) });
+    for (let i = 0; i < 2; i++) expect(await suggestReply(db, "b", "c")).toMatchObject({ suggestion: { action: null } });
+    // The provider fails, the answer is incomplete or is not JSON: the suggestion fails and is recorded.
+    create.mockRejectedValueOnce(new Error("socket hang up"));
+    await expect(suggestReply(db, "b", "c")).rejects.toThrow();
+    create.mockResolvedValueOnce({ status: "incomplete", output_text: "" });
+    await expect(suggestReply(db, "b", "c")).rejects.toThrow("suggestion_incomplete");
+    create.mockResolvedValueOnce({ status: "completed", output_text: "{not json" });
+    await expect(suggestReply(db, "b", "c")).rejects.toThrow();
+    // Without a key nothing is sent.
+    process.env.OPENAI_API_KEY = "";
+    await expect(suggestReply(db, "b", "c")).rejects.toThrow("suggestion_unavailable");
+    expect(create).toHaveBeenCalledTimes(5);
+    expect(recorded.map(r => [r.point, r.reason])).toEqual([["nothing_open", undefined], ["nothing_open", undefined],
+      ["failed", "model_failed"], ["failed", "suggestion_incomplete"], ["failed", "model_failed"], ["failed", "suggestion_unavailable"]]);
   });
 
   it("still gives the suggestion when it cannot be kept", async () => {
