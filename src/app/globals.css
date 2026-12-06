@@ -622,6 +622,21 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 .billing-notice .btn.btn-primary { color: #fff; border-color: transparent; }
 .billing-summary { display: grid; grid-template-columns: 1fr auto; gap: 14px 32px; align-items: end; }
 .billing-breakdown { margin-top: 16px; }
+/* Platform Admin → Detyrat: one row per task, its status and when; done tasks fade. */
+.platform-tasks { display: grid; gap: var(--ui-gap); }
+.platform-task-add { display: flex; gap: var(--ui-gap); }
+.platform-task-add .field { flex: 1; }
+.platform-task-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.platform-task-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--ui-gap); align-items: center;
+  padding: var(--ui-cell-pad-y) 0; border-top: 1px solid var(--line); }
+.platform-task-list label { display: flex; gap: var(--ui-gap); align-items: flex-start; font-size: var(--ui-text); cursor: pointer; }
+.platform-task-list input[type="checkbox"] { margin-top: 3px; }
+.platform-task-list li.is-done label span { color: var(--ink-muted); text-decoration: line-through; }
+.platform-task-list small { font-size: var(--ui-text-xs); white-space: nowrap; }
+@media (max-width: 760px) {
+  .platform-task-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .platform-task-list small { grid-column: 1; }
+}
 .usage-section { margin-bottom: 16px; }
 .usage-section h2 { font-size: 16px; font-weight: 650; margin: 0 0 6px; }
 .usage-section > .muted-copy { margin: 0 0 10px; }

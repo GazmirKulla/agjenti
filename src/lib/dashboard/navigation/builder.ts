@@ -2,7 +2,7 @@ import { moduleRegistry } from "../modules/registry";
 import type { DashboardProfile, ModuleId } from "../modules/types";
 
 export type NavItem = {
-  id: ModuleId | "chat-lab" | "intelligence-lab" | "pricing" | "actions" | "users" | "usage" | "prompts" | "flows" | "campaigns";
+  id: ModuleId | "chat-lab" | "intelligence-lab" | "pricing" | "actions" | "users" | "usage" | "tasks" | "prompts" | "flows" | "campaigns";
   path: string;
   label: string;
   icon: string;
@@ -38,6 +38,7 @@ export function buildAdminNavigation(): NavItem[] {
     { id: "customers", path: "businesses", label: "Bizneset", icon: "businesses" },
     { id: "users", path: "users", label: "Përdoruesit", icon: "customers" },
     { id: "usage", path: "usage", label: "Statistikat", icon: "billing" },
+    { id: "tasks", path: "tasks", label: "Detyrat", icon: "check" },
     { id: "reports", path: "health", label: "Shëndeti i Agjentit", icon: "reports" },
     { id: "inbox", path: "conversations", label: "Integrime", icon: "inbox" },
     { id: "pricing", path: "pricing", label: "Çmimet", icon: "billing" },

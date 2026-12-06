@@ -30,6 +30,7 @@ it("keeps every admin page, onboarding and pricing included, in the one admin me
     "businesses",
     "users",
     "usage",
+    "tasks",
     "health",
     "conversations",
     "pricing",
