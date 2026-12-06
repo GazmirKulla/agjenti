@@ -30,6 +30,7 @@
   --ui-cell-pad-y: 10px;
   --ui-cell-pad-x: 16px;
   --ui-thumb: 36px;         /* product images, avatars and monograms in rows */
+  --ui-thumb-lg: 44px;      /* the avatar at the head of an opened item */
 }
 @media (max-width: 760px) {
   .dashboard-shell {

@@ -9,11 +9,14 @@ import { applyOwnerFeedback, SNOOZE_HOURS, workflowNeedsAttention, type Attentio
 import { readDetectors, type EvidenceScope } from "./attention-detectors";
 import { ATTENTION_LIMIT, detectorLabels, isDetector, type Detector } from "./attention-model";
 import { openReviewFindings } from "@/lib/knowledge/review-check";
+import { describeSubjects } from "./attention-subjects";
 
 /** Each source is read through the current user's RLS, scoped again by business.
  * No task/status copies, provider calls or business writes are made by a refresh. */
 export async function loadAttention(slug: string, request?: Request): Promise<AttentionSnapshot> {
-  return (await readVisibleAttention(slug, request)).snapshot;
+  const { db, businessId, snapshot } = await readVisibleAttention(slug, request);
+  // Through the viewer's own client, as the evidence was read: a row their modules do not allow stays out.
+  return { ...snapshot, items: await describeSubjects(db, businessId, snapshot.items) };
 }
 
 async function readVisibleAttention(slug: string, request?: Request) {
@@ -30,7 +33,7 @@ async function readVisibleAttention(slug: string, request?: Request) {
   const canGiveFeedback = await isBusinessMember(access.business.id, user.id);
   const { counts, unavailable, checkedAt } = snapshot;
   const more = Object.fromEntries(Object.entries(counts).map(([kind,count]) => [kind, Math.max(0, count - ATTENTION_LIMIT)]));
-  return { businessId: access.business.id, userId: user.id, canGiveFeedback,
+  return { db, businessId: access.business.id, userId: user.id, canGiveFeedback,
     snapshot: { counts, more, unavailable, checkedAt, canGiveFeedback, items: applyOwnerFeedback(snapshot.items, feedback, attentionFingerprint, Date.now()) } };
 }
 

@@ -21,7 +21,26 @@ export type AttentionItem = {
   severity?: "normal" | "urgent";
   /** The owner's latest choice for this item while it is unchanged: opened it, or marked it useful. */
   feedback?: "acknowledged" | "useful";
+  /** Who and what the item is about, read for the owner's page only. Never checkpointed by the daily
+   * monitor, never in a notice, never part of the fingerprint (a detector's identity is its id). */
+  subject?: AttentionSubject;
 };
+export type AttentionSubject = {
+  name: string;
+  username?: string;
+  channel?: string;
+  avatarUrl?: string | null;
+  conversationId?: string;
+  /** The conversation's latest message, as the Inbox shows it. */
+  preview?: string;
+  /** What the customer is interested in, as already recorded on the conversation. */
+  interest?: string;
+  /** The order the item is about, or the customer's latest order. */
+  order?: { id: string; number: number; status: string; total: number | null; currency: string | null; items: number };
+};
+/** A message in an item's detail, newest last. */
+export type AttentionMessage = { id: string; from: "customer" | "agent" | "staff"; text: string; media: boolean; deleted: boolean; at: string };
+export type AttentionDetail = { messages: AttentionMessage[]; order?: { lines: { name: string; quantity: number }[] } };
 export type AttentionSnapshot = {
   items: AttentionItem[];
   unavailable: string[];

@@ -236,7 +236,7 @@ export const businessCapabilities: CapabilityModule[] = [
     name: "Raportet dhe Aktiviteti",
     items: [
       ["po", "Shfaq aktivitetin e periudhës me karta dhe lidhje te seksionet e biznesit"],
-      ["pjes", "Punët për t’u ndjekur (te Aktiviteti) dhe ndjekja ditore janë publikuar. Interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim janë në prodhim vetëm te bizneset pilot që zgjedh administratori: Filiz Store që nga 5 dhjetori (me ndjekjen ditore) dhe Zana Store që nga 6 dhjetori (pa ndjekjen ditore, pra pa njoftime). Dobia nuk është matur ende: deri më 6 dhjetor nuk ka asnjë vlerësim “E dobishme” ose “Nuk është e saktë”. Vlerësimet dhe shfaqjet ruhen vetëm për anëtarët e biznesit."],
+      ["pjes", "Punët për t’u ndjekur (te Aktiviteti) dhe ndjekja ditore janë publikuar. Interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim janë në prodhim vetëm te bizneset pilot që zgjedh administratori: Filiz Store që nga 5 dhjetori dhe Zana Store që nga 6 dhjetori, të dyja me ndjekjen ditore (te Zana u aktivizua për të dy pronarët më 6 dhjetor). Çdo rast tregon klientin (emri, @llogaria, foto), mesazhin e fundit, interesin e ruajtur dhe porosinë, dhe hapet një nga një me para/pas dhe me mesazhet e fundit të bisedës (6 dhjetor; ende pa provë me pronar). Dobia nuk është matur ende: deri më 6 dhjetor nuk ka asnjë vlerësim “E dobishme” ose “Nuk është e saktë”. Vlerësimet dhe shfaqjet ruhen vetëm për anëtarët e biznesit."],
       ["po", "Bisedat e fundit"],
       ["jo", "Suksesi i Agjentit në procese"],
       ["jo", "Pyetjet që Agjenti nuk diti, me propozim për njohuri të reja"],
