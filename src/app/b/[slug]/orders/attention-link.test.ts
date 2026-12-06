@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => m }));
 vi.mock("@/lib/tenant/access", () => ({ getSessionUser: async () => ({id:"owner"}), requireBusinessAccess: async () => ({business:{id:"tenant",name:"Shop"}}) }));
 vi.mock("@/lib/dashboard/modules/permissions", () => ({requireEnabledModule: vi.fn()}));
 vi.mock("@/lib/products/stock-history", () => ({loadOrderStockMovements: async () => new Map()}));
-vi.mock("@/lib/couriers/accounts", () => ({readCourierAccount: async () => null}));
+vi.mock("@/lib/couriers/accounts", () => ({readCourierAccounts: async () => [], COURIER_NAMES: {elite_post: "Elite Post", express24: "Express 24"}}));
 vi.mock("@/lib/couriers/shipments", () => ({readShipments: async () => new Map()}));
 
 it("opens a linked stalled order outside the recent list and scopes the lookup to the current tenant", async () => {

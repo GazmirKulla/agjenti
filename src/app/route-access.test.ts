@@ -109,6 +109,7 @@ const ROUTES: Record<string, Entry> = {
   "api/businesses/[id]/orders/[orderId]": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/orders/[orderId]/status": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/orders/[orderId]/shipment": { kind: "business", checks: ["transportAccess"] },
+  "api/businesses/[id]/orders/[orderId]/shipment/label": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/whatsapp/connect": { kind: "business", checks: ["isPlatformAdmin", "business_users"] },
   "api/businesses/[id]/whatsapp/disconnect": { kind: "business", checks: ["isPlatformAdmin", "business_users"] },
   "api/calendar/google/callback": { kind: "business", checks: ["requireBusinessAccess"] },

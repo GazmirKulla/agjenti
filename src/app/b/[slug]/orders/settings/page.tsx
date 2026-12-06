@@ -8,7 +8,7 @@ import { OrdersOnWebsite, WebsiteFulfillment } from "@/components/settings/websi
 import { CourierConnection } from "@/components/settings/courier-connection";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { fromWebsite, readFulfillmentConfig, readOrdersWebsite } from "@/lib/fulfillment/config";
-import { readCourierAccount } from "@/lib/couriers/accounts";
+import { readCourierAccounts } from "@/lib/couriers/accounts";
 import { readOrderSettings } from "@/lib/settings/store";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
@@ -26,16 +26,18 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
   const access = await requireBusinessAccess(user.id, requested);
   if (!access) redirect("/auth/continue");
   const slug = access.business.slug;
-  const [{ localOrders, questions }, config, courier, profile, behavior, ordersWebsite] = await Promise.all([
+  const [{ localOrders, questions }, config, couriers, profile, behavior, ordersWebsite] = await Promise.all([
     readOrderSettings(access.business.id),
     readFulfillmentConfig(access.business.id),
-    readCourierAccount(access.business.id).catch(() => null),
+    readCourierAccounts(access.business.id).catch(() => [] as Awaited<ReturnType<typeof readCourierAccounts>>),
     loadDashboardProfile(access.business.id),
     loadAgentBehavior(access.business.id),
     // undefined: the link could not be read, so neither the editor nor the website's note is shown as fact.
     readOrdersWebsite(access.business.id).catch(() => undefined),
   ]);
   const website = fromWebsite(config);
+  const elitePost = couriers.find(c => c.provider === "elite_post") ?? null;
+  const express24 = couriers.find(c => c.provider === "express24") ?? null;
   const deliveryCard = { id: "fulfillment-methods-title", icon: "car", title: "Dorëzimi dhe pagesa" };
   const deliveryRules = "Agjenti u përgjigjet pyetjeve vetëm nga këto rregulla, dhe porosia llogarit tarifën dhe totalin me to. Pa asnjë mënyrë, porositë kërkojnë emrin, telefonin, qytetin dhe adresën.";
   const products = profile.enabledModules.includes("products");
@@ -61,8 +63,11 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
             : ordersWebsite ? <OrdersOnWebsite website={ordersWebsite} config={config} slug={slug}/> : <WebsiteFulfillment config={config}/>}
         </SettingsCard>}</div>
       {/* A courier connected before the orders went to the website stays visible, so it can be disconnected. */}
-      {(ordersWebsite === null || courier) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" image="/brand/elite-post.png" title="Korrieri: Elite Post" body collapsible open={Boolean(courier)}>
-        <CourierConnection slug={slug} initial={courier}/>
+      {(ordersWebsite === null || elitePost) && <div id="courier"><SettingsCard id="fulfillment-courier-title" icon="orders" image="/brand/elite-post.png" title="Korrieri: Elite Post" body collapsible open={Boolean(elitePost)}>
+        <CourierConnection slug={slug} provider="elite_post" initial={elitePost}/>
+      </SettingsCard></div>}
+      {(ordersWebsite === null || express24) && <div id="courier-express24"><SettingsCard id="fulfillment-express24-title" icon="orders" title="Korrieri: Express 24" body collapsible open={Boolean(express24)}>
+        <CourierConnection slug={slug} provider="express24" initial={express24}/>
       </SettingsCard></div>}
       <SettingsCard id="order-related-title" icon="settings" title="Të lidhura">
         <SettingsRow label="Si flet Agjenti për porositë" href={`/b/${slug}/agents/process?tab=orders`}>Sjellja → Porositë, me provën e Agjentit</SettingsRow>

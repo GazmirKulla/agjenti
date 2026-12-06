@@ -438,11 +438,13 @@
       "module": "orders",
       "fields": [
         "orderNumber",
+        "courier",
+        "city",
         "cashOnDelivery",
         "weight",
         "notes"
       ],
-      "description": "Create the parcel of a registered order at the business's own Elite Post account (Porositë → Cilësimet → Dorëzimi dhe pagesa) and get its tracking code. orderNumber is the order's permanent number. The recipient, phone and address come from the order as saved. cashOnDelivery is the amount the courier collects: omit it to use the order's payment (its total when paid on delivery, 0 when paid otherwise); state it only when the owner says it, and it is required when the order has no saved payment. weight in kg and notes for the courier are optional. Never for an order on the business website (the website ships those) and never twice: an attempt without a clear answer must be checked at Elite Post first."
+      "description": "Create the parcel of a registered order at one of the business's own courier accounts (Elite Post or Express 24, Porositë → Cilësimet → Dorëzimi dhe pagesa) and get its tracking code. orderNumber is the order's permanent number. courier is elite_post or express24: needed only when the business has connected both, and then taken from what the owner said (ask when it is unclear). city, for Express 24 only, is one of Express 24's own city names: omit it to use the order's city when Express 24 names it the same; the server refuses a city it does not list. The recipient, phone and address come from the order as saved. cashOnDelivery is the amount the courier collects: omit it to use the order's payment (its total when paid on delivery, 0 when paid otherwise); state it only when the owner says it, and it is required when the order has no saved payment. weight in kg and notes for the courier are optional. Never for an order on the business website (the website ships those) and never twice: an attempt without a clear answer must be checked at the courier first."
     },
     "order.submit": {
       "title": "Dërgo porosinë e konfirmuar",

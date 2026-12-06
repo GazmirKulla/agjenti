@@ -9,7 +9,7 @@ export type OrderCustomerIdentity = {
   instagramConnectionId: string;
 };
 /** shipment: the parcel at the business's courier, with the courier's own name for its latest status. */
-type Shipment = { courier: "Elite Post"; trackingCode: string; trackingUrl: string | null; status: string | null; statusAt: string | null };
+type Shipment = { courier: string; trackingCode: string; trackingUrl: string | null; status: string | null; statusAt: string | null };
 type OrderSummary = { id: string; order_number: number; status: string; created_at: string; items: OrderItemSummary[]; shipment?: Shipment };
 
 /** Read only: the query never accepts a customer ID or order ID as an authorization boundary. */
@@ -45,7 +45,7 @@ export async function ownOrders(businessId: string, identity: OrderCustomerIdent
   return recent.map(order => {
     const parcel = parcels.get(order.id);
     return parcel?.state === "created" && parcel.trackingCode
-      ? { ...order, shipment: { courier: "Elite Post" as const, trackingCode: parcel.trackingCode, trackingUrl: parcel.trackingUrl, status: parcel.status?.label ?? null, statusAt: parcel.status?.at ?? null } }
+      ? { ...order, shipment: { courier: parcel.courier, trackingCode: parcel.trackingCode, trackingUrl: parcel.trackingUrl, status: parcel.status?.label ?? null, statusAt: parcel.status?.at ?? null } }
       : order;
   });
 }

@@ -461,7 +461,7 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       shipment: (() => {
         const parcel = parcels.get(order.id);
         return parcel?.state === "created" && parcel.trackingCode
-          ? { courier: "Elite Post", trackingCode: parcel.trackingCode, trackingUrl: parcel.trackingUrl, status: parcel.status?.label ?? null, statusAt: parcel.status?.at ?? null } : null;
+          ? { courier: parcel.courier, trackingCode: parcel.trackingCode, trackingUrl: parcel.trackingUrl, status: parcel.status?.label ?? null, statusAt: parcel.status?.at ?? null } : null;
       })(),
     })),
     bookings: (bookings.data ?? []).map((booking) => ({

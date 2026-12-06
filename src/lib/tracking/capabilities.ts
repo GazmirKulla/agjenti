@@ -153,6 +153,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { checkout_opened: "success", checkout_failed: "failure", paid: "success", payment_failed: "failure", left_unpaid: "neutral" }, emittedBy: ["src/lib/billing/payments.ts"] },
   "system.order_dispatch": { agent: "system", module: "integrations", label: "Dërgimi i porosisë te webi i biznesit", entry: null,
     exits: { accepted: "success", rejected: "failure", unverified: "failure", local_only: "neutral" }, emittedBy: ["src/lib/integrations/zana.ts"] },
+  "system.courier_shipment": { agent: "system", module: "integrations", label: "Dërgesa te korrieri i biznesit (Elite Post, Express 24)", entry: null,
+    exits: { created: "success", refused: "failure", uncertain: "failure", canceled: "neutral", tracked: "success", tracking_failed: "failure" }, emittedBy: ["src/lib/couriers/shipments.ts"] },
   "system.fulfillment_quote": { agent: "system", module: "integrations", label: "Tarifa e dorëzimit nga webi i biznesit", entry: null,
     exits: { quoted: "success", failed: "failure" }, emittedBy: ["src/lib/integrations/zana.ts"] },
   "system.website_fulfillment": { agent: "system", module: "integrations", label: "Dorëzimi dhe pagesat e deklaruara nga webi i biznesit", entry: null,

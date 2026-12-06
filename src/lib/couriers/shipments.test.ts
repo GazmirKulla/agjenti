@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// An order's parcel at Elite Post: prepared from the saved order, the cash to collect from its payment, created once,
+// An order's parcel at the business's courier (Elite Post, Express 24): prepared from the saved order, the cash to collect from its payment, created once,
 // and an attempt without a clear answer left for staff instead of being sent again.
 const m = vi.hoisted(() => ({
   order: null as Record<string, unknown> | null, shipment: null as Record<string, unknown> | null,
-  rpc: vi.fn(), create: vi.fn(), setStatus: vi.fn(), courier: { accountId: "acc", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true } } as unknown,
+  rpc: vi.fn(), create: vi.fn(), setStatus: vi.fn(), add: vi.fn(), cities: vi.fn(), accounts: [] as unknown[],
+  courier: { accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } } as unknown,
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
   from: (table: string) => {
@@ -16,17 +17,27 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
   },
   rpc: m.rpc,
 }) }));
-vi.mock("./accounts", () => ({ loadCourierAuth: async () => m.courier }));
+vi.mock("@/lib/tracking/system-events", () => ({ recordSystem: async () => undefined }));
+vi.mock("./accounts", async original => ({ ...await original<object>(), loadCourierAuth: async () => m.courier, readCourierAccounts: async () => m.accounts }));
 vi.mock("./elite-post", async original => ({ ...await original<object>(), createElitePostPackage: m.create, setElitePostStatus: m.setStatus }));
+vi.mock("./express24", async original => ({ ...await original<object>(), createExpress24Package: m.add, readExpress24Cities: m.cities }));
 import { ElitePostError } from "./elite-post";
-import { createShipment, prepareShipment } from "./shipments";
+import { Express24Error } from "./express24";
+import { createShipment, matchCity, prepareShipment, shipmentReady } from "./shipments";
+
+const elitePost = () => ({ accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } });
+const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, username: "u", password: "p", token: "t" }, settings: { weight: 2, canOpen: false, fragile: true } });
 
 const order = (extra: Record<string, unknown> = {}) => ({ id: "order-1", order_number: 1003, status: "confirmed", external_system: null, currency: "ALL", total_amount: 2700,
   payment: { kind: "cash_on_delivery" }, delivery: { city: "Tiranë", address: "Rr. 1", note: "Pas orës 5" }, fulfillment: { kind: "courier" },
   customer: { name: "Ana", phone: "0691112222" }, customers: { display_name: "Ana K", phone: null },
   order_items: [{ quantity: 2, products: { name: "Puzzle" } }, { quantity: 1, products: { name: "Libër" } }], updated_at: "2026-12-04T09:00:00Z", ...extra });
 
-beforeEach(() => { m.order = order(); m.shipment = null; m.rpc.mockReset(); m.create.mockReset(); m.setStatus.mockReset(); });
+beforeEach(() => {
+  m.order = order(); m.shipment = null; m.courier = elitePost(); m.accounts = [];
+  for (const fn of [m.rpc, m.create, m.setStatus, m.add, m.cities]) fn.mockReset();
+  m.cities.mockResolvedValue(["Durrës", "Tirane", "Vlorë"]);
+});
 
 describe("preparing a parcel", () => {
   it("takes the recipient and address from the order and collects the total when paid on delivery", async () => {
@@ -38,7 +49,7 @@ describe("preparing a parcel", () => {
 
   it("collects nothing when paid otherwise, and asks for the amount when the order has no payment", async () => {
     m.order = order({ payment: { kind: "bank_transfer" } });
-    expect((await prepareShipment("b", { orderNumber: 1003 })).package.consignee_has_payment).toBe(false);
+    expect((await prepareShipment("b", { orderNumber: 1003 })).package).toMatchObject({ consignee_has_payment: false });
     m.order = order({ payment: null });
     await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("shkruaj sa mbledh korrieri");
     expect((await prepareShipment("b", { orderNumber: 1003, cashOnDelivery: "1500" })).cod).toBe(1500);
@@ -57,8 +68,66 @@ describe("preparing a parcel", () => {
     m.shipment = { state: "sending", updated_at: "2026-01-01T00:00:00Z", tracking_code: null };
     await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("Kontrolloje te Elite Post");
     m.courier = null;
-    await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("nuk ka lidhur Elite Post");
-    m.courier = { accountId: "acc", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true } };
+    await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("nuk ka lidhur një korrier");
+    await expect(prepareShipment("b", { orderNumber: 1003, courier: "express24" })).rejects.toThrow("nuk ka lidhur Express 24");
+  });
+
+  it("asks which courier when both are connected and none is named", async () => {
+    m.courier = null;
+    m.accounts = [{ provider: "elite_post" }, { provider: "express24" }];
+    await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("Zgjidh korrierin: Elite Post ose Express 24");
+    await expect(prepareShipment("b", { orderNumber: 1003, courier: "dhl" })).rejects.toThrow("Korrieri nuk njihet");
+  });
+});
+
+describe("an Express 24 parcel", () => {
+  it("takes the order's city in Express 24's spelling, the order number as package_id, and the account's defaults", async () => {
+    m.courier = express24();
+    const prepared = await prepareShipment("b", { orderNumber: 1003, courier: "express24" });
+    expect(prepared).toMatchObject({ provider: "express24", city: "Tirane", cod: 2700 });
+    expect(prepared.package).toEqual({ package_id: "1003", emri: "Ana", adresa: "Rr. 1", telefoni: "0691112222", shteti: "Shqipëri", qyteti: "Tirane",
+      pesha: "2", vp: "2700", valuta: "L", nderrim: "0", info: "Pas orës 5 · Puzzle, Libër", thyeshme: "Po", hapje: "Jo" });
+    expect(shipmentReady(prepared)).toBe(true);
+  });
+
+  it("waits for a city when the order's is not on Express 24's list, and refuses one that is not", async () => {
+    m.courier = express24("x24-b");
+    m.order = order({ delivery: { city: "Fushë-Krujë", address: "Rr. 1" } });
+    const prepared = await prepareShipment("b", { orderNumber: 1003 });
+    expect(shipmentReady(prepared)).toBe(false);
+    expect(prepared.lines.find(l => l.label === "Adresa")?.value).toContain("zgjidh qytetin");
+    await expect(createShipment("b", "u", prepared, "req")).rejects.toThrow("Zgjidh qytetin");
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect((await prepareShipment("b", { orderNumber: 1003, city: "durres" })).package).toMatchObject({ qyteti: "Durrës" });
+    await expect(prepareShipment("b", { orderNumber: 1003, city: "Paris" })).rejects.toThrow("nuk është në listën");
+  });
+
+  it("collects cash only in lek", async () => {
+    m.courier = express24("x24-c");
+    m.order = order({ currency: "EUR" });
+    await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("vetëm në lekë");
+    m.order = order({ currency: "EUR", payment: { kind: "bank_transfer" } });
+    expect((await prepareShipment("b", { orderNumber: 1003 })).cod).toBe(0);
+  });
+
+  it("is created once, without Elite Post's pick-up status; an answer without a code stays uncertain", async () => {
+    m.courier = express24("x24-d");
+    m.rpc.mockImplementation(async (name: string) => name === "begin_order_shipment" ? { data: { id: "ship-1", replay: false }, error: null } : { data: true, error: null });
+    m.add.mockResolvedValueOnce({ trackingCode: "4136-3404045", trackingUrl: null, statusId: null, statusLabel: null });
+    const outcome = await createShipment("b", "u", await prepareShipment("b", { orderNumber: 1003 }), "req");
+    expect(outcome).toMatchObject({ state: "created", trackingCode: "4136-3404045" });
+    expect(outcome.message).toContain("Express 24");
+    expect(m.setStatus).not.toHaveBeenCalled();
+    m.add.mockRejectedValueOnce(new Express24Error("Express 24 nuk dha një përgjigje të qartë.", 200, true));
+    const unclear = await createShipment("b", "u", await prepareShipment("b", { orderNumber: 1003 }), "req2");
+    expect(unclear.state).toBe("uncertain");
+    expect(m.rpc).toHaveBeenLastCalledWith("finish_order_shipment", expect.objectContaining({ p_state: "uncertain" }));
+  });
+
+  it("matches a city by spelling only (case, accents, spaces), never by guessing", () => {
+    expect(matchCity("  tiranë ", ["Tirane"])).toBe("Tirane");
+    expect(matchCity("Tiranë e Re", ["Tirane"])).toBeNull();
+    expect(matchCity(null, ["Tirane"])).toBeNull();
   });
 });
 

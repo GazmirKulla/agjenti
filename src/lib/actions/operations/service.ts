@@ -20,7 +20,7 @@ import { prepareCommunicationConfiguration } from "@/lib/agents/communication-co
 import { prepareProductRemoval, executeProductRemoval, type RemovalRow } from "@/lib/products/removal";
 import { OperationError } from "./error";
 import { applyDeliveryChange, DeliveryChangeError, prepareDeliveryChange, type PreparedDeliveryChange } from "@/lib/orders/delivery-change";
-import { attemptOutcome, createShipment, prepareShipment, ShipmentError, type PreparedShipment } from "@/lib/couriers/shipments";
+import { attemptOutcome, CITY_REQUIRED, createShipment, prepareShipment, ShipmentError, shipmentReady, type PreparedShipment } from "@/lib/couriers/shipments";
 import { saveBusinessService } from "@/lib/services/commands";
 import { serviceColumns, parseService } from "@/lib/services/model";
 import { parseProductForm } from "@/lib/products/parse";
@@ -218,6 +218,7 @@ const readers: Partial<Record<OperationKey, Reader>> = {
   "order.ship": async (businessId, _userId, input) => {
     try {
       const prepared = await prepareShipment(businessId, input);
+      if (!shipmentReady(prepared)) throw new ShipmentError(`${CITY_REQUIRED}${prepared.provider === "express24" && prepared.orderCity ? ` Qyteti i porosisë («${prepared.orderCity}») nuk gjendet aty.` : ""}`);
       return { snapshot: { shipment: prepared }, subject: `Porosia #${prepared.orderNumber}` };
     } catch (error) { throw new OperationError(error instanceof ShipmentError ? error.message : "Porosia nuk u lexua. Provo përsëri."); }
   },
@@ -463,7 +464,9 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
       // A retry of this confirmation returns its attempt; otherwise the parcel must still be the one the owner saw.
       let outcome = await attemptOutcome(businessId, shown.orderId, prepared.requestId);
       if (!outcome) {
-        const fresh = await prepareShipment(businessId, { orderId: shown.orderId, cashOnDelivery: shown.cod, weight: shown.package.weight, notes: shown.package.r_notes });
+        const fresh = await prepareShipment(businessId, { orderId: shown.orderId, courier: shown.provider ?? "elite_post", cashOnDelivery: shown.cod,
+          weight: shown.weight ?? (shown.package as { weight?: number }).weight, notes: shown.notes ?? (shown.package as { r_notes?: string }).r_notes,
+          ...(shown.provider === "express24" ? { city: shown.city } : {}) });
         if (fresh.updatedAt !== shown.updatedAt || JSON.stringify(fresh.package) !== JSON.stringify(shown.package))
           throw new ShipmentError("Porosia ose llogaria e korrierit ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
         outcome = await createShipment(businessId, userId, fresh, prepared.requestId);

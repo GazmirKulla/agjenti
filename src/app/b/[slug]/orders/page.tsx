@@ -9,7 +9,7 @@ import { OrderDelete } from "@/components/dashboard/order-delete";
 import { isOwner } from "@/lib/team/service";
 import { WebsiteStatusControl } from "@/components/dashboard/website-status-control";
 import { ShipmentControl } from "@/components/dashboard/shipment-control";
-import { readCourierAccount } from "@/lib/couriers/accounts";
+import { COURIER_NAMES, readCourierAccounts } from "@/lib/couriers/accounts";
 import { readShipments, type ShipmentView } from "@/lib/couriers/shipments";
 import { orderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
@@ -109,9 +109,9 @@ export default async function OrdersPage({
   }
   // What each order took from or gave back to counted stock, shown with the order.
   const movements = await loadOrderStockMovements(access.business.id, (orders ?? []).map(o => o.id));
-  // The business's own courier (Elite Post) and each order's parcel there; orders on the website are shipped by it.
-  const [courier, shipments, owner] = await Promise.all([
-    readCourierAccount(access.business.id).catch(() => null),
+  // The business's own couriers (Elite Post, Express 24) and each order's parcel; orders on the website are shipped by it.
+  const [couriers, shipments, owner] = await Promise.all([
+    readCourierAccounts(access.business.id).catch(() => [] as Awaited<ReturnType<typeof readCourierAccounts>>),
     readShipments(access.business.id, (orders ?? []).filter(o => !o.external_system).map(o => o.id)).catch(() => new Map<string, ShipmentView>()),
     isOwner(access.business.id, user.id).catch(() => false),
   ]);
@@ -217,10 +217,11 @@ export default async function OrdersPage({
                 </header>
                 {o.status === "failed" && <p className="order-failure" role="note"><strong>Pse dështoi:</strong> {refusal ?? "Shkaku nuk u ruajt (porosi e vjetër). Kontrollo porosinë te webi i biznesit."}</p>}
                 {o.status === "pending_reconciliation" && <p className="order-failure" role="note"><strong>Për verifikim:</strong> kontrollo në sistemin e jashtëm nëse porosia është pranuar. Mos e ridërgo: një timeout nuk provon dështim.</p>}
-                {!o.external_system && (shipments.has(o.id) || (courier && (o.status === "confirmed" || o.status === "submitted"))) && (
+                {!o.external_system && (shipments.has(o.id) || (couriers.length > 0 && (o.status === "confirmed" || o.status === "submitted"))) && (
                   <section className="order-web" aria-label="Dërgesa te korrieri">
-                    <span className="order-web-label"><Icon name="link" size={15} /> Elite Post</span>
-                    <ShipmentControl businessId={access.business.id} orderId={o.id} initial={shipments.get(o.id) ?? null} />
+                    <span className="order-web-label"><Icon name="link" size={15} /> {shipments.get(o.id)?.courier ?? couriers.map(c => COURIER_NAMES[c.provider]).join(" · ")}</span>
+                    <ShipmentControl businessId={access.business.id} orderId={o.id} initial={shipments.get(o.id) ?? null}
+                      couriers={couriers.map(c => ({ provider: c.provider, name: COURIER_NAMES[c.provider] }))} />
                   </section>
                 )}
                 {sent && (
