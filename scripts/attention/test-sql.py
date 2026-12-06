@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory(prefix="attention-", dir="/tmp") as directory:
         sql((migrations / "20261204230000_attention_feedback.sql").read_text())
         for migration in sorted(migrations.glob("*_proactive_attention.sql")):
             sql(migration.read_text())
+        sql((migrations / "20261207120000_attention_metrics_members.sql").read_text())
         sql(f"""insert into businesses values ('{business}'),('{other}');
           insert into auth.users values ('{owner}'),('{admin}'); insert into platform_admins values ('{admin}');
           insert into business_users values ('{business}','{owner}'),('{other}','{owner}');
@@ -141,6 +142,8 @@ with tempfile.TemporaryDirectory(prefix="attention-", dir="/tmp") as directory:
         verify("authenticated clients cannot forge a pilot change", refused(f"set role authenticated; select set_attention_detectors('{business}','{admin}',array[]::text[],3)"))
         verify("tenant member cannot operate the pilot control", refused(f"set role service_role; select set_attention_detectors('{business}','{owner}',array[]::text[],3)"))
         sql("grant update,select on businesses to service_role")
+        # As in production: the service role reads memberships (the pilot metrics count members only).
+        sql("grant select on business_users to service_role")
         verify("direct service update cannot bypass the audit", refused(f"set role service_role; update businesses set attention_detectors='{{}}' where id='{business}'"))
         verify("outdated admin form cannot change enrollment", refused(f"select set_attention_detectors('{business}','{admin}',array[]::text[],0)"))
         check(envelope([lead], {"waiting_lead":1}, revision=3))
@@ -166,6 +169,11 @@ with tempfile.TemporaryDirectory(prefix="attention-", dir="/tmp") as directory:
         verify("two refreshes and two clicks contribute one shown and one incorrect impression",
                cohort["shown"] == 1 and cohort.get("incorrect_shown") == 1)
         verify("foreign business metrics exclude this owner's impressions", json.loads(sql(metrics_rpc.replace(business, other)))["detectors"] == [])
+        sql(f"""insert into business_attention_feedback(business_id,user_id,source_id,kind,state,reason,fingerprint)
+          values ('{business}','{admin}','operation-plan:1','operation_plan','dismissed','not_important',md5('x'))""")
+        verify("a non-member admin's choice is not counted in the pilot metrics",
+               all(row["kind"] != "operation_plan" for row in json.loads(sql("set role service_role; "+metrics_rpc))["feedback"]))
+        sql(f"delete from business_attention_feedback where user_id='{admin}'")
         sql(f"insert into denied_attention_modules values ('{business}','leads')")
         verify("module denial prevents detector feedback", sql(feedback_rpc) == "f")
         sql("truncate business_attention_impressions")

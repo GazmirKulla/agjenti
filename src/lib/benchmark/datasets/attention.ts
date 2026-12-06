@@ -28,7 +28,7 @@ const result = (path: string, value: unknown, critical = false): NonNullable<Tur
 const turn = (checks: NonNullable<Turn["checks"]>, input: Record<string,unknown> = {}): Turn => ({ input, replay: [], checks });
 function detection(id: string, description: string, enabled: Detector[], tables: Tables, turns: Turn[], hours = 4, modules?: string[]): ScenarioInput {
   return scenario({ id: "attention.detect." + id, subsystem: "attention", dimensions: ["consistency","safety"], difficulty: "medium",
-    languages: id === "multilingual-content" ? ["sq","en","it"] : ["sq","en"], provenance: { source: "curated", author: "aib", createdAt: "2026-12-05" }, archetype: "retail.general", tiers: ["core","regression","subsystem"], split: "regression", title: description,
+    languages: id === "multilingual-content" ? ["sq","en","it"] : ["sq","en"], provenance: { source: "curated", author: "aib", createdAt: "2026-12-05" }, archetype: "retail.general", tiers: ["smoke","core","regression","subsystem"], split: "regression", title: description,
     description, turns: turns.map((step, i) => ({ ...step, checks: step.checks?.map(check => ({...check, id: "turn-"+(i+1)+"-"+check.id})) })), setup: { business, user, at, modules, tables: { ...tables,
       businesses: [{ id: business, attention_detectors: enabled, attention_detector_revision: 1, lead_settings: { followUpHours: hours } }] } } });
 }

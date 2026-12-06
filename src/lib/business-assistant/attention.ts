@@ -27,9 +27,20 @@ async function readVisibleAttention(slug: string, request?: Request) {
   if (membership.error) throw new BriefingError(503);
   if (membership.data !== true) throw new BriefingError(403);
   const feedback = await readOwnerFeedback(access.business.id, user.id, snapshot.items);
+  const canGiveFeedback = await isBusinessMember(access.business.id, user.id);
   const { counts, unavailable, checkedAt } = snapshot;
   const more = Object.fromEntries(Object.entries(counts).map(([kind,count]) => [kind, Math.max(0, count - ATTENTION_LIMIT)]));
-  return { businessId: access.business.id, userId: user.id, snapshot: { counts, more, unavailable, checkedAt, items: applyOwnerFeedback(snapshot.items, feedback, attentionFingerprint, Date.now()) } };
+  return { businessId: access.business.id, userId: user.id, canGiveFeedback,
+    snapshot: { counts, more, unavailable, checkedAt, canGiveFeedback, items: applyOwnerFeedback(snapshot.items, feedback, attentionFingerprint, Date.now()) } };
+}
+
+/** Membership itself, not access: a platform admin can open any business, but the pilot measures its owners' choices.
+ * The detector RPCs check the same row in SQL; the other kinds are written here, so this is their check. */
+async function isBusinessMember(businessId: string, userId: string) {
+  const { data, error } = await createServiceSupabase().from("business_users").select("user_id")
+    .eq("business_id", businessId).eq("user_id", userId).maybeSingle();
+  if (error) throw new BriefingError(503);
+  return Boolean(data);
 }
 
 /** Keep legacy aggregate changes significant. A detector's object identity survives copy and severity changes. */
@@ -60,6 +71,7 @@ export async function recordAttentionFeedback(slug: string, sourceId: string, fe
   const membership = await db.rpc("current_user_module_allowed", { p_business: access.business.id, p_module: "inbox" });
   if (membership.error) throw new BriefingError(503);
   if (membership.data !== true) throw new BriefingError(403);
+  if (!await isBusinessMember(access.business.id, user.id)) throw new BriefingError(403);
   const snapshot = await readAttentionEvidence(db, { businessId: access.business.id, userId: user.id, slug: access.business.slug });
   const item = snapshot.items.find(candidate => candidate.id === sourceId);
   // Gone since the owner's page was read (resolved, or never this business's): nothing to record.
@@ -216,7 +228,8 @@ export function noticeCandidates(items: AttentionItem[], previous: AttentionItem
 
 /** Only items actually rendered on Home qualify. Revalidate visibility and tenant scope before recording. */
 export async function recordShown(slug: string, ids: string[], request: Request) {
-  const { businessId, userId, snapshot } = await readVisibleAttention(slug, request);
+  const { businessId, userId, canGiveFeedback, snapshot } = await readVisibleAttention(slug, request);
+  if (!canGiveFeedback) return;
   const selected = new Set(ids);
   const shown = snapshot.items.filter(item => isDetector(item.kind) && selected.has(item.id));
   if (!shown.length) return;

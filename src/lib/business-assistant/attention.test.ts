@@ -3,9 +3,9 @@ const m = vi.hoisted(() => ({ inserts: [] as {table: string; row: Record<string,
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabase: async () => ({ auth: {getUser:m.user}, rpc:m.rpc, from:m.from }) }));
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess:m.access }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:m.from }) }));
-import { attentionFingerprint, loadAttention, recordAttentionFeedback } from "./attention";
+import { attentionFingerprint, loadAttention, recordAttentionFeedback, recordShown } from "./attention";
 beforeEach(() => {
-  vi.clearAllMocks(); m.reads=[]; m.inserts=[]; m.data={businesses:{attention_detectors:[],attention_detector_revision:0}}; m.fail="";
+  vi.clearAllMocks(); m.reads=[]; m.inserts=[]; m.data={businesses:{attention_detectors:[],attention_detector_revision:0},business_users:{user_id:"owner"}}; m.fail="";
   m.user.mockResolvedValue({data:{user:{id:"owner"}},error:null});
   m.access.mockResolvedValue({business:{id:"tenant",slug:"canonical"}});
   m.rpc.mockResolvedValue({data:true,error:null});
@@ -113,4 +113,28 @@ it("keeps detector notice identity when the same object's title, detail, urgency
 it("keeps an unreadable detector configuration distinct from an empty allowlist", async () => {
   m.data.businesses = null;
   expect((await loadAttention("alias")).unavailable).toContain("Cilësimet e ndjekjes");
+});
+
+// A platform admin can open any business, but the pilot measures its members' choices (4 Dec: an admin's dismissal on a
+// business they were not a member of was counted in the pilot metrics).
+it("shows the list to a non-member admin but records no choice or impression of theirs", async () => {
+  withSyncErrors();
+  m.data.business_users = null;
+  const snapshot = await loadAttention("alias");
+  expect(snapshot.items.map(item => item.id)).toContain("booking:sync");
+  expect(snapshot.canGiveFeedback).toBe(false);
+  await expect(recordAttentionFeedback("alias", "booking:sync", { state: "dismissed", reason: "not_important" })).rejects.toMatchObject({ status: 403 });
+  await recordShown("alias", ["booking:sync"], new Request("https://agjenti.test"));
+  expect(m.inserts).toEqual([]);
+  expect(m.reads.find(r => r.table === "business_users")?.filters).toEqual([["business_id", "tenant"], ["user_id", "owner"]]);
+  m.data.business_users = { user_id: "owner" };
+  expect((await loadAttention("alias")).canGiveFeedback).toBe(true);
+});
+
+it("does not treat an unreadable membership as either answer", async () => {
+  withSyncErrors();
+  m.fail = "business_users";
+  await expect(loadAttention("alias")).rejects.toMatchObject({ status: 503 });
+  await expect(recordAttentionFeedback("alias", "booking:sync", { state: "useful" })).rejects.toMatchObject({ status: 503 });
+  expect(m.inserts).toEqual([]);
 });

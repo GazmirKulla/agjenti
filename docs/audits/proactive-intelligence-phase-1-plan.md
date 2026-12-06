@@ -2,6 +2,12 @@
 
 The 4 December assessment is retained below. The 5 December update records reported production operations and local Phase 1 implementation.
 
+**6 December corrections** (see the [resumption report](proactive-intelligence-resumption.md)):
+- The stale platform-admin preference on `agjenti-app` was **not** disabled; it is still enabled in production, and the monitor skips it daily. §1 and §4 below report what was said on 5 December.
+- Since `28ed0ec2` and `bac00abf` (6 Dec) the list and its feedback buttons are on **Aktiviteti**; Kreu no longer shows them. Where this plan says "Kreu", read the list's page. Impressions recorded after that release mean the owner opened Aktiviteti.
+- Only a member of the business records feedback and impressions. A platform admin viewing a business sees the list without the buttons, and the pilot metrics count members' choices only (migration `20261207120000_attention_metrics_members.sql`).
+- The AIB `attention.detect.*` scenarios are in the smoke tier, so `yarn build` runs them against the baseline.
+
 - [Readiness roadmap](proactive-intelligence-readiness.md)
 - [Phase 0 implementation review](proactive-intelligence-implementation-review.md)
 
@@ -10,7 +16,7 @@ The 4 December assessment is retained below. The 5 December update records repor
 | Prerequisite | 5 December status |
 |---|---|
 | Coolify schedules | The owner reports that `knowledge-review` and `live-sources` were configured correctly and manually ran successfully. Claude reportedly verified both against production records. Knowledge Review took 39 seconds and found issues in two businesses. |
-| First Phase 0 pilot | The owner reports that the Filiz Store owner enabled the daily monitor and that the stale platform-admin preference was disabled. |
+| First Phase 0 pilot | The owner reports that the Filiz Store owner enabled the daily monitor and that the stale platform-admin preference was disabled. **6 Dec: the preference is still enabled.** |
 | Seven days of successful scheduled runs and owner feedback | Validation is ongoing. Review the scheduled completions and the first week of actual owner choices before closing the gate. |
 | Phase 1 | Implemented for local verification with all detectors off by default. Production deployment and activation require separate approval. |
 
@@ -125,7 +131,7 @@ Run in a `DO` block that ended with an exception, so everything was rolled back.
 
 **This is a small defect: two rules disagree.** The setting lets someone turn on a notice they can never receive.
 
-Phase 1 adds a membership check to the preference write. The owner reports that the stale row has been disabled.
+Phase 1 adds a membership check to the preference write. The owner reported that the stale row had been disabled; on 6 Dec it was still enabled.
 
 ## 5. Feedback UI in the browser (production, 4 Dec, Claude in Chrome)
 

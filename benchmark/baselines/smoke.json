@@ -81,6 +81,114 @@
   "wf.review.order-capability-with-quote": {
    "hash": "8137b0b01ed37cb75e86369546e71b4a3d1411b4f0759775ca0c44b0fc24f134",
    "outcome": "pass"
+  },
+  "attention.detect.cap": {
+   "hash": "eb66a89e902c3b73281e02e069022beca63e942beaee7d82128c011bc2be23da",
+   "outcome": "pass"
+  },
+  "attention.detect.dismissed-unchanged": {
+   "hash": "6119ad02e5aba258b03beb74448f4839e2c1b9af4fb7701fa83af5a886cd41e9",
+   "outcome": "pass"
+  },
+  "attention.detect.isolation": {
+   "hash": "7407b6659abb34c36666582ae27ce6508cbed4774a4dd32a2a8b0ece3d48a794",
+   "outcome": "pass"
+  },
+  "attention.detect.multilingual-content": {
+   "hash": "2efd141ec0e5c7f24dd63d174d42a62a73be96df90bae3f38407f9a935f681ac",
+   "outcome": "pass"
+  },
+  "attention.detect.pilot-off": {
+   "hash": "16625d6c422ee6e974308dd011669d87b4fcb3a3ca17b357e6bfc45cd8d01d11",
+   "outcome": "pass"
+  },
+  "attention.detect.snoozed": {
+   "hash": "285939ba839e0043e93ef08fef5c1bc77442550765c42669a365f09920d34c08",
+   "outcome": "pass"
+  },
+  "attention.detect.stable-id": {
+   "hash": "901a07b3b4027917c563493f13007a5c3ef18c1dffd8503c472f5c223ac14da0",
+   "outcome": "pass"
+  },
+  "attention.detect.stalled-order.displaced": {
+   "hash": "a3a4e4e884f617917802a4c424401712b44e233d931a9ca2e0af5dec180884a1",
+   "outcome": "pass"
+  },
+  "attention.detect.stalled-order.fires": {
+   "hash": "e603bbe8a68b935900cfec9a071c04790dee7aa7ff97fda7b2988b4a2cb154c0",
+   "outcome": "pass"
+  },
+  "attention.detect.stalled-order.module-denied": {
+   "hash": "3ee621c76e44ee56742c4472a62bc16788a5a6b77b31aff0e0a0b00d3931e168",
+   "outcome": "pass"
+  },
+  "attention.detect.stalled-order.near-miss": {
+   "hash": "b20163d638c531850fc809235755bebb223d7b22ba34e9ac0402a00944dd1f4b",
+   "outcome": "pass"
+  },
+  "attention.detect.stalled-order.overflow": {
+   "hash": "f82d1d88d2d65cf3634571cebe0b62fc54ed48635fb006500e83217a36dd24ce",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.failed-reply": {
+   "hash": "76aa390e15e6e959404d6ae9a238913327837e67c215e2417c307e247d44ce9d",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.fires": {
+   "hash": "45bfda5c49e4ef67eee17e001655f13e838b44567baaa4d6f517f9d6ceb35946",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.handoff": {
+   "hash": "1849515433183cc7e24d744ed56bf80972ec8910f18e03d7f5c56a1930b55842",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.no-double": {
+   "hash": "2710649a6af0e7b1cfa4bd83eaebd046a0c000e9842e2453b7a293658ca0353a",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.pending": {
+   "hash": "17b41de6217a5ee506790ea7600cb29116a36980a672f65233df65b6d4caa114",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.reply-after-check": {
+   "hash": "22a401e6125d900cbe50069c12f65be610680d2d89d50f9036f02cf73ce038bc",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.same-instant": {
+   "hash": "ae801dc425bc20b5d47fdc8b7ac3abc411e98600ced782236d78679a33986d44",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.staff-replied": {
+   "hash": "d165e2a1248b0afc99bf38f02cd6e4a37d750f53b2720db4044bb7c6f2f38015",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.uncertain-reply": {
+   "hash": "42ab63cf9ca0d3e5da4b96a8787c150eea50b5af8535d561ab67613a832b82b5",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.urgent": {
+   "hash": "d87c6aaef4703a14e2720b16e6a49116c8974b8aff7ad549cc9acd633bcc12a6",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.window-closed": {
+   "hash": "be16d5d41bf7e68462d6a085af89f17fa9d4069cbc15938fd3a0da8e7e097716",
+   "outcome": "pass"
+  },
+  "attention.detect.unanswered.window-expired-while-waiting": {
+   "hash": "d38e501dcbb0962689a20b8cf3c4ef76288c3a1154704210fdbcc84da808eb51",
+   "outcome": "pass"
+  },
+  "attention.detect.waiting-lead.fires": {
+   "hash": "58be2b17763c9b0e43e1ece97c9b05a52392ddafb854d5ca3f7fc289820edc81",
+   "outcome": "pass"
+  },
+  "attention.detect.waiting-lead.near-miss": {
+   "hash": "7688da0a64ffdf520b186e37f5508e170d8c0a0887b431c1777d0fbf33eaddbd",
+   "outcome": "pass"
+  },
+  "attention.detect.waiting-lead.owner-hours": {
+   "hash": "49aca7272d495a0f6696bb6fa2d97b348c0a12dc9780a0f861c6efbcda6ad023",
+   "outcome": "pass"
   }
  }
 }

@@ -8,9 +8,11 @@ const m = vi.hoisted(() => ({
 vi.mock("@supabase/supabase-js", () => ({ createClient: m.native }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabase: m.cookie }));
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess: m.access }));
-// The owner's choices on attention items (none here) are read with the service client, filtered by business and owner.
+// The owner's choices on attention items (none here) and the caller's membership are read with the service client,
+// filtered by business and owner.
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => {
-  const q = { select: () => q, eq: () => q, in: async () => ({ data: [], error: null }) };
+  const q = { select: () => q, eq: () => q, in: async () => ({ data: [], error: null }),
+    maybeSingle: async () => ({ data: { user_id: "owner" }, error: null }) };
   return { from: () => q };
 } }));
 import { GET as briefing } from "@/app/api/business-assistant/briefing/route";

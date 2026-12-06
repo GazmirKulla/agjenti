@@ -236,7 +236,7 @@ export const businessCapabilities: CapabilityModule[] = [
     name: "Raportet dhe Aktiviteti",
     items: [
       ["po", "Shfaq aktivitetin e periudhës me karta dhe lidhje te seksionet e biznesit"],
-      ["pjes", "Ndjekja ditore është publikuar. Sipas raportimit të pronarit, Filiz Store po e provon gjatë verifikimit 7-ditor. Interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim janë provuar lokalisht. Aktivizimi i secilit detektor kërkon zgjedhjen e biznesit nga administratori."],
+      ["pjes", "Punët për t’u ndjekur (te Aktiviteti) dhe ndjekja ditore janë publikuar. Interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim janë në prodhim vetëm te bizneset pilot që zgjedh administratori: Filiz Store që nga 5 dhjetori (me ndjekjen ditore) dhe Zana Store që nga 6 dhjetori (pa ndjekjen ditore, pra pa njoftime). Dobia nuk është matur ende: deri më 6 dhjetor nuk ka asnjë vlerësim “E dobishme” ose “Nuk është e saktë”. Vlerësimet dhe shfaqjet ruhen vetëm për anëtarët e biznesit."],
       ["po", "Bisedat e fundit"],
       ["jo", "Suksesi i Agjentit në procese"],
       ["jo", "Pyetjet që Agjenti nuk diti, me propozim për njohuri të reja"],

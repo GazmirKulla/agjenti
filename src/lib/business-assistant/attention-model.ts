@@ -29,6 +29,8 @@ export type AttentionSnapshot = {
   /** Counts include matching objects outside the visible five. */
   more?: Partial<Record<Detector, number>>;
   counts?: Partial<Record<Detector, number>>;
+  /** Only a member of the business records choices and impressions; a platform admin viewing it does not. */
+  canGiveFeedback?: boolean;
 };
 
 export function workflowNeedsAttention(draft: unknown, published: unknown): boolean {

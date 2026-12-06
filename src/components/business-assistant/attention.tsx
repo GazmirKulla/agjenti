@@ -18,6 +18,8 @@ export function AssistantAttention({ slug, active, onResume }: {
   /** Sends the owner's choice; the list is read again so a dismissed or snoozed item leaves it only once saved. */
   async function tell(item: AttentionItem, choice: { state: "acknowledged" | "useful" | "snoozed" } | { state: "dismissed"; reason: "incorrect" | "not_important" }) {
     const body = JSON.stringify({ slug, sourceId: item.id, ...choice });
+    // Only a member's choices are recorded; a platform admin viewing the business sees the list without them.
+    if (snapshot?.canGiveFeedback === false) return;
     // Opening an item is recorded on the way out, without holding the link.
     if (choice.state === "acknowledged") { void fetch("/api/business-assistant/attention", { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } }).catch(() => {}); return; }
     setSaving(item.id); setFeedbackError(null);
@@ -53,7 +55,7 @@ export function AssistantAttention({ slug, active, onResume }: {
       document.removeEventListener("visibilitychange", read); window.removeEventListener("focus", read); };
   }, [slug, active, refresh]);
   useEffect(() => {
-    if (!active || !snapshot || document.visibilityState !== "visible") return;
+    if (!active || !snapshot || snapshot.canGiveFeedback === false || document.visibilityState !== "visible") return;
     const key = slug + ":" + new Date().toISOString().slice(0, 10);
     if (impressions.current.key !== key) impressions.current = { key, ids: new Set() };
     const sent = impressions.current.ids;
@@ -73,16 +75,17 @@ export function AssistantAttention({ slug, active, onResume }: {
       <ul>{snapshot.items.map(item => <li key={item.id}><strong>{item.title}</strong>{item.severity === "urgent" && <span> · Urgjente</span>}<p>{item.detail}{item.evidence && <> <time dateTime={item.evidence.since}>{new Date(item.evidence.since).toLocaleString("sq-AL", { dateStyle: "short", timeStyle: "short" })}</time></>}</p>
         {item.conversationId ? <button type="button" onClick={() => { void tell(item, { state: "acknowledged" }); onResume(item.conversationId!); }}>{item.action} →</button>
           : <Link href={item.href} onClick={() => void tell(item, { state: "acknowledged" })}>{item.action} →</Link>}
-        <div className="assistant-attention-feedback" role="group" aria-label="A ishte e vlefshme kjo?">
+        {snapshot.canGiveFeedback !== false && <div className="assistant-attention-feedback" role="group" aria-label="A ishte e vlefshme kjo?">
           {item.feedback === "useful" ? <span>✓ E shënove të dobishme</span>
             : <button type="button" disabled={saving === item.id} onClick={() => void tell(item, { state: "useful" })}>E dobishme</button>}
           <button type="button" disabled={saving === item.id} onClick={() => void tell(item, { state: "dismissed", reason: "incorrect" })}>Nuk është e saktë</button>
           <button type="button" disabled={saving === item.id} onClick={() => void tell(item, { state: "dismissed", reason: "not_important" })}>Nuk ka rëndësi</button>
           <button type="button" disabled={saving === item.id} onClick={() => void tell(item, { state: "snoozed" })}>Më kujto nesër</button>
-        </div></li>)}</ul>
+        </div>}</li>)}</ul>
       {Object.entries(snapshot.more ?? {}).map(([kind, count]) => isDetector(kind) && count > 0 && <p key={kind}>{detectorLabels[kind]} · {count} të tjera</p>)}
       {feedbackError && <p role="alert">{feedbackError}</p>}
       {snapshot.unavailable.length > 0 && <p role="status">Kontroll i pjesshëm: nuk u lexuan {snapshot.unavailable.join(", ")}.</p>}
+      {snapshot.canGiveFeedback === false && snapshot.items.length > 0 && <p role="note">Vlerësimin e këtyre punëve e japin anëtarët e biznesit.</p>}
       <small>Kontroll automatik gjatë përdorimit. Propozimet kërkojnë konfirmimin tënd.</small>
     </>}
   </section>;
