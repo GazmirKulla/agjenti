@@ -3,26 +3,51 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { ADAPTER_DIMENSIONS } from "@/lib/benchmark/adapters-dimensions";
 import { attentionFingerprint, noticeCandidates, readAttentionEvidence } from "@/lib/business-assistant/attention";
 import { applyOwnerFeedback, type AttentionItem, type FeedbackRow } from "@/lib/business-assistant/attention-model";
+import { composeSuggestedAction } from "@/lib/conversations/reply-suggestion";
+import { FORM_KINDS, type FormKind } from "@/lib/conversations/form-prefill";
 import { currentWorld, emptyWorld } from "../host/world";
 import type { Adapter } from "./types";
 
 const rows = z.record(z.string(), z.array(z.record(z.string(), z.unknown())));
-const setup = z.object({ business: z.string().uuid(), user: z.string().uuid(), at: z.string().datetime(), tables: rows,
+const detectSetup = z.object({ business: z.string().uuid(), user: z.string().uuid(), at: z.string().datetime(), tables: rows,
   modules: z.array(z.string()).default(["leads", "inbox", "orders"]) }).strict();
+/**
+ * Phase 2 understanding of one flagged conversation: the owner's next action read by the production reading
+ * (composeSuggestedAction) from the conversation lines, the forms it offers and its business context. The draft reply
+ * is the customer Agent's own turn, measured by the customer subsystem, so it is not run here.
+ */
+const recommendSetup = z.object({ kind: z.literal("recommend"),
+  conversation: z.array(z.object({ from: z.enum(["klienti", "biznesi", "agjenti"]), text: z.string().min(1) }).strict()).min(1),
+  allowed: z.array(z.enum(FORM_KINDS as [FormKind, ...FormKind[]])),
+  business: z.record(z.string(), z.unknown()).default({}), thisConversation: z.record(z.string(), z.unknown()).default({}) }).strict();
+const setup = z.union([detectSetup, recommendSetup]);
 const input = z.object({ hours: z.number().default(0), checkpoint: z.boolean().default(true), add: rows.optional(),
   choice: z.object({ id: z.string(), state: z.enum(["dismissed","snoozed","resolved"]) }).optional() }).strict();
+
+type Recommend = z.output<typeof recommendSetup>;
+function recommendSession(seed: Recommend) {
+  return { async turn() {
+    const lines = seed.conversation.map(line => `${line.from}: ${line.text}`);
+    const customerMessages = seed.conversation.filter(line => line.from === "klienti").map(line => line.text);
+    const action = await composeSuggestedAction({ lines, customerMessages, allowed: seed.allowed, deadline: Date.now() + 60_000,
+      business: seed.business, thisConversation: seed.thisConversation });
+    return { output: { action, kind: action?.kind ?? null }, text: JSON.stringify({ action }) };
+  } };
+}
 
 export const attentionAdapter: Adapter<z.output<typeof setup>,z.output<typeof input>> = {
   subsystem: "attention", dimensions: ADAPTER_DIMENSIONS.attention, setup, input,
   entry: ["src/lib/business-assistant/attention.ts#readAttentionEvidence", "src/lib/business-assistant/attention.ts#noticeCandidates",
-    "src/lib/business-assistant/attention-model.ts#applyOwnerFeedback"],
+    "src/lib/business-assistant/attention-model.ts#applyOwnerFeedback", "src/lib/conversations/reply-suggestion.ts#composeSuggestedAction"],
   world(seed) {
+    if ("kind" in seed) return emptyWorld();
     const world = emptyWorld();
     world.tables = structuredClone(seed.tables);
     world.rpcs.business_module_allowed = world.rpcs.current_user_module_allowed = args => seed.modules.includes(String(args?.p_module)) && args?.p_business === seed.business;
     return world;
   },
   start(seed) {
+    if ("kind" in seed) return recommendSession(seed);
     let previous: AttentionItem[] = [];
     let lastShown: AttentionItem[] = [];
     const feedback: FeedbackRow[] = [];
