@@ -1,0 +1,1017 @@
+{
+ "reply.minimal": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "489446654a4da1e66bb9a90c3301a00509b3bdf4a4e1f1af34fa89f9399455de",
+   "chars": 18470
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.policy-default": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "489446654a4da1e66bb9a90c3301a00509b3bdf4a4e1f1af34fa89f9399455de",
+   "chars": 18470
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.policy-restrained": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "a860aba634cd6c02fdcd66d268898fe0c9b49ac93440abf2fa321c4061be37df",
+   "chars": 17291
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "a327ce2edde9e93a899b20b555c00c3352303b97217143b453a30e7c7ff2387f",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.policy-english-handoff": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "8c3f152c12cecdbfd64a46c868e216a5c097a9224e1e34b652da36468d5a2a89",
+   "chars": 18532
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.owner": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "ee66e5b72108137a914f3da3538025e6501a4325a926fe7a170ba1c4fd792da9",
+   "chars": 19060
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.owner-closing-tag": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "2eb075748dd8f29351fc3ce50ebb867257419bcbcae3b27e5f92e866c7f256db",
+   "chars": 19031
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.training": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "7108c803d9eb146e3341635f7e71e0fbcb34c973c8bd212702c5528723d8187f",
+   "chars": 19563
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.capabilities": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "489446654a4da1e66bb9a90c3301a00509b3bdf4a4e1f1af34fa89f9399455de",
+   "chars": 18470
+  },
+  "input": {
+   "sha256": "d6f5d77cf96e5b3d1ee80a58cb86cbe457a7935d1e9e7c6f8f9cef079437a828",
+   "chars": 1152,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.channel-whatsapp": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "489446654a4da1e66bb9a90c3301a00509b3bdf4a4e1f1af34fa89f9399455de",
+   "chars": 18470
+  },
+  "input": {
+   "sha256": "88d5ada6ddbcf1b7c90a056739ff5ce655aac238fdebac4a478d58793dc3d627",
+   "chars": 289,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.missing-wait": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "55b43d57fecb82fe35625fe728ab3bbd83c07bc01a2a32c776207eeab0a4ed46",
+   "chars": 20521
+  },
+  "input": {
+   "sha256": "ee01abaa980b2b0e61d8ef926d8f1e2a2fc55259691764ee59760f9fdec95f87",
+   "chars": 391,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes",
+    "openKnowledgeRequests"
+   ]
+  },
+  "schema": "979057eab1db5410909a6eb803203646fbc257fd1e9c1f45b72d3b19400638ef",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.missing-acknowledge": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "5629d17886f071edfd3a21d29a35ab94412726c6ecfde6247f7170a5cdfd5b80",
+   "chars": 20537
+  },
+  "input": {
+   "sha256": "ee01abaa980b2b0e61d8ef926d8f1e2a2fc55259691764ee59760f9fdec95f87",
+   "chars": 391,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes",
+    "openKnowledgeRequests"
+   ]
+  },
+  "schema": "979057eab1db5410909a6eb803203646fbc257fd1e9c1f45b72d3b19400638ef",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.missing-handoff": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "866501f68569c44ddac53aac0d4a87b090daeae3cbe157da6c5190c23cd3c1f8",
+   "chars": 19526
+  },
+  "input": {
+   "sha256": "ee01abaa980b2b0e61d8ef926d8f1e2a2fc55259691764ee59760f9fdec95f87",
+   "chars": 391,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes",
+    "openKnowledgeRequests"
+   ]
+  },
+  "schema": "979057eab1db5410909a6eb803203646fbc257fd1e9c1f45b72d3b19400638ef",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.resume": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "1f946d6c5aaeca0adb0a57a20bd8fe70e6d5dfe3c089421350cdc2037d7fa43e",
+   "chars": 19433
+  },
+  "input": {
+   "sha256": "598f26ad9239ae53e4882168097403c5deea0975fc6896677553d4f8bbefdce7",
+   "chars": 405,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes",
+    "resume"
+   ]
+  },
+  "schema": "744742fa138cc2d3145d65c43cd9833a71c717134b79641ea8e94cc0de3bc20c",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.live-facts": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "f91c0030911e8fcc2990f3261f6558bf02a6f873a8dfa9e180005a567090561e",
+   "chars": 19493
+  },
+  "input": {
+   "sha256": "a823f383656e9417a014381d4a9e09c2748a62c78752250402a643673dc014e3",
+   "chars": 485,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.retry-empty": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "a15fb41cd517edd655930a361ed52583347cf4bac6f44f33fad27b91012ce514",
+   "chars": 18872
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.retry-targets": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "8fd5471460fdadf7f24dfc6f426db5232ce8240cc6509099731a7ea27834c5ad",
+   "chars": 18783
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.retry-live": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "f1f4e603e4df7b55f999a2e7e2b4909013e0b1dc8dc1eb84988ea685b42742a7",
+   "chars": 18810
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.retry-output": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "f33c019be108994ca1c4e2d8c23b5fd0ed7dd3615e27a3a3ea2c89fcaad81e2d",
+   "chars": 18679
+  },
+  "input": {
+   "sha256": "f6c43c7e9e20cdb0b521e4f1ea880b7f16cd175c540e475f1121008b0a715c2b",
+   "chars": 288,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.may-remain-silent": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "283b28ff2c2664523d797f83a5bc28b17c57fed40855db4ac3b0ce32b69d6117",
+   "chars": 18845
+  },
+  "input": {
+   "sha256": "e4fa711987b513c6029e27de861215c886af2e54fffdcc6bc898688b78045e16",
+   "chars": 272,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "15bceb3fdcc304230989c2ccac470bcb8ef423318e7fedfdc2b9f0f625c5b8ca",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.offer": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "489446654a4da1e66bb9a90c3301a00509b3bdf4a4e1f1af34fa89f9399455de",
+   "chars": 18470
+  },
+  "input": {
+   "sha256": "65f95e3fcf4ef3d3434872c24cecc92839b38ccb8e6a155ab7631b9b9b949b32",
+   "chars": 367,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "d215cfae76a18224577d78987d27e597de690677228245b0755554786e1bd183",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.question": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "3ef77aa208e49836cc2c66ca4c65bb1fa1b163de1f3c09a81e8926375017d85a",
+   "chars": 18871
+  },
+  "input": {
+   "sha256": "e0530bee5ce15dfb8af96832d2e57810f5f8f7c5fd310c03853499e747c0c6d1",
+   "chars": 1742,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "0584b02997ab35762daec80cb868186d606b598929dc81355f68db1338829a10",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.approval-review": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "3ef77aa208e49836cc2c66ca4c65bb1fa1b163de1f3c09a81e8926375017d85a",
+   "chars": 18871
+  },
+  "input": {
+   "sha256": "d11f6a3ba35e31021f7b4f8d08760bc86819f939739ddf747b77355e9635bafa",
+   "chars": 2099,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "8389c42dccddb0d4255312e1d727c30dad191aad8e1c9dc307c2d8f737b0bd44",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.handoff-and-message": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "489446654a4da1e66bb9a90c3301a00509b3bdf4a4e1f1af34fa89f9399455de",
+   "chars": 18470
+  },
+  "input": {
+   "sha256": "92160edad7b7efaaed188381a1fd709096c04333df06f231beb9bb663ac8cb98",
+   "chars": 377,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "1d4682ec8507f80a863484f9f2b5ce6e6d8f4f601e0baa15091e1b73a273343e",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "reply.all-sections": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "92d4219b930690f7d7920fb1a8e629dd266119789b890e2d0beb5b9a48028da8",
+   "chars": 25357
+  },
+  "input": {
+   "sha256": "e826e592bfaa3f9398b96aa20925dfb1b026a4429e88c00902fec6124af903ef",
+   "chars": 3040,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes",
+    "openKnowledgeRequests",
+    "resume"
+   ]
+  },
+  "schema": "98916b6429bf46f23ec79f14252f9862ae896e51932562a92362dadf26448985",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "interpret.minimal": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "213752b1632ebddad2859c2933ff2517f60547f00687e9a19dbda72c5f4bc42e",
+   "chars": 13577
+  },
+  "input": {
+   "sha256": "a44cb2a2b04d70b1a4f7152894fcf3f0ac66d6045a4a16c90b22975406ecc158",
+   "chars": 290,
+   "keys": [
+    "message",
+    "requestMessages",
+    "context",
+    "history"
+   ]
+  },
+  "schema": "344ddfafad9beb4197474428ef79ee5f3abbff7ee1fc712f31a365dbf5debabb",
+  "format": {
+   "type": "json_schema",
+   "name": "process_observation",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 3000
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
+ "interpret.process-waiting": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "213752b1632ebddad2859c2933ff2517f60547f00687e9a19dbda72c5f4bc42e",
+   "chars": 13577
+  },
+  "input": {
+   "sha256": "1f393346ccf14405567f22d84a0ed0ca8d4c2f519284498e3c35966b41038a68",
+   "chars": 5142,
+   "keys": [
+    "message",
+    "requestMessages",
+    "businessContext",
+    "context",
+    "history"
+   ]
+  },
+  "schema": "344ddfafad9beb4197474428ef79ee5f3abbff7ee1fc712f31a365dbf5debabb",
+  "format": {
+   "type": "json_schema",
+   "name": "process_observation",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 3000
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ }
+}
