@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import OpenAI from "@/lib/ai/openai";
+import { structured } from "@/lib/ai/model";
 import { prompt } from "@/lib/ai/prompts/files";
-import { modelFor } from "@/lib/ai/model-roles";
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { businessProcessContext } from "@/lib/discovery/business-process";
@@ -76,6 +75,12 @@ function actionPart(input: ActionInput) {
   })]);
 }
 export const actionSchema = modelJsonSchema(z.object({ action: actionPart({ allowed: FORM_KINDS, customerMessages: [] }) }));
+/**
+ * What the model is asked for and the port parses: the same shape, without this conversation's checks. Those stay in
+ * checkAction, so an action that fails them is dropped (no action) rather than failing the whole suggestion.
+ */
+const actionShape = z.object({ action: z.union([z.null(), z.object({
+  kind: z.enum(FORM_KINDS as [FormKind, ...FormKind[]]), reason: z.string(), evidence: z.string() })]) });
 
 /** The allowed, quoted action, or null. */
 export function checkAction(raw: unknown, input: ActionInput): SuggestedAction | null {
@@ -89,19 +94,25 @@ export async function composeSuggestedAction(input: {
   /** "klienti: …", "biznesi: …", "agjenti: …", oldest first. */
   lines: string[]; customerMessages: string[]; allowed: FormKind[]; deadline: number;
   business: Record<string, unknown>; thisConversation: Record<string, unknown>;
+  /** The business the usage is attributed to; without it the enclosing attribution (the route's) applies. */
+  businessId?: string;
 }): Promise<SuggestedAction | null> {
   if (!input.allowed.length) return null;
   const remaining = input.deadline - Date.now();
-  if (remaining < 5_000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("suggestion_unavailable");
-  const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: remaining, maxRetries: 0 }).responses.create({
-    model: modelFor("customer"), store: false, max_output_tokens: 800,
-    instructions: prompt("agjenti-i-klienteve/veprimi-i-sugjeruar"),
+  if (remaining < 5_000) throw new Error("suggestion_unavailable");
+  const reading = await structured({
+    role: "customer", name: "owner_suggested_action", schema: actionShape, timeoutMs: remaining, maxOutputTokens: 800,
+    businessId: input.businessId, instructions: prompt("agjenti-i-klienteve/veprimi-i-sugjeruar"),
     input: JSON.stringify({ conversation: input.lines.join("\n"), availableActions: input.allowed,
       business: input.business, thisConversation: input.thisConversation }),
-    text: { format: { type: "json_schema", name: "owner_suggested_action", strict: true, schema: actionSchema } },
   });
-  if (response.status !== "completed") throw new Error("suggestion_incomplete");
-  return checkAction(JSON.parse(response.output_text), { allowed: input.allowed, customerMessages: input.customerMessages });
+  if (!reading.ok) {
+    // The codes recorded before the port: no key and an unfinished answer have their own; every other failure is model_failed.
+    if (reading.reason === "unconfigured") throw new Error("suggestion_unavailable");
+    if (reading.reason === "incomplete") throw new Error("suggestion_incomplete");
+    throw new Error("model_" + reading.reason);
+  }
+  return checkAction(reading.value, { allowed: input.allowed, customerMessages: input.customerMessages });
 }
 
 type MessageRow = InboxHistoryMessage & { id: string; customer_deleted_at: string | null };
@@ -190,7 +201,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
       ]);
       const sources = await processGroundingContext(grounding, recent, Math.min(deadline - 25_000, Date.now() + 10_000));
       return composeSuggestedAction({
-        lines, customerMessages, allowed, deadline,
+        lines, customerMessages, allowed, deadline, businessId,
         business: { products: sources.products, services: sources.services, businessProcess: businessProcessContext(journey.process) },
         thisConversation: {
           savedCustomer: context.customer.linked,

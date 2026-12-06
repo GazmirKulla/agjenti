@@ -219,23 +219,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/lib/conversations/reply-suggestion.ts",
-    "to": "src/lib/ai/openai.ts",
-    "unresolvedTo": "@/lib/ai/openai",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "model-through-port"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/lib/conversations/semantic-title.ts",
     "to": "src/lib/ai/openai.ts",
     "unresolvedTo": "@/lib/ai/openai",
