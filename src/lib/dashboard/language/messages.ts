@@ -560,7 +560,7 @@ export const english: Record<string, string> = {
   "Artikujt": "Items",
   "Nga biseda:": "From the conversation:",
   "Ulja është më e madhe se vlera e artikujve.": "The discount is larger than the items' value.",
-  "Në bisedë u ofrua një ulje, por kjo porosi i dërgohet webit të biznesit dhe çmimin e llogarit ai: zbatoje te webi.": "A discount was offered in the conversation, but this order goes to the business website, which prices it: apply it there.",
+  "Në bisedë u ofrua një ulje, por webi i biznesit, ku dërgohet kjo porosi, nuk ka deklaruar ende që pranon ulje: zbatoje te webi.": "A discount was offered in the conversation, but the business website this order goes to has not declared that it accepts discounts yet: apply it there.",
   "Duke fshirë…": "Deleting…",
   "Porosia nuk u fshi. Provo përsëri.": "The order was not deleted. Try again.",
   "Fshi porosinë {label}? Fshirja është përfundimtare; stoku i saj kthehet.": "Delete order {label}? Deletion is permanent; its stock is returned.",

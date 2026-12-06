@@ -184,6 +184,13 @@ describe("W4 external order delivery evidence", () => {
     mocks.fetch.mockResolvedValue(Response.json({ ok: true, orderId: "ord_1", total: "2900" }));
     expect((await send()).total).toBeUndefined();
   });
+  it("takes a 409 discount_rejected (contract 2.2) as a refusal before anything was created", async () => {
+    mocks.fetch.mockResolvedValue(Response.json({ ok: false, error: "discount_rejected", field: "discount" }, { status: 409 }));
+    expect(await send()).toMatchObject({ ok: false, status: "rejected", code: "discount_rejected", field: "discount" });
+    // Any other 409 may come after the website saved the order.
+    mocks.fetch.mockResolvedValue(Response.json({ ok: false, error: "conflict" }, { status: 409 }));
+    expect(await send()).toMatchObject({ status: "pending_reconciliation" });
+  });
   it.each([408,409,429,500,503])("does not treat HTTP %s as proof of non-delivery", async status => {
     mocks.fetch.mockResolvedValue(Response.json({ ok: false }, { status }));
     expect(await send()).toMatchObject({ ok: false, status: "pending_reconciliation" });

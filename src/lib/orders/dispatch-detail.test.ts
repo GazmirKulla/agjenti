@@ -50,6 +50,8 @@ describe("why the website refused an order", () => {
   it("names the refusal and the field in the owner's words", async () => {
     const { refusalText } = await import("./dispatch-detail");
     expect(refusalText({ code: "missing_field", field: "customer.address" })).toBe("Webi e refuzoi: mungon një fushë (Adresa)");
+    expect(refusalText({ code: "discount_rejected", field: "discount" })).toBe("Webi e refuzoi: webi nuk e pranoi uljen (Ulja)");
+    expect(rejectionDetail({ code: "discount_rejected", field: "discount", items: [{ productId: "a" }, { productId: "b" }], specs: new Map() })).toEqual({ field: "discount", fieldLabel: "Ulja" });
     expect(refusalText({ code: "missing_payload" })).toBe("Webi e refuzoi: porosia mbërriti pa të dhëna");
     expect(refusalText({ code: "new_code_x" })).toBe("Webi e refuzoi: new_code_x");
     expect(refusalText(null)).toBeNull();

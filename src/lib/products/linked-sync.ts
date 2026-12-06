@@ -15,7 +15,9 @@ const errors: Record<string, string> = {
 
 /** What became of the delivery and payment the website declares: kept in line, removed, or left as they were. */
 export type WebsiteFulfillmentSync = "synced" | "removed" | "invalid" | "failed";
-export type LinkedSyncResult = { synced: number; missing: string[]; failed: { name: string; error: string }[]; fulfillment?: WebsiteFulfillmentSync };
+export type LinkedSyncResult = { synced: number; missing: string[]; failed: { name: string; error: string }[]; fulfillment?: WebsiteFulfillmentSync; discounts?: WebsiteDiscountsSync };
+/** Whether the website's orders take a discount (contract 2.2), as the catalog declares it now. */
+export type WebsiteDiscountsSync = "declared" | "not_declared" | "failed";
 
 /**
  * Contract 2.1: the catalog's "fulfillment" becomes the business's delivery and payment, as the website's (read only).
@@ -35,6 +37,19 @@ async function syncWebsiteFulfillment(businessId: string, raw: unknown): Promise
   return outcome;
 }
 
+/** Contract 2.2: the catalog's "orders": {"discounts": true} lets an order's discount go to the website; anything else stops it. */
+export function declaresDiscounts(orders: unknown): boolean {
+  return Boolean(orders) && typeof orders === "object" && !Array.isArray(orders) && (orders as { discounts?: unknown }).discounts === true;
+}
+
+async function syncWebsiteDiscounts(businessId: string, orders: unknown): Promise<WebsiteDiscountsSync> {
+  const declared = declaresDiscounts(orders);
+  const { error } = await createServiceSupabase().from("integrations").update({ website_discounts: declared })
+    .eq("business_id", businessId).eq("kind", "http");
+  const outcome: WebsiteDiscountsSync = error ? "failed" : declared ? "declared" : "not_declared";
+  await recordSystem("system.website_discounts", outcome, { businessId, reason: error ? "integration_write_failed" : undefined });
+  return outcome;
+}
 
 /**
  * Brings linked products in line with the live website catalog: prices, variants with the
@@ -51,6 +66,7 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
   if (!linked?.length) return result;
   const catalog = await fetchLinkedCatalogDocument(input.businessId);
   result.fulfillment = await syncWebsiteFulfillment(input.businessId, catalog.fulfillment);
+  result.discounts = await syncWebsiteDiscounts(input.businessId, catalog.orders);
   const remote = new Map(catalog.products.map((p) => [p.id, p]));
   for (const product of linked) {
     const source = remote.get(product.external_id!);

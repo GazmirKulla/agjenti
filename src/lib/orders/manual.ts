@@ -72,7 +72,7 @@ const errors: Record<string, [string, number]> = {
   invalid_lines: [`Porosia duhet të ketë nga 1 deri në ${MAX_ORDER_LINES} artikuj.`, 400],
   mixed_currency: ["Të gjithë artikujt e porosisë duhet të kenë të njëjtën monedhë.", 400],
   invalid_discount: ["Ulja nuk vlen: duhet të jetë më e madhe se zero dhe jo më shumë se vlera e artikujve (përqindja deri në 100).", 400],
-  discount_website: ["Kjo porosi i dërgohet webit të biznesit dhe çmimin e llogarit ai: ulja nuk zbatohet këtu. Shënoje te shënimi ose zbatoje te webi.", 409],
+  discount_website: ["Kjo porosi i dërgohet webit të biznesit, i cili nuk ka deklaruar ende që pranon ulje: ulja nuk zbatohet këtu. Shënoje te shënimi ose zbatoje te webi.", 409],
 };
 
 /** RPC error → message; a line error (`selection_required:2`) names the item when the order has several. */

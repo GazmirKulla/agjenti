@@ -11,6 +11,8 @@ export type OrderDeclared = { options: LinkedOption[]; addons: LinkedAddon[]; fi
 export type OrderProduct = {
   id: string; name: string; price: number; currency: string | null; unit: string | null; image: string | null;
   variants?: OrderVariant[]; declared?: OrderDeclared; sendsToWebsite: boolean;
+  /** Sent to the website, which declared it accepts an order's discount (contract 2.2). */
+  websiteDiscounts?: boolean;
 };
 
 /** A manual product's customer question as an item field of the order form; the database requires each one (check_order_selection). */
@@ -38,9 +40,10 @@ export async function loadOrderProducts(db: SupabaseClient, businessId: string, 
     ids.length ? db.from("product_variants").select("id,product_id,options,price_amount,external_id").eq("business_id", businessId)
       .eq("is_active", true).in("product_id", ids).order("position") : Promise.resolve({ data: [], error: null }),
     db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
-    db.from("integrations").select("orders_url").eq("business_id", businessId).eq("kind", "http").maybeSingle(),
+    db.from("integrations").select("orders_url,website_discounts").eq("business_id", businessId).eq("kind", "http").maybeSingle(),
   ]);
   const sendsOrders = Boolean(integration.data?.orders_url?.trim());
+  const takesDiscounts = sendsOrders && integration.data?.website_discounts === true;
   const fields = readBusinessFields(business.data?.product_fields);
   const variants = variantRead.error ? [] : variantRead.data ?? [];
   return (data ?? []).flatMap((p): OrderProduct[] => {
@@ -64,6 +67,7 @@ export async function loadOrderProducts(db: SupabaseClient, businessId: string, 
     return [{ id: p.id, name: p.name, price: base ?? Math.min(...own.map((v) => v.price)), currency: p.currency, unit: p.price_unit ?? null,
       image: typeof p.image_url === "string" && p.image_url.startsWith("https://") ? p.image_url : null,
       ...(own.length ? { variants: own.map((v) => ({ id: v.id, label: v.label, price: v.price, externalId: v.externalId })) } : {}),
-      ...(declared ? { declared } : {}), sendsToWebsite: sendsOrders && p.source === "linked" }];
+      ...(declared ? { declared } : {}), sendsToWebsite: sendsOrders && p.source === "linked",
+      ...(takesDiscounts && p.source === "linked" ? { websiteDiscounts: true } : {}) }];
   });
 }

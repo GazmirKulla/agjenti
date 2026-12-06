@@ -68,7 +68,7 @@ export async function isExternalCatalogLinked(
 /** The website catalog as sent: products keep every field (contract v1 or v2). */
 export async function fetchLinkedCatalogDocument(
   businessId: string,
-): Promise<{ currency: string | null; products: Array<ExternalCatalogProduct & Record<string, unknown>>; fulfillment?: unknown }> {
+): Promise<{ currency: string | null; products: Array<ExternalCatalogProduct & Record<string, unknown>>; fulfillment?: unknown; orders?: unknown }> {
   if (isIsolatedExecution()) refuseIsolatedEffect("provider.http", "external_catalog");
   const integration = await loadIntegrationRow(businessId);
   const configuredUrl = integration?.catalog_url?.trim() || null;
@@ -102,6 +102,7 @@ export async function fetchLinkedCatalogDocument(
     currency?: unknown;
     products?: Array<ExternalCatalogProduct & Record<string, unknown>>;
     fulfillment?: unknown;
+    orders?: unknown;
   } | null;
   if (!json || !Array.isArray(json.products))
     throw new Error("Përgjigjja e katalogut nuk ka formatin e pritur.");
@@ -109,6 +110,8 @@ export async function fetchLinkedCatalogDocument(
     currency: typeof json.currency === "string" ? json.currency : null,
     // Contract 2.1: the website's own delivery and payment, as declared (read by fulfillment/website).
     fulfillment: json.fulfillment,
+    // Contract 2.2: what the website's orders accept beyond v2 ({"discounts": true}).
+    orders: json.orders,
     products: json.products.filter(
       (product) =>
         product &&
@@ -340,8 +343,8 @@ export async function submitExternalOrder(params: {
       result = { status: "accepted", ok: true, orderId: typeof json.orderId === "string" ? json.orderId.slice(0, 200) : undefined,
         ...(total !== undefined ? { total } : {}), ...(shipping !== undefined ? { shipping } : {}) };
     } else if (json?.ok === false && (response.ok || response.status >= 400 && response.status < 500 && ![408, 409, 429].includes(response.status)
-      // Contract v2: price_changed is answered before anything is created.
-      || response.status === 409 && code === "price_changed")) {
+      // Contract v2: price_changed (and 2.2: discount_rejected) is answered before anything is created.
+      || response.status === 409 && (code === "price_changed" || code === "discount_rejected"))) {
       result = { status: "rejected", ok: false, error: "Sistemi i jashtëm e refuzoi porosinë. Kërkohet shqyrtim nga stafi.", ...(code ? { code } : {}), ...(code && field ? { field } : {}), ...(code && item ? { item } : {}) };
     } else result = unknown();
   } catch {

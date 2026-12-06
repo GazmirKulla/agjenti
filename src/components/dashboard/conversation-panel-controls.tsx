@@ -245,7 +245,7 @@ type Declared = {
 type ProductOption = {
   id: string; name: string; price: number | null; currency: string | null; unit?: string | null;
   variants?: { id: string; label: string; price: number; externalId?: string | null }[];
-  declared?: Declared; sendsToWebsite?: boolean;
+  declared?: Declared; sendsToWebsite?: boolean; websiteDiscounts?: boolean;
 };
 type Selection = { options: Record<string, string>; fields: Record<string, string | number | boolean>; files: Record<string, string[]>; addons: string[] };
 const emptySelection = (): Selection => ({ options: {}, fields: {}, files: {}, addons: [] });
@@ -738,8 +738,8 @@ export function ManualOrderForm(props: {
   const total = prices.every((p) => p.total != null) && currencies.size <= 1
     ? Math.round(prices.reduce((sum, p) => sum + (p.total ?? 0), 0) * 100) / 100 : null;
   const allSend = lines.every((line) => line.product?.sendsToWebsite);
-  // An order sent to the business website is priced there: no discount here.
-  const toWebsite = lines.some((line) => line.product?.sendsToWebsite);
+  // An order sent to the business website is priced there: a discount goes with it only when the website accepts discounts.
+  const toWebsite = lines.some((line) => line.product?.sendsToWebsite && !line.product.websiteDiscounts);
   const quantity = lines.reduce((sum, line) => sum + (line.productId ? Number(line.quantity) || 1 : 0), 0);
   const off = !toWebsite && total != null ? discountAmount(discount.kind, discount.value, total, quantity) : null;
   const tooMuch = off != null && total != null && off > total;
@@ -801,7 +801,7 @@ export function ManualOrderForm(props: {
             {t("Shto artikull")}
           </button>
         )}
-        {toWebsite ? (prefill.data?.discount ? <p className="smart-form-hint">{t("Në bisedë u ofrua një ulje, por kjo porosi i dërgohet webit të biznesit dhe çmimin e llogarit ai: zbatoje te webi.")} <q>{prefill.data.discount.evidence}</q></p> : null) : (
+        {toWebsite ? (prefill.data?.discount ? <p className="smart-form-hint">{t("Në bisedë u ofrua një ulje, por webi i biznesit, ku dërgohet kjo porosi, nuk ka deklaruar ende që pranon ulje: zbatoje te webi.")} <q>{prefill.data.discount.evidence}</q></p> : null) : (
           <fieldset className="smart-form-group">
             <legend>{t("Ulja")}{discount.evidence && <span className="smart-field-badge" title={`«${discount.evidence}»`}>{t("Nga biseda")}</span>}</legend>
             <div className="smart-form-grid">

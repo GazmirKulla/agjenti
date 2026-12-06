@@ -14,10 +14,10 @@ export function itemHas(item: Item, field: string): boolean {
 }
 
 /** Order-level fields the website may name; they belong to no item. */
-const ORDER_FIELDS = new Set(["customer", "currency", "expectedTotal", "items", "channel", "version"]);
+const ORDER_FIELDS = new Set(["customer", "currency", "expectedTotal", "items", "channel", "version", "discount", "total"]);
 const LABELS: Record<string, string> = {
   customer: "Të dhënat e klientit", "customer.name": "Emri", "customer.phone": "Telefoni", "customer.address": "Adresa",
-  "customer.city": "Qyteti", productId: "Produkti", variantId: "Varianti", quantity: "Sasia", addons: "Shtesat", currency: "Monedha",
+  "customer.city": "Qyteti", discount: "Ulja", productId: "Produkti", variantId: "Varianti", quantity: "Sasia", addons: "Shtesat", currency: "Monedha",
 };
 
 /**
@@ -56,7 +56,7 @@ export function rejectionDetail(input: {
 const REFUSALS: Record<string, string> = {
   missing_field: "mungon një fushë", missing_payload: "porosia mbërriti pa të dhëna", price_changed: "çmimi ndryshoi",
   out_of_stock: "produkti ka mbaruar", invalid_field: "një fushë nuk u pranua", unmapped_product: "produkti nuk lidhet me webin",
-  unmapped_variant: "varianti nuk lidhet me webin",
+  unmapped_variant: "varianti nuk lidhet me webin", discount_rejected: "webi nuk e pranoi uljen",
 };
 /** "Webi e refuzoi: mungon një fushë (Adresa)"; an unknown code is shown as it is, so nothing is hidden. */
 export function refusalText(rejection: { code?: string; field?: string; item?: number } | null | undefined) {

@@ -157,6 +157,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { quoted: "success", failed: "failure" }, emittedBy: ["src/lib/integrations/zana.ts"] },
   "system.website_fulfillment": { agent: "system", module: "integrations", label: "Dorëzimi dhe pagesat e deklaruara nga webi i biznesit", entry: null,
     exits: { synced: "success", removed: "neutral", invalid: "failure", failed: "failure" }, emittedBy: ["src/lib/products/linked-sync.ts"] },
+  "system.website_discounts": { agent: "system", module: "integrations", label: "Uljet që pranon webi i biznesit", entry: null,
+    exits: { declared: "success", not_declared: "neutral", failed: "failure" }, emittedBy: ["src/lib/products/linked-sync.ts"] },
   "system.catalog_index": { agent: "system", module: "jobs", label: "Analiza e një katalogu", entry: null,
     exits: { completed: "success", step_failed: "failure" }, emittedBy: ["src/app/api/catalogs/[id]/index/route.ts", systemEvents] },
   "system.prospect_scan": { agent: "system", module: "jobs", label: "Leximi i profilit të një klienti", entry: null,
