@@ -861,6 +861,45 @@
    "timeoutMs": "min(cap, remaining)"
   }
  },
+ "reply.basket-review": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "3ef77aa208e49836cc2c66ca4c65bb1fa1b163de1f3c09a81e8926375017d85a",
+   "chars": 18871
+  },
+  "input": {
+   "sha256": "47a15eecb934c0396473f4bd80b9486eed0c2b52db187dafd068910824c8c55b",
+   "chars": 3790,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "history",
+    "business",
+    "notices",
+    "processes"
+   ]
+  },
+  "schema": "ef34e06576b041fdfd98fd81ce7546f84d387f94a14174950fc899c37744ab6f",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
  "reply.handoff-and-message": {
   "roles": {
    "instructions": "string",

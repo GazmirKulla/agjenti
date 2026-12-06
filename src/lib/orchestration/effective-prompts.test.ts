@@ -73,6 +73,20 @@ const withInstance = (stepId: "ask" | "review"): Snapshot => {
   return s;
 };
 
+/** An order of two items at its review: the checkout holds the lines, each item its own product facts. */
+const withBasket = (): Snapshot => {
+  const s = state();
+  const item = (id: string, name: string, amount: number, quantity: number) => ({ id, definitionId: definition.id, versionId: definition.versionId, status: "completed", stepId: "done",
+    facts: Object.fromEntries([[order.key("productId"), `00000000-0000-4000-8000-00000000000${id.slice(-1)}`], [order.key("productName"), name], [order.key("unitAmount"), amount],
+      [order.key("currency"), "ALL"], [order.key("quantity"), quantity], [order.key("options"), "{}"]].map(([k, v]) => [k, fact(k as string, v as Value)])) });
+  s.instances.i1 = item("i1", "Produkt sintetik", 1000, 1) as unknown as Snapshot["instances"][string];
+  s.instances.i2 = item("i2", "Produkt i dytë", 500, 2) as unknown as Snapshot["instances"][string];
+  s.instances.c1 = { id: "c1", definitionId: definition.id, versionId: definition.versionId, status: "waiting", stepId: "review", checkout: true,
+    facts: Object.fromEntries([[order.key("lines"), JSON.stringify([{ instanceId: "i1", unitAmount: 1000, quantity: 1, currency: "ALL" }, { instanceId: "i2", unitAmount: 500, quantity: 2, currency: "ALL" }])],
+      ["customer_name", "Klient"], ["customer_phone", "+355600000001"], ["customer_city", "Qytet"]].map(([k, v]) => [k, fact(k as string, v as Value)])) } as unknown as Snapshot["instances"][string];
+  return s;
+};
+
 type ReplyCase = Partial<Omit<Parameters<typeof composeProcessReply>[0], "context">> & { context?: Record<string, unknown> };
 const reply = (over: ReplyCase = {}): Parameters<typeof composeProcessReply>[0] => ({
   message: "Përshëndetje, si funksionon?", history: [{ role: "user", content: "Mirëdita" }, { role: "assistant", content: "Mirëdita, si mund t'ju ndihmoj?" }],
@@ -106,6 +120,7 @@ const replyCases: Record<string, ReplyCase> = {
     notices: [{ kind: "offer", targetId: "o1" }] },
   "reply.question": { env: { ...env, definitions: [definition] }, state: withInstance("ask"), notices: [{ kind: "question", instanceId: "i1", targetId: "q1" }] },
   "reply.approval-review": { env: { ...env, definitions: [definition] }, state: withInstance("review"), notices: [{ kind: "approval", instanceId: "i1", targetId: "w1" }] },
+  "reply.basket-review": { env: { ...env, definitions: [definition] }, state: withBasket(), notices: [{ kind: "approval", instanceId: "c1", targetId: "w2" }] },
   "reply.handoff-and-message": { notices: [{ kind: "handoff", reason: "customer_asked" }, { kind: "message", text: "Porosia u ruajt." }] },
   "reply.all-sections": { channel: "instagram", missing: missing("acknowledge"), mayRemainSilent: true, retry: "targets",
     resume: { customerMessage: "A dërgoni jashtë vendit?", question: "A dërgojmë jashtë vendit?", ownerAnswer: "Po.", scope: "customer" },
@@ -139,6 +154,9 @@ it("keeps the effective requests of the customer agent's reading and reply as re
     const { text, ...described } = describeRequest(requests[0]);
     manifest[id] = described;
     if (fullText.has(id)) texts[id] = text;
+    // The basket case must reach the review of both items and the total, not an empty review.
+    if (id === "reply.basket-review") expect(Object.keys(JSON.parse(String(requests[0].body.input)).notices[0].review.reduce((ids: Record<string, true>, line: { id: string }) => ({ ...ids, [line.id.split("_")[0]]: true }), {})))
+      .toEqual(expect.arrayContaining(["item1", "item2", "basket"]));
   }
   const readings: Record<string, Parameters<typeof interpretCustomer>[0]> = {
     "interpret.minimal": { message: "Sa kushton?", state: state(), env, history: [], deadline: Date.now() + 30_000 },
