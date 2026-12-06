@@ -572,7 +572,14 @@
   font-weight: 600;
 }
 .product-external {
-  margin-top: 1.3rem;
+  display: grid;
+  gap: var(--ui-gap);
+}
+.product-external > p {
+  margin: 0;
+}
+.product-external > form {
+  justify-self: start;
 }
 .product-external-row {
   display: flex;

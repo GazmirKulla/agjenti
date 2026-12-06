@@ -3,6 +3,7 @@ import { ProductHeading } from "@/components/products/shared";
 import { ProductCatalog } from "@/components/products/catalog";
 import { WebsiteConnection } from "@/components/products/website-connection";
 import { WebsiteIntegration } from "@/components/dashboard/website-integration";
+import { ExternalCatalog } from "@/components/products/external-catalog";
 import { IntegrationDetailsDialog } from "@/components/dashboard/integration-details-dialog";
 import { getDashboardTranslator } from "@/lib/dashboard/language/server";
 import { fromWebsite } from "@/lib/products/catalog";
@@ -36,6 +37,11 @@ export default async function ProductsPage({
       />
       {detail === "website" && <IntegrationDetailsDialog slug={slug} name={t("Webi i biznesit")} closeHref={`/b/${slug}/products`}>
         <Suspense fallback={<p role="status">{t("Duke ngarkuar konfigurimin…")}</p>}><WebsiteIntegration slug={slug} /></Suspense>
+      </IntegrationDetailsDialog>}
+      {detail === "catalog" && <IntegrationDetailsDialog slug={slug} name={t("Webi i biznesit")} title={t("Produktet nga webi")} closeHref={`/b/${slug}/products`}>
+        <Suspense fallback={<p role="status">{t("Duke lexuar katalogun e webit…")}</p>}>
+          <ExternalCatalog slug={slug} businessId={data.business.id} linked={data.products} />
+        </Suspense>
       </IntegrationDetailsDialog>}
     </>
   );

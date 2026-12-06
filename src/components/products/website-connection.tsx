@@ -30,7 +30,7 @@ export async function WebsiteConnection({ slug, businessId, linkedCount }: { slu
   return <section className="website-connection is-linked" aria-label={t("Webi i biznesit")}>
     <span className="website-connection-icon" aria-hidden><Icon name="globe" size={18} /></span>
     <span className="website-connection-text"><strong>{host}</strong><span className="website-connection-state is-on">{t("I lidhur")}</span></span>
-    <Link className="btn btn-ghost website-connection-sync" href={`/b/${slug}/products/imports`} title={t("Sinkronizo produktet")}>
+    <Link className="btn btn-ghost website-connection-sync" href={`/b/${slug}/products?detail=catalog`} scroll={false} title={t("Sinkronizo produktet")}>
       <Icon name="refresh" size={16} /> {t("Sinkronizo")}
     </Link>
     <Link className="website-connection-settings" href={settings} scroll={false} aria-label={t("Cilësimet e lidhjes")} title={t("Cilësimet e lidhjes")}>
