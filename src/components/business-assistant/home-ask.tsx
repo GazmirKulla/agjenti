@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
-import { AssistantAttention } from "./attention";
+import { AssistantAttention, AttentionCount } from "./attention";
 import { useAssistantWorkspace } from "./workspace";
 import { PersonalAssistantAvatar } from "./personal-assistant";
 
@@ -30,7 +30,13 @@ export function HomeAsk() {
   );
 }
 
-export function HomeAttention({ slug }: { slug: string }) {
+/** Kreu: a single line when follow-ups are open; the list is on Aktiviteti. */
+export function HomeAttention({ slug, href }: { slug: string; href: string }) {
+  return <AttentionCount slug={slug} href={href} />;
+}
+
+/** Aktiviteti: the open follow-ups, with the owner's feedback on each. */
+export function ActivityAttention({ slug }: { slug: string }) {
   const assistant = useAssistantWorkspace();
   return <AssistantAttention slug={slug} active={!assistant?.open} onResume={id => assistant?.resumeRef.current?.(id)} />;
 }

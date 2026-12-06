@@ -5,6 +5,7 @@ import { requireEnabledModule } from "@/lib/dashboard/modules/permissions";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { OperationActivity } from "@/components/dashboard/operation-activity";
 import { manualCommandActor } from "@/lib/actions/command-actor";
+import { ActivityAttention } from "@/components/business-assistant/home-ask";
 
 export default async function ActivityPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -15,7 +16,8 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
     .order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error("Nuk u ngarkua aktiviteti i integrimit.");
   return <>
-    <PageHeading title="Aktiviteti" description="Punët me asistentin, njoftimet e ndjekjes dhe regjistrimet e lidhjeve me kanalet." />
+    <PageHeading title="Aktiviteti" description="Punët për t’u ndjekur, punët me asistentin dhe regjistrimet e lidhjeve me kanalet." />
+    <ActivityAttention key={access.business.id} slug={access.business.slug} />
     <div className="grid gap-5 mt-5">
     <OperationActivity actor={actor} />
     <section className="panel section-pad">

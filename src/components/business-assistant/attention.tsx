@@ -87,3 +87,37 @@ export function AssistantAttention({ slug, active, onResume }: {
     </>}
   </section>;
 }
+
+/** How many follow-ups are open, in words: "1 punë për t’u ndjekur". */
+export function attentionCountLabel(count: number) {
+  return `${count} punë për t’u ndjekur`;
+}
+
+/** Kreu: one line when something is open, nothing otherwise; the list itself is on Aktiviteti. */
+export function AttentionCount({ slug, href }: { slug: string; href: string }) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    let pending = false;
+    const controller = new AbortController();
+    async function read() {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
+      try {
+        const response = await fetch(`/api/business-assistant/attention?slug=${encodeURIComponent(slug)}`, {
+          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        });
+        if (!response.ok) return;
+        const data: AttentionSnapshot = await response.json();
+        if (alive) setCount(data.items.length);
+      } catch { /* The line stays as it was. */ }
+      finally { pending = false; }
+    }
+    const unsubscribe = subscribeChanges(["assistant", "inbox", "business", "discovery"], read, true);
+    document.addEventListener("visibilitychange", read);
+    return () => { alive = false; controller.abort(); unsubscribe(); document.removeEventListener("visibilitychange", read); };
+  }, [slug]);
+  if (!count) return null;
+  return <Link className="attention-count" href={href}>{attentionCountLabel(count)} →</Link>;
+}
+

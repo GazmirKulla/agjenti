@@ -109,7 +109,7 @@ export default async function BusinessDashboard({ params, searchParams }: {
         <p>Çfarë po ndodh në {access.business.name}.</p>
       </header>
       <HomeAsk />
-      <HomeAttention key={user.id + ":" + access.business.id} slug={access.business.slug} />
+      {profile.enabledModules?.includes("inbox") && <HomeAttention key={user.id + ":" + access.business.id} slug={access.business.slug} href={`${base}/activity`} />}
       <HomeWaiting businessId={access.business.id} base={base} />
       {summary.cards.length > 0 && (
         <section className="home-cards-section" aria-labelledby="home-cards-title">
