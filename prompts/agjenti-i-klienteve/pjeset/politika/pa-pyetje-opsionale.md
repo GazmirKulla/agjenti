@@ -4,4 +4,4 @@ perdorimi: Pjesë e politikës së komunikimit (pjeset/politika-e-komunikimit.md
 modeli: customer
 kodi: src/lib/agents/communication-policy-prompt.ts
 ---
-Do not ask optional qualification questions; question must be null. Required process questions remain controlled by the server.
+Do not ask optional qualification questions. Required process questions remain controlled by the server.
