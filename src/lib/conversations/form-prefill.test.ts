@@ -5,7 +5,7 @@ vi.mock("@/lib/ai/model-roles", async importOriginal => ({ ...await importOrigin
 vi.mock("@/lib/orchestration/version-store", () => ({ compileProcessVersion: () => [], loadCurrentLinearVersions: async () => [] }));
 vi.mock("./context", () => ({ fieldPresentation: () => ({ label: null, missing: null }), loadConversationContext: async () => null }));
 
-const { checkValue, collectedValues, mergePrefill } = await import("./form-prefill");
+const { checkDiscount, checkValue, collectedValues, mergePrefill } = await import("./form-prefill");
 const { resolveContact } = await import("@/lib/customers/contact");
 
 const product = "11111111-1111-4111-8111-111111111111";
@@ -81,5 +81,24 @@ describe("collectedValues", () => {
     } as unknown as Parameters<typeof collectedValues>[0];
     expect(collectedValues(context, "order")).toMatchObject({ name: "Ana", phone: "0691234567", city: "Tiranë", product_id: product, quantity: "2" });
     expect(collectedValues(context, "booking")).toMatchObject({ date: "2026-11-20", service_id: "", time: "" });
+  });
+});
+
+describe("an offer the model read from the conversation", () => {
+  const conversation = "customer: Sa kushton?\nstaff: 2500 lekë, por për ty do marrësh 200 lekë më pak për copë\ncustomer: Ok, dua 2";
+  const offer = { kind: "per_item", value: 200, product_id: product, evidence: "do marrësh 200 lekë më pak për copë" };
+  it("is kept when its words are in the conversation and it is for the form's product", () => {
+    expect(checkDiscount(offer, { conversation, productId: product })).toEqual({ kind: "per_item", value: 200, evidence: offer.evidence });
+    // The quote may differ in case and spacing; the product may be unnamed.
+    expect(checkDiscount({ ...offer, product_id: "", evidence: "DO MARRËSH  200 lekë" }, { conversation, productId: product })).toMatchObject({ value: 200 });
+  });
+  it("is dropped without words from the conversation, for another product, as none, or out of range", () => {
+    expect(checkDiscount({ ...offer, evidence: "ulje 20%" }, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount({ ...offer, evidence: "" }, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount({ ...offer, product_id: service }, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount({ ...offer, kind: "none" }, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount({ ...offer, kind: "percent", value: 120 }, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount({ ...offer, value: 0 }, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount(null, { conversation, productId: product })).toBeNull();
   });
 });

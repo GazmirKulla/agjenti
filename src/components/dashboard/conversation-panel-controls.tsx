@@ -11,7 +11,18 @@ async function post(url: string, body: object) {
 }
 
 type PrefillField = { value: string; source: "agjenti" | "biseda" | "kanali"; evidence: string };
-type PrefillData = { fields: Partial<Record<string, PrefillField>>; productName: string | null; missing: string[]; workflowFields: string[]; scanned: number };
+type DiscountKind = "per_item" | "order" | "percent";
+type PrefillData = { fields: Partial<Record<string, PrefillField>>; productName: string | null; missing: string[]; workflowFields: string[]; scanned: number;
+  /** The discount the business offered the customer in the conversation, with its words (order form). */
+  discount?: { kind: DiscountKind; value: number; evidence: string } | null };
+const discountKinds: Record<DiscountKind, string> = { per_item: "Për copë", order: "Për porosinë", percent: "Përqindje (%)" };
+
+/** What comes off the items, as the server will compute it (the server's figure is the one saved). */
+function discountAmount(kind: DiscountKind | "", value: string, items: number, quantity: number): number | null {
+  const v = Number(value.replace(",", "."));
+  if (!kind || !value.trim() || !Number.isFinite(v) || v <= 0 || kind === "percent" && v > 100) return null;
+  return Math.round((kind === "per_item" ? v * quantity : kind === "order" ? v : items * v / 100) * 100) / 100;
+}
 
 /** Reads the conversation for a form (read-only) once it opens; `reload` reads it again. */
 function usePrefill(base: string, form: "order" | "booking" | "customer", active: boolean) {
@@ -710,6 +721,13 @@ export function ManualOrderForm(props: {
     const name = prefill.data?.productName;
     if (name) setLines((current) => [{ ...current[0], chosenName: current[0].chosenName ?? name }, ...current.slice(1)]);
   }, [prefill.data]);
+  // The discount: read from the conversation (the owner sees its words) or typed; the owner's change always wins.
+  const [discount, setDiscount] = useState<{ kind: DiscountKind | ""; value: string; evidence: string; touched: boolean }>({ kind: "", value: "", evidence: "", touched: false });
+  useEffect(() => {
+    const found = prefill.data?.discount;
+    if (found) setDiscount((current) => current.touched ? current : { kind: found.kind, value: String(found.value), evidence: found.evidence, touched: false });
+  }, [prefill.data]);
+  const changeDiscount = (patch: Partial<typeof discount>) => setDiscount((current) => ({ ...current, ...patch, evidence: "", touched: true }));
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ error?: string; success?: string }>({});
@@ -720,6 +738,13 @@ export function ManualOrderForm(props: {
   const total = prices.every((p) => p.total != null) && currencies.size <= 1
     ? Math.round(prices.reduce((sum, p) => sum + (p.total ?? 0), 0) * 100) / 100 : null;
   const allSend = lines.every((line) => line.product?.sendsToWebsite);
+  // An order sent to the business website is priced there: no discount here.
+  const toWebsite = lines.some((line) => line.product?.sendsToWebsite);
+  const quantity = lines.reduce((sum, line) => sum + (line.productId ? Number(line.quantity) || 1 : 0), 0);
+  const off = !toWebsite && total != null ? discountAmount(discount.kind, discount.value, total, quantity) : null;
+  const tooMuch = off != null && total != null && off > total;
+  const discountBody = !toWebsite && discount.kind && off != null
+    ? { kind: discount.kind, value: Number(discount.value.replace(",", ".")), ...(discount.evidence ? { evidence: discount.evidence } : {}) } : null;
   const fields = prefill.data?.fields ?? {};
   const set = (key: keyof typeof values) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setValues({ ...values, [key]: event.target.value });
@@ -747,6 +772,7 @@ export function ManualOrderForm(props: {
               customer: { name: values.name, phone: values.phone, city: values.city, address: values.address },
               note: values.note,
               requestKey,
+              ...(discountBody ? { discount: discountBody } : {}),
             }) });
             const json = (await res.json().catch(() => ({}))) as { error?: string; submission?: Submission };
             if (!res.ok) throw new Error(json.error || "Veprimi dështoi.");
@@ -755,6 +781,7 @@ export function ManualOrderForm(props: {
             setRequestKey(crypto.randomUUID());
             setLines([newLine()]);
             setValues((current) => ({ ...current, note: "" }));
+            setDiscount({ kind: "", value: "", evidence: "", touched: true });
             router.refresh();
           } catch (e) {
             setMessage({ error: e instanceof Error ? e.message : "Porosia nuk u ruajt. Provo përsëri." });
@@ -774,8 +801,31 @@ export function ManualOrderForm(props: {
             {t("Shto artikull")}
           </button>
         )}
-        {total != null && lines.some((line) => line.product) && (
-          <p className="smart-form-total">{t("Totali")}: <strong>{total} {[...currencies][0] ?? ""}</strong></p>
+        {toWebsite ? (prefill.data?.discount ? <p className="smart-form-hint">{t("Në bisedë u ofrua një ulje, por kjo porosi i dërgohet webit të biznesit dhe çmimin e llogarit ai: zbatoje te webi.")} <q>{prefill.data.discount.evidence}</q></p> : null) : (
+          <fieldset className="smart-form-group">
+            <legend>{t("Ulja")}{discount.evidence && <span className="smart-field-badge" title={`«${discount.evidence}»`}>{t("Nga biseda")}</span>}</legend>
+            <div className="smart-form-grid">
+              <label className="smart-field">
+                <span className="smart-field-label">{t("Lloji")}</span>
+                <select className="field" value={discount.kind} onChange={(e) => changeDiscount({ kind: e.target.value as DiscountKind | "" })}>
+                  <option value="">{t("Pa ulje")}</option>
+                  {(Object.keys(discountKinds) as DiscountKind[]).map((kind) => <option key={kind} value={kind}>{t(discountKinds[kind])}</option>)}
+                </select>
+              </label>
+              {discount.kind && (
+                <label className="smart-field">
+                  <span className="smart-field-label">{discount.kind === "percent" ? t("Përqindja") : t("Shuma")}</span>
+                  <input className="field" inputMode="decimal" value={discount.value} maxLength={12} onChange={(e) => changeDiscount({ value: e.target.value })} />
+                </label>
+              )}
+            </div>
+            {discount.evidence && <p className="smart-form-hint">{t("Nga biseda:")} <q>{discount.evidence}</q></p>}
+            {tooMuch && <p role="alert" className="smart-form-error">{t("Ulja është më e madhe se vlera e artikujve.")}</p>}
+          </fieldset>
+        )}
+        {total != null && lines.some((line) => line.product) && (off != null && !tooMuch
+          ? <p className="smart-form-total">{t("Artikujt")}: {total} · {t("Ulja")}: −{off} · {t("Totali")}: <strong>{Math.round((total - off) * 100) / 100} {[...currencies][0] ?? ""}</strong></p>
+          : <p className="smart-form-total">{t("Totali")}: <strong>{total} {[...currencies][0] ?? ""}</strong></p>
         )}
         <fieldset className="smart-form-group">
           <legend>{t("Klienti dhe dërgesa")}</legend>
@@ -797,7 +847,7 @@ export function ManualOrderForm(props: {
             <textarea className="field" rows={2} value={values.note} maxLength={1000} placeholder={t("Masa, ngjyra, koha e dërgesës…")} onChange={set("note")} />
           </SmartLabel>
         </fieldset>
-        <button type="submit" className="btn btn-primary w-full" disabled={pending || lines.some((line) => !line.productId)}>
+        <button type="submit" className="btn btn-primary w-full" disabled={pending || lines.some((line) => !line.productId) || tooMuch || Boolean(discount.kind) && off == null && !toWebsite}>
           {pending ? t("Duke ruajtur…") : t("Ruaj porosinë")}
         </button>
         {message.error && <p role="alert" className="smart-form-error">{t(message.error)}</p>}

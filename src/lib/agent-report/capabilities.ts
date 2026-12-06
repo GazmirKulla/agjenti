@@ -269,6 +269,7 @@ export const businessCapabilities: CapabilityModule[] = [
     name: "Porositë",
     items: [
       ["po", "Krijo porosi nga biseda"],
+      ["pjes", "Ulja e ofruar në bisedë (6 dhjetor): forma “Krijo porosi” njeh ofertën që biznesi ose Agjenti i bëri klientit dhe që ai nuk e refuzoi (për copë, për porosinë ose përqindje), me fjalët nga biseda; stafi e ndryshon ose e heq. Serveri e llogarit uljen dhe totalin dhe nuk e lë nën zero; ndryshimi i artikujve e rillogarit. Provuar live me modelin në 4 gjuhë/forma dhe 4 raste pa ulje (pa ofertë, e kërkuar por e refuzuar, e tërhequr, për produkt tjetër). Jo për porositë që i dërgohen webit të biznesit; Agjenti vetë nuk zbaton ulje; aplikacioni native ende nuk e dërgon as e shfaq"],
       ["po", "Verifiko porosinë"],
       ["po", "Kërko porositë"],
       ["po", "Ndiz porositë për biznesin"],

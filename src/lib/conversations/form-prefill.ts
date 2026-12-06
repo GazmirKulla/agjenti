@@ -35,7 +35,10 @@ export type Prefill = {
   product?: OrderProduct | null;
   /** Its variant, choices, extras and fields the AI is sure of, checked against the product. */
   selection?: PrefillSelection | null;
+  /** The discount someone of the business offered the customer and the customer took, with its words (order form only). */
+  discount?: PrefillDiscount | null;
 };
+export type PrefillDiscount = { kind: "per_item" | "order" | "percent"; value: number; evidence: string };
 
 const FORM_FIELDS: Record<FormKind, PrefillKey[]> = {
   order: ["product_id", "quantity", "name", "phone", "city", "address", "note"],
@@ -120,8 +123,29 @@ function workflowFieldLabels(processes: ConversationContext["processes"]) {
  * stays tolerant, field by field: checkValue keeps a value only when it fits its field, and a bad field is
  * dropped without losing the others, so the contract only describes the shape here.
  */
-export const prefillContract = z.object(Object.fromEntries(PREFILL_FIELDS.map((key) => [key, z.object({ value: z.string(), evidence: z.string() })])));
+export const prefillContract = z.object({
+  ...Object.fromEntries(PREFILL_FIELDS.map((key) => [key, z.object({ value: z.string(), evidence: z.string() })])),
+  // The offer, by meaning: what kind of discount, how much, for which catalog product ("" for the whole order) and the words it was made in.
+  discount: z.object({ kind: z.enum(["none", "per_item", "order", "percent"]), value: z.number(), product_id: z.string(), evidence: z.string() }),
+});
 const schema = modelJsonSchema(prefillContract);
+
+const folded = (text: string) => text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * The offer the model read, kept only when it holds together: a known kind and a sensible value, words that really are
+ * in the conversation, and the product of this order (or the whole order). The owner still sees and confirms it.
+ */
+export function checkDiscount(raw: unknown, input: { conversation: string; productId?: string }): PrefillDiscount | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { kind, value, product_id: productId, evidence } = raw as Record<string, unknown>;
+  if (kind !== "per_item" && kind !== "order" && kind !== "percent") return null;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 9_999_999_999 || kind === "percent" && value > 100) return null;
+  const words = typeof evidence === "string" ? evidence.trim().slice(0, 200) : "";
+  if (words.length < 2 || !folded(input.conversation).includes(folded(words))) return null;
+  if (typeof productId === "string" && productId && productId !== input.productId) return null;
+  return { kind, value: Math.round(value * 100) / 100, evidence: words };
+}
 
 /** Null when the conversation is not in this business. */
 export async function prefillForm(db: SupabaseClient, businessId: string, conversationId: string, kind: FormKind): Promise<Prefill | null> {
@@ -151,6 +175,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
   const collected = collectedValues(context, kind);
 
   const model: Partial<Record<PrefillKey, { value: string; evidence: string }>> = {};
+  let offered: unknown = null;
   if (lines.length && process.env.OPENAI_API_KEY) {
     const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 40_000, maxRetries: 0 });
     const result = await client.responses.create({
@@ -175,11 +200,13 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
       const value = checkValue(key, raw[key]?.value, { products: catalog, services, today });
       if (value) model[key] = { value, evidence: typeof raw[key]?.evidence === "string" ? String(raw[key].evidence).trim() : "" };
     }
+    if (kind === "order") offered = raw.discount;
   }
 
   const { fields, missing } = mergePrefill({ kind, collected, model, optional: context.forms.order.optionalCustomer });
   if (fields.name?.source === "agjenti" && context.contact.name?.source === "channel") fields.name = { ...fields.name, source: "kanali" };
   const productId = fields.product_id?.value;
+  const discount = kind === "order" ? checkDiscount(offered, { conversation: lines.join("\n"), productId }) : null;
   const picked = kind === "order" && productId
     ? await pickSelection(db, businessId, productId, { lines, today, started }).catch((error: unknown) => {
         // The form still opens with everything else; the owner picks the choices.
@@ -194,6 +221,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
     workflowFields,
     scanned: lines.length,
     ...(picked ? picked : {}),
+    ...(kind === "order" ? { discount } : {}),
   };
 }
 

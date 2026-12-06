@@ -14,6 +14,25 @@ export type ManualOrderLine = {
   selection?: OrderSelection | null;
 };
 
+/**
+ * What comes off the order, as the owner confirmed it: per_item (value off each item, times the quantity), order
+ * (value off the whole order) or percent (of the items). The database computes the amount and never lets it exceed
+ * the items; evidence is the words of the conversation it was read from, when it was.
+ */
+export type OrderDiscount = { kind: "per_item" | "order" | "percent"; value: number; evidence?: string };
+export const DISCOUNT_KINDS: OrderDiscount["kind"][] = ["per_item", "order", "percent"];
+
+/** A discount from a request body, or null for none; undefined when it is malformed. */
+export function readDiscount(raw: unknown): OrderDiscount | null | undefined {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const { kind, value, evidence } = raw as Record<string, unknown>;
+  if (!DISCOUNT_KINDS.includes(kind as OrderDiscount["kind"]) || typeof value !== "number" || !Number.isFinite(value) || value <= 0
+    || kind === "percent" && value > 100 || evidence !== undefined && typeof evidence !== "string") return undefined;
+  const words = typeof evidence === "string" ? evidence.trim().slice(0, 200) : "";
+  return { kind: kind as OrderDiscount["kind"], value: Math.round(value * 100) / 100, ...(words ? { evidence: words } : {}) };
+}
+
 type OrderHeader = {
   businessId: string;
   userId: string;
@@ -21,6 +40,7 @@ type OrderHeader = {
   customer: { name: string; phone: string; city: string; address: string };
   note: string;
   requestKey: string;
+  discount?: OrderDiscount | null;
 };
 
 export const MAX_ORDER_LINES = 10;
@@ -51,6 +71,8 @@ const errors: Record<string, [string, number]> = {
   invalid_selection: ["Një zgjedhje nuk është më mes vlerave të produktit. Rifresko formularin.", 409],
   invalid_lines: [`Porosia duhet të ketë nga 1 deri në ${MAX_ORDER_LINES} artikuj.`, 400],
   mixed_currency: ["Të gjithë artikujt e porosisë duhet të kenë të njëjtën monedhë.", 400],
+  invalid_discount: ["Ulja nuk vlen: duhet të jetë më e madhe se zero dhe jo më shumë se vlera e artikujve (përqindja deri në 100).", 400],
+  discount_website: ["Kjo porosi i dërgohet webit të biznesit dhe çmimin e llogarit ai: ulja nuk zbatohet këtu. Shënoje te shënimi ose zbatoje te webi.", 409],
 };
 
 /** RPC error → message; a line error (`selection_required:2`) names the item when the order has several. */
@@ -78,6 +100,7 @@ export async function createManualOrderLines(input: ManualOrderLinesInput): Prom
     p_customer: input.customer,
     p_note: input.note,
     p_request_key: input.requestKey,
+    p_discount: input.discount ?? null,
   });
   if (error || typeof data !== "string") return manualOrderError(error?.message, input.lines.length);
   return { orderId: data, orderNumber: await readOrderNumber(input.businessId, data) };

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { dispatchManualOrder } from "@/lib/orders/dispatch";
-import { createManualOrderLines, MAX_ORDER_LINES, type ManualOrderLine, type OrderSelection } from "@/lib/orders/manual";
+import { createManualOrderLines, MAX_ORDER_LINES, readDiscount, type ManualOrderLine, type OrderSelection } from "@/lib/orders/manual";
 
 type Context = { params: Promise<{ id: string; conversationId: string }> };
 const field = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -67,6 +67,9 @@ export async function POST(request: Request, context: Context) {
   const lines = readLines(body);
   if (typeof lines === "string") return NextResponse.json({ error: lines }, { status: 400 });
   if (requestKey.length < 8) return NextResponse.json({ error: "Kërkesë e pavlefshme. Rifresko faqen." }, { status: 400 });
+  // The discount the owner confirmed (app 0.3.x sends none); the database computes the amount.
+  const discount = readDiscount(body?.discount);
+  if (discount === undefined) return NextResponse.json({ error: "Ulja nuk është e vlefshme." }, { status: 400 });
   try {
     const result = await createManualOrderLines({
       businessId,
@@ -76,6 +79,7 @@ export async function POST(request: Request, context: Context) {
       customer: { name: field(customer.name, 120), phone: field(customer.phone, 40), city: field(customer.city, 120), address: field(customer.address, 300) },
       note: field(body?.note, 1000),
       requestKey,
+      discount,
     });
     if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
     // The order is saved; sending it to the business website is recorded on its own and never repeated.

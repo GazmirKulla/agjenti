@@ -180,6 +180,36 @@ exports[`form prefill contracts (Zod) give the model the schemas they were prove
     "value",
     "evidence"
    ]
+  },
+  "discount": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "per_item",
+      "order",
+      "percent"
+     ]
+    },
+    "value": {
+     "type": "number"
+    },
+    "product_id": {
+     "type": "string"
+    },
+    "evidence": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "value",
+    "product_id",
+    "evidence"
+   ]
   }
  },
  "required": [
@@ -193,7 +223,8 @@ exports[`form prefill contracts (Zod) give the model the schemas they were prove
   "service_id",
   "date",
   "time",
-  "note"
+  "note",
+  "discount"
  ]
 }"
 `;

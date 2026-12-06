@@ -2,7 +2,7 @@
 titulli: Plotësimi i formave nga biseda
 perdorimi: Te Inbox-i (web dhe aplikacioni), kur pronari hap «Krijo porosi», «Cakto takim» ose «Ruaj kontaktin»: lexon bisedën dhe plotëson formën që pronari e kontrollon para se ta ruajë.
 merr: Llojin e formës, datën e sotme, katalogun e produkteve ose shërbimeve me id, fushat që kërkon workflow-i i biznesit, të dhënat e mbledhura nga agjenti dhe mesazhet e fundit të bisedës.
-kthen: Vlerat për çdo fushë të formës (bosh kur nuk dihen), me citimin nga biseda për secilën, dhe një shënim me detajet e tjera që kërkon workflow-i.
+kthen: Vlerat për çdo fushë të formës (bosh kur nuk dihen), me citimin nga biseda për secilën, një shënim me detajet e tjera që kërkon workflow-i dhe, për porosinë, uljen që biznesi i ofroi klientit (lloji, vlera, produkti dhe citimi).
 modeli: assistant
 kodi: src/lib/conversations/form-prefill.ts
 ---
@@ -23,3 +23,8 @@ Rules:
 - "phone": as the customer wrote it, digits with an optional leading +. "email": only a real address.
 - "note": a short note in Albanian with the other details the workflow asks for (from "workflow_fields") or that the customer asked for, such as size, colour, variant, wishes or delivery time, as "Etiketa: vlera" separated by "; ". Empty when there are none.
 - "evidence": for each filled field, the short words from the conversation it came from (at most 80 characters). Empty when the field is empty.
+- "discount" (order form only; for any other form kind is "none"): a lower price that the business (lines "biznesi" or "agjenti") offered this customer in this conversation for what they are ordering, and that the customer did not turn down. What the customer asked for but the business did not grant is not a discount; neither is a general promotion text that was not offered to this customer, nor an offer the business later withdrew or replaced (use the latest one). An offer with a condition (a quantity, a payment, a date) counts only when the order, as the conversation shows it, meets that condition.
+  - "kind": "per_item" when an amount comes off each item (for each piece, per product); "order" when an amount comes off the whole order once; "percent" when it is a percentage; "none" when there is no such offer.
+  - "value": the amount in the order's currency, or the percentage (20 for 20%). When the business gave a new price for each item instead of an amount off ("for you 1800 instead of 2000"), use "per_item" with the difference, only when the catalog price of that product is known; otherwise "none". 0 when "kind" is "none".
+  - "product_id": the catalog id of the product the offer is for, or "" when it applies to the whole order whatever is in it.
+  - "evidence": the words of the offer copied exactly from the conversation, as they were written (at most 120 characters). "" when "kind" is "none".

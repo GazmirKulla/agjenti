@@ -62,6 +62,18 @@ function orderLines(rows: OrderItemRow[] | null, fields: BusinessField[] = []) {
     });
 }
 
+/** How the order's discount was given: per item, on the order or a percentage (payload.discount, set by the database). */
+function discountLabel(raw: unknown, currency?: string | null) {
+  const d = raw && typeof raw === "object" ? raw as { kind?: unknown; value?: unknown } : null;
+  const value = typeof d?.value === "number" ? d.value : null;
+  if (value == null) return "";
+  return d?.kind === "per_item" ? ` (${money(value, currency ?? undefined)} për copë)` : d?.kind === "percent" ? ` (${value}%)` : "";
+}
+function discountEvidence(raw: unknown) {
+  const evidence = raw && typeof raw === "object" ? (raw as { evidence?: unknown }).evidence : null;
+  return typeof evidence === "string" && evidence.trim() ? `«${evidence.trim()}»` : "";
+}
+
 export default async function OrdersPage({
   params,
   searchParams,
@@ -83,7 +95,7 @@ export default async function OrdersPage({
       const query = db.from("orders").select(columns).eq("business_id", businessId);
       return id ? query.eq("id", id).limit(1) : query.order("created_at", { ascending: false }).limit(1000);
     };
-    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
     type Orders = NonNullable<typeof result.data>;
     if (!result.error) return result.data;
     // Older schemas lack the submission rejection and fulfillment fields.
@@ -199,6 +211,7 @@ export default async function OrdersPage({
                     <span>{fulfillment?.fee != null ? "Totali me dërgesën" : o.external_system ? "Totali, pa transportin" : "Totali"}</span>
                     <strong>{money(o.total_amount, o.currency)}</strong>
                     {fulfillment?.fee != null && <small>Artikujt {money(fulfillment.itemsTotal ?? Number(o.total_amount) - fulfillment.fee, o.currency)} · Dërgesa {fulfillment.fee ? money(fulfillment.fee, o.currency) : "falas"}</small>}
+                    {o.discount_amount != null && <small>Me ulje: −{money(o.discount_amount, o.currency)}</small>}
                     <StatusBadge status={o.status} />
                   </div>
                 </header>
@@ -245,10 +258,17 @@ export default async function OrdersPage({
                     {typeof o.note === "string" && o.note ? (
                       <div className="order-note"><Icon name="file" size={14} /><p>{o.note}</p></div>
                     ) : null}
-                    {items.length > 1 && (
+                    {(items.length > 1 || o.discount_amount != null) && (
                       <div className="order-items-sum">
                         <span>Totali i artikujve</span>
-                        <strong>{money(o.total_amount, o.currency)}</strong>
+                        <strong>{money(o.items_amount ?? o.total_amount, o.currency)}</strong>
+                      </div>
+                    )}
+                    {/* The discount the owner confirmed when recording the order, with the words of the offer when it was read from the conversation. */}
+                    {o.discount_amount != null && (
+                      <div className="order-items-sum order-discount">
+                        <span>Ulja{discountLabel(o.discount, o.currency)}{discountEvidence(o.discount) && <q> {discountEvidence(o.discount)}</q>}</span>
+                        <strong>−{money(o.discount_amount, o.currency)}</strong>
                       </div>
                     )}
                     {(movements.get(o.id) ?? []).length > 0 && (

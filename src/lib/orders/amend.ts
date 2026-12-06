@@ -56,6 +56,7 @@ const errors: Record<string, [string, number]> = {
   fulfillment_external: ["Kjo mënyrë dorëzimi është e webit të biznesit: tarifën e jep webi dhe ndryshohet atje.", 409],
   delivery_details_required: ["Mungon një e dhënë e detyrueshme e kësaj mënyre dorëzimi (p.sh. adresa).", 400],
   invalid_fulfillment: ["Të dhënat e dorëzimit nuk janë të vlefshme.", 400],
+  invalid_discount: ["Me këta artikuj, ulja e porosisë do ta çonte totalin nën zero. Ndrysho artikujt ose krijo një porosi të re.", 409],
 };
 /** The website's own refusal codes, in the owner's words. */
 const websiteRefusals: Record<string, string> = {
