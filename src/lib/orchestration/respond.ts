@@ -14,10 +14,15 @@ import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summar
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
 import { ReplyUnavailable } from "./reading-failure";
 
-/** Prompt text: prompts/agjenti-i-klienteve/pjeset/paraqitja.md (shared with the owner's reply suggestion) */
-export const REPLY_LAYOUT_PROMPT = () => prompt("agjenti-i-klienteve/pjeset/paraqitja");
+/** How the business's replies read, shared with the owner's reply suggestion so both talk alike:
+ * prompts/agjenti-i-klienteve/pjeset/biseda.md (what the conversation settled is not presented again) and
+ * prompts/agjenti-i-klienteve/pjeset/paraqitja.md (the layout on a phone). */
+export const CUSTOMER_REPLY_PARTS = () => ({
+  biseda: prompt("agjenti-i-klienteve/pjeset/biseda"),
+  paraqitja: prompt("agjenti-i-klienteve/pjeset/paraqitja"),
+});
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */
-export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit", { paraqitja: REPLY_LAYOUT_PROMPT() });
+export const CUSTOMER_REPLY_PROMPT = () => prompt("agjenti-i-klienteve/pergjigja-ndaj-klientit", CUSTOMER_REPLY_PARTS());
 
 /** The owner's confirmed instructions as a section of the model's instructions, under the platform contract. */
 export function ownerInstructionsSection(text: string) {

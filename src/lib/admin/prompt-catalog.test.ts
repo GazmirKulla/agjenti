@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({}) }));
 import { promptCatalog, PROMPT_AREAS } from "./prompt-catalog";
-import { CUSTOMER_REPLY_PROMPT, REPLY_LAYOUT_PROMPT } from "@/lib/orchestration/respond";
+import { CUSTOMER_REPLY_PARTS, CUSTOMER_REPLY_PROMPT } from "@/lib/orchestration/respond";
 import { OWNER_ASSISTANT_PROMPT } from "@/lib/business-assistant/service";
 import { SOURCE_EXTRACTION_PROMPT, ONBOARDING_EXTRACTION_PROMPT } from "@/lib/business-intelligence/normalization";
 import { SEMANTIC_SELECTION_PROMPT } from "@/lib/conversations/understanding/selection";
@@ -12,8 +12,9 @@ it("lists every prompt once, in a known area, with the text the code sends", () 
   expect(new Set(prompts.map((p) => p.id)).size).toBe(prompts.length);
   for (const prompt of prompts) expect(PROMPT_AREAS[prompt.area], prompt.id).toBeDefined();
   const reply = prompts.find((p) => p.id === "agjenti-i-klienteve/pergjigja-ndaj-klientit")!;
-  expect(reply.dynamic).toEqual(["paraqitja"]);
-  expect(CUSTOMER_REPLY_PROMPT()).toBe(reply.text.replace("{{paraqitja}}", REPLY_LAYOUT_PROMPT()));
+  expect(reply.dynamic).toEqual(["biseda", "paraqitja"]);
+  const parts = CUSTOMER_REPLY_PARTS();
+  expect(CUSTOMER_REPLY_PROMPT()).toBe(reply.text.replace("{{biseda}}", parts.biseda).replace("{{paraqitja}}", parts.paraqitja));
   expect(prompts.find((p) => p.id === "asistenti/prompti-kryesor")!.dynamic).toEqual(expect.arrayContaining(["modulet", "workflow"]));
 });
 

@@ -14,9 +14,10 @@ import { businessProcessContext } from "@/lib/discovery/business-process";
 import { loadBusinessProcess } from "@/lib/discovery/load-process";
 import { renderCatalogSlots } from "@/lib/orchestration/catalog-presentation";
 import { processGroundingContext } from "@/lib/orchestration/grounding-context";
-import { ownerInstructionsSection, REPLY_LAYOUT_PROMPT } from "@/lib/orchestration/respond";
+import { CUSTOMER_REPLY_PARTS, ownerInstructionsSection } from "@/lib/orchestration/respond";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
+import { chatBold } from "@/lib/instagram/bold-text";
 import { loadConversationContext, type ConversationContext } from "./context";
 import { FORM_KINDS, type FormKind } from "./form-prefill";
 import { z } from "zod";
@@ -112,7 +113,7 @@ export async function composeSuggestion(input: {
   if (remaining < 5_000 || !process.env.OPENAI_API_KEY?.trim()) throw new Error("suggestion_unavailable");
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: remaining, maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(input.policy)}\n${prompt("agjenti-i-klienteve/sugjerimi-per-pronarin", { paraqitja: REPLY_LAYOUT_PROMPT() })}${ownerInstructionsSection(input.instructions)}`,
+    instructions: `${communicationPolicyInstructions(input.policy)}\n${prompt("agjenti-i-klienteve/sugjerimi-per-pronarin", CUSTOMER_REPLY_PARTS())}${ownerInstructionsSection(input.instructions)}`,
     input: JSON.stringify({ channel: input.channel, conversation: input.lines.join("\n"), availableActions: input.allowed,
       business: input.business, thisConversation: input.thisConversation }),
     text: { format: { type: "json_schema", name: "owner_reply_suggestion", strict: true, schema: suggestionSchema } },
@@ -179,7 +180,9 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
         orderAwaitingConfirmation: Boolean(context.pendingOrder),
       },
     });
-    const reply = composed.reply ? renderCatalogSlots(composed.reply, catalogRows(sources.products), catalogRows(sources.services)).reply : "";
+    const rendered = composed.reply ? renderCatalogSlots(composed.reply, catalogRows(sources.products), catalogRows(sources.services)).reply : "";
+    // The chat's own bold mark, also when the model wrote Markdown: Instagram and WhatsApp would show the stars.
+    const reply = context.conversation.channel === "instagram" || context.conversation.channel === "whatsapp" ? chatBold(rendered) : rendered;
     const suggestion: ReplySuggestion = { ...composed, reply, basedOn: all.at(-1)?.id ?? null };
     await record(reply || suggestion.action ? "suggested" : suggestion.unanswered ? "unanswered" : "nothing_open", suggestion.action?.kind);
     return { suggestion };

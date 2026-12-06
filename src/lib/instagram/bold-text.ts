@@ -21,5 +21,10 @@ export function toBoldLetters(text: string) {
 
 /** *word* → bold letters, when the marks wrap text that starts and ends with a non-space on one line. */
 export function instagramBold(text: string) {
-  return text.replace(/(^|[^\p{L}\p{N}*])\*(?=\S)([^*\n]*?\S)\*(?![\p{L}\p{N}*])/gu, (_match, before: string, inner: string) => before + toBoldLetters(inner));
+  return chatBold(text).replace(/(^|[^\p{L}\p{N}*])\*(?=\S)([^*\n]*?\S)\*(?![\p{L}\p{N}*])/gu, (_match, before: string, inner: string) => before + toBoldLetters(inner));
+}
+
+/** Markdown **bold** written for a chat (Instagram, WhatsApp) becomes the chat's own *bold*; other stars stay. */
+export function chatBold(text: string) {
+  return text.replace(/(^|[^*])\*\*(?=\S)([^*\n]*?\S)\*\*(?!\*)/g, (_match, before: string, inner: string) => `${before}*${inner}*`);
 }
