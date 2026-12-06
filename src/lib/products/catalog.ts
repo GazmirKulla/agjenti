@@ -1,3 +1,4 @@
+import { productCurrencyName } from "./currencies";
 import type { BusinessWorkflow } from "@/lib/workflows/visual/business-workflow";
 import { priceMode, type PriceMode } from "./pricing";
 export type CatalogField = "is_active";
@@ -91,7 +92,7 @@ export function productMoney(amount: number | null, currency: string, price?: { 
   const mode = priceMode(price?.mode);
   if (mode === "request") return "Sipas kërkesës";
   if (amount == null || !Number.isFinite(amount)) return "Pa çmim";
-  const name = currency === "ALL" ? "Lekë" : currency;
+  const name = productCurrencyName(currency);
   const unit = price?.unit?.trim() ? ` / ${price.unit.trim()}` : "";
   const max = mode === "range" && price?.max != null && Number.isFinite(price.max) && price.max !== amount ? `–${amountText(price.max)}` : "";
   return `${mode === "from" ? "Nga " : ""}${amountText(amount)}${max} ${name}${unit}`;

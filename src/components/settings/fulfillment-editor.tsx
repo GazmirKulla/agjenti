@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { proposeFulfillment, saveFulfillment } from "@/lib/settings/fulfillment-actions";
 import type { KnowledgeSource } from "@/lib/fulfillment/from-knowledge";
+import { productCurrencyName } from "@/lib/products/currencies";
 import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
 import { Icon } from "@/components/dashboard/icon";
 import { SettingsCard } from "./card";
@@ -26,8 +27,11 @@ function newMethod(payments: PaymentMethod[]): FulfillmentMethod {
     customerFields: [{ key: "city", required: true }, { key: "address", required: true }], zones: [], paymentIds: payments.map(p => p.id) };
 }
 
-/** The whole Dorëzimi dhe pagesa card: the editor, with "Plotëso nga njohuritë" in the card's header. */
-export function FulfillmentEditor({ slug, initial, card }: { slug: string; initial: FulfillmentConfig; card: { id: string; icon: string; title: string; description: string } }) {
+/**
+ * The whole Dorëzimi dhe pagesa card: the editor, with "Plotëso nga njohuritë" in the card's header. `currencies`: the
+ * other currencies the business's products are priced in; each method then takes its own fees for them (no conversion).
+ */
+export function FulfillmentEditor({ slug, initial, card, currencies = [] }: { slug: string; initial: FulfillmentConfig; card: { id: string; icon: string; title: string; description: string }; currencies?: string[] }) {
   const [config, setConfig] = useState<FulfillmentConfig>(initial);
   const [status, setStatus] = useState<{ error?: string; success?: string }>({});
   const [pending, start] = useTransition();
@@ -55,6 +59,18 @@ export function FulfillmentEditor({ slug, initial, card }: { slug: string; initi
 
   const zoneSet = (m: FulfillmentMethod, id: string, patch: Partial<FulfillmentMethod["zones"][number]>) =>
     setMethod(m.id, { zones: m.zones.map(x => x.id === id ? { ...x, ...patch } : x) });
+  // The method's own fees are in lek; other currencies have the owner's own amounts.
+  const others = [...new Set([...currencies, ...config.methods.flatMap(m => [...Object.keys(m.otherFees ?? {}), ...m.zones.flatMap(z => Object.keys(z.otherFees ?? {}))])])]
+    .filter(c => c !== "ALL").sort();
+  const inLek = others.length ? ` (${productCurrencyName("ALL")})` : "";
+  const setOther = (m: FulfillmentMethod, code: string, patch: { flatFee?: number | null; freeAbove?: number | null }) =>
+    setMethod(m.id, { otherFees: { ...m.otherFees, [code]: { ...m.otherFees?.[code], ...patch } } });
+  const setZoneOther = (m: FulfillmentMethod, zone: FulfillmentMethod["zones"][number], code: string, fee: number | null) => {
+    const next = { ...zone.otherFees };
+    if (fee === null) delete next[code]; else next[code] = fee;
+    zoneSet(m, zone.id, { otherFees: next });
+  };
+  const zoneColumns = others.length ? { "--zone-currencies": others.map(() => "minmax(0, 1fr)").join(" ") } as React.CSSProperties : undefined;
 
   const fill = <button type="button" className="btn btn-ghost btn-small" disabled={pending} onClick={propose}
     title="Agjenti lexon njohuritë dhe propozon mënyrat, tarifat dhe pagesat që përshkruajnë. Asgjë nuk ruhet pa Ruaj.">
@@ -97,16 +113,25 @@ export function FulfillmentEditor({ slug, initial, card }: { slug: string; initi
             setMethod(m.id, { feeMode, flatFee: feeMode === "flat" ? m.flatFee ?? 0 : null,
               zones: feeMode === "zone" && !m.zones.length ? [{ id: crypto.randomUUID(), label: "", fee: 0, eta: null, isFallback: false }] : m.zones });
           }}>{Object.entries(feeModes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          {m.feeMode === "flat" && <label>Shuma<input className="field" inputMode="decimal" defaultValue={m.flatFee ?? ""} onChange={e => setMethod(m.id, { flatFee: amount(e.target.value) })}/></label>}
-          <label>Falas mbi (opsionale)<input className="field" inputMode="decimal" defaultValue={m.freeAbove ?? ""} onChange={e => setMethod(m.id, { freeAbove: amount(e.target.value) })}/></label>
+          {m.feeMode === "flat" && <label>Shuma{inLek}<input className="field" inputMode="decimal" defaultValue={m.flatFee ?? ""} onChange={e => setMethod(m.id, { flatFee: amount(e.target.value) })}/></label>}
+          <label>Falas mbi ({others.length ? `${productCurrencyName("ALL")}, ` : ""}opsionale)<input className="field" inputMode="decimal" defaultValue={m.freeAbove ?? ""} onChange={e => setMethod(m.id, { freeAbove: amount(e.target.value) })}/></label>
+          {m.feeMode !== "none" && others.map(code => <div key={code} className={f.currencyFees}>
+            {m.feeMode === "flat" && <label>Shuma ({productCurrencyName(code)})<input className="field" inputMode="decimal" defaultValue={m.otherFees?.[code]?.flatFee ?? ""}
+              placeholder="Pa tarifë: e vendos stafi" onChange={e => setOther(m, code, { flatFee: amount(e.target.value) })}/></label>}
+            <label>Falas mbi ({productCurrencyName(code)}, opsionale)<input className="field" inputMode="decimal" defaultValue={m.otherFees?.[code]?.freeAbove ?? ""}
+              onChange={e => setOther(m, code, { freeAbove: amount(e.target.value) })}/></label>
+          </div>)}
           <label>Afati<input className="field" value={m.eta ?? ""} maxLength={120} placeholder="p.sh. 1–4 ditë pune" onChange={e => setMethod(m.id, { eta: e.target.value || null })}/></label>
         </div>
         {m.feeMode === "zone" && <div className={f.zones}>
-          <p className={f.hint}>Agjenti e lidh vendin që thotë klienti me një nga zonat. Shëno një zonë për «vendet e tjera».</p>
-          <div className={`${f.zoneRow} ${f.zoneHead}`} aria-hidden="true"><span>Zona</span><span>Tarifa</span><span>Afati</span><span>Vendet e tjera</span><span /></div>
-          {m.zones.map(z => <div key={z.id} className={f.zoneRow}>
+          <p className={f.hint}>Agjenti e lidh vendin që thotë klienti me një nga zonat. Shëno një zonë për «vendet e tjera».{others.length ? " Një porosi në monedhë tjetër pa tarifë të vendosur nuk merr tarifë nga Agjenti: e vendos stafi." : ""}</p>
+          <div className={`${f.zoneRow} ${f.zoneHead}`} style={zoneColumns} aria-hidden="true"><span>Zona</span><span>Tarifa{inLek}</span>
+            {others.map(code => <span key={code}>{productCurrencyName(code)}</span>)}<span>Afati</span><span>Vendet e tjera</span><span /></div>
+          {m.zones.map(z => <div key={z.id} className={f.zoneRow} style={zoneColumns}>
             <input className="field" aria-label="Zona" value={z.label} maxLength={80} placeholder="p.sh. Tiranë" onChange={e => zoneSet(m, z.id, { label: e.target.value })}/>
-            <input className="field" aria-label="Tarifa" placeholder="Tarifa" inputMode="decimal" defaultValue={z.fee} onChange={e => zoneSet(m, z.id, { fee: amount(e.target.value) ?? 0 })}/>
+            <input className="field" aria-label={`Tarifa${inLek}`} placeholder="Tarifa" inputMode="decimal" defaultValue={z.fee} onChange={e => zoneSet(m, z.id, { fee: amount(e.target.value) ?? 0 })}/>
+            {others.map(code => <input key={code} className="field" aria-label={`Tarifa (${productCurrencyName(code)})`} placeholder={productCurrencyName(code)} inputMode="decimal"
+              defaultValue={z.otherFees?.[code] ?? ""} onChange={e => setZoneOther(m, z, code, amount(e.target.value))}/>)}
             <input className="field" aria-label="Afati" value={z.eta ?? ""} maxLength={120} placeholder="Afati (opsional)" onChange={e => zoneSet(m, z.id, { eta: e.target.value || null })}/>
             <label className={f.fallback}><input type="radio" name={`fallback-${m.id}`} checked={z.isFallback} onChange={() => setMethod(m.id, { zones: m.zones.map(x => ({ ...x, isFallback: x.id === z.id })) })}/>
               <span className={f.mobileOnly}>Vendet e tjera</span></label>

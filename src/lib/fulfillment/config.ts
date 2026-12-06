@@ -2,14 +2,16 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { DELIVERY_FIELDS, forWebsiteOrders, fulfillmentConfigError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
 
 export * from "./model";
+/** Other-currency fees as stored (save_fulfillment_config keeps them well formed); absent when there are none. */
+const fees = (value: unknown) => Boolean(value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length);
 const num = (value: unknown) => value === null || value === undefined || value === "" ? null : Number(value);
 
 /** The whole configuration, active and inactive, in the owner's order. */
 export async function readFulfillmentConfig(businessId: string): Promise<FulfillmentConfig> {
   const db = createServiceSupabase();
   const [methods, zones, payments, links] = await Promise.all([
-    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,eta,notes,customer_fields,position,external_id").eq("business_id", businessId).order("position"),
-    db.from("fulfillment_zones").select("id,method_id,label,fee,eta,is_fallback,position").eq("business_id", businessId).order("position"),
+    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,fee_currency,other_fees,eta,notes,customer_fields,position,external_id").eq("business_id", businessId).order("position"),
+    db.from("fulfillment_zones").select("id,method_id,label,fee,eta,is_fallback,position,other_fees").eq("business_id", businessId).order("position"),
     db.from("payment_methods").select("id,kind,label,instructions,is_active,position,external_id").eq("business_id", businessId).order("position"),
     db.from("fulfillment_method_payments").select("method_id,payment_method_id").eq("business_id", businessId),
   ]);
@@ -17,10 +19,12 @@ export async function readFulfillmentConfig(businessId: string): Promise<Fulfill
   return {
     methods: (methods.data ?? []).map(m => ({
       id: m.id, kind: m.kind, label: m.label, isActive: m.is_active, feeMode: m.fee_mode, flatFee: num(m.flat_fee), freeAbove: num(m.free_above),
+      feeCurrency: m.fee_currency ?? "ALL", ...(fees(m.other_fees) ? { otherFees: m.other_fees } : {}),
       eta: m.eta, notes: m.notes,
       customerFields: (Array.isArray(m.customer_fields) ? m.customer_fields : []).filter((f: { key?: unknown }) => DELIVERY_FIELDS.includes(f?.key as DeliveryFieldKey))
         .map((f: { key: DeliveryFieldKey; required?: unknown }) => ({ key: f.key, required: f.required === true })),
-      zones: (zones.data ?? []).filter(z => z.method_id === m.id).map(z => ({ id: z.id, label: z.label, fee: Number(z.fee), eta: z.eta, isFallback: z.is_fallback })),
+      zones: (zones.data ?? []).filter(z => z.method_id === m.id).map(z => ({ id: z.id, label: z.label, fee: Number(z.fee), eta: z.eta, isFallback: z.is_fallback,
+        ...(fees(z.other_fees) ? { otherFees: z.other_fees } : {}) })),
       paymentIds: (links.data ?? []).filter(l => l.method_id === m.id).map(l => l.payment_method_id),
       ...(m.external_id ? { externalId: m.external_id } : {}),
     })),
@@ -46,6 +50,13 @@ export async function readOrdersWebsite(businessId: string): Promise<string | nu
 export async function readOfferedFulfillment(businessId: string): Promise<{ config: FulfillmentConfig; website: string | null }> {
   const [config, website] = await Promise.all([readFulfillmentConfig(businessId), readOrdersWebsite(businessId)]);
   return { config: website ? forWebsiteOrders(config) : config, website };
+}
+
+/** The currencies other than lek the business's products are priced in: delivery takes its own fees for each. */
+export async function readOtherProductCurrencies(businessId: string): Promise<string[]> {
+  const { data, error } = await createServiceSupabase().from("products").select("currency").eq("business_id", businessId).neq("currency", "ALL").is("archived_at", null).limit(1000);
+  if (error) throw new Error("product_currencies_unavailable");
+  return [...new Set((data ?? []).map(row => String(row.currency)))].sort();
 }
 
 export async function saveFulfillmentConfig(businessId: string, config: FulfillmentConfig) {

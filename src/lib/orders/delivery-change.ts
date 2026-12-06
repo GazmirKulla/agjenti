@@ -71,8 +71,9 @@ export async function prepareDeliveryChange(businessId: string, input: Input): P
     else if (f.required) throw new DeliveryChangeError(`${method.label} kërkon edhe: ${f.key}.`);
   }
   const items = Number(order.items_amount ?? order.total_amount ?? 0);
-  const fee = quoteFulfillment(method, zone?.id ?? null, items) ?? 0;
   const currency = typeof order.currency === "string" ? order.currency : null;
+  const fee = quoteFulfillment(method, zone?.id ?? null, items, currency);
+  if (fee === null) throw new DeliveryChangeError(`${method.label} nuk ka tarifë në ${currency ?? "monedhën e porosisë"}. Shtoje te Porositë → Cilësimet → Dorëzimi dhe pagesa.`);
   const before = describe(current?.label ?? null, current?.zone ?? null, currentPayment?.label ?? null, (order.delivery ?? order.customer) as Record<string, unknown> | null);
   const after = describe(method, zone?.label ?? null, payment?.label ?? null, fields);
   const oldFee = order.fulfillment_fee === null ? null : Number(order.fulfillment_fee);

@@ -53,6 +53,7 @@ const errors: Record<string, [string, number]> = {
   fulfillment_changed: ["Mënyra, zona ose pagesa nuk është (më) te Dorëzimi dhe pagesa i biznesit.", 409],
   fulfillment_unavailable: ["Biznesi nuk ka mënyra dorëzimi të konfiguruara te Porositë → Cilësimet → Dorëzimi dhe pagesa.", 409],
   fulfillment_not_allowed: ["Një produkt i porosisë nuk dërgohet me këtë mënyrë.", 409],
+  fulfillment_fee_currency: ["Mënyra e dorëzimit nuk ka tarifë në monedhën e porosisë. Shtoje te Dorëzimi dhe pagesa.", 409],
   fulfillment_external: ["Kjo mënyrë dorëzimi është e webit të biznesit: tarifën e jep webi dhe ndryshohet atje.", 409],
   delivery_details_required: ["Mungon një e dhënë e detyrueshme e kësaj mënyre dorëzimi (p.sh. adresa).", 400],
   invalid_fulfillment: ["Të dhënat e dorëzimit nuk janë të vlefshme.", 400],

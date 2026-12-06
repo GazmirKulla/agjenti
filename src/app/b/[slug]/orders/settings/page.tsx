@@ -7,7 +7,7 @@ import { FulfillmentEditor } from "@/components/settings/fulfillment-editor";
 import { OrdersOnWebsite, WebsiteFulfillment } from "@/components/settings/website-fulfillment";
 import { CourierConnection } from "@/components/settings/courier-connection";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { fromWebsite, readFulfillmentConfig, readOrdersWebsite } from "@/lib/fulfillment/config";
+import { fromWebsite, readFulfillmentConfig, readOrdersWebsite, readOtherProductCurrencies } from "@/lib/fulfillment/config";
 import { readCourierAccounts } from "@/lib/couriers/accounts";
 import { readOrderSettings } from "@/lib/settings/store";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
@@ -26,7 +26,7 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
   const access = await requireBusinessAccess(user.id, requested);
   if (!access) redirect("/auth/continue");
   const slug = access.business.slug;
-  const [{ localOrders, questions }, config, couriers, profile, behavior, ordersWebsite] = await Promise.all([
+  const [{ localOrders, questions }, config, couriers, profile, behavior, ordersWebsite, currencies] = await Promise.all([
     readOrderSettings(access.business.id),
     readFulfillmentConfig(access.business.id),
     readCourierAccounts(access.business.id).catch(() => [] as Awaited<ReturnType<typeof readCourierAccounts>>),
@@ -34,6 +34,7 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
     loadAgentBehavior(access.business.id),
     // undefined: the link could not be read, so neither the editor nor the website's note is shown as fact.
     readOrdersWebsite(access.business.id).catch(() => undefined),
+    readOtherProductCurrencies(access.business.id).catch(() => [] as string[]),
   ]);
   const website = fromWebsite(config);
   const elitePost = couriers.find(c => c.provider === "elite_post") ?? null;
@@ -57,7 +58,7 @@ export default async function OrderSettingsPage({ params }: { params: Promise<{ 
         </div>
       </SettingsCard></div>
       <div id="delivery">{ordersWebsite === null && !website
-        ? <FulfillmentEditor slug={slug} initial={config} card={{ ...deliveryCard, description: deliveryRules }}/>
+        ? <FulfillmentEditor slug={slug} initial={config} currencies={currencies} card={{ ...deliveryCard, description: deliveryRules }}/>
         : <SettingsCard {...deliveryCard} body description={ordersWebsite ? "Si dorëzohen dhe paguhen porositë që merr webi i biznesit." : deliveryRules}>
           {ordersWebsite === undefined ? <p className="muted-copy">Lidhja me webin nuk u lexua. Rifresko faqen.</p>
             : ordersWebsite ? <OrdersOnWebsite website={ordersWebsite} config={config} slug={slug}/> : <WebsiteFulfillment config={config}/>}

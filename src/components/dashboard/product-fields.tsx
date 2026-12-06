@@ -15,6 +15,7 @@ import { ProductDelivery } from "@/components/products/product-delivery";
 import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 import { filledFields } from "@/lib/products/readiness";
 import type { StockMode, StockSettings } from "@/lib/products/stock";
+import { PRODUCT_CURRENCIES, productCurrencyLabel } from "@/lib/products/currencies";
 
 type ProductFieldValues = {
   id?: string;
@@ -305,13 +306,11 @@ export function ProductFields({
           </label>
           <label className="form-label">
             Monedha
-            <input
-              name="currency"
-              className="field"
-              maxLength={3}
-              defaultValue={product?.currency ?? "ALL"}
-              required
-            />
+            <select name="currency" className="field" defaultValue={product?.currency ?? "ALL"} required>
+              {/* A code imported earlier that is not in the list stays chosen. */}
+              {[...PRODUCT_CURRENCIES, ...(product?.currency && !(PRODUCT_CURRENCIES as readonly string[]).includes(product.currency) ? [product.currency] : [])]
+                .map(code => <option key={code} value={code}>{productCurrencyLabel(code)}</option>)}
+            </select>
           </label>
           {mode !== "request" && (
             <label className="form-label">

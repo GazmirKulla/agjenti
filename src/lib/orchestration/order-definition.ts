@@ -217,7 +217,11 @@ export function checkoutFulfillment(definition: ProcessDefinition, facts: Record
     const key = digest(request);
     if (quotes?.[key] === undefined) throw new FulfillmentQuoteRequired(key, request);
     fee = quotes[key];
-  } else fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100);
+  } else {
+    // The basket's currency (one per order): a method without a fee in it gives none, and the order waits for staff.
+    const currency = parsed.map(l => l.currency).find((c): c is string => typeof c === "string") ?? null;
+    fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100, currency);
+  }
   if (fee === null) return;
   return { fee, snapshot: JSON.stringify({ methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fee, fields }) };
 }

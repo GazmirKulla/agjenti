@@ -157,6 +157,25 @@ describe("the delivery configuration", () => {
     expect(quoteFulfillment(none, null, 1000)).toBe(0);
     expect(quoteFulfillment({ ...none, feeMode: "flat", flatFee: 150 }, null, 1000)).toBe(150);
   });
+  it("a euro order uses the owner's euro fee, never a conversion, and gets none where there is no euro fee", () => {
+    const [byZone, none] = config.methods;
+    const euro = { ...byZone, otherFees: { EUR: { freeAbove: 50 } }, zones: byZone.zones.map(z => z.id === tirana ? { ...z, otherFees: { EUR: 2 } } : z) };
+    expect(quoteFulfillment(euro, tirana, 20, "EUR")).toBe(2);
+    expect(quoteFulfillment(euro, tirana, 60, "EUR")).toBe(0);
+    expect(quoteFulfillment(euro, other, 20, "EUR")).toBeNull();
+    expect(quoteFulfillment(euro, tirana, 1000, "ALL")).toBe(200);
+    expect(quoteFulfillment(byZone, tirana, 20, "EUR")).toBeNull();
+    expect(quoteFulfillment(none, null, 20, "EUR")).toBe(0);
+    const flat = { ...none, feeMode: "flat" as const, flatFee: 300, otherFees: { EUR: { flatFee: 3 } } };
+    expect(quoteFulfillment(flat, null, 20, "EUR")).toBe(3);
+    expect(quoteFulfillment(flat, null, 20, "USD")).toBeNull();
+    // The agent reads each currency's own fees, never one computed from lek.
+    expect(fulfillmentForAgent({ ...config, methods: [euro, none] })?.methods[0]).toMatchObject({ feeCurrency: "ALL",
+      feesInOtherCurrencies: { EUR: { fee: null, freeAbove: 50, zones: [{ label: "Tiranë", fee: 2 }, { label: "Të tjera", fee: null }] } } });
+    expect(fulfillmentConfigError({ ...config, methods: [euro, none] })).toBeNull();
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...flat, otherFees: { eur: { flatFee: 3 } } }] })).toBe("invalid_fee");
+    expect(fulfillmentConfigError({ ...config, methods: [{ ...flat, otherFees: { EUR: { flatFee: -3 } } }] })).toBe("invalid_fee");
+  });
   it("offers only active methods and payments", () => {
     const active = activeFulfillment({ payments: config.payments.map(p => p.id === bank ? { ...p, isActive: false } : p),
       methods: config.methods.map(m => m.id === pickup ? { ...m, isActive: false } : m) });
