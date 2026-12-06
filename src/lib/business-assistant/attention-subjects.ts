@@ -106,8 +106,8 @@ export async function loadAttentionDetail(slug: string, sourceId: string, reques
   const access = await requireBusinessAccess(user.id, slug);
   if (!access) throw new BriefingError(403);
   const businessId = access.business.id;
-  for (const module of source.kind === "order" ? ["inbox", "orders"] : ["inbox"]) {
-    const allowed = await db.rpc("current_user_module_allowed", { p_business: businessId, p_module: module });
+  for (const required of source.kind === "order" ? ["inbox", "orders"] : ["inbox"]) {
+    const allowed = await db.rpc("current_user_module_allowed", { p_business: businessId, p_module: required });
     if (allowed.error) throw new BriefingError(503);
     if (allowed.data !== true) throw new BriefingError(403);
   }
