@@ -1,4 +1,7 @@
 {
-  "note": "USD per million tokens. Fill from the provider's current price list before a paid run; a model missing here makes its cost unknown, never zero.",
-  "models": {}
+  "note": "USD per million tokens. Fill from the provider's current price list before a paid run; a model missing here makes its cost unknown, never zero. Verified 2026-12-06 on developers.openai.com/api/docs/pricing (Standard, short context <=272K): gpt-5.6-luna input 0.20, cached input 0.02, output 1.20 (cache writes 0.25 for 30m, 0.50 for 12h, which costOf does not count yet); gpt-5.5 input 5.00, cached input 0.50, output 30.00.",
+  "models": {
+    "gpt-5.6-luna": { "input": 0.2, "cachedInput": 0.02, "output": 1.2 },
+    "gpt-5.5": { "input": 5, "cachedInput": 0.5, "output": 30 }
+  }
 }
