@@ -7,7 +7,7 @@ import "./assistant-workspace.css";
 import "./assistant-page.css";
 import { businessGoals } from "./presentation";
 import { AgentEffectObservation, AgentInstructionNotice } from "./agent-configuration";
-import { AssistantAttention } from "./attention";
+import { AssistantFollowUps } from "./attention";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useDashboardLanguage } from "@/components/dashboard/language";
 import { AssistantHistory, useAssistantHistory } from "./history";
@@ -660,7 +660,7 @@ export function BusinessAssistant({
           {recovered && <div className="assistant-recovery" role="status"><strong>Plan i rikthyer — jo autorizim për ekzekutim</strong><p>{archive.view?.recovery?.message || "Gatishmëria e mëparshme është historike. Rishqyrto përpara çdo veprimi."}</p>
             <button type="button" disabled={Boolean(busy)} onClick={() => { setText(`Rishqyrto planin e ruajtur dhe përgatit propozim të ri, pa ekzekutuar ose publikuar: ${archive.view?.plan?.snapshot.request ?? ""}`); composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus(); }}>Rishqyrto me {agentName}</button></div>}
           {archive.view?.before && <button type="button" disabled={Boolean(busy)} onClick={() => void archive.olderMessages()}>Mesazhe më të vjetra</button>}
-          <AssistantAttention key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen && !busy} onResume={resumeAttentionThread} />
+          <AssistantFollowUps key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen && !busy} onResume={resumeAttentionThread} />
           {mode === "text" && !history.length && !result && (
             <div className="assistant-welcome">
               {archive.previous && !archive.loading && <button type="button" className="assistant-continue" disabled={Boolean(busy)}

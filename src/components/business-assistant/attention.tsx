@@ -48,6 +48,69 @@ function Avatar({ item, size }: { item: AttentionItem; size: number }) {
   return <span className="attention-avatar attention-avatar-icon" aria-hidden="true"><Icon name={isDetector(item.kind) ? "orders" : otherIcon[item.kind] ?? "info"} size={18} /></span>;
 }
 
+/** Reads the business's follow-ups while `active`, again on a change, on focus and when the page is shown. `done`
+ * gets the snapshot, or null when it could not be read. */
+function useAttentionReads(slug: string, active: boolean, refresh: number, done: (snapshot: AttentionSnapshot | null) => void) {
+  const callback = useRef(done);
+  useEffect(() => { callback.current = done; });
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    let pending = false;
+    const controller = new AbortController();
+    async function read() {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
+      try {
+        const response = await fetch(`/api/business-assistant/attention?slug=${encodeURIComponent(slug)}`, {
+          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        });
+        if (!response.ok) throw Error("unavailable");
+        const data: AttentionSnapshot = await response.json();
+        if (alive) callback.current(data);
+      } catch { if (alive) callback.current(null); }
+      finally { pending = false; }
+    }
+    const unsubscribe = subscribeChanges(["assistant", "inbox", "business", "discovery"], read, true);
+    document.addEventListener("visibilitychange", read);
+    window.addEventListener("focus", read);
+    return () => { alive = false; controller.abort(); unsubscribe();
+      document.removeEventListener("visibilitychange", read); window.removeEventListener("focus", read); };
+  }, [slug, active, refresh]);
+}
+
+/** The Assistant's own unfinished plans, which it resumes; anything else, open in the business. */
+const ownKinds: AttentionItem["kind"][] = ["conversation", "operation_plan"];
+
+/** Words for what waits outside the Assistant: how many follow-ups, and how many customers wait for a reply. */
+export function followUpSummary(snapshot: Pick<AttentionSnapshot, "items" | "more" | "counts">) {
+  const others = snapshot.items.filter(item => !ownKinds.includes(item.kind));
+  const total = others.length + Object.values(snapshot.more ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
+  const waiting = snapshot.counts?.unanswered_customer ?? others.filter(item => item.kind === "unanswered_customer").length;
+  if (!total) return null;
+  return `${total} punë për t’u ndjekur${waiting ? ` · ${waiting === 1 ? "1 klient pret" : `${waiting} klientë presin`} përgjigje` : ""}`;
+}
+
+/**
+ * The Assistant: its own unfinished plans to resume, and one line for the rest, which opens the list on Aktiviteti.
+ * Nothing is recorded here: impressions and choices belong to the list where the items are gone through.
+ */
+export function AssistantFollowUps({ slug, active, onResume }: { slug: string; active: boolean; onResume: (conversationId: string) => void }) {
+  const [snapshot, setSnapshot] = useState<{ slug: string; data: AttentionSnapshot } | null>(null);
+  useAttentionReads(slug, active, 0, data => { if (data) setSnapshot({ slug, data }); });
+  const data = active && snapshot?.slug === slug ? snapshot.data : null;
+  if (!data) return null;
+  const own = data.items.filter(item => ownKinds.includes(item.kind));
+  const summary = followUpSummary(data);
+  if (!own.length && !summary) return null;
+  return <nav className="assistant-follow-ups" aria-label="Punët e hapura">
+    {own.map(item => item.conversationId
+      ? <button key={item.id} type="button" onClick={() => onResume(item.conversationId!)}><Icon name="history" size={16} /><span>Vazhdo: {item.title}</span></button>
+      : <Link key={item.id} href={item.href}><Icon name="history" size={16} /><span>{item.title}</span></Link>)}
+    {summary && <Link href={`/b/${encodeURIComponent(slug)}/activity`}><Icon name="bell" size={16} /><span>{summary}</span><Icon name="arrow" size={15} /></Link>}
+  </nav>;
+}
+
 export function AssistantAttention({ slug, active, onResume }: {
   slug: string; active: boolean; onResume: (conversationId: string) => void;
 }) {
@@ -82,30 +145,7 @@ export function AssistantAttention({ slug, active, onResume }: {
     } catch { setFeedbackError("Zgjedhja nuk u ruajt. Kontrollo lidhjen."); }
     finally { setSaving(null); }
   }
-  useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    let pending = false;
-    const controller = new AbortController();
-    async function read() {
-      if (pending || document.visibilityState !== "visible") return;
-      pending = true;
-      try {
-        const response = await fetch(`/api/business-assistant/attention?slug=${encodeURIComponent(slug)}`, {
-          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-        });
-        if (!response.ok) throw Error("unavailable");
-        const data: AttentionSnapshot = await response.json();
-        if (alive) { setLoaded({ slug, snapshot: data }); setError(false); setNow(Date.now()); }
-      } catch { if (alive) { setError(true); setLoaded(null); } }
-      finally { pending = false; }
-    }
-    const unsubscribe = subscribeChanges(["assistant", "inbox", "business", "discovery"], read, true);
-    document.addEventListener("visibilitychange", read);
-    window.addEventListener("focus", read);
-    return () => { alive = false; controller.abort(); unsubscribe();
-      document.removeEventListener("visibilitychange", read); window.removeEventListener("focus", read); };
-  }, [slug, active, refresh]);
+  useAttentionReads(slug, active, refresh, data => { setLoaded(data && { slug, snapshot: data }); setError(!data); setNow(Date.now()); });
 
   // Two panes once there is room for both; the list alone, then one item at a time, on a phone or in the side panel.
   useEffect(() => {
