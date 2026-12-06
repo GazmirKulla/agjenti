@@ -149,6 +149,8 @@ No second engine, model abstraction, memory, registry or evaluation framework is
 
 ## 6. Phase 2 (AI recommendations): proposal
 
+> **Superseded on 7 Dec** by `proactive-intelligence-phase-2-3-architecture.md`: Phase 2 reuses the reply suggestion on demand instead of a ranking call and a new table. That document's §12 also replaces the roadmap in §8.
+
 **Scope.** Rank and explain the items the monitor already verified, and attach one suggested next step per item. Nothing else:
 - no new situations, which are Phase 3;
 - no message text read, also Phase 3's input;
