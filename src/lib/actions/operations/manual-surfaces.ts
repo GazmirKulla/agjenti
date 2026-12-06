@@ -112,6 +112,7 @@ export const manualSurfaces = {
   "src/lib/products/order-preview-actions.ts#markOrderPreviewReviewed": {"exception": "The owner marks the preview of the agent's order as reviewed; an optional note on the product that never changes what is sold or how the agent orders."},
   "src/lib/products/actions.ts#createProduct": {"operation": "product.create"},
   "src/lib/products/actions.ts#updateProduct": {"operation": "product.edit"},
+  "src/lib/products/inline-actions.ts#updateProductContent": {"operation": "product.edit"},
   "src/lib/products/actions.ts#deleteProduct": {"operation": "product.delete"},
   "src/lib/products/actions.ts#linkExternalProduct": {"exception": "The owner links a product from the business website's catalog; prices, variants and choices come from the website and the database checks them."},
   "src/lib/products/linked-actions.ts#refreshLinkedProducts": {"exception": "The owner refreshes linked products from the business website's catalog; nothing is invented, only what the website declares is stored."},

@@ -18,6 +18,7 @@ import { formatDate } from "./format-date";
 import { productPhotos } from "@/lib/products/photos";
 import { ProductEditor } from "./editor";
 import { ProductPublishToggle } from "./publish-toggle";
+import { ProductContentDialog } from "./content-dialog";
 import type { OrderPreviewState } from "@/lib/orders/order-preview-load";
 import type { FieldUsage } from "@/lib/items/field-visibility";
 
@@ -52,6 +53,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   usePageAssistantContext({ entityType: "product", entityId: product.id, selectionLabel: product.name });
   const [tab, setTab] = useState<Tab>("overview");
   const [longText, setLongText] = useState(false);
+  const [editingContent, setEditingContent] = useState(false);
   const base = `/b/${slug}/products/${product.id}`;
   const edit = (anchor = "") => `${base}?edit=1${anchor}`;
   const status = catalogStatus(product);
@@ -148,6 +150,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
             <button type="button" className="btn btn-ghost btn-small" onClick={() => setTab("workflow")}>Rishiko <Icon name="arrow" size={14} /></button>
           </div>}
           <section className="panel product-detail-summary">
+            <button type="button" className="product-detail-content-edit" aria-label="Ndrysho emrin dhe përshkrimin" title="Ndrysho emrin dhe përshkrimin"
+              onClick={() => setEditingContent(true)}><Icon name="edit" size={15} /></button>
             <div className="product-detail-photo">
               {product.image_url ? <img src={product.image_url} alt={product.name} /> : <Icon name="image" size={40} />}
             </div>
@@ -161,7 +165,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
                 <p className={`product-detail-description${longDescription && !longText ? " is-clamped" : ""}`}>{descriptionText}</p>
                 {longDescription && <button type="button" className="product-detail-more" aria-expanded={longText} onClick={() => setLongText(v => !v)}>
                   {longText ? "Shfaq më pak" : "Shfaq më shumë"}</button>}
-              </> : <p className="product-detail-description muted-copy">Ende pa përshkrim. <Link className="inline-link" href={edit("#product-identity")}>Shto përshkrim →</Link></p>}
+              </> : <p className="product-detail-description muted-copy">Ende pa përshkrim. <button type="button" className="inline-link" onClick={() => setEditingContent(true)}>Shto përshkrim →</button></p>}
             </div>
             <dl className="product-detail-tiles">
               {(variants.length > 0 || choices.length > 0) && <div><Icon name="products" size={18} /><dt>Variantet</dt>
@@ -171,6 +175,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
               {ordersWebsite ? <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>Nga webi</dd></div>
                 : activeMethods.length > 1 && <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>{deliveryText}</dd></div>}
             </dl>
+            {editingContent && <ProductContentDialog slug={slug} product={product} onClose={() => setEditingContent(false)} />}
           </section>
 
           <div className="product-detail-columns">

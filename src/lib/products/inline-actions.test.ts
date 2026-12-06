@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({ user: vi.fn(), access: vi.fn(), from: vi.fn(), upd
 vi.mock("@/lib/tenant/access", () => ({ getSessionUser: m.user, requireBusinessAccess: m.access }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: m.from }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-import { updateCatalogField } from "./inline-actions";
+import { updateCatalogField, updateProductContent } from "./inline-actions";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const stamp = "2026-10-08T09:00:00.000Z";
@@ -83,5 +83,33 @@ describe("the catalog's quick change: public or draft", () => {
     writeFails = true;
     expect(await activate()).toEqual({ error: "Ndryshimi nuk u ruajt. Provo përsëri." });
     expect(product.is_active).toBe(false);
+  });
+});
+
+describe("the pencil on the product page: name and description alone", () => {
+  const edit = (change: Partial<Parameters<typeof updateProductContent>[1]> = {}) =>
+    updateProductContent("test", { id, name: "  Puzzle 1000  ", description: "Një puzzle me 1000 copë.\n\nPër të rritur.", updatedAt: stamp, ...change });
+  it("writes only the name and description, with tenant and revision guards", async () => {
+    expect((await edit()).success).toBeTruthy();
+    expect(Object.keys(m.update.mock.calls[0][0]).sort()).toEqual(["description", "name", "updated_at"]);
+    expect(product).toMatchObject({ name: "Puzzle 1000", description: "Një puzzle me 1000 copë.\n\nPër të rritur.", price_amount: 25, is_active: false });
+    expect(queries.at(-1)?.eq).toMatchObject({ business_id: "business", id, updated_at: stamp });
+  });
+  it("an empty description is cleared", async () => {
+    product.description = "e vjetër";
+    expect((await edit({ description: "   " })).success).toBeTruthy();
+    expect(product.description).toBeNull();
+  });
+  it("refuses a product changed meanwhile or in another business, and invalid content, without writing", async () => {
+    product.updated_at = "2026-10-08T09:05:00.000Z";
+    expect((await edit()).error).toMatch(/ndryshoi/);
+    product.updated_at = stamp; product.business_id = "victim";
+    expect((await edit()).error).toBeTruthy();
+    product.business_id = "business";
+    const writes = m.update.mock.calls.length;
+    for (const change of [{ name: " a " }, { name: "x".repeat(181) }, { description: "x".repeat(4001) }, { id: "nope" }, { updatedAt: "dje" }])
+      expect((await edit(change)).error).toBeTruthy();
+    expect(m.update.mock.calls.length).toBe(writes);
+    expect(product.name).toBe("Puzzle");
   });
 });

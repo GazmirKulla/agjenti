@@ -1,6 +1,6 @@
 import type { CommandActor } from "@/lib/actions/command-actor";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { productCatalogColumns, type ProductRow, type CatalogField } from "./catalog";
+import { PRODUCT_DESCRIPTION_MAX, PRODUCT_NAME_MAX, productCatalogColumns, type ProductRow, type CatalogField } from "./catalog";
 import { publishedBusinessWorkflow, type BusinessWorkflow } from "@/lib/workflows/visual/business-workflow";
 import { requireCatalogActivation } from "./activation";
 
@@ -39,4 +39,28 @@ export async function updateCatalogField(actor: CommandActor, change: Change): P
   if (saved.error) return { error: "Ndryshimi nuk u ruajt. Provo përsëri." };
   if (!saved.data) return { error: "Produkti ndryshoi ndërkohë. Rifresko listën dhe provo përsëri." };
   return { product: { ...saved.data, business_workflow: businessWorkflow } as ProductRow, success: "U ruajt." };
+}
+
+type ContentChange = { id: string; name: string; description: string; updatedAt: string };
+
+/**
+ * The product's content alone (name and description), from the pencil on the product page: everything else
+ * (price, variants, stock, photos, status) stays as it is, and a product changed meanwhile is not overwritten.
+ */
+export async function updateProductContent(actor: CommandActor, change: ContentChange): Promise<{ error?: string; success?: string }> {
+  if (!change || !uuid.test(change.id ?? "") || typeof change.name !== "string" || typeof change.description !== "string" ||
+    typeof change.updatedAt !== "string" || change.updatedAt.length > 50 || !Number.isFinite(Date.parse(change.updatedAt)))
+    return { error: "Ndryshimi nuk është i vlefshëm. Rifresko faqen." };
+  const name = change.name.trim(), description = change.description.trim();
+  if (name.length < 2) return { error: "Vendos emrin e produktit (të paktën 2 karaktere)." };
+  if (name.length > PRODUCT_NAME_MAX) return { error: `Emri mund të ketë deri në ${PRODUCT_NAME_MAX} karaktere.` };
+  if (description.length > PRODUCT_DESCRIPTION_MAX) return { error: `Përshkrimi mund të ketë deri në ${PRODUCT_DESCRIPTION_MAX} karaktere.` };
+  const updatedAt = new Date(Math.max(Date.now(), Date.parse(change.updatedAt) + 1)).toISOString();
+  const { data, error } = await createServiceSupabase().from("products")
+    .update({ name, description: description || null, updated_at: updatedAt })
+    .eq("business_id", actor.business.id).eq("id", change.id).eq("updated_at", change.updatedAt)
+    .select("id").maybeSingle();
+  if (error) return { error: "Ndryshimi nuk u ruajt. Provo përsëri." };
+  if (!data) return { error: "Produkti ndryshoi ose u hoq ndërkohë. Rifresko faqen dhe provo përsëri." };
+  return { success: "Përmbajtja u ruajt." };
 }

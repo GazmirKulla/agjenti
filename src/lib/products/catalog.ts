@@ -36,6 +36,9 @@ export type ProductRow = {
   created_at?: string;
   updated_at?: string;
 };
+/** The longest name and description a product keeps (the same as an import). */
+export const PRODUCT_NAME_MAX = 180;
+export const PRODUCT_DESCRIPTION_MAX = 4000;
 export const productCatalogColumns = "id,name,description,sku,image_url,photos,source,external_id,price_amount,price_mode,price_max,price_unit,currency,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at";
 export type Option = { id: string; name: string; description?: string | null; businessWorkflow?: BusinessWorkflow };
 /** Comes from the business website's catalog (linked there), not added here. */
