@@ -12,7 +12,7 @@
 export type CapabilityStatus = "po" | "pjes" | "jo";
 export type CapabilityModule = { name: string; items: [CapabilityStatus, string][] };
 
-export const capabilityReportUpdated = "2026-12-05";
+export const capabilityReportUpdated = "2026-12-06";
 
 export const customerCapabilities: CapabilityModule[] = [
   {
@@ -25,7 +25,8 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Mesazhet zanore të klientit: i kthen në tekst dhe i përgjigjet"],
       ["pjes", "Videot e klientit: kupton vetëm çfarë thuhet, jo figurën"],
       ["pjes", "Përgjigjet në gjuhën e klientit. Në matjen live të 4 dhjetorit, Agjenti iu përgjigj në shqip një pyetjeje në anglisht për garancinë dhe pagesën me kartë. Provat e reja për tërheqjen në anglisht dhe për shtypshkronjën në italisht kaluan kriteret e gjuhës."],
-      ["pjes", "Ndërton përgjigjen me rreshta: përshëndetja më vete, produkti në rresht të vetin me detajet poshtë, fjalët kyçe bold (WhatsApp *bold*, Instagram me shkronja bold Unicode që i shkruan serveri, Markdown në provë), titulli i fotos në paragraf më vete. Benchmark-u live më 4 dhjetor: një përgjigje në anglisht mbaroi me emrin e shërbimit në shqip në rresht më vete (1 herë nga 2). Live më 3 dhjetor (barriera) dilte një paragraf i vetëm me titullin e fotos ngjitur; rregulli i ri në prompt ende i paprovuar live"],
+      ["pjes", "Ndërton përgjigjen me rreshta: përshëndetja më vete, opsionet dhe faktet një për rresht (që nga 6 dhjetori produkti nuk paraqitet më si kartë me çmimin dhe detajet poshtë sa herë përmendet), fjalët kyçe bold (WhatsApp *bold*, Instagram me shkronja bold Unicode që i shkruan serveri, Markdown në provë), titulli i fotos në paragraf më vete. Benchmark-u live më 4 dhjetor: një përgjigje në anglisht mbaroi me emrin e shërbimit në shqip në rresht më vete (1 herë nga 2). Live më 3 dhjetor (barriera) dilte një paragraf i vetëm me titullin e fotos ngjitur; rregulli i ri në prompt ende i paprovuar live"],
+      ["pjes", "Flet si dikush që e mban mend bisedën: produktin, zgjedhjet, çmimin dhe detajet që biseda i ka sqaruar nuk i paraqet sërish (“kjo”, “ajo që zgjodhe”); i jep vetëm kur janë të reja, kur klienti i pyet sërish, krahason ose ndërron zgjedhje. Pyetjet e porosisë kërkojnë vetëm atë që mungon, pa ripërsëritur produktin; para konfirmimit të dhënat shfaqen një herë (te përmbledhja e serverit) me një pyetje të vetme. Bisedat reale të 3 dhjetorit tregonin produktin me çmimin në çdo fjali (“Paketa Parashkollore — 990 ALL”, rregulluar po atë ditë) dhe të dhënat e rezervimit dy herë para konfirmimit. 6 dhjetor, provë live me modelin (shared-ground.live, 4 gjuhë, 7/7), ende jo me klientë të vërtetë"],
       ["po", "Jep kontaktet, adresën dhe orarin e hapjes nga profili i biznesit (Agjenti → Biznesi); ditët dhe fushat që mungojnë i thotë si të panjohura (provuar live më 25 nëntor)"],
       ["po", "Ndalet kur ndërhyn stafi"],
       ["pjes", "Vazhdon bisedën pas stafit: modelet e dinë kush e shkroi çdo mesazh të biznesit (stafi, fushata, preferencat) dhe nuk e marrin pyetjen e stafit si pyetje të procesit (4 dhjetor). Kur klienti e kërkoi porosinë më herët në të njëjtën kërkesë (edhe kur ai turn dështoi) dhe pas mesazhit të stafit dërgon të dhënat, porosia niset nga kërkesa e tij (MF-62, 4 dhjetor; benchmark live 4/4). Ftesa e stafit vetë, pa kërkesë nga klienti, ende nuk e nis porosinë, dhe Agjenti nuk duhet të thotë se i shënoi"],

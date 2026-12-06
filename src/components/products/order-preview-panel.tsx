@@ -87,7 +87,6 @@ export function OrderPreviewPanel({ slug, productId, state, currency, process, e
           <ul className="order-preview-auto">
             {preview.automatic.map(key => <li key={key}><Icon name="check" size={15} /><span>{automaticLabels(preview, currency)[key]}</span></li>)}
           </ul>
-          <p className="muted-copy">Çfarë klienti ka thënë tashmë në bisedë, Agjenti nuk e pyet sërish.</p>
         </div>
         <div>
           <h3>I kërkohet klientit, me këtë radhë</h3>
