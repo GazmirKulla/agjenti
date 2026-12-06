@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The catalog sync stores the delivery the website declares (contract 2.1) without letting it fail the products' sync.
-const rpc = vi.fn(), recordSystem = vi.fn(), fetchCatalog = vi.fn(), updates: unknown[] = [];
+const rpc = vi.fn(), recordSystem = vi.fn(), fetchCatalog = vi.fn(), updates: unknown[] = [], keepPhoto = vi.fn(async (_b: string, url: string) => url);
+const linked = { id: "p1", name: "Bluzë", external_id: "x1", image_url: null as string | null };
 const query = (result: unknown) => {
   const chain: Record<string, unknown> = {};
   for (const name of ["select", "eq", "not", "in"]) chain[name] = () => chain;
@@ -10,10 +11,13 @@ const query = (result: unknown) => {
   return chain;
 };
 // One linked product, which the website no longer lists: the products' part of the sync is not what these tests check.
-vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: () => query({ data: [{ id: "p1", name: "Bluzë", external_id: "x1", image_url: null }], error: null }), rpc }) }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: () => query({ data: [linked], error: null }), rpc }) }));
 vi.mock("@/lib/tracking/system-events", () => ({ recordSystem: (...args: unknown[]) => recordSystem(...args) }));
 vi.mock("@/lib/integrations/zana", () => ({ fetchLinkedCatalogDocument: (...args: unknown[]) => fetchCatalog(...args) }));
-vi.mock("./photo-copy", () => ({ keepProductPhoto: async () => null }));
+vi.mock("./photo-copy", () => ({
+  keepProductPhoto: (businessId: string, url: string) => keepPhoto(businessId, url),
+  storedPhoto: (url: string) => url.startsWith("https://platform.test/storage/"),
+}));
 
 const { declaresDiscounts, describeSync, syncLinkedProducts } = await import("./linked-sync");
 
@@ -71,5 +75,32 @@ describe("the discounts the website's orders accept (contract 2.2)", () => {
     expect((await syncLinkedProducts({ businessId: "b", userId: "u" })).discounts).toBe("not_declared");
     expect(updates).toEqual([{ website_discounts: true }, { website_discounts: false }]);
     expect(recordSystem).toHaveBeenCalledWith("system.website_discounts", "declared", { businessId: "b", reason: undefined });
+  });
+});
+
+describe("the product's photo during the sync", () => {
+  const website = { id: "x1", name: "Bluzë", priceMode: "fixed", price: 1200, currency: "ALL", image: "https://db.store.test/p/new.jpg" };
+  beforeEach(() => {
+    rpc.mockReset(); recordSystem.mockReset(); fetchCatalog.mockReset(); updates.length = 0; keepPhoto.mockClear();
+    rpc.mockResolvedValue({ error: null });
+    fetchCatalog.mockResolvedValue({ currency: "ALL", products: [website] });
+  });
+  const photos = () => updates.filter((u): u is { image_url: string } => typeof u === "object" && u !== null && "image_url" in u);
+  it("replaces a website link that may have stopped working with the website's current photo, copied", async () => {
+    linked.image_url = "https://old-storage.test/p/old.jpg";
+    keepPhoto.mockResolvedValueOnce("https://platform.test/storage/p1.jpg");
+    expect((await syncLinkedProducts({ businessId: "b", userId: "u" })).synced).toBe(1);
+    expect(keepPhoto).toHaveBeenCalledWith("b", website.image);
+    expect(photos()).toEqual([{ image_url: "https://platform.test/storage/p1.jpg" }]);
+  });
+  it("keeps the photo the owner chose and leaves a link that is already the website's", async () => {
+    for (const current of ["https://platform.test/storage/own.jpg", website.image]) {
+      linked.image_url = current;
+      await syncLinkedProducts({ businessId: "b", userId: "u" });
+    }
+    expect(photos()).toEqual([]);
+    linked.image_url = null;
+    await syncLinkedProducts({ businessId: "b", userId: "u" });
+    expect(photos()).toEqual([{ image_url: website.image }]);
   });
 });

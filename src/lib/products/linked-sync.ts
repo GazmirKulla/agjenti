@@ -3,7 +3,7 @@ import { LinkedCatalogError, normalizeLinkedProduct } from "@/lib/integrations/l
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { readWebsiteFulfillment } from "@/lib/fulfillment/website";
 import { recordSystem } from "@/lib/tracking/system-events";
-import { keepProductPhoto } from "./photo-copy";
+import { keepProductPhoto, storedPhoto } from "./photo-copy";
 
 const errors: Record<string, string> = {
   unauthorized: "Nuk ke qasje në këtë biznes.",
@@ -82,8 +82,10 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
         p_currency: next.currency, p_variants: next.variants, p_spec: next.spec,
       });
       if (syncError) throw new Error(errors[syncError.message] ?? "Produkti nuk u përditësua nga webi.");
-      // A product without a photo takes the website's; one the owner chose is kept. A failed write leaves it as it was.
-      if (next.imageUrl && !product.image_url?.trim())
+      // A product without a photo takes the website's, kept in the platform's storage; one the owner chose (stored there)
+      // is kept. A bare link outside it came from the website and may have stopped working (a website that moved its
+      // storage), so it is replaced with the website's current photo. A failed write leaves it as it was.
+      if (next.imageUrl && (!product.image_url?.trim() || (!storedPhoto(product.image_url) && product.image_url !== next.imageUrl)))
         await db.from("products").update({ image_url: await keepProductPhoto(input.businessId, next.imageUrl) }).eq("id", product.id).eq("business_id", input.businessId).then(() => undefined, () => undefined);
       result.synced += 1;
     } catch (err) {
