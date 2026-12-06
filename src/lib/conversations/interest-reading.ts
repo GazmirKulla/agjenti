@@ -3,7 +3,7 @@ import { structured } from "@/lib/ai/model";
 import { z } from "zod";
 
 /** Prompt text: prompts/agjenti-i-klienteve/interesi-i-klientit.md */
-export const INTEREST_READING_PROMPT = () => prompt("agjenti-i-klienteve/interesi-i-klientit");
+export const INTEREST_READING_PROMPT = () => prompt("agjenti-i-klienteve/interesi-i-klientit", { interesi: prompt("agjenti-i-klienteve/pjeset/interesi") });
 
 export type InterestReading = { kind: "price" | "availability" | "contact" | "purchase"; summary: string };
 type History = { role: "user" | "assistant"; content: string }[];

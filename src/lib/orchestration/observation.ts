@@ -107,4 +107,4 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
 }
 
 /** Prompt text: prompts/agjenti-i-klienteve/kuptimi-i-mesazhit.md */
-export const observationInstructions = () => prompt("agjenti-i-klienteve/kuptimi-i-mesazhit");
+export const observationInstructions = () => prompt("agjenti-i-klienteve/kuptimi-i-mesazhit", { interesi: prompt("agjenti-i-klienteve/pjeset/interesi") });
