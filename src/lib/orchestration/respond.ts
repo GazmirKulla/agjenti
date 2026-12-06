@@ -139,6 +139,8 @@ export async function composeProcessReply(input: {
   const reviews = new Map(notices.flatMap(n => n.targetId && n.review?.length ? [[n.targetId, n.review] as const] : []));
   // The owner's instructions, communication and training go in the instructions with their authority; the input
   // keeps only data (sources, documents, history), so a sentence in a website, PDF or message cannot read as a rule.
+  // The static core comes first, so every business shares that prefix in the model's prompt cache; the policy and
+  // the core still precede the owner's section, which refers to them as "above".
   const { instructions: owner, communication, training, ...business } = input.context;
   const policy = communication ? parseCommunicationPolicy(communication) : undefined;
   const sendsPhotos = (policy?.productPhotos ?? "send") === "send";
@@ -146,7 +148,7 @@ export async function composeProcessReply(input: {
   const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos, separateAnswer, mayRemainSilent: input.mayRemainSilent };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
+    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
