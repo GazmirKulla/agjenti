@@ -199,7 +199,7 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             if (job.status === "prepared")
                 await sendPrepared(job);
             // A suspended turn committed without a message (the owner was asked) and was recorded with its commit.
-            else if (job.status !== "suspended")
+            else if (job.status !== "suspended" && job.status !== "ignored")
             {
                 await db.from("workflow_inbound_queue").update({ status: "ignored", leased_until: null }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", "processing").throwOnError();
                 await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "ignored", reason: skipped ?? "no_reply_prepared", mode: "live", ref: `job:${job.id}` }]);

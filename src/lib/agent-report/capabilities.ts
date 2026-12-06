@@ -19,6 +19,7 @@ export const customerCapabilities: CapabilityModule[] = [
     name: "Bisedat",
     items: [
       ["po", "Përgjigje automatike 24/7"],
+      ["pjes", "Përfundon pa mesazh kur klienti e mbyll qartë bisedën dhe nuk mbetet pyetje, konfirmim ose punë e hapur. Dy rastet e njohura kaluan në replay. Matja me modelin live dhe në prodhim mbetet për t’u bërë."],
       ["po", "Bashkon disa mesazhe të njëpasnjëshme"],
       ["po", "Postime, reels dhe story të shpërndara: lexon përshkrimin"],
       ["pjes", "Fotot që dërgon klienti: i ruan për porosinë, por nuk i shikon"],

@@ -6,7 +6,7 @@ import type { composeProcessReply } from "./respond";
 import { ReplyUnavailable } from "./reading-failure";
 import type { TurnEvent } from "./turn-domains";
 
-type Requests = NonNullable<Awaited<ReturnType<typeof openKnowledgeRequests>>>;
+type Requests = NonNullable<Awaited<ReturnType<typeof openKnowledgeRequests>>>["offers"];
 type Behavior = Awaited<ReturnType<typeof loadAgentBehavior>>;
 type Composed = Awaited<ReturnType<typeof composeProcessReply>>;
 export type MissingKnowledge = { requests: Requests; handoffMessage: string; mode: Behavior["missingKnowledge"] };
@@ -58,7 +58,7 @@ export function settleKnowledgeGap({ composed, missing, quoted, resume, othersTo
   // A resume whose question the customer no longer needs answered writes nothing; the server closes the wait.
   const resumeAnswered = Boolean(resume) && composed.resumeRelevant === true && Boolean(composed.reply.trim());
   if (resume) trace?.({ stage: "ai", label: "Knowledge resume", data: { linkId: resume.linkId, relevant: composed.resumeRelevant ?? null } });
-  if (!composed.reply.trim() && !suspended && !(resume && !resumeAnswered)) throw new ReplyUnavailable("empty_process_reply");
+  if (!composed.reply.trim() && !composed.noReply && !suspended && !(resume && !resumeAnswered)) throw new ReplyUnavailable("empty_process_reply");
   if (resume && !resumeAnswered) composed.reply = "";
   const gapHandoff = Boolean(unanswered) && missing?.mode === "handoff";
   if (gapHandoff && mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });

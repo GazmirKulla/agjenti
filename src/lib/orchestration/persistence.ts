@@ -11,6 +11,7 @@ export async function commitProcessCheckpoint(input: {
   expectedRevision: number;
   transition: Transition;
   lease: ProcessLease;
+  noReply?: true;
   reply?: { text: string; presentedTargetIds: string[] };
   /** A question the business's sources did not answer, recorded for the owner in the same transaction. Without a
    * reply the job ends there (no outgoing message). message: the stored customer message it came from. */
@@ -18,8 +19,8 @@ export async function commitProcessCheckpoint(input: {
   /** A resume after the owner answered: the wait is closed (resumed with a reply, superseded without) in the same transaction. */
   resume?: { linkId: string };
 }): Promise<{ replayed: boolean; state: Snapshot; revision: number; gap?: unknown }> {
-  if (input.gap && input.resume) throw new Error("invalid_checkpoint_request");
-  const { data, error } = await createServiceSupabase().rpc(input.gap ? "commit_process_knowledge_gap" : input.resume ? "commit_knowledge_resume" : "commit_process_checkpoint", {
+  if (input.gap && input.resume || input.noReply && (input.reply || input.gap || input.resume)) throw new Error("invalid_checkpoint_request");
+  const { data, error } = await createServiceSupabase().rpc(input.noReply ? "commit_process_silent_turn" : input.gap ? "commit_process_knowledge_gap" : input.resume ? "commit_knowledge_resume" : "commit_process_checkpoint", {
     ...(input.resume ? { p_link: input.resume.linkId } : {}),
     ...(input.gap ? { p_gap: { question: input.gap.question, requestId: input.gap.requestId }, p_message: input.gap.message,
       p_acknowledged: input.gap.acknowledged, p_handoff: input.gap.handoff } : {}),
@@ -31,8 +32,7 @@ export async function commitProcessCheckpoint(input: {
     p_event_hash: digest(input.event),
     p_revision: input.expectedRevision,
     p_state: input.transition.state,
-    p_reply: input.reply?.text ?? null,
-    ...(input.resume ? {} : { p_targets: input.reply?.presentedTargetIds ?? [] }),
+    ...(input.noReply ? {} : { p_reply: input.reply?.text ?? null, ...(input.resume ? {} : { p_targets: input.reply?.presentedTargetIds ?? [] }) }),
   });
   if (error) throw new Error(`process_checkpoint_failed:${error.code ?? "unknown"}`, { cause: error });
   if (!data || typeof data.replayed !== "boolean" || !data.state || data.state.schemaVersion !== 4

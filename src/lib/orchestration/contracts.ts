@@ -112,7 +112,7 @@ export type Snapshot = {
   /** Recent turns. `at` (ms) is when the server stored the turn; `closed` marks the reply of a turn in which a
    * process ended, so earlier customer messages no longer belong to the request in progress. */
   history?: HistoryEntry[];
-  pendingTurn?: { eventId: string; messageDigest: string; availabilityQuery?: AvailabilityQuery; notices: RuntimeNotice[] };
+  pendingTurn?: { eventId: string; messageDigest: string; closure?: true; availabilityQuery?: AvailabilityQuery; notices: RuntimeNotice[] };
   schemaVersion: 4;
   mode: "live" | "test";
   businessId: string;
@@ -137,7 +137,7 @@ export type Escalation = { reason: "dissatisfied" | "complaint" | "not_helped"; 
 /** The interpretation's reading that the customer shows buying interest (price, availability, wanting to be contacted, wanting to buy or book), with a short summary and a quote from the message. */
 export type Interest = { kind: "price" | "availability" | "contact" | "purchase"; summary: string; evidence: string };
 export type AvailabilityQuery = { definitionId: string; versionId: string; serviceId: string; date: string | null; evidence: string };
-export type Observation = { availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; escalation?: Escalation; interest?: Interest };
+export type Observation = { availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; closure?: { evidence: string }; escalation?: Escalation; interest?: Interest };
 export type FactInput = { fieldId: string; value: Value; evidence: string };
 export type CustomerEvent = { id: string; businessId: string; conversationId: string; message: string; actor: "customer" };
 export type RuntimeEvent = { id: string; businessId: string; conversationId: string; actor: "runtime";

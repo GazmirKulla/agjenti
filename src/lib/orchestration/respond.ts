@@ -92,7 +92,9 @@ export async function composeProcessReply(input: {
   resume?: ResumeContext;
   /** Present: this is the second composition, after the server refused the first for this reason. */
   retry?: ReplyRetry;
-}): Promise<{ reply: string; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+  mayRemainSilent?: boolean;
+  capture?: (stage: "raw" | "validated" | "composed", value: unknown) => void;
+}): Promise<{ reply: string; noReply?: true; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new ReplyUnavailable("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -123,20 +125,26 @@ export async function composeProcessReply(input: {
   const { instructions: owner, communication, training, ...business } = input.context;
   const policy = communication ? parseCommunicationPolicy(communication) : undefined;
   const sendsPhotos = (policy?.productPhotos ?? "send") === "send";
-  const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos };
+  const separateAnswer = notices.some(n => n.kind === "approval" || n.kind === "question") && notices.every(n => Boolean(n.targetId));
+  const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos, separateAnswer, mayRemainSilent: input.mayRemainSilent };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}${input.retry ? retrySection(input.retry) : ""}`,
+    instructions: `${communicationPolicyInstructions(policy)}${trainingPrompt(training)}\n${CUSTOMER_REPLY_PROMPT()}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? RESUME_SECTION : ""}${input.context.liveFacts?.length ? LIVE_FACTS_SECTION : ""}${ownerInstructionsSection(owner)}${separateAnswer ? "\nOn this turn the server owns the process questions and review. Put each process question only in its prompt. In answer, answer only a separate informational question the customer actually asked in this message. Copy that question verbatim into answerEvidence. If there is none, answer is empty and answerEvidence is null. Do not use answer for greetings, confirmation, recap, or repeating the review." : ""}${input.mayRemainSilent ? "\nDisposition: choose no_reply only if the whole conversation shows the customer is simply closing an answered exchange and nothing needs saying. If even one question, unresolved request, correction or required message remains, choose reply and answer it. For no_reply use an empty answer, no evidence fields, null unanswered and null morePhotos when those fields are present." : ""}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: replyModelSchema(spec) } },
   }).catch((error: unknown) => { throw error instanceof ReplyUnavailable ? error : Object.assign(new ReplyUnavailable("reply_provider"), { cause: error }); });
+  input.capture?.("raw", response.output_text);
   if (response.status !== "completed" || Date.now() > input.deadline) throw new ReplyUnavailable("reply_incomplete");
   const output = (() => { try { return JSON.parse(response.output_text) as unknown; } catch { throw new ReplyUnavailable("invalid_reply_output"); } })();
   const parsed = checkReply(spec, output);
-  const parts = [parsed.answer.trim(), ...targets.map(targetId => {
+  input.capture?.("validated", parsed);
+  const evidence = typeof parsed.answerEvidence === "string" ? parsed.answerEvidence.trim() : "";
+  const answer = !separateAnswer || evidence && input.message.includes(evidence) ? parsed.answer.trim() : "";
+  const distinctAnswer = targets.some(targetId => parsed.prompts[targetId].trim() === answer) ? "" : answer;
+  const parts = [distinctAnswer, ...targets.map(targetId => {
     const p = { targetId, text: parsed.prompts[targetId] as string };
     const notice = notices.find(n => n.targetId === p.targetId)!;
     // Read as the model wrote it: any shape, since a malformed label only falls back.
@@ -147,9 +155,13 @@ export async function composeProcessReply(input: {
     return review ? `${review}\n\n${p.text.trim()}` : p.text.trim();
   })].filter(Boolean);
   const unanswered = input.missing ? unansweredReading(parsed.unanswered) : undefined;
-  // Nothing to say is only a valid outcome with an unanswered question: the coordinator decides whether to wait.
+  const noReply = parsed.disposition === "no_reply";
+  if (noReply && (!input.mayRemainSilent || input.notices.length || input.resume || parts.length
+    || parsed.unanswered != null || parsed.morePhotos != null || parsed.answerEvidence != null)) {
+    throw new ReplyUnavailable("invalid_reply_output");
+  }
   const resumeRelevant = input.resume ? parsed.stillRelevant === true : undefined;
-  if (!parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
+  if (!noReply && !parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
@@ -162,7 +174,7 @@ export async function composeProcessReply(input: {
     catch (error) { throw error instanceof LiveSlotError ? new ReplyUnavailable("invalid_live_slot", /^[a-z_]{1,30}$/.test(error.message) ? error.message : undefined) : error; }
   })();
   const rendered = { ...catalog, reply: live.text };
-  return { reply: rendered.reply, ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
+  return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 

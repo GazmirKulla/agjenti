@@ -30,6 +30,13 @@ export async function runPanelChat(scope: PanelScope) {
       ]);
       if (conversation.error || saved.error || outbound.error || conversation.data.status !== "active" || !conversation.data.auto_reply) throw new Error("Panel conversation unavailable");
       const state = readStoredConversationState(saved.data.collected, { businessId: scope.businessId, conversationId: job.conversation_id, revision: saved.data.revision });
+      // A silent result is the latest completed turn, but the earlier text remains the last delivered reply.
+      const delivered = outbound.data?.reply == null && state.runtime?.catalogPresentation
+        ? await db.from("workflow_inbound_queue").select("reply").eq("conversation_id", job.conversation_id)
+          .eq("business_id", scope.businessId).eq("operation_kind", "panel").eq("status", "sent")
+          .not("reply", "is", null).order("client_sequence", { ascending: false }).limit(1).maybeSingle()
+        : outbound;
+      if (delivered.error) throw new Error("Panel delivery history unavailable");
       const observation = observeLabTurn(await isPlatformAdmin(scope.userId));
       const turn = await processConversationMessage({
         onTrace: observation.onTrace,
@@ -39,7 +46,7 @@ export async function runPanelChat(scope: PanelScope) {
         message: job.payload.message, hasPhoto: false,
         state,
         previousResponseId: conversation.data.openai_previous_response_id,
-        deliveredReply: outbound.data?.reply ?? null,
+        deliveredReply: delivered.data?.reply ?? null,
         processTransport: { jobId: job.id, leaseToken: job.lease_token, conversationId: job.conversation_id, revision: saved.data.revision },
       });
       const result: TestChatResult = { ...turn, labObservation: observation.finish(), session: "", turns: job.client_sequence + 1, autoReplyEnabled: true };
@@ -59,9 +66,11 @@ export async function runPanelChat(scope: PanelScope) {
           || checkpoint.event.businessId !== scope.businessId || checkpoint.event.conversationId !== job.conversation_id
           || checkpoint.expectedRevision !== snapshot.revision - 1) throw new Error("Invalid panel process checkpoint");
         if (turn.suspended && (!turn.knowledgeGap || checkpoint.targetIds.length || turn.handoff)) throw new Error("Invalid suspended panel turn");
+        if (turn.noReply && (turn.reply || checkpoint.targetIds.length || turn.knowledgeGap || turn.knowledgeResume || turn.suspended || turn.handoff || turn.escalation || turn.productPhotos?.length))
+          throw new Error("Invalid silent panel turn");
         const committed = await db.rpc("finish_process_panel_chat", { p_id: job.id, p_token: job.lease_token,
           p_revision: checkpoint.expectedRevision, p_state: snapshot, p_event: checkpoint.event.id, p_event_hash: digest(checkpoint.event),
-          p_reply: turn.suspended ? null : turn.reply, p_targets: checkpoint.targetIds, p_result: encryptSecret(JSON.stringify(result)),
+          p_reply: turn.suspended || turn.noReply ? null : turn.reply, p_targets: checkpoint.targetIds, p_result: encryptSecret(JSON.stringify(result)),
           p_handoff: Boolean(turn.handoff && !turn.advisoryHandoff),
           ...(turn.knowledgeGap ? { p_gap: { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId }, p_acknowledged: turn.knowledgeGap.acknowledged } : {}) });
         if (committed.error) {
@@ -69,6 +78,7 @@ export async function runPanelChat(scope: PanelScope) {
           throw new Error("Panel process result commit failed");
         }
         if (generatedTitle) await recordSystem("assistant.conversation_title", "stored", { businessId: scope.businessId, ref: scope.streamId });
+        if (turn.noReply) await recordCapabilityEvents((turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: scope.businessId, mode: "live" as const })));
         // Committed: the question the Agent could not answer waits for the owner, as in a real conversation.
         const gap = turn.knowledgeGap ? recordedGap(committed.data) : null;
         if (turn.knowledgeGap && gap && !await notifyOwnersOfKnowledgeGap(scope.businessId, job.conversation_id, { requestId: gap.requestId, question: turn.knowledgeGap.question,

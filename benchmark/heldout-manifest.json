@@ -1,4 +1,17 @@
 {
-  "note": "Ids and content hashes of the held-out scenarios kept outside the repository (AIB_HELDOUT_DIR). Register a case by adding its hash; never copy its text here or into prompts.",
-  "scenarios": {}
+ "note": "Ids and content hashes of the held-out scenarios kept outside the repository (AIB_HELDOUT_DIR). Register a case by adding its hash; never copy its text here or into prompts.",
+ "scenarios": {
+  "cq.heldout-01": "81d507fece441436c0bf5a9b2c395b8b5c5dfc049a864fd37c2c78815c30a93b",
+  "cq.heldout-02": "f6db222442a8463395802258854561bb10b9b101d2b3a777dd61ad47d6d154ae",
+  "cq.heldout-03": "1814aba95c9d64afc2adc6a14bdd2787b294b8a707bcb62867f24517f02d459d",
+  "cq.heldout-04": "be79f19edd289f4821797b708b5d7d0f2ab8ca0d033040a4bdd30a641f3371aa",
+  "cq.heldout-05": "97c2e71ec43c9e41c0e3eaa1ca8dc9a1cb22ab5e3c9e522158b808714927b482",
+  "cq.heldout-06": "fcb5649a2a844169d81d2c968ac591ad32b42bff63cba91715068ecf99423f10",
+  "cq.heldout-07": "f60142e1a6d99da6fc3a23a951f32ecc7311119547f04c9c9055e838f3d712c6",
+  "cq.heldout-08": "eb09559bef16599ead9f9b9231f297634f3f1e110ecd2792e4e5171e23cd7949",
+  "cq.heldout-09": "b850e20bb9777a7c65b18757222d8ea391a5d13b314dd887756d08a070591664",
+  "cq.heldout-10": "deef39bd4e3b29e23984cce23ba81d7003d7235b9074769ccb4553ef7ee05f89",
+  "cq.heldout-11": "669dad10a9c670e4d7b1919ac7a01773cc405b1d855add6cc083001075050ebe",
+  "cq.heldout-12": "1176cef1ce50b8bea294b43efc4785f81d051190faf9d0db5f67ca3d77b00a84"
+ }
 }

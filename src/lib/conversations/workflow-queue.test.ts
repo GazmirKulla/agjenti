@@ -392,3 +392,19 @@ describe("a resume after the owner answered", () => {
         expect(m.rpc).not.toHaveBeenCalled();
     });
 });
+
+it("commits a successful silent turn without a prepared reply or a send", async () => {
+    const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+    const queued = { ...job, status: "processing", operation_kind: "inbound" as const, payload: job.payload as unknown as NormalizedIncomingMessage };
+    const turn = { nextState: { runtime: state }, reply: "", noReply: true,
+        processCheckpoint: { event: { id: "job:1:reply", actor: "customer", businessId: business, conversationId: "conversation", message: "Thanks, that's all." }, expectedRevision: 4, targetIds: [] },
+        capabilityEvents: [{ capability: "customer.reply", point: "no_reply", reason: "conversation_closed" }] } as unknown as AgentTurnResult;
+    m.rpc.mockResolvedValueOnce({ data: [queued], error: null }).mockResolvedValueOnce({ data: { replayed: false, revision: 5, state }, error: null });
+    m.handle.mockImplementationOnce(async (_message, claimed) => { await prepareWorkflowReply(claimed, "conversation", 4, turn); });
+    expect(await runWorkflowQueue(1)).toBe(1);
+    expect(m.rpc).toHaveBeenCalledWith("commit_process_silent_turn", expect.objectContaining({ p_revision: 4, p_state: state }));
+    expect(m.rpc).not.toHaveBeenCalledWith("finish_workflow_send", expect.anything());
+    expect(m.send).not.toHaveBeenCalled();
+    expect(m.writes).toHaveLength(0);
+    expect(m.record).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ point: "no_reply" })]);
+});

@@ -27,6 +27,7 @@ export type RunOptions = {
   /** The real fetch for live and record runs; never given to a replay run. */
   network?: typeof fetch;
   judge?: Judge;
+  diagnostics?: boolean;
   signal?: AbortSignal;
   onAttempt?: (attempt: ScenarioAttempt) => void;
 };
@@ -73,7 +74,8 @@ export async function runAttempt(scenario: Scenario, attempt: number, options: R
   let stopped = false;
   for (const [index, turn] of scenario.turns.entries()) {
     const input = inputs[index].data;
-    const scope: TransportScope = { mode: options.mode, models: options.models, replay: [...(turn.replay ?? [])], recorded: [], calls: [],
+    const scope: TransportScope = { mode: options.mode, models: options.models, replay: [...(turn.replay ?? [])], recorded: [], calls: [], stages: [],
+      ...(options.diagnostics && options.mode === "replay" ? { diagnostic: [] } : {}),
       maxCalls: Math.min(scenario.limits.maxModelCalls, Math.max(0, options.budget.maxModelCalls - spent.calls)), network: options.mode === "replay" ? undefined : options.network };
     const turnStart = performance.now();
     let observation: TurnObservation;
@@ -91,9 +93,10 @@ export async function runAttempt(scenario: Scenario, attempt: number, options: R
       else if (options.mode === "replay" && scope.replay.length)
         observation.error = { code: `replay_unused:${scope.replay.map(call => call.format).join(",")}`, layer: "infrastructure", verified: true };
     } catch (error) {
-      observation = { output: {}, error: classifyError(scope.failure ?? error), modelCalls: scope.calls, latencyMs: performance.now() - turnStart, stages: [] };
+      observation = { output: {}, error: classifyError(scope.failure ?? error), modelCalls: scope.calls, latencyMs: performance.now() - turnStart, stages: [...(scope.stages ?? [])] };
       stopped = true;
     }
+    if (scope.diagnostic?.length) observation.diagnostic = scope.diagnostic;
     spent.calls += scope.calls.length;
     spent.costUsd += costOf(scope.calls, options.prices) ?? 0;
     if (options.mode === "record") (turn as { replay?: unknown }).replay = scope.recorded;

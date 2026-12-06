@@ -23,6 +23,7 @@ export type RunMeta = {
   datasetVersion: string;
   datasetHash: string;
   rubricVersion: string;
+  evaluationVersion?: string;
   taxonomyVersion: string;
   repeats: number;
   filters: { splits: Split[]; subsystems: Subsystem[]; scenarioIds: string[] };
@@ -44,7 +45,8 @@ const requirement = z.object({ id: z.string(), kind: z.enum(["check", "criterion
   layer: z.enum(FAILURE_LAYERS), critical: z.boolean(), evidence: z.string().optional(), explanation: z.string().optional(), confidence: z.number().optional(),
   by: z.enum(["deterministic", "judge", "human"]) });
 const call = z.object({ format: z.string(), role: z.enum(["customer", "assistant", "utility", "unknown"]), model: z.string(), latencyMs: z.number(), inputTokens: z.number(),
-  outputTokens: z.number(), cachedTokens: z.number(), ok: z.boolean(), replayed: z.boolean() });
+  outputTokens: z.number(), cachedTokens: z.number(), ok: z.boolean(), replayed: z.boolean(), configuration: z.object({ instructionHash: z.string().nullable(), maxOutputTokens: z.number().nullable(),
+    temperature: z.number().nullable(), topP: z.number().nullable(), reasoningEffort: z.string().nullable() }).optional() });
 const attemptSchema = z.object({
   scenarioId: z.string().min(1).max(120), scenarioVersion: z.number().int(), scenarioHash: z.string().min(1), attempt: z.number().int().positive(), outcome: z.enum(OUTCOMES),
   reason: z.string().optional(), latencyMs: z.number(), inputTokens: z.number(), outputTokens: z.number(), cachedTokens: z.number(), costUsd: z.number().nullable(), startedAt: z.string(),
@@ -57,7 +59,7 @@ const metaSchema = z.object({
   contract: z.literal(RUN_CONTRACT), id: z.string().min(8).max(120), createdAt: z.string(), finishedAt: z.string().nullable(),
   status: z.enum(["running", "completed", "cancelled", "failed"]), tier: z.enum(TIERS), mode: z.enum(MODEL_MODES), gitCommit: z.string().nullable(), gitDirty: z.boolean(),
   models: z.object({ customer: z.string(), assistant: z.string(), utility: z.string() }), judgeModel: z.string().nullable(), promptHash: z.string(),
-  datasetVersion: z.string(), datasetHash: z.string(), rubricVersion: z.string(), taxonomyVersion: z.string(), repeats: z.number().int().min(1).max(100),
+  evaluationVersion: z.string().optional(), datasetVersion: z.string(), datasetHash: z.string(), rubricVersion: z.string(), taxonomyVersion: z.string(), repeats: z.number().int().min(1).max(100),
   filters: z.object({ splits: z.array(z.enum(SPLITS)), subsystems: z.array(z.enum(SUBSYSTEMS)), scenarioIds: z.array(z.string()) }),
   environment: z.object({ node: z.string(), platform: z.string() }), budget: z.object({ maxModelCalls: z.number(), maxCostUsd: z.number().nullable() }),
   stopReason: z.string().optional(), notes: z.string().optional(),

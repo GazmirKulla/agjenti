@@ -220,3 +220,15 @@ describe("a reply that fails", () => {
     expect(first).not.toContain("Second attempt.");
   });
 });
+
+it("uses the process prompt once and admits a separately evidenced information answer", async () => {
+ const notice = { kind: "question" as const, targetId: "size" };
+ const question = "What size would you like?";
+ const run = (answer: string, answerEvidence: string | null) => {
+   create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ answer, answerEvidence, prompts: { size: question } }) });
+   return composeProcessReply({ ...input(), message: "What does delivery cost?", notices: [notice] });
+ };
+ expect((await run(question, null)).reply).toBe(question);
+ expect((await run(question, "An invented quote")).reply).toBe(question);
+ expect((await run("Delivery costs 5 EUR.", "What does delivery cost?")).reply).toBe(`Delivery costs 5 EUR.\n\n${question}`);
+});

@@ -31,6 +31,12 @@ export type WorkflowJob = {
     /** Photos fixed for a prepared agent reply by attach_workflow_reply_media; sent after its text. */
     reply_media?: { kind: "image"; productId: string; url: string }[] | null;
 };
+/** The text and targets the transport prepares from a completed turn. */
+export function checkpointReply(turn: Pick<AgentTurnResult, "reply" | "suspended" | "noReply" | "knowledgeResume">, targetIds: string[]) {
+    if (turn.noReply || turn.suspended || turn.knowledgeResume?.answered === false) return undefined;
+    return { text: turn.reply, presentedTargetIds: targetIds };
+}
+
 /** The turn's events for recording; a missing-knowledge reading names the customer's message it came from. */
 function turnEvents(job: WorkflowJob, turn: AgentTurnResult, gapMessage: string | null) {
     return (turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const,
@@ -50,12 +56,25 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             || envelope.event.businessId !== job.business_id || envelope.event.conversationId !== conversationId
             || envelope.expectedRevision < revision || state.revision !== envelope.expectedRevision + 1) throw new Error("Invalid process delivery envelope");
         if (turn.suspended && (!turn.knowledgeGap || envelope.targetIds.length || turn.handoff)) throw new Error("Invalid suspended turn");
+        if (turn.noReply) {
+            if (turn.reply || envelope.targetIds.length || turn.knowledgeGap || turn.knowledgeResume || turn.suspended || turn.handoff || turn.escalation || turn.productPhotos?.length)
+                throw new Error("Invalid silent turn");
+            const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
+                transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token }, noReply: true });
+            job.conversation_id = conversationId;
+            job.process_runtime = true;
+            job.reply = null;
+            job.reply_media = null;
+            job.status = "ignored"; // Transport had nothing to deliver. The conversation completed and was committed.
+            if (!receipt.replayed) await recordCapabilityEvents(turnEvents(job, turn, gapMessage));
+            return null;
+        }
         if (turn.knowledgeResume) {
             // Only the queue's own resume job may close its wait, and a resume never asks a process question.
             if (job.knowledge_link_id !== turn.knowledgeResume.linkId || envelope.targetIds.length || turn.knowledgeGap || turn.suspended) throw new Error("Invalid knowledge resume");
             const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
                 transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token },
-                ...(turn.knowledgeResume.answered ? { reply: { text: turn.reply, presentedTargetIds: [] } } : {}), resume: { linkId: turn.knowledgeResume.linkId } });
+                reply: checkpointReply(turn, []), resume: { linkId: turn.knowledgeResume.linkId } });
             if (!receipt.replayed) await recordCapabilityEvents((turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const })));
             job.conversation_id = conversationId;
             job.process_runtime = true;
@@ -74,7 +93,7 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff } : undefined;
         const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
             transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token },
-            ...(turn.suspended ? {} : { reply: { text: turn.reply, presentedTargetIds: envelope.targetIds } }), gap });
+            reply: checkpointReply(turn, envelope.targetIds), gap });
         if (turn.suspended) {
             // Nothing to send: the database ended the job with the checkpoint. Recorded once, never on a replay; the
             // customer's message is named so Shëndeti opens the conversation on it.

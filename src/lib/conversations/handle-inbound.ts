@@ -9,7 +9,7 @@ import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { sharedMediaTurnContext } from "./shared-media-context";
 import { findOwnInstagramPosts } from "@/lib/instagram/media";
 import { initialSnapshot } from "@/lib/orchestration/contracts";
-import { inboxHistory, type InboxHistoryMessage } from "./inbox-history";
+import { INBOX_HISTORY_LIMIT, inboxHistory, type InboxHistoryMessage } from "./inbox-history";
 import { readStoredConversationState } from "@/lib/orchestration/stored-state";
 import { isAcceptedDelivery } from "./delivery-status";
 import { inboundBatch } from "./message-batch";
@@ -173,7 +173,7 @@ export async function handleInboundMessage(
   // Persist the normal reply first. Optional acknowledgements never replace it
   // or turn a reaction persistence/provider failure into a message retry.
   // A suspended turn acknowledges nothing: no reaction either, while the owner is asked.
-  if (stored.reactionMessageId && !turn.suspended && !(turn.handoff && !turn.advisoryHandoff) && !isIsolatedExecution()) {
+  if (stored.reactionMessageId && !turn.suspended && !turn.noReply && !(turn.handoff && !turn.advisoryHandoff) && !isIsolatedExecution()) {
     await runAiReaction({businessId,conversationId,messageId:stored.reactionMessageId,text:message.text,
       channel:message.channel,accountId:String(accountId),participantId:message.externalParticipantId,
       context:{history:reactionHistory,preparedReply:turn.reply,pendingWork:reactionPendingWork || hasUnfinishedWork(turn.nextState)},
@@ -439,7 +439,7 @@ async function readTurnContext(supabase: Db, message: NormalizedIncomingMessage,
     supabase.from("messages").select("body,direction,source,sent_via,delivery_status,external_message_id,media,created_at")
       .eq("business_id", businessId).eq("conversation_id", conversationId)
       .or("and(direction.eq.inbound,source.eq.customer),and(direction.eq.outbound,delivery_status.in.(sent,delivered,read),source.in.(agent,staff))")
-      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10 + batch.originals.length),
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(INBOX_HISTORY_LIMIT + batch.originals.length),
     // Ownership evidence must not disappear when many messages arrive during pause.
     supabase.from("messages").select("body,source,sent_via,delivery_status")
       .eq("business_id", businessId).eq("conversation_id", conversationId).eq("direction", "outbound")

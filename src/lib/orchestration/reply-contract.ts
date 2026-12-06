@@ -22,6 +22,9 @@ export type ReplySpec = {
   resume: boolean;
   /** Present and true: the business sends product photos, and the reply may name one product whose further photos the customer asked to see. */
   photos?: boolean;
+  /** A separate question must be grounded in the current message on process-prompt-only turns. */
+  separateAnswer?: boolean;
+  mayRemainSilent?: boolean;
 };
 
 const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
@@ -38,6 +41,8 @@ function replyContract(spec: ReplySpec) {
     ...(spec.missing ? { unanswered: z.union([z.null(), z.object({
       evidence: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]), acknowledgement: z.string(),
     })]) } : {}),
+    ...(spec.mayRemainSilent ? { disposition: z.enum(["reply", "no_reply"]) } : {}),
+    ...(spec.separateAnswer ? { answerEvidence: z.string().nullable() } : {}),
     ...requiredPart(spec),
     reviewLabels: z.object(Object.fromEntries(spec.reviews.map(([id, lines]) => [id, z.object(Object.fromEntries(lines.map(line => [line, z.string()])))]))),
   });
