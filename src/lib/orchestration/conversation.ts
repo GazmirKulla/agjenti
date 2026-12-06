@@ -283,7 +283,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   });
   if (liveFacts.length) trace?.({ stage: "context", label: "Live values for the reply", data: { facts: liveFacts.map(fact => ({ id: fact.id, knowledgeId: fact.knowledgeId, status: fact.status, sourceDate: fact.sourceDate })) } });
   const compose = async (retry?: ReplyRetry) => {
-    const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.source, missing,
+    const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.channel ?? params.source, missing,
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
         documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });

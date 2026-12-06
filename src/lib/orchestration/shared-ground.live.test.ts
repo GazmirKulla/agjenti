@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { initialSnapshot, type ProcessDefinition, type Value } from "./contracts";
 import { orderFields } from "./order-definition";
 import { composeProcessReply } from "./respond";
-import { composeSuggestion } from "@/lib/conversations/reply-suggestion";
 import type { Environment } from "./transition";
 import type { ConversationMessage } from "@/lib/workflows/guidance";
 
@@ -80,27 +79,3 @@ describe.skipIf(!live)("the review before confirming is shown once", () => {
   }, 120000);
 });
 
-describe.skipIf(!live)("the owner's reply suggestion talks the same way", () => {
-  const suggest = (lines: string[]) => composeSuggestion({
-    lines, customerMessages: lines.filter(l => l.startsWith("klienti: ")).map(l => l.slice(9)), allowed: ["order"], channel: "instagram",
-    deadline: Date.now() + 60000, instructions: "", business: { products: { records: [lamp, vase] }, knowledge }, thisConversation: { orders: [], bookings: [] },
-  });
-  const talked = ["klienti: Sa kushton llamba e lisit?", "agjenti: Llamba Lisi\n\n• *4500 Lekë*\n• Prej druri lisi, 45 cm, me abazhur liri", "klienti: Ok, atë dua", "biznesi: Shumë mirë!"];
-  it.each([
-    ["sq: warranty", [...talked, "klienti: A ka garanci?"]],
-    ["sq: delivery", [...talked, "klienti: sa ditë do më vijë në Durrës dhe sa zgjat garancia"]],
-    ["en: delivery", ["klienti: How much is the oak lamp?", "agjenti: Llamba Lisi\n\n• *4500 Lekë*\n• Oak wood, 45 cm", "klienti: Ok I'll take it", "klienti: how long does delivery to Durrës take?"]],
-  ])("does not name the product the conversation is about (%s)", async (_case, lines) => {
-    for (let run = 0; run < 2; run++) {
-      const result = await suggest(lines);
-      console.log("SUGGEST", _case, JSON.stringify(result.reply));
-      expect(result.reply).not.toMatch(/\[\[product:/);
-      expect(result.reply).not.toMatch(/Llamba Lisi|4[.,\s]?500/);
-    }
-  }, 120000);
-  it("lays several facts out one per line", async () => {
-    const result = await suggest([...talked, "klienti: sa ditë do më vijë në Durrës dhe sa zgjat garancia"]);
-    console.log("LAYOUT", JSON.stringify(result.reply));
-    expect(result.reply.split("\n").filter(Boolean).length).toBeGreaterThan(1);
-  }, 120000);
-});

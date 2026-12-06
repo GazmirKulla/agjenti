@@ -17,3 +17,14 @@ export function readStoredConversationState(value: unknown, scope: { businessId:
   if (!Object.keys(state).length) return emptyState();
   throw new TransitionError("unsupported_stored_state");
 }
+
+/**
+ * A real conversation's state as a test copy, for an isolated turn that reads where the conversation stands and
+ * changes nothing (the owner's reply suggestion): the same processes, facts and history, with every effect simulated.
+ * The copy is never stored; the live state stays as it was.
+ */
+export function isolatedCopy(state: ConversationStatePayload): ConversationStatePayload {
+  const copy = structuredClone(state);
+  if (copy.runtime) copy.runtime = { ...copy.runtime, mode: "test" };
+  return copy;
+}

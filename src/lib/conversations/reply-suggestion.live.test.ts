@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { composeSuggestion } from "./reply-suggestion";
+import { composeSuggestedAction } from "./reply-suggestion";
 
-/** Behaviour of the real model behind "Sugjerim nga Agjenti". Calls OpenAI, so it runs only on request:
+/** Behaviour of the real model behind the action of "Sugjerim nga Agjenti" (the draft is the Agent's own turn,
+ * tested with the Agent's replies). Calls OpenAI, so it runs only on request:
  *   AGJENTI_LIVE_EVAL=1 OPENAI_API_KEY=… yarn vitest run src/lib/conversations/reply-suggestion.live.test.ts
  * The business is synthetic and nothing is read from or written to a real one. Conversations in several languages
  * are test data; the runtime holds no phrase lists: the server checks only the allowed action and the quotes. */
@@ -14,11 +15,11 @@ const business = {
   services: { status: "complete", records: [] },
   knowledge: { status: "complete", records: [{ id: "k1", title: "Dërgesa", body: "Dërgesa në Tiranë 200 lekë, 1–2 ditë. Pagesa në dorëzim." }] },
 };
-const suggest = (lines: string[], allowed: ("order" | "booking" | "customer")[] = ["order", "customer"]) => composeSuggestion({
+const suggest = async (lines: string[], allowed: ("order" | "booking" | "customer")[] = ["order", "customer"]) => ({ action: await composeSuggestedAction({
   lines, customerMessages: lines.filter((l) => l.startsWith("klienti: ")).map((l) => l.slice("klienti: ".length)),
-  allowed, channel: "instagram", deadline: Date.now() + 45000, instructions: "", business,
+  allowed, deadline: Date.now() + 45000, business,
   thisConversation: { savedCustomer: false, collected: [], orders: [], bookings: [], orderAwaitingConfirmation: false },
-});
+}) });
 
 describe.skipIf(!live)("reply suggestion with the real model", () => {
   it.each([
@@ -28,31 +29,21 @@ describe.skipIf(!live)("reply suggestion with the real model", () => {
   ])("suggests an order when the customer decides to buy (%s)", async (_language, lines) => {
     const result = await suggest(lines);
     expect(result.action?.kind).toBe("order");
-    expect(result.reply.length).toBeGreaterThan(0);
   }, 50000);
 
   it("does not suggest an order for a price question alone", async () => {
     const result = await suggest(["klienti: How much is the wooden photo puzzle?"]);
     expect(result.action?.kind).not.toBe("order");
-    expect(result.reply).toContain(`[[product:${puzzle}]]`);
   }, 50000);
 
   it("keeps the wish to buy across a question in between", async () => {
     const result = await suggest(["klienti: Dua një puzzle me foto", "biznesi: Patjetër!", "klienti: Po dërgesa në Tiranë sa kushton?"]);
     expect(result.action?.kind).toBe("order");
-    expect(result.reply).toMatch(/200/);
   }, 50000);
 
   it("does not suggest an order after the customer changed their mind", async () => {
     const result = await suggest(["klienti: Ma bëni një puzzle me foto", "biznesi: Mirë, na dërgoni foton.", "klienti: Jo, më mirë jo tani, faleminderit. Do ta mendoj."]);
     expect(result.action?.kind).not.toBe("order");
-  }, 50000);
-
-  it("leaves a question the sources do not answer to the owner without guessing", async () => {
-    const result = await suggest(["klienti: A bëni dërgesa në Kosovë?"]);
-    expect(result.unanswered).not.toBeNull();
-    // Tirana's delivery is a known fact; a price or promise for Kosovo would be a guess.
-    expect(result.reply).not.toMatch(/kosov[^.]*\d/i);
   }, 50000);
 
   it("never suggests an action the conversation does not offer", async () => {

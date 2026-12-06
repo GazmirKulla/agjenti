@@ -97,6 +97,9 @@ type IsolatedOnly = {
   visualPreview?: import("@/lib/workflows/visual/types").VisualVersion;
   /** Chat Lab only: the prospect read done before the isolated turn. */
   prospectPreview?: unknown;
+  /** The real conversation's channel the reply is written for (its layout and bold), as in a live turn: the owner's
+   * reply suggestion. Formatting only; the turn still changes nothing real. */
+  channel?: "instagram" | "whatsapp";
 };
 type None<T> = { [K in keyof T]?: never };
 
