@@ -12,6 +12,10 @@ vi.mock("@/lib/tenant/access", () => ({
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => { throw new Error(`redirect:${path}`); },
 }));
+const jar = vi.hoisted(() => ({ last: undefined as string | undefined }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => (jar.last ? { value: jar.last } : undefined) }),
+}));
 vi.mock("@/components/account/details", () => ({ AccountDetails: () => null }));
 import AccountPage from "./page";
 import AdminAccountPage from "../admin/account/page";
@@ -19,11 +23,20 @@ import BusinessAccountPage from "../b/[slug]/account/page";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  jar.last = undefined;
   access.user.mockResolvedValue({ id: "user-1" });
   access.memberships.mockResolvedValue({ admin: false, businesses: [{ slug: "demo" }] });
 });
 
 it("routes the old account address into the user's business panel", async () => {
+  await expect(AccountPage()).rejects.toThrow("redirect:/b/demo/account");
+});
+
+it("routes into the business opened last, if it is still theirs", async () => {
+  access.memberships.mockResolvedValue({ admin: false, businesses: [{ slug: "demo" }, { slug: "zana" }] });
+  jar.last = "zana";
+  await expect(AccountPage()).rejects.toThrow("redirect:/b/zana/account");
+  jar.last = "someone-elses";
   await expect(AccountPage()).rejects.toThrow("redirect:/b/demo/account");
 });
 

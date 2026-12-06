@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/logo";
 import { getSessionUser, listMemberships } from "@/lib/tenant/access";
-import { homeForAccess } from "@/lib/auth/destination";
+import { homeForAccess, LAST_BUSINESS_COOKIE } from "@/lib/auth/destination";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { OnboardingShell } from "@/components/onboarding/shell";
 import { BusinessStart } from "@/components/onboarding/business-start";
@@ -15,8 +16,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const access = await listMemberships(user.id);
   // People with a business come here only to create another one.
   const creatingAnother = (await searchParams).new === "1";
-  if (access.admin || (access.businesses.length && !creatingAnother)) redirect(homeForAccess(access));
-  const backHref = access.businesses.length ? homeForAccess(access) : undefined;
+  const last = (await cookies()).get(LAST_BUSINESS_COOKIE)?.value;
+  if (access.admin || (access.businesses.length && !creatingAnother)) redirect(homeForAccess(access, last));
+  const backHref = access.businesses.length ? homeForAccess(access, last) : undefined;
   const db = createServiceSupabase();
   // Only the open draft; every completed onboarding belongs to its business.
   const { data: draft, error } = await db
