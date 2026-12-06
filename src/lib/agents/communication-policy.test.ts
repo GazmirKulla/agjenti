@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { communicationPolicyInstructions, defaultCommunicationPolicy, parseCommunicationPolicy } from "./communication-policy";
+import { defaultCommunicationPolicy, parseCommunicationPolicy } from "./communication-policy";
+import { communicationPolicyInstructions } from "./communication-policy-prompt";
 it("keeps presentation preferences distinct from execution authority", () => {
   expect(parseCommunicationPolicy({ ...defaultCommunicationPolicy, language: "en" }).language).toBe("en");
   for (const patch of [{ skipConfirmation: true }, { version: 2 }, { questions: "always" }, { language: "" }])

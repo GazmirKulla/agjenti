@@ -12,9 +12,11 @@ it("lists every prompt once, in a known area, with the text the code sends", () 
   expect(new Set(prompts.map((p) => p.id)).size).toBe(prompts.length);
   for (const prompt of prompts) expect(PROMPT_AREAS[prompt.area], prompt.id).toBeDefined();
   const reply = prompts.find((p) => p.id === "agjenti-i-klienteve/pergjigja-ndaj-klientit")!;
-  expect(reply.dynamic).toEqual(["biseda", "paraqitja"]);
-  const parts = CUSTOMER_REPLY_PARTS();
-  expect(CUSTOMER_REPLY_PROMPT()).toBe(reply.text.replace("{{biseda}}", parts.biseda).replace("{{paraqitja}}", parts.paraqitja));
+  const parts: Record<string, string> = CUSTOMER_REPLY_PARTS();
+  expect(reply.dynamic).toEqual(Object.keys(parts));
+  for (const name of reply.dynamic) expect(prompts.find((p) => p.text === parts[name])?.part, name).toBe(true);
+  expect(CUSTOMER_REPLY_PROMPT()).toBe(reply.dynamic.reduce((text, name) => text.replace(`{{${name}}}`, parts[name]), reply.text));
+  for (const id of ["agjenti-i-klienteve/pjeset/politika-e-komunikimit", "agjenti-i-klienteve/pjeset/trajnimi"]) expect(prompts.find((p) => p.id === id)?.part, id).toBe(true);
   expect(prompts.find((p) => p.id === "asistenti/prompti-kryesor")!.dynamic).toEqual(expect.arrayContaining(["modulet", "workflow"]));
 });
 

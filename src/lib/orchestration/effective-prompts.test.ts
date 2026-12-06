@@ -73,7 +73,7 @@ const withInstance = (stepId: "ask" | "review"): Snapshot => {
   return s;
 };
 
-type ReplyCase = Partial<Parameters<typeof composeProcessReply>[0]> & { context?: Record<string, unknown> };
+type ReplyCase = Partial<Omit<Parameters<typeof composeProcessReply>[0], "context">> & { context?: Record<string, unknown> };
 const reply = (over: ReplyCase = {}): Parameters<typeof composeProcessReply>[0] => ({
   message: "Përshëndetje, si funksionon?", history: [{ role: "user", content: "Mirëdita" }, { role: "assistant", content: "Mirëdita, si mund t'ju ndihmoj?" }],
   state: state(), env, notices: [], deadline: Date.now() + 30_000, ...over,
