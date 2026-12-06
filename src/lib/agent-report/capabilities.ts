@@ -236,7 +236,7 @@ export const businessCapabilities: CapabilityModule[] = [
     name: "Raportet dhe Aktiviteti",
     items: [
       ["po", "Shfaq aktivitetin e periudhës me karta dhe lidhje te seksionet e biznesit"],
-      ["pjes", "Ndjekja ditore është publikuar. Sipas raportimit të pronarit, Filiz Store po e provon gjatë verifikimit 7-ditor. Interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim janë provuar lokalisht. Aktivizimi i secilit detektor kërkon zgjedhjen e biznesit nga administratori."],
+      ["pjes", "Ndjekja ditore është publikuar dhe pilotohet te Filiz Store (që nga 5 dhjetori) dhe Zana Store (që nga 6 dhjetori), me interesat në pritje, klientët pa përgjigje dhe porositë pa ndryshim. Te “Për t’u ndjekur” çdo rast tregon klientin (emri, @llogaria, foto), mesazhin e fundit, interesin e ruajtur dhe porosinë; hapet një nga një me para/pas dhe me mesazhet e fundit të bisedës (lokalisht, 6 dhjetor; ende pa provë me pronar). Aktivizimi i secilit detektor kërkon zgjedhjen e biznesit nga administratori."],
       ["po", "Bisedat e fundit"],
       ["jo", "Suksesi i Agjentit në procese"],
       ["jo", "Pyetjet që Agjenti nuk diti, me propozim për njohuri të reja"],

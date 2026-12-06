@@ -204,7 +204,7 @@ export async function Overview({
           />
         ))}
       </div>
-      {compact && business && <div className="assistant-attention">
+      {compact && business && <div className="overview-reply-status">
         <span><StatusBadge status={business.auto_reply ? "connected" : "paused"}/> Përgjigjet automatike</span>
         {paused > 0 && <Link href={`${base}/inbox`}>{paused} biseda të pauzuara →</Link>}
         {!business.auto_reply && <Link href={`${base}/agents`}>Rishiko konfigurimin e Agjentit →</Link>}
