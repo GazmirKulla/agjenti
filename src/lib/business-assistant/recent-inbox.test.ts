@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   rpc: vi.fn(),
   conversations: vi.fn(),
+  unread: vi.fn(),
 }));
 vi.mock("@/lib/auth/read-client", () => ({
   authenticatedReadClient: mocks.identity,
@@ -23,6 +24,7 @@ function db() {
           order: () => ({
             limit: mocks.conversations,
           }),
+          gt: mocks.unread,
         }),
       }),
     }),
@@ -38,6 +40,7 @@ beforeEach(() => {
   mocks.access.mockResolvedValue({ business: { id: "biz-1", slug: "shop" } });
   mocks.rpc.mockResolvedValue({ data: true, error: null });
   mocks.conversations.mockResolvedValue({ data: [], error: null });
+  mocks.unread.mockResolvedValue({ count: 0, error: null });
 });
 
 it("refuses unauthenticated and cross-tenant reads", async () => {
@@ -109,4 +112,16 @@ it("keeps only this business's customer identity and three newest rows", async (
       updatedAt: "2026-11-06T10:00:00Z",
     },
   ]);
+});
+
+it("counts the conversations waiting to be read, for the messages tab", async () => {
+  mocks.unread.mockResolvedValue({ count: 3, error: null });
+  await expect(
+    loadRecentInbox("shop", new Request("https://app.test/api/business-assistant/inbox")),
+  ).resolves.toEqual({ conversations: [], unreadConversations: 3 });
+  expect(mocks.unread).toHaveBeenCalledWith("unread_count", 0);
+  mocks.unread.mockResolvedValue({ count: null, error: { message: "down" } });
+  await expect(
+    loadRecentInbox("shop", new Request("https://app.test/api/business-assistant/inbox")),
+  ).resolves.toEqual({ conversations: [] });
 });

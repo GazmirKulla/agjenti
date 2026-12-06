@@ -36,6 +36,12 @@ export async function loadRecentInbox(slug: string, request: Request) {
     p_module: "inbox",
   });
   if (allowed.error || allowed.data !== true) return { conversations: [] as RecentInboxConversation[] };
+  // How many conversations wait to be read: the badge on the app's messages tab.
+  const unreadQuery = identity.db
+    .from("conversations")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", access.business.id)
+    .gt("unread_count", 0);
   const { data, error } = await identity.db
     .from("conversations")
     .select(
@@ -77,5 +83,7 @@ export async function loadRecentInbox(slug: string, request: Request) {
       } satisfies RecentInboxConversation,
     ];
   });
-  return { conversations };
+  const unread = await unreadQuery;
+  // An unknown count shows no badge rather than a wrong one.
+  return { conversations, ...(unread.error || typeof unread.count !== "number" ? {} : { unreadConversations: unread.count }) };
 }
