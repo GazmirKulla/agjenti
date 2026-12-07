@@ -47,7 +47,7 @@ export default async function BusinessLayout({
     channelAttention(business.id),
     loadReadiness(business),
     // A read that fails shows the bell with an error, not an empty list that looks like "nothing new".
-    readAttentionNotifications(business.id, user.id).catch(() => null),
+    readAttentionNotifications(business.id, business.slug, user.id).catch(() => null),
   ]);
   const [items, ownProcess] = await Promise.all([
     loadItemSetup(business.id),

@@ -1,0 +1,8 @@
+/* A notice's customer: photo or initials, with the channel's mark on the corner (Aktiviteti and the bell). */
+.notice-avatar { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--ui-thumb); height: var(--ui-thumb); border-radius: 50%; }
+.notice-avatar img, .notice-avatar-initials { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.notice-avatar-initials { display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-size: var(--ui-text-xs); font-weight: 600; }
+.notice-avatar.is-general { background: var(--surface); border: 1px solid var(--line); color: var(--ink-muted); }
+.notice-avatar-channel { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: var(--ui-badge); height: var(--ui-badge); border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2px var(--surface); }
+.notice-avatar-channel.is-instagram { color: #e1306c; }
+.notice-avatar-channel.is-whatsapp { color: #128c4a; }

@@ -5,6 +5,7 @@ import { isInstagramMessagingWindowOpen } from "@/lib/instagram/window";
 import { isIsolatedExecution } from "@/lib/runtime/execution-context";
 import { zonedParts } from "./model";
 import { recordSystem } from "@/lib/tracking/system-events";
+import { conversationNoticeHref } from "@/lib/conversations/notice-subject";
 
 const local = (instant: string, timezone: string) => { const p = zonedParts(instant, timezone); return `${p.date.split("-").reverse().join(".")} në ${p.time}`; };
 async function timezoneOf(businessId: string) {
@@ -37,7 +38,7 @@ export async function notifyOwnerOfBooking(businessId: string, notice: OwnerBook
     : notice.kind === "cancelled" ? `${booking.customer_name}, ${booking.service_name}, ${when}. Orari u lirua.`
     : `${booking.customer_name}, ${booking.service_name}, ${when}.`;
   const rows = owners.filter(owner => !notified.has(owner.user_id)).map(owner => ({ business_id: businessId, user_id: owner.user_id, source_id: sourceId,
-    title: ownerTitles[notice.kind], detail, href: `/b/${business.slug}/inbox/${notice.conversationId}` }));
+    title: ownerTitles[notice.kind], detail, href: conversationNoticeHref(business.slug, notice.conversationId) }));
   if (rows.length) await db.from("business_attention_events").insert(rows);
 }
 

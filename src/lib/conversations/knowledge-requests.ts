@@ -1,4 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { conversationNoticeHref } from "./notice-subject";
 
 /** At most this many open questions are shown to the reply, newest first, so it can refer to one instead of asking again. */
 export const OPEN_REQUEST_LIMIT = 20;
@@ -41,10 +42,9 @@ export function recordedGap(value: unknown): RecordedGap | null {
  */
 export async function notifyOwnersOfKnowledgeGap(businessId: string, conversationId: string, gap: { requestId: string; question: string; acknowledged: boolean; handoff: boolean; suspended: boolean }) {
   const db = createServiceSupabase();
-  const [{ data: business, error: businessError }, { data: owners, error: ownersError }, { data: conversation }] = await Promise.all([
+  const [{ data: business, error: businessError }, { data: owners, error: ownersError }] = await Promise.all([
     db.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
     db.from("business_users").select("user_id").eq("business_id", businessId).eq("role", "owner"),
-    db.from("conversations").select("participant_display_name").eq("id", conversationId).eq("business_id", businessId).maybeSingle(),
   ]);
   if (businessError || ownersError || !business?.slug) return false;
   if (!owners?.length) return true;
@@ -52,7 +52,6 @@ export async function notifyOwnersOfKnowledgeGap(businessId: string, conversatio
   const { data: existing, error: existingError } = await db.from("business_attention_events").select("user_id").eq("business_id", businessId).eq("source_id", sourceId);
   if (existingError) return false;
   const notified = new Set((existing ?? []).map(row => row.user_id));
-  const who = conversation?.participant_display_name ? ` (${conversation.participant_display_name})` : "";
   const answer = "Përgjigju te biseda dhe Agjenti i shkruan klientit vetë (brenda 24 orëve nga mesazhi i tij i fundit).";
   const detail = gap.handoff ? "Agjenti nuk e dinte dhe ia kaloi bisedën stafit. Përgjigju te biseda."
     : gap.acknowledged ? `Agjenti i tha klientit se do ta mësojë. ${answer}`
@@ -60,8 +59,9 @@ export async function notifyOwnersOfKnowledgeGap(businessId: string, conversatio
     : `Agjenti iu përgjigj pjesës tjetër të mesazhit, por jo kësaj pyetjeje. ${answer}`;
   const rows = owners.filter(owner => !notified.has(owner.user_id)).map(owner => ({
     business_id: businessId, user_id: owner.user_id, source_id: sourceId,
-    title: `Klienti${who} pyeti: ${gap.question}`.slice(0, 300), detail,
-    href: `/b/${business.slug}/inbox/${conversationId}`,
+    // The question alone: the row shows the customer and channel from the conversation the notice opens.
+    title: gap.question.slice(0, 300), detail,
+    href: conversationNoticeHref(business.slug, conversationId),
   }));
   if (rows.length) {
     const { error } = await db.from("business_attention_events").insert(rows);
@@ -80,7 +80,7 @@ export async function notifyOwnersOfLapsedWait(businessId: string, conversationI
   const [{ data: business, error: businessError }, { data: owners, error: ownersError }, { data: conversation }, { data: request, error: requestError }] = await Promise.all([
     db.from("businesses").select("slug").eq("id", businessId).maybeSingle(),
     db.from("business_users").select("user_id").eq("business_id", businessId).eq("role", "owner"),
-    db.from("conversations").select("participant_display_name,channel").eq("id", conversationId).eq("business_id", businessId).maybeSingle(),
+    db.from("conversations").select("channel").eq("id", conversationId).eq("business_id", businessId).maybeSingle(),
     db.from("knowledge_requests").select("question").eq("id", requestId).eq("business_id", businessId).maybeSingle(),
   ]);
   if (businessError || ownersError || requestError || !business?.slug || !request) return false;
@@ -89,14 +89,13 @@ export async function notifyOwnersOfLapsedWait(businessId: string, conversationI
   const { data: existing, error: existingError } = await db.from("business_attention_events").select("user_id").eq("business_id", businessId).eq("source_id", sourceId);
   if (existingError) return false;
   const notified = new Set((existing ?? []).map(row => row.user_id));
-  const who = conversation?.participant_display_name ?? "Një klient";
   const rows = owners.filter(owner => !notified.has(owner.user_id)).map(owner => ({
     business_id: businessId, user_id: owner.user_id, source_id: sourceId,
-    title: `${who} nuk mori përgjigje për: ${request.question}`.slice(0, 300),
+    title: `Pa përgjigje: ${request.question}`.slice(0, 300),
     detail: conversation?.channel === "instagram"
       ? "Kaluan 24 orë nga mesazhi i fundit i klientit, ndaj Agjenti nuk mund t'i shkruajë më. Shkruaji ti nga biseda: Instagram ta lejon deri në 7 ditë."
       : "Kaluan 24 orë nga mesazhi i fundit i klientit, ndaj Agjenti nuk mund t'i shkruajë më. Shkruaji nga biseda nëse kanali ta lejon.",
-    href: `/b/${business.slug}/inbox/${conversationId}`,
+    href: conversationNoticeHref(business.slug, conversationId),
   }));
   if (rows.length) {
     const { error } = await db.from("business_attention_events").insert(rows);

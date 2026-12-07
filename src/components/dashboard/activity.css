@@ -12,7 +12,8 @@
 .activity-notice-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-notice-text strong { font-size: var(--ui-text); font-weight: 600; }
 .activity-notice-text span { color: var(--ink-muted); font-size: var(--ui-text-sm); }
-.activity-notices time { flex: none; color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.activity-notice-text span.is-what { color: var(--ink); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.activity-notices time { flex: none; align-self: start; color: var(--ink-muted); font-size: var(--ui-text-xs); }
 .activity-plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 
 /* Shared status vocabulary: success, warning, danger, neutral. */

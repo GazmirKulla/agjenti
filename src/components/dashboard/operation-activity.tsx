@@ -3,6 +3,7 @@ import { readOperationActivity, readOperationReceipts } from "@/lib/actions/oper
 import type { CommandActor } from "@/lib/actions/command-actor";
 import { readActivitySteps } from "@/lib/actions/operations/activity-steps";
 import { formatActivityTime } from "@/lib/integrations/activity-log";
+import { ActivityNotices } from "./activity-notices";
 import { OperationButton } from "./operation-button";
 import "./activity.css";
 
@@ -60,13 +61,7 @@ export async function OperationActivity({ actor }: { actor: CommandActor }) {
     </section>
     <section className="panel section-pad"><h2>Njoftimet e ndjekjes</h2>
       {events.error ? <p role="alert">Njoftimet nuk u ngarkuan.</p> : events.data?.length
-        // One line each: the full text stays in the tooltip and in what the row opens.
-        ? <ul className="activity-notices">{events.data.map(event => <li key={event.id}>
-          <Link href={event.href || `/b/${slug}/activity`} title={event.detail ? `${event.title}\n${event.detail}` : event.title}>
-            <span className="activity-notice-text"><strong>{event.title}</strong>{event.detail && <span>{event.detail}</span>}</span>
-            <time dateTime={event.created_at}>{formatActivityTime(event.created_at)}</time>
-          </Link>
-        </li>)}</ul>
+        ? <ActivityNotices slug={slug} notices={events.data} />
         : <p>Ende nuk ka njoftime. Ndjekjen ditore e aktivizon te <Link className="inline-link" href={`/b/${slug}/settings/preferences`}>Preferencat</Link>.</p>}
     </section>
   </>;

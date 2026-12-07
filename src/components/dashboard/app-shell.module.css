@@ -191,9 +191,11 @@
 .popoverDown { top: calc(100% + 8px); bottom: auto; left: auto; right: 0; }
 .shell .notificationsPanel { width: min(360px, calc(100vw - 32px)); }
 .notificationsPanel ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
-.notificationsPanel li a { display: grid; gap: 2px; align-items: start; padding: 10px 12px; white-space: normal; }
+.notificationsPanel li a { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; white-space: normal; }
+.notificationText { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .notificationsPanel li strong { font-size: 14px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.notificationsPanel li span { color: var(--ink-muted); font-size: 13px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notificationText > span { color: var(--ink-muted); font-size: 13px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notificationText > span.notificationWhat { color: var(--ink); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .notificationsPanel li small { color: var(--ink-muted); font-size: 12px; }
 .notificationsEmpty { margin: 0; padding: 18px 12px 20px !important; color: var(--ink-muted); font-size: 14px !important; text-align: center; }
 .shell .notificationsAll { justify-content: space-between; margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; color: var(--accent); font-weight: 600; }
