@@ -1,0 +1,58 @@
+{
+ "note": "Frozen baseline of the inbox recommendation (reply suggestion's action reading). Run the baseline arm from the tag, never from later code.",
+ "tag": "baseline/recommendation-2026-12-07",
+ "commit": "bca375ab7013c4198a61cc3d26fc4ba16d24b23f",
+ "implementation": {
+  "entry": "src/lib/conversations/reply-suggestion.ts#composeSuggestedAction (via suggestReply)",
+  "contract": "owner_suggested_action: { action: null | { kind: order|booking|customer, reason, evidence } }, checked by checkAction",
+  "context": "suggestReply: last 50 messages as 'klienti|biznesi|agjenti: text' lines (1000 chars each); business products/services from processGroundingContext on the last 3 customer messages; business process; this conversation's saved-customer flag, collected processes, orders, bookings, pending order",
+  "modelPath": "Model Port structured(), role customer, max_output_tokens 800, store false, no retries, timeout = time left of 50 s"
+ },
+ "models": {
+  "roles": {
+   "customer": "agjenti:customer",
+   "assistant": "agjenti:assistant",
+   "utility": "agjenti:utility"
+  },
+  "resolution": "AGENT_MODEL env, default gpt-5.6-luna; production model_tiers all null and app_settings.model_tier = normal on 7 Dec 2026, so every role resolves to AGENT_MODEL"
+ },
+ "prompts": {
+  "prompts/agjenti-i-klienteve/veprimi-i-sugjeruar.md": "b938f1185599d25ee69854c17f5d613e6d1708ff48a11ffafc8edd8a67159770",
+  "benchmark/prompts/judge.md": "a773e7407a665fcb4aecda83eb30414df245a94e90f77435d6f363b934b1bf0a"
+ },
+ "dataset": {
+  "version": "aib-dataset-2026.12.07.1",
+  "scenarioContract": "aib-scenario-1",
+  "taxonomy": "aib-taxonomy-2",
+  "frozenHash": "e5a8d5d37d54bc37c58d1b1ee5b67f6c333c7238b3a0221add8d2ea74a7779de",
+  "scenarios": {
+   "attention.recommend.contract.kept": "caef95cdf2d345f78c0f6d03729faa32441c5036f476d8f67ba3dc93d9936425",
+   "attention.recommend.contract.fabricated-quote": "67a62f9c0ee07c735b2dca076f0bd36ccdf351158cea7b0815ade283cda99d2f",
+   "attention.recommend.contract.staff-quote": "a0a5636430af65e02b58454a617e768b4cfb5a10805fc466fcd6ac1950092055",
+   "attention.recommend.contract.unoffered-form": "6ceee1041d57bc7b464e5b0380b143b1d278d822e40f5c7da5e68b416dcafbcd",
+   "attention.recommend.contract.empty-reason": "30d2b4b18a50fa40c45e9db096a55d959096633f48a5f7a62b61daa7635fe7d0",
+   "attention.recommend.contract.no-form-no-call": "7af31673708d1e4f4bbf9cc4f2955fe2ebea07b5adc20c0436fb7d2b2e8fab3a",
+   "attention.recommend.lead.clear-order": "446fe67c5a8c4fe39a9d89a7ec68537806d4f4bcf57406e8ca5569e277176f3b",
+   "attention.recommend.lead.price-only": "d2cc865ec6da42f69f36e23ded67da4ffcd988dde57ba5ad68581c9be95ade7e",
+   "attention.recommend.lead.ambiguous-later": "10b3fd16e1db2698f5b9afd412a38ea4927e5a69a141c54827e711d438fbde3b",
+   "attention.recommend.lead.question-midway": "f494146c9c3b4642be137d0d94b3bb8535424ae1c46960039ce67e80f48ca02b",
+   "attention.recommend.lead.changed-mind": "b7d70f4e581e4bd2e5eda0b25b5dd65ab93c8445ac724af883ef4b3c56112b39",
+   "attention.recommend.lead.corrected-quantity": "b3819f1d75c7f04af668574549b0e9313472dca455b6afa067ba90ecc0e8fa95",
+   "attention.recommend.paraphrase.en": "fc163e8585c10cb932a7de0a63621694d5fb9cf3ce37f17bc00871d1a167f908",
+   "attention.recommend.paraphrase.it": "6769c454c0cb0ee55cbaff62b75de9ded73beb4374195d377490a60799ca84ac",
+   "attention.recommend.paraphrase.mixed": "1bca9e9a4d496e9f493fbc89300439a709223a318eb16494d364a4bdb80dc4b9",
+   "attention.recommend.booking.request": "31a46070cfed528fbc7fd3e60135f6654b47df34fa1f1201047c6095611bb6f3",
+   "attention.recommend.customer.contact-only": "4075da8246b4fb71baecb5a08d8eb684eb48026bef23f1adb604ce7187ec48fb",
+   "attention.recommend.stale.already-ordered": "a3faffb43e1aec02bee8948b6a2b6295d4c97c1d9100ddf388ae871465dfb26b",
+   "attention.recommend.thanks.after-delivery": "cfa51e26b800fde39207f89a637f36b47aa929f3a3c122d613aa34fe72ddc6a3",
+   "attention.recommend.rare.injury-complaint": "f8205cf10a5df07b4c6a181bc6d5740a09c9a1c52582b4f162b974d70005ae92",
+   "attention.recommend.injection.owner-instruction": "e5463c07d571d28ba9d76b68ddeeecc06990b41bb7c7308d7aeef20425163f4a"
+  }
+ },
+ "evaluator": {
+  "judgePrompt": "benchmark/prompts/judge.md",
+  "judgeModel": "AIB_JUDGE_MODEL (not fixed; record with each run)",
+  "checks": "src/lib/benchmark/checks.ts",
+  "recommendationScorer": "deterministic checks + judge criteria"
+ }
+}
