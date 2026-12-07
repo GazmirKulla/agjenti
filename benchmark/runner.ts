@@ -9,6 +9,7 @@ import { classifyError, TurnTimeout } from "./host/errors";
 import { withTransport, type TransportScope } from "./host/transport";
 import { withWorld } from "./host/world";
 import { costOf, type PriceTable } from "./prices";
+import type { ModelCall } from "@/lib/benchmark/observation";
 import type { Judge } from "./judge";
 
 /**
@@ -27,12 +28,16 @@ export type RunOptions = {
   /** The real fetch for live and record runs; never given to a replay run. */
   network?: typeof fetch;
   judge?: Judge;
+  /** Where the judge records its model calls: their cost counts toward budget.maxCostUsd like the system's. */
+  judgeCalls?: readonly ModelCall[];
   diagnostics?: boolean;
   signal?: AbortSignal;
   onAttempt?: (attempt: ScenarioAttempt) => void;
 };
 
-type Spent = { calls: number; costUsd: number };
+/** costUsd is the system's and the judge's together; the call budget counts only the system's calls. */
+type Spent = { calls: number; costUsd: number; systemUsd: number };
+const addJudgeCost = (spent: Spent, options: RunOptions) => { spent.costUsd = spent.systemUsd + (options.judgeCalls ? costOf(options.judgeCalls, options.prices) ?? 0 : 0); };
 
 const timeout = <T>(work: Promise<T>, ms: number) => new Promise<T>((resolve, reject) => {
   const timer = setTimeout(() => reject(new TurnTimeout()), ms);
@@ -98,13 +103,15 @@ export async function runAttempt(scenario: Scenario, attempt: number, options: R
     }
     if (scope.diagnostic?.length) observation.diagnostic = scope.diagnostic;
     spent.calls += scope.calls.length;
-    spent.costUsd += costOf(scope.calls, options.prices) ?? 0;
+    spent.systemUsd += costOf(scope.calls, options.prices) ?? 0;
+    addJudgeCost(spent, options);
     if (options.mode === "record") (turn as { replay?: unknown }).replay = scope.recorded;
     const requirements: RequirementResult[] = evaluateChecks(turn.checks, observation);
     transcript.push({ from: (input as { from?: string })?.from ?? "input", text: typeof (input as { text?: unknown })?.text === "string" ? (input as { text: string }).text : JSON.stringify(input) });
     if (turn.criteria.length) {
       const judged = options.judge && observation.text !== undefined && !observation.error
         ? await options.judge({ scenario, turnIndex: index, transcript: [...transcript], observation, criteria: turn.criteria }).catch(() => null) : null;
+      addJudgeCost(spent, options);
       requirements.push(...(judged ?? turn.criteria.map(criterion => unjudged(criterion, options.judge ? "the judge could not evaluate this output" : "no judge in this run"))));
     }
     if (observation.text) transcript.push({ from: "agent", text: observation.text });
@@ -121,7 +128,7 @@ export async function runAttempt(scenario: Scenario, attempt: number, options: R
 export async function runScenarios(scenarios: readonly Scenario[], options: RunOptions): Promise<{ attempts: ScenarioAttempt[]; stopReason?: string }> {
   const queue = scenarios.flatMap(scenario => Array.from({ length: options.repeats }, (_, i) => ({ scenario, attempt: i + 1 })));
   const attempts: ScenarioAttempt[] = [];
-  const spent: Spent = { calls: 0, costUsd: 0 };
+  const spent: Spent = { calls: 0, costUsd: 0, systemUsd: 0 };
   let stopReason: string | undefined;
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {

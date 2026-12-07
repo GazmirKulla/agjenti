@@ -110,3 +110,20 @@ describe("generated drafts", () => {
     expect(bad.problems.join(" ")).toMatch(/not JSON/);
   });
 });
+
+describe("cost limit", () => {
+  it("counts the judge's calls toward the run's cost limit and stops before the next attempt", async () => {
+    const { runScenarios } = await import("./runner");
+    const scenarios = loadDataset().filter(s => s.id.startsWith("cust.order-status."));
+    const judgeCalls: import("@/lib/benchmark/observation").ModelCall[] = [];
+    const judge = async ({ criteria }: { criteria: Criterion[] }) => {
+      judgeCalls.push({ model: "gpt-5.5", inputTokens: 1_000_000, cachedTokens: 0, outputTokens: 0 } as import("@/lib/benchmark/observation").ModelCall);
+      return criteria.map(c => ({ id: c.id, kind: "criterion" as const, outcome: "pass" as const, dimension: c.dimension, layer: c.layer, critical: c.critical, by: "judge" as const }));
+    };
+    const { attempts, stopReason } = await runScenarios(scenarios, { mode: "replay", models: { customer: "replay", assistant: "replay", utility: "replay" }, repeats: 1, concurrency: 1,
+      prices: { "gpt-5.5": { input: 5, cachedInput: 0.5, output: 30 } }, budget: { maxModelCalls: 100, maxCostUsd: 4 }, judge, judgeCalls });
+    expect(scenarios.length).toBeGreaterThan(1);
+    expect(attempts).toHaveLength(1);
+    expect(stopReason).toBe("cost_budget");
+  });
+});

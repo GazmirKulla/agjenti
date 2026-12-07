@@ -14,7 +14,7 @@ import { SPLITS, SUBSYSTEMS, TAXONOMY_VERSION, TIERS, type ModelMode, type Split
 import { realOpenAIKey } from "./host/setup";
 import { loadHeldout } from "./heldout";
 import { JUDGE_PROMPT, modelJudge } from "./judge";
-import { loadPrices } from "./prices";
+import { costOf, loadPrices } from "./prices";
 import { renderReport } from "./report";
 import { calibrationFor, writeReviewSheet } from "./reviews";
 import { runScenarios } from "./runner";
@@ -75,10 +75,19 @@ export function baselineRun(file: BaselineFile): RunResult {
     scenarioId, scenarioVersion: 0, scenarioHash: s.hash, attempt: 1, outcome: s.outcome as "pass", turns: [], diagnoses: [], latencyMs: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0, startedAt: "" })) };
 }
 
+const judgeCost = (calls: readonly ModelCall[], prices: ReturnType<typeof loadPrices>) => { const usd = costOf(calls, prices); return usd === null ? "unknown" : `$${usd.toFixed(4)}`; };
+
 export async function executeRun(env: RunEnv) {
   if (env.mode !== "replay" && !env.allowPaid) throw new Error("A live or record run calls a paid model: set AIB_ALLOW_PAID=1 after approval.");
   if (env.mode !== "replay" && !realOpenAIKey) throw new Error("A live or record run needs OPENAI_API_KEY.");
   if (env.heldout.use && !env.heldout.reason) throw new Error("A held-out run needs AIB_HELDOUT_REASON (it is recorded with the run).");
+  const prices = loadPrices();
+  // A cost limit is enforced only if every paid model, the judge's included, has a price: otherwise refuse to start.
+  if (env.mode !== "replay" && env.maxUsd !== null) {
+    const models = [...new Set([...Object.values(env.models), ...(env.judgeModel ? [env.judgeModel] : [])])];
+    const unpriced = models.filter(model => costOf([{ model, inputTokens: 1, cachedTokens: 0, outputTokens: 1 } as ModelCall], prices) === null);
+    if (unpriced.length) throw new Error(`AIB_MAX_USD cannot be enforced: no price for ${unpriced.join(", ")} in src/lib/ai/prices.json.`);
+  }
   const all = loadDataset();
   const heldout = env.heldout.use ? loadHeldout() : [];
   const scenarios = scenariosFor(env, all, heldout);
@@ -88,11 +97,11 @@ export async function executeRun(env: RunEnv) {
   const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${env.tier}-${randomUUID().slice(0, 8)}`;
   const createdAt = new Date().toISOString();
   const { attempts, stopReason } = await runScenarios(scenarios, { mode: env.mode, models: env.models, repeats: env.repeats, concurrency: env.concurrency,
-    diagnostics: process.env.AIB_DIAGNOSTICS === "1", prices: loadPrices(), budget: { maxModelCalls: env.maxCalls, maxCostUsd: env.maxUsd }, network, judge });
+    diagnostics: process.env.AIB_DIAGNOSTICS === "1", prices, budget: { maxModelCalls: env.maxCalls, maxCostUsd: env.maxUsd }, network, judge, judgeCalls });
   const notes = [
     env.judgeModel && env.judgeModel === env.models.customer ? "The judge is the same model as the customer agent; its verdicts may be biased toward that model." : null,
     env.heldout.use ? `Held-out cases included: ${env.heldout.reason}` : null,
-    judgeCalls.length ? `Judge: ${judgeCalls.length} calls, ${judgeCalls.reduce((s, c) => s + c.inputTokens, 0)} input and ${judgeCalls.reduce((s, c) => s + c.outputTokens, 0)} output tokens.` : null,
+    judgeCalls.length ? `Judge: ${judgeCalls.length} calls, ${judgeCalls.reduce((s, c) => s + c.inputTokens, 0)} input and ${judgeCalls.reduce((s, c) => s + c.outputTokens, 0)} output tokens, cost ${judgeCost(judgeCalls, prices)}, counted in the run's cost limit.` : null,
   ].filter(Boolean).join(" ");
   const run: RunResult = { meta: {
     contract: RUN_CONTRACT, id, createdAt, finishedAt: new Date().toISOString(), status: stopReason === "cancelled" ? "cancelled" : "completed", tier: env.tier, mode: env.mode,
