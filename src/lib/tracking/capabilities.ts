@@ -169,6 +169,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { completed: "success", step_failed: "failure" }, emittedBy: ["src/lib/account/deletion.ts"] },
   "system.booking_message": { agent: "system", module: "integrations", label: "Mesazhi për klientin për rezervimin (kujtesë ose vendim i stafit)", entry: null,
     exits: { sent: "success", skipped_window: "neutral", failed: "failure" }, emittedBy: ["src/lib/calendar/notices.ts"] },
+  "system.ai_budget": { agent: "system", module: "jobs", label: "Buxheti ditor i modelit (rezervimi i një thirrjeje që nuk u mbyll)", entry: null,
+    exits: { not_closed: "failure" }, emittedBy: ["src/lib/ai/budget.ts"] },
   "system.mobile_push": { agent: "system", module: "integrations", label: "Njoftimi në celular", entry: null,
     exits: { delivered: "success", expired: "neutral", step_failed: "failure" }, emittedBy: ["src/lib/mobile/notifications.ts"] },
   ...scheduledCapabilities,

@@ -4,8 +4,14 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { roleOf } from "@/lib/ai/model-roles";
 import { effectiveModel, requestModel, rewriteRequestModel } from "./model-choice";
 
-/** usage/pending: present only inside measureAiUsage, which needs each call's tokens to settle a budget. */
-type Scope = { businessId?: string; usage?: Usage[]; pending?: Promise<unknown>[] };
+/**
+ * A check on each OpenAI request before it is sent (a budget reservation). It throws to refuse the request; what it
+ * returns is told how the request ended: its measured usage, "rejected" (an error response, nothing generated) or
+ * "no_response" (it may have been billed without an answer).
+ */
+export type RequestGuard = (request: { body: string }) => Promise<(end: Usage | "rejected" | "no_response") => Promise<void>>;
+/** guard/pending: present only inside guardAiRequests. */
+type Scope = { businessId?: string; pending?: Promise<unknown>[]; guard?: RequestGuard };
 const scope = new AsyncLocalStorage<Scope>();
 
 /** Attributes every OpenAI request made while `work` runs to `businessId`.
@@ -16,14 +22,13 @@ export function withAiUsage<T>(businessId: string | undefined, work: () => T): T
 }
 
 /**
- * Runs `work` attributed to `businessId` and returns the usage of every request it made, once each is read.
- * A request that failed before a response (timeout, network) leaves no usage: the caller decides what that costs.
+ * Runs `work` attributed to `businessId` with `guard` asked before every OpenAI request it makes, and returns once
+ * each request's ending has been reported to the guard. Nested Model Port calls keep the guard.
  */
-export async function measureAiUsage<T>(businessId: string, work: () => Promise<T>): Promise<{ value: T; usage: Usage[] }> {
-  const store: Scope = { businessId, usage: [], pending: [] };
-  const value = await scope.run(store, work);
-  await Promise.allSettled(store.pending!);
-  return { value, usage: store.usage! };
+export async function guardAiRequests<T>(businessId: string, guard: RequestGuard, work: () => Promise<T>): Promise<T> {
+  const store: Scope = { businessId, pending: [], guard };
+  try { return await scope.run(store, work); }
+  finally { await Promise.allSettled(store.pending!); }
 }
 
 /** Names the business once an entry point has authorized it, for the rest of the current scope. */
@@ -64,13 +69,12 @@ export function usageFrom(body: unknown): Usage {
   };
 }
 
-async function record(businessId: string, response: Response, path: string) {
+async function record(businessId: string, response: Response, path: string): Promise<Usage> {
   let body: unknown = null;
   if (response.headers.get("content-type")?.includes("application/json"))
     body = await response.json().catch(() => null);
   else await response.body?.cancel().catch(() => undefined);
   const usage = usageFrom(body);
-  scope.getStore()?.usage?.push(usage);
   const { error } = await createServiceSupabase().rpc("record_ai_usage", {
     p_business: businessId,
     p_model: usage.model,
@@ -79,6 +83,7 @@ async function record(businessId: string, response: Response, path: string) {
     p_cached: usage.cached,
   });
   if (error) console.error("[ai.usage] not recorded", path, error.message);
+  return usage;
 }
 
 /** Counts successful OpenAI requests without delaying or failing the caller. */
@@ -87,20 +92,31 @@ export function meteredFetch(inner: typeof fetch = fetch): typeof fetch {
     // A placeholder model names the kind of work; the business's model group decides the model.
     const role = roleOf(requestModel(init));
     if (role) init = rewriteRequestModel(init, await effectiveModel(aiUsageBusiness(), role));
-    const response = await inner(input, init);
-    if (!response.ok) return response;
+    const store = scope.getStore();
+    // Refused here, the request is never sent; the guard sees the body as it will leave, with the chosen model.
+    const ended = store?.guard ? await store.guard({ body: typeof init?.body === "string" ? init.body : "" }) : null;
+    const report = (end: Parameters<NonNullable<typeof ended>>[0]) => { if (ended) store!.pending!.push(ended(end).catch(() => undefined)); };
+    let response: Response;
+    try { response = await inner(input, init); }
+    catch (error) { report("no_response"); throw error; }
+    if (!response.ok) { report("rejected"); return response; }
     const path = new URL(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
     ).pathname;
     const businessId = aiUsageBusiness();
     if (!businessId) {
       console.warn("[ai.usage] request without business", path);
+      report("no_response");
       return response;
     }
-    const pending = record(businessId, response.clone(), path).catch((error) =>
-      console.error("[ai.usage] not recorded", path, error instanceof Error ? error.message : error),
+    const pending = record(businessId, response.clone(), path).then(
+      (usage) => { if (ended) return ended(usage).catch(() => undefined); },
+      (error) => {
+        console.error("[ai.usage] not recorded", path, error instanceof Error ? error.message : error);
+        if (ended) return ended("no_response").catch(() => undefined);
+      },
     );
-    scope.getStore()?.pending?.push(pending);
+    store?.pending?.push(pending);
     try {
       after(pending);
     } catch {

@@ -87,20 +87,28 @@ it("never fails the caller when recording fails", async () => {
   error.mockRestore();
 });
 
-it("measures each call made inside, also through a nested attribution such as the Model Port's", async () => {
-  const { measureAiUsage } = await import("./usage");
-  const fetch = meteredFetch(async () => json({ model: "gpt-5.6-luna", usage: { input_tokens: 30, output_tokens: 5 } }));
-  const { value, usage } = await measureAiUsage("b", async () => {
-    await withAiUsage("b", () => fetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }));
-    await fetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
+it("asks the guard before each request, also through a nested attribution, and reports how each ended", async () => {
+  const { guardAiRequests } = await import("./usage");
+  const ends: unknown[] = [], bodies: string[] = [];
+  const guard = async (request: { body: string }) => { bodies.push(request.body); return async (end: unknown) => { ends.push(end); }; };
+  const ok = meteredFetch(async () => json({ model: "gpt-5.6-luna", usage: { input_tokens: 30, output_tokens: 5 } }));
+  const value = await guardAiRequests("b", guard, async () => {
+    await withAiUsage("b", () => ok("https://api.openai.com/v1/responses", { method: "POST", body: "{\"a\":1}" }));
+    await meteredFetch(async () => json({ error: "x" }, 400))("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
+    await meteredFetch(async () => { throw new Error("network"); })("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }).catch(() => null);
     return "done";
   });
   expect(value).toBe("done");
-  expect(usage).toEqual([{ model: "gpt-5.6-luna", input: 30, output: 5, cached: 0 }, { model: "gpt-5.6-luna", input: 30, output: 5, cached: 0 }]);
+  expect(bodies).toEqual(["{\"a\":1}", "{}", "{}"]);
+  // A success is reported once its usage is read, so after the failures that came later.
+  expect(ends).toEqual(expect.arrayContaining([{ model: "gpt-5.6-luna", input: 30, output: 5, cached: 0 }, "rejected", "no_response"]));
+  expect(ends).toHaveLength(3);
 });
 
-it("measures nothing for a request that failed before an answer", async () => {
-  const { measureAiUsage } = await import("./usage");
-  const fetch = meteredFetch(async () => json({ error: "x" }, 500));
-  expect((await measureAiUsage("b", () => fetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }))).usage).toEqual([]);
+it("never sends a request the guard refuses", async () => {
+  const { guardAiRequests } = await import("./usage");
+  const inner = vi.fn(async () => json({}));
+  const refuse = async () => { throw new Error("budget_exhausted"); };
+  await expect(guardAiRequests("b", refuse, () => meteredFetch(inner)("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }))).rejects.toThrow("budget_exhausted");
+  expect(inner).not.toHaveBeenCalled();
 });
