@@ -69,6 +69,8 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
   services?: { id: string; name: string }[];
   /** The verified upcoming bookings of this customer only (booking_manage processes). */
   customerBookings?: { id: string; service: string; date: string; time: string; status: string; changeable: boolean }[];
+  /** The verified orders of this customer only, with their current delivery details (order_manage processes). */
+  customerOrders?: { id: string; number: number; items: string; status: string; changeable: boolean; current: Record<string, string | null> }[];
   /** Today in the business's time zone, for relative and partial dates. */
   businessTime?: ReturnType<typeof businessTime>;
 }, handles: ObservationHandles = sameHandles) {
@@ -83,6 +85,7 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     catalogPresentation: extras?.catalog ?? null,
     catalog: { products: extras?.products ?? [], services: extras?.services ?? [] },
     ...(extras?.customerBookings ? { customerBookings: extras.customerBookings } : {}),
+    ...(extras?.customerOrders ? { customerOrders: extras.customerOrders } : {}),
     processes: env.definitions.filter(d => d.businessId === state.businessId && (env.startableVersionIds.has(d.versionId)
       || Object.values(state.instances).some(i => i.versionId === d.versionId && i.definitionId === d.id)))
       .map(d => ({ id: d.id, versionId: versionName(d.versionId), name: d.name, purpose: d.purpose, offerPolicy: d.offerPolicy,
