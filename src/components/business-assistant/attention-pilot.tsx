@@ -29,3 +29,26 @@ export function AttentionPilot({ businessId, enabled, revision }: { businessId: 
     <p role="status">{message}</p>
   </form>;
 }
+
+/** "Kupto rastin" at Aktiviteti for this business: off by default. */
+export function AttentionUnderstandingSwitch({ businessId, enabled }: { businessId: string; enabled: boolean }) {
+  const [on, setOn] = useState(enabled);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const change = async (next: boolean) => {
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/admin/businesses/" + businessId + "/attention-understanding", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled: next }),
+      });
+      const result = await response.json();
+      if (response.ok) { setOn(result.enabled); setMessage("Zgjedhja u ruajt."); }
+      else setMessage(result.error ?? "Zgjedhja nuk u ruajt.");
+    } catch { setMessage("Zgjedhja nuk u ruajt. Kontrollo lidhjen."); }
+    finally { setBusy(false); }
+  };
+  return <div className="panel section-pad grid gap-3">
+    <label><input type="checkbox" checked={on} disabled={busy} onChange={event => void change(event.currentTarget.checked)} /> Kupto rastin te Aktiviteti (lexim me AI me kërkesë të pronarit, brenda kufirit ditor)</label>
+    <p role="status">{message}</p>
+  </div>;
+}

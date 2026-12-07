@@ -273,6 +273,7 @@ export function AssistantAttention({ slug, active, onResume }: {
               <Link className="btn btn-ghost" href={`${basePath(selected)}/inbox/${encodeURIComponent(selected.subject.conversationId)}`} onClick={() => void tell(selected, { state: "acknowledged" })}>Hap bisedën</Link>}
             {canGiveFeedback && <button type="button" className="btn btn-ghost" disabled={saving === selected.id} onClick={() => choose(selected, { state: "snoozed" })}>Më kujto nesër</button>}
           </div>
+          {snapshot.understanding && isDetector(selected.kind) && <CaseUnderstanding key={selected.id} slug={slug} item={selected} />}
           {canGiveFeedback && <div className="attention-feedback" role="group" aria-label="A ishte e vlefshme kjo?">
             <span>A ishte e vlefshme?</span>
             {selected.feedback === "useful" ? <span>✓ E shënove të dobishme</span>
@@ -288,6 +289,48 @@ export function AssistantAttention({ slug, active, onResume }: {
       <small>Kontroll automatik gjatë përdorimit. Propozimet kërkojnë konfirmimin tënd.</small>
     </>}
   </section>;
+}
+
+type Reading =
+  | { outcome: "action_recommended"; action: { id: string; label: string; href: string }; reason: string; evidence: string }
+  | { outcome: "no_action_needed"; reason: string; evidence: string }
+  | { outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null }
+  | { outcome: "unsupported_action"; reason: string; need: string; evidence: string }
+  | { outcome: "failed"; failure: string };
+const outcomeTitles = {
+  action_recommended: "Hapi i rekomanduar", no_action_needed: "Nuk duhet bërë asgjë tani",
+  insufficient_evidence: "Biseda nuk mjafton për të kuptuar", unsupported_action: "Duhet diçka që nuk e ke si veprim këtu",
+} as const;
+
+/** "Kupto rastin" (switched on per business): what the conversation means and what to do; the owner opens any step. */
+function CaseUnderstanding({ slug, item }: { slug: string; item: AttentionItem }) {
+  const [state, setState] = useState<"idle" | "loading" | "error" | Reading>("idle");
+  const read = async () => {
+    setState("loading");
+    try {
+      const response = await fetch("/api/business-assistant/attention/understand", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, item: item.id }) });
+      const body = response.ok ? await response.json() as { understanding: Reading } : null;
+      setState(body?.understanding ?? "error");
+    } catch { setState("error"); }
+  };
+  if (state === "idle" || state === "loading") return <div className="attention-understanding">
+    <button type="button" className="btn btn-ghost" disabled={state === "loading"} onClick={() => void read()}>
+      <Icon name="spark" size={16} />{state === "loading" ? "Po lexohet biseda…" : "Kupto rastin"}</button>
+  </div>;
+  if (state === "error" || state.outcome === "failed") return <div className="attention-understanding" role="status">
+    <p>{typeof state === "object" && state.failure === "budget_exhausted" ? "U arrit kufiri ditor i leximeve për sot." : "Rasti nuk u lexua. Lista mbetet siç ishte."}</p>
+    {!(typeof state === "object" && state.failure === "budget_exhausted") && <button type="button" className="btn btn-ghost btn-small" onClick={() => void read()}>Provo përsëri</button>}
+  </div>;
+  return <div className="attention-understanding" role="status">
+    <strong>{outcomeTitles[state.outcome]}</strong>
+    <p>{state.reason}</p>
+    {state.evidence && <blockquote>«{state.evidence}»</blockquote>}
+    {state.outcome === "insufficient_evidence" && <p><span>Mungon:</span> {state.missing}</p>}
+    {state.outcome === "unsupported_action" && <p><span>Nevojitet:</span> {state.need}</p>}
+    {state.outcome === "action_recommended" && <Link className="btn btn-primary btn-small" href={state.action.href}>{state.action.label}</Link>}
+    <small>Lexim automatik i bisedës: kontrolloje para se të veprosh.</small>
+  </div>;
 }
 
 /** One item in full: who it is about, the latest messages, the interest and the order. */

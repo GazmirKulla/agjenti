@@ -48,6 +48,11 @@
 .attention-facts dd{display:grid;gap:2px;margin:0}
 .attention-facts dd span{color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .attention-detail-actions{display:flex;flex-wrap:wrap;gap:8px}
+.attention-understanding{display:grid;justify-items:start;gap:6px;padding-top:12px;border-top:1px solid var(--line);font-size:var(--ui-text-sm)}
+.attention-understanding p{margin:0}
+.attention-understanding p span,.attention-understanding small{color:var(--ink-muted)}
+.attention-understanding small{font-size:var(--ui-text-xs)}
+.attention-understanding blockquote{margin:0;padding-left:10px;border-left:2px solid var(--line);color:var(--ink-muted)}
 .attention-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .assistant-attention .attention-feedback button{padding:0;border:0;background:none;color:var(--ink-muted);font-size:var(--ui-text-xs);cursor:pointer}
 .assistant-attention .attention-feedback button:hover{color:var(--accent)}

@@ -50,6 +50,8 @@ export type AttentionSnapshot = {
   counts?: Partial<Record<Detector, number>>;
   /** Only a member of the business records choices and impressions; a platform admin viewing it does not. */
   canGiveFeedback?: boolean;
+  /** "Kupto rastin" is switched on for this business (off by default). */
+  understanding?: boolean;
 };
 
 export function workflowNeedsAttention(draft: unknown, published: unknown): boolean {

@@ -17,7 +17,10 @@ import { describeSubjects } from "./attention-subjects";
 export async function loadAttention(slug: string, request?: Request): Promise<AttentionSnapshot> {
   const { db, businessId, snapshot } = await readVisibleAttention(slug, request);
   // Through the viewer's own client, as the evidence was read: a row their modules do not allow stays out.
-  return { ...snapshot, items: await describeSubjects(db, businessId, snapshot.items) };
+  const [items, switched] = await Promise.all([describeSubjects(db, businessId, snapshot.items),
+    // The switch only shows the button; the understanding route checks it again. Unreadable: hidden.
+    createServiceSupabase().from("businesses").select("attention_understanding").eq("id", businessId).maybeSingle().then(r => r, () => null)]);
+  return { ...snapshot, items, ...(switched?.data?.attention_understanding === true ? { understanding: true } : {}) };
 }
 
 async function readVisibleAttention(slug: string, request?: Request) {
