@@ -11,25 +11,24 @@ export function OrdersSyncButton({ businessId }: { businessId: string }) {
   const t = useDashboardTranslator();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ error?: string; success?: string }>({});
+  const [message, setMessage] = useState<{ error?: string }>({});
 
   async function sync() {
     setBusy(true);
     setMessage({});
     try {
-      const res = await fetch(`/api/businesses/${businessId}/orders/sync`, { method: "POST" });
-      const json = (await res.json().catch(() => ({}))) as Summary;
-      if (!res.ok) throw new Error(json.error || t("Porositë nuk u sinkronizuan."));
-      const parts = [
-        json.synced ? `${json.synced} ${t("u përditësuan")}` : "",
-        json.removed ? `${json.removed} ${t("u fshinë në web")}` : "",
-        `${json.unchanged} ${t("pa ndryshim")}`,
-        json.unread || json.failed ? `${json.unread + json.failed} ${t("nuk u lexuan")}` : "",
-        json.left ? `${json.left} ${t("mbetën: shtyp sërish")}` : "",
-      ].filter(Boolean);
-      const text = `${t("U kontrolluan")} ${json.checked}: ${parts.join(" · ")}.`;
-      if (json.unread || json.failed) setMessage({ error: text });
-      else setMessage({ success: text });
+      // Orders not reached within one request's time are read by the next one (a few rounds at most).
+      let json = {} as Summary;
+      for (let round = 0; round < 4; round++) {
+        const res = await fetch(`/api/businesses/${businessId}/orders/sync`, { method: "POST" });
+        const answer = (await res.json().catch(() => ({}))) as Summary;
+        if (!res.ok) throw new Error(answer.error || t("Porositë nuk u sinkronizuan."));
+        json = { ...answer, synced: (json.synced ?? 0) + answer.synced, removed: (json.removed ?? 0) + answer.removed,
+          unread: (json.unread ?? 0) + answer.unread, failed: (json.failed ?? 0) + answer.failed };
+        if (!answer.left) break;
+      }
+      // Only the button: what changed shows in the list itself; a failure is said, never hidden.
+      if (json.unread || json.failed) setMessage({ error: t("Disa porosi nuk u lexuan nga webi. Provo përsëri.") });
       if (json.synced || json.removed) router.refresh();
     } catch (e) {
       setMessage({ error: e instanceof Error ? e.message : t("Porositë nuk u sinkronizuan.") });
@@ -44,9 +43,7 @@ export function OrdersSyncButton({ businessId }: { businessId: string }) {
         title={t("Lexo sërish porositë te webi i biznesit dhe merr ndryshimet")}>
         <Icon name="refresh" size={16} />{busy ? t("Duke sinkronizuar…") : t("Sinkronizo")}
       </button>
-      {(message.error || message.success) && (
-        <p role={message.error ? "alert" : "status"} className={message.error ? "smart-form-error" : "smart-form-success"}>{message.error ?? message.success}</p>
-      )}
+      {message.error && <p role="alert" className="smart-form-error">{message.error}</p>}
     </>
   );
 }

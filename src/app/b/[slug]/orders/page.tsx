@@ -139,9 +139,11 @@ export default async function OrdersPage({
         title="Porositë"
         description="Ndiq porositë e krijuara nga bisedat me klientët."
       >
-        {/* Only for a business that sends orders to its website: reads them all again. */}
-        {(orders ?? []).some(o => o.external_system === "external" && o.external_order_id) && <OrdersSyncButton businessId={access.business.id} />}
-        <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
+        <div className="agent-heading-actions">
+          {/* Only for a business that sends orders to its website: reads them all again. */}
+          {(orders ?? []).some(o => o.external_system === "external" && o.external_order_id) && <OrdersSyncButton businessId={access.business.id} />}
+          <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
+        </div>
       </PageHeading>
       {localOrders !== null && <p className="muted-copy mb-3">
         {localOrders ? "Agjenti e regjistron porosinë sapo klienti konfirmon përmbledhjen." : "Agjenti vetëm mbledh kërkesën: stafi e shqyrton te biseda dhe e regjistron."}{" "}
