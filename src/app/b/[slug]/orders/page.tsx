@@ -6,6 +6,7 @@ import { refusalText } from "@/lib/orders/dispatch-detail";
 import { orderDelivery } from "@/lib/customers/contact";
 import { OrderEditor } from "@/components/dashboard/order-editor";
 import { OrderDelete } from "@/components/dashboard/order-delete";
+import { websiteMayHaveOrder } from "@/lib/orders/remove";
 import { isOwner } from "@/lib/team/service";
 import { WebsiteStatusControl } from "@/components/dashboard/website-status-control";
 import { ShipmentControl } from "@/components/dashboard/shipment-control";
@@ -95,7 +96,7 @@ export default async function OrdersPage({
       const query = db.from("orders").select(columns).eq("business_id", businessId);
       return id ? query.eq("id", id).limit(1) : query.order("created_at", { ascending: false }).limit(1000);
     };
-    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
     type Orders = NonNullable<typeof result.data>;
     if (!result.error) return result.data;
     // Older schemas lack the submission rejection and fulfillment fields.
@@ -321,7 +322,7 @@ export default async function OrdersPage({
                     )}
                     {o.status !== "pending_reconciliation" && <OrderEditor businessId={access.business.id} orderId={o.id} />}
                     {/* Only what the owner can delete here: an order not sent to the website and without a parcel. */}
-                    {owner && !o.external_system && !o.order_submissions?.length && !shipments.get(o.id) && <OrderDelete businessId={access.business.id} orderId={o.id} label={`#${o.order_number}`} />}
+                    {owner && !o.external_system && !websiteMayHaveOrder(o.order_submissions as unknown as Parameters<typeof websiteMayHaveOrder>[0]) && !shipments.get(o.id) && <OrderDelete businessId={access.business.id} orderId={o.id} label={`#${o.order_number}`} />}
                   </section>
                 </div>
 

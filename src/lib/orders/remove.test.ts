@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
   const filters: string[] = [];
   let removing = false;
   const q: Record<string, unknown> = {};
-  q.select = () => q; q.limit = () => q;
+  q.select = () => q; q.limit = () => q; q.is = (column: string, value: unknown) => { filters.push(`${column} is ${value}`); return q; };
   q.eq = (column: string, value: string) => { filters.push(`${column}=${value}`); return q; };
   q.delete = () => { removing = true; return q; };
   q.maybeSingle = () => Promise.resolve({ data: m.reads[table] ?? null, error: null });
@@ -36,12 +36,24 @@ it("keeps the order for staff who are not the owner, and for an order that is no
   expect(m.deleted).toEqual([]);
 });
 
-it("keeps an order sent to the business website or with an Elite Post parcel", async () => {
-  m.reads.order_submissions = [{ order_id: orderId }];
-  expect(await removeOrder({ businessId, userId, orderId })).toMatchObject({ ok: false, status: 409 });
+it("keeps an order the business website has or may have, or with an Elite Post parcel", async () => {
+  for (const sent of [{ status: "accepted", external_order_id: "W-1" }, { status: "pending_reconciliation", external_order_id: null },
+    { status: "local_only", external_order_id: null }, { status: "rejected", external_order_id: "W-2" }]) {
+    m.reads.order_submissions = [{ status: "rejected", external_order_id: null }, sent];
+    expect(await removeOrder({ businessId, userId, orderId })).toMatchObject({ ok: false, status: 409 });
+  }
   m.reads.order_submissions = []; m.reads.order_shipments = [{ order_id: orderId }];
   expect(await removeOrder({ businessId, userId, orderId })).toMatchObject({ ok: false, status: 409 });
   expect(m.deleted).toEqual([]);
+});
+
+it("deletes an order the website refused every time, with its refused sendings", async () => {
+  m.reads.order_submissions = [{ status: "rejected", external_order_id: null }, { status: "rejected", external_order_id: null }];
+  expect(await removeOrder({ businessId, userId, orderId })).toEqual({ ok: true });
+  expect(m.deleted).toEqual([
+    `order_submissions:business_id=${businessId}&order_id=${orderId}&status=rejected&external_order_id is null`,
+    `orders:business_id=${businessId}&id=${orderId}`,
+  ]);
 });
 
 it("reports a submission that appeared meanwhile, refused by the database, as not deleted", async () => {
