@@ -34,9 +34,6 @@ const CONVERSATION = "11111111-2222-3333-4444-555555555555";
 const SOURCE = `unanswered:${CONVERSATION}`;
 let context: Record<string, unknown>;
 
-vi.mock("./attention-subjects", () => ({
-  authorizeAttentionSource: async () => ({ db: userDb, userId: "u1", businessId: "b1", source: { kind: "conversation", id: CONVERSATION }, conversationId: CONVERSATION }),
-}));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => service }));
 vi.mock("@/lib/ai/model", () => ({ structured }));
 vi.mock("@/lib/ai/budget", () => ({ withModelBudget }));
@@ -50,7 +47,9 @@ vi.mock("@/lib/discovery/load-process", () => ({ loadBusinessProcess: async () =
 vi.mock("@/lib/discovery/business-process", () => ({ businessProcessContext: () => null }));
 vi.mock("@/lib/orchestration/grounding-context", () => ({ processGroundingContext: async () => ({ products: [], services: [] }) }));
 
-const { understandAttentionItem } = await import("./attention-understanding-service");
+const { understandAttentionItem: understand } = await import("./attention-understanding-service");
+const access = () => ({ db: userDb, userId: "u1", businessId: "b1", source: { kind: "conversation", id: CONVERSATION }, conversationId: CONVERSATION }) as never;
+const understandAttentionItem = (slug: string, item: string) => understand(access(), slug, item);
 
 const messages = [
   { id: "m2", source: "agent", body: "Po, e kemi.", customer_deleted_at: null, created_at: "2026-12-06T10:01:00Z" },

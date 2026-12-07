@@ -15,7 +15,7 @@ import type { AttentionItem } from "./attention-model";
  */
 export const UNDERSTANDING_CONTRACT = "attention-understanding-1";
 /** The reading's instructions; the service stores their hash with each reading. */
-export const understandingPrompt = () => prompt("vemendja/kuptimi-i-rastit");
+export const understandingPrompt = () => prompt("asistenti/kuptimi-i-rastit");
 export const READING_FORMAT = "attention_understanding";
 export const MAX_OUTPUT_TOKENS = 700;
 export const OUTCOMES = ["action_recommended", "no_action_needed", "insufficient_evidence", "unsupported_action"] as const;

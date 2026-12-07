@@ -20,7 +20,7 @@ Results on those cases can therefore overstate how well the reading generalizes.
 
 1. **Where you work.** Write the cases in a directory outside every git checkout, for example `~/aib-heldout-2a/`. Point `AIB_HELDOUT_DIR` at it. Never commit the case files, paste them into an issue, PR or chat with the implementer, or put them in the repository.
 2. **What you must not read** before your cases are registered:
-   - `prompts/vemendja/kuptimi-i-rastit.md`;
+   - `prompts/asistenti/kuptimi-i-rastit.md`;
    - `src/lib/benchmark/datasets/attention-understand.ts`;
    - `src/lib/benchmark/datasets/attention-recommend.ts`;
    - any AIB run report for `attention.*`.

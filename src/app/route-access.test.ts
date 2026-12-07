@@ -61,6 +61,7 @@ type Method = (typeof METHODS)[number];
 const ROUTES: Record<string, Entry> = {
   "api/account/deletion": { kind: "user", checks: ["getRequestUser"] },
   "api/admin/businesses/[id]/attention-detectors": { kind: "admin", checks: ["isPlatformAdmin"] },
+  "api/admin/businesses/[id]/attention-understanding": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/members": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/intelligence-lab/runs": { kind: "admin", checks: ["isPlatformAdmin"] },
@@ -75,6 +76,7 @@ const ROUTES: Record<string, Entry> = {
     POST: { kind: "business", via: ["@/lib/business-assistant/attention", "recordAttentionFeedback"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   },
   "api/business-assistant/attention/detail": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "loadAttentionDetail"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  "api/business-assistant/attention/understand": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "authorizeAttentionSource"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/briefing": { kind: "business", via: ["@/lib/business-assistant/briefing", "loadBriefing"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/capability-activation": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/business-assistant/conversations": { kind: "business", checks: ["requireBusinessAccess"] },

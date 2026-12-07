@@ -1891,6 +1891,23 @@
         "src/lib/business-assistant/configuration-review.ts"
       ]
     },
+    "assistant.attention_understanding": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Kuptimi i një rasti te Aktiviteti me kërkesë të pronarit",
+      "entry": null,
+      "exits": {
+        "action_recommended": "success",
+        "no_action_needed": "success",
+        "insufficient_evidence": "neutral",
+        "unsupported_action": "success",
+        "reused": "neutral",
+        "failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/attention-understanding-service.ts"
+      ]
+    },
     "assistant.message_blocks": {
       "agent": "assistant",
       "module": "assistant",

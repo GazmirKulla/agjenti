@@ -11,7 +11,7 @@ import { processGroundingContext } from "@/lib/orchestration/grounding-context";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { attentionFingerprint } from "./attention";
-import { authorizeAttentionSource } from "./attention-subjects";
+import type { authorizeAttentionSource } from "./attention-subjects";
 import { BriefingError } from "./briefing";
 import {
   MAX_OUTPUT_TOKENS, offeredActions, readUnderstanding, understandingPrompt, UNDERSTANDING_CONTRACT,
@@ -37,8 +37,11 @@ export type UnderstandingResult = { understanding: Understanding; basedOn: strin
 const KINDS = { lead: "waiting_lead", unanswered: "unanswered_customer", order: "stalled_order" } as const;
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-export async function understandAttentionItem(slug: string, sourceId: string, request?: Request): Promise<UnderstandingResult> {
-  const { db, userId, businessId, conversationId } = await authorizeAttentionSource(slug, sourceId, request);
+export type AttentionAccess = Awaited<ReturnType<typeof authorizeAttentionSource>>;
+
+/** `access` is authorizeAttentionSource's answer for this slug and item, read by the route before anything else. */
+export async function understandAttentionItem(access: AttentionAccess, slug: string, sourceId: string): Promise<UnderstandingResult> {
+  const { db, userId, businessId, conversationId } = access;
   // authorizeAttentionSource accepted the id, so its prefix is one of the three detectors.
   const kind = KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS];
   const service = createServiceSupabase();
@@ -130,7 +133,7 @@ export async function understandAttentionItem(slug: string, sourceId: string, re
 }
 
 /** Only the steps this owner may open: a module the role cannot use is not offered. */
-async function allowedActions(db: Awaited<ReturnType<typeof authorizeAttentionSource>>["db"], businessId: string, actions: OfferedAction[]) {
+async function allowedActions(db: AttentionAccess["db"], businessId: string, actions: OfferedAction[]) {
   const modules = [...new Set(actions.map(a => a.module))];
   const allowed = new Set<string>();
   for (const name of modules) {
