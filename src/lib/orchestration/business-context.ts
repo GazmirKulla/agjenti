@@ -71,6 +71,53 @@ export function businessSourcesVersion(sources: BusinessSources) {
     grounding: { products: records(grounding.products), services: records(grounding.services), knowledge: records(grounding.knowledge) } })).digest("hex");
 }
 
+/**
+ * The parts of the context that do not depend on the conversation (no ranking, no model): the owner's instructions,
+ * the communication policy, the process and the profile, as every reader is given them.
+ */
+export function fixedBusinessContext(sources: BusinessSources) {
+  const { agent, business } = sources;
+  return {
+    instructions: agent?.instructions ?? "", communication: agent?.communication,
+    businessProcess: businessProcessContext(sources.process),
+    profile: business ? agentProfileContext(readProfile(business.public_profile), business.name, business.timezone ?? null) : undefined,
+  };
+}
+
+/** The refs a reader cites: the fixed parts by name, records as "<kind>:<id>". */
+const GROUNDING = { knowledge: "knowledge", product: "products", service: "services" } as const;
+const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value ?? null)).digest("hex");
+export type ShownContextVersion = { fixed: string; records: Record<string, string> };
+
+/**
+ * The version of exactly the business context a reader was shown: the fixed parts, and each catalog or knowledge
+ * record it was given (by ref, with its live value when it has one), read from the stored records, never from the
+ * ranking. A change to a record the reader was not shown leaves it unchanged; a change to the instructions, the
+ * policy, the process, the profile or a shown record (or its removal) changes it. It needs no model: a later reader
+ * compares it against a fresh readBusinessSources to know whether what was concluded from it still rests on the same
+ * facts. A record added after the reading, which ranking might now pick, is not seen: that needs the ranking again.
+ */
+export function shownContextVersion(sources: BusinessSources, shown: readonly string[], liveFacts: readonly { knowledgeId: string }[] = []): ShownContextVersion {
+  const live = new Map(liveFacts.map(fact => [fact.knowledgeId, fact]));
+  const records: Record<string, string> = {};
+  for (const ref of new Set(shown)) {
+    const split = ref.indexOf(":");
+    if (split < 0) continue;
+    const kind = ref.slice(0, split) as keyof typeof GROUNDING, id = ref.slice(split + 1);
+    if (!Object.hasOwn(GROUNDING, kind)) continue;
+    const record = (sources.grounding[GROUNDING[kind]].records as { id?: unknown }[]).find(row => String(row.id) === id);
+    records[ref] = record ? digest({ record, live: kind === "knowledge" ? live.get(id) ?? null : null }) : "missing";
+  }
+  return { fixed: digest(fixedBusinessContext(sources)), records };
+}
+
+/** Whether what a reader was shown still holds: same fixed parts, and every shown record still there and unchanged. */
+export function sameShownContext(stored: ShownContextVersion | null | undefined, current: BusinessSources, liveFacts: readonly { knowledgeId: string }[] = []) {
+  if (!stored || typeof stored.fixed !== "string" || !stored.records || typeof stored.records !== "object") return false;
+  const now = shownContextVersion(current, Object.keys(stored.records), liveFacts);
+  return now.fixed === stored.fixed && Object.entries(stored.records).every(([ref, version]) => version !== "missing" && now.records[ref] === version);
+}
+
 /** The context ranked for one focus: what the customer agent's turn and the owner's case reading are given. */
 export async function rankBusinessContext(sources: BusinessSources, focus: string, deadline: number) {
   const { agent, grounding, business, pins } = sources;
@@ -80,9 +127,7 @@ export async function rankBusinessContext(sources: BusinessSources, focus: strin
   });
   return {
     agent, configuration: configurationRead(agent), grounding, sources: ranked, profileMemory: sources.profileMemory,
-    instructions: agent?.instructions ?? "", communication: agent?.communication,
-    businessProcess: businessProcessContext(sources.process),
-    profile: business ? agentProfileContext(readProfile(business.public_profile), business.name, business.timezone ?? null) : undefined,
+    ...fixedBusinessContext(sources),
     /** For the owner's test trace: which profile sections were read, or that the read failed. */
     profileRead: { status: business ? "complete" as const : "unavailable" as const, sections: business ? statedSections(readProfile(business.public_profile)) : [] },
     timezone: business?.timezone ?? null,

@@ -123,7 +123,7 @@ Not validated:
 **Critical:** none known in the new code.
 
 **Open, and to be weighed before enabling any kind:**
-- **Business-context freshness.** An automatic reading is keyed by the newest message, prompt and contract. It is not keyed by the business context: instructions, process, knowledge with live values, catalog, profile and the contact. The owner's own reading is (context hash). So for up to 24 h a reading can rest on a price, stock level, rule or instruction that has since changed. The display does not re-check it. The fix is to store the context version cheaply (`businessSourcesVersion`) and compare it on display, at the cost of one more read per opened item.
+- **Business-context freshness.** Addressed on `feat/proactive-2b-stabilize` (not pushed): an automatic reading stores what it was shown (`context_scope`) and is hidden when any of it changes. See `proactive-2b-stabilization.md`.
 - **Evidence relevance.** Automatic readings use the 2A prompt and checks unchanged, so the 2A findings apply as they are. On 7 Dec, 3/20 quotes did not support "nothing needed" (the contract asks for a quote even when the customer said nothing about progress), and a declined offer was not told apart from an order (2/2). The judge is not calibrated against people. An automatic reading reaches the owner without them asking, so a weak quote weighs more there than in 2A.
 - **Measured-value gate (§3.4).** No kind has measured 2A value yet: time to action or resolution with vs without a reading, with an interval excluding zero. The setting exists per kind, but enabling one now would go against the roadmap's own gate.
 

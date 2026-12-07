@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Query = { table: string; filters: [string, string, unknown][]; insert?: Record<string, unknown> };
+type Query = { table: string; filters: [string, string, unknown][]; insert?: Record<string, unknown>; columns?: string };
 type Handler = (query: Query) => { data: unknown; error: unknown };
 const queries: Query[] = [];
 let handle: Handler;
@@ -12,7 +14,7 @@ function client() {
       queries.push(query);
       const answer = () => Promise.resolve(handle(query));
       const builder: Record<string, unknown> = {
-        select: () => builder, order: () => builder, limit: () => builder,
+        select: (columns?: string) => { if (columns && !query.columns) query.columns = columns; return builder; }, order: () => builder, limit: () => builder,
         eq: (column: string, value: unknown) => { query.filters.push(["eq", column, value]); return builder; },
         neq: (column: string, value: unknown) => { query.filters.push(["neq", column, value]); return builder; },
         or: (expression: string) => { query.filters.push(["or", expression, null]); return builder; },
@@ -54,7 +56,7 @@ const ranked: string[] = [];
 vi.mock("@/lib/knowledge/live-facts", () => ({ liveFactsFor: async () => { if (!liveFacts) throw new Error("down"); return liveFacts; } }));
 vi.mock("@/lib/orchestration/business-context", async () => {
   const actual = await vi.importActual<typeof import("@/lib/orchestration/business-context")>("@/lib/orchestration/business-context");
-  return { businessSourcesVersion: actual.businessSourcesVersion,
+  return { businessSourcesVersion: actual.businessSourcesVersion, shownContextVersion: actual.shownContextVersion,
     readBusinessSources: async () => { if (!sources) throw new Error("process_configuration_unavailable"); return sources; },
     rankBusinessContext: async (read: NonNullable<typeof sources>, focus: string) => {
       ranked.push(focus);
@@ -74,7 +76,7 @@ const messages = [
   { id: "m1", source: "customer", body: "A e keni xhaketën në M?", customer_deleted_at: null, created_at: "2026-12-06T10:00:00Z" },
 ];
 const stored: Record<string, unknown>[] = [];
-const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", need: null, missing: null, basis: [] as string[] };
+const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", evidenceShows: "Klienti pyet për madhësinë M.", waitingOn: "business", need: null, missing: null, basis: [] as string[] };
 
 /** Stored rows answer later reads through the same filters the service sends, as the database would. */
 let clock = "2026-12-07T09:00:00.000Z";
@@ -83,8 +85,9 @@ function database({ switchedOn = true } = {}): Handler {
     if (query.table === "businesses") return { data: { attention_understanding: switchedOn }, error: null };
     if (query.table === "messages") return { data: [...messages], error: null };
     if (query.insert) {
-      stored.push({ ...query.insert, created_at: clock });
-      return { data: { created_at: clock }, error: null };
+      const id = `r${stored.length + 1}`;
+      stored.push({ ...query.insert, id, created_at: clock });
+      return { data: { id, created_at: clock }, error: null };
     }
     const hit = stored.filter(row => query.filters.every(([op, column, value]) =>
       op === "or" ? column.split(",").some(part => { const [name, , ...rest] = part.split("."); return String(row[name]) === rest.join("."); }) :
@@ -136,7 +139,7 @@ describe("understandAttentionItem", () => {
     structured.mockResolvedValue({ ok: true, value: recommend });
     const result = await understandAttentionItem("s", SOURCE);
     expect(result).toMatchObject({ reused: false, basedOn: "m2", understanding: { outcome: "action_recommended", action: { id: "reply", href: `/b/s/inbox/${CONVERSATION}` } } });
-    expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-2",
+    expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-3",
       outcome: "action_recommended", action_id: "reply", evidence: "A e keni xhaketën në M?", failure: null })]);
     expect(filter("messages", "business_id")).toEqual(["b1"]);
     // The person's reading, the business's automatic one, then the insert: every query is this business's.
@@ -151,6 +154,28 @@ describe("understandAttentionItem", () => {
     await understandAttentionItem("s", SOURCE);
     expect(stored[0]).not.toHaveProperty("origin");
     expect(queries.flatMap(q => q.filters).filter(([, column]) => column.includes("origin"))).toEqual([]);
+  });
+
+  it("works against the schema as production has it before the 2B migration: any other column is an error, as in Postgres", async () => {
+    // The columns of business_attention_understandings, read from the 2A migration (the state production runs today).
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/20261208130000_attention_understanding.sql"), "utf8");
+    const block = sql.slice(sql.indexOf("create table if not exists public.business_attention_understandings"));
+    const known = new Set([...block.slice(0, block.indexOf("\n);")).matchAll(/^\s{2}([a-z_]+) /gm)].map(m => m[1]));
+    expect(known).toContain("context_hash");
+    expect(known).not.toContain("origin");
+    const unknown = (q: Query) => [...(q.columns ?? "").split(","), ...q.filters.map(([, column]) => column), ...Object.keys(q.insert ?? {})]
+      .map(column => column.trim()).filter(column => column && !known.has(column));
+    const real = database();
+    handle = query => {
+      if (query.table !== "business_attention_understandings" || !unknown(query).length) return real(query);
+      return { data: null, error: { code: "42703", message: `column ${unknown(query)[0]} does not exist` } };
+    };
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    const first = await understandAttentionItem("s", SOURCE);
+    const again = await understandAttentionItem("s", SOURCE);
+    expect(first).toMatchObject({ reused: false, understanding: { outcome: "action_recommended" } });
+    expect(again).toMatchObject({ reused: true, id: first.id });
+    expect(queries.filter(q => q.table === "business_attention_understandings").flatMap(unknown)).toEqual([]);
   });
 
   it("does not offer a step from a module this owner cannot use, and refuses a reading that picks it", async () => {
@@ -296,8 +321,19 @@ describe("readCase for an automatic reading (Phase 2B)", () => {
     expect(stored).toEqual([expect.objectContaining({ user_id: null, origin: "automatic", based_on: "m2" })]);
     expect(withModelBudget.mock.calls[0][0]).toMatchObject({ businessId: "b1", scope: "attention.auto" });
     expect(recordCapabilityEvents.mock.calls[0][0][0]).toMatchObject({ capability: "assistant.attention_auto_reading", point: "action_recommended" });
-    expect(claims.taken).toEqual([expect.objectContaining({ sourceId: SOURCE, basedOn: "m2", contract: "attention-understanding-2" })]);
+    expect(claims.taken).toEqual([expect.objectContaining({ sourceId: SOURCE, basedOn: "m2", contract: "attention-understanding-3" })]);
     expect(claims.finished.map(([, final]) => final)).toEqual([true]);
+  });
+
+  it("stores what the reading was shown, so its display can check it is still current", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    await automatic();
+    const scope = stored[0].context_scope as { conversation: string; fixed: string; records: Record<string, string> };
+    expect(scope.conversation).toMatch(/^[0-9a-f]{64}$/);
+    expect(scope.fixed).toMatch(/^[0-9a-f]{64}$/);
+    expect(Object.keys(scope.records).sort()).toEqual(["knowledge:k1", "product:p1"]);
+    await understandAttentionItem("s", `lead:${CONVERSATION}`);
+    expect(stored[1]).not.toHaveProperty("context_scope");
   });
 
   it("reads nothing, stores nothing and asks no model when another run holds the claim", async () => {
@@ -330,5 +366,42 @@ describe("readCase for an automatic reading (Phase 2B)", () => {
     const owner = await understandAttentionItem("s", SOURCE);
     expect(owner).toMatchObject({ reused: true, origin: "automatic" });
     expect(structured).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the owner's feedback on a reading", () => {
+  const rpc = vi.fn();
+  beforeEach(() => { rpc.mockReset(); Object.assign(service, { rpc }); });
+  const send = async (choice: "useful" | "followed" = "useful") => {
+    const { recordReadingFeedback } = await import("./attention-understanding-service");
+    return recordReadingFeedback(access(), `unanswered:${CONVERSATION}`, "r1", choice);
+  };
+
+  it("is recorded for this person, business, item and reading; the database decides who may", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await send("followed");
+    expect(rpc).toHaveBeenCalledWith("record_reading_feedback",
+      { p_business: "b1", p_user: user, p_reading: "r1", p_source: `unanswered:${CONVERSATION}`, p_choice: "followed" });
+  });
+  it("a refusal is 403, a missing function (migration not applied) 404, anything else 503", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    await expect(send()).rejects.toMatchObject({ status: 403 });
+    rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+    await expect(send()).rejects.toMatchObject({ status: 404 });
+    rpc.mockResolvedValue({ data: null, error: { code: "57014" } });
+    await expect(send()).rejects.toMatchObject({ status: 503 });
+  });
+  it("is offered only once the table exists, and an outage is not remembered as 'not installed'", async () => {
+    const { readingFeedbackAvailable } = await import("./attention-understanding-service");
+    handle = () => ({ data: null, error: { code: "PGRST205" } });
+    expect(await readingFeedbackAvailable(1_000_000)).toBe(false);
+    handle = () => ({ data: null, error: null });
+    expect(await readingFeedbackAvailable(1_030_000)).toBe(false); // "no" is kept for a minute
+    expect(await readingFeedbackAvailable(1_061_000)).toBe(true);
+    handle = () => ({ data: null, error: { code: "57014" } });
+    expect(await readingFeedbackAvailable(1_100_000)).toBe(true); // "yes" is kept for ten minutes
+    expect(await readingFeedbackAvailable(1_700_000)).toBe(false);
+    handle = () => ({ data: null, error: null });
+    expect(await readingFeedbackAvailable(1_700_001)).toBe(true);
   });
 });

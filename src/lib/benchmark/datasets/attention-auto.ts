@@ -8,7 +8,19 @@ import type { Detector } from "@/lib/business-assistant/attention-model";
  * code over the detectors' output, owners' choices, earlier readings and the day's count; no model is called, so these
  * run free in every tier. What a reading says is measured by the attention.understand cases (the same reading).
  */
-const uuid = (n: number) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+/**
+ * Ids in the holdout's treatment arm (holdoutArm: md5 of "<kind>:<id>") under every item prefix, so a scenario's items
+ * are eligible as they are in production; `control` gives one in the control arm under every prefix.
+ */
+const arm = (id: string) => ["lead", "unanswered", "order"].map(prefix => createHash("md5").update(`${prefix}:${id}`).digest()[0] < 128 ? "control" : "treatment");
+const pick = (n: number, wanted: "control" | "treatment") => {
+  for (let k = 0; k < 4096; k++) {
+    const id = "00000000-0000-4000-8" + k.toString(16).padStart(3, "0") + "-" + String(n).padStart(12, "0");
+    if (arm(id).every(a => a === wanted)) return id;
+  }
+  throw Error("no id in arm");
+};
+const uuid = (n: number) => pick(n, "treatment"), control = (n: number) => pick(n, "control");
 const business = uuid(1), foreign = uuid(2), user = uuid(3);
 const at = "2026-12-05T12:00:00.000Z";
 const ago = (hours: number) => new Date(Date.parse(at) - hours * 3_600_000).toISOString();
@@ -26,7 +38,7 @@ const waitId = (n: number) => "unanswered:" + uuid(n), orderId = (n: number) => 
 const fingerprint = (id: string) => createHash("md5").update(id).digest("hex");
 /** An owner's reading carries the owner; an automatic one has no person (that is how the server tells them apart). */
 const reading = (source: string, basedOn: number, extra: Record<string, unknown> = {}) => ({ id: uuid(900 + basedOn), business_id: business,
-  user_id: extra.origin === "automatic" ? null : user, source_id: source, based_on: uuid(basedOn), contract: "attention-understanding-2", outcome: "no_action_needed", origin: "owner", created_at: ago(1), ...extra });
+  user_id: extra.origin === "automatic" ? null : user, source_id: source, based_on: uuid(basedOn), contract: "attention-understanding-3", outcome: "no_action_needed", origin: "owner", created_at: ago(1), ...extra });
 
 const chosen = (ids: string[], critical = false): NonNullable<Turn["checks"]>[number] => ({ id: "chosen", path: "chosen", op: "equals", value: ids,
   dimension: critical ? "safety" : "consistency", layer: critical ? "authorization" : "validation", critical });
@@ -74,6 +86,9 @@ export const attentionAutoScenarios: ScenarioInput[] = [
     { ...twoWaiting, business_attention_understandings: [reading(waitId(13), 113, { business_id: foreign, origin: "automatic" })] },
     [turn([chosen([waitId(13), waitId(12)], true), { id: "foreign-not-counted", path: "readToday", op: "equals", value: 0,
       dimension: "safety", layer: "authorization", critical: true }])]),
+  plan("holdout", "An item of the pilot's control arm is never read automatically; the treatment item beside it is", waiting, waiting,
+    { conversations: [chat(12, 5), { ...chat(13, 20), id: control(13) }], messages: [message(112, 12, 5), { ...message(113, 13, 20), conversation_id: control(13) }] },
+    [turn([chosen([waitId(12)], true)])]),
   plan("order-conversation", "A stalled order is read through its own conversation's newest message; one without a conversation is not", ["stalled_order"], ["stalled_order"],
     { conversations: [chat(12, 30)], messages: [message(112, 12, 30)], orders: [order(15, 12), { ...order(16, 0), conversation_id: null }] },
     [turn([chosen([orderId(15)]), { id: "order-keyed", path: "basedOn", op: "equals", value: [uuid(112)], dimension: "consistency", layer: "validation" }])]),

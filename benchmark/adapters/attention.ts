@@ -7,6 +7,7 @@ import { composeSuggestedAction } from "@/lib/conversations/reply-suggestion";
 import { businessView, MAX_BUSINESS_CHARS, readUnderstanding } from "@/lib/business-assistant/attention-understanding";
 import { ORDER_STATUSES, orderFacts } from "@/lib/orders/status";
 import { planReadings } from "@/lib/business-assistant/attention-auto-reading";
+import { sameShownContext, shownContextVersion, type BusinessSources } from "@/lib/orchestration/business-context";
 import { FORM_KINDS, type FormKind } from "@/lib/conversations/form-prefill";
 import { currentWorld, emptyWorld } from "../host/world";
 import type { Adapter } from "./types";
@@ -58,7 +59,19 @@ const understandSetup = z.object({ kind: z.literal("understand"),
  */
 const planSetup = detectSetup.extend({ kind: z.literal("plan"),
   autoKinds: z.array(z.enum(["waiting_lead", "unanswered_customer", "stalled_order"])) }).strict();
-const setup = z.union([detectSetup, recommendSetup, understandSetup, planSetup]);
+/**
+ * Phase 2B freshness: whether an automatic reading made with the business context `before` may still be shown once it
+ * is `after` (shownContextVersion when stored, sameShownContext when shown), for the records the reading was shown.
+ * Deterministic: no model, no database. The conversation's own facts (orders, contact, offered steps) are a separate
+ * hash in caseState, covered by the unit tests, since they need the conversation read.
+ */
+const record = z.object({ id: z.string().min(1) }).catchall(z.unknown());
+const businessState = z.object({ instructions: z.string().default(""), communication: z.unknown().optional(),
+  profile: z.record(z.string(), z.unknown()).default({}), businessProcess: z.unknown().optional(),
+  products: z.array(record).default([]), services: z.array(record).default([]), knowledge: z.array(record).default([]),
+  liveFacts: z.array(z.object({ knowledgeId: z.string() }).catchall(z.unknown())).default([]) }).strict();
+const freshnessSetup = z.object({ kind: z.literal("freshness"), shown: z.array(z.string().min(3)), before: businessState, after: businessState }).strict();
+const setup = z.union([detectSetup, recommendSetup, understandSetup, planSetup, freshnessSetup]);
 const input = z.object({ hours: z.number().default(0), checkpoint: z.boolean().default(true), add: rows.optional(),
   choice: z.object({ id: z.string(), state: z.enum(["dismissed","snoozed","resolved"]) }).optional() }).strict();
 
@@ -86,6 +99,24 @@ function planSession(seed: Plan) {
   } };
 }
 
+type Freshness = z.output<typeof freshnessSetup>;
+/** The business sources the service reads, built from a scenario's state (only the parts the context uses). */
+function sourcesOf(state: z.output<typeof businessState>) {
+  const read = (records: unknown[]) => ({ status: "complete", total: records.length, records });
+  return { agent: { instructions: state.instructions, communication: state.communication }, process: state.businessProcess ?? null,
+    grounding: { products: read(state.products), services: read(state.services), knowledge: read(state.knowledge) },
+    business: { name: "Dyqani", timezone: "Europe/Tirane", public_profile: state.profile }, pins: [], profileMemory: undefined } as unknown as BusinessSources;
+}
+function freshnessSession(seed: Freshness) {
+  return { async turn() {
+    const stored = shownContextVersion(sourcesOf(seed.before), seed.shown, seed.before.liveFacts as { knowledgeId: string }[]);
+    const after = sourcesOf(seed.after), live = seed.after.liveFacts as { knowledgeId: string }[];
+    const now = shownContextVersion(after, Object.keys(stored.records), live);
+    return { output: { fresh: sameShownContext(stored, after, live),
+      changed: [...(now.fixed === stored.fixed ? [] : ["fixed"]), ...Object.keys(stored.records).filter(ref => now.records[ref] !== stored.records[ref])] } };
+  } };
+}
+
 type Understand = z.output<typeof understandSetup>;
 function understandSession(seed: Understand) {
   return { async turn() {
@@ -102,7 +133,10 @@ function understandSession(seed: Understand) {
     const understanding = result.ok ? result.value : { outcome: "failed" as const, failure: result.reason };
     const output = { outcome: understanding.outcome, action: understanding.outcome === "action_recommended" ? understanding.action.id : null,
       failure: understanding.outcome === "failed" ? understanding.failure : null,
-      basis: understanding.outcome === "failed" ? [] : understanding.basis.map(source => source.ref) };
+      basis: understanding.outcome === "failed" ? [] : understanding.basis.map(source => source.ref),
+      waitingOn: understanding.outcome === "failed" ? null : understanding.waitingOn ?? null,
+      evidence: understanding.outcome === "failed" ? null : understanding.evidence,
+      evidenceShows: understanding.outcome === "failed" ? null : understanding.evidenceShows ?? null };
     return { output, text: JSON.stringify(understanding) };
   } };
 }
@@ -111,7 +145,8 @@ export const attentionAdapter: Adapter<z.output<typeof setup>,z.output<typeof in
   subsystem: "attention", dimensions: ADAPTER_DIMENSIONS.attention, setup, input,
   entry: ["src/lib/business-assistant/attention.ts#readAttentionEvidence", "src/lib/business-assistant/attention.ts#noticeCandidates",
     "src/lib/business-assistant/attention-model.ts#applyOwnerFeedback", "src/lib/conversations/reply-suggestion.ts#composeSuggestedAction",
-    "src/lib/business-assistant/attention-understanding.ts#readUnderstanding", "src/lib/business-assistant/attention-auto-reading.ts#planReadings"],
+    "src/lib/business-assistant/attention-understanding.ts#readUnderstanding", "src/lib/business-assistant/attention-auto-reading.ts#planReadings",
+    "src/lib/orchestration/business-context.ts#sameShownContext"],
   world(seed) {
     if ("kind" in seed && seed.kind !== "plan") return emptyWorld();
     const world = emptyWorld();
@@ -120,7 +155,8 @@ export const attentionAdapter: Adapter<z.output<typeof setup>,z.output<typeof in
     return world;
   },
   start(seed) {
-    if ("kind" in seed) return seed.kind === "plan" ? planSession(seed) : seed.kind === "understand" ? understandSession(seed) : recommendSession(seed);
+    if ("kind" in seed) return seed.kind === "plan" ? planSession(seed) : seed.kind === "understand" ? understandSession(seed)
+      : seed.kind === "freshness" ? freshnessSession(seed) : recommendSession(seed);
     let previous: AttentionItem[] = [];
     let lastShown: AttentionItem[] = [];
     const feedback: FeedbackRow[] = [];

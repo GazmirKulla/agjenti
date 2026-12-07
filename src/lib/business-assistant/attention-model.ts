@@ -42,7 +42,7 @@ export type AttentionSubject = {
 export type AttentionMessage = { id: string; from: "customer" | "agent" | "staff"; text: string; media: boolean; deleted: boolean; at: string };
 export type AttentionDetail = { messages: AttentionMessage[]; order?: { lines: { name: string; quantity: number }[] };
   /** Phase 2B: the server's reading made before the owner opened the item, only while it is current (attention-auto-reading.ts). */
-  analysis?: { understanding: unknown; reused: boolean; createdAt: string; origin: "automatic" } };
+  analysis?: { id: string; understanding: unknown; reused: boolean; createdAt: string; origin: "automatic"; feedback: boolean } | { stale: true } };
 export type AttentionSnapshot = {
   items: AttentionItem[];
   unavailable: string[];

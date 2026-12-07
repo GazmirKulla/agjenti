@@ -7,7 +7,7 @@ import { loadConversationContext } from "@/lib/conversations/context";
 import { transcript, type TranscriptRow } from "@/lib/conversations/transcript";
 import { liveFactsFor } from "@/lib/knowledge/live-facts";
 import { waitingInConversation } from "@/lib/knowledge/requests";
-import { businessSourcesVersion, rankBusinessContext, readBusinessSources } from "@/lib/orchestration/business-context";
+import { businessSourcesVersion, rankBusinessContext, readBusinessSources, shownContextVersion, type ShownContextVersion } from "@/lib/orchestration/business-context";
 import { orderFacts } from "@/lib/orders/status";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
@@ -41,10 +41,39 @@ const TIMEOUT_MS = 30_000;
 export const READING_TTL_HOURS = 24;
 
 /** origin: who asked for the reading: the owner ("Kupto rastin") or the server before the owner opened the item (2B). */
-export type UnderstandingResult = { understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string; origin: Origin };
+/** `id` is the stored reading the owner sees, for their feedback on it (record_reading_feedback). */
+export type UnderstandingResult = { id: string; understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string; origin: Origin };
 export type Origin = "owner" | "automatic";
 
 const KINDS = { lead: "waiting_lead", unanswered: "unanswered_customer", order: "stalled_order" } as const;
+export const READING_CHOICES = ["followed", "useful", "not_useful", "incorrect"] as const;
+export type ReadingChoice = typeof READING_CHOICES[number];
+
+/**
+ * Whether the owner's feedback on readings can be stored here: false until the measurement migration
+ * (20261209130000_attention_reading_value.sql) is applied, so the panel offers no button that could only fail.
+ * A "yes" is kept for ten minutes, a "no" for one, per server process.
+ */
+let feedbackChecked: { at: number; available: boolean } | null = null;
+export async function readingFeedbackAvailable(now = Date.now()) {
+  if (feedbackChecked && now - feedbackChecked.at < (feedbackChecked.available ? 600_000 : 60_000)) return feedbackChecked.available;
+  const probe = await createServiceSupabase().from("business_attention_reading_feedback").select("id", { head: true }).limit(1);
+  // Only a missing table means "not installed"; another error is not cached and reads as unavailable this once.
+  if (probe.error && !["42P01", "PGRST205"].includes(probe.error.code ?? "")) return false;
+  feedbackChecked = { at: now, available: !probe.error };
+  return feedbackChecked.available;
+}
+
+/** The owner's feedback on one reading of one item they may see; the database checks membership, item and module. */
+export async function recordReadingFeedback(access: AttentionAccess, sourceId: string, readingId: string, choice: ReadingChoice) {
+  const recorded = await createServiceSupabase().rpc("record_reading_feedback",
+    { p_business: access.businessId, p_user: access.userId, p_reading: readingId, p_source: sourceId, p_choice: choice });
+  if (recorded.error) throw new BriefingError(["PGRST202", "42883"].includes(recorded.error.code ?? "") ? 404 : 503);
+  if (recorded.data !== true) throw new BriefingError(403);
+}
+
+/** The detector kind of an item id ("lead:…", "unanswered:…", "order:…"). */
+export const sourceKind = (sourceId: string) => KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS];
 /** The fingerprint an item's readings are stored under: the detector's object, never its displayed words. */
 export const sourceFingerprint = (sourceId: string) =>
   attentionFingerprint({ kind: KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS], id: sourceId, title: "", detail: "" });
@@ -95,18 +124,20 @@ export async function readCase(reader: CaseReader): Promise<UnderstandingResult 
   const record = (point: string, reason?: string) => recordCapabilityEvents([{ businessId, capability,
     point, ...(reason ? { reason } : {}), mode: "live", ...(conversationId ? { conversationId } : {}), durationMs: Date.now() - started }]);
   const finish = async (understanding: Understanding, basedOn: string | null): Promise<UnderstandingResult> => {
-    const stored = await service.from("business_attention_understandings").insert(row(understanding, basedOn)).select("created_at").single();
+    const stored = await service.from("business_attention_understandings").insert(row(understanding, basedOn)).select("id,created_at").single();
     if (stored.error) throw new BriefingError(503);
     await record(understanding.outcome, understanding.outcome === "failed" ? understanding.failure : understanding.outcome === "action_recommended" ? understanding.action.id.split(":")[0] : undefined);
     if (claimed) await reader.claim!.finish(claimed, understanding.outcome !== "failed" || FINAL_FAILURES.has(understanding.failure));
-    return { understanding, basedOn, reused: false, createdAt: stored.data.created_at, origin };
+    return { id: stored.data.id, understanding, basedOn, reused: false, createdAt: stored.data.created_at, origin };
   };
   let contextHash: string | null = null;
+  // What the reading was shown, for the display's freshness check (automatic readings; set once the context is built).
+  let scope: ContextScope | null = null;
   let claimed: ClaimKey | null = null;
   const row = (u: Understanding, basedOn: string | null) => ({
     // origin is written only by the automatic reading: an owner's row takes the column's default, and is stored the same
     // way where the 2B migration is not applied yet.
-    business_id: businessId, user_id: userId, ...(origin === "automatic" ? { origin } : {}), source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
+    business_id: businessId, user_id: userId, ...(origin === "automatic" ? { origin, context_scope: scope } : {}), source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
     contract: UNDERSTANDING_CONTRACT, prompt_hash: promptHash, context_hash: contextHash, outcome: u.outcome,
     action_id: u.outcome === "action_recommended" ? u.action.id : null,
     action_label: u.outcome === "action_recommended" ? u.action.label : null,
@@ -134,35 +165,10 @@ export async function readCase(reader: CaseReader): Promise<UnderstandingResult 
   }
   if (!chat.customerMessages.length) return failed("no_customer_message", chat.basedOn);
 
-  const [context, waiting] = await Promise.all([
-    loadConversationContext(db, businessId, conversationId),
-    waitingInConversation(businessId, conversationId).catch(() => null),
-  ]);
-  if (!context || !waiting) return failed("unavailable", chat.basedOn);
-  const offered = await reader.allowed(offeredActions({ slug, conversationId, context, openQuestions: waiting }));
-  const modules = await runtimeModules(businessId);
-  const sources = await readBusinessSources(db, businessId, { modules }).catch(() => null);
-  if (!sources) return failed("unavailable", chat.basedOn);
-  // Stored values only: refreshing a live source is the customer agent's work, not the owner's reading.
-  const liveFacts = await liveFactsFor(businessId, sources.grounding.knowledge.records, { refresh: false, deadline: Date.now() + 5_000 }).catch(() => null);
-  if (!liveFacts) return failed("unavailable", chat.basedOn);
-  const thisConversation = {
-    savedCustomer: context.customer.linked,
-    customer: Object.fromEntries(Object.entries(context.contact).flatMap(([field, value]) => value ? [[field, value.value]] : [])),
-    collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
-    // Each order with what its status proves and every operational fact Agjenti holds; `ref` is what a reading cites.
-    orders: context.orders.map(o => orderFacts(o)),
-    bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
-    openQuestions: waiting.map(q => q.question),
-  };
-  // The flagged order, when the item is one: the reading answers for it, not for the conversation around it.
-  const flagged = kind === "stalled_order" ? context.orders.find(o => o.id === reader.flaggedOrderId) ?? null : null;
-  const orderSources: BusinessSource[] = context.orders.map(o => ({ ref: `order:${o.id}`, kind: "order", title: `Porosia #${o.orderNumber}` }));
-  const item = { kind, ...(kind === "stalled_order" ? { order: flagged ? orderFacts(flagged) : null } : {}) };
-  const model = await effectiveModel(businessId, "assistant").catch(() => null);
-  // Everything this person's reading depends on that changes without a new message.
-  contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, item, thisConversation, offered,
-    business: businessSourcesVersion(sources), liveFacts: liveFacts.map(f => [f.knowledgeId, f.status, f.value, f.sourceDate]) }));
+  const state = await caseState({ db, businessId, slug, conversationId, kind, flaggedOrderId: reader.flaggedOrderId, allowed: reader.allowed });
+  if (!state) return failed("unavailable", chat.basedOn);
+  const { sources, liveFacts, thisConversation, item, offered, orderSources } = state;
+  contextHash = state.contextHash;
   if (userId) {
     const previous = await reused(service, { businessId, userId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash, contextHash });
     if (previous) {
@@ -178,6 +184,7 @@ export async function readCase(reader: CaseReader): Promise<UnderstandingResult 
     const view = businessView({ instructions: business.instructions, communication: business.communication, profile: business.profile,
       businessProcess: business.businessProcess, knowledge: business.sources.knowledge.records, products: business.sources.products.records,
       services: business.sources.services.records, liveFacts }, MAX_BUSINESS_CHARS);
+    scope = { conversation: state.conversationHash, ...shownContextVersion(sources, view.sources.map(source => source.ref), liveFacts) };
     return readUnderstanding({
       item, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business: view, businessId, records: orderSources,
       timeoutMs: Math.max(5_000, deadline - Date.now()), thisConversation,
@@ -186,6 +193,52 @@ export async function readCase(reader: CaseReader): Promise<UnderstandingResult 
   if (!answer.ok) return failed(answer.reason, chat.basedOn);
   return finish(answer.value, chat.basedOn);
 }
+
+/**
+ * What a reading rests on, besides the conversation's lines, read without any model: the conversation's facts, the
+ * steps offered, the business sources and their stored live values, the model. contextHash covers all of it (an
+ * owner's reading is reused only while it is equal); conversationHash covers the conversation side alone, which
+ * the display of an automatic reading compares together with the business context it was shown
+ * (shownContextVersion). Null when a read failed.
+ */
+export async function caseState(input: { db: AttentionAccess["db"]; businessId: string; slug: string; conversationId: string; kind: string;
+  flaggedOrderId: string | null; allowed: (actions: OfferedAction[]) => Promise<OfferedAction[]> }) {
+  const { db, businessId, slug, conversationId, kind } = input;
+  const [context, waiting] = await Promise.all([
+    loadConversationContext(db, businessId, conversationId),
+    waitingInConversation(businessId, conversationId).catch(() => null),
+  ]);
+  if (!context || !waiting) return null;
+  const offered = await input.allowed(offeredActions({ slug, conversationId, context, openQuestions: waiting }));
+  const modules = await runtimeModules(businessId);
+  const sources = await readBusinessSources(db, businessId, { modules }).catch(() => null);
+  if (!sources) return null;
+  // Stored values only: refreshing a live source is the customer agent's work, not the owner's reading.
+  const liveFacts = await liveFactsFor(businessId, sources.grounding.knowledge.records, { refresh: false, deadline: Date.now() + 5_000 }).catch(() => null);
+  if (!liveFacts) return null;
+  const thisConversation = {
+    savedCustomer: context.customer.linked,
+    customer: Object.fromEntries(Object.entries(context.contact).flatMap(([field, value]) => value ? [[field, value.value]] : [])),
+    collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
+    // Each order with what its status proves and every operational fact Agjenti holds; `ref` is what a reading cites.
+    orders: context.orders.map(o => orderFacts(o)),
+    bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
+    openQuestions: waiting.map(q => q.question),
+  };
+  // The flagged order, when the item is one: the reading answers for it, not for the conversation around it.
+  const flagged = kind === "stalled_order" ? context.orders.find(o => o.id === input.flaggedOrderId) ?? null : null;
+  const orderSources: BusinessSource[] = context.orders.map(o => ({ ref: `order:${o.id}`, kind: "order", title: `Porosia #${o.orderNumber}` }));
+  const item = { kind, ...(kind === "stalled_order" ? { order: flagged ? orderFacts(flagged) : null } : {}) };
+  const model = await effectiveModel(businessId, "assistant").catch(() => null);
+  const conversationHash = hash(JSON.stringify({ model, agent: context.conversation.status, item, thisConversation, offered }));
+  // Everything this person's reading depends on that changes without a new message.
+  const contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, item, thisConversation, offered,
+    business: businessSourcesVersion(sources), liveFacts: liveFacts.map(f => [f.knowledgeId, f.status, f.value, f.sourceDate]) }));
+  return { sources, liveFacts, thisConversation, item, offered, orderSources, contextHash, conversationHash };
+}
+
+/** What an automatic reading was shown: the conversation side, and the business context it was given. */
+export type ContextScope = { conversation: string } & ShownContextVersion;
 
 /** Only the steps this owner may open: a module the role cannot use is not offered. Automatic readings ask what the
  * business may open (business_module_allowed); a viewer then sees one only when they may open its step. */
@@ -201,7 +254,7 @@ async function allowedActions(db: AttentionAccess["db"], businessId: string, act
   return actions.filter(a => allowed.has(a.module));
 }
 
-type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; action_label: string | null; action_href: string | null;
+type StoredRow = { id: string; outcome: Understanding["outcome"]; action_id: string | null; action_label: string | null; action_href: string | null;
   reason: string | null; evidence: string | null; need: string | null; missing: string | null; basis: BusinessSource[] | null; based_on: string | null; created_at: string;
 };
 
@@ -217,7 +270,7 @@ async function reused(service: ReturnType<typeof createServiceSupabase>, key: { 
   // lookups read only columns that exist before the 2B migration, so 2A keeps working whether or not it is applied.
   for (const [origin, person] of [["owner", key.userId], ["automatic", null]] as const) {
     let query = service.from("business_attention_understandings")
-      .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
+      .select("id,outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
       .eq("business_id", key.businessId).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
       .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).eq("context_hash", key.contextHash).neq("outcome", "failed")
       .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString());
@@ -227,7 +280,7 @@ async function reused(service: ReturnType<typeof createServiceSupabase>, key: { 
     if (found.error) throw new BriefingError(503);
     const stored = found.data as StoredRow | null;
     const understanding = stored ? fromRow(stored) : null;
-    if (stored && understanding) return { understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at, origin };
+    if (stored && understanding) return { id: stored.id, understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at, origin };
   }
   return null;
 }
@@ -238,7 +291,8 @@ export function fromRow(row: StoredRow): Understanding | null {
     case "action_recommended":
       return row.action_id && row.action_label && row.action_href && row.evidence
         ? { outcome: "action_recommended", action: { id: row.action_id, label: row.action_label, href: row.action_href, module: "" }, reason, evidence: row.evidence, basis } : null;
-    case "no_action_needed": return row.evidence ? { outcome: "no_action_needed", reason, evidence: row.evidence, basis } : null;
+    // Contract 3: "nothing to do" may rest on an order fact alone, without a quote (checkUnderstanding required one or the other).
+    case "no_action_needed": return row.evidence || basis.some(source => source.kind === "order") ? { outcome: "no_action_needed", reason, evidence: row.evidence, basis } : null;
     case "insufficient_evidence": return row.missing ? { outcome: "insufficient_evidence", reason, missing: row.missing, evidence: row.evidence, basis } : null;
     case "unsupported_action": return row.need && row.evidence ? { outcome: "unsupported_action", reason, need: row.need, evidence: row.evidence, basis } : null;
     default: return null;

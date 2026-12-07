@@ -12,14 +12,18 @@ import type { AttentionItem, AttentionMessage } from "@/lib/business-assistant/a
  * (Phase 2B), the server may have read the item before it was opened: `ready` is that reading, shown while current.
  */
 type Source = { ref: string; kind: string; title: string };
-type Base = { reason: string; basis?: Source[] };
+type Base = { reason: string; basis?: Source[]; evidenceShows?: string | null };
 export type Reading =
   | ({ outcome: "action_recommended"; action: { id: string; label: string; href: string }; evidence: string } & Base)
-  | ({ outcome: "no_action_needed"; evidence: string } & Base)
+  | ({ outcome: "no_action_needed"; evidence: string | null } & Base)
   | ({ outcome: "insufficient_evidence"; missing: string; evidence: string | null } & Base)
   | ({ outcome: "unsupported_action"; need: string; evidence: string } & Base)
   | { outcome: "failed"; failure: string };
-export type Analysis = { understanding: Reading; reused?: boolean; createdAt?: string; origin?: "owner" | "automatic" };
+/** `id` names the stored reading; `feedback` says the server can store the owner's feedback on it. */
+export type Analysis = { understanding: Reading; reused?: boolean; createdAt?: string; origin?: "owner" | "automatic"; id?: string; feedback?: boolean };
+type Rating = "useful" | "not_useful" | "incorrect";
+const ratings: { choice: Rating; label: string }[] = [
+  { choice: "useful", label: "E dobishme" }, { choice: "not_useful", label: "Jo e dobishme" }, { choice: "incorrect", label: "E pasaktë" }];
 type State = { phase: "idle" } | { phase: "loading" } | { phase: "error" } | { phase: "done"; analysis: Analysis };
 
 /** Each outcome: its words, and an icon so it never rests on colour alone. */
@@ -72,10 +76,12 @@ export function isOutdated(analysis: Analysis, messages: readonly AttentionMessa
   return messages.some(message => Date.parse(message.at) > Date.parse(analysis.createdAt!));
 }
 
-export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
+export function AttentionAnalysis({ slug, item, messages, ready, staleReading, initial }: {
   slug: string; item: AttentionItem; messages?: readonly AttentionMessage[];
   /** The server's own reading of this item, made before it was opened (attention detail); shown until the owner asks. */
   ready?: Analysis;
+  /** The server read this item earlier, but something it rested on changed since: it is not shown. */
+  staleReading?: boolean;
   /** Only for previews and tests: the state to start from. */
   initial?: State;
 }) {
@@ -83,6 +89,8 @@ export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
   // The detail arrives after the panel: a ready reading fills the panel only until the owner asks for their own.
   const state: State = asked.phase === "idle" && ready ? { phase: "done", analysis: ready } : asked;
   const running = useRef(false);
+  // The owner's rating of the reading shown, per reading id; "saving" while it is sent, "failed" when it was not stored.
+  const [rated, setRated] = useState<{ id: string; choice: Rating | null; status: "saved" | "saving" | "failed" } | null>(null);
   const base = `/b/${encodeURIComponent(slug)}`;
 
   async function analyse() {
@@ -97,6 +105,16 @@ export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
       setState(body?.understanding ? { phase: "done", analysis: body } : { phase: "error" });
     } catch { setState({ phase: "error" }); }
     finally { running.current = false; }
+  }
+
+  /** Stores the owner's feedback on this reading; a followed step is sent even as the page navigates away. */
+  function feedback(id: string, choice: Rating | "followed") {
+    const sent = fetch("/api/business-assistant/attention/reading-feedback", { method: "POST", keepalive: true,
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, item: item.id, reading: id, choice }) });
+    if (choice === "followed") { void sent.catch(() => undefined); return; }
+    setRated({ id, choice, status: "saving" });
+    sent.then(response => setRated({ id, choice, status: response.ok ? "saved" : "failed" }))
+      .catch(() => setRated({ id, choice, status: "failed" }));
   }
 
   const loading = state.phase === "loading";
@@ -116,6 +134,7 @@ export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
 
     {state.phase === "idle" && <div className="attention-analysis-start">
       <p>Agjenti lexon bisedën dhe atë që di për biznesin, dhe të thotë çfarë po ndodh dhe çfarë duhet bërë.</p>
+      {staleReading && <p className="attention-analysis-outdated" role="note"><Icon name="clock" size={14} />Analiza automatike e mëparshme nuk shfaqet: pas saj ndryshuan të dhënat e bisedës ose të biznesit.</p>}
       <button type="button" className="btn btn-ghost btn-small" onClick={() => void analyse()}><Icon name="spark" size={14} />Kupto rastin</button>
     </div>}
 
@@ -147,6 +166,7 @@ export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
           <blockquote>{reading.evidence}</blockquote>
           <figcaption>Klienti{(() => { const at = quotedAt(reading.evidence, messages); return at ? ` · ${when(at)}` : ""; })()}</figcaption>
         </figure>}
+        {reading.evidence && reading.evidenceShows && <p className="attention-analysis-field"><span>Çfarë tregon</span>{reading.evidenceShows}</p>}
         {!!reading.basis?.length && <ul aria-label="Të dhënat e biznesit ku mbështetet">
           {reading.basis.map(source => {
             const href = sourceHref(base, source);
@@ -155,8 +175,19 @@ export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
           })}
         </ul>}
       </div>}
-      {reading.outcome === "action_recommended" && <Link className="btn btn-ghost btn-small attention-analysis-action" href={reading.action.href}>
+      {reading.outcome === "action_recommended" && <Link className="btn btn-ghost btn-small attention-analysis-action" href={reading.action.href}
+        onClick={() => { if (analysis?.id && analysis.feedback) feedback(analysis.id, "followed"); }}>
         {reading.action.label}<Icon name="arrow" size={14} /></Link>}
+      {analysis?.id && analysis.feedback && (() => {
+        const mine = rated?.id === analysis.id ? rated : null;
+        return <div className="attention-feedback" role="group" aria-label="Vlerëso analizën">
+          <span>Kjo analizë:</span>
+          {ratings.map(({ choice, label }) => <button key={choice} type="button" aria-pressed={mine?.choice === choice}
+            disabled={mine?.status === "saving"} onClick={() => feedback(analysis.id!, choice)}>{label}</button>)}
+          {mine?.status === "saved" && <span role="status">U ruajt.</span>}
+          {mine?.status === "failed" && <span role="status">Vlerësimi nuk u ruajt.</span>}
+        </div>;
+      })()}
     </div>}
 
     {(reading || state.phase === "error") && (retry || reading?.outcome !== "failed") && <footer>

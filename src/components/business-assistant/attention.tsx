@@ -269,7 +269,7 @@ export function AssistantAttention({ slug, active, onResume }: {
           {snapshot.understanding && isDetector(selected.kind) && (selected.kind !== "stalled_order" || selected.subject?.conversationId)
             && <AttentionAnalysis key={selected.id} slug={slug} item={selected}
               messages={detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).messages : undefined}
-              ready={detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).analysis as Analysis | undefined : undefined} />}
+              {...readyFrom(detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).analysis : undefined)} />}
           <div className="attention-decision" role="group" aria-label="Vendimi yt">
             <div className="attention-detail-actions">
               {selected.conversationId
@@ -331,4 +331,10 @@ function ItemDetail({ item, detail, now }: { item: AttentionItem; detail?: Atten
         {detail && typeof detail === "object" && detail.order?.lines.length ? <span>{detail.order.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</span> : null}</dd></>}
     </dl>}
   </div>;
+}
+
+/** The server's own reading from the item detail: shown when current; when outdated, only the fact that it is. */
+function readyFrom(analysis: AttentionDetail["analysis"]): { ready?: Analysis; staleReading?: boolean } {
+  if (!analysis) return {};
+  return "stale" in analysis ? { staleReading: true } : { ready: analysis as Analysis };
 }

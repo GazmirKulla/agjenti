@@ -6,9 +6,11 @@ import { readDetectors } from "./attention-detectors";
 import { applyOwnerFeedback, isDetector, type AttentionItem, type Detector, type FeedbackRow } from "./attention-model";
 import { actionModule, understandingPrompt, UNDERSTANDING_CONTRACT } from "./attention-understanding";
 import {
-  businessAllowedActions, fromRow, readCase, READING_TTL_HOURS, sourceFingerprint, type ClaimKey, type UnderstandingResult,
+  businessAllowedActions, caseState, fromRow, readCase, readingFeedbackAvailable, READING_TTL_HOURS, sourceFingerprint, sourceKind,
+  type ClaimKey, type ContextScope, type UnderstandingResult,
 } from "./attention-understanding-service";
 import { createHash } from "node:crypto";
+import { sameShownContext } from "@/lib/orchestration/business-context";
 
 /**
  * Phase 2B: the 2A reading made by the server before the owner opens a flagged item, for the detector kinds a platform
@@ -17,7 +19,7 @@ import { createHash } from "node:crypto";
  * how often. Every choice is code over the detectors' structured output, never over the words of a conversation:
  * - a situation is one item at one newest message: it is read at most once (a claim per key, two attempts at most);
  * - one already read, by the owner or the server, for the same newest message is not read again;
- * - an item the owner dismissed or snoozed is not read;
+ * - an item the owner dismissed or snoozed is not read, nor an item in the holdout's control arm (holdoutArm);
  * - urgent items first (the detector's own severity: a channel window closing), then the longest waiting;
  * - at most AUTO_DAILY_LIMIT readings per business a day, AUTO_PER_RUN per run, inside the business's own daily budget
  *   for this scope, checked before every model request.
@@ -31,6 +33,14 @@ export const AUTO_DEFAULT_DAILY_MICRO_USD = 50_000;
 export const AUTO_DAILY_LIMIT = 5;
 export const AUTO_PER_RUN = 3;
 const RUN_MS = 45_000;
+
+/**
+ * The randomized holdout for the 2B pilot: half of the items, fixed by their id (the first byte of md5(id), the same as
+ * attention_holdout_arm in SQL), are never read automatically, so their time to action is the comparison the measured
+ * value rests on (attention_reading_value.holdout). The owner can still ask for a reading of any item ("Kupto rastin").
+ */
+export const holdoutArm = (sourceId: string): "control" | "treatment" =>
+  createHash("md5").update(sourceId).digest()[0] < 128 ? "control" : "treatment";
 const READING_MS = 35_000;
 
 /** One flagged item that could be read: its conversation and newest message (null when it has none). */
@@ -42,12 +52,15 @@ export type Candidate = { item: AttentionItem; conversationId: string | null; fl
  */
 export function selectForReading(candidates: readonly Candidate[], input: {
   kinds: readonly Detector[]; feedback: readonly FeedbackRow[]; settled: ReadonlySet<string>; room: number; now: number;
+  /** The holdout's arm of an item; holdoutArm unless a test fixes it. */
+  arm?: (sourceId: string) => "control" | "treatment";
 }): Candidate[] {
+  const arm = input.arm ?? holdoutArm;
   if (input.room <= 0) return [];
   const visible = new Set(applyOwnerFeedback(candidates.map(c => c.item), [...input.feedback], attentionFingerprint, input.now).map(item => item.id));
   return candidates
     .filter(c => isDetector(c.item.kind) && input.kinds.includes(c.item.kind) && visible.has(c.item.id))
-    .filter(c => c.conversationId && c.basedOn && !input.settled.has(`${c.item.id}|${c.basedOn}`))
+    .filter(c => c.conversationId && c.basedOn && arm(c.item.id) === "treatment" && !input.settled.has(`${c.item.id}|${c.basedOn}`))
     .sort((a, b) => Number(b.item.severity === "urgent") - Number(a.item.severity === "urgent")
       || Date.parse(a.item.evidence?.since ?? "") - Date.parse(b.item.evidence?.since ?? ""))
     .slice(0, Math.min(input.room, AUTO_PER_RUN));
@@ -214,21 +227,29 @@ async function finish(db: SupabaseClient, businessId: string, key: ClaimKey, fin
 }
 
 /**
- * The server's reading for an item the owner opens, when it is still current: the business still has 2A on, and the
- * reading has the same item fingerprint, contract and prompt, was made for the conversation's newest message, is
- * younger than READING_TTL_HOURS, and recommends no step this viewer may not open. `viewer` is the owner's own client
- * (their RLS and module rights); the caller has already authorized the item for them.
+ * The server's reading for an item the owner opens, when it is still current:
+ * - the business still has 2A on;
+ * - same item fingerprint, contract and prompt, made for the conversation's newest message, younger than
+ *   READING_TTL_HOURS;
+ * - the conversation side it rested on is unchanged (orders and their states, bookings, the contact, what the process
+ *   collected, open questions, the steps the business offers, the agent's state, the model);
+ * - the business context it was shown is unchanged (instructions, policy, process, profile, and each catalog or
+ *   knowledge record it was given, with its live value), checked without a model (shownContextVersion);
+ * - its recommended step is in a module this viewer may open.
+ * `{ stale: true }` when a reading exists for this message but something it rested on changed: it is not shown, and
+ * the owner can ask for a new one. `viewer` is the owner's client (module rights); the facts are read as the reading
+ * read them, through the service client, after the caller authorized the item for this owner.
  */
-export async function readyReading(viewer: SupabaseClient, businessId: string, sourceId: string, conversationId: string | null): Promise<UnderstandingResult | null> {
+export async function readyReading(viewer: SupabaseClient, businessId: string, sourceId: string, conversationId: string | null): Promise<UnderstandingResult | { stale: true } | null> {
   if (!conversationId) return null;
   const service = createServiceSupabase();
   const [switched, basedOn] = await Promise.all([
-    service.from("businesses").select("attention_understanding").eq("id", businessId).maybeSingle(),
+    service.from("businesses").select("attention_understanding,slug").eq("id", businessId).maybeSingle(),
     newestMessage(viewer, businessId, conversationId),
   ]);
   if (switched.error || switched.data?.attention_understanding !== true || !basedOn) return null;
   const found = await service.from("business_attention_understandings")
-    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
+    .select("id,outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at,context_scope")
     .eq("business_id", businessId).is("user_id", null).eq("source_id", sourceId).eq("fingerprint", sourceFingerprint(sourceId))
     .eq("based_on", basedOn).eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", promptHash()).neq("outcome", "failed")
     .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString())
@@ -241,11 +262,19 @@ export async function readyReading(viewer: SupabaseClient, businessId: string, s
     const allowed = needed ? await viewer.rpc("current_user_module_allowed", { p_business: businessId, p_module: needed }) : null;
     if (!allowed || allowed.error || allowed.data !== true) return null;
   }
-  return { understanding, basedOn, reused: true, createdAt: found.data.created_at, origin: "automatic" };
+  const scope = found.data.context_scope as ContextScope | null;
+  const flaggedOrderId = sourceKind(sourceId) === "stalled_order" ? sourceId.slice(sourceId.indexOf(":") + 1) : null;
+  const now = await caseState({ db: service, businessId, slug: switched.data.slug, conversationId, kind: sourceKind(sourceId), flaggedOrderId,
+    allowed: actions => businessAllowedActions(service, businessId, actions) });
+  // A reading whose facts cannot be read again is not shown as current.
+  if (!now || !scope || scope.conversation !== now.conversationHash || !sameShownContext(scope, now.sources, now.liveFacts)) return { stale: true };
+  return { id: found.data.id, understanding, basedOn, reused: true, createdAt: found.data.created_at, origin: "automatic" };
 }
 
 /** readyReading in the shape the attention detail returns (AttentionDetail.analysis). */
 export const readyAnalysis = async (viewer: SupabaseClient, businessId: string, sourceId: string, conversationId: string | null) => {
   const ready = await readyReading(viewer, businessId, sourceId, conversationId);
-  return ready ? { understanding: ready.understanding, reused: true, createdAt: ready.createdAt, origin: "automatic" as const } : null;
+  if (!ready) return null;
+  if ("stale" in ready) return { stale: true as const };
+  return { id: ready.id, understanding: ready.understanding, reused: true, createdAt: ready.createdAt, origin: "automatic" as const, feedback: await readingFeedbackAvailable() };
 };

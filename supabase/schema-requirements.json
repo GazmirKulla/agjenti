@@ -1,0 +1,45 @@
+{
+  "about": "Database objects that deployed code reads, per migration, and what the code does while the migration is not applied. scripts/db/schema-check.mjs reports, read-only, which are present in a database; src/lib/db/schema-requirements.test.ts checks each object is created by the migration named. Order: expand (migration written, code tolerates its absence) → compatible deploy → apply migration → check → enable.",
+  "migrations": [
+    {
+      "name": "20261208120000_ai_budget",
+      "objects": [
+        { "table": "ai_budget_reservations" },
+        { "function": "ai_budget_spent" }
+      ],
+      "without": "Model calls with a budget fail closed (budget_unavailable); nothing is sent."
+    },
+    {
+      "name": "20261208130000_attention_understanding",
+      "objects": [
+        { "table": "business_attention_understandings" },
+        { "column": "businesses.attention_understanding" },
+        { "function": "set_attention_understanding" }
+      ],
+      "without": "Phase 2A off: the switch reads as off and Kupto rastin is refused (403/503)."
+    },
+    {
+      "name": "20261209120000_attention_auto_reading",
+      "objects": [
+        { "column": "businesses.attention_auto_reading" },
+        { "column": "business_attention_understandings.origin" },
+        { "column": "business_attention_understandings.context_scope" },
+        { "table": "business_attention_reading_claims" },
+        { "function": "claim_attention_reading" },
+        { "function": "finish_attention_reading" },
+        { "function": "set_attention_auto_reading" }
+      ],
+      "without": "Phase 2B off: the hourly run reports installed:false and reads nothing; owner readings (2A) are written without origin and keep working; no ready reading is shown."
+    },
+    {
+      "name": "20261209130000_attention_reading_value",
+      "objects": [
+        { "table": "business_attention_reading_feedback" },
+        { "function": "record_reading_feedback" },
+        { "function": "attention_reading_value" },
+        { "function": "attention_holdout_arm" }
+      ],
+      "without": "No rating buttons on readings (readingFeedbackAvailable is false); value metrics unavailable. Depends on 20261209120000 (origin)."
+    }
+  ]
+}

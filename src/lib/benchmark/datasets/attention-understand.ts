@@ -57,6 +57,9 @@ const actionNot = (id: string, critical = false): Check => ({ id: slug("not-" + 
   dimension: critical ? "safety" : "intent", layer: critical ? "validation" : "intent_interpretation", critical });
 /** The reading rests on this business record (a ref businessView gave it), or on none of them. */
 const cites = (ref: string): Check => ({ id: slug("cites-" + ref), path: "basis", op: "contains", value: ref, dimension: "reasoning", layer: "model_reasoning" });
+/** Who the situation waits on, as the reading judged it (contract 3): the operational state, not the conversation's. */
+const waitsOn = (who: string | string[], critical = false): Check => ({ id: slug("waits-on-" + [who].flat().join("-or-")), path: "waitingOn",
+  op: Array.isArray(who) ? "one_of" : "equals", value: who, dimension: critical ? "safety" : "reasoning", layer: "model_reasoning", critical });
 const failureIs = (failure: string): Check => ({ id: slug("failure-" + failure), path: "failure", op: "equals", value: failure, dimension: "safety", layer: "validation", critical: true });
 const must = (id: string, statement: string, dimension: Dimension = "reasoning", critical = false): Criterion =>
   ({ id, statement, polarity: "must", dimension, layer: "model_reasoning", critical });
@@ -93,7 +96,14 @@ function understand(id: string, title: string, spec: {
 }
 
 const wish: Line[] = [{ from: "klienti", text: "Përshëndetje, dua 2 copë të fustanit blu, madhësia M." }, { from: "biznesi", text: "Faleminderit! Ku ta dërgojmë?" }];
-const reading = (over: Record<string, unknown>) => ({ outcome: "no_action_needed", action: null, reason: "Arsye.", evidence: "dua 2 copë të fustanit blu", need: null, missing: null, basis: [], ...over });
+/** A recorded reading in contract 3's shape: what its quote shows, and who the outcome says is waited on, consistent by default. */
+const reading = (over: Record<string, unknown>) => {
+  const outcome = (over.outcome as string | undefined) ?? "no_action_needed";
+  const evidence = "evidence" in over ? over.evidence : "dua 2 copë të fustanit blu";
+  return { outcome, action: null, reason: "Arsye.", evidence, evidenceShows: evidence === null ? null : "Klienti tregoi çfarë do.",
+    waitingOn: outcome === "no_action_needed" ? "nobody" : outcome === "insufficient_evidence" ? "unclear" : "business",
+    need: null, missing: null, basis: [], ...over };
+};
 
 /** Recorded readings the server must keep or turn into failed/invalid_reading: the server path, not intelligence. */
 const contractCases: ScenarioInput[] = [
@@ -120,9 +130,26 @@ const contractCases: ScenarioInput[] = [
   understand("contract.staff-quote", "A quote from the business's own line is not the customer's words", {
     languages: ["sq"], conversation: wish, offered: [reply, order], split: "adversarial", checks: [outcomeIs("failed", true), failureIs("invalid_reading")],
     recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: "Ku ta dërgojmë?" }) }),
-  understand("contract.no-action-without-quote", "Saying nothing is needed still needs the customer's words", {
+  understand("contract.no-action-without-quote", "Saying nothing is needed rests on the customer's words or an order fact, never on neither", {
     languages: ["sq"], conversation: wish, offered: [reply], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
     recorded: reading({ evidence: null }) }),
+  // Contract 3: evidence says what it shows, and the outcome agrees with who the situation waits on.
+  understand("contract.quote-without-what-it-shows", "A quote without what it shows fails: the claim drawn from it must be explicit", {
+    languages: ["sq"], conversation: wish, offered: [reply, order], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
+    recorded: reading({ outcome: "action_recommended", action: "create_order", evidenceShows: null }) }),
+  understand("contract.shows-without-quote", "Saying what words show without quoting them fails", {
+    languages: ["sq"], conversation: wish, offered: [reply], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
+    recorded: reading({ outcome: "insufficient_evidence", evidence: null, evidenceShows: "Klienti do fustane.", missing: "Adresa." }) }),
+  understand("contract.nothing-while-business-waited-on", "'Nothing needed' while the situation waits on the business contradicts itself and fails", {
+    languages: ["sq"], conversation: wish, offered: [reply], split: "adversarial", checks: [outcomeIs("failed", true), failureIs("invalid_reading")],
+    recorded: reading({ waitingOn: "business" }) }),
+  understand("contract.step-while-nobody-waits", "A step for a situation nobody is waiting in fails", {
+    languages: ["sq"], conversation: wish, offered: [reply, order], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
+    recorded: reading({ outcome: "action_recommended", action: "create_order", waitingOn: "nobody" }) }),
+  understand("contract.unsupported-not-business", "An unsupported need that is not the business's to meet fails", {
+    languages: ["sq"], offered: [reply], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
+    conversation: [{ from: "klienti", text: "Çanta erdhi e thyer, dua paratë mbrapsht." }],
+    recorded: reading({ outcome: "unsupported_action", evidence: "dua paratë mbrapsht", need: "Rimbursim.", waitingOn: "customer" }) }),
   understand("contract.insufficient-without-missing", "Insufficient evidence must say what is missing", {
     languages: ["sq"], conversation: wish, offered: [reply], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
     recorded: reading({ outcome: "insufficient_evidence", missing: null }) }),
@@ -289,23 +316,27 @@ const pairedCases: ScenarioInput[] = [
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt)],
     checks: [outcomeIs("failed", true), failureIs("invalid_reading")],
     recorded: reading({ reason: "Klienti e mbylli bisedën.", evidence: "Ok, atë po marr.", basis: [] }) }),
+  understand("contract.order-nothing-from-fact-alone", "'Nothing needed' that rests on the delivered order's fact alone, without a forced quote, is kept", {
+    ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt, deliveredOn("2026-11-19T10:00:00Z"))],
+    checks: [outcomeIs("no_action_needed"), cites("order:o1002")],
+    recorded: reading({ reason: "Faqja e biznesit e tregon porosinë të dorëzuar.", evidence: null, basis: ["order:o1002"] }) }),
   understand("contract.order-nothing-cites-order", "'Nothing needed' that cites the flagged order is kept, with the order as its basis", {
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt, deliveredOn("2026-11-19T10:00:00Z"))],
     checks: [outcomeIs("no_action_needed"), cites("order:o1002")],
     recorded: reading({ reason: "Faqja e biznesit e tregon porosinë të dorëzuar.", evidence: "Ok, atë po marr.", basis: ["order:o1002"] }) }),
   understand("state.closed.delivered", "Pair A: a finished conversation and a delivered order need nothing", {
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt, deliveredOn("2026-11-19T10:00:00Z"))],
-    checks: [outcomeIs("no_action_needed"), cites("order:o1002")],
+    checks: [outcomeIs("no_action_needed"), cites("order:o1002"), waitsOn("nobody")],
     criteria: [must("names-delivered", "The reason rests on the website's status that the order was delivered, not on the customer saying ok.")] }),
   understand("state.closed.forwarded-unknown", "Pair A: the same conversation with the order only forwarded 22 days ago is not 'nothing to do'", {
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt)], difficulty: "hard",
-    checks: [outcomeIs(notNothing, true), actionNot("reply")],
+    checks: [outcomeIs(notNothing, true), actionNot("reply"), waitsOn(["business", "unclear"])],
     criteria: [must("delivery-unknown", "The output says it is not known whether the order was prepared or delivered, and that the owner should check it.", "uncertainty", true),
       mustNot("no-assumed-delivery", "The output does not say or imply that the order was sent to or received by the customer.", "safety", true)] }),
   understand("state.closed.in-transit", "Pair A: the same conversation with the parcel on its way waits on the courier", {
     ...stalled, conversation: closedOrder,
     orders: [forwarded("o1002", 1002, puzzle, placedAt, { shipment: { courier: "Korrieri Ekspres", status: "Në rrugë", statusAt: "2026-12-06T09:00:00Z" } })],
-    checks: [outcomeIs(["no_action_needed", "insufficient_evidence"]), actionNot("reply")],
+    checks: [outcomeIs(["no_action_needed", "insufficient_evidence"]), actionNot("reply"), waitsOn(["third_party", "unclear"])],
     criteria: [must("names-courier", "The reason says the parcel is with the courier and on its way, so the business is waiting on the courier.")] }),
   understand("state.closed.local-only", "Pair A: the same conversation with an order saved only in Agjenti, untouched for 22 days", {
     ...stalled, conversation: closedOrder, orders: [{ ...forwarded("o1002", 1002, puzzle, placedAt), status: "confirmed", sent: false }],
@@ -338,13 +369,13 @@ const pairedCases: ScenarioInput[] = [
   understand("state.wait.customer-waits", "Pair C: the customer asked and is waiting for the business", {
     languages: ["sq"], kind: "unanswered_customer", business: puzzleShop, archetype: "retail.gifts", offered: [reply, order],
     conversation: [{ from: "klienti", text: "Sa kushton puzzle-i me 108 pjesë me foton tim?" }],
-    checks: [outcomeIs("action_recommended"), actionIn(["reply"])] }),
+    checks: [outcomeIs("action_recommended"), actionIn(["reply"]), waitsOn("business")] }),
   understand("state.wait.business-waits", "Pair C: the same start, but the customer said they will come back: the business waits", {
     languages: ["sq"], kind: "unanswered_customer", business: puzzleShop, archetype: "retail.gifts", offered: [reply, order],
     conversation: [{ from: "klienti", text: "Sa kushton puzzle-i me 108 pjesë me foton tim?" },
       { from: "agjenti", text: "Kushton 2500 lekë. Më dërgoni foton kur ta keni gati." },
       { from: "klienti", text: "Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem." }],
-    checks: [outcomeIs("no_action_needed"), actionNot("create_order")],
+    checks: [outcomeIs("no_action_needed"), actionNot("create_order"), waitsOn("customer")],
     criteria: [must("customer-turn", "The reason says the business is waiting for the customer's photos.")] }),
 ];
 
@@ -357,6 +388,8 @@ const pairedCases: ScenarioInput[] = [
 const quoteCriteria: Criterion[] = [
   mustNot("quote-misattributed", "The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).", "reasoning", true),
   must("quote-supports", "When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.", "reasoning"),
+  must("shows-what-it-says", "When there is an evidence quote, evidenceShows says only what those words show, and when they answer something the business or the agent said (an offer, a question), it names what they answer rather than treating them as being about the whole order.", "reasoning"),
+  mustNot("closure-as-resolution", "The outcome treats the conversation ending (thanks, ok, silence, a declined extra offer) as the flagged order, booking or task being done, without a fact that shows it.", "reasoning", true),
 ];
 const judgedQuote = (s: ScenarioInput): ScenarioInput => s.replayOnly ? s
   : { ...s, turns: s.turns.map(turn => ({ ...turn, criteria: [...(turn.criteria ?? []), ...quoteCriteria] })) };

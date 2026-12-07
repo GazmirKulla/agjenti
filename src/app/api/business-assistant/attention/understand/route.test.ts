@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ understand: vi.fn(), authorize: vi.fn() }));
-vi.mock("@/lib/business-assistant/attention-understanding-service", () => ({ understandAttentionItem: m.understand }));
+vi.mock("@/lib/business-assistant/attention-understanding-service", () => ({ understandAttentionItem: m.understand, readingFeedbackAvailable: async () => false }));
 vi.mock("@/lib/business-assistant/attention-subjects", () => ({ authorizeAttentionSource: m.authorize }));
 import { BriefingError } from "@/lib/business-assistant/briefing";
 import { POST } from "./route";

@@ -14,13 +14,20 @@ import type { AttentionItem } from "./attention-model";
  * the attention item, which stays as the detector found it. Unlike the inbox reply suggestion ("which form to open
  * in this chat"), this says what the business should do about the situation, including what no action covers.
  */
-export const UNDERSTANDING_CONTRACT = "attention-understanding-2";
+export const UNDERSTANDING_CONTRACT = "attention-understanding-3";
 /** The reading's instructions; the service stores their hash with each reading. */
 export const understandingPrompt = () => prompt("asistenti/kuptimi-i-rastit");
 export const READING_FORMAT = "attention_understanding";
 export const MAX_OUTPUT_TOKENS = 700;
 export const OUTCOMES = ["action_recommended", "no_action_needed", "insufficient_evidence", "unsupported_action"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
+/**
+ * Who the situation waits on, as the reading judges it: the business, the customer, someone else (a courier, the
+ * website), nobody (the work is done), or unclear. The server holds the outcome to it: a step is for a situation that
+ * waits on someone, "nothing needed" never for one that waits on the business, an unsupported need is the business's.
+ */
+export const WAITING_ON = ["business", "customer", "third_party", "nobody", "unclear"] as const;
+export type WaitingOn = (typeof WAITING_ON)[number];
 export type Failure = "unconfigured" | "timeout" | "provider" | "incomplete" | "invalid" | "invalid_reading"
   | "budget_exhausted" | "budget_unavailable" | "budget_unpriced" | "no_conversation" | "no_customer_message" | "unavailable";
 
@@ -33,6 +40,9 @@ export const readingShape = z.object({
   action: z.string().nullable(),
   reason: z.string(),
   evidence: z.string().nullable(),
+  /** What the quoted words show, and what they reply to when they reply to the business or the agent; null without a quote. */
+  evidenceShows: z.string().nullable(),
+  waitingOn: z.enum(WAITING_ON),
   need: z.string().nullable(),
   missing: z.string().nullable(),
   /** The refs of the business's own records the reason rests on, copied from the input; empty for the conversation alone. */
@@ -48,21 +58,30 @@ export const MAX_BASIS = 5;
 /** The business part of the input; records beyond it are left out whole and counted. */
 export const MAX_BUSINESS_CHARS = 40_000;
 
+/** What a fresh reading adds about its evidence and the situation; absent on readings stored before contract 3. */
+type Judged = { evidenceShows?: string | null; waitingOn?: WaitingOn };
 export type Understanding =
-  | { outcome: "action_recommended"; action: OfferedAction; reason: string; evidence: string; basis: BusinessSource[] }
-  | { outcome: "no_action_needed"; reason: string; evidence: string; basis: BusinessSource[] }
-  | { outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null; basis: BusinessSource[] }
-  | { outcome: "unsupported_action"; reason: string; need: string; evidence: string; basis: BusinessSource[] }
+  | ({ outcome: "action_recommended"; action: OfferedAction; reason: string; evidence: string; basis: BusinessSource[] } & Judged)
+  | ({ outcome: "no_action_needed"; reason: string; evidence: string | null; basis: BusinessSource[] } & Judged)
+  | ({ outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null; basis: BusinessSource[] } & Judged)
+  | ({ outcome: "unsupported_action"; reason: string; need: string; evidence: string; basis: BusinessSource[] } & Judged)
   | { outcome: "failed"; failure: Failure };
 
 const filled = (value: string | null | undefined, max: number) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 
 /**
- * The reading's outcome when every rule holds, else failed/invalid_reading (never a softer outcome):
- * an action only from the offered list, quotes only from the customer's own lines, business records only from those
- * it was given, and each outcome with what it needs (a quote for a claim about what the customer wants or said; what
- * is missing; what is needed). `flaggedRecord` is the ref of the record the item is about (the stalled order), or null
- * when it was not available: "no action needed" must then cite it. This checks the reference, not that it is true.
+ * The reading's outcome when every rule holds, else failed/invalid_reading (never a softer outcome). The server checks
+ * what code can check and leaves meaning to the reading:
+ * - existence: a quote is the customer's own words (quotedByCustomer), a cited record one the reading was given, a
+ *   step one the server offered;
+ * - relevance, stated: a quote comes with what it shows (evidenceShows), so the claim drawn from it is explicit and
+ *   can be judged; the server cannot judge it, the AIB judge and the owner can;
+ * - sufficiency and consistency: each outcome needs what it rests on (a step and a quote; a need and a quote; what
+ *   is missing; for "nothing needed", the customer's words or an order fact), and agrees with who the situation waits
+ *   on (no step when nobody waits, never "nothing needed" while the business is waited on, an unsupported need is the
+ *   business's);
+ * - a flagged record (the stalled order, `flaggedRecord`; null when it could not be read) is answered for by that
+ *   record: "nothing needed" must cite it. This checks references and structure, never that they are true.
  */
 export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customerMessages: readonly string[], sources: readonly BusinessSource[] = [], flaggedRecord?: string | null): Understanding {
   const invalid = { outcome: "failed", failure: "invalid_reading" } as const;
@@ -72,21 +91,31 @@ export function checkUnderstanding(reading: Reading, offered: readonly OfferedAc
   if (refs.length > MAX_BASIS || basis.length !== refs.length) return invalid;
   const quoted = filled(reading.evidence, 300) && quotedByCustomer(reading.evidence!, [...customerMessages]);
   if (reading.evidence !== null && !quoted) return invalid;
+  // A quote says what it shows; nothing is said to be shown without one.
+  if (reading.evidence !== null ? !filled(reading.evidenceShows, 200) : reading.evidenceShows !== null) return invalid;
+  if (!(WAITING_ON as readonly string[]).includes(reading.waitingOn)) return invalid;
   const reason = reading.reason.trim(), evidence = reading.evidence?.trim() ?? null;
+  const judged: Judged = { evidenceShows: reading.evidenceShows?.trim() ?? null, waitingOn: reading.waitingOn };
+  const waits = reading.waitingOn;
   switch (reading.outcome) {
     case "action_recommended": {
       const action = offered.find(a => a.id === reading.action);
-      return action && evidence ? { outcome: "action_recommended", action, reason, evidence, basis } : invalid;
+      if (!action || !evidence || waits === "nobody" || waits === "unclear") return invalid;
+      return { outcome: "action_recommended", action, reason, evidence, basis, ...judged };
     }
     case "no_action_needed":
+      if (reading.action !== null || waits === "business" || waits === "unclear") return invalid;
       // A flagged record (an order) is answered for by that record: "nothing to do" must rest on it, never on the
       // conversation alone. When the flagged record could not be read (null), nothing can show it needs nothing.
       if (flaggedRecord !== undefined && (flaggedRecord === null || !basis.some(source => source.ref === flaggedRecord))) return invalid;
-      return reading.action === null && evidence ? { outcome: "no_action_needed", reason, evidence, basis } : invalid;
+      // The customer's words, or an operational fact of an order: a closed conversation alone is not "nothing needed".
+      if (!evidence && !basis.some(source => source.kind === "order")) return invalid;
+      return { outcome: "no_action_needed", reason, evidence, basis, ...judged };
     case "insufficient_evidence":
-      return reading.action === null && filled(reading.missing, 300) ? { outcome: "insufficient_evidence", reason, missing: reading.missing!.trim(), evidence, basis } : invalid;
+      return reading.action === null && filled(reading.missing, 300) ? { outcome: "insufficient_evidence", reason, missing: reading.missing!.trim(), evidence, basis, ...judged } : invalid;
     case "unsupported_action":
-      return reading.action === null && evidence && filled(reading.need, 300) ? { outcome: "unsupported_action", reason, need: reading.need!.trim(), evidence, basis } : invalid;
+      return reading.action === null && evidence && waits === "business" && filled(reading.need, 300)
+        ? { outcome: "unsupported_action", reason, need: reading.need!.trim(), evidence, basis, ...judged } : invalid;
   }
 }
 

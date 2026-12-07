@@ -49,6 +49,12 @@ alter table public.business_attention_understandings add column if not exists or
 alter table public.business_attention_understandings drop constraint if exists business_attention_understandings_origin;
 alter table public.business_attention_understandings add constraint business_attention_understandings_origin
   check (origin in ('owner', 'automatic') and (origin = 'automatic') = (user_id is null));
+-- What an automatic reading was shown (conversation hash, fixed business parts, each shown record's version), so its
+-- display can tell, without a model, whether it still rests on the same facts. Written only by automatic readings.
+alter table public.business_attention_understandings add column if not exists context_scope jsonb;
+alter table public.business_attention_understandings drop constraint if exists business_attention_understandings_scope;
+alter table public.business_attention_understandings add constraint business_attention_understandings_scope
+  check (context_scope is null or (jsonb_typeof(context_scope) = 'object' and pg_column_size(context_scope) <= 16384));
 create index if not exists business_attention_understandings_automatic
   on public.business_attention_understandings(business_id, source_id, created_at desc) where origin = 'automatic';
 

@@ -2,7 +2,7 @@ import { permittedWrite } from "@/lib/auth/request";
 import { meteredRoute } from "@/lib/ai/usage";
 import { BriefingError } from "@/lib/business-assistant/briefing";
 import { authorizeAttentionSource } from "@/lib/business-assistant/attention-subjects";
-import { understandAttentionItem } from "@/lib/business-assistant/attention-understanding-service";
+import { readingFeedbackAvailable, understandAttentionItem } from "@/lib/business-assistant/attention-understanding-service";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
@@ -16,7 +16,8 @@ async function handlePOST(request: Request) {
   if (!slug || !item || item.length > 200) return Response.json({ error: "Kërkesë e pavlefshme." }, { status: 400, headers });
   try {
     const access = await authorizeAttentionSource(slug, item, request);
-    return Response.json(await understandAttentionItem(access, slug, item), { headers });
+    const result = await understandAttentionItem(access, slug, item);
+    return Response.json({ ...result, feedback: await readingFeedbackAvailable() }, { headers });
   } catch (error) {
     const status = error instanceof BriefingError ? error.status : 503;
     if (status === 503) console.error("[attention-understanding]", error instanceof Error ? error.message.slice(0, 200) : "failed");

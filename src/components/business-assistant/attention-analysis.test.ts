@@ -60,6 +60,22 @@ describe("Analiza e Agjentit", () => {
     expect(out).not.toContain("attention-analysis-evidence");
   });
 
+  it("shows what a quote shows next to it, and a 'nothing needed' that rests on an order fact without a quote", () => {
+    const withShows = html(done({ outcome: "no_action_needed", reason: "R", evidence: "Jo, faleminderit", evidenceShows: "Klienti refuzoi produktin shtesë të ofruar, jo porosinë." }));
+    expect(withShows).toContain("Çfarë tregon");
+    expect(withShows).toContain("refuzoi produktin shtesë");
+    const fromFact = html(done({ outcome: "no_action_needed", reason: "Faqja e tregon të dorëzuar.", evidence: null, evidenceShows: null,
+      basis: [{ ref: "order:o1", kind: "order", title: "Porosia #1002" }] }));
+    expect(fromFact).not.toContain("<blockquote");
+    expect(fromFact).toContain("Porosia #1002");
+  });
+
+  it("says an earlier automatic reading is not shown once what it rested on changed, and offers a new one", () => {
+    const out = renderToStaticMarkup(createElement(AttentionAnalysis, { slug: "shop", item, staleReading: true }));
+    expect(out).toContain("nuk shfaqet");
+    expect(out).toContain("Kupto rastin");
+  });
+
   it("shows the server's own reading as already made, marked as automatic, with the way to read again", () => {
     const ready = { understanding: { outcome: "no_action_needed", reason: "Klienti falënderoi.", evidence: "Faleminderit" }, createdAt: at, reused: true, origin: "automatic" } as Analysis;
     const out = renderToStaticMarkup(createElement(AttentionAnalysis, { slug: "shop", item, ready }));
@@ -84,6 +100,21 @@ describe("Analiza e Agjentit", () => {
     expect(html(done({ outcome: "failed", failure: "timeout" }))).toContain("Analizo përsëri");
     expect(html({ phase: "error" })).toContain("Analizo përsëri");
     expect(failureText("budget_exhausted").text).toContain("kufiri ditor");
+  });
+});
+
+describe("the owner's feedback on a reading", () => {
+  const recommend = { outcome: "action_recommended", action: { id: "reply", label: "Përgjigju", href: "/b/shop/inbox/c1" }, reason: "R.", evidence: "a e keni?" };
+  it("offers a rating only for a stored reading where the server can keep it", () => {
+    expect(html(done(recommend, { id: "r1", feedback: true }))).toContain('aria-label="Vlerëso analizën"');
+    expect(html(done(recommend, { id: "r1", feedback: false }))).not.toContain("Vlerëso analizën");
+    expect(html(done(recommend, { feedback: true }))).not.toContain("Vlerëso analizën");
+    expect(html(done({ outcome: "failed", failure: "provider" }, { id: "r1", feedback: true }))).not.toContain("Vlerëso analizën");
+  });
+  it("names usefulness and correctness apart, none chosen at first", () => {
+    const out = html(done(recommend, { id: "r1", feedback: true }));
+    for (const label of ["E dobishme", "Jo e dobishme", "E pasaktë"]) expect(out).toContain(label);
+    expect(out).not.toContain('aria-pressed="true"');
   });
 });
 

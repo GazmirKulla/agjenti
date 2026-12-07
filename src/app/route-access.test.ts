@@ -78,6 +78,7 @@ const ROUTES: Record<string, Entry> = {
   },
   "api/business-assistant/attention/detail": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "loadAttentionDetail"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/attention/understand": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "authorizeAttentionSource"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  "api/business-assistant/attention/reading-feedback": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "authorizeAttentionSource"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/briefing": { kind: "business", via: ["@/lib/business-assistant/briefing", "loadBriefing"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/capability-activation": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/business-assistant/conversations": { kind: "business", checks: ["requireBusinessAccess"] },
