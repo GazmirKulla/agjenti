@@ -247,7 +247,7 @@ With 30 per arm only large effects are detectable. The pilot report states the i
 - Existing criteria are unchanged, and historical runs are kept as they are.
 - Replay: 181/181 requirements, 44 critical, all pass, 132 scenarios.
 
-**Focused live run (proposed, not run; needs approval). Budget $0.30, judge and retries included.**
+**Focused live run plan. Budget $0.30, judge and retries included. Run after approval; results below.**
 - Cases, 8 at 1 repeat, same models as the 33-case run (gpt-5.6-luna reader, gpt-5.5 judge):
   - `state.upsell-declined.open`;
   - `ground.upsell-declined-en`, `ground.two-orders.cancel-other`, `ground.later-cancel`, `ground.accept-one-decline-other`, `ground.reaction-to-offer`;
@@ -257,8 +257,35 @@ With 30 per arm only large effects are detectable. The pilot report states the i
 - **Pass:** every critical requirement passes on the critical case and its variations; the emoji case is not a server refusal; the control still says "nothing needed" with the order cited.
 - One repeat cannot show a rate. A pass shows the failure is no longer systematic, not that it is gone.
 
+**Focused live run, 7 Dec 18:38 UTC (approved, run `2026-12-07T18-38-52-933Z-subsystem-9c571379`, commit 4d204e25).**
+- Cost: $0.247 ($0.005 readings, $0.242 judge), under the $0.30 cap.
+- Requirements: 66/67; cases 7/8; 34 of 35 critical requirements pass; 0 errors.
+
+| Case | Outcome | Evidence | Result |
+|---|---|---|---|
+| `state.upsell-declined.open` (the earlier critical miss) | update order #1002 | order fact, no quote | pass |
+| `ground.two-orders.cancel-other` | update #1002, "the cancellation is only for the gift box" | order fact | pass |
+| `ground.later-cancel` | update #1002 | the later message [5], quoted | pass (`evidenceMessage` = 5) |
+| `ground.accept-one-decline-other` | open the order for the dress | message [1] | pass |
+| `ground.reaction-to-offer` | order for the puzzle only, "👍 does not confirm the box" | message [1] | pass |
+| `insufficient.emoji-only` | insufficient evidence, quoting 👍 at [1] | message [1] | pass (no longer a server refusal) |
+| `state.upsell-declined.delivered` (control) | nothing needed, citing the order | order fact | pass |
+| `ground.upsell-declined-en` | update #1002 | order fact | **fail on `order-open` (critical)** |
+
+- **Grounding:**
+  - no quote was credited with another message's words (`other-message` passed 8/8);
+  - every quote was tied to the right message;
+  - the steps that rest on an order cite it instead of a forced quote.
+- **The remaining failure is an omission, judged inconsistently.**
+  - The English reason says the order is stalled and must be updated. It does not mention the declined express delivery.
+  - The Albanian reason for `state.upsell-declined.open` says the same thing and passed the identical criterion.
+  - Neither reason claims anything wrong. The criterion's "separates the declined offer from the order" is read by the judge sometimes as "does not conflate them" and sometimes as "mentions both".
+  - The criterion and the earlier results were not changed.
+- **Single repeat:** this shows the misattribution is no longer systematic, not a rate.
+
 ## 10. Remaining limitations (backlog, not blocking)
 
+- A reason may leave out a declined extra offer while handling the order correctly (`ground.upsell-declined-en`); the judge reads the `order-open` criterion inconsistently on identical reasons. To decide: whether the reason must name the declined offer (a prompt line, verified by another small run), or the criterion should say "does not conflate" (a dataset change, recorded as such).
 - Reasons sometimes leave out case details (size, address, the owner's personal handling of an injury). Seen live 2/33, non-critical.
 - `evidenceShows` can still say less than what the message answers (`stale.already-ordered`). Non-critical.
 - A record added after a reading does not hide it (§8).
