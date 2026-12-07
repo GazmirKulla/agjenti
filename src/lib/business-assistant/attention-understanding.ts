@@ -13,7 +13,7 @@ import type { AttentionItem } from "./attention-model";
  * the attention item, which stays as the detector found it. Unlike the inbox reply suggestion ("which form to open
  * in this chat"), this says what the business should do about the situation, including what no action covers.
  */
-export const UNDERSTANDING_CONTRACT = "attention-understanding-1";
+export const UNDERSTANDING_CONTRACT = "attention-understanding-2";
 /** The reading's instructions; the service stores their hash with each reading. */
 export const understandingPrompt = () => prompt("asistenti/kuptimi-i-rastit");
 export const READING_FORMAT = "attention_understanding";
@@ -34,40 +34,54 @@ export const readingShape = z.object({
   evidence: z.string().nullable(),
   need: z.string().nullable(),
   missing: z.string().nullable(),
+  /** The refs of the business's own records the reason rests on, copied from the input; empty for the conversation alone. */
+  basis: z.array(z.string()),
 });
 export type Reading = z.output<typeof readingShape>;
 
+/** One record of the business the reading was given, by the ref it may cite; the title is what the owner sees. */
+export type BusinessSource = { ref: string; kind: "instructions" | "communication" | "profile" | "process" | "knowledge" | "product" | "service"; title: string };
+/** What the reading is given about the business, and the records in it the reading may cite. */
+export type BusinessView = { text: string; sources: BusinessSource[] };
+export const MAX_BASIS = 5;
+/** The business part of the input; records beyond it are left out whole and counted. */
+export const MAX_BUSINESS_CHARS = 40_000;
+
 export type Understanding =
-  | { outcome: "action_recommended"; action: OfferedAction; reason: string; evidence: string }
-  | { outcome: "no_action_needed"; reason: string; evidence: string }
-  | { outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null }
-  | { outcome: "unsupported_action"; reason: string; need: string; evidence: string }
+  | { outcome: "action_recommended"; action: OfferedAction; reason: string; evidence: string; basis: BusinessSource[] }
+  | { outcome: "no_action_needed"; reason: string; evidence: string; basis: BusinessSource[] }
+  | { outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null; basis: BusinessSource[] }
+  | { outcome: "unsupported_action"; reason: string; need: string; evidence: string; basis: BusinessSource[] }
   | { outcome: "failed"; failure: Failure };
 
 const filled = (value: string | null | undefined, max: number) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 
 /**
  * The reading's outcome when every rule holds, else failed/invalid_reading (never a softer outcome):
- * an action only from the offered list, quotes only from the customer's own lines, and each outcome with what it
- * needs (a quote for a claim about what the customer wants or said; what is missing; what is needed).
+ * an action only from the offered list, quotes only from the customer's own lines, business records only from those
+ * it was given, and each outcome with what it needs (a quote for a claim about what the customer wants or said; what
+ * is missing; what is needed).
  */
-export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customerMessages: readonly string[]): Understanding {
+export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customerMessages: readonly string[], sources: readonly BusinessSource[] = []): Understanding {
   const invalid = { outcome: "failed", failure: "invalid_reading" } as const;
   if (!filled(reading.reason, 400)) return invalid;
+  const refs = [...new Set(reading.basis)];
+  const basis = refs.flatMap(ref => sources.filter(source => source.ref === ref));
+  if (refs.length > MAX_BASIS || basis.length !== refs.length) return invalid;
   const quoted = filled(reading.evidence, 300) && quotedByCustomer(reading.evidence!, [...customerMessages]);
   if (reading.evidence !== null && !quoted) return invalid;
   const reason = reading.reason.trim(), evidence = reading.evidence?.trim() ?? null;
   switch (reading.outcome) {
     case "action_recommended": {
       const action = offered.find(a => a.id === reading.action);
-      return action && evidence ? { outcome: "action_recommended", action, reason, evidence } : invalid;
+      return action && evidence ? { outcome: "action_recommended", action, reason, evidence, basis } : invalid;
     }
     case "no_action_needed":
-      return reading.action === null && evidence ? { outcome: "no_action_needed", reason, evidence } : invalid;
+      return reading.action === null && evidence ? { outcome: "no_action_needed", reason, evidence, basis } : invalid;
     case "insufficient_evidence":
-      return reading.action === null && filled(reading.missing, 300) ? { outcome: "insufficient_evidence", reason, missing: reading.missing!.trim(), evidence } : invalid;
+      return reading.action === null && filled(reading.missing, 300) ? { outcome: "insufficient_evidence", reason, missing: reading.missing!.trim(), evidence, basis } : invalid;
     case "unsupported_action":
-      return reading.action === null && evidence && filled(reading.need, 300) ? { outcome: "unsupported_action", reason, need: reading.need!.trim(), evidence } : invalid;
+      return reading.action === null && evidence && filled(reading.need, 300) ? { outcome: "unsupported_action", reason, need: reading.need!.trim(), evidence, basis } : invalid;
   }
 }
 
@@ -106,8 +120,8 @@ export type ReadingInput = {
   conversation: string[];
   customerMessages: string[];
   offered: OfferedAction[];
-  /** The business's catalog and process, already cut to size. */
-  business: string;
+  /** What the business has told its Agent, from businessView. */
+  business: BusinessView;
   thisConversation: Record<string, unknown>;
   timeoutMs: number;
   /** The business the usage is attributed to; without it the enclosing attribution applies. */
@@ -122,8 +136,67 @@ export async function readUnderstanding(input: ReadingInput): Promise<{ ok: true
   const reading = await structured({
     role: "assistant", name: READING_FORMAT, schema: readingShape, businessId: input.businessId, instructions: understandingPrompt(),
     timeoutMs: input.timeoutMs, maxOutputTokens: MAX_OUTPUT_TOKENS,
-    input: JSON.stringify({ item: input.item, conversation: input.conversation.join("\n"), business: input.business,
-      thisConversation: input.thisConversation, offeredActions: input.offered.map(a => ({ id: a.id, label: a.label })) }),
+    // The business first: the same records form a prefix the provider can cache across this business's readings.
+    input: `{"business":${input.business.text},` + JSON.stringify({ item: input.item, conversation: input.conversation.join("\n"),
+      thisConversation: input.thisConversation, offeredActions: input.offered.map(a => ({ id: a.id, label: a.label })) }).slice(1),
   });
-  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customerMessages) } : reading;
+  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customerMessages, input.business.sources) } : reading;
+}
+
+/** The business as the Agent knows it, the reading's way: records the agent's context would hold, each with a ref. */
+export type BusinessFacts = {
+  instructions?: string | null;
+  communication?: unknown;
+  profile?: unknown;
+  businessProcess?: unknown;
+  knowledge?: { id: string; title: string; body: string }[];
+  products?: ({ id: string; name: string } & Record<string, unknown>)[];
+  services?: ({ id: string; name: string } & Record<string, unknown>)[];
+  /** Current values of knowledge with a live source, by knowledge id. */
+  liveFacts?: { knowledgeId: string; status: string; value: string | null; sourceDate: string | null }[];
+};
+const MAX_INSTRUCTIONS = 8_000;
+
+/**
+ * The business part of the reading's input, at most `maxChars`: the owner's instructions, the communication policy,
+ * the profile and the process first, then the knowledge, products and services ranked for this conversation, each
+ * record whole or not at all (a record left out is counted, so the reading knows the list is partial).
+ */
+export function businessView(facts: BusinessFacts, maxChars: number): BusinessView {
+  const sources: BusinessSource[] = [];
+  const view: Record<string, unknown> = {};
+  const size = () => JSON.stringify(view).length;
+  const fixed = (key: string, kind: BusinessSource["kind"], title: string, value: unknown) => {
+    if (value === undefined || value === null || value === "" || (typeof value === "object" && !Object.keys(value as object).length)) return;
+    view[key] = { ref: kind, ...(typeof value === "string" ? { text: value } : { value }) };
+    if (size() > maxChars) { delete view[key]; return; }
+    sources.push({ ref: kind, kind, title });
+  };
+  fixed("instructions", "instructions", "Udhëzimet e Agjentit", facts.instructions?.slice(0, MAX_INSTRUCTIONS));
+  fixed("communication", "communication", "Mënyra e komunikimit", facts.communication);
+  fixed("profile", "profile", "Profili i biznesit", facts.profile);
+  fixed("process", "process", "Procesi i biznesit", facts.businessProcess);
+  let omitted = 0;
+  const live = new Map((facts.liveFacts ?? []).map(fact => [fact.knowledgeId, fact]));
+  const list = <T extends { id: string }>(key: string, kind: "knowledge" | "product" | "service", rows: T[] | undefined, title: (row: T) => string, shape: (row: T) => Record<string, unknown>) => {
+    const kept: unknown[] = [];
+    view[key] = kept;
+    for (const row of rows ?? []) {
+      const ref = `${kind}:${row.id}`;
+      kept.push({ ref, ...shape(row) });
+      // Room kept for the count of records left out.
+      if (size() > maxChars - 32) { kept.pop(); omitted += 1; continue; }
+      sources.push({ ref, kind, title: title(row).slice(0, 200) });
+    }
+    if (!kept.length) delete view[key];
+  };
+  list("knowledge", "knowledge", facts.knowledge, row => row.title, row => {
+    const fact = live.get(row.id);
+    return { title: row.title, body: row.body, ...(fact ? { liveValue: { status: fact.status, value: fact.value, sourceDate: fact.sourceDate } } : {}) };
+  });
+  const record = ({ id: _id, ...rest }: { id: string } & Record<string, unknown>) => rest;
+  list("products", "product", facts.products, row => row.name, record);
+  list("services", "service", facts.services, row => row.name, record);
+  if (omitted) view.omittedRecords = omitted;
+  return { text: JSON.stringify(view), sources };
 }

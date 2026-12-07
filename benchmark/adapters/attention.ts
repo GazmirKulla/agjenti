@@ -4,7 +4,7 @@ import { ADAPTER_DIMENSIONS } from "@/lib/benchmark/adapters-dimensions";
 import { attentionFingerprint, noticeCandidates, readAttentionEvidence } from "@/lib/business-assistant/attention";
 import { applyOwnerFeedback, type AttentionItem, type FeedbackRow } from "@/lib/business-assistant/attention-model";
 import { composeSuggestedAction } from "@/lib/conversations/reply-suggestion";
-import { readUnderstanding } from "@/lib/business-assistant/attention-understanding";
+import { businessView, MAX_BUSINESS_CHARS, readUnderstanding } from "@/lib/business-assistant/attention-understanding";
 import { FORM_KINDS, type FormKind } from "@/lib/conversations/form-prefill";
 import { currentWorld, emptyWorld } from "../host/world";
 import type { Adapter } from "./types";
@@ -29,7 +29,15 @@ const understandSetup = z.object({ kind: z.literal("understand"),
   item: z.enum(["waiting_lead", "unanswered_customer", "stalled_order"]),
   conversation: z.array(z.object({ from: z.enum(["klienti", "biznesi", "agjenti"]), text: z.string().min(1) }).strict()).min(1),
   offered: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }).strict()).min(1),
-  business: z.string(), thisConversation: z.record(z.string(), z.unknown()).default({}) }).strict();
+  /** What the business told its Agent, in the shape the service builds it from (businessView). */
+  business: z.object({ instructions: z.string().optional(), communication: z.unknown().optional(), profile: z.unknown().optional(),
+    businessProcess: z.unknown().optional(),
+    knowledge: z.array(z.object({ id: z.string().min(1), title: z.string().min(1), body: z.string() }).strict()).optional(),
+    products: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) }).catchall(z.unknown())).optional(),
+    services: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) }).catchall(z.unknown())).optional(),
+    liveFacts: z.array(z.object({ knowledgeId: z.string(), status: z.string(), value: z.string().nullable(), sourceDate: z.string().nullable() }).strict()).optional(),
+  }).strict(),
+  thisConversation: z.record(z.string(), z.unknown()).default({}) }).strict();
 const setup = z.union([detectSetup, recommendSetup, understandSetup]);
 const input = z.object({ hours: z.number().default(0), checkpoint: z.boolean().default(true), add: rows.optional(),
   choice: z.object({ id: z.string(), state: z.enum(["dismissed","snoozed","resolved"]) }).optional() }).strict();
@@ -50,10 +58,12 @@ function understandSession(seed: Understand) {
   return { async turn() {
     const result = await readUnderstanding({ item: { kind: seed.item }, conversation: seed.conversation.map(line => `${line.from}: ${line.text}`),
       customerMessages: seed.conversation.filter(line => line.from === "klienti").map(line => line.text),
-      offered: seed.offered.map(step => ({ ...step, href: "", module: "" })), business: seed.business, thisConversation: seed.thisConversation, timeoutMs: 60_000 });
+      offered: seed.offered.map(step => ({ ...step, href: "", module: "" })), business: businessView(seed.business, MAX_BUSINESS_CHARS),
+      thisConversation: seed.thisConversation, timeoutMs: 60_000 });
     const understanding = result.ok ? result.value : { outcome: "failed" as const, failure: result.reason };
     const output = { outcome: understanding.outcome, action: understanding.outcome === "action_recommended" ? understanding.action.id : null,
-      failure: understanding.outcome === "failed" ? understanding.failure : null };
+      failure: understanding.outcome === "failed" ? understanding.failure : null,
+      basis: understanding.outcome === "failed" ? [] : understanding.basis.map(source => source.ref) };
     return { output, text: JSON.stringify(understanding) };
   } };
 }

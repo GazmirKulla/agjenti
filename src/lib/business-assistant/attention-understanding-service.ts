@@ -1,39 +1,41 @@
 import { createHash } from "node:crypto";
 import { withModelBudget } from "@/lib/ai/budget";
 import { effectiveModel } from "@/lib/ai/model-choice";
-import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { loadConversationContext } from "@/lib/conversations/context";
 import { transcript, type TranscriptRow } from "@/lib/conversations/transcript";
-import { businessProcessContext } from "@/lib/discovery/business-process";
-import { loadBusinessProcess } from "@/lib/discovery/load-process";
+import { liveFactsFor } from "@/lib/knowledge/live-facts";
 import { waitingInConversation } from "@/lib/knowledge/requests";
-import { processGroundingContext } from "@/lib/orchestration/grounding-context";
+import { businessSourcesVersion, rankBusinessContext, readBusinessSources } from "@/lib/orchestration/business-context";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { attentionFingerprint } from "./attention";
 import type { authorizeAttentionSource } from "./attention-subjects";
 import { BriefingError } from "./briefing";
 import {
-  MAX_OUTPUT_TOKENS, offeredActions, readUnderstanding, understandingPrompt, UNDERSTANDING_CONTRACT,
-  type Failure, type OfferedAction, type Understanding,
+  businessView, MAX_BUSINESS_CHARS, offeredActions, readUnderstanding, understandingPrompt, UNDERSTANDING_CONTRACT,
+  type BusinessSource, type Failure, type OfferedAction, type Understanding,
 } from "./attention-understanding";
 
 /**
  * "Kupto rastin": run once when the owner asks, for one attention item, only where the business has it switched on
- * (businesses.attention_understanding, off by default). A reading is reused only for the same person, item, newest
- * message, contract, prompt and context (the conversation's orders, bookings, processes, open questions and agent state,
- * the steps this person may open and the model), and for at most READING_TTL_HOURS, so catalog and knowledge changes
- * reach it by then. A failure is stored for measurement but never reused, and never changes the attention item itself. The model call runs inside the business's daily budget and is refused when the budget
- * cannot be checked.
+ * (businesses.attention_understanding, off by default). The reading is given what the customer agent is given for the
+ * same conversation (src/lib/orchestration/business-context.ts): the Agent's instructions and communication policy,
+ * the profile, the process, the knowledge (with its stored live values), products and services ranked for the
+ * customer's latest lines, plus the conversation's orders, bookings, processes, open questions and the customer's
+ * contact as the Inbox shows it.
+ * A reading is reused only for the same person, item, newest message, contract, prompt, model and context: the
+ * conversation facts, the steps this person may open, and every business record the context is chosen from (a change
+ * to instructions, knowledge, catalog, profile or process reads it again). READING_TTL_HOURS is a second limit only.
+ * A failure is stored for measurement but never reused, and never changes the attention item itself. Every model
+ * request (the ranking and the reading) runs inside the business's daily budget and is refused when the budget cannot
+ * be checked.
  */
 export const BUDGET_SCOPE = "attention.understand";
 /** 0.20 USD a day per business by default; a business override lives in ai_budget_overrides. */
 export const DEFAULT_DAILY_MICRO_USD = 200_000;
 const TIMEOUT_MS = 30_000;
-/** The catalog and process sent are cut to this, so the reserved estimate stays an upper bound. */
-const MAX_BUSINESS_CHARS = 30_000;
-/** The catalog and knowledge are not in the reuse key; a reading older than this is read again. */
+/** A second limit: everything a reading depends on is in its key, but nothing is kept longer than this. */
 export const READING_TTL_HOURS = 24;
 
 export type UnderstandingResult = { understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string };
@@ -77,6 +79,7 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     need: u.outcome === "unsupported_action" ? u.need : null,
     missing: u.outcome === "insufficient_evidence" ? u.missing : null,
     failure: u.outcome === "failed" ? u.failure : null,
+    basis: u.outcome === "failed" ? [] : u.basis,
   });
   const failed = (failure: Failure, basedOn: string | null = null) => finish({ outcome: "failed", failure }, basedOn);
 
@@ -94,8 +97,15 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
   ]);
   if (!context || !waiting) return failed("unavailable", chat.basedOn);
   const offered = await allowedActions(db, businessId, offeredActions({ slug, conversationId, context, openQuestions: waiting }));
+  const modules = await runtimeModules(businessId);
+  const sources = await readBusinessSources(db, businessId, { modules }).catch(() => null);
+  if (!sources) return failed("unavailable", chat.basedOn);
+  // Stored values only: refreshing a live source is the customer agent's work, not the owner's reading.
+  const liveFacts = await liveFactsFor(businessId, sources.grounding.knowledge.records, { refresh: false, deadline: Date.now() + 5_000 }).catch(() => null);
+  if (!liveFacts) return failed("unavailable", chat.basedOn);
   const thisConversation = {
     savedCustomer: context.customer.linked,
+    customer: Object.fromEntries(Object.entries(context.contact).flatMap(([field, value]) => value ? [[field, value.value]] : [])),
     collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
     orders: context.orders.map(o => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
     bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
@@ -103,30 +113,24 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
   };
   const model = await effectiveModel(businessId, "assistant").catch(() => null);
   // Everything this person's reading depends on that changes without a new message.
-  contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, thisConversation, offered }));
+  contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, thisConversation, offered,
+    business: businessSourcesVersion(sources), liveFacts: liveFacts.map(f => [f.knowledgeId, f.status, f.value, f.sourceDate]) }));
   const key = { businessId, userId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash, contextHash };
   const previous = await reused(service, key);
   if (previous) {
     await record("reused");
     return previous;
   }
-  const item = { kind: kind };
 
-  const conversationText = chat.lines.join("\n");
-  const answer = await withModelBudget({
-    businessId, scope: BUDGET_SCOPE, role: "assistant", maxOutputTokens: MAX_OUTPUT_TOKENS, defaultDailyMicroUsd: DEFAULT_DAILY_MICRO_USD,
-    inputChars: instructions.length + conversationText.length + MAX_BUSINESS_CHARS + 4_000,
-  }, async () => {
+  const answer = await withModelBudget({ businessId, scope: BUDGET_SCOPE, defaultDailyMicroUsd: DEFAULT_DAILY_MICRO_USD }, async () => {
     const deadline = Date.now() + TIMEOUT_MS;
-    // Inside the budget: choosing the catalog by meaning may itself ask a model.
-    const [grounding, journey] = await Promise.all([
-      readBusinessGrounding(db, businessId, await runtimeModules(businessId)),
-      loadBusinessProcess(businessId).catch(() => ({ process: null })),
-    ]);
-    const sources = await processGroundingContext(grounding, chat.customerMessages.slice(-3).join("\n"), deadline - 20_000);
-    const business = JSON.stringify({ products: sources.products, services: sources.services, businessProcess: businessProcessContext(journey.process) }).slice(0, MAX_BUSINESS_CHARS);
+    // Ranked as the customer agent ranks: by meaning, which may itself ask a model, so inside the budget.
+    const business = await rankBusinessContext(sources, chat.customerMessages.slice(-3).join("\n"), deadline - 20_000);
+    const view = businessView({ instructions: business.instructions, communication: business.communication, profile: business.profile,
+      businessProcess: business.businessProcess, knowledge: business.sources.knowledge.records, products: business.sources.products.records,
+      services: business.sources.services.records, liveFacts }, MAX_BUSINESS_CHARS);
     return readUnderstanding({
-      item, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business, businessId,
+      item: { kind }, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business: view, businessId,
       timeoutMs: Math.max(5_000, deadline - Date.now()), thisConversation,
     });
   });
@@ -147,7 +151,7 @@ async function allowedActions(db: AttentionAccess["db"], businessId: string, act
 }
 
 type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; action_label: string | null; action_href: string | null;
-  reason: string | null; evidence: string | null; need: string | null; missing: string | null; based_on: string | null; created_at: string };
+  reason: string | null; evidence: string | null; need: string | null; missing: string | null; basis: BusinessSource[] | null; based_on: string | null; created_at: string };
 
 /**
  * The stored reading of this person for the same item, newest message, contract, prompt and context, younger than
@@ -156,7 +160,7 @@ type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; 
 async function reused(service: ReturnType<typeof createServiceSupabase>, key: { businessId: string; userId: string; sourceId: string; fingerprint: string;
   basedOn: string | null; promptHash: string; contextHash: string }): Promise<UnderstandingResult | null> {
   let query = service.from("business_attention_understandings")
-    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,based_on,created_at")
+    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
     .eq("business_id", key.businessId).eq("user_id", key.userId).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
     .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).eq("context_hash", key.contextHash).neq("outcome", "failed")
     .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString());
@@ -170,14 +174,14 @@ async function reused(service: ReturnType<typeof createServiceSupabase>, key: { 
 }
 
 export function fromRow(row: StoredRow): Understanding | null {
-  const reason = row.reason ?? "";
+  const reason = row.reason ?? "", basis = Array.isArray(row.basis) ? row.basis : [];
   switch (row.outcome) {
     case "action_recommended":
       return row.action_id && row.action_label && row.action_href && row.evidence
-        ? { outcome: "action_recommended", action: { id: row.action_id, label: row.action_label, href: row.action_href, module: "" }, reason, evidence: row.evidence } : null;
-    case "no_action_needed": return row.evidence ? { outcome: "no_action_needed", reason, evidence: row.evidence } : null;
-    case "insufficient_evidence": return row.missing ? { outcome: "insufficient_evidence", reason, missing: row.missing, evidence: row.evidence } : null;
-    case "unsupported_action": return row.need && row.evidence ? { outcome: "unsupported_action", reason, need: row.need, evidence: row.evidence } : null;
+        ? { outcome: "action_recommended", action: { id: row.action_id, label: row.action_label, href: row.action_href, module: "" }, reason, evidence: row.evidence, basis } : null;
+    case "no_action_needed": return row.evidence ? { outcome: "no_action_needed", reason, evidence: row.evidence, basis } : null;
+    case "insufficient_evidence": return row.missing ? { outcome: "insufficient_evidence", reason, missing: row.missing, evidence: row.evidence, basis } : null;
+    case "unsupported_action": return row.need && row.evidence ? { outcome: "unsupported_action", reason, need: row.need, evidence: row.evidence, basis } : null;
     default: return null;
   }
 }

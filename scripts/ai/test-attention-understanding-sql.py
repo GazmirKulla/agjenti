@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="understanding-", dir="/tmp") as directo
         fp, ph, ch = "a" * 32, "b" * 64, "c" * 64
         def insert(b=business, outcome="no_action_needed", based="NULL", extra="", values="", context=f"'{ch}'", conversation=f"'{chat}'"):
             return sql(f"insert into business_attention_understandings(business_id,user_id,source_id,fingerprint,conversation_id,based_on,contract,prompt_hash,context_hash,outcome{extra})"
-                       f" values ('{b}','{owner}','{source}','{fp}',{conversation},{based},'attention-understanding-1','{ph}',{context},'{outcome}'{values})", "service_role")
+                       f" values ('{b}','{owner}','{source}','{fp}',{conversation},{based},'attention-understanding-2','{ph}',{context},'{outcome}'{values})", "service_role")
 
         # Shape: a failure always says why, a recommendation always names its step.
         check("a reading is stored", insert() == "")
@@ -69,6 +69,9 @@ with tempfile.TemporaryDirectory(prefix="understanding-", dir="/tmp") as directo
         check("a reading needs its conversation", "violates check" in insert(conversation="NULL"))
         check("an order without a conversation is stored as its failure",
               insert(outcome="failed", extra=",failure", values=",'no_conversation'", context="NULL", conversation="NULL") == "")
+        check("a reading keeps the records it rests on", insert(extra=",basis", values=""",'[{"ref":"knowledge:k1","kind":"knowledge","title":"Kthimet"}]'""") == "")
+        check("basis is a list", "violates check" in insert(extra=",basis", values=""",'{"ref":"x"}'"""))
+        check("basis holds at most five records", "violates check" in insert(extra=",basis", values=",'[1,2,3,4,5,6]'"))
         check("a malformed context hash is refused", "violates check" in insert(context="'xyz'"))
         check("a malformed source is refused", "violates check" in sql(
             f"insert into business_attention_understandings(business_id,user_id,source_id,fingerprint,conversation_id,contract,prompt_hash,outcome)"

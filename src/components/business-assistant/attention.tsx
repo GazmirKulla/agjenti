@@ -291,11 +291,12 @@ export function AssistantAttention({ slug, active, onResume }: {
   </section>;
 }
 
+type Basis = { basis?: { ref: string; title: string }[] };
 type Reading =
-  | { outcome: "action_recommended"; action: { id: string; label: string; href: string }; reason: string; evidence: string }
-  | { outcome: "no_action_needed"; reason: string; evidence: string }
-  | { outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null }
-  | { outcome: "unsupported_action"; reason: string; need: string; evidence: string }
+  | ({ outcome: "action_recommended"; action: { id: string; label: string; href: string }; reason: string; evidence: string } & Basis)
+  | ({ outcome: "no_action_needed"; reason: string; evidence: string } & Basis)
+  | ({ outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null } & Basis)
+  | ({ outcome: "unsupported_action"; reason: string; need: string; evidence: string } & Basis)
   | { outcome: "failed"; failure: string };
 const outcomeTitles = {
   action_recommended: "Hapi i rekomanduar", no_action_needed: "Nuk duhet bërë asgjë tani",
@@ -328,6 +329,7 @@ function CaseUnderstanding({ slug, item }: { slug: string; item: AttentionItem }
     {state.evidence && <blockquote>«{state.evidence}»</blockquote>}
     {state.outcome === "insufficient_evidence" && <p><span>Mungon:</span> {state.missing}</p>}
     {state.outcome === "unsupported_action" && <p><span>Nevojitet:</span> {state.need}</p>}
+    {!!state.basis?.length && <p><span>Bazuar te:</span> {state.basis.map(source => source.title).join(" · ")}</p>}
     {state.outcome === "action_recommended" && <Link className="btn btn-primary btn-small" href={state.action.href}>{state.action.label}</Link>}
     <small>Lexim automatik i bisedës: kontrolloje para se të veprosh.</small>
   </div>;

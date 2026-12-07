@@ -44,11 +44,23 @@ vi.mock("@/lib/ai/prompts/files", () => ({ prompt: () => "instructions v1" }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents }));
 vi.mock("@/lib/conversations/context", () => ({ loadConversationContext: async () => context }));
 vi.mock("@/lib/knowledge/requests", () => ({ waitingInConversation: async () => [] }));
-vi.mock("@/lib/agents/business-grounding", () => ({ readBusinessGrounding: async () => ({}) }));
 vi.mock("@/lib/capabilities/enforcement", () => ({ runtimeModules: async () => null }));
-vi.mock("@/lib/discovery/load-process", () => ({ loadBusinessProcess: async () => ({ process: null }) }));
-vi.mock("@/lib/discovery/business-process", () => ({ businessProcessContext: () => null }));
-vi.mock("@/lib/orchestration/grounding-context", () => ({ processGroundingContext: async () => ({ products: [], services: [] }) }));
+/** What the shared reader returns for the business: the records as stored, and the same records "ranked". */
+let sources: { agent: { instructions: string; communication: unknown }; grounding: Record<"products" | "services" | "knowledge", { status: string; total: number; records: Record<string, unknown>[] }>;
+  process: unknown; profileMemory: undefined; business: { name: string; timezone: string; public_profile: unknown } | null; pins: [] } | null;
+let liveFacts: unknown[] | null = [];
+const ranked: string[] = [];
+vi.mock("@/lib/knowledge/live-facts", () => ({ liveFactsFor: async () => { if (!liveFacts) throw new Error("down"); return liveFacts; } }));
+vi.mock("@/lib/orchestration/business-context", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/orchestration/business-context")>("@/lib/orchestration/business-context");
+  return { businessSourcesVersion: actual.businessSourcesVersion,
+    readBusinessSources: async () => { if (!sources) throw new Error("process_configuration_unavailable"); return sources; },
+    rankBusinessContext: async (read: NonNullable<typeof sources>, focus: string) => {
+      ranked.push(focus);
+      return { instructions: read.agent.instructions, communication: read.agent.communication, businessProcess: null, profile: read.business?.public_profile,
+        sources: { products: read.grounding.products, services: read.grounding.services, knowledge: read.grounding.knowledge } };
+    } };
+});
 
 const { understandAttentionItem: understand } = await import("./attention-understanding-service");
 let user = "u1";
@@ -61,7 +73,7 @@ const messages = [
   { id: "m1", source: "customer", body: "A e keni xhaketën në M?", customer_deleted_at: null, created_at: "2026-12-06T10:00:00Z" },
 ];
 const stored: Record<string, unknown>[] = [];
-const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", need: null, missing: null };
+const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", need: null, missing: null, basis: [] as string[] };
 
 /** Stored rows answer later reads through the same filters the service sends, as the database would. */
 let clock = "2026-12-07T09:00:00.000Z";
@@ -82,8 +94,21 @@ function database({ switchedOn = true } = {}): Handler {
 const filter = (table: string, column: string) => queries.filter(q => q.table === table).map(q => q.filters.find(f => f[1] === column)?.[2]);
 const events = () => recordCapabilityEvents.mock.calls.map(([e]) => e[0].point);
 
+function beforeEachSources() {
+  sources = {
+    agent: { instructions: "Xhaketat i porositim nga furnitori; afati 5 ditë.", communication: { tone: "i ngrohtë" } },
+    grounding: {
+      products: { status: "complete", total: 1, records: [{ id: "p1", name: "Xhaketë lëkure", price: "9000 ALL" }] },
+      services: { status: "complete", total: 0, records: [] },
+      knowledge: { status: "complete", total: 1, records: [{ id: "k1", title: "Madhësitë", body: "Xhaketat vijnë nga S deri XL." }] },
+    },
+    process: null, profileMemory: undefined, business: { name: "Dyqani", timezone: "Europe/Tirane", public_profile: { hours: "9-19" } }, pins: [],
+  };
+}
+
 beforeEach(() => {
-  queries.length = 0; stored.length = 0; user = "u1"; conversation = CONVERSATION; model = "gpt-5.6-luna";
+  queries.length = 0; stored.length = 0; ranked.length = 0; user = "u1"; conversation = CONVERSATION; model = "gpt-5.6-luna"; liveFacts = [];
+  beforeEachSources();
   clock = new Date().toISOString();
   structured.mockReset(); withModelBudget.mockReset(); recordCapabilityEvents.mockReset();
   withModelBudget.mockImplementation(async (_spec, call: () => Promise<unknown>) => call());
@@ -92,6 +117,7 @@ beforeEach(() => {
     conversation: { id: CONVERSATION, status: "active" }, customer: { linked: true },
     forms: { order: { enabled: true }, booking: { enabled: false, services: [] } },
     orders: [], bookings: [], processes: [], pendingOrder: null,
+    contact: { name: { value: "Arta", source: "crm", at: null, others: [] }, phone: null },
   };
   handle = database();
 });
@@ -108,12 +134,12 @@ describe("understandAttentionItem", () => {
     structured.mockResolvedValue({ ok: true, value: recommend });
     const result = await understandAttentionItem("s", SOURCE);
     expect(result).toMatchObject({ reused: false, basedOn: "m2", understanding: { outcome: "action_recommended", action: { id: "reply", href: `/b/s/inbox/${CONVERSATION}` } } });
-    expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-1",
+    expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-2",
       outcome: "action_recommended", action_id: "reply", evidence: "A e keni xhaketën në M?", failure: null })]);
     expect(filter("messages", "business_id")).toEqual(["b1"]);
     expect(filter("business_attention_understandings", "business_id")).toEqual(["b1", undefined]);
     expect(stored[0].context_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(withModelBudget.mock.calls[0][0]).toMatchObject({ businessId: "b1", scope: "attention.understand", role: "assistant" });
+    expect(withModelBudget.mock.calls[0][0]).toEqual({ businessId: "b1", scope: "attention.understand", defaultDailyMicroUsd: 200_000 });
     expect(events()).toEqual(["action_recommended"]);
   });
 
@@ -174,7 +200,52 @@ describe("understandAttentionItem", () => {
     expect(new Set(stored.map(r => r.context_hash)).size).toBe(4);
   });
 
-  it("reads again once the stored reading is older than the time limit (catalog and knowledge may have changed)", async () => {
+  it("gives the reading what the customer agent knows: instructions, policy, profile, knowledge, catalog and the customer's contact", async () => {
+    structured.mockResolvedValue({ ok: true, value: { ...recommend, basis: ["knowledge:k1", "instructions"] } });
+    const result = await understandAttentionItem("s", SOURCE);
+    const input = JSON.parse(structured.mock.calls[0][0].input);
+    expect(input.business).toMatchObject({ instructions: { ref: "instructions", text: sources!.agent.instructions }, communication: { ref: "communication" },
+      profile: { ref: "profile" }, knowledge: [{ ref: "knowledge:k1", title: "Madhësitë" }], products: [{ ref: "product:p1", name: "Xhaketë lëkure" }] });
+    expect(input.thisConversation.customer).toEqual({ name: "Arta" });
+    // Ranked by the customer's own lines, as the agent ranks by the message.
+    expect(ranked).toEqual(["A e keni xhaketën në M?"]);
+    const basis = [{ ref: "knowledge:k1", kind: "knowledge", title: "Madhësitë" }, { ref: "instructions", kind: "instructions", title: "Udhëzimet e Agjentit" }];
+    expect(result.understanding).toMatchObject({ outcome: "action_recommended", basis });
+    expect(stored[0].basis).toEqual(basis);
+    // A reused reading shows the same records.
+    expect((await understandAttentionItem("s", SOURCE)).understanding).toMatchObject({ basis });
+  });
+
+  it("reads again when instructions, knowledge, catalog, profile, a live value or the customer's contact change", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    const changes: (() => void)[] = [
+      () => { sources!.agent = { ...sources!.agent, instructions: "Nuk porosisim më nga furnitori." }; },
+      () => { sources!.grounding.knowledge.records = [{ id: "k1", title: "Madhësitë", body: "Vetëm S dhe M." }]; },
+      () => { sources!.grounding.products.records = [{ id: "p1", name: "Xhaketë lëkure", price: "7500 ALL" }]; },
+      () => { sources!.business = { ...sources!.business!, public_profile: { hours: "10-18" } }; },
+      () => { liveFacts = [{ knowledgeId: "k1", status: "current", value: "S-XL", sourceDate: "2026-12-07" }]; },
+      () => { context = { ...context, contact: { name: { value: "Arta Hoxha", source: "order", at: null, others: [] }, phone: null } }; },
+    ];
+    await understandAttentionItem("s", SOURCE);
+    for (const change of changes) {
+      change();
+      expect((await understandAttentionItem("s", SOURCE)).reused).toBe(false);
+    }
+    expect(structured).toHaveBeenCalledTimes(changes.length + 1);
+    // Unchanged, it is reused.
+    expect((await understandAttentionItem("s", SOURCE)).reused).toBe(true);
+  });
+
+  it("fails as unavailable, before any model or budget, when the business context or its live values cannot be read", async () => {
+    sources = null;
+    expect((await understandAttentionItem("s", SOURCE)).understanding).toEqual({ outcome: "failed", failure: "unavailable" });
+    beforeEachSources();
+    liveFacts = null;
+    expect((await understandAttentionItem("s", SOURCE)).understanding).toEqual({ outcome: "failed", failure: "unavailable" });
+    expect(withModelBudget).not.toHaveBeenCalled();
+  });
+
+  it("reads again once the stored reading is older than the time limit, even when nothing it knows of changed", async () => {
     structured.mockResolvedValue({ ok: true, value: recommend });
     clock = new Date(Date.now() - 25 * 3_600_000).toISOString();
     await understandAttentionItem("s", SOURCE);

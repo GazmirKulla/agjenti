@@ -53,6 +53,8 @@ create table if not exists public.business_attention_understandings (
   need text check (length(need) <= 300),
   missing text check (length(missing) <= 300),
   failure text check (failure ~ '^[a-z_]{2,40}$'),
+  -- The business records the reason rests on, as the owner sees them: [{ref, kind, title}], at most five.
+  basis jsonb not null default '[]'::jsonb check (jsonb_typeof(basis) = 'array' and jsonb_array_length(basis) <= 5 and length(basis::text) <= 2000),
   created_at timestamptz not null default now(),
   check ((outcome = 'failed') = (failure is not null)),
   check ((outcome = 'action_recommended') = (action_id is not null)),

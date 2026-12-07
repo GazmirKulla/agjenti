@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationContext } from "@/lib/conversations/context";
-import { checkUnderstanding, offeredActions, understandable, type OfferedAction, type Reading } from "./attention-understanding";
+import { businessView, checkUnderstanding, offeredActions, understandable, type OfferedAction, type Reading } from "./attention-understanding";
 
 const offered: OfferedAction[] = [
   { id: "reply", label: "Përgjigju klientit", href: "/b/s/inbox/c1", module: "inbox" },
@@ -8,9 +8,19 @@ const offered: OfferedAction[] = [
 ];
 // Customer lines in several languages: test data only; the check compares quotes, it never interprets them.
 const customer = ["Përshëndetje, a e keni këtë në madhësinë M?", "Wo ist meine Bestellung? Es sind schon zehn Tage.", "ok thanks"];
-const reading = (over: Partial<Reading>): Reading => ({ outcome: "no_action_needed", action: null, reason: "Klienti vetëm falënderoi.", evidence: "ok thanks", need: null, missing: null, ...over });
+const reading = (over: Partial<Reading>): Reading => ({ outcome: "no_action_needed", action: null, reason: "Klienti vetëm falënderoi.", evidence: "ok thanks", need: null, missing: null, basis: [], ...over });
 
 describe("checkUnderstanding", () => {
+  it("keeps only business records the reading was given, as the owner sees them, and fails on any other", () => {
+    const sources = [{ ref: "knowledge:k1", kind: "knowledge" as const, title: "Kthimet" }, { ref: "instructions", kind: "instructions" as const, title: "Udhëzimet e Agjentit" }];
+    expect(checkUnderstanding(reading({ basis: ["knowledge:k1", "instructions", "knowledge:k1"] }), offered, customer, sources))
+      .toMatchObject({ outcome: "no_action_needed", basis: sources });
+    const failed = { outcome: "failed", failure: "invalid_reading" };
+    expect(checkUnderstanding(reading({ basis: ["knowledge:k2"] }), offered, customer, sources)).toEqual(failed);
+    expect(checkUnderstanding(reading({ basis: ["knowledge:k1"] }), offered, customer)).toEqual(failed);
+    expect(checkUnderstanding(reading({ basis: ["a", "b", "c", "d", "e", "f"] }), offered, customer, ["a", "b", "c", "d", "e", "f"].map(ref => ({ ref, kind: "knowledge" as const, title: ref })))).toEqual(failed);
+  });
+
   it("accepts each of the four outcomes with what it needs", () => {
     expect(checkUnderstanding(reading({ outcome: "action_recommended", action: "update_order:12", evidence: "Wo ist meine Bestellung?" }), offered, customer))
       .toMatchObject({ outcome: "action_recommended", action: { id: "update_order:12", href: "/b/s/orders?order=o1" } });
@@ -75,5 +85,31 @@ describe("understandable", () => {
     expect(understandable({ kind: "unanswered_customer", id: `unanswered:${id}` })).toBe(true);
     expect(understandable({ kind: "stalled_order", id: `order:${id}` })).toBe(true);
     expect(understandable({ kind: "metric_drop" as never, id: "orders" })).toBe(false);
+  });
+});
+
+describe("businessView", () => {
+  const facts = {
+    instructions: "Kthimet pranohen brenda 14 ditëve.", communication: { tone: "formal" }, profile: { hours: "9-17" }, businessProcess: "",
+    knowledge: [{ id: "k1", title: "Kthimet", body: "14 ditë" }, { id: "k2", title: "Dërgesa", body: "x".repeat(500) }],
+    products: [{ id: "p1", name: "Fustan blu", price: "3500 ALL" }],
+    liveFacts: [{ knowledgeId: "k1", status: "current", value: "14 ditë", sourceDate: "2026-12-01" }],
+  };
+
+  it("gives every record a ref the reading may cite, the live value with its knowledge, and nothing empty", () => {
+    const view = businessView(facts, 10_000);
+    expect(view.sources.map(source => source.ref)).toEqual(["instructions", "communication", "profile", "knowledge:k1", "knowledge:k2", "product:p1"]);
+    const text = JSON.parse(view.text);
+    expect(text.process).toBeUndefined();
+    expect(text.knowledge[0]).toEqual({ ref: "knowledge:k1", title: "Kthimet", body: "14 ditë", liveValue: { status: "current", value: "14 ditë", sourceDate: "2026-12-01" } });
+    expect(text.products[0]).toEqual({ ref: "product:p1", name: "Fustan blu", price: "3500 ALL" });
+  });
+
+  it("stays within its size by leaving out whole records, counted, and never cites one it left out", () => {
+    const view = businessView(facts, 450);
+    expect(view.text.length).toBeLessThanOrEqual(450);
+    const text = JSON.parse(view.text);
+    expect(text.omittedRecords).toBeGreaterThan(0);
+    expect(view.sources.map(source => source.ref)).not.toContain("knowledge:k2");
   });
 });

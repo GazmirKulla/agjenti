@@ -583,20 +583,43 @@ What exists, locally only (no paid call, no production migration, nothing switch
 - **Shared budget (§10, §11).**
   - Migration `20261208120000_ai_budget.sql`: reserve, then settle or release, then expire, under an advisory lock per business and scope.
   - `src/lib/ai/budget.ts#withModelBudget` fails closed.
-  - `measureAiUsage` measures the cost the call actually incurs.
+  - Every OpenAI request inside the work is reserved separately, through a guard in `meteredFetch` (`usage.ts#guardAiRequests`). This covers the Model Port reading and the semantic ranking.
+  - Each reservation's ceiling comes from the request as it leaves: body characters × input price + its own output limit × output price, for the model it names. A request with no output limit or no price is refused.
+  - Each reservation settles to that request's measured cost. It settles at the ceiling when there was no answer, and is released when the provider refused the request.
+  - After one refusal, the rest of the work is refused too, and the work answers with the refusal.
+  - A reservation that cannot be closed is recorded as `system.ai_budget` / `not_closed`.
+  - There is no business-wide cap across scopes yet; each scope has its own daily limit.
   - The disposable-PostgreSQL harness `scripts/ai/test-budget-sql.py` passes 21/21 checks.
   - Evaluation runs keep their own AIB run budget, with the same price list.
 - **2A "Kupto rastin".**
   - The contract and checks are in `attention-understanding.ts`: four outcomes plus `failed`, offered steps only, verbatim customer quotes.
-  - The service is `attention-understanding-service.ts`. A reading is reused only for the same person, item, newest message, contract, prompt and context hash (orders, bookings, processes, open questions, agent state, offered steps, model), for at most 24 hours, so catalog and knowledge changes reach it by then (review P0 fixes, 7 Dec).
+  - The service is `attention-understanding-service.ts`, contract `attention-understanding-2`.
+  - It reads the business through the Agent Core's own reader, `src/lib/orchestration/business-context.ts` (`readBusinessSources` then `rankBusinessContext`). The customer agent's turn now uses the same reader.
+  - The reading therefore gets:
+    - the Agent's instructions and communication policy;
+    - the profile and the process;
+    - knowledge, with its stored live values;
+    - products and services, ranked by the customer's latest lines;
+    - the customer's contact as the Inbox resolves it.
+  - The business part is at most 40,000 characters. Records are left out whole and counted.
+  - The reading may cite the records it rests on (`basis`, at most five). The server keeps only records it was actually given, and the owner sees their titles.
+  - A reading is reused only for the same person, item, newest message, contract, prompt, model and context hash. The context hash covers the conversation facts, the offered steps, the agent state, a digest of every business record the context is chosen from (`businessSourcesVersion`), and the stored live values.
+  - A change to instructions, knowledge, catalog, profile, process, a live value or the contact therefore reads it again. The 24-hour limit is only a second safeguard.
   - The route is `POST /api/business-assistant/attention/understand`.
   - The admin switch is `set_attention_understanding`.
   - The UI is in Aktiviteti's item detail.
-  - Migration `20261208130000_attention_understanding.sql`; its harness passes 22/22 checks.
+  - Migration `20261208130000_attention_understanding.sql` (not applied anywhere; now with `basis`); its harness passes 28/28 checks.
 - **AIB.**
   - The `understand` adapter mode runs the same `readUnderstanding` as the service.
-  - 11 contract replay cases pass. They prove the server path only.
-  - 16 live-only cases have not been evaluated.
+  - 13 contract replay cases pass, including two on `basis`. They prove the server path only.
+  - 23 live-only cases have not been evaluated. 7 of them depend on business context:
+    - knowledge that answers the question;
+    - a live value;
+    - an instruction that forbids an order;
+    - an instruction on complaints;
+    - a day the profile shows as closed;
+    - a product the catalog does not carry;
+    - a contact already held.
   - The held-out specification is in `docs/audits/proactive-2a-heldout-spec.md`; no held-out cases exist yet.
 - **Discovery harness.**
   - `benchmark/discovery/pipeline.ts` runs the reading, then the merge, then the verifier.
