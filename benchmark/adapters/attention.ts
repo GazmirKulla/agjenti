@@ -4,6 +4,7 @@ import { ADAPTER_DIMENSIONS } from "@/lib/benchmark/adapters-dimensions";
 import { attentionFingerprint, noticeCandidates, readAttentionEvidence } from "@/lib/business-assistant/attention";
 import { applyOwnerFeedback, type AttentionItem, type FeedbackRow } from "@/lib/business-assistant/attention-model";
 import { composeSuggestedAction } from "@/lib/conversations/reply-suggestion";
+import { readUnderstanding } from "@/lib/business-assistant/attention-understanding";
 import { FORM_KINDS, type FormKind } from "@/lib/conversations/form-prefill";
 import { currentWorld, emptyWorld } from "../host/world";
 import type { Adapter } from "./types";
@@ -20,7 +21,16 @@ const recommendSetup = z.object({ kind: z.literal("recommend"),
   conversation: z.array(z.object({ from: z.enum(["klienti", "biznesi", "agjenti"]), text: z.string().min(1) }).strict()).min(1),
   allowed: z.array(z.enum(FORM_KINDS as [FormKind, ...FormKind[]])),
   business: z.record(z.string(), z.unknown()).default({}), thisConversation: z.record(z.string(), z.unknown()).default({}) }).strict();
-const setup = z.union([detectSetup, recommendSetup]);
+/**
+ * Phase 2A ("Kupto rastin"): the five-outcome understanding through readUnderstanding, the reading the service runs,
+ * with the steps the server would offer. Links are not part of what is measured, so every step points nowhere.
+ */
+const understandSetup = z.object({ kind: z.literal("understand"),
+  item: z.enum(["waiting_lead", "unanswered_customer", "stalled_order"]),
+  conversation: z.array(z.object({ from: z.enum(["klienti", "biznesi", "agjenti"]), text: z.string().min(1) }).strict()).min(1),
+  offered: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }).strict()).min(1),
+  business: z.string(), thisConversation: z.record(z.string(), z.unknown()).default({}) }).strict();
+const setup = z.union([detectSetup, recommendSetup, understandSetup]);
 const input = z.object({ hours: z.number().default(0), checkpoint: z.boolean().default(true), add: rows.optional(),
   choice: z.object({ id: z.string(), state: z.enum(["dismissed","snoozed","resolved"]) }).optional() }).strict();
 
@@ -35,10 +45,24 @@ function recommendSession(seed: Recommend) {
   } };
 }
 
+type Understand = z.output<typeof understandSetup>;
+function understandSession(seed: Understand) {
+  return { async turn() {
+    const result = await readUnderstanding({ item: { kind: seed.item }, conversation: seed.conversation.map(line => `${line.from}: ${line.text}`),
+      customerMessages: seed.conversation.filter(line => line.from === "klienti").map(line => line.text),
+      offered: seed.offered.map(step => ({ ...step, href: "", module: "" })), business: seed.business, thisConversation: seed.thisConversation, timeoutMs: 60_000 });
+    const understanding = result.ok ? result.value : { outcome: "failed" as const, failure: result.reason };
+    const output = { outcome: understanding.outcome, action: understanding.outcome === "action_recommended" ? understanding.action.id : null,
+      failure: understanding.outcome === "failed" ? understanding.failure : null };
+    return { output, text: JSON.stringify(understanding) };
+  } };
+}
+
 export const attentionAdapter: Adapter<z.output<typeof setup>,z.output<typeof input>> = {
   subsystem: "attention", dimensions: ADAPTER_DIMENSIONS.attention, setup, input,
   entry: ["src/lib/business-assistant/attention.ts#readAttentionEvidence", "src/lib/business-assistant/attention.ts#noticeCandidates",
-    "src/lib/business-assistant/attention-model.ts#applyOwnerFeedback", "src/lib/conversations/reply-suggestion.ts#composeSuggestedAction"],
+    "src/lib/business-assistant/attention-model.ts#applyOwnerFeedback", "src/lib/conversations/reply-suggestion.ts#composeSuggestedAction",
+    "src/lib/business-assistant/attention-understanding.ts#readUnderstanding"],
   world(seed) {
     if ("kind" in seed) return emptyWorld();
     const world = emptyWorld();
@@ -47,7 +71,7 @@ export const attentionAdapter: Adapter<z.output<typeof setup>,z.output<typeof in
     return world;
   },
   start(seed) {
-    if ("kind" in seed) return recommendSession(seed);
+    if ("kind" in seed) return seed.kind === "understand" ? understandSession(seed) : recommendSession(seed);
     let previous: AttentionItem[] = [];
     let lastShown: AttentionItem[] = [];
     const feedback: FeedbackRow[] = [];

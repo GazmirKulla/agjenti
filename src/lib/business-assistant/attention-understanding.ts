@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { structured, type ModelFailure } from "@/lib/ai/model";
+import { prompt } from "@/lib/ai/prompts/files";
 import type { ConversationContext } from "@/lib/conversations/context";
 import { availableActions, quotedByCustomer } from "@/lib/conversations/reply-suggestion";
 import { businessCapabilities } from "@/lib/registry/business-capabilities";
@@ -12,6 +14,10 @@ import type { AttentionItem } from "./attention-model";
  * in this chat"), this says what the business should do about the situation, including what no action covers.
  */
 export const UNDERSTANDING_CONTRACT = "attention-understanding-1";
+/** The reading's instructions; the service stores their hash with each reading. */
+export const understandingPrompt = () => prompt("vemendja/kuptimi-i-rastit");
+export const READING_FORMAT = "attention_understanding";
+export const MAX_OUTPUT_TOKENS = 700;
 export const OUTCOMES = ["action_recommended", "no_action_needed", "insufficient_evidence", "unsupported_action"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 export type Failure = "unconfigured" | "timeout" | "provider" | "incomplete" | "invalid" | "invalid_reading"
@@ -92,4 +98,32 @@ export function offeredActions(input: { slug: string; conversationId: string; co
     ...(input.context.conversation.status === "paused" ? [{ id: "resume_agent", label: "Rifillo agjentin në bisedë", href: chat, module: "inbox", capability: "conversation.resume" as const }] : []),
   ];
   return actions;
+}
+
+export type ReadingInput = {
+  item: { kind: string };
+  /** "klienti: …", "biznesi: …", "agjenti: …", oldest first. */
+  conversation: string[];
+  customerMessages: string[];
+  offered: OfferedAction[];
+  /** The business's catalog and process, already cut to size. */
+  business: string;
+  thisConversation: Record<string, unknown>;
+  timeoutMs: number;
+  /** The business the usage is attributed to; without it the enclosing attribution applies. */
+  businessId?: string;
+};
+
+/**
+ * The one reading, used by the service and by the AIB: the prompt, the conversation and the offered steps go to the
+ * Model Port; what comes back is checked by the server before anyone sees it. A model failure is returned as is.
+ */
+export async function readUnderstanding(input: ReadingInput): Promise<{ ok: true; value: Understanding } | { ok: false; reason: ModelFailure }> {
+  const reading = await structured({
+    role: "assistant", name: READING_FORMAT, schema: readingShape, businessId: input.businessId, instructions: understandingPrompt(),
+    timeoutMs: input.timeoutMs, maxOutputTokens: MAX_OUTPUT_TOKENS,
+    input: JSON.stringify({ item: input.item, conversation: input.conversation.join("\n"), business: input.business,
+      thisConversation: input.thisConversation, offeredActions: input.offered.map(a => ({ id: a.id, label: a.label })) }),
+  });
+  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customerMessages) } : reading;
 }

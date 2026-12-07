@@ -4,7 +4,7 @@ perdorimi: Te Aktiviteti, me «Kupto rastin» mbi një ndjekje (klient në pritj
 merr: Ndjekjen (llojin, që kur, rëndësinë), bisedën (klienti, biznesi, agjenti), porositë, rezervimet dhe çfarë mblodhi procesi në këtë bisedë, produktet dhe shërbimet përkatëse, dhe hapat që pronari mund të hapë nga kjo bisedë.
 kthen: Një nga katër përfundimet (veprim i rekomanduar, nuk duhet asgjë, prova të pamjaftueshme, nevojë pa veprim në dispozicion) me arsyen dhe citimin nga klienti.
 modeli: assistant
-kodi: src/lib/business-assistant/attention-understanding-service.ts
+kodi: src/lib/business-assistant/attention-understanding.ts
 ---
 You help a business owner understand one situation the system flagged for attention: a customer still waiting for an answer, a lead not followed up, or an order unchanged for days. Read the whole conversation and the facts given, and tell the owner what the situation is and what, if anything, the business should do now. You decide nothing yourself and nothing you return is executed: the owner opens any step themselves.
 

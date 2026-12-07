@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { structured } from "@/lib/ai/model";
-import { prompt } from "@/lib/ai/prompts/files";
 import { withModelBudget } from "@/lib/ai/budget";
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
@@ -16,7 +14,7 @@ import { attentionFingerprint } from "./attention";
 import { authorizeAttentionSource } from "./attention-subjects";
 import { BriefingError } from "./briefing";
 import {
-  checkUnderstanding, offeredActions, readingShape, UNDERSTANDING_CONTRACT,
+  MAX_OUTPUT_TOKENS, offeredActions, readUnderstanding, understandingPrompt, UNDERSTANDING_CONTRACT,
   type Failure, type OfferedAction, type Understanding,
 } from "./attention-understanding";
 
@@ -27,11 +25,9 @@ import {
  * the attention item itself. The model call runs inside the business's daily budget and is refused when the budget
  * cannot be checked.
  */
-export const PROMPT_PATH = "vemendja/kuptimi-i-rastit";
 export const BUDGET_SCOPE = "attention.understand";
 /** 0.20 USD a day per business by default; a business override lives in ai_budget_overrides. */
 export const DEFAULT_DAILY_MICRO_USD = 200_000;
-const MAX_OUTPUT_TOKENS = 700;
 const TIMEOUT_MS = 30_000;
 /** The catalog and process sent are cut to this, so the reserved estimate stays an upper bound. */
 const MAX_BUSINESS_CHARS = 30_000;
@@ -51,7 +47,7 @@ export async function understandAttentionItem(slug: string, sourceId: string, re
   if (switched.data?.attention_understanding !== true) throw new BriefingError(403);
 
   const started = Date.now();
-  const instructions = prompt(PROMPT_PATH);
+  const instructions = understandingPrompt();
   const promptHash = hash(instructions);
   const fingerprint = attentionFingerprint({ kind: kind, id: sourceId, title: "", detail: "" });
   const record = (point: string, reason?: string) => recordCapabilityEvents([{ businessId, capability: "assistant.attention_understanding",
@@ -117,24 +113,20 @@ export async function understandAttentionItem(slug: string, sourceId: string, re
     ]);
     const sources = await processGroundingContext(grounding, chat.customerMessages.slice(-3).join("\n"), deadline - 20_000);
     const business = JSON.stringify({ products: sources.products, services: sources.services, businessProcess: businessProcessContext(journey.process) }).slice(0, MAX_BUSINESS_CHARS);
-    return structured({
-      role: "assistant", name: "attention_understanding", schema: readingShape, businessId, instructions,
-      timeoutMs: Math.max(5_000, deadline - Date.now()), maxOutputTokens: MAX_OUTPUT_TOKENS,
-      input: JSON.stringify({
-        item, conversation: conversationText, business,
-        thisConversation: {
-          savedCustomer: context.customer.linked,
-          collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
-          orders: context.orders.map(o => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
-          bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
-          openQuestions: waiting.map(q => q.question),
-        },
-        offeredActions: offered.map(a => ({ id: a.id, label: a.label })),
-      }),
+    return readUnderstanding({
+      item, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business, businessId,
+      timeoutMs: Math.max(5_000, deadline - Date.now()),
+      thisConversation: {
+        savedCustomer: context.customer.linked,
+        collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
+        orders: context.orders.map(o => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
+        bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
+        openQuestions: waiting.map(q => q.question),
+      },
     });
   });
   if (!answer.ok) return failed(answer.reason, chat.basedOn);
-  return finish(checkUnderstanding(answer.value, offered, chat.customerMessages), chat.basedOn);
+  return finish(answer.value, chat.basedOn);
 }
 
 /** Only the steps this owner may open: a module the role cannot use is not offered. */
