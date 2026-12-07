@@ -137,7 +137,6 @@ export default async function OrdersPage({
     <>
       <PageHeading
         title="Porositë"
-        description="Ndiq porositë e krijuara nga bisedat me klientët."
       >
         <div className="agent-heading-actions">
           {/* Only for a business that sends orders to its website: reads them all again. */}
@@ -146,7 +145,7 @@ export default async function OrdersPage({
         </div>
       </PageHeading>
       {localOrders !== null && <p className="muted-copy mb-3">
-        {localOrders ? "Agjenti e regjistron porosinë sapo klienti konfirmon përmbledhjen." : "Agjenti vetëm mbledh kërkesën: stafi e shqyrton te biseda dhe e regjistron."}{" "}
+        Si sillet Agjenti me porositë.{" "}
         <Link className="inline-link" href={`/b/${slug}/orders/settings#order-intake`}>Ndrysho →</Link>
       </p>}
       <RecordBrowser

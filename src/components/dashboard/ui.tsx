@@ -18,7 +18,7 @@ export function PageHeading({
 }: {
   eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   children?: React.ReactNode;
   level?: 1 | 2;
 }) {
@@ -28,7 +28,7 @@ export function PageHeading({
       <div>
         {eyebrow && <p className="page-eyebrow">{eyebrow}</p>}
         <Heading>{title}</Heading>
-        <p className="page-description">{description}</p>
+        {description && <p className="page-description">{description}</p>}
       </div>
       {children}
     </div>
