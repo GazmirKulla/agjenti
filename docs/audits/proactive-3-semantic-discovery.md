@@ -549,3 +549,52 @@ The predefined truth for those cases says ordinary answered questions are not fi
 2. **Define "covered"** (mentioned versus served) before re-scoring catalog relations.
 3. **Verifier variance:** measure verifier and human agreement on a sample before relying on its drops. Its "unfaithful" verdict caused every miss.
 4. **Then, unchanged:** ≥ 10 held-out cases (D4), and production windows (D3).
+
+---
+
+## 13. Refinement milestone (P3-R2): plan, not started
+
+**Scope:** the request of 7 December. Same pipeline, Model Port, budget, evidence contracts and AIB; no new engine; local only; no paid run without approval. Nothing below is implemented yet.
+
+**Priority order** (each step uses the one before):
+
+1. **Context state (server, deterministic).** Send the reading one of `unavailable | empty | partial | complete`, derived from the business records it gets.
+   - `recordsComplete` stops defaulting to true in the benchmark adapter.
+   - The server accepts a `not_covered` relation only when the context is `partial` or `complete`. On `empty` or `unavailable` the relation is stored as unknown, never as a gap.
+   - Missing knowledge across the board becomes at most **one** consolidated "complete your business information" recommendation per run, built by the server from the run's findings, not by the model.
+   - This addresses the 30 false findings at their cause (§12.2) without phrase rules.
+2. **Materiality in the reading contract** (new prompt version, `zbulimi` v2).
+   - The model states for each finding:
+     - its level, as observation, pattern, insight or actionable;
+     - whether the need was resolved in the conversation, judged from the business's replies and the outcome;
+     - novelty against the earlier findings it is given;
+     - expected impact.
+   - The server shows only insight and actionable findings, plus safety findings at any level. Observations and patterns are stored but not shown.
+   - The model judges meaning; the code checks the schema and the levels. No categories or phrase lists.
+3. **Split the record relation into three questions**, each with its own refs:
+   - *knowledge*: does a record answer the question?
+   - *offering*: does the business offer the requested variant? A product mentioned is not the same as the variant available.
+   - *experience*: do customers report something that contradicts a record?
+   - This replaces the single `knowledge_relation`. A migration change is needed before the migration is applied; it is still unapplied, so no data migrates.
+4. **Verifier.** Split its verdict into evidence (deterministic: already checked by the server), faithfulness and materiality, all in the same single call, so no new calls.
+   - From the 5 stored repeats, measure:
+     - false acceptance: unwanted findings it passed, currently 30/30;
+     - false rejection: planted truths it dropped, currently 3/35.
+   - Measure once the human labels in step 6 exist; before that, only against the case truths.
+5. **Dataset v2** (`cases.ts` keeps v1 untouched; v2 is a separate set with its own report):
+   - give the P3-0 cases an explicit record context;
+   - state what "covered" means for the green dress;
+   - add paired cases:
+     - answered versus unanswered recurring question;
+     - empty versus populated knowledge;
+     - product mentioned versus variant available;
+     - routine versus meaningful unmet demand;
+     - a valid observation that does not merit attention.
+   - Report v1 and v2 separately.
+6. **Human review pack:** one exported sheet of findings with statements, quotes and verifier verdicts from the 5 stored repeats, for an owner or reviewer to label. Then ≥ 10 held-out cases (D4).
+7. **Then:**
+   - deterministic tests and the full build;
+   - a live proposal for v1 + v2 × 5 under $0.50, waiting for approval;
+   - update this report, the capability report and the limitations.
+
+**Order if time is short:** 1 → 5 → 2 → 4 → 3 → 6. Step 1 plus the v2 context alone should remove most false findings, and both are testable without a model.
