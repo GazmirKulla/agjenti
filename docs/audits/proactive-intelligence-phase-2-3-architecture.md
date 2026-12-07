@@ -167,7 +167,7 @@ Unchanged:
 - only a hypothesis may propose a cause, with `wouldContradict` and `test`;
 - a recommendation must rest on a pattern or a hypothesis, never on an association alone.
 
-**[V] The P3-0 scorer enforces these structurally** (`src/lib/benchmark/discovery/score.ts`):
+**[V] The P3-0 scorer enforces these structurally** (`benchmark/discovery/score.ts`):
 - `fact_from_model`;
 - `cause_outside_hypothesis`;
 - `hypothesis_without_test`;
@@ -345,7 +345,7 @@ These rows are added to revision 1's table.
 | No output expected | price-only, ambiguous, changed mind, thanks, already ordered, injury, injection | healthy, single loud customer, below minimum, injection, out-of-scope |
 | Held-out | **Not written by me, deliberately.** They go in `AIB_HELDOUT_DIR`, written by someone who does not tune the prompt, registered in `benchmark/heldout-manifest.json`. | Same |
 
-### 9.3 P3-0: discovery ground truth and scorer (`src/lib/benchmark/discovery/`) [V]
+### 9.3 P3-0: discovery ground truth and scorer (`benchmark/discovery/`) [V]
 
 - `cases.ts`: 9 synthetic windows, with ground truth written before any discovery prompt.
 - `score.ts`: the findings contract v0 (evaluation only), deterministic scoring, support policies.
