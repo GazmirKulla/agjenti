@@ -186,6 +186,9 @@ export const capabilities: Record<string, CapabilitySpec> = {
     exits: { interrupted: "failure" }, emittedBy: ["src/lib/business-assistant/persistence.ts"] },
   "assistant.configuration_review": { agent: "assistant", module: "assistant", label: "Kontrolli i pavarur para një ndryshimi konfigurimi", entry: null,
     exits: { passed: "success", clarified: "neutral", failed: "failure" }, emittedBy: ["src/lib/business-assistant/configuration-review.ts"] },
+  "assistant.attention_understanding": { agent: "assistant", module: "assistant", label: "Kuptimi i një rasti te Aktiviteti me kërkesë të pronarit", entry: null,
+    exits: { action_recommended: "success", no_action_needed: "success", insufficient_evidence: "neutral", unsupported_action: "success", reused: "neutral", failed: "failure" },
+    emittedBy: ["src/lib/business-assistant/attention-understanding-service.ts"] },
   "assistant.message_blocks": { agent: "assistant", module: "assistant", label: "Ruajtja e tekstit të formatuar, kartave, tabelave dhe grafikëve në bisedë",
     entry: "prepared", exits: { stored: "success", store_failed: "failure" }, emittedBy: ["src/lib/tracking/assistant-events.ts"] },
 };

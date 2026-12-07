@@ -95,9 +95,12 @@ function message(row: { id: string; direction: string; source: string; body: str
     deleted: Boolean(row.customer_deleted_at), at: row.created_at };
 }
 
-/** The latest messages of the conversation an item is about, and an order's lines, read when the owner opens it.
- * Same access as the Inbox: the business, the inbox module and, for an order, the orders module. */
-export async function loadAttentionDetail(slug: string, sourceId: string, request?: Request): Promise<AttentionDetail> {
+/**
+ * The conversation an attention item is about, with the Inbox's access: the business, the inbox module and, for an
+ * order, the orders module. Shared by the item detail and the case understanding, so both read exactly what the
+ * owner may open. Throws BriefingError (400, 401, 403, 404, 503).
+ */
+export async function authorizeAttentionSource(slug: string, sourceId: string, request?: Request) {
   const source = parseSource(sourceId);
   if (!source) throw new BriefingError(400);
   const identity = await authenticatedReadClient(request);
@@ -124,6 +127,12 @@ export async function loadAttentionDetail(slug: string, sourceId: string, reques
     if (chat.error) throw new BriefingError(503);
     if (!chat.data) throw new BriefingError(404);
   }
+  return { db, userId: user.id, businessId, source, conversationId, lines };
+}
+
+/** The latest messages of the conversation an item is about, and an order's lines, read when the owner opens it. */
+export async function loadAttentionDetail(slug: string, sourceId: string, request?: Request): Promise<AttentionDetail> {
+  const { db, businessId, conversationId, lines } = await authorizeAttentionSource(slug, sourceId, request);
   try {
     const messages = conversationId ? (await loadThreadMessages(db, businessId, conversationId, 4)).map(message) : [];
     return { messages, ...(lines ? { order: { lines } } : {}) };
