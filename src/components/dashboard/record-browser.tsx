@@ -90,6 +90,12 @@ export function RecordBrowser({
   const [opened, setOpened] = useState(Boolean(openAtStart));
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [byTitle, setByTitle] = useState(false);
+  // The open record is gone (deleted, or no longer in the list after a refresh): back to the list, never another
+  // record shown in its place, where a second action would hit the wrong one.
+  if (opened && selected && !records.some((r) => r.id === selected)) {
+    setOpened(false);
+    setSelected(records[0]?.id ?? "");
+  }
   const filtered = serverPage
     ? records
     : records.filter(
