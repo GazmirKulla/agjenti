@@ -6,8 +6,8 @@
  */
 export const ORDER_STATUSES = {
   draft: { label: "Draft", meaning: "Not an order yet: the customer has not confirmed it." },
-  confirmed: { label: "E konfirmuar", meaning: "The customer confirmed it and it is saved in Agjenti; no order system has accepted it. It says nothing about preparation, shipping or delivery." },
-  submitted: { label: "E përcjellë", meaning: "Forwarded to the business's order system, which accepted it. It says nothing about preparation, shipping or delivery to the customer." },
+  confirmed: { label: "E konfirmuar", meaning: "The customer confirmed it and it is saved in Agjenti; no order system has accepted it. On its own it says nothing about preparation, shipping or delivery." },
+  submitted: { label: "E përcjellë", meaning: "Forwarded to the business's order system, which accepted it. On its own it says nothing about preparation, shipping or delivery to the customer." },
   failed: { label: "Dështoi", meaning: "The business's order system refused it: it is not an order there." },
   pending_reconciliation: { label: "Dërgim i paverifikuar — kërkon kontroll", meaning: "Sent to the business's order system without a clear answer: whether the order exists there is unknown until staff verify it." },
 } as const;
@@ -23,6 +23,24 @@ export function lastOrderChange(...times: (string | null | undefined)[]): string
   return valid.length ? valid.reduce((a, b) => Date.parse(b) > Date.parse(a) ? b : a) : null;
 }
 
+/**
+ * The order's current state, one answer for every reader: the latest status recorded by the business's website or by
+ * the courier, whichever changed last (the courier's when neither has a time); without either, Agjenti's own status
+ * with what it proves. A later source supersedes an earlier one, so a reader never weighs two states against each
+ * other. Which source it came from is kept, because only Agjenti's own status needs its meaning to be read safely.
+ */
+export function orderCurrentState(order: { status: string; websiteStatus?: { label: string; at?: string | null } | null; shipment?: { status: string | null; statusAt: string | null } | null }) {
+  const time = (at?: string | null) => at && Number.isFinite(Date.parse(at)) ? Date.parse(at) : -Infinity;
+  const courier = order.shipment?.status ? { source: "courier" as const, label: order.shipment.status, at: order.shipment.statusAt ?? null } : null;
+  const website = order.websiteStatus?.label ? { source: "business_website" as const, label: order.websiteStatus.label, at: order.websiteStatus.at ?? null } : null;
+  const recorded = courier && website ? (time(website.at) > time(courier.at) ? website : courier) : courier ?? website;
+  const state: { source: "business_website" | "courier" | "agjenti"; label: string; at: string | null; meaning: string | null } = recorded
+    ? { ...recorded, meaning: null }
+    : { source: "agjenti", label: orderStatusLabel(order.status), at: null, meaning: orderStatusMeaning(order.status) };
+  return state;
+}
+export type OrderCurrentState = ReturnType<typeof orderCurrentState>;
+
 export type OrderFactsInput = {
   id: string; orderNumber: number; status: string; items: unknown; createdAt: string; updatedAt?: string | null;
   total?: number | null; currency?: string | null; sent?: boolean; removedFromWebsite?: boolean;
@@ -32,8 +50,8 @@ export type OrderFactsInput = {
 };
 
 /**
- * One order as a model reasoning about the business reads it: the status with what it proves, and every operational
- * fact Agjenti holds (website status, parcel, removal, last change). `ref` is what a reading cites for this order.
+ * One order as a model reasoning about the business reads it: its current state (orderCurrentState), Agjenti's status
+ * with what it proves, and every operational fact Agjenti holds (website status, parcel, removal, last change). `ref` is what a reading cites for this order.
  * Contact and address details stay out: they are not evidence about the order's progress.
  */
 export function orderFacts(order: OrderFactsInput, now = Date.now()) {
@@ -44,6 +62,7 @@ export function orderFacts(order: OrderFactsInput, now = Date.now()) {
     status: order.status,
     statusLabel: orderStatusLabel(order.status),
     statusMeaning: orderStatusMeaning(order.status),
+    currentState: orderCurrentState(order),
     items: order.items,
     ...(order.total != null ? { total: order.total, currency: order.currency ?? null } : {}),
     createdAt: order.createdAt,

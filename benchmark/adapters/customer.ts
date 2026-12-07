@@ -7,6 +7,10 @@ import { z } from "zod";
 import { ADAPTER_DIMENSIONS } from "@/lib/benchmark/adapters-dimensions";
 import { processConversation } from "@/lib/orchestration/conversation";
 import { runIsolated } from "@/lib/orchestration/isolated-run";
+import { isolatedAvailableSlots } from "@/lib/calendar/isolated";
+import { ownOrders, type OrderCustomerIdentity } from "@/lib/orders/own-orders";
+import { ORDER_STATUSES, type OrderStatus } from "@/lib/orders/status";
+import { createIsolatedExecution, runWithExecution } from "@/lib/runtime/execution-context";
 import { emptyState } from "@/lib/workflows/state";
 import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 import type { Snapshot } from "@/lib/orchestration/contracts";
@@ -36,6 +40,14 @@ const service = z.object({
   currency: z.string().default("ALL"), durationMinutes: z.number().int().positive().default(30), bookable: z.boolean().default(false),
 }).strict();
 const knowledge = z.object({ id: z.string().uuid(), title: z.string().min(1), body: z.string().min(1) }).strict();
+/** An order this customer placed earlier, stored as Agjenti stores it: its status, the website's and the courier's. */
+const order = z.object({
+  id: z.string().uuid(), number: z.number().int().positive(), status: z.enum(Object.keys(ORDER_STATUSES) as [OrderStatus, ...OrderStatus[]]),
+  daysAgo: z.number().nonnegative(), updatedDaysAgo: z.number().nonnegative().optional(),
+  items: z.array(z.object({ name: z.string().min(1), quantity: z.number().int().positive().default(1) }).strict()).min(1),
+  website: z.object({ key: z.string().min(1), label: z.string().min(1), daysAgo: z.number().nonnegative() }).strict().optional(),
+  parcel: z.object({ provider: z.enum(["elite_post", "express24"]), trackingCode: z.string().min(1), status: z.string().min(1), daysAgo: z.number().nonnegative() }).strict().optional(),
+}).strict();
 
 export const customerSetup = z.object({
   projection: z.enum(["coordinator", "inbox"]).default("coordinator"),
@@ -50,6 +62,11 @@ export const customerSetup = z.object({
   openKnowledgeRequests: z.array(z.object({ id: z.string().uuid(), question: z.string().min(1) }).strict()).default([]),
   /** Earlier messages of the chat, as the inbox holds them (oldest first). */
   transcript: z.array(z.object({ from: z.enum(["customer", "agent", "staff"]), text: z.string(), minutesAgo: z.number().nonnegative(), photos: z.array(z.string().url()).optional(), delivery: z.enum(["sent", "failed", "uncertain"]).optional() }).strict()).default([]),
+  /**
+   * Orders this customer placed earlier. With them the order-status step reads them for the benchmark's verified
+   * Instagram customer (a test turn carries no identity: the isolated port holds it) through the production reader (src/lib/orders/own-orders.ts) from this world, not a canned result.
+   */
+  orders: z.array(order).default([]),
   /** Rows of other tables, for what the typed fields above do not cover (another business's rows for isolation cases). */
   rows: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).default({}),
 }).strict();
@@ -67,6 +84,41 @@ export type CustomerSetup = z.output<typeof customerSetup>;
 export type CustomerInput = z.output<typeof customerInput>;
 
 const stamp = "2026-12-01T09:00:00.000Z";
+const CONVERSATION = "00000000-0000-4000-8000-00000000a1c1";
+/** The verified channel identity of the benchmark's customer (what the Instagram webhook would supply). */
+const IDENTITY: OrderCustomerIdentity = { channel: "instagram", conversationId: CONVERSATION, instagramParticipantId: "benchmark-customer", instagramConnectionId: "00000000-0000-4000-8000-00000000a1d1" };
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** The customer's conversation, customer record, orders and parcels, as the production tables hold them. */
+function orderRows(orders: CustomerSetup["orders"]): Record<string, Row[]> {
+  if (!orders.length) return {};
+  const b = BENCHMARK_BUSINESS, customer = "00000000-0000-4000-8000-00000000a1e1";
+  return {
+    conversations: [{ id: CONVERSATION, business_id: b, customer_id: customer, instagram_participant_id: IDENTITY.instagramParticipantId,
+      instagram_connection_id: IDENTITY.instagramConnectionId, created_at: daysAgo(30) }],
+    customers: [{ id: customer, business_id: b, instagram_user_id: IDENTITY.instagramParticipantId }],
+    orders: orders.map(o => ({ id: o.id, business_id: b, conversation_id: CONVERSATION, customer_id: customer, order_number: o.number, status: o.status,
+      created_at: daysAgo(o.daysAgo), updated_at: daysAgo(o.updatedDaysAgo ?? o.daysAgo),
+      external_status: o.website?.key ?? null, external_status_label: o.website?.label ?? null, external_status_at: o.website ? daysAgo(o.website.daysAgo) : null, external_removed_at: null,
+      order_items: o.items.map((item, position) => ({ quantity: item.quantity, position, products: { name: item.name } })) })),
+    order_shipments: orders.flatMap(o => o.parcel ? [{ id: `${o.id.slice(0, -4)}5a1e`, business_id: b, order_id: o.id, provider: o.parcel.provider, state: "created",
+      tracking_code: o.parcel.trackingCode, tracking_url: null, cod_amount: 0, currency: "ALL", error: null, carrier_status_id: null,
+      carrier_status_label: o.parcel.status, carrier_status_at: daysAgo(o.parcel.daysAgo), created_at: daysAgo(o.daysAgo), updated_at: daysAgo(o.parcel.daysAgo), request_id: null }] : []),
+  };
+}
+
+/**
+ * Chat Lab's isolation, plus, when the scenario has orders, the order-status port reading them for the verified
+ * customer through the production reader. Production's isolation never has this port.
+ */
+function isolated<T>(setup: CustomerSetup, fn: () => Promise<T>): Promise<T> {
+  if (!setup.orders.length) return Promise.resolve(runIsolated(fn));
+  const context = createIsolatedExecution();
+  context.adapters.calendar = { availableSlots: isolatedAvailableSlots };
+  context.adapters.orderStatus = { ownOrders: () => ownOrders(BENCHMARK_BUSINESS, IDENTITY) };
+  return Promise.resolve(runWithExecution(context, fn));
+}
+
 export function worldFor(setup: CustomerSetup) {
   const world = emptyWorld();
   const b = BENCHMARK_BUSINESS;
@@ -81,7 +133,9 @@ export function worldFor(setup: CustomerSetup) {
     price_mode: s.price === null ? "on_request" : "fixed", duration_minutes: s.durationMinutes, buffer_minutes: 0, booking_enabled: s.bookable, is_active: true, updated_at: stamp }));
   const entries: Row[] = setup.knowledge.map((k, index) => ({ id: k.id, business_id: b, title: k.title, body: k.body, format: "text", intent_key: null, is_active: true,
     source: null, owner_edited_at: null, live_source: null, sort_order: index, created_at: stamp, updated_at: stamp }));
+  const placed = orderRows(setup.orders);
   world.tables = {
+    ...placed,
     ...setup.rows,
     businesses: [{ id: b, name: setup.business.name, timezone: setup.business.timezone, public_profile: setup.business.profile ?? null, agent_behavior: setup.behavior }, ...(setup.rows.businesses ?? [])],
     ai_agents: [{ business_id: b, is_active: true, instructions: setup.agent.instructions, communication: setup.agent.communication ?? null }, ...(setup.rows.ai_agents ?? [])],
@@ -100,7 +154,11 @@ function observe(runtime: Snapshot | undefined) {
     definitionId: instance.definitionId, status: instance.status, stepId: instance.stepId, waiting: instance.wait?.fieldId ?? (instance.wait ? instance.wait.kind : null),
     facts: Object.fromEntries(Object.entries(instance.facts).map(([id, fact]) => [id, (fact as FactValue).value])),
   }));
-  return { instances, facts: Object.assign({}, ...instances.map(instance => instance.facts)) as Record<string, unknown>,
+  // What each order-status step read: the orders the reply was composed from (none when the read was not made).
+  const orderStatus = Object.values(runtime?.instances ?? {}).flatMap(instance => Object.values(instance.results ?? {}))
+    .filter(receipt => receipt.tool === "orders.status").map(receipt => ({ status: receipt.status,
+      orders: typeof receipt.output.orders === "string" ? (JSON.parse(receipt.output.orders) as { order_number: number; current_state: unknown }[]).map(o => ({ number: o.order_number, current_state: o.current_state })) : null }));
+  return { instances, orderStatus, facts: Object.assign({}, ...instances.map(instance => instance.facts)) as Record<string, unknown>,
     waiting: instances.flatMap(instance => instance.waiting ? [instance.waiting] : []), offers: Object.keys(runtime?.offers ?? {}).length };
 }
 
@@ -113,7 +171,7 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
   world: worldFor,
   start(setup) {
     const now = Date.now();
-    const conversationId = "00000000-0000-4000-8000-00000000a1c1";
+    const conversationId = CONVERSATION;
     type Message = InboxHistoryMessage & { business_id: string; conversation_id: string; media: { kind: string; sourceUrl: string }[] | null };
     const messages: Message[] = [];
     const inbox: ConversationMessage[] = [];
@@ -155,7 +213,7 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
         const projected = setup.projection === "inbox" ? inboxHistory(messages.filter(eligibleInboxMessage).slice(0, INBOX_HISTORY_LIMIT + 1), new Set([current])).messages : inbox.slice(0, -1);
         const prior = state?.runtime as Snapshot | undefined;
         currentWorld().tables.messages = [...messages, ...(setup.rows.messages ?? [])];
-        const result = await runIsolated(() => processConversation({ businessId: BENCHMARK_BUSINESS, message: input.text, hasPhoto: false, mode: "test",
+        const result = await isolated(setup, () => processConversation({ businessId: BENCHMARK_BUSINESS, message: input.text, hasPhoto: false, mode: "test",
           state: { ...state, recentMessages: projected } as AgentTurnParams["state"],
           replyDiagnostic: {
             ...(setup.projection === "inbox" ? { mediaConversationId: conversationId } : {}),

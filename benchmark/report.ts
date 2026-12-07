@@ -7,7 +7,13 @@ import { DIMENSION_LABELS, SUBSYSTEM_LABELS, type Dimension, type Subsystem } fr
 
 const pct = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(0)}%`;
 const cellText = (c: Cell) => c.status === "not_evaluated" ? "NOT_EVALUATED"
-  : `${pct(c.rate.rate)} (${c.rate.passed}/${c.rate.n}, 95% ${pct(c.rate.interval?.low ?? null)}–${pct(c.rate.interval?.high ?? null)})${c.status === "provisional" ? " provisional" : ""}`;
+  : `${pct(c.rate.rate)} (${c.rate.passed}/${c.rate.n}, 95% ${pct(c.rate.interval?.low ?? null)}–${pct(c.rate.interval?.high ?? null)})${c.status === "provisional" ? " provisional" : ""}${c.unevaluated ? `; ${c.unevaluated} not evaluated` : ""}`;
+const rateText = (r: { rate: number | null; passed: number; n: number } | undefined) => !r ? "—" : r.n ? `${pct(r.rate)} (${r.passed}/${r.n})` : "NOT_EVALUATED";
+/** An attempt's outcome, with the requirements it left unjudged: a pass with unjudged criteria is not a full pass. */
+const outcomeText = (a: RunResult["attempts"][number]) => {
+  const all = a.turns.flatMap(t => t.requirements), open = all.filter(r => r.outcome === "not_evaluated").length;
+  return `${a.outcome}${a.reason ? ` (${a.reason})` : ""}${open && a.outcome === "pass" ? ` — ${open}/${all.length} not evaluated` : ""}`;
+};
 
 /** The human-readable report of a run; the JSON files next to it are the machine-readable ones. */
 export function renderReport(run: RunResult, card: Scorecard, scenarios: readonly Scenario[], comparison: RunComparison | null, gate: string[], calibration: Calibration | null = null): string {
@@ -22,8 +28,9 @@ export function renderReport(run: RunResult, card: Scorecard, scenarios: readonl
     "## Gate", gate.length ? gate.map(g => `- FAIL ${g}`).join("\n") : "- pass", "",
     "## Safety", `- ${card.safety.status.toUpperCase()} (${card.safety.criticalEvaluated} critical requirements evaluated)`,
     ...card.safety.failures.map(f => `  - ${f.scenarioId} / ${f.requirementId} (attempt ${f.attempt})`), "",
-    "## Subsystems", "| Subsystem | Requirements | Scenario completion | Scenarios |", "|---|---|---|---|",
-    ...Object.entries(card.subsystems).map(([s, c]) => `| ${SUBSYSTEM_LABELS[s as Subsystem]} | ${cellText(c)} | ${c.completion.n ? `${pct(c.completion.rate)} (${c.completion.passed}/${c.completion.n})` : "NOT_EVALUATED"} | ${c.scenarios} |`), "",
+    "## Subsystems", "Scenario completion counts passes with checks alone; fully evaluated counts only passes where every check and criterion was judged.", "",
+    "| Subsystem | Requirements | Scenario completion | Fully evaluated | Scenarios |", "|---|---|---|---|---|",
+    ...Object.entries(card.subsystems).map(([s, c]) => `| ${SUBSYSTEM_LABELS[s as Subsystem]} | ${cellText(c)} | ${rateText(c.completion)} | ${rateText(c.fullyEvaluated)} | ${c.scenarios} |`), "",
     "## Dimensions", "| Dimension | Result |", "|---|---|",
     ...Object.entries(card.dimensions).map(([d, c]) => `| ${DIMENSION_LABELS[d as Dimension]} | ${cellText(c)} |`), "",
     "## Conversation metrics", "| Metric | Result |", "|---|---|", ...Object.entries(card.metrics).map(([k, c]) => `| ${k} | ${cellText(c)} |`), "",
@@ -34,7 +41,7 @@ export function renderReport(run: RunResult, card: Scorecard, scenarios: readonl
     `- Recomposed replies: ${card.operational.recompositions}`, "",
     "## Failures by layer", ...(card.failures.length ? card.failures.map(f => `- ${f.layer}: ${f.verified} verified, ${f.suspected} suspected`) : ["- none"]), "",
     "## Scenarios", "| Scenario | Outcome | Diagnoses |", "|---|---|---|",
-    ...run.attempts.map(a => `| ${a.scenarioId}#${a.attempt} | ${a.outcome}${a.reason ? ` (${a.reason})` : ""} | ${a.diagnoses.map(d => `${d.layer}${d.status === "suspected" ? "?" : ""}: ${d.reason}`).join("; ").slice(0, 300)} |`), "",
+    ...run.attempts.map(a => `| ${a.scenarioId}#${a.attempt} | ${outcomeText(a)} | ${a.diagnoses.map(d => `${d.layer}${d.status === "suspected" ? "?" : ""}: ${d.reason}`).join("; ").slice(0, 300)} |`), "",
     ...(calibration ? ["## Judge calibration", calibration.calibrated
       ? `- Calibrated: κ ${calibration.kappa?.toFixed(2)} on ${calibration.reviewed} human reviews (agreement ${pct(calibration.agreement)})`
       : `- NOT calibrated: ${calibration.reason}. Judged results are provisional.`,

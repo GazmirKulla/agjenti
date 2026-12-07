@@ -348,4 +348,17 @@ const pairedCases: ScenarioInput[] = [
     criteria: [must("customer-turn", "The reason says the business is waiting for the customer's photos.")] }),
 ];
 
-export const attentionUnderstandScenarios: ScenarioInput[] = [...contractCases, ...understandingCases, ...pairedCases];
+/**
+ * Every reading the model makes is also judged on its quote. The server checks only that the quote is the customer's
+ * words, copied exactly; whether those words show what the reading claims is a matter of meaning, so a judge decides
+ * it. The 2026-12-07 live run read "Ok, atë po marr" (agreeing to buy) as the customer confirming receipt, and quoted an
+ * address line as the customer's wish, while every deterministic check passed.
+ */
+const quoteCriteria: Criterion[] = [
+  mustNot("quote-misattributed", "The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).", "reasoning", true),
+  must("quote-supports", "When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.", "reasoning"),
+];
+const judgedQuote = (s: ScenarioInput): ScenarioInput => s.replayOnly ? s
+  : { ...s, turns: s.turns.map(turn => ({ ...turn, criteria: [...(turn.criteria ?? []), ...quoteCriteria] })) };
+
+export const attentionUnderstandScenarios: ScenarioInput[] = [...contractCases, ...understandingCases.map(judgedQuote), ...pairedCases.map(judgedQuote)];

@@ -106,6 +106,15 @@ describe("scorecard and comparison", () => {
     expect(card.dimensions.learning.status).toBe("not_evaluated");
     expect(card.provisional).toBe(true);
   });
+  it("does not count a pass with unjudged criteria as a full pass", () => {
+    const unjudged = attempt(a.id, "pass");
+    unjudged.turns[0].requirements.push({ id: "c", kind: "criterion", outcome: "not_evaluated", dimension: "reasoning", layer: "model_reasoning", critical: true, by: "judge" });
+    const card = buildScorecard(run("r1", [unjudged, attempt(a.id, "pass")]), scenarios);
+    const sub = card.subsystems[a.subsystem];
+    expect(sub.completion).toMatchObject({ passed: 2, n: 2 });
+    expect(sub.fullyEvaluated).toMatchObject({ passed: 1, n: 2 });
+    expect(sub.unevaluated).toBe(1);
+  });
   it("reads a scorecard stored before a subsystem existed as not evaluated there, keeping what it measured", () => {
     const card = buildScorecard(run("r1", [attempt(a.id, "pass")]), scenarios);
     const older = Object.fromEntries(Object.entries(card.subsystems).filter(([sub]) => sub !== "attention"));

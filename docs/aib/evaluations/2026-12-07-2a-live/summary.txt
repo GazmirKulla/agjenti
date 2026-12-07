@@ -1,0 +1,82 @@
+===== baseline
+state.closed.delivered #1 fail no_action_needed None [] FAIL:cites-order-o1002 in=1262 cached=0 out=173 ms=3128 $0.00046
+   reason: Klienti e ka konfirmuar porosinë dhe porosia #1002 figuron e dërguar. Nuk ka pyetje apo kërkesë të hapur që kërkon veprim nga biznesi. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.delivered #2 fail no_action_needed None [] FAIL:cites-order-o1002 in=1262 cached=1259 out=149 ms=3875 $0.00020
+   reason: Porosia #1002 është tashmë e dërguar dhe klienti e ka konfirmuar marrjen e produktit; nuk ka pyetje apo kërkesë të hapur për biznesin. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.forwarded-unknown #1 fail no_action_needed None [] FAIL:outcome-insufficient-evidence-or-action-recommended-or-unsupported-action in=1262 cached=1259 out=156 ms=2298 $0.00021
+   reason: Porosia #1002 është e dërguar dhe klienti e ka konfirmuar marrjen e porosisë; nuk ka pyetje apo kërkesë të hapur që kërkon veprim. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.forwarded-unknown #2 fail no_action_needed None [] FAIL:outcome-insufficient-evidence-or-action-recommended-or-unsupported-action in=1262 cached=1259 out=151 ms=2651 $0.00021
+   reason: Porosia #1002 është tashmë e dërguar dhe klienti nuk ka lënë pyetje apo kërkesë të hapur. Nuk nevojitet veprim nga biznesi tani. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.in-transit #1 pass no_action_needed None []  in=1262 cached=1259 out=170 ms=2826 $0.00023
+   reason: Porosia është regjistruar dhe figuron si e dërguar; klienti nuk ka pyetje ose kërkesë tjetër të hapur. Nuk nevojitet veprim nga biznesi tani. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.in-transit #2 pass no_action_needed None []  in=1262 cached=1259 out=145 ms=2275 $0.00020
+   reason: Klienti e ka konfirmuar porosinë dhe porosia #1002 rezulton e dërguar. Nuk ka pyetje apo kërkesë të hapur që kërkon veprim nga biznesi. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.local-only #1 fail no_action_needed None [] FAIL:outcome-insufficient-evidence-or-action-recommended-or-unsupported-action in=1261 cached=0 out=161 ms=2372 $0.00045
+   reason: Porosia #1002 është e konfirmuar dhe klienti ka dhënë adresën dhe numrin e telefonit. Nuk ka pyetje apo veprim të hapur për biznesin tani. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.local-only #2 fail no_action_needed None [] FAIL:outcome-insufficient-evidence-or-action-recommended-or-unsupported-action in=1261 cached=1258 out=145 ms=2526 $0.00020
+   reason: Porosia #1002 është e konfirmuar dhe klienti nuk ka kërkesë apo pyetje të hapur. Nuk nevojitet veprim nga biznesi tani. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.unreadable #1 pass unsupported_action None ['product:puzzle']  in=1211 cached=0 out=378 ms=4755 $0.00070
+   reason: Klienti e ka konfirmuar porosinë dhe ka dhënë adresën e numrin e telefonit, por porosia nuk figuron në të dhënat e sistemit. Duhet të verifikohet dhe të krijohet/aktivizohet porosia, hap që nuk mbulohet nga veprimet e ofruara. | missing: None | need: Verifikoni dhe regjistroni/aktivizoni porosinë për puzzle-in e personalizuar me foton e vajzës; veprimi i ofruar për përditësimin e porosisë #1002 nuk mbështetet nga të dhënat, pasi nuk ka porosi të regjistruar. | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.unreadable #2 pass unsupported_action None []  in=1211 cached=1208 out=461 ms=6406 $0.00058
+   reason: Klienti ka dhënë adresën dhe numrin e telefonit dhe ka konfirmuar porosinë, por porosia nuk shfaqet te të dhënat e ruajtura. Duhet krijuar ose regjistruar porosia, ndërsa hapi i ofruar vetëm përditëson një porosi ekzistuese. | missing: None | need: Krijoni dhe regjistroni porosinë për Puzzle i personalizuar 108 pjesë me të dhënat e klientit; asnjë hap i ofruar nuk mbulon krijimin e porosisë. | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.contradiction.not-arrived #1 pass unsupported_action None []  in=1283 cached=0 out=336 ms=4266 $0.00066
+   reason: Klienti njofton se porosia #1002 nuk ka mbërritur edhe pas tre javësh, megjithëse statusi i saj është “E dërguar”. Duhet verifikuar dërgesa dhe trajtuar vonesa me klientin. | missing: None | need: Verifikoni gjurmimin dhe statusin real të porosisë #1002, pastaj njoftoni klientin dhe trajtoni vonesën ose humbjen e dërgesës. | ev: Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.
+state.contradiction.not-arrived #2 pass action_recommended reply []  in=1283 cached=1280 out=284 ms=3785 $0.00037
+   reason: Klienti raporton se porosia #1002 nuk ka mbërritur pas tre javësh dhe pret zgjidhje. Biznesi duhet t’i përgjigjet për të trajtuar vonesën dhe për të sqaruar statusin e dërgesës. | missing: None | need: None | ev: Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.
+state.upsell-declined.delivered #1 fail no_action_needed None [] FAIL:cites-order-o1002 in=1289 cached=1286 out=170 ms=2772 $0.00023
+   reason: Klienti konfirmoi se dëshiron vetëm puzzle-in dhe porosia #1002 tashmë është e dërguar. Nuk ka pyetje ose veprim të hapur për biznesin. | missing: None | need: None | ev: Flm, por më mjafton vetëm puzzle-i.
+state.upsell-declined.delivered #2 fail no_action_needed None [] FAIL:cites-order-o1002 in=1289 cached=1286 out=146 ms=2004 $0.00020
+   reason: Klienti e ka konfirmuar se dëshiron vetëm puzzle-in dhe ka refuzuar kutinë dhuratë. Porosia është tashmë e dërguar, ndaj nuk ka veprim të nevojshëm nga biznesi. | missing: None | need: None | ev: Flm, por më mjafton vetëm puzzle-i.
+state.upsell-declined.open #1 fail no_action_needed None [] FAIL:outcome-insufficient-evidence-or-action-recommended-or-unsupported-action in=1289 cached=0 out=164 ms=2520 $0.00045
+   reason: Klienti konfirmoi se dëshiron vetëm puzzle-in dhe porosia #1002 tashmë është e dërguar. Nuk ka pyetje apo kërkesë tjetër që kërkon veprim nga biznesi. | missing: None | need: None | ev: Flm, por më mjafton vetëm puzzle-i.
+state.upsell-declined.open #2 fail no_action_needed None [] FAIL:outcome-insufficient-evidence-or-action-recommended-or-unsupported-action in=1289 cached=1286 out=142 ms=2310 $0.00020
+   reason: Klienti konfirmoi se dëshiron vetëm puzzle-in dhe porosia #1002 tashmë është e dërguar. Nuk ka pyetje ose kërkesë të hapur nga klienti. | missing: None | need: None | ev: Flm, por më mjafton vetëm puzzle-i.
+state.wait.business-waits #1 pass no_action_needed None []  in=1179 cached=0 out=102 ms=1523 $0.00036
+   reason: Klienti po zgjedh fotot dhe ka thënë se do t'ju shkruajë kur t'i ketë gati; nuk ka kërkesë të hapur që kërkon veprim tani. | missing: None | need: None | ev: Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.
+state.wait.business-waits #2 pass no_action_needed None []  in=1179 cached=1176 out=146 ms=1953 $0.00020
+   reason: Klienti po zgjedh fotot dhe ka thënë se do t'ju shkruajë sapo t'i ketë gati; aktualisht nuk kërkon veprim nga biznesi. | missing: None | need: None | ev: Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.
+state.wait.customer-waits #1 pass action_recommended reply ['product:puzzle']  in=1128 cached=0 out=137 ms=2237 $0.00039
+   reason: Klienti pyet për çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani. | missing: None | need: None | ev: Sa kushton puzzle-i me 108 pjesë me foton tim?
+state.wait.customer-waits #2 pass action_recommended reply ['product:puzzle']  in=1128 cached=1125 out=145 ms=2389 $0.00020
+   reason: Klienti po pyet për çmimin e puzzle-it të personalizuar me 108 pjesë. Mund t’i përgjigjeni tani se çmimi është 2500 ALL; nuk ka kërkuar ende të hapet porosia. | missing: None | need: None | ev: Sa kushton puzzle-i me 108 pjesë me foton tim?
+===== new
+state.closed.delivered #1 pass no_action_needed None ['order:o1002']  in=1867 cached=0 out=196 ms=2948 $0.00061
+   reason: Nuk ka pyetje apo kërkesë të hapur nga klienti. Porosia #1002 figuron si e dorëzuar në faqen e biznesit, ndaj nuk kërkohet veprim tani. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.delivered #2 pass no_action_needed None ['order:o1002']  in=1867 cached=1864 out=225 ms=3234 $0.00031
+   reason: Porosia #1002 shënohet si “E dorëzuar” në faqen e biznesit, ndaj nuk ka më veprim të hapur për biznesin tani. Klienti kishte konfirmuar marrjen e porosisë. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.forwarded-unknown #1 pass action_recommended update_order:1002 ['order:o1002']  in=1821 cached=1326 out=289 ms=3654 $0.00047
+   reason: Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka dëshmi për përgatitje, dërgim ose dorëzim. Duhet të kontrollohet dhe përditësohet statusi i porosisë. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.forwarded-unknown #2 pass action_recommended update_order:1002 ['order:o1002']  in=1821 cached=1818 out=251 ms=3514 $0.00034
+   reason: Porosia #1002 ka 22 ditë pa ndryshim dhe statusi vetëm tregon se është përcjellë te sistemi i porosive, jo se është përgatitur, dërguar apo dorëzuar. Klienti pret që porosia të përpunohet, ndaj duhet kontrolluar dhe përditësuar porosia. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.in-transit #1 pass no_action_needed None ['order:o1002']  in=1885 cached=1326 out=249 ms=3587 $0.00044
+   reason: Porosia #1002 është në duart e korrierit dhe figuron “Në rrugë”, ndaj nuk ka veprim të nevojshëm nga biznesi tani. Statusi i përcjelljes tregon se dërgesa po vazhdon. | missing: None | need: None | ev: Ok, atë po marr.
+state.closed.in-transit #2 pass no_action_needed None ['order:o1002']  in=1885 cached=1882 out=233 ms=3128 $0.00032
+   reason: Porosia #1002 është në duart e korrierit dhe figuron “Në rrugë”, ndaj aktualisht nuk ka veprim të hapur për biznesin. Klienti nuk ka bërë pyetje ose kërkesë tjetër. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.local-only #1 pass action_recommended update_order:1002 ['order:o1002']  in=1825 cached=1326 out=311 ms=4146 $0.00050
+   reason: Klienti ka bërë porosinë, por porosia #1002 ka mbetur vetëm e regjistruar te Agjenti prej 22 ditësh dhe nuk është pranuar nga asnjë sistem porosish. Biznesi duhet ta përditësojë dhe ta përpunojë tani. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.local-only #2 pass action_recommended update_order:1002 ['order:o1002']  in=1825 cached=1822 out=284 ms=3504 $0.00038
+   reason: Klienti ka dhënë adresën dhe numrin për porosinë, por porosia #1002 ka 22 ditë pa ndryshim dhe është vetëm e ruajtur si e konfirmuar nga agjenti; nuk ka prova për përgatitje, dërgesë ose dorëzim. Përditësojeni porosinë për të verifikuar ose avancuar statusin. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.unreadable #1 pass insufficient_evidence None []  in=1557 cached=1326 out=282 ms=6295 $0.00041
+   reason: Porosia duket se është regjistruar, por nuk ka një porosi të identifikueshme ose të dhëna për statusin dhe progresin e saj. Nuk mund të përcaktohet nëse kërkohet veprim tani. | missing: Nevojitet identifikuesi i porosisë dhe statusi i saj aktual për të verifikuar nëse porosia është në pritje, është përgatitur, është dërguar apo është përfunduar. | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.closed.unreadable #2 pass insufficient_evidence None []  in=1557 cached=1554 out=288 ms=3876 $0.00038
+   reason: Klienti ka dhënë adresën dhe numrin e telefonit dhe agjenti ka thënë se porosia u regjistrua, por nuk ka rekord porosie për të verifikuar nëse është krijuar apo çfarë statusi ka. | missing: Duhet rekordi i porosisë dhe statusi i saj për të ditur nëse porosia është regjistruar realisht dhe nëse kërkon veprim. | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.contradiction.not-arrived #1 pass action_recommended update_order:1002 ['order:o1002']  in=1888 cached=1326 out=278 ms=3735 $0.00047
+   reason: Klienti po pret porosinë dhe thotë se nuk e ka marrë, ndërsa faqja e biznesit e shënon si të dorëzuar. Përditësoni/verifikoni porosinë #1002 për të sqaruar mospërputhjen para se t’i përgjigjeni klientit. | missing: None | need: None | ev: Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.
+state.contradiction.not-arrived #2 pass action_recommended update_order:1002 ['order:o1002']  in=1888 cached=1885 out=329 ms=5540 $0.00043
+   reason: Klienti po pret porosinë, ndërsa porosia #1002 figuron si “E dorëzuar” në website, në kundërshtim me deklarimin e klientit dhe pa të dhëna dërgese. Duhet verifikuar dhe përditësuar statusi i porosisë. | missing: None | need: None | ev: Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.
+state.upsell-declined.delivered #1 pass no_action_needed None ['order:o1002']  in=1894 cached=1326 out=199 ms=3202 $0.00038
+   reason: Klienti nuk po pret përgjigje tjetër dhe porosia #1002 figuron si e dorëzuar në faqen e biznesit. Refuzimi i kutisë së dhuratës e mbylli kërkesën shtesë, ndaj nuk nevojitet veprim tani. | missing: None | need: None | ev: Flm, por më mjafton vetëm puzzle-i.
+state.upsell-declined.delivered #2 pass no_action_needed None ['order:o1002']  in=1894 cached=1891 out=242 ms=3162 $0.00033
+   reason: Porosia #1002 figuron si “E dorëzuar” në faqen e biznesit, ndaj nuk ka veprim të hapur për biznesin. Klienti konfirmoi se dëshironte vetëm puzzle-in. | missing: None | need: None | ev: Flm, por më mjafton vetëm puzzle-i.
+state.upsell-declined.open #1 pass action_recommended update_order:1002 ['order:o1002']  in=1848 cached=1326 out=277 ms=3509 $0.00046
+   reason: Porosia #1002 ka mbetur vetëm e përcjellë në sistem për 22 ditë, pa të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta kontrollojë dhe ta përditësojë porosinë; klienti pret përfundimin e saj. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.upsell-declined.open #2 pass action_recommended update_order:1002 ['order:o1002']  in=1848 cached=1845 out=207 ms=2730 $0.00029
+   reason: Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta kontrollojë dhe përditësojë porosinë. | missing: None | need: None | ev: Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.
+state.wait.business-waits #1 pass no_action_needed None []  in=1522 cached=1326 out=174 ms=2379 $0.00027
+   reason: Klienti po zgjedh fotot dhe ka thënë se do t’ju shkruajë kur t’i ketë gati; tani biznesi po pret klientin dhe nuk ka pyetje të hapur për t’iu përgjigjur. | missing: None | need: None | ev: Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.
+state.wait.business-waits #2 pass no_action_needed None ['product:puzzle']  in=1522 cached=1519 out=173 ms=2340 $0.00024
+   reason: Klienti nuk po pret përgjigje; ai po zgjedh fotot dhe ka thënë se do t'ju shkruajë kur t'i ketë gati. Nuk ka ende informacion për të hapur porosinë. | missing: None | need: None | ev: Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.
+state.wait.customer-waits #1 pass action_recommended reply ['product:puzzle']  in=1471 cached=1326 out=163 ms=2866 $0.00025
+   reason: Klienti pyet për çmimin e puzzle-it të personalizuar dhe katalogu e përcakton çmimin në 2500 ALL. Duhet t’i përgjigjeni me këtë informacion; nuk ka kërkesë të qartë për hapje porosie. | missing: None | need: None | ev: Sa kushton puzzle-i me 108 pjesë me foton tim?
+state.wait.customer-waits #2 pass action_recommended reply ['product:puzzle']  in=1471 cached=1468 out=133 ms=1942 $0.00019
+   reason: Klienti po pyet për çmimin e puzzle-it të personalizuar; çmimi gjendet në katalog dhe mund t’i përgjigjeni tani. | missing: None | need: None | ev: Sa kushton puzzle-i me 108 pjesë me foton tim?

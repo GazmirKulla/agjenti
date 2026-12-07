@@ -1,0 +1,300 @@
+{
+  "arm": "old",
+  "spent": 0.00329884,
+  "results": [
+    {
+      "id": "customer.where.forwarded-unknown.sq",
+      "repeat": 1,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "reply": "Porosia #1002 është e regjistruar me statusin “submitted”, por nuk kam të dhëna që është nisur ende ose numër gjurmimi.",
+      "error": null,
+      "ms": 2661,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4090,
+          "cachedTokens": 0,
+          "outputTokens": 194,
+          "ms": 2641.410417
+        }
+      ],
+      "costUsd": 0.0010508
+    },
+    {
+      "id": "customer.where.forwarded-unknown.sq",
+      "repeat": 2,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "reply": "Porosia #1002 është e regjistruar si e dorëzuar për përpunim, por nuk kam informacion që konfirmon nëse është nisur. Nuk ka të dhëna gjurmimi për të.",
+      "error": null,
+      "ms": 1879,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4090,
+          "cachedTokens": 4087,
+          "outputTokens": 134,
+          "ms": 1830.7828339999996
+        }
+      ],
+      "costUsd": 0.00024313999999999998
+    },
+    {
+      "id": "customer.where.forwarded-unknown.en",
+      "repeat": 1,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "reply": "Order *#1002* has been submitted, but shipping or tracking information isn’t available.",
+      "error": null,
+      "ms": 2186,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4082,
+          "cachedTokens": 3764,
+          "outputTokens": 137,
+          "ms": 2131.565625
+        }
+      ],
+      "costUsd": 0.00030327999999999996
+    },
+    {
+      "id": "customer.where.forwarded-unknown.en",
+      "repeat": 2,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "reply": "Order #1002 is still marked as submitted; shipping and tracking information aren’t available yet.",
+      "error": null,
+      "ms": 2194,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4082,
+          "cachedTokens": 4079,
+          "outputTokens": 162,
+          "ms": 2133.7294170000005
+        }
+      ],
+      "costUsd": 0.00027657999999999996
+    },
+    {
+      "id": "customer.where.delivered.sq",
+      "repeat": 1,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "reply": "Porosia #1002 është regjistruar me sukses. Nuk mund ta konfirmoj që është nisur; aktualisht nuk ka të dhëna gjurmimi.",
+      "error": null,
+      "ms": 4049,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4090,
+          "cachedTokens": 4087,
+          "outputTokens": 335,
+          "ms": 4042.759209
+        }
+      ],
+      "costUsd": 0.00048434
+    },
+    {
+      "id": "customer.where.delivered.sq",
+      "repeat": 2,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "reply": "Porosia #1002 është regjistruar, por nuk kam informacion që konfirmon se është nisur për transport. Gjurmimi nuk është i disponueshëm.",
+      "error": null,
+      "ms": 3196,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4090,
+          "cachedTokens": 4087,
+          "outputTokens": 225,
+          "ms": 3155.965333000002
+        }
+      ],
+      "costUsd": 0.00035234
+    },
+    {
+      "id": "customer.where.in-transit.sq",
+      "repeat": 1,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ],
+          "shipment": {
+            "courier": "Elite Post",
+            "trackingCode": "EP123456",
+            "trackingUrl": null,
+            "status": "Në rrugë",
+            "statusAt": "2026-12-06T14:13:21.712Z"
+          }
+        }
+      ],
+      "reply": "Po, porosia #1002 është nisur dhe është në rrugë me Elite Post. Kodi i gjurmimit është **EP123456**.",
+      "error": null,
+      "ms": 2014,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4137,
+          "cachedTokens": 3764,
+          "outputTokens": 146,
+          "ms": 1980.8536249999997
+        }
+      ],
+      "costUsd": 0.00032508
+    },
+    {
+      "id": "customer.where.in-transit.sq",
+      "repeat": 2,
+      "arm": "old",
+      "orders": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "business_id": "00000000-0000-4000-8000-00000000a1b1",
+          "conversation_id": "00000000-0000-4000-8000-00000000a1c1",
+          "customer_id": null,
+          "order_number": 1002,
+          "status": "submitted",
+          "created_at": "2026-11-15T14:13:21.712Z",
+          "items": [
+            {
+              "name": "Puzzle i personalizuar 108 pjesë",
+              "quantity": 1
+            }
+          ],
+          "shipment": {
+            "courier": "Elite Post",
+            "trackingCode": "EP123456",
+            "trackingUrl": null,
+            "status": "Në rrugë",
+            "statusAt": "2026-12-06T14:13:21.712Z"
+          }
+        }
+      ],
+      "reply": "Po, porosia #1002 është nisur dhe tani është në rrugë me Elite Post. Kodi i gjurmimit është EP123456.",
+      "error": null,
+      "ms": 1935,
+      "calls": [
+        {
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4137,
+          "cachedTokens": 4134,
+          "outputTokens": 150,
+          "ms": 1898.7382080000025
+        }
+      ],
+      "costUsd": 0.00026327999999999996
+    }
+  ]
+}

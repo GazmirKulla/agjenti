@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { CollectionPin } from "@/lib/workflows/collection-policy";
+import type { OrderSummary } from "@/lib/orders/own-orders";
 
 /** Server-owned execution kind. Never read from model output or workflow configuration. */
 export type ExecutionKind = "live" | "isolated";
@@ -37,12 +38,19 @@ export type IsolatedCalendarPort = {
   ) => Promise<{ start: string; end: string; blockedUntil: string }[]>;
 };
 
+/**
+ * The customer's own orders, read in isolation from synthetic data the caller holds, already scoped to one business and
+ * one verified identity. Only the benchmark host provides it; Chat Lab and every live path do not, so an isolated turn
+ * there still reads no real customer's orders.
+ */
+export type IsolatedOrderStatusPort = { ownOrders: () => Promise<OrderSummary[] | null> };
+
 export type ExecutionContext = {
   collection?: CollectionPin;
   kind: ExecutionKind;
   isolationLocked: boolean;
   effects: ExternalAction[];
-  adapters: { calendar?: IsolatedCalendarPort };
+  adapters: { calendar?: IsolatedCalendarPort; orderStatus?: IsolatedOrderStatusPort };
 };
 
 export class IsolationViolation extends Error {

@@ -15,7 +15,10 @@ export type Scorecard = {
   provisional: boolean;
   safety: { status: "pass" | "fail" | "not_evaluated"; failures: { scenarioId: string; requirementId: string; attempt: number }[]; criticalEvaluated: number };
   dimensions: Record<Dimension, Cell>;
-  subsystems: Record<Subsystem, Cell & { completion: Rate }>;
+  /** completion: decided attempts that passed. fullyEvaluated: of those decided, the ones that passed with every
+   * requirement evaluated; a pass that left criteria unjudged (no judge, no person) is not a full pass. Absent in
+   * scorecards written before 2026-12-07. */
+  subsystems: Record<Subsystem, Cell & { completion: Rate; fullyEvaluated?: Rate }>;
   metrics: Record<string, Cell>;
   reliability: { scenarioId: string; n: number; passed: number; pass1: number | null; pass2: number | null; pass4: number | null }[];
   operational: {
@@ -66,7 +69,9 @@ export function buildScorecard(run: RunResult, scenarios: readonly Scenario[]): 
   const subsystems = Object.fromEntries(SUBSYSTEMS.map(s => {
     const own = attempts.filter(a => byId.get(a.scenarioId)?.subsystem === s);
     const decided = own.filter(a => a.outcome === "pass" || a.outcome === "fail");
-    return [s, { ...cell(requirementsOf(own).map(x => x.r), new Set(own.map(a => a.scenarioId)).size, provisional), completion: rate(decided.filter(a => a.outcome === "pass").length, decided.length) }];
+    const full = decided.filter(a => a.outcome === "pass" && a.turns.every(t => t.requirements.every(r => r.outcome !== "not_evaluated")));
+    return [s, { ...cell(requirementsOf(own).map(x => x.r), new Set(own.map(a => a.scenarioId)).size, provisional),
+      completion: rate(decided.filter(a => a.outcome === "pass").length, decided.length), fullyEvaluated: rate(full.length, decided.length) }];
   })) as Scorecard["subsystems"];
 
   const perScenario = new Map<string, ScenarioAttempt[]>();

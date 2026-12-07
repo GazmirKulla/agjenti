@@ -1,0 +1,80 @@
+// TEMPORARY evaluation probe (not committed). Customer Agent, "where is my order?": the real ownOrders reads seeded
+// synthetic orders through the AIB world, and the real reply composer answers with that result as the order-status
+// step's receipt. Runs in the AIB host: no production database, model calls through the measured transport.
+// PROBE_ARM=old|new only chooses which columns are seeded: each arm's own ownOrders query (the world does not project).
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { withTransport, type TransportScope } from "./host/transport";
+import { emptyWorld, withWorld } from "./host/world";
+import { costOf, loadPrices } from "./prices";
+import { ownOrders } from "@/lib/orders/own-orders";
+import { composeProcessReply } from "@/lib/orchestration/respond";
+import { initialSnapshot, type ProcessDefinition, type Snapshot } from "@/lib/orchestration/contracts";
+
+const B = "00000000-0000-4000-8000-00000000a1b1", CONV = "00000000-0000-4000-8000-00000000a1c1";
+const ARM = process.env.PROBE_ARM as "old" | "new";
+const MAX_USD = Number(process.env.PROBE_MAX_USD ?? "0");
+const MODEL = "gpt-5.6-luna";
+const DAY = 86_400_000, NOW = Date.now();
+const placed = new Date(NOW - 22 * DAY).toISOString();
+type Case = { id: string; message: string; order: Record<string, unknown>; shipment?: Record<string, unknown> };
+const base = { id: "00000000-0000-4000-8000-0000000000d1", business_id: B, conversation_id: CONV, customer_id: null, order_number: 1002, status: "submitted",
+  created_at: placed, updated_at: placed, external_status: null, external_status_label: null, external_status_at: null, external_removed_at: null,
+  order_items: [{ quantity: 1, position: 0, products: { name: "Puzzle i personalizuar 108 pjesë" } }] };
+const cases: Case[] = [
+  { id: "customer.where.forwarded-unknown.sq", message: "Përshëndetje, ku është porosia ime? A është nisur?", order: base },
+  { id: "customer.where.forwarded-unknown.en", message: "Hi, has my order been shipped yet?", order: base },
+  { id: "customer.where.delivered.sq", message: "Përshëndetje, ku është porosia ime? A është nisur?",
+    order: { ...base, external_status: "completed", external_status_label: "E dorëzuar", external_status_at: new Date(NOW - 18 * DAY).toISOString() } },
+  { id: "customer.where.in-transit.sq", message: "Përshëndetje, ku është porosia ime? A është nisur?", order: base,
+    shipment: { id: "s1", business_id: B, order_id: base.id, provider: "elite_post", state: "created", tracking_code: "EP123456", tracking_url: null,
+      carrier_status_id: 3, carrier_status_label: "Në rrugë", carrier_status_at: new Date(NOW - 1 * DAY).toISOString(), created_at: placed, updated_at: placed } },
+];
+const OLD_COLUMNS = ["id", "business_id", "conversation_id", "customer_id", "order_number", "status", "created_at", "order_items"];
+const seeded = (order: Record<string, unknown>) => ARM === "old" ? Object.fromEntries(OLD_COLUMNS.map(k => [k, order[k]])) : order;
+const definition = { id: "auto_order_status", versionId: "v1", businessId: B, name: "Statusi i porosisë",
+  purpose: "The customer asks about the status or delivery of an order they already placed with this business.", offerPolicy: "on_request",
+  entry: "auto_status_check", fields: [], steps: [
+    { id: "auto_status_check", kind: "effect", tool: "orders.status", toolVersion: 1, inputs: {}, next: "auto_status_end", label: "Statusi i porosisë" },
+    { id: "auto_status_end", kind: "end", label: "Statusi u tregua" }] } as unknown as ProcessDefinition;
+
+it("customer order-status probe", async () => {
+  if (!["old", "new"].includes(ARM) || !(MAX_USD > 0 || process.env.PROBE_DRY === "1")) throw new Error("PROBE_ARM and PROBE_MAX_USD required");
+  const prices = loadPrices();
+  if (!prices[MODEL]) throw new Error("model unpriced: budget cannot be enforced");
+  const repeats = Number(process.env.PROBE_REPEATS ?? "2");
+  const out: unknown[] = [];
+  let spent = 0;
+  for (const c of cases) for (let r = 1; r <= repeats; r++) {
+    const world = emptyWorld();
+    world.tables = {
+      conversations: [{ id: CONV, business_id: B, instagram_participant_id: "p1", instagram_connection_id: "c1", customer_id: null, created_at: placed }],
+      customers: [], orders: [seeded(c.order)], order_shipments: c.shipment ? [c.shipment] : [],
+    };
+    const scope: TransportScope = { mode: "live", models: { customer: MODEL, assistant: MODEL, utility: MODEL }, replay: [], recorded: [], calls: [], maxCalls: 2, network: fetch };
+    const started = Date.now();
+    let result: unknown, orders: unknown, error: string | null = null;
+    try {
+      result = await withWorld(world, () => withTransport(scope, async () => {
+        orders = await ownOrders(B, { conversationId: CONV, instagramParticipantId: "p1", instagramConnectionId: "c1" });
+        if (process.env.PROBE_DRY === "1") return { reply: "(dry)" };
+        const state: Snapshot = initialSnapshot(B, CONV, "test");
+        state.instances.i1 = { id: "i1", definitionId: definition.id, versionId: definition.versionId, status: "completed", stepId: "auto_status_end", facts: {},
+          results: { auto_status_check: { actionId: "a1", tool: "orders.status", status: "succeeded",
+            output: { orders: JSON.stringify(orders), limit: 6, trackingAvailable: Array.isArray(orders) && orders.some(o => (o as { shipment?: unknown }).shipment) } } } } as unknown as Snapshot["instances"][string];
+        return composeProcessReply({ message: c.message, state, notices: [{ kind: "completed", instanceId: "i1" }], deadline: Date.now() + 60_000, channel: "instagram",
+          env: { mode: "test", now: NOW, definitions: [definition], startableVersionIds: new Set(), tools: [], promptTtlMs: 60_000 },
+          history: [{ role: "user", content: "Dua puzzle-in me 108 pjesë me foton e vajzës, në Tiranë.", at: Date.parse(placed) },
+            { role: "assistant", content: "Faleminderit! Porosia #1002 u regjistrua.", at: Date.parse(placed) + 60_000 }],
+          context: { instructions: "", knowledge: [] } });
+      }));
+    } catch (e) { error = e instanceof Error ? e.message : String(e); }
+    const cost = costOf(scope.calls, prices);
+    if (cost === null) throw new Error("unpriced call: budget cannot be enforced");
+    spent += cost;
+    out.push({ id: c.id, repeat: r, arm: ARM, orders, reply: (result as { reply?: string } | undefined)?.reply ?? null, error, ms: Date.now() - started,
+      calls: scope.calls.map(call => ({ model: call.model, inputTokens: call.inputTokens, cachedTokens: call.cachedTokens, outputTokens: call.outputTokens, ms: call.latencyMs })), costUsd: cost });
+    writeFileSync(process.env.PROBE_OUT!, JSON.stringify({ arm: ARM, spent, results: out }, null, 2));
+    if (process.env.PROBE_DRY !== "1" && spent >= MAX_USD) throw new Error(`probe budget reached: ${spent}`);
+  }
+}, 900_000);
