@@ -136,3 +136,44 @@ export async function syncWebsiteOrderTracked(db: SupabaseClient, businessId: st
     throw error;
   }
 }
+
+/** What "Sinkronizo" did: how many orders it read and how each ended. */
+export type WebsiteSyncSummary = { checked: number; synced: number; removed: number; unchanged: number; unread: number; failed: number; left: number };
+
+/**
+ * Reads again every order of this business on its website (the last `days`, not already deleted there) and keeps
+ * what each read proves: its changes, or that it was deleted. A few at a time, within `budgetMs`; the orders not
+ * reached are counted in `left` (pressing again reads them). Each order's own version check still applies.
+ */
+export async function syncAllWebsiteOrders(db: SupabaseClient, businessId: string,
+  options: { budgetMs?: number; concurrency?: number; days?: number; now?: Date } = {}): Promise<WebsiteSyncSummary> {
+  const { budgetMs = 45_000, concurrency = 4, days = 90, now = new Date() } = options;
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const { data, error } = await db.from("orders").select("external_order_id")
+    .eq("business_id", businessId).eq("external_system", "external").not("external_order_id", "is", null)
+    .is("external_removed_at", null).gte("created_at", since).order("created_at", { ascending: false }).limit(300);
+  if (error) throw new Error("website_sync_list_failed");
+  const ids = ((data ?? []) as { external_order_id: string }[]).map((r) => r.external_order_id);
+  const summary: WebsiteSyncSummary = { checked: 0, synced: 0, removed: 0, unchanged: 0, unread: 0, failed: 0, left: 0 };
+  const started = Date.now();
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      if (Date.now() - started > budgetMs) return;
+      const id = ids[next++];
+      summary.checked++;
+      try {
+        const { point } = await syncWebsiteOrderTracked(db, businessId, id, false);
+        if (point === "synced") summary.synced++;
+        else if (point === "removed") summary.removed++;
+        else if (point === "unread") summary.unread++;
+        else summary.unchanged++;
+      } catch {
+        summary.failed++;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, worker));
+  summary.left = ids.length - summary.checked;
+  return summary;
+}

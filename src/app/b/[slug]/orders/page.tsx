@@ -24,6 +24,7 @@ import { orderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { OrderOutputPhotos } from "@/components/dashboard/order-output-photos";
 import { Icon } from "@/components/dashboard/icon";
+import { OrdersSyncButton } from "@/components/dashboard/orders-sync-button";
 import { readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import {
   PageHeading,
@@ -138,6 +139,8 @@ export default async function OrdersPage({
         title="Porositë"
         description="Ndiq porositë e krijuara nga bisedat me klientët."
       >
+        {/* Only for a business that sends orders to its website: reads them all again. */}
+        {(orders ?? []).some(o => o.external_system === "external" && o.external_order_id) && <OrdersSyncButton businessId={access.business.id} />}
         <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
       </PageHeading>
       {localOrders !== null && <p className="muted-copy mb-3">

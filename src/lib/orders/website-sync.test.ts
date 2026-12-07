@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ order: null as unknown, products: [] as unknown[], variants: [] as unknown[], rpc: vi.fn() }));
-vi.mock("@/lib/orders/external-status", () => ({ confirmExternalOrder: vi.fn() }));
+const site = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock("@/lib/orders/external-status", () => ({ confirmExternalOrder: site.confirm }));
 vi.mock("@/lib/tracking/system-events", () => ({ recordSystem: vi.fn(async () => undefined), stepFailure: () => "apply:failed" }));
 import type { ExternalWholeOrder } from "@/lib/integrations/zana";
-import { applyWebsiteOrder, websiteOrderChanges } from "./website-sync";
+import { applyWebsiteOrder, syncAllWebsiteOrders, websiteOrderChanges } from "./website-sync";
 
 const order = (over: Record<string, unknown> = {}) => ({
   id: "o1", updated_at: "2026-12-07T09:00:00.000Z", currency: "ALL", total_amount: "2200", items_amount: null, discount_amount: null,
@@ -79,4 +80,22 @@ it("changes nothing for an older read, an older website or a removed order", asy
   m.order = order({ external_removed_at: "2026-12-07T08:00:00.000Z" });
   expect(await applyWebsiteOrder(db(), "biz", "ord_1", { whole: whole(), total: 2200 })).toBe("unknown_order");
   expect(m.rpc).not.toHaveBeenCalled();
+});
+
+it("Sinkronizo reads this business's website orders not deleted there, and counts how each ended", async () => {
+  const filters: unknown[][] = [];
+  const list = { data: [{ external_order_id: "a" }, { external_order_id: "b" }, { external_order_id: "c" }, { external_order_id: "d" }], error: null };
+  const q: Record<string, unknown> = {};
+  for (const name of ["select", "eq", "not", "is", "gte", "order"]) q[name] = (...args: unknown[]) => (filters.push([name, ...args]), q);
+  q.limit = async () => list;
+  const db = { from: () => q } as never;
+  const answers: Record<string, unknown> = { a: { ok: false, gone: true }, b: { ok: false, gone: false },
+    c: { ok: true, view: { status: "pending", items: [] } }, d: Promise.reject(new Error("boom")) };
+  site.confirm.mockImplementation(async (_db: unknown, _b: string, id: string) => answers[id]);
+  expect(await syncAllWebsiteOrders(db, "biz", { concurrency: 2 })).toEqual({ checked: 4, synced: 0, removed: 1, unchanged: 1, unread: 1, failed: 1, left: 0 });
+  expect(filters).toContainEqual(["eq", "business_id", "biz"]);
+  expect(filters).toContainEqual(["is", "external_removed_at", null]);
+
+  // Out of time: the rest are left for the next press.
+  expect(await syncAllWebsiteOrders(db, "biz", { budgetMs: -1 })).toMatchObject({ checked: 0, left: 4 });
 });
