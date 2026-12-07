@@ -179,8 +179,13 @@ describe("W4 external order delivery evidence", () => {
     expect(await send()).toMatchObject({ status: "rejected", field: "photo", item: 2 });
     mocks.fetch.mockResolvedValue(Response.json({ ok: false, reason: "missing_field", field: "photo", item: 0 }, { status: 400 }));
     expect((await send()).item).toBeUndefined();
-    mocks.fetch.mockResolvedValue(Response.json({ ok: true, orderId: "ord_1", total: 2900, shipping: 200 }));
-    expect(await send()).toMatchObject({ status: "accepted", orderId: "ord_1", total: 2900, shipping: 200 });
+    mocks.fetch.mockResolvedValue(Response.json({ ok: true, orderId: "ord_1", orderNumber: 558, total: 2900, shipping: 200 }));
+    expect(await send()).toMatchObject({ status: "accepted", orderId: "ord_1", orderNumber: 558, total: 2900, shipping: 200 });
+    // Not a whole number from 1: no website number.
+    for (const orderNumber of [0, -3, 5.5, "558"]) {
+      mocks.fetch.mockResolvedValueOnce(Response.json({ ok: true, orderId: "ord_1", orderNumber }));
+      expect(await send()).not.toHaveProperty("orderNumber");
+    }
     mocks.fetch.mockResolvedValue(Response.json({ ok: true, orderId: "ord_1", total: "2900" }));
     expect((await send()).total).toBeUndefined();
   });

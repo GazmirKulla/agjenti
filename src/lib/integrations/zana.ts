@@ -304,6 +304,8 @@ export type ExternalOrderResult = {
   /** On success: what the customer pays on the website (items plus shipping) and the shipping. */
   total?: number;
   shipping?: number;
+  /** On success: the order's own number on the website, when it gave one. */
+  orderNumber?: number;
 };
 
 export async function submitExternalOrder(params: {
@@ -332,16 +334,16 @@ export async function submitExternalOrder(params: {
         ...(secret ? { Authorization: `Bearer ${secret}` } : {}) },
       body: JSON.stringify(params.payload), signal: AbortSignal.timeout(20_000),
     });
-    const json = await response.json().catch(() => null) as { ok?: unknown; orderId?: unknown; error?: unknown; reason?: unknown; field?: unknown; item?: unknown; total?: unknown; shipping?: unknown } | null;
+    const json = await response.json().catch(() => null) as { ok?: unknown; orderId?: unknown; error?: unknown; reason?: unknown; field?: unknown; item?: unknown; total?: unknown; shipping?: unknown; orderNumber?: unknown } | null;
     // Zana sends {reason: "missing_field", error: "missing_field", field: "character"}; the code wins over a sentence.
     const code = [json?.reason, json?.error].find((v): v is string => typeof v === "string" && /^[a-z][a-z0-9_]{0,59}$/.test(v));
     const field = typeof json?.field === "string" && /^[A-Za-z][A-Za-z0-9_.]{0,59}$/.test(json.field) ? json.field : undefined;
     const item = typeof json?.item === "number" && Number.isInteger(json.item) && json.item >= 1 && json.item <= 20 ? json.item : undefined;
     const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 9_999_999_999 ? v : undefined);
     if (response.ok && json?.ok === true) {
-      const total = amount(json.total), shipping = amount(json.shipping);
+      const total = amount(json.total), shipping = amount(json.shipping), orderNumber = websiteOrderNumber(json.orderNumber);
       result = { status: "accepted", ok: true, orderId: typeof json.orderId === "string" ? json.orderId.slice(0, 200) : undefined,
-        ...(total !== undefined ? { total } : {}), ...(shipping !== undefined ? { shipping } : {}) };
+        ...(total !== undefined ? { total } : {}), ...(shipping !== undefined ? { shipping } : {}), ...(orderNumber !== undefined ? { orderNumber } : {}) };
     } else if (json?.ok === false && (response.ok || response.status >= 400 && response.status < 500 && ![408, 409, 429].includes(response.status)
       // Contract v2: price_changed (and 2.2: discount_rejected) is answered before anything is created.
       || response.status === 409 && (code === "price_changed" || code === "discount_rejected"))) {
@@ -393,7 +395,19 @@ export type ExternalOrderView = {
   /** Whether the website still accepts a change of this order; absent when the website does not say. */
   editable?: boolean;
   items: { item: number; productName: string | null; files: ExternalOrderFile[] }[];
+  /** Contract 2.4: the whole order as the website holds it now (absent on older websites). */
+  whole?: ExternalWholeOrder;
 };
+/** One item of the order on the website: the catalog's ids, its quantity and, when given, its unit price. */
+export type ExternalOrderLine = { productId: string | null; variantId: string | null; productName: string | null; variantName: string | null;
+  quantity: number; unitAmount?: number };
+/**
+ * The order as the website holds it (contract 2.4). `updatedAt` is its latest change there; the amounts are in
+ * `currency`; `subtotal` and `discount` only when the website gives them (the total is after the discount).
+ */
+export type ExternalWholeOrder = { updatedAt: string; currency?: "ALL" | "EUR";
+  customer: { name: string | null; phone: string | null; city: string | null; address: string | null };
+  note?: string | null; lines: ExternalOrderLine[]; subtotal?: number; discount?: number };
 
 /** The order's address on the website: {orders_url}/{id}, only for an https URL and a safe id. */
 async function externalOrderUrl(businessId: string, externalOrderId: string, suffix = ""): Promise<{ url: string; secret?: string } | null> {
@@ -408,6 +422,7 @@ async function externalOrderUrl(businessId: string, externalOrderId: string, suf
 
 function readView(json: unknown): ExternalOrderView | null {
   const j = json as { ok?: unknown; orderNumber?: unknown; status?: unknown; statusLabel?: unknown; statuses?: unknown; total?: unknown; shipping?: unknown; editable?: unknown; items?: unknown } | null;
+  const whole = readWholeOrder(json);
   if (!j || j.ok !== true || !Array.isArray(j.items)) return null;
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const items = j.items.slice(0, 20).flatMap((raw, index) => {
@@ -419,11 +434,54 @@ function readView(json: unknown): ExternalOrderView | null {
     }).slice(0, 100);
     return [{ item: num(item.item) ?? index + 1, productName: typeof item.productName === "string" ? item.productName.slice(0, 200) : null, files }];
   });
-  return { ...(num(j.orderNumber) !== undefined ? { orderNumber: num(j.orderNumber) } : {}), status: typeof j.status === "string" ? j.status.slice(0, 40) : "",
+  return { ...(websiteOrderNumber(j.orderNumber) !== undefined ? { orderNumber: websiteOrderNumber(j.orderNumber) } : {}), status: typeof j.status === "string" ? j.status.slice(0, 40) : "",
     ...(num(j.total) !== undefined ? { total: num(j.total) } : {}), ...(num(j.shipping) !== undefined ? { shipping: num(j.shipping) } : {}),
     ...(typeof j.editable === "boolean" ? { editable: j.editable } : {}),
     ...(typeof j.statusLabel === "string" && j.statusLabel.trim() ? { statusLabel: j.statusLabel.trim().slice(0, 80) } : {}),
-    ...(Array.isArray(j.statuses) ? { statuses: readStatuses(j.statuses) } : {}), items };
+    ...(Array.isArray(j.statuses) ? { statuses: readStatuses(j.statuses) } : {}), items, ...(whole ? { whole } : {}) };
+}
+
+const CATALOG_ID = /^[A-Za-z0-9_.:-]{1,200}$/;
+
+/** The website's own order number: a whole number from 1; anything else is not one. */
+export function websiteOrderNumber(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2_000_000_000 ? v : undefined;
+}
+
+/**
+ * The whole order in a website's answer (contract 2.4), checked field by field; null when the website does not
+ * give it, or gives it without a valid time, with an unknown currency or with an invalid item (nothing is guessed).
+ */
+export function readWholeOrder(json: unknown, now = new Date()): ExternalWholeOrder | null {
+  const j = (json && typeof json === "object" ? json : {}) as { updatedAt?: unknown; currency?: unknown; customer?: unknown; note?: unknown;
+    lines?: unknown; subtotal?: unknown; discount?: unknown };
+  const at = typeof j.updatedAt === "string" ? Date.parse(j.updatedAt) : Number.NaN;
+  // A time from the future would block every later change: the order is not taken then.
+  if (!Number.isFinite(at) || at > now.getTime() + 5 * 60_000 || !Array.isArray(j.lines) || !j.lines.length || j.lines.length > 20) return null;
+  if (j.currency !== undefined && j.currency !== "ALL" && j.currency !== "EUR") return null;
+  const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100_000_000 ? Math.round(v * 100) / 100 : undefined);
+  const textOf = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const lines: ExternalOrderLine[] = [];
+  for (const raw of j.lines) {
+    const l = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const quantity = typeof l.quantity === "number" && Number.isInteger(l.quantity) && l.quantity > 0 && l.quantity <= 10_000 ? l.quantity : null;
+    const id = (v: unknown) => (typeof v === "string" && CATALOG_ID.test(v) ? v : null);
+    if (quantity === null || (l.productId != null && !id(l.productId)) || (l.variantId != null && !id(l.variantId))
+      || (l.unitAmount !== undefined && amount(l.unitAmount) === undefined)) return null;
+    const unitAmount = amount(l.unitAmount);
+    lines.push({ productId: id(l.productId), variantId: id(l.variantId), productName: textOf(l.productName, 200), variantName: textOf(l.variantName, 200),
+      quantity, ...(unitAmount !== undefined ? { unitAmount } : {}) });
+  }
+  const c = (j.customer && typeof j.customer === "object" ? j.customer : {}) as Record<string, unknown>;
+  const subtotal = amount(j.subtotal), discount = amount(j.discount);
+  return {
+    updatedAt: new Date(at).toISOString(),
+    ...(j.currency === "ALL" || j.currency === "EUR" ? { currency: j.currency } : {}),
+    customer: { name: textOf(c.name, 120), phone: textOf(c.phone, 40), city: textOf(c.city, 120), address: textOf(c.address, 300) },
+    ...(j.note === null || typeof j.note === "string" ? { note: textOf(j.note, 1000) } : {}),
+    lines,
+    ...(subtotal !== undefined ? { subtotal } : {}), ...(discount !== undefined ? { discount } : {}),
+  };
 }
 
 /** The website's statuses: a safe key and a name each, at most 30, no key twice. */

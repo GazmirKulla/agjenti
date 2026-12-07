@@ -5,7 +5,7 @@ import { useDashboardTranslator } from "@/components/dashboard/language";
 
 type File = { key: string; role: "input" | "output"; url: string };
 type Item = { item: number; productName: string; outputFields: { key: string; label: string; max?: number }[]; files?: File[] };
-type View = { sent: boolean; conversationId: string | null; items: Item[]; error?: string; removed?: boolean };
+type View = { sent: boolean; conversationId: string | null; items: Item[]; error?: string; removed?: boolean; updated?: boolean };
 type ChatPhoto = { id: string; createdAt: string; caption: string | null; byBusiness?: boolean };
 
 /**
@@ -29,6 +29,8 @@ export function OrderOutputPhotos({ businessId, orderId }: { businessId: string;
       .then((json) => {
         // Deleted on the website: the page shows it so (and offers the delete here).
         if (json.removed) return router.refresh();
+        // Changed on the website and kept here just now: the order shows its new items, amounts and delivery.
+        if (json.updated) router.refresh();
         setView(json); setError(json.error ?? null);
       }, (err: unknown) => setError(err instanceof Error && err.message ? err.message : t("Fotot nuk u lexuan.")));
   }, [base, router, t]);

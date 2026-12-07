@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ confirm: vi.fn(), order: null as unknown }));
+const m = vi.hoisted(() => ({ confirm: vi.fn(), order: null as unknown, point: "unchanged" }));
 vi.mock("@/lib/conversations/transport-access", () => ({
   isTransportId: (v: string) => /^[0-9a-f-]{36}$/.test(v),
   transportAccess: async () => ({ db: { from: () => {
@@ -8,7 +8,10 @@ vi.mock("@/lib/conversations/transport-access", () => ({
     return q;
   } } }),
 }));
-vi.mock("@/lib/orders/external-status", () => ({ confirmExternalOrder: m.confirm }));
+vi.mock("@/lib/orders/website-sync", () => ({ syncWebsiteOrderTracked: async (...args: unknown[]) => {
+  const read = await m.confirm(...args);
+  return { read, point: read.ok ? m.point : read.gone ? "removed" : "unread" };
+} }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({}) }));
 vi.mock("@/lib/integrations/zana", () => ({ sendExternalOrderFiles: vi.fn() }));
 
@@ -25,7 +28,7 @@ beforeEach(() => {
 it("opening an order reads the website and says so when the website has deleted it", async () => {
   m.confirm.mockResolvedValueOnce({ ok: false, gone: true });
   expect(await (await get()).json()).toMatchObject({ sent: true, removed: true });
-  expect(m.confirm).toHaveBeenCalledWith(expect.anything(), business, "ord_1");
+  expect(m.confirm).toHaveBeenCalledWith(expect.anything(), business, "ord_1", false);
 
   m.confirm.mockResolvedValueOnce({ ok: false, gone: false });
   const unread = await (await get()).json();
@@ -34,4 +37,13 @@ it("opening an order reads the website and says so when the website has deleted 
 
   m.confirm.mockResolvedValueOnce({ ok: true, view: { status: "pending", items: [] } });
   expect(await (await get()).json()).toMatchObject({ sent: true, items: [] });
+});
+
+it("tells the page to show the order again when the website's changes were kept just now", async () => {
+  m.point = "synced";
+  m.confirm.mockResolvedValueOnce({ ok: true, view: { status: "pending", items: [] } });
+  expect(await (await get()).json()).toMatchObject({ sent: true, updated: true });
+  m.point = "unchanged";
+  m.confirm.mockResolvedValueOnce({ ok: true, view: { status: "pending", items: [] } });
+  expect(await (await get()).json()).not.toHaveProperty("updated");
 });

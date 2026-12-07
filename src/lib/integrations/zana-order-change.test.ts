@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
   return q;
 } }) }));
 vi.mock("@/lib/crypto/tokens", () => ({ decryptSecret: () => "business-secret", encryptSecret: (v: string) => `cipher:${v}` }));
-import { amendExternalOrder, fetchExternalOrder, readExternalOrder } from "./zana";
+import { amendExternalOrder, fetchExternalOrder, readExternalOrder, readWholeOrder } from "./zana";
 
 const changeId = "30000000-0000-4000-8000-000000000001";
 const changes = { customer: { address: "Rr. Panajot Pano" } };
@@ -81,4 +81,20 @@ it("calls an order gone only when the website answers that it has no such order"
   expect(await readExternalOrder("b", "ord_1")).toEqual({ ok: false, gone: false });
   m.fetch.mockResolvedValue(answer(200, { ok: true, status: "pending", items: [] }));
   expect(await readExternalOrder("b", "ord_1")).toEqual({ ok: true, view: { status: "pending", items: [] } });
+});
+
+it("takes the whole order only when every part of it is valid (contract 2.4)", () => {
+  const now = new Date("2026-12-07T12:00:00Z");
+  const good = { updatedAt: "2026-12-07T11:00:00Z", currency: "ALL", customer: { name: " Ana ", phone: "069", city: null, address: "Rr. 1" },
+    note: "Pa kuti", lines: [{ productId: "p_1", variantId: "a4", productName: "Puzzle", variantName: "A4", quantity: 2, unitAmount: 1500 }], subtotal: 3000, discount: 0 };
+  expect(readWholeOrder(good, now)).toEqual({ updatedAt: "2026-12-07T11:00:00.000Z", currency: "ALL",
+    customer: { name: "Ana", phone: "069", city: null, address: "Rr. 1" }, note: "Pa kuti",
+    lines: [{ productId: "p_1", variantId: "a4", productName: "Puzzle", variantName: "A4", quantity: 2, unitAmount: 1500 }], subtotal: 3000, discount: 0 });
+  // An older website, a time from the future, an unknown currency or one bad item: nothing is taken.
+  expect(readWholeOrder({ ...good, updatedAt: undefined }, now)).toBeNull();
+  expect(readWholeOrder({ ...good, updatedAt: "2027-01-01T00:00:00Z" }, now)).toBeNull();
+  expect(readWholeOrder({ ...good, currency: "USD" }, now)).toBeNull();
+  for (const line of [{ quantity: 0 }, { quantity: 1.5 }, { quantity: 1, productId: "a b" }, { quantity: 1, unitAmount: -1 }])
+    expect(readWholeOrder({ ...good, lines: [line] }, now)).toBeNull();
+  expect(readWholeOrder({ ...good, lines: [] }, now)).toBeNull();
 });

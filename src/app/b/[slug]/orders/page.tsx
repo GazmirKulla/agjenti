@@ -24,6 +24,7 @@ import { orderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { OrderOutputPhotos } from "@/components/dashboard/order-output-photos";
 import { Icon } from "@/components/dashboard/icon";
+import { OrdersSyncButton } from "@/components/dashboard/orders-sync-button";
 import { readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import {
   PageHeading,
@@ -64,9 +65,11 @@ function orderLines(rows: OrderItemRow[] | null, fields: BusinessField[] = []) {
       const quantity = Number(row.quantity);
       const unit = row.unit_amount == null ? null : Number(row.unit_amount);
       const choices = Object.entries(row.options ?? {})
+        .filter(([key]) => key !== "website_product")
         .filter(([, value]) => ["string", "number", "boolean"].includes(typeof value) && String(value).trim())
         .map(([key, value]) => ({ key, label: choiceLabel(key, fields), value: value === true ? "po" : String(value) }));
-      return { id: row.id, name: row.products?.name ?? "Produkt i hequr", quantity, unit,
+      const website = typeof row.options?.website_product === "string" ? row.options.website_product : null;
+      return { id: row.id, name: row.products?.name ?? website ?? "Produkt i hequr", quantity, unit,
         total: unit == null ? null : Math.round(unit * quantity * 100) / 100, choices };
     });
 }
@@ -104,7 +107,7 @@ export default async function OrdersPage({
       const query = db.from("orders").select(columns).eq("business_id", businessId);
       return id ? query.eq("id", id).limit(1) : query.order("created_at", { ascending: false }).limit(1000);
     };
-    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,external_removed_at,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,external_removed_at,external_order_number,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
     type Orders = NonNullable<typeof result.data>;
     if (!result.error) return result.data;
     // Older schemas lack the submission rejection and fulfillment fields.
@@ -134,12 +137,15 @@ export default async function OrdersPage({
     <>
       <PageHeading
         title="Porositë"
-        description="Ndiq porositë e krijuara nga bisedat me klientët."
       >
-        <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
+        <div className="agent-heading-actions">
+          {/* Only for a business that sends orders to its website: reads them all again. */}
+          {(orders ?? []).some(o => o.external_system === "external" && o.external_order_id) && <OrdersSyncButton businessId={access.business.id} />}
+          <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
+        </div>
       </PageHeading>
       {localOrders !== null && <p className="muted-copy mb-3">
-        {localOrders ? "Agjenti e regjistron porosinë sapo klienti konfirmon përmbledhjen." : "Agjenti vetëm mbledh kërkesën: stafi e shqyrton te biseda dhe e regjistron."}{" "}
+        Si sillet Agjenti me porositë.{" "}
         <Link className="inline-link" href={`/b/${slug}/orders/settings#order-intake`}>Ndrysho →</Link>
       </p>}
       <RecordBrowser
@@ -179,6 +185,7 @@ export default async function OrdersPage({
           const sent = o.external_system === "external" && Boolean(o.external_order_id);
           // The website answered that it no longer has this order (deleted there): nothing to read or change on it.
           const removedThere = sent && "external_removed_at" in o && Boolean(o.external_removed_at);
+          const websiteNumber = sent && "external_order_number" in o && typeof o.external_order_number === "number" ? o.external_order_number : null;
           const websiteStatus = typeof o.external_status === "string" && o.external_status
             ? { key: o.external_status, label: typeof o.external_status_label === "string" && o.external_status_label ? o.external_status_label : o.external_status }
             : null;
@@ -196,7 +203,8 @@ export default async function OrdersPage({
           return {
             id: o.id,
             title: `#${o.order_number}`,
-            subtitle: c?.display_name || c?.username || "Klient",
+            // The website's own number next to the customer, so staff match the order there (e.g. Zana #558).
+            subtitle: `${c?.display_name || c?.username || "Klient"}${websiteNumber ? ` · web #${websiteNumber}` : ""}`,
             leading: <ParticipantAvatar name={(c?.display_name || c?.username || "K").trim()} src={avatarUrl} size={40} />,
             facets: { status: o.status },
             cells: [
@@ -239,7 +247,7 @@ export default async function OrdersPage({
                 )}
                 {sent && (
                   <section className="order-web" aria-label="Statusi në webin e biznesit">
-                    <span className="order-web-label"><Icon name="link" size={15} /> Webi i biznesit</span>
+                    <span className="order-web-label"><Icon name="link" size={15} /> Webi i biznesit{websiteNumber ? ` · porosia #${websiteNumber}` : ""}</span>
                     {removedThere
                       ? <p><span className="muted-copy">Statusi në web: </span><strong>U fshi në web</strong> · <span className="muted-copy">kjo porosi nuk ekziston më atje.</span></p>
                       : <WebsiteStatusControl businessId={access.business.id} orderId={o.id} initial={websiteStatus} />}

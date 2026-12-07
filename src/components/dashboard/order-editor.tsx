@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 
 type Delivery = { name: string | null; phone: string | null; city: string | null; address: string | null };
-type Change = { changeId: string; status: "pending" | "accepted" | "rejected" | "uncertain"; external: boolean;
-  before: { customer: Record<string, string | null>; note: string | null };
-  changes: { customer?: Record<string, string | null>; note?: string | null }; error: string | null; createdAt: string };
+type Line = { product_name?: string | null; quantity?: number };
+type Change = { changeId: string; source?: "owner" | "agent" | "website"; status: "pending" | "accepted" | "rejected" | "uncertain"; external: boolean;
+  before: { customer: Record<string, string | null>; note: string | null; lines?: Line[]; total?: number | null };
+  changes: { customer?: Record<string, string | null>; note?: string | null; lines?: Line[]; total?: number | null }; error: string | null; createdAt: string };
 type View = { external: boolean; editable: boolean; websiteStatus: string | null; delivery: Delivery; note: string | null; changes: Change[] };
 
 const labels: Record<string, string> = { name: "Emri", phone: "Telefoni", city: "Qyteti", address: "Adresa", note: "Shënimi" };
@@ -85,9 +86,12 @@ export function OrderEditor({ businessId, orderId }: { businessId: string; order
 
   const unclear = view?.changes.find((c) => c.status === "uncertain" || c.status === "pending");
   const set = (key: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues({ ...values, [key]: e.target.value });
+  const items = (lines?: Line[]) => (lines ?? []).map((l) => `${l.quantity ?? 1} × ${l.product_name || t("Produkt")}`).join(", ") || "—";
   const describe = (c: Change) => [
-    ...Object.entries(c.changes.customer ?? {}).map(([k, v]) => `${t(labels[k] ?? k)}: ${c.before.customer[k] || "—"} → ${v || "—"}`),
+    ...Object.entries(c.changes.customer ?? {}).map(([k, v]) => `${t(labels[k] ?? k)}: ${c.before.customer?.[k] || "—"} → ${v || "—"}`),
     ...(c.changes.note !== undefined ? [`${t("Shënimi")}: ${c.before.note || "—"} → ${c.changes.note || "—"}`] : []),
+    ...(c.changes.lines ? [`${t("Artikujt")}: ${items(c.before.lines)} → ${items(c.changes.lines)}`] : []),
+    ...(c.changes.total !== undefined && c.changes.total !== null ? [`${t("Totali")}: ${c.before.total ?? "—"} → ${c.changes.total}`] : []),
   ].join(" · ");
 
   return (
@@ -131,7 +135,7 @@ export function OrderEditor({ businessId, orderId }: { businessId: string; order
               {view.changes.map((c) => (
                 <p key={c.changeId} className="muted-copy text-xs">
                   {new Date(c.createdAt).toLocaleString("sq-AL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" })}
-                  {" · "}{t(statusLabels[c.status])}{" · "}{describe(c)}
+                  {" · "}{c.source === "website" ? t("Ndryshuar në web") : t(statusLabels[c.status])}{" · "}{describe(c)}
                 </p>
               ))}
             </div>
