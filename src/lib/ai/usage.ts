@@ -4,12 +4,26 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { roleOf } from "@/lib/ai/model-roles";
 import { effectiveModel, requestModel, rewriteRequestModel } from "./model-choice";
 
-const scope = new AsyncLocalStorage<{ businessId?: string }>();
+/** usage/pending: present only inside measureAiUsage, which needs each call's tokens to settle a budget. */
+type Scope = { businessId?: string; usage?: Usage[]; pending?: Promise<unknown>[] };
+const scope = new AsyncLocalStorage<Scope>();
 
 /** Attributes every OpenAI request made while `work` runs to `businessId`.
  * Without an id the enclosing attribution is kept until `attributeAiUsage` names the business. */
 export function withAiUsage<T>(businessId: string | undefined, work: () => T): T {
-  return scope.run({ businessId: businessId ?? aiUsageBusiness() }, work);
+  // A nested scope keeps an enclosing measurement, so a call made through the Model Port is still counted.
+  return scope.run({ ...scope.getStore(), businessId: businessId ?? aiUsageBusiness() }, work);
+}
+
+/**
+ * Runs `work` attributed to `businessId` and returns the usage of every request it made, once each is read.
+ * A request that failed before a response (timeout, network) leaves no usage: the caller decides what that costs.
+ */
+export async function measureAiUsage<T>(businessId: string, work: () => Promise<T>): Promise<{ value: T; usage: Usage[] }> {
+  const store: Scope = { businessId, usage: [], pending: [] };
+  const value = await scope.run(store, work);
+  await Promise.allSettled(store.pending!);
+  return { value, usage: store.usage! };
 }
 
 /** Names the business once an entry point has authorized it, for the rest of the current scope. */
@@ -28,7 +42,7 @@ export function aiUsageBusiness() {
 }
 
 /** cached: the part of input OpenAI read from its prompt cache (billed lower); never more than input. */
-type Usage = { model: string; input: number; output: number; cached: number };
+export type Usage = { model: string; input: number; output: number; cached: number };
 const count = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 
@@ -56,6 +70,7 @@ async function record(businessId: string, response: Response, path: string) {
     body = await response.json().catch(() => null);
   else await response.body?.cancel().catch(() => undefined);
   const usage = usageFrom(body);
+  scope.getStore()?.usage?.push(usage);
   const { error } = await createServiceSupabase().rpc("record_ai_usage", {
     p_business: businessId,
     p_model: usage.model,
@@ -85,6 +100,7 @@ export function meteredFetch(inner: typeof fetch = fetch): typeof fetch {
     const pending = record(businessId, response.clone(), path).catch((error) =>
       console.error("[ai.usage] not recorded", path, error instanceof Error ? error.message : error),
     );
+    scope.getStore()?.pending?.push(pending);
     try {
       after(pending);
     } catch {

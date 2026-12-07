@@ -86,3 +86,21 @@ it("never fails the caller when recording fails", async () => {
   expect(error).toHaveBeenCalled();
   error.mockRestore();
 });
+
+it("measures each call made inside, also through a nested attribution such as the Model Port's", async () => {
+  const { measureAiUsage } = await import("./usage");
+  const fetch = meteredFetch(async () => json({ model: "gpt-5.6-luna", usage: { input_tokens: 30, output_tokens: 5 } }));
+  const { value, usage } = await measureAiUsage("b", async () => {
+    await withAiUsage("b", () => fetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }));
+    await fetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
+    return "done";
+  });
+  expect(value).toBe("done");
+  expect(usage).toEqual([{ model: "gpt-5.6-luna", input: 30, output: 5, cached: 0 }, { model: "gpt-5.6-luna", input: 30, output: 5, cached: 0 }]);
+});
+
+it("measures nothing for a request that failed before an answer", async () => {
+  const { measureAiUsage } = await import("./usage");
+  const fetch = meteredFetch(async () => json({ error: "x" }, 500));
+  expect((await measureAiUsage("b", () => fetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }))).usage).toEqual([]);
+});

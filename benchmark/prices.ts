@@ -3,14 +3,14 @@ import path from "node:path";
 import type { ModelCall } from "@/lib/benchmark/observation";
 
 /**
- * USD per million tokens, per model, as the provider bills it. Kept in benchmark/prices.json and filled by a person
+ * USD per million tokens, per model, as the provider bills it. Kept in src/lib/ai/prices.json (shared with production budgets) and filled by a person
  * from the provider's price list: the benchmark never invents a price. A call to a model without a price makes the
  * cost unknown (null), which reports say.
  */
 export type Price = { input: number; cachedInput: number; output: number };
 export type PriceTable = Record<string, Price>;
 
-export function loadPrices(file = path.resolve(__dirname, "prices.json")): PriceTable {
+export function loadPrices(file = path.resolve(__dirname, "../src/lib/ai/prices.json")): PriceTable {
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as { models?: Record<string, Price> };
     return Object.fromEntries(Object.entries(raw.models ?? {}).filter(([, p]) => [p.input, p.cachedInput, p.output].every(n => typeof n === "number" && n >= 0)));
