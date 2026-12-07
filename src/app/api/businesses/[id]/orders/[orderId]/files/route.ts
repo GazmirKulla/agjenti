@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
-import { fetchExternalOrder, sendExternalOrderFiles } from "@/lib/integrations/zana";
+import { sendExternalOrderFiles } from "@/lib/integrations/zana";
 import { ORDER_FILES_BUCKET } from "@/lib/orders/dispatch";
+import { confirmExternalOrder } from "@/lib/orders/external-status";
 import { orderOutputFields, outputFilePaths } from "@/lib/orders/output-files";
 import { createServiceSupabase } from "@/lib/supabase/service";
 
@@ -34,7 +35,10 @@ export async function GET(request: Request, context: Context) {
   if ("response" in opened) return opened.response;
   const { businessId, order, external, items } = opened;
   if (!external) return NextResponse.json({ sent: false, conversationId: order.conversation_id, items }, { headers: noStore });
-  const view = await fetchExternalOrder(businessId, external);
+  // Read when staff open the order: the website answering it has no such order marks it removed here.
+  const read = await confirmExternalOrder(createServiceSupabase(), businessId, external).catch(() => null);
+  if (read && !read.ok && read.gone) return NextResponse.json({ sent: true, removed: true, conversationId: order.conversation_id, items }, { headers: noStore });
+  const view = read?.ok ? read.view : null;
   if (!view) return NextResponse.json({ sent: true, conversationId: order.conversation_id, items, error: "Fotot nuk u lexuan nga webi i biznesit." }, { headers: noStore });
   return NextResponse.json({ sent: true, conversationId: order.conversation_id, items: items.map((item) => ({
     ...item, files: view.items.find((v) => v.item === item.item)?.files ?? [] })),

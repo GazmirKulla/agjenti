@@ -1,10 +1,11 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 
 type File = { key: string; role: "input" | "output"; url: string };
 type Item = { item: number; productName: string; outputFields: { key: string; label: string; max?: number }[]; files?: File[] };
-type View = { sent: boolean; conversationId: string | null; items: Item[]; error?: string };
+type View = { sent: boolean; conversationId: string | null; items: Item[]; error?: string; removed?: boolean };
 type ChatPhoto = { id: string; createdAt: string; caption: string | null; byBusiness?: boolean };
 
 /**
@@ -14,6 +15,7 @@ type ChatPhoto = { id: string; createdAt: string; caption: string | null; byBusi
  */
 export function OrderOutputPhotos({ businessId, orderId }: { businessId: string; orderId: string }) {
   const t = useDashboardTranslator();
+  const router = useRouter();
   const base = `/api/businesses/${businessId}/orders/${orderId}/files`;
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,8 +26,12 @@ export function OrderOutputPhotos({ businessId, orderId }: { businessId: string;
   const load = useCallback(() => {
     fetch(base, { cache: "no-store" })
       .then((res) => res.json().then((json: View & { error?: string }) => (res.ok ? json : Promise.reject(new Error(json.error)))))
-      .then((json) => { setView(json); setError(json.error ?? null); }, (err: unknown) => setError(err instanceof Error && err.message ? err.message : t("Fotot nuk u lexuan.")));
-  }, [base, t]);
+      .then((json) => {
+        // Deleted on the website: the page shows it so (and offers the delete here).
+        if (json.removed) return router.refresh();
+        setView(json); setError(json.error ?? null);
+      }, (err: unknown) => setError(err instanceof Error && err.message ? err.message : t("Fotot nuk u lexuan.")));
+  }, [base, router, t]);
   useEffect(load, [load]);
   if (!view && !error) return <p className="muted-copy">{t("Duke lexuar fotot e artikujve…")}</p>;
   if (!view?.sent || !view.items.some((i) => i.outputFields.length || i.files?.length)) return error ? <p className="text-danger">{error}</p> : null;
