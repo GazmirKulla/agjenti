@@ -246,10 +246,10 @@ Phase 3 (pilot, weekly)
 ## 6. Prompt organization
 
 - **Inbox reply suggestion:** `agjenti-i-klienteve/veprimi-i-sugjeruar.md` stays unchanged. **[V]** P2-0 did not touch it.
-- **Phase 2A case understanding** (if D2 = new contract): `prompts/vemendja/kuptimi-i-rastit.md`. It is owner-facing, reuses the transcript and evidence rules, and returns the §3.3 outcome. Its static core comes first for caching.
+- **Phase 2A case understanding** (if D2 = new contract): `prompts/asistenti/kuptimi-i-rastit.md` (built 7 Dec; the prompt catalog's known areas have no `vemendja`). It is owner-facing, reuses the transcript and evidence rules, and returns the §3.3 outcome. Its static core comes first for caching.
 - **Phase 3:**
-  - `prompts/vemendja/zbulimi.md`, the reading;
-  - `prompts/vemendja/verifikimi-i-provave.md`, the verifier.
+  - the reading (harness: `benchmark/discovery/prompts/zbulimi.md`, evaluation only until Phase 3 is approved);
+  - the verifier (harness: `benchmark/discovery/prompts/verifikimi.md`), plus a merge prompt `bashkimi.md` for readings of different batches.
 
   Both follow the front matter convention. Shared wording goes into `pjeset/` only when two prompts need the same text.
 - **Not touched:** customer-agent prompts and Assistant prompts.
@@ -388,7 +388,7 @@ These rows are added to revision 1's table.
 
 Basis:
 - **[V]** Measured: 3,465 input and 193 output tokens per call on average, 14 days of `ai_usage_daily`, 4,296 calls, 8% cached.
-- **[V]** Prices from `benchmark/prices.json` (luna $0.20 / $1.20 per M; gpt-5.5 $5 / $30).
+- **[V]** Prices from `src/lib/ai/prices.json` (moved from `benchmark/prices.json` on 7 Dec so the runtime budget and the AIB share one list) (luna $0.20 / $1.20 per M; gpt-5.5 $5 / $30).
 - **[H]** The size of production windows (Zana ≈ 45–60k tokens per 14 days) is an estimate from message counts.
 
 **Sample sizes and thresholds [R]:**
@@ -571,3 +571,37 @@ The suites run were `src/lib/conversations` and `src/lib/ai`: 508 passed. The fu
 **Divergences, both on paths strict structured output makes unreachable:**
 - A *completed but empty* answer is now recorded as `suggestion_incomplete`, where it was `model_failed`. Both are failures, and the route answers 503 either way.
 - An answer that does not match the strict schema now fails the suggestion, where it gave no action.
+
+## 17. Local implementation status (7 Dec 2026, branch feat/proactive-2a, not merged)
+
+What exists, locally only (no paid call, no production migration, nothing switched on):
+
+- **Baseline.**
+  - The baseline is frozen at tag `baseline/recommendation-2026-12-07` (= bca375ab, local).
+  - Its manifest is `benchmark/baselines/recommendation-2026-12-07.json`.
+  - `benchmark/baseline-manifest.test.ts` keeps the `attention.recommend.*` scenarios unchanged.
+- **Shared budget (§10, §11).**
+  - Migration `20261208120000_ai_budget.sql`: reserve, then settle or release, then expire, under an advisory lock per business and scope.
+  - `src/lib/ai/budget.ts#withModelBudget` fails closed.
+  - `measureAiUsage` measures the cost the call actually incurs.
+  - The disposable-PostgreSQL harness `scripts/ai/test-budget-sql.py` passes 21/21 checks.
+  - Evaluation runs keep their own AIB run budget, with the same price list.
+- **2A "Kupto rastin".**
+  - The contract and checks are in `attention-understanding.ts`: four outcomes plus `failed`, offered steps only, verbatim customer quotes.
+  - The service is `attention-understanding-service.ts`, with reuse keyed by the item, the newest message, the contract and the prompt hash.
+  - The route is `POST /api/business-assistant/attention/understand`.
+  - The admin switch is `set_attention_understanding`.
+  - The UI is in Aktiviteti's item detail.
+  - Migration `20261208130000_attention_understanding.sql`; its harness passes 22/22 checks.
+- **AIB.**
+  - The `understand` adapter mode runs the same `readUnderstanding` as the service.
+  - 11 contract replay cases pass. They prove the server path only.
+  - 16 live-only cases have not been evaluated.
+  - The held-out specification is in `docs/audits/proactive-2a-heldout-spec.md`; no held-out cases exist yet.
+- **Discovery harness.**
+  - `benchmark/discovery/pipeline.ts` runs the reading, then the merge, then the verifier.
+  - It is scored by `score.ts`.
+  - Its tests run on hand-written replay.
+  - The live runner `discovery.aib.ts` refuses without `AIB_MODE=live AIB_ALLOW_PAID=1`.
+
+Not yet measured: any intelligence (live development run, held-out run), cost per reading, owner usefulness.
