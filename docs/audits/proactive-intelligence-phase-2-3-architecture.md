@@ -472,6 +472,7 @@ Basis:
 | P3-2 | Held-out cases by an independent author; anonymized production windows | Owner approval for using production messages in evaluation |
 | 2B | Selective automatic reasoning per kind | Measured 2A value per kind (§3.4) |
 | P3-3 | Phase 3 runtime behind the pilot allowlist | §9.5 thresholds met, held-out included |
+| P3-R | Runtime built locally on 7 Dec (read-only, off by default, migration unapplied); activation checklist in `proactive-3-semantic-discovery.md` §9 | Activation still needs P3-L, held-out and approval |
 
 ---
 

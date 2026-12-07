@@ -1,10 +1,11 @@
 /**
- * The discovery harness, live (Phase 3 evaluation only; nothing in the app runs discovery):
+ * The discovery harness, live: the runtime discovery pipeline (src/lib/business-assistant/attention-findings.ts, the
+ * code the weekly job runs) on the P3-0 cases.
  *   AIB_DISCOVERY=1 AIB_MODE=live AIB_ALLOW_PAID=1 yarn aib benchmark/discovery/discovery.aib.ts
- * Refused without those flags and a real model key. Each case runs the reading, merge and verifier through the Model
- * Port; the result is scored by score.ts under every support policy. AIB_MAX_USD caps the run (default 2 USD).
- * The judge's questions (does a statement say what its quotes show) are listed, not answered: a pass here is not
- * evidence that the model discovers anything a person would find useful.
+ * Refused without those flags and a real model key, so never run without approval. Each case runs the reading, merge
+ * and verifier through the Model Port; the result is scored by score.ts under every support policy. AIB_MAX_USD caps
+ * the run (default 2 USD). The judge's questions (does a statement say what its quotes show) are listed, not answered:
+ * a pass here is not evidence that the model discovers anything a person would find useful.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -34,6 +35,7 @@ it.skipIf(process.env.AIB_DISCOVERY !== "1")("discovery harness (live)", async (
     const cost = costOf(scope.calls, prices) ?? 0;
     spent += cost;
     results.push({ caseId: c.id, calls: scope.calls.length, usd: cost, trace: run.trace,
+      dropped: run.dropped,
       ...(run.ok ? { output: run.output, scores: POLICIES.map(policy => scoreCase(c, run.output, policy, run.read)) } : { failure: run.failure, stage: run.stage }) });
   }
   const out = path.resolve(process.env.AIB_OUT ?? path.resolve(__dirname, "../reports"), `discovery-${new Date().toISOString().replace(/[:.]/g, "-")}`);

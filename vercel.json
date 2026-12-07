@@ -11,6 +11,10 @@
       "schedule": "0 7 * * *"
     },
     {
+      "path": "/api/cron/attention-findings",
+      "schedule": "30 4 * * *"
+    },
+    {
       "path": "/api/cron/business-discovery",
       "schedule": "0 3 * * *"
     },

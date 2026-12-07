@@ -78,6 +78,10 @@ const ROUTES: Record<string, Entry> = {
   },
   "api/business-assistant/attention/detail": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "loadAttentionDetail"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/attention/understand": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "authorizeAttentionSource"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  "api/business-assistant/attention/findings": {
+    GET: { kind: "business", via: ["@/lib/business-assistant/attention-findings-service", "loadFindings"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+    POST: { kind: "business", via: ["@/lib/business-assistant/attention-findings-service", "recordFindingChoice"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  },
   "api/business-assistant/attention/reading-feedback": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "authorizeAttentionSource"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/briefing": { kind: "business", via: ["@/lib/business-assistant/briefing", "loadBriefing"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/capability-activation": { kind: "business", checks: ["requireBusinessAccess"] },
@@ -127,6 +131,7 @@ const ROUTES: Record<string, Entry> = {
   "api/conversation-training": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/cron/account-deletions": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/booking-reminders": { kind: "cron", checks: ["CRON_SECRET"] },
+  "api/cron/attention-findings": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/business-attention": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/business-discovery": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/campaigns": { kind: "cron", checks: ["CRON_SECRET"] },

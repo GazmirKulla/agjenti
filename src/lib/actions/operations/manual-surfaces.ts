@@ -33,6 +33,7 @@ export const manualSurfaces = {
   "src/app/api/admin/businesses/[id]/attention-auto-reading/route.ts#POST": { exception: "Only a platform administrator chooses which flagged items are read automatically for a business (controlled rollout and model cost)." },
   "src/app/api/admin/businesses/[id]/attention-understanding/route.ts#POST": { exception: "Only a platform administrator switches the case reading on for a business (controlled rollout and model cost)." },
   "src/app/api/business-assistant/attention/understand/route.ts#POST": { exception: "Read-only for the business: the owner asks for a reading of one case; nothing is executed and the reading is stored only to reuse and measure it." },
+  "src/app/api/business-assistant/attention/findings/route.ts#POST": { exception: "A member's judgement of a discovery finding (useful, incorrect, not important), kept only to measure its usefulness; it changes no business record and has nothing for the Assistant to do." },
   "src/app/api/business-assistant/attention/reading-feedback/route.ts#POST": { exception: "The owner's rating of a reading, kept only to measure its value; it changes no business record and has nothing for the Assistant to do." },
   "src/app/admin/businesses/page.tsx#createBusiness": {"exception": "Platform provisioning uses administrator-only limits and billing policy."},
   "src/app/admin/businesses/page.tsx#addMember": {"exception": "Membership changes are security administration."},

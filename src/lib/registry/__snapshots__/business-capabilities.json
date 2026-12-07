@@ -1924,6 +1924,21 @@
         "src/lib/business-assistant/attention-understanding-service.ts"
       ]
     },
+    "assistant.attention_findings": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Zbulimet javore nga bisedat e klientëve (lexim, verifikim, ruajtje)",
+      "entry": null,
+      "exits": {
+        "findings": "success",
+        "none": "success",
+        "unobserved": "neutral",
+        "failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/attention-findings-service.ts"
+      ]
+    },
     "assistant.message_blocks": {
       "agent": "assistant",
       "module": "assistant",

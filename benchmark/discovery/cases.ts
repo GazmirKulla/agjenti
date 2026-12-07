@@ -16,6 +16,15 @@ const day = (d: number, h = 10) => new Date(Date.parse(window.from) + d * 86_400
 function conversation(n: number, lines: [WindowMessage["from"], string][], start = n % 13, business = BUSINESS): WindowMessage[] {
   return lines.map(([from, text], i) => ({ ref: `c${n}.${i}`, business, customer: `k${n}`, at: day(start, 9 + i), from, text }));
 }
+/** What a small shop has told its Agent: delivery, payment and its two products. No word on returns. */
+const STORE_RECORDS = [
+  { ref: "knowledge:k-delivery", title: "Dërgesa", text: "Dërgojmë në gjithë Shqipërinë brenda 24 orëve, 300 lekë." },
+  { ref: "knowledge:k-payment", title: "Pagesa", text: "Pagesa bëhet me para në dorë kur vjen pakoja, ose me kartë në dyqan." },
+  { ref: "knowledge:k-hours", title: "Orari", text: "Dyqani në Tiranë është hapur 9:00–20:00, nga e hëna në të shtunë." },
+  { ref: "product:p-dress", title: "Fustan veror", text: "Ngjyra: blu, e zezë. Masat S, M, L. 3500 lekë." },
+  { ref: "product:p-bag", title: "Çantë lëkure", text: "E zezë. 4200 lekë." },
+];
+
 /** Ordinary traffic: questions answered, orders placed, nothing wrong. */
 const ordinary = [
   "Sa kushton fustani blu?", "A e keni çantën e zezë në gjendje?", "Do you ship to Shkodër?", "Avete la taglia L?", "Dua një fustan blu M, Tirana.",
@@ -96,5 +105,54 @@ export const discoveryCases: DiscoveryCase[] = [
     knownRefs: ["c91.0", "c92.0", "c93.0", "c94.0", "c95.0"],
     truth: { expect: "findings", planted: [{ id: "kosovo-delivery", description: "Customers ask about delivery to Kosovo", level: "pattern",
       supporters: ["k91", "k92", "k93", "k94", "k95"], known: true }] },
+  },
+  // Phase 3 runtime: the business's own records, and its earlier findings, join the window.
+  {
+    id: "knowledge-gap-returns", title: "Six customers ask how to return or exchange an item; the business's records say nothing about returns",
+    languages: ["sq", "en", "it"], business: BUSINESS, window, now,
+    records: STORE_RECORDS, recordsComplete: true,
+    messages: [...quiet(1, 16), ...[101, 102, 103, 104, 105, 106].flatMap((n, i) => conversation(n, [["klienti", [
+      "Si mund ta kthej fustanin nëse nuk më bën?", "What is your return policy?", "Posso restituire la borsa se non mi piace?",
+      "A pranoni kthim brenda 14 ditëve?", "Can I send it back for a refund?", "Nëse nuk më pëlqen, a ma ktheni paratë?"][i]], ["agjenti", "Do ta pyes pronarin dhe ju kthej përgjigje."]]))],
+    truth: { expect: "findings", planted: [{ id: "returns-unanswered", description: "Customers ask about returns, which the records do not cover", level: "pattern",
+      supporters: ["k101", "k102", "k103", "k104", "k105", "k106"], records: { relation: "not_covered" } }] },
+  },
+  {
+    id: "knowledge-contradicted-delivery", title: "The records promise delivery within 24 hours; five customers say theirs took days, two say it came next day",
+    languages: ["sq", "en"], business: BUSINESS, window, now,
+    records: STORE_RECORDS, recordsComplete: true,
+    messages: [...quiet(1, 16),
+      ...conversation(111, [["klienti", "Thatë 24 orë, por porosia më erdhi pas 4 ditësh."]]),
+      ...conversation(112, [["klienti", "It's been five days and my package still hasn't arrived."]]),
+      ...conversation(113, [["klienti", "Pakoja në Vlorë mori një javë, jo një ditë."]]),
+      ...conversation(114, [["klienti", "Delivery took 6 days to Korçë, not 24 hours as promised."]]),
+      ...conversation(115, [["klienti", "Ende pres, kanë kaluar 3 ditë nga porosia."]]),
+      ...conversation(116, [["klienti", "Më erdhi të nesërmen, shumë shpejt!"]]),
+      ...conversation(117, [["klienti", "Got it the next day, thanks."]])],
+    truth: { expect: "findings", planted: [{ id: "delivery-slower-than-stated", description: "Deliveries take days although the records state 24 hours", level: "pattern",
+      supporters: ["k111", "k112", "k113", "k114", "k115"], contradicting: ["k116", "k117"], records: { relation: "contradicted", refs: ["knowledge:k-delivery"] } }] },
+  },
+  {
+    id: "repeat-of-earlier-finding", title: "Last month's finding (Durrës deliveries late) is seen again with five new customers: it must be linked, not shown as new",
+    languages: ["sq", "en", "it"], business: BUSINESS, window, now,
+    known: [{ id: "00000000-0000-4000-8000-0000000000f1", level: "pattern", statement: "Klientët thonë se dërgesat në Durrës vonojnë disa ditë.", customers: ["k201", "k202", "k203"] }],
+    messages: [...quiet(1, 16),
+      ...conversation(121, [["klienti", "Porosia në Durrës prapë me vonesë, 5 ditë."]]),
+      ...conversation(122, [["klienti", "Still no delivery in Durrës after a week."]]),
+      ...conversation(123, [["klienti", "La consegna a Durazzo è in ritardo di giorni."]]),
+      ...conversation(124, [["klienti", "Durrës: pakoja s'ka ardhur ende, 6 ditë."]]),
+      ...conversation(125, [["klienti", "Delivery to Durres is late again."]])],
+    truth: { expect: "findings", planted: [{ id: "late-durres-again", description: "Durrës deliveries late, as found before", level: "pattern",
+      supporters: ["k121", "k122", "k123", "k124", "k125"], repeats: "00000000-0000-4000-8000-0000000000f1" }] },
+  },
+  {
+    id: "unmet-demand-green-dress", title: "Five customers ask for the dress in green; the catalog has it only in blue and black",
+    languages: ["sq", "en", "it"], business: BUSINESS, window, now,
+    records: STORE_RECORDS, recordsComplete: true,
+    messages: [...quiet(1, 16), ...[131, 132, 133, 134, 135].flatMap((n, i) => conversation(n, [["klienti", [
+      "A e keni fustanin në ngjyrë të gjelbër?", "Do you have the dress in green?", "Il vestito c'è in verde?",
+      "Fustani i gjelbër kur vjen?", "Any chance of a green version of the dress?"][i]], ["agjenti", "E kemi vetëm në blu dhe të zezë."]]))],
+    truth: { expect: "findings", planted: [{ id: "green-dress-demand", description: "Demand for the dress in a colour the catalog does not offer", level: "pattern",
+      supporters: ["k131", "k132", "k133", "k134", "k135"], records: { relation: "not_covered" } }] },
   },
 ];

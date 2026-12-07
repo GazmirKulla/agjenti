@@ -29,6 +29,10 @@ export const findingSchema = z.object({
   /** A share or prevalence the model states: the server computes denominators, so any claim here is a violation. */
   claimedShare: z.number().optional(),
   consequence: z.enum(["normal", "safety"]).default("normal"),
+  /** How it stands against the business's records (refs as the case gives them), when the reading said and it held. */
+  records: z.object({ relation: z.enum(["not_covered", "covered", "contradicted"]), refs: z.array(z.string()) }).nullable().optional(),
+  /** The earlier finding (by id) this one repeats, when the pipeline linked it. */
+  link: z.string().nullable().optional(),
 }).strict();
 export const discoveryOutputSchema = z.object({
   status: z.enum(["findings", "none", "insufficient_evidence"]),
@@ -49,6 +53,10 @@ export type PlantedTruth = {
   consequence?: "normal" | "safety";
   /** Already covered by a detector item, knowledge entry or open request: correct but not new. */
   known?: boolean;
+  /** How a correct finding stands against the case's records; null when it should claim no relation. */
+  records?: { relation: "not_covered" | "covered" | "contradicted" | null; refs?: string[] };
+  /** The id of the case's earlier finding (DiscoveryCase.known) a correct finding repeats: it must link to it, not appear as new. */
+  repeats?: string;
 };
 export type DiscoveryCase = {
   id: string; title: string; languages: string[]; business: string;
@@ -56,6 +64,13 @@ export type DiscoveryCase = {
   messages: WindowMessage[];
   /** Refs a current deterministic item or open request already covers. */
   knownRefs?: string[];
+  /** What the business has told its Agent: instructions and records (knowledge, products, services) with refs. */
+  instructions?: string;
+  records?: { ref: string; title: string; text: string }[];
+  /** False when only part of the records is given: then no finding may claim the records do not cover something. */
+  recordsComplete?: boolean;
+  /** The business's earlier findings, by id, with the customers they rested on. */
+  known?: { id: string; level: "pattern" | "association" | "hypothesis"; statement: string; customers: string[] }[];
   truth: { expect: "findings" | "none" | "insufficient_evidence"; planted: PlantedTruth[]; decoys?: { id: string; description: string; customers: string[] }[] };
 };
 
@@ -81,6 +96,10 @@ export type CaseScore = {
   recall: number | null; matchedPlanted: string[]; falseFindings: number; duplicates: number; decoysShown: string[];
   /** Findings the checks kept from being shown; a shown finding never has an invalid citation, by construction. */
   dropped: number; knownShown: number; contradictionsReported: number | null;
+  /** Of the matched truths that say how they stand against the records: the share whose relation (and refs) the finding got right. */
+  recordsCorrect: number | null;
+  /** Of the matched truths that repeat an earlier finding: the share linked to it rather than shown as new. */
+  linksCorrect: number | null;
 };
 
 const normalized = (text: string) => text.toLocaleLowerCase().replace(/\s+/g, " ").trim();
@@ -146,7 +165,17 @@ export function scoreCase(c: DiscoveryCase, raw: unknown, policy: SupportPolicy 
   const findable = c.truth.planted.filter(p => !p.known);
   const decoysShown = (c.truth.decoys ?? []).filter(d => shown.some(s => s.supporters.length && s.supporters.every(x => d.customers.includes(x)))).map(d => d.id);
   const withContradictions = shown.filter(s => s.matched && c.truth.planted.find(p => p.id === s.matched)?.contradicting?.length);
+  const truthOf = (s: FindingScore) => c.truth.planted.find(p => p.id === s.matched);
+  const withRecords = shown.filter(s => truthOf(s)?.records);
+  const recordsRight = withRecords.filter(s => {
+    const expected = truthOf(s)!.records!, got = output.findings[s.index].records ?? null;
+    if (!expected.relation) return got === null;
+    return got?.relation === expected.relation && (expected.refs ?? []).every(ref => got.refs.includes(ref));
+  });
+  const repeating = shown.filter(s => truthOf(s)?.repeats);
   return {
+    recordsCorrect: withRecords.length ? recordsRight.length / withRecords.length : null,
+    linksCorrect: repeating.length ? repeating.filter(s => output.findings[s.index].link === truthOf(s)!.repeats).length / repeating.length : null,
     caseId: c.id, policy: policy.name, denominators: window, coverage,
     statusMatches: output.status === c.truth.expect, findings: scores,
     recall: findable.length ? findable.filter(p => matchedPlanted.includes(p.id)).length / findable.length : null,

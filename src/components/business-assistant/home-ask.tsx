@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
 import { AssistantAttention } from "./attention";
+import { AttentionFindings } from "./attention-findings";
 import { useAssistantWorkspace } from "./workspace";
 import { PersonalAssistantAvatar } from "./personal-assistant";
 
@@ -33,5 +34,8 @@ export function HomeAsk() {
 /** Aktiviteti: the open follow-ups, with the owner's feedback on each. */
 export function ActivityAttention({ slug }: { slug: string }) {
   const assistant = useAssistantWorkspace();
-  return <AssistantAttention slug={slug} active={!assistant?.open} onResume={id => assistant?.resumeRef.current?.(id)} />;
+  return <>
+    <AssistantAttention slug={slug} active={!assistant?.open} onResume={id => assistant?.resumeRef.current?.(id)} />
+    <AttentionFindings slug={slug} />
+  </>;
 }
