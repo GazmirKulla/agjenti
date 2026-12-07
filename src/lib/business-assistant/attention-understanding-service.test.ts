@@ -16,6 +16,7 @@ function client() {
         eq: (column: string, value: unknown) => { query.filters.push(["eq", column, value]); return builder; },
         neq: (column: string, value: unknown) => { query.filters.push(["neq", column, value]); return builder; },
         is: (column: string, value: unknown) => { query.filters.push(["is", column, value]); return builder; },
+        gte: (column: string, value: unknown) => { query.filters.push(["gte", column, value]); return builder; },
         insert: (row: Record<string, unknown>) => { query.insert = row; return builder; },
         single: answer, maybeSingle: answer,
         then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => answer().then(resolve, reject),
@@ -37,6 +38,8 @@ let context: Record<string, unknown>;
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => service }));
 vi.mock("@/lib/ai/model", () => ({ structured }));
 vi.mock("@/lib/ai/budget", () => ({ withModelBudget }));
+let model = "gpt-5.6-luna";
+vi.mock("@/lib/ai/model-choice", () => ({ effectiveModel: async () => model }));
 vi.mock("@/lib/ai/prompts/files", () => ({ prompt: () => "instructions v1" }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents }));
 vi.mock("@/lib/conversations/context", () => ({ loadConversationContext: async () => context }));
@@ -48,7 +51,9 @@ vi.mock("@/lib/discovery/business-process", () => ({ businessProcessContext: () 
 vi.mock("@/lib/orchestration/grounding-context", () => ({ processGroundingContext: async () => ({ products: [], services: [] }) }));
 
 const { understandAttentionItem: understand } = await import("./attention-understanding-service");
-const access = () => ({ db: userDb, userId: "u1", businessId: "b1", source: { kind: "conversation", id: CONVERSATION }, conversationId: CONVERSATION }) as never;
+let user = "u1";
+let conversation: string | null = CONVERSATION;
+const access = () => ({ db: userDb, userId: user, businessId: "b1", source: { kind: "conversation", id: CONVERSATION }, conversationId: conversation }) as never;
 const understandAttentionItem = (slug: string, item: string) => understand(access(), slug, item);
 
 const messages = [
@@ -58,23 +63,28 @@ const messages = [
 const stored: Record<string, unknown>[] = [];
 const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", need: null, missing: null };
 
-function database({ switchedOn = true, reuse = null as Record<string, unknown> | null, conflict = false } = {}): Handler {
+/** Stored rows answer later reads through the same filters the service sends, as the database would. */
+let clock = "2026-12-07T09:00:00.000Z";
+function database({ switchedOn = true } = {}): Handler {
   return query => {
     if (query.table === "businesses") return { data: { attention_understanding: switchedOn }, error: null };
     if (query.table === "messages") return { data: [...messages], error: null };
     if (query.insert) {
-      if (conflict) return { data: null, error: { code: "23505" } };
-      stored.push(query.insert);
-      return { data: { created_at: "2026-12-07T09:00:00Z" }, error: null };
+      stored.push({ ...query.insert, created_at: clock });
+      return { data: { created_at: clock }, error: null };
     }
-    return { data: reuse, error: null };
+    const hit = stored.filter(row => query.filters.every(([op, column, value]) =>
+      op === "eq" ? row[column] === value : op === "neq" ? row[column] !== value : op === "is" ? row[column] === value : String(row[column]) >= String(value)))
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+    return { data: hit ?? null, error: null };
   };
 }
 const filter = (table: string, column: string) => queries.filter(q => q.table === table).map(q => q.filters.find(f => f[1] === column)?.[2]);
 const events = () => recordCapabilityEvents.mock.calls.map(([e]) => e[0].point);
 
 beforeEach(() => {
-  queries.length = 0; stored.length = 0;
+  queries.length = 0; stored.length = 0; user = "u1"; conversation = CONVERSATION; model = "gpt-5.6-luna";
+  clock = new Date().toISOString();
   structured.mockReset(); withModelBudget.mockReset(); recordCapabilityEvents.mockReset();
   withModelBudget.mockImplementation(async (_spec, call: () => Promise<unknown>) => call());
   userDb.rpc.mockReset().mockResolvedValue({ data: true, error: null });
@@ -102,6 +112,7 @@ describe("understandAttentionItem", () => {
       outcome: "action_recommended", action_id: "reply", evidence: "A e keni xhaketën në M?", failure: null })]);
     expect(filter("messages", "business_id")).toEqual(["b1"]);
     expect(filter("business_attention_understandings", "business_id")).toEqual(["b1", undefined]);
+    expect(stored[0].context_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(withModelBudget.mock.calls[0][0]).toMatchObject({ businessId: "b1", scope: "attention.understand", role: "assistant" });
     expect(events()).toEqual(["action_recommended"]);
   });
@@ -131,23 +142,60 @@ describe("understandAttentionItem", () => {
     expect((await understandAttentionItem("s", SOURCE)).understanding).toEqual({ outcome: "failed", failure: "timeout" });
   });
 
-  it("reuses the stored reading for the same conversation state without asking the model again", async () => {
-    handle = database({ reuse: { outcome: "action_recommended", action_id: "reply", action_label: "x", action_href: "/old", reason: "r", evidence: "A e keni xhaketën në M?",
-      need: null, missing: null, based_on: "m2", created_at: "2026-12-07T08:00:00Z" } });
-    const result = await understandAttentionItem("s", SOURCE);
-    expect(result).toMatchObject({ reused: true, understanding: { action: { id: "reply", href: `/b/s/inbox/${CONVERSATION}` } } });
-    expect(withModelBudget).not.toHaveBeenCalled();
-    expect(stored).toEqual([]);
-    const reuse = queries.find(q => q.table === "business_attention_understandings")!;
-    expect(reuse.filters).toEqual(expect.arrayContaining([["eq", "based_on", "m2"], ["neq", "outcome", "failed"], ["eq", "business_id", "b1"]]));
-    expect(events()).toEqual(["reused"]);
+  it("reuses this person's reading for the same conversation state without asking the model again", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    await understandAttentionItem("s", SOURCE);
+    const again = await understandAttentionItem("s", SOURCE);
+    expect(again).toMatchObject({ reused: true, understanding: { action: { id: "reply", href: `/b/s/inbox/${CONVERSATION}` } } });
+    expect(structured).toHaveBeenCalledOnce();
+    expect(stored).toHaveLength(1);
+    expect(events()).toEqual(["action_recommended", "reused"]);
   });
 
-  it("reads again when the stored step is no longer offered", async () => {
-    handle = database({ reuse: { outcome: "action_recommended", action_id: "update_order:9", action_label: "x", action_href: "/old", reason: "r",
-      evidence: "A e keni xhaketën në M?", need: null, missing: null, based_on: "m2", created_at: "2026-12-07T08:00:00Z" } });
+  it("never reuses another person's reading: it was written from what they may see", async () => {
     structured.mockResolvedValue({ ok: true, value: recommend });
+    await understandAttentionItem("s", SOURCE);
+    user = "u2";
     expect((await understandAttentionItem("s", SOURCE)).reused).toBe(false);
-    expect(structured).toHaveBeenCalledOnce();
+    expect(structured).toHaveBeenCalledTimes(2);
+    expect(stored.map(r => r.user_id)).toEqual(["u1", "u2"]);
+  });
+
+  it("reads again when the conversation's state, the steps offered, the agent or the model change without a new message", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    await understandAttentionItem("s", SOURCE);
+    context = { ...context, orders: [{ id: "o1", orderNumber: 7, status: "confirmed", statusLabel: "Konfirmuar", items: [], createdAt: "2026-12-06T10:00:00Z" }] };
+    await understandAttentionItem("s", SOURCE);
+    context = { ...context, conversation: { id: CONVERSATION, status: "paused" } };
+    await understandAttentionItem("s", SOURCE);
+    model = "gpt-5.5";
+    await understandAttentionItem("s", SOURCE);
+    expect(structured).toHaveBeenCalledTimes(4);
+    expect(new Set(stored.map(r => r.context_hash)).size).toBe(4);
+  });
+
+  it("reads again once the stored reading is older than the time limit (catalog and knowledge may have changed)", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    clock = new Date(Date.now() - 25 * 3_600_000).toISOString();
+    await understandAttentionItem("s", SOURCE);
+    clock = new Date().toISOString();
+    expect((await understandAttentionItem("s", SOURCE)).reused).toBe(false);
+  });
+
+  it("answers an order without a conversation with its own failure, stored without a conversation", async () => {
+    conversation = null;
+    expect((await understandAttentionItem("s", `order:${CONVERSATION}`)).understanding).toEqual({ outcome: "failed", failure: "no_conversation" });
+    expect(stored[0]).toMatchObject({ outcome: "failed", failure: "no_conversation", conversation_id: null, context_hash: null });
+    expect(withModelBudget).not.toHaveBeenCalled();
+  });
+
+  it("never touches the attention item: a failure writes only its own reading and event", async () => {
+    structured.mockResolvedValue({ ok: false, reason: "provider" });
+    await understandAttentionItem("s", SOURCE);
+    withModelBudget.mockResolvedValueOnce({ ok: false, reason: "budget_exhausted" });
+    await understandAttentionItem("s", SOURCE);
+    const written = queries.filter(q => q.insert).map(q => q.table);
+    expect(written).toEqual(["business_attention_understandings", "business_attention_understandings"]);
+    expect(new Set(queries.map(q => q.table))).toEqual(new Set(["businesses", "messages", "business_attention_understandings"]));
   });
 });

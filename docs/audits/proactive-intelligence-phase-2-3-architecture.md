@@ -588,7 +588,7 @@ What exists, locally only (no paid call, no production migration, nothing switch
   - Evaluation runs keep their own AIB run budget, with the same price list.
 - **2A "Kupto rastin".**
   - The contract and checks are in `attention-understanding.ts`: four outcomes plus `failed`, offered steps only, verbatim customer quotes.
-  - The service is `attention-understanding-service.ts`, with reuse keyed by the item, the newest message, the contract and the prompt hash.
+  - The service is `attention-understanding-service.ts`. A reading is reused only for the same person, item, newest message, contract, prompt and context hash (orders, bookings, processes, open questions, agent state, offered steps, model), for at most 24 hours, so catalog and knowledge changes reach it by then (review P0 fixes, 7 Dec).
   - The route is `POST /api/business-assistant/attention/understand`.
   - The admin switch is `set_attention_understanding`.
   - The UI is in Aktiviteti's item detail.

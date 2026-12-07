@@ -273,7 +273,7 @@ export function AssistantAttention({ slug, active, onResume }: {
               <Link className="btn btn-ghost" href={`${basePath(selected)}/inbox/${encodeURIComponent(selected.subject.conversationId)}`} onClick={() => void tell(selected, { state: "acknowledged" })}>Hap bisedën</Link>}
             {canGiveFeedback && <button type="button" className="btn btn-ghost" disabled={saving === selected.id} onClick={() => choose(selected, { state: "snoozed" })}>Më kujto nesër</button>}
           </div>
-          {snapshot.understanding && isDetector(selected.kind) && <CaseUnderstanding key={selected.id} slug={slug} item={selected} />}
+          {snapshot.understanding && isDetector(selected.kind) && (selected.kind !== "stalled_order" || selected.subject?.conversationId) && <CaseUnderstanding key={selected.id} slug={slug} item={selected} />}
           {canGiveFeedback && <div className="attention-feedback" role="group" aria-label="A ishte e vlefshme kjo?">
             <span>A ishte e vlefshme?</span>
             {selected.feedback === "useful" ? <span>✓ E shënove të dobishme</span>

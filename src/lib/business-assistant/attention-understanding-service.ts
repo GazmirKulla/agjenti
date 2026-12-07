@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { withModelBudget } from "@/lib/ai/budget";
+import { effectiveModel } from "@/lib/ai/model-choice";
 import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { loadConversationContext } from "@/lib/conversations/context";
@@ -20,9 +21,10 @@ import {
 
 /**
  * "Kupto rastin": run once when the owner asks, for one attention item, only where the business has it switched on
- * (businesses.attention_understanding, off by default). The same reading is reused while the conversation, the item,
- * the contract and the prompt are unchanged; a failure is stored for measurement but never reused, and never changes
- * the attention item itself. The model call runs inside the business's daily budget and is refused when the budget
+ * (businesses.attention_understanding, off by default). A reading is reused only for the same person, item, newest
+ * message, contract, prompt and context (the conversation's orders, bookings, processes, open questions and agent state,
+ * the steps this person may open and the model), and for at most READING_TTL_HOURS, so catalog and knowledge changes
+ * reach it by then. A failure is stored for measurement but never reused, and never changes the attention item itself. The model call runs inside the business's daily budget and is refused when the budget
  * cannot be checked.
  */
 export const BUDGET_SCOPE = "attention.understand";
@@ -31,6 +33,8 @@ export const DEFAULT_DAILY_MICRO_USD = 200_000;
 const TIMEOUT_MS = 30_000;
 /** The catalog and process sent are cut to this, so the reserved estimate stays an upper bound. */
 const MAX_BUSINESS_CHARS = 30_000;
+/** The catalog and knowledge are not in the reuse key; a reading older than this is read again. */
+export const READING_TTL_HOURS = 24;
 
 export type UnderstandingResult = { understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string };
 
@@ -57,18 +61,14 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     point, ...(reason ? { reason } : {}), mode: "live", ...(conversationId ? { conversationId } : {}), durationMs: Date.now() - started }]);
   const finish = async (understanding: Understanding, basedOn: string | null): Promise<UnderstandingResult> => {
     const stored = await service.from("business_attention_understandings").insert(row(understanding, basedOn)).select("created_at").single();
-    if (stored.error?.code === "23505") {
-      // A concurrent request stored the same reading first: answer with that one.
-      const first = await reused(service, { businessId, sourceId, fingerprint, basedOn, promptHash }, null);
-      if (first) return first;
-    }
     if (stored.error) throw new BriefingError(503);
     await record(understanding.outcome, understanding.outcome === "failed" ? understanding.failure : understanding.outcome === "action_recommended" ? understanding.action.id.split(":")[0] : undefined);
     return { understanding, basedOn, reused: false, createdAt: stored.data.created_at };
   };
+  let contextHash: string | null = null;
   const row = (u: Understanding, basedOn: string | null) => ({
     business_id: businessId, user_id: userId, source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
-    contract: UNDERSTANDING_CONTRACT, prompt_hash: promptHash, outcome: u.outcome,
+    contract: UNDERSTANDING_CONTRACT, prompt_hash: promptHash, context_hash: contextHash, outcome: u.outcome,
     action_id: u.outcome === "action_recommended" ? u.action.id : null,
     action_label: u.outcome === "action_recommended" ? u.action.label : null,
     action_href: u.outcome === "action_recommended" ? u.action.href : null,
@@ -94,9 +94,18 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
   ]);
   if (!context || !waiting) return failed("unavailable", chat.basedOn);
   const offered = await allowedActions(db, businessId, offeredActions({ slug, conversationId, context, openQuestions: waiting }));
-  const key = { businessId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash };
-  // A stored reading holds while its step is still one this owner can open from the conversation as it is now.
-  const previous = await reused(service, key, offered);
+  const thisConversation = {
+    savedCustomer: context.customer.linked,
+    collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
+    orders: context.orders.map(o => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
+    bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
+    openQuestions: waiting.map(q => q.question),
+  };
+  const model = await effectiveModel(businessId, "assistant").catch(() => null);
+  // Everything this person's reading depends on that changes without a new message.
+  contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, thisConversation, offered }));
+  const key = { businessId, userId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash, contextHash };
+  const previous = await reused(service, key);
   if (previous) {
     await record("reused");
     return previous;
@@ -118,14 +127,7 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     const business = JSON.stringify({ products: sources.products, services: sources.services, businessProcess: businessProcessContext(journey.process) }).slice(0, MAX_BUSINESS_CHARS);
     return readUnderstanding({
       item, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business, businessId,
-      timeoutMs: Math.max(5_000, deadline - Date.now()),
-      thisConversation: {
-        savedCustomer: context.customer.linked,
-        collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
-        orders: context.orders.map(o => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
-        bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
-        openQuestions: waiting.map(q => q.question),
-      },
+      timeoutMs: Math.max(5_000, deadline - Date.now()), thisConversation,
     });
   });
   if (!answer.ok) return failed(answer.reason, chat.basedOn);
@@ -147,24 +149,23 @@ async function allowedActions(db: AttentionAccess["db"], businessId: string, act
 type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; action_label: string | null; action_href: string | null;
   reason: string | null; evidence: string | null; need: string | null; missing: string | null; based_on: string | null; created_at: string };
 
-/** The stored reading for the same item, conversation state, contract and prompt; never a failure. */
-async function reused(service: ReturnType<typeof createServiceSupabase>, key: { businessId: string; sourceId: string; fingerprint: string; basedOn: string | null; promptHash: string },
-  offered: OfferedAction[] | null): Promise<UnderstandingResult | null> {
+/**
+ * The stored reading of this person for the same item, newest message, contract, prompt and context, younger than
+ * READING_TTL_HOURS; never a failure. Never another person's: their reading was written from what they may see.
+ */
+async function reused(service: ReturnType<typeof createServiceSupabase>, key: { businessId: string; userId: string; sourceId: string; fingerprint: string;
+  basedOn: string | null; promptHash: string; contextHash: string }): Promise<UnderstandingResult | null> {
   let query = service.from("business_attention_understandings")
     .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,based_on,created_at")
-    .eq("business_id", key.businessId).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
-    .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).neq("outcome", "failed");
+    .eq("business_id", key.businessId).eq("user_id", key.userId).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
+    .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).eq("context_hash", key.contextHash).neq("outcome", "failed")
+    .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString());
   query = key.basedOn ? query.eq("based_on", key.basedOn) : query.is("based_on", null);
   const found = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (found.error) throw new BriefingError(503);
   const stored = found.data as StoredRow | null;
   if (!stored) return null;
   const understanding = fromRow(stored);
-  if (understanding?.outcome === "action_recommended" && offered) {
-    const still = offered.find(a => a.id === understanding.action.id);
-    if (!still) return null;
-    understanding.action = still;
-  }
   return understanding ? { understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at } : null;
 }
 

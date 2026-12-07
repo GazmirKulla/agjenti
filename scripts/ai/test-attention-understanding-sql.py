@@ -55,24 +55,29 @@ with tempfile.TemporaryDirectory(prefix="understanding-", dir="/tmp") as directo
         check("only that business", sql("select string_agg(attention_understanding::text, ',' order by id) from businesses") == "true,false")
         check("an unknown business is refused", "unknown_business" in sql(f"select set_attention_understanding('{UUID(int=99)}','{admin}',true)", "service_role"))
 
-        fp, ph = "a" * 32, "b" * 64
-        def insert(b=business, outcome="no_action_needed", based="NULL", extra="", values=""):
-            return sql(f"insert into business_attention_understandings(business_id,user_id,source_id,fingerprint,conversation_id,based_on,contract,prompt_hash,outcome{extra})"
-                       f" values ('{b}','{owner}','{source}','{fp}','{chat}',{based},'attention-understanding-1','{ph}','{outcome}'{values})", "service_role")
+        fp, ph, ch = "a" * 32, "b" * 64, "c" * 64
+        def insert(b=business, outcome="no_action_needed", based="NULL", extra="", values="", context=f"'{ch}'", conversation=f"'{chat}'"):
+            return sql(f"insert into business_attention_understandings(business_id,user_id,source_id,fingerprint,conversation_id,based_on,contract,prompt_hash,context_hash,outcome{extra})"
+                       f" values ('{b}','{owner}','{source}','{fp}',{conversation},{based},'attention-understanding-1','{ph}',{context},'{outcome}'{values})", "service_role")
 
         # Shape: a failure always says why, a recommendation always names its step.
         check("a reading is stored", insert() == "")
         check("failed needs its failure", "violates check" in insert(outcome="failed"))
         check("failure only on failed", "violates check" in insert(outcome="insufficient_evidence", based=f"'{UUID(int=7)}'", extra=",failure", values=",'timeout'"))
         check("a recommendation names its step", "violates check" in insert(outcome="action_recommended", based=f"'{UUID(int=8)}'"))
+        check("a reading needs its context hash", "violates check" in insert(context="NULL"))
+        check("a reading needs its conversation", "violates check" in insert(conversation="NULL"))
+        check("an order without a conversation is stored as its failure",
+              insert(outcome="failed", extra=",failure", values=",'no_conversation'", context="NULL", conversation="NULL") == "")
+        check("a malformed context hash is refused", "violates check" in insert(context="'xyz'"))
         check("a malformed source is refused", "violates check" in sql(
             f"insert into business_attention_understandings(business_id,user_id,source_id,fingerprint,conversation_id,contract,prompt_hash,outcome)"
             f" values ('{business}','{owner}','metric:x','{fp}','{chat}','c','{ph}','no_action_needed')", "service_role"))
 
-        # Reuse: one reading per business, item, conversation state, contract and prompt; failures never block a retry.
-        check("the same reading is stored once", "duplicate key" in insert())
+        # Reuse is the service's lookup (person, item, context, age), not a constraint: a later reading for the same key
+        # after the time limit, or two concurrent ones, are both kept.
+        check("a later reading with the same key is kept", insert() == "")
         check("failures repeat freely", insert(outcome="failed", extra=",failure", values=",'timeout'") == "" and insert(outcome="failed", extra=",failure", values=",'timeout'") == "")
-        check("a newer message is a new reading", insert(based=f"'{UUID(int=9)}'") == "")
         check("another business keeps its own reading for the same key", insert(b=other) == "")
 
         # Isolation: only the server reads and writes the table.
