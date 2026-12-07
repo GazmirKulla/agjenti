@@ -34,7 +34,10 @@ it.skipIf(process.env.AIB_DISCOVERY !== "1")("discovery harness (live)", async (
     const run = await withTransport(scope, () => discover(c));
     const cost = costOf(scope.calls, prices) ?? 0;
     spent += cost;
-    results.push({ caseId: c.id, calls: scope.calls.length, usd: cost, trace: run.trace,
+    // Each call's stage, tokens, latency and cost, so a report can split them by stage (reading, merge, verifier).
+    const modelCalls = scope.calls.map(call => ({ format: call.format, ok: call.ok, latencyMs: call.latencyMs, inputTokens: call.inputTokens,
+      cachedTokens: call.cachedTokens, outputTokens: call.outputTokens, usd: costOf([call], prices) }));
+    results.push({ caseId: c.id, calls: scope.calls.length, usd: cost, trace: run.trace, modelCalls,
       dropped: run.dropped,
       ...(run.ok ? { output: run.output, scores: POLICIES.map(policy => scoreCase(c, run.output, policy, run.read)) } : { failure: run.failure, stage: run.stage }) });
   }

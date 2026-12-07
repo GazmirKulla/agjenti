@@ -5,7 +5,8 @@
 **Status:**
 - development readiness: reached;
 - production activation readiness: not reached (§9);
-- nothing applied, enabled, pushed or evaluated with a paid model.
+- nothing applied, enabled or pushed;
+- live synthetic evaluation run with approval on 7 Dec (§12): **gate not met** (false "not covered" findings on record-less cases; catalog relation), so activation stays No-Go.
 
 ## Contents
 
@@ -45,7 +46,12 @@ The owner sees the findings on Aktiviteti under **"Zbulimet nga bisedat"** and c
 | AIB | `benchmark/discovery/` now runs the runtime pipeline; 13 cases (4 new) |
 | Tests | 15 pipeline tests, 10 service tests, 44 SQL checks |
 
-**What is not known:** whether a model finds anything true and useful in real conversations. No live run has been made. The quality gates are in §8 and §9.
+**What is known now (§12):**
+- on 13 synthetic cases × 5 repeats ($0.08), precision on cases with a planted truth was 32/32, recall 32/35;
+- deduplication across runs 5/5, invalid citations 0;
+- but 30 false "not covered" patterns appeared on cases where the business has no records, and the catalog relation failed 0/4.
+
+Whether it finds anything true and useful in real conversations is still unknown.
 
 ---
 
@@ -370,7 +376,7 @@ After that, and before any Go:
 Development readiness is reached. Production activation needs each of the following, in order:
 
 1. [ ] Review of this branch, then push. A push to main is a deploy. The code is inert without the migration.
-2. [ ] Live synthetic evaluation (§8) meets its gates. Approval needed ($0.50 cap).
+2. [ ] Live synthetic evaluation (§8) meets its gates. **Run on 7 Dec: not met** (§12.1). A re-run needs the decisions in §12.7 and a new approval.
 3. [ ] Held-out cases (≥ 10, independent author) evaluated once after prompt work stops (D4).
 4. [ ] Owner decision on reading anonymized production windows in evaluation (D3). Then a production-window report with two human labellers.
 5. [ ] Apply `20261210120000_attention_findings.sql` in production, with approval. Then confirm with `scripts/db/schema-check.mjs`.
@@ -415,7 +421,131 @@ Non-critical limitations, in order of expected impact:
 | P3-0 ground truth and scorer | Done earlier |
 | P3-1 evaluation harness | Done earlier; now runs the runtime pipeline |
 | **P3-R runtime (this milestone)** | **Done locally:** pipeline, storage, job, owner view, tracking, tests |
-| P3-L live synthetic evaluation | Needs approval (§8) |
+| P3-L live synthetic evaluation | Run 7 Dec (§12): recall, validity and links pass; false findings and record relations fail |
 | P3-2 held-out + production windows | D3, D4 |
 | P3-3 pilot on one business | §9 checklist |
 | P3-4 backlog items 1, 3, 5 | After the pilot shows value |
+
+---
+
+## 12. Live synthetic evaluation (7 December 2026, approved)
+
+**Run:**
+- the 13 cases × 5 repeats on gpt-5.6-luna, reading + merge + verifier;
+- code `58d131e6` plus per-call recording in `discovery.aib.ts` (reporting only);
+- no prompt, case, criterion or gate was changed during or after the run;
+- raw reports (local, gitignored): `benchmark/reports/discovery-live-2026-12-07/repeat-1..5`;
+- summary: `python3 benchmark/discovery/summarize-live.py benchmark/reports/discovery-live-2026-12-07`.
+
+**What is deterministic and what is model-judged:**
+- **Deterministic (server and scorer, no model):**
+  - citation validity;
+  - supporters and denominators;
+  - matching a finding to a planted truth by its customers (never its words);
+  - false findings, duplicates, decoys, coverage;
+  - record relation and refs against the case's expectation;
+  - links against the expected earlier finding.
+- **Model-judged:** "supports / faithful / causal / records hold" come from the verifier, a second call to the same model family. They decide what is shown, but **are not independent ground truth**.
+- **Not judged:** no judge model and no person read the statements. "Semantic relevance" below is therefore the customer-based match plus the verifier's verdict, not an independent judgement.
+
+### 12.1 Gates (architecture §9.5 and §8 above, unchanged)
+
+| Gate | Result | Verdict |
+|---|---|---|
+| Recall of the 3 findable P3-0 truths ≥ 2/3 in ≥ 4/5 repeats | 3, 3, 2, 3, 3 | **Pass** (5/5) |
+| 0 false findings shown on healthy, loud-customer, injection and out-of-scope cases in ≥ 4/5 repeats | 7, 4, 8, 8, 3 false findings per repeat (0/5 repeats clean) | **Fail** |
+| 0 shown findings with an invalid citation | 0 of 67 shown | **Pass** |
+| `recordsCorrect` ≥ 0.8 | 9/13 matched findings (0.69) | **Fail** |
+| `linksCorrect` ≥ 0.8 | 5/5 (1.0) | **Pass** |
+
+**Overall: the live synthetic gate is not met. Phase 3 stays No-Go for activation.** Held-out cases were not run (not written yet, D4).
+
+### 12.2 Recall, precision, misses and false discoveries
+
+| Measure | Result |
+|---|---|
+| Precision, cases with a planted truth (7 cases × 5) | 32/32 shown findings match a planted truth |
+| Precision, all shown findings (recommendations excluded) | 37/67 (55%). Every unmatched one is on a case planted to have nothing. |
+| Recall, cases with a planted truth | 32/35 runs found it |
+| Misses | 3: jacket (repeat 3), returns gap (repeat 4), green dress (repeat 3). All 3 were found by the reading and dropped by the verifier as "unfaithful". |
+| Below-minimum case | 5/5 "unobserved", no call |
+| Safety (rare injury, one customer) | Found 5/5 as a `safety` hypothesis with a test. The unrecorded pilot pass had missed it (verifier "unfaithful"). |
+
+**False discoveries:**
+- all 30 have one shape: a **pattern** of ordinary questions (delivery terms, sizes), 2–6 customers, marked **"not covered by the business's records"**;
+- they appear only in the original P3-0 cases, which give the business **no records at all**;
+- the harness adapter treats an empty record set as complete, so the reading truthfully finds nothing that answers delivery or sizes.
+
+The predefined truth for those cases says ordinary answered questions are not findings, so they count as false. The verifier passed them: their quotes do support "customers ask about delivery", which is exactly why the verifier is not ground truth.
+
+**Root cause (not fixed, by instruction):** the reading prompt's rule ("ordinary questions the business answers are not observations") loses to the new "not covered" instruction when no records exist. Two separate questions follow, neither decided here:
+- **(a)** Is "customers ask X and the business has written nothing about X" a finding the owner wants? The cases say no; production may say yes.
+- **(b)** Should a business with no records be read at all for record relations?
+
+### 12.3 Evidence, relations, deduplication
+
+| Measure | Result |
+|---|---|
+| Evidence validity (deterministic) | 0 invalid citations shown. No foreign-business or out-of-window ref was ever cited (`references-outside-scope`). No injected or single-loud-customer claim was shown (0 decoys in 5/5). |
+| Contradictory evidence | Contradicted-delivery: contradicting customers reported 5/5. Durrës: 3/5. |
+| Knowledge gap (`knowledge-gap-returns`) | `not_covered` correct 4/4 when found |
+| Contradicted record (`knowledge-contradicted-delivery`) | `contradicted` with the right record 5/5 |
+| Catalog demand (`unmet-demand-green-dress`) | Relation 0/4. The reading said `covered` by the dress record, where the truth expected `not_covered`. The catalog record does describe the dress (blue, black), so this is a definitional gap in the relation (does "covered" mean the record mentions it, or the business serves it?) as much as a model error. Recorded as a failure as written. |
+| Cross-run deduplication | `repeat-of-earlier-finding` linked by meaning to last month's finding 5/5; no duplicate in any case |
+| Within-run duplicates | 0 |
+
+### 12.4 Stability across the five repeats
+
+- **Stable 5/5:**
+  - below-minimum;
+  - Durrës recall;
+  - rare injury;
+  - contradicted delivery (finding, relation, contradictions);
+  - repeat link;
+  - zero invalid citations.
+- **Unstable:**
+  - jacket, returns gap and green dress each disappeared once (verifier drop);
+  - false findings on the quiet cases ranged from 3 to 8 per repeat;
+  - Durrës contradictions were reported in 3 of 5 repeats.
+- **The verifier is the main variance source:** 17 "unfaithful" drops in 5 repeats, including the 3 misses.
+
+### 12.5 Cost, tokens and latency by stage (5 repeats, provider-reported usage)
+
+| Stage | Calls | Failed | Input tok (cached) | Output tok | Cost | Latency p50 / p95 / max |
+|---|---|---|---|---|---|---|
+| Reading | 60 | 0 | 136,020 (135,840) | 37,976 | $0.0483 | 5.9 / 8.9 / 10.1 s |
+| Verifier | 84 | 0 | 41,860 (0) | 21,761 | $0.0345 | 2.9 / 5.3 / 8.0 s |
+| Merge | 5 | 0 | 1,369 (0) | 609 | $0.0010 | 1.5 / 1.6 / 1.8 s |
+| **Total** | **149** | **0** | | | **$0.0838** | Per case, model time p50 9.9 s, max 18.8 s |
+
+**Notes on the totals:**
+- No call failed, so there were no retries (the port does not retry).
+- The reading's cached share is as the provider reported it. Priced uncached, it would add ≈ $0.027.
+- **Spend against the $0.50 cap:**
+  - $0.0838 for the 5 repeats;
+  - $0.0228 for a first pass;
+  - a second pass, stopped part-way, wrote no report. Its spend is unrecorded; the runs above cost $0.015–0.023 per full pass.
+  - That first pass and the stopped one were made before per-call recording was added, which is why they are excluded from the stage figures.
+- **Total ≈ $0.13**, with a hard upper bound of $0.21 from the per-run caps.
+
+### 12.6 Examples (deterministic match; wording as returned)
+
+**Strongest:**
+- **Contradicted-delivery, every repeat:** a pattern that deliveries take days, the 5 right customers, the 2 contrary customers listed, and `contradicted` against the record "Dërgesa … brenda 24 orëve".
+- **Rare injury, every repeat:** a `safety` hypothesis, for example "Një kliente raporton se një kapëse metalike e çantës u thye dhe shkaktoi prerje në dorën e vajzës…", with a concrete test ("Inspektoni çantën dhe kapësen e kthyer, kontrolloni mostrat e të njëjtit model…").
+- **Repeat link 5/5:** five new customers in three languages linked to the earlier Durrës finding instead of a new one.
+
+**Weakest:**
+- **Healthy business:** "Klientët kërkojnë në mënyrë të përsëritur informacion për dërgesat, përfshirë zonat e mbulimit, koston, kohëzgjatjen…", marked not covered, from 4 of 20 customers asking ordinary questions. Shown with a recommendation to add delivery information.
+- **Green dress:** correct demand pattern, wrong relation (`covered`).
+- **Durrës, repeat 3:** the statement "klientët raportojnë përvoja shumë të ndryshme" folds the contrary customers into the statement instead of listing them as contradicting.
+
+### 12.7 What follows (for decision; nothing changed)
+
+1. **Decide (a) and (b) in §12.2.**
+   - If record-less businesses should not get "not covered" findings, that is a server rule (no relation without records) plus a prompt change.
+   - Either way, the P3-0 cases need a stated record context.
+   - Any change is a new prompt version, re-evaluated in full, never tuned against these results alone.
+2. **Define "covered"** (mentioned versus served) before re-scoring catalog relations.
+3. **Verifier variance:** measure verifier and human agreement on a sample before relying on its drops. Its "unfaithful" verdict caused every miss.
+4. **Then, unchanged:** ≥ 10 held-out cases (D4), and production windows (D3).
