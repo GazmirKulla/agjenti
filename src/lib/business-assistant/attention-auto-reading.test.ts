@@ -227,7 +227,7 @@ describe("the ready reading shown when the owner opens an item", () => {
     expect(await ready()).toMatchObject({ origin: "automatic", basedOn: "m-new", understanding: { outcome: "action_recommended", action: { id: "create_order" } } });
     const read = queries.find(q => q.table === "business_attention_understandings")!;
     expect(read.filters).toEqual(expect.arrayContaining([["is", "user_id", null], ["eq", "source_id", SOURCE], ["eq", "based_on", "m-new"],
-      ["eq", "contract", "attention-understanding-3"], ["neq", "outcome", "failed"]]));
+      ["eq", "contract", "attention-understanding-4"], ["neq", "outcome", "failed"]]));
     expect(viewer.rpc).toHaveBeenCalledWith("current_user_module_allowed", { p_business: "b1", p_module: "orders" });
     expect(caseState.mock.calls[0][0]).toMatchObject({ businessId: "b1", conversationId: uuid(5), kind: "unanswered_customer" });
   });

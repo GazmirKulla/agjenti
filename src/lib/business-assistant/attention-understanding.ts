@@ -14,7 +14,7 @@ import type { AttentionItem } from "./attention-model";
  * the attention item, which stays as the detector found it. Unlike the inbox reply suggestion ("which form to open
  * in this chat"), this says what the business should do about the situation, including what no action covers.
  */
-export const UNDERSTANDING_CONTRACT = "attention-understanding-3";
+export const UNDERSTANDING_CONTRACT = "attention-understanding-4";
 /** The reading's instructions; the service stores their hash with each reading. */
 export const understandingPrompt = () => prompt("asistenti/kuptimi-i-rastit");
 export const READING_FORMAT = "attention_understanding";
@@ -40,6 +40,8 @@ export const readingShape = z.object({
   action: z.string().nullable(),
   reason: z.string(),
   evidence: z.string().nullable(),
+  /** The number of the conversation line the quote is copied from (lines are numbered in the input); null without a quote. */
+  evidenceMessage: z.number().int().nullable(),
   /** What the quoted words show, and what they reply to when they reply to the business or the agent; null without a quote. */
   evidenceShows: z.string().nullable(),
   waitingOn: z.enum(WAITING_ON),
@@ -58,10 +60,13 @@ export const MAX_BASIS = 5;
 /** The business part of the input; records beyond it are left out whole and counted. */
 export const MAX_BUSINESS_CHARS = 40_000;
 
+/** A customer message as the reading sees it: its line number in the conversation, and its text. */
+export type CustomerMessage = { at: number; text: string };
+
 /** What a fresh reading adds about its evidence and the situation; absent on readings stored before contract 3. */
-type Judged = { evidenceShows?: string | null; waitingOn?: WaitingOn };
+type Judged = { evidenceShows?: string | null; evidenceMessage?: number | null; waitingOn?: WaitingOn };
 export type Understanding =
-  | ({ outcome: "action_recommended"; action: OfferedAction; reason: string; evidence: string; basis: BusinessSource[] } & Judged)
+  | ({ outcome: "action_recommended"; action: OfferedAction; reason: string; evidence: string | null; basis: BusinessSource[] } & Judged)
   | ({ outcome: "no_action_needed"; reason: string; evidence: string | null; basis: BusinessSource[] } & Judged)
   | ({ outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null; basis: BusinessSource[] } & Judged)
   | ({ outcome: "unsupported_action"; reason: string; need: string; evidence: string; basis: BusinessSource[] } & Judged)
@@ -72,35 +77,40 @@ const filled = (value: string | null | undefined, max: number) => typeof value =
 /**
  * The reading's outcome when every rule holds, else failed/invalid_reading (never a softer outcome). The server checks
  * what code can check and leaves meaning to the reading:
- * - existence: a quote is the customer's own words (quotedByCustomer), a cited record one the reading was given, a
+ * - existence: a quote is the customer's own words, in the one numbered message it names (evidenceMessage), a cited
+ *   record one the reading was given, a
  *   step one the server offered;
  * - relevance, stated: a quote comes with what it shows (evidenceShows), so the claim drawn from it is explicit and
  *   can be judged; the server cannot judge it, the AIB judge and the owner can;
- * - sufficiency and consistency: each outcome needs what it rests on (a step and a quote; a need and a quote; what
- *   is missing; for "nothing needed", the customer's words or an order fact), and agrees with who the situation waits
+ * - sufficiency and consistency: each outcome needs what it rests on (a step and the customer's words or an order
+ *   fact; a need and a quote; what is missing; for "nothing needed", the customer's words or an order fact), and agrees with who the situation waits
  *   on (no step when nobody waits, never "nothing needed" while the business is waited on, an unsupported need is the
  *   business's);
  * - a flagged record (the stalled order, `flaggedRecord`; null when it could not be read) is answered for by that
  *   record: "nothing needed" must cite it. This checks references and structure, never that they are true.
  */
-export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customerMessages: readonly string[], sources: readonly BusinessSource[] = [], flaggedRecord?: string | null): Understanding {
+export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customer: readonly CustomerMessage[], sources: readonly BusinessSource[] = [], flaggedRecord?: string | null): Understanding {
   const invalid = { outcome: "failed", failure: "invalid_reading" } as const;
   if (!filled(reading.reason, 400)) return invalid;
   const refs = [...new Set(reading.basis)];
   const basis = refs.flatMap(ref => sources.filter(source => source.ref === ref));
   if (refs.length > MAX_BASIS || basis.length !== refs.length) return invalid;
-  const quoted = filled(reading.evidence, 300) && quotedByCustomer(reading.evidence!, [...customerMessages]);
+  // A quote is tied to the one customer message it is copied from: what it shows is that message, at its place in time.
+  if ((reading.evidence === null) !== (reading.evidenceMessage === null)) return invalid;
+  const source = customer.find(message => message.at === reading.evidenceMessage);
+  const quoted = filled(reading.evidence, 300) && !!source && quotedByCustomer(reading.evidence!, [source.text]);
   if (reading.evidence !== null && !quoted) return invalid;
   // A quote says what it shows; nothing is said to be shown without one.
   if (reading.evidence !== null ? !filled(reading.evidenceShows, 200) : reading.evidenceShows !== null) return invalid;
   if (!(WAITING_ON as readonly string[]).includes(reading.waitingOn)) return invalid;
   const reason = reading.reason.trim(), evidence = reading.evidence?.trim() ?? null;
-  const judged: Judged = { evidenceShows: reading.evidenceShows?.trim() ?? null, waitingOn: reading.waitingOn };
+  const judged: Judged = { evidenceShows: reading.evidenceShows?.trim() ?? null, evidenceMessage: reading.evidenceMessage, waitingOn: reading.waitingOn };
   const waits = reading.waitingOn;
   switch (reading.outcome) {
     case "action_recommended": {
       const action = offered.find(a => a.id === reading.action);
-      if (!action || !evidence || waits === "nobody" || waits === "unclear") return invalid;
+      // A step rests on the customer's words or on a cited order fact (a stalled order needs its update whatever was said).
+      if (!action || (!evidence && !basis.some(source => source.kind === "order")) || waits === "nobody" || waits === "unclear") return invalid;
       return { outcome: "action_recommended", action, reason, evidence, basis, ...judged };
     }
     case "no_action_needed":
@@ -159,9 +169,10 @@ export function offeredActions(input: { slug: string; conversationId: string; co
 export type ReadingInput = {
   /** The detector's kind, and for an order item the flagged order (null when it could not be read). */
   item: { kind: string; order?: OrderFacts | null };
-  /** "klienti: …", "biznesi: …", "agjenti: …", oldest first. */
+  /** "klienti: …", "biznesi: …", "agjenti: …", oldest first; numbered from 1 when sent. */
   conversation: string[];
-  customerMessages: string[];
+  /** The customer's lines among them, by number. */
+  customer: CustomerMessage[];
   offered: OfferedAction[];
   /** What the business has told its Agent, from businessView. */
   business: BusinessView;
@@ -182,11 +193,11 @@ export async function readUnderstanding(input: ReadingInput): Promise<{ ok: true
     role: "assistant", name: READING_FORMAT, schema: readingShape, businessId: input.businessId, instructions: understandingPrompt(),
     timeoutMs: input.timeoutMs, maxOutputTokens: MAX_OUTPUT_TOKENS,
     // The business first: the same records form a prefix the provider can cache across this business's readings.
-    input: `{"business":${input.business.text},` + JSON.stringify({ item: input.item, conversation: input.conversation.join("\n"),
+    input: `{"business":${input.business.text},` + JSON.stringify({ item: input.item, conversation: input.conversation.map((line, index) => `[${index + 1}] ${line}`).join("\n"),
       thisConversation: input.thisConversation, offeredActions: input.offered.map(a => ({ id: a.id, label: a.label })) }).slice(1),
   });
   const flagged = input.item.order !== undefined ? input.item.order?.ref ?? null : undefined;
-  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customerMessages, [...input.business.sources, ...(input.records ?? [])], flagged) } : reading;
+  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customer, [...input.business.sources, ...(input.records ?? [])], flagged) } : reading;
 }
 
 /** The business as the Agent knows it, the reading's way: records the agent's context would hold, each with a ref. */

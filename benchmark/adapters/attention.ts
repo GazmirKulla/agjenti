@@ -126,7 +126,7 @@ function understandSession(seed: Understand) {
     const orders = seed.orders.map(order => orderFacts(order, now));
     const item = { kind: seed.item, ...(seed.item === "stalled_order" ? { order: flagged ? orderFacts(flagged, now) : null } : {}) };
     const result = await readUnderstanding({ item, conversation: seed.conversation.map(line => `${line.from}: ${line.text}`),
-      customerMessages: seed.conversation.filter(line => line.from === "klienti").map(line => line.text),
+      customer: seed.conversation.flatMap((line, index) => line.from === "klienti" ? [{ at: index + 1, text: line.text }] : []),
       offered: seed.offered.map(step => ({ ...step, href: "", module: "" })), business: businessView(seed.business, MAX_BUSINESS_CHARS),
       thisConversation: { ...seed.thisConversation, ...(seed.orders.length ? { orders } : {}) },
       records: seed.orders.map(order => ({ ref: `order:${order.id}`, kind: "order" as const, title: `Porosia #${order.orderNumber}` })), timeoutMs: 60_000 });
@@ -136,6 +136,7 @@ function understandSession(seed: Understand) {
       basis: understanding.outcome === "failed" ? [] : understanding.basis.map(source => source.ref),
       waitingOn: understanding.outcome === "failed" ? null : understanding.waitingOn ?? null,
       evidence: understanding.outcome === "failed" ? null : understanding.evidence,
+      evidenceMessage: understanding.outcome === "failed" ? null : understanding.evidenceMessage ?? null,
       evidenceShows: understanding.outcome === "failed" ? null : understanding.evidenceShows ?? null };
     return { output, text: JSON.stringify(understanding) };
   } };

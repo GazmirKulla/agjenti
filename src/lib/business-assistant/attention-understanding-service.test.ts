@@ -76,7 +76,7 @@ const messages = [
   { id: "m1", source: "customer", body: "A e keni xhaketën në M?", customer_deleted_at: null, created_at: "2026-12-06T10:00:00Z" },
 ];
 const stored: Record<string, unknown>[] = [];
-const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", evidenceShows: "Klienti pyet për madhësinë M.", waitingOn: "business", need: null, missing: null, basis: [] as string[] };
+const recommend = { outcome: "action_recommended", action: "reply", reason: "Klienti pret përgjigje.", evidence: "A e keni xhaketën në M?", evidenceMessage: 1, evidenceShows: "Klienti pyet për madhësinë M.", waitingOn: "business", need: null, missing: null, basis: [] as string[] };
 
 /** Stored rows answer later reads through the same filters the service sends, as the database would. */
 let clock = "2026-12-07T09:00:00.000Z";
@@ -139,7 +139,7 @@ describe("understandAttentionItem", () => {
     structured.mockResolvedValue({ ok: true, value: recommend });
     const result = await understandAttentionItem("s", SOURCE);
     expect(result).toMatchObject({ reused: false, basedOn: "m2", understanding: { outcome: "action_recommended", action: { id: "reply", href: `/b/s/inbox/${CONVERSATION}` } } });
-    expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-3",
+    expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-4",
       outcome: "action_recommended", action_id: "reply", evidence: "A e keni xhaketën në M?", failure: null })]);
     expect(filter("messages", "business_id")).toEqual(["b1"]);
     // The person's reading, the business's automatic one, then the insert: every query is this business's.
@@ -154,6 +154,14 @@ describe("understandAttentionItem", () => {
     await understandAttentionItem("s", SOURCE);
     expect(stored[0]).not.toHaveProperty("origin");
     expect(queries.flatMap(q => q.filters).filter(([, column]) => column.includes("origin"))).toEqual([]);
+  });
+
+  it("gives the reading each message numbered in the order it was sent, and ties its quote to that number", async () => {
+    structured.mockResolvedValue({ ok: true, value: { ...recommend, evidenceMessage: 2 } });
+    const input = async () => JSON.parse(structured.mock.calls.at(-1)![0].input).conversation;
+    // The quote is the customer's, but line 2 is the agent's: the reading is refused rather than shown misplaced.
+    expect((await understandAttentionItem("s", SOURCE)).understanding).toEqual({ outcome: "failed", failure: "invalid_reading" });
+    expect(await input()).toBe("[1] klienti: A e keni xhaketën në M?\n[2] agjenti: Po, e kemi.");
   });
 
   it("works against the schema as production has it before the 2B migration: any other column is an error, as in Postgres", async () => {
@@ -321,7 +329,7 @@ describe("readCase for an automatic reading (Phase 2B)", () => {
     expect(stored).toEqual([expect.objectContaining({ user_id: null, origin: "automatic", based_on: "m2" })]);
     expect(withModelBudget.mock.calls[0][0]).toMatchObject({ businessId: "b1", scope: "attention.auto" });
     expect(recordCapabilityEvents.mock.calls[0][0][0]).toMatchObject({ capability: "assistant.attention_auto_reading", point: "action_recommended" });
-    expect(claims.taken).toEqual([expect.objectContaining({ sourceId: SOURCE, basedOn: "m2", contract: "attention-understanding-3" })]);
+    expect(claims.taken).toEqual([expect.objectContaining({ sourceId: SOURCE, basedOn: "m2", contract: "attention-understanding-4" })]);
     expect(claims.finished.map(([, final]) => final)).toEqual([true]);
   });
 

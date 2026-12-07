@@ -7,12 +7,15 @@ const offered: OfferedAction[] = [
   { id: "update_order:12", label: "Përditëso porosinë #12", href: "/b/s/orders?order=o1", module: "orders", capability: "order.reconcile" },
 ];
 // Customer lines in several languages: test data only; the check compares quotes, it never interprets them.
-const customer = ["Përshëndetje, a e keni këtë në madhësinë M?", "Wo ist meine Bestellung? Es sind schon zehn Tage.", "ok thanks"];
+const customer = [{ at: 1, text: "Përshëndetje, a e keni këtë në madhësinë M?" }, { at: 3, text: "Wo ist meine Bestellung? Es sind schon zehn Tage." },
+  { at: 5, text: "ok thanks" }];
+/** The line a quote is from, as a reading names it: the first customer message holding it (test data only). */
+const lineOf = (quote: string | null) => quote === null ? null : customer.find(m => m.text.includes(quote))?.at ?? 99;
 /** A consistent reading by default: what a quote shows when there is one, and who the outcome says is waited on. */
 const reading = (over: Partial<Reading>): Reading => {
   const outcome = over.outcome ?? "no_action_needed";
   const evidence = "evidence" in over ? over.evidence ?? null : "ok thanks";
-  return { outcome, action: null, reason: "Klienti vetëm falënderoi.", evidence, evidenceShows: evidence === null ? null : "Klienti falënderoi, pa kërkuar asgjë.",
+  return { outcome, action: null, reason: "Klienti vetëm falënderoi.", evidence, evidenceMessage: "evidenceMessage" in over ? over.evidenceMessage ?? null : lineOf(evidence), evidenceShows: evidence === null ? null : "Klienti falënderoi, pa kërkuar asgjë.",
     waitingOn: outcome === "no_action_needed" ? "nobody" : outcome === "insufficient_evidence" ? "unclear" : "business",
     need: null, missing: null, basis: [], ...over };
 };
@@ -183,5 +186,32 @@ describe("businessView", () => {
     const text = JSON.parse(view.text);
     expect(text.omittedRecords).toBeGreaterThan(0);
     expect(view.sources.map(source => source.ref)).not.toContain("knowledge:k2");
+  });
+});
+
+describe("contract 4: each quote is tied to its own message", () => {
+  const failed = { outcome: "failed", failure: "invalid_reading" };
+  const order = [{ ref: "order:o1", kind: "order" as const, title: "Porosia #12" }];
+  it("keeps a quote only from the customer message it names", () => {
+    expect(checkUnderstanding(reading({ evidence: "ok thanks", evidenceMessage: 5 }), offered, customer)).toMatchObject({ outcome: "no_action_needed", evidenceMessage: 5 });
+    // The same words exist, but in another message than the one named: what it shows would be read at the wrong time.
+    expect(checkUnderstanding(reading({ evidence: "ok thanks", evidenceMessage: 3 }), offered, customer)).toEqual(failed);
+    // A line that is not the customer's (the business's line 2), or one that does not exist.
+    expect(checkUnderstanding(reading({ evidence: "ok thanks", evidenceMessage: 2 }), offered, customer)).toEqual(failed);
+    expect(checkUnderstanding(reading({ evidence: "ok thanks", evidenceMessage: 40 }), offered, customer)).toEqual(failed);
+  });
+  it("names a message exactly when it quotes one", () => {
+    expect(checkUnderstanding(reading({ evidence: "ok thanks", evidenceMessage: null }), offered, customer)).toEqual(failed);
+    expect(checkUnderstanding(reading({ outcome: "insufficient_evidence", evidence: null, evidenceMessage: 5, missing: "Çfarë kërkon." }), offered, customer)).toEqual(failed);
+  });
+  it("lets a step rest on a cited order fact instead of a forced quote, never on nothing", () => {
+    const step = { outcome: "action_recommended" as const, action: "update_order:12", evidence: null, waitingOn: "business" as const };
+    expect(checkUnderstanding(reading({ ...step, basis: ["order:o1"] }), offered, customer, order))
+      .toMatchObject({ outcome: "action_recommended", evidence: null, basis: order });
+    expect(checkUnderstanding(reading(step), offered, customer, order)).toEqual(failed);
+    expect(checkUnderstanding(reading({ ...step, waitingOn: "nobody", basis: ["order:o1"] }), offered, customer, order)).toEqual(failed);
+  });
+  it("still needs the customer's words for a need no step covers", () => {
+    expect(checkUnderstanding(reading({ outcome: "unsupported_action", evidence: null, need: "Rimbursim.", waitingOn: "business", basis: ["order:o1"] }), offered, customer, order)).toEqual(failed);
   });
 });

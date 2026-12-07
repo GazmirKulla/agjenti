@@ -186,7 +186,7 @@ export async function readCase(reader: CaseReader): Promise<UnderstandingResult 
       services: business.sources.services.records, liveFacts }, MAX_BUSINESS_CHARS);
     scope = { conversation: state.conversationHash, ...shownContextVersion(sources, view.sources.map(source => source.ref), liveFacts) };
     return readUnderstanding({
-      item, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business: view, businessId, records: orderSources,
+      item, conversation: chat.lines, customer: chat.customer, offered, business: view, businessId, records: orderSources,
       timeoutMs: Math.max(5_000, deadline - Date.now()), thisConversation,
     });
   });
@@ -289,7 +289,8 @@ export function fromRow(row: StoredRow): Understanding | null {
   const reason = row.reason ?? "", basis = Array.isArray(row.basis) ? row.basis : [];
   switch (row.outcome) {
     case "action_recommended":
-      return row.action_id && row.action_label && row.action_href && row.evidence
+      // Contract 4: a step may rest on a cited order fact instead of the customer's words.
+      return row.action_id && row.action_label && row.action_href && (row.evidence || basis.some(source => source.kind === "order"))
         ? { outcome: "action_recommended", action: { id: row.action_id, label: row.action_label, href: row.action_href, module: "" }, reason, evidence: row.evidence, basis } : null;
     // Contract 3: "nothing to do" may rest on an order fact alone, without a quote (checkUnderstanding required one or the other).
     case "no_action_needed": return row.evidence || basis.some(source => source.kind === "order") ? { outcome: "no_action_needed", reason, evidence: row.evidence, basis } : null;

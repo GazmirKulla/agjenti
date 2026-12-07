@@ -11,6 +11,8 @@ export function transcript(rows: readonly TranscriptRow[], maxChars = 1000) {
   return {
     lines: kept.map(row => `${SPEAKERS[row.source as keyof typeof SPEAKERS]}: ${String(row.body).slice(0, maxChars)}`),
     customerMessages: kept.filter(row => row.source === "customer").map(row => String(row.body)),
+    /** The customer's messages with their place in `lines` (1-based), so a quote can be tied to the one message it is from. */
+    customer: kept.flatMap((row, index) => row.source === "customer" ? [{ at: index + 1, text: String(row.body) }] : []),
     /** The newest message read, whatever its kind: a newer one makes a reading stale. */
     basedOn: rows.at(-1)?.id ?? null,
   };

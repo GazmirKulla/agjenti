@@ -202,9 +202,106 @@ With 30 per arm only large effects are detectable. The pilot report states the i
 - The holdout's comparison does not know when a kind was switched on.
 - The rating buttons rely on owners using them. With no ratings, usefulness stays unknown.
 
-## 9. Phase 3
+## 9. Semantic grounding (contract `attention-understanding-4`)
+
+**Root cause of the critical miss** (`state.upsell-declined.open`). Primarily an evidence-contract problem, reinforced by how the conversation was represented. The model's reasoning about the order was right: update order #1002.
+1. **The contract forced a quote where none belonged.**
+   - Contract 3 required customer words for every recommended step.
+   - The step "update the stalled order" rests on an order fact (forwarded 22 days ago, no progress), not on anything the customer said.
+   - Made to quote, the model took the line closest to the order ("…Ok, atë po marr", the original agreement). It then wrote into `evidenceShows` what a later message said (declining the gift box), so that one quote would cover the whole conclusion.
+2. **Messages had no identity or position.**
+   - The reader got unnumbered lines.
+   - A quote could be checked only against "any customer line", so a quote was never tied to the message it came from or to when it was said.
+   - "What it shows" could freely mix messages.
+3. **The emoji case has the same cause, seen from the other side.** The model concluded "nothing needed" with no admissible support: no quote and no order fact. The server rightly refused it. The prompt's rule (no support → insufficient evidence) was not paired with a way to cite a wordless message.
+
+**Change (general; no extra model call, no phrase rules).**
+- The reader sees each message numbered in the order it was sent (`[n] klienti: …`).
+  - `transcript().customer` gives the server the same numbers.
+  - The AIB adapter builds them the same way.
+- **Quote bound to its message.** A quote names `evidenceMessage`, and the server keeps it only if those words are in that customer message. Words that exist in a different message, a business line, or a line that does not exist make it `invalid_reading`.
+- **Support per kind.** A recommended step may rest on a cited order fact instead of a forced quote, like "nothing needed" already could. An unsupported need still needs the customer's words.
+- **Prompt:** one section on grounding:
+  - tell objects apart (products, offers, orders, events);
+  - credit each message only for what it said, at its place, read against the message it answers;
+  - a later message never changes an earlier one;
+  - an order's progress is shown by its facts;
+  - no support means insufficient evidence;
+  - a wordless message can be quoted, but shows only a reaction.
+- **Not stored:** `evidenceMessage`, like `evidenceShows`. There is no schema change, and the owner path is unchanged.
+
+**Regression cases (AIB).**
+- Replay contract cases:
+  - the right words credited to the wrong message (fails, critical);
+  - the same words credited to their own later message (kept);
+  - a quote with no message (fails);
+  - a step with no support (fails);
+  - a stalled-order step resting on the order fact alone (kept).
+- Live cases:
+  - two orders in one conversation, with the cancellation of the other one;
+  - a later cancellation, which must be quoted from the later message (deterministic check on `evidenceMessage`);
+  - accepting one product and declining another;
+  - the declined-offer case in English (declined express delivery);
+  - a thumbs-up answering an extra offer (ambiguous).
+- New judged criterion on every live reading: `other-message` (critical), which catches a quote credited with what another message said.
+- Existing criteria are unchanged, and historical runs are kept as they are.
+- Replay: 181/181 requirements, 44 critical, all pass, 132 scenarios.
+
+**Focused live run (proposed, not run; needs approval). Budget $0.30, judge and retries included.**
+- Cases, 8 at 1 repeat, same models as the 33-case run (gpt-5.6-luna reader, gpt-5.5 judge):
+  - `state.upsell-declined.open`;
+  - `ground.upsell-declined-en`, `ground.two-orders.cancel-other`, `ground.later-cancel`, `ground.accept-one-decline-other`, `ground.reaction-to-offer`;
+  - `insufficient.emoji-only`;
+  - control: `state.upsell-declined.delivered`.
+- Cost estimate: the last run cost about $0.027 per judged case, so about $0.22, under a hard cap of `AIB_MAX_USD=0.30`.
+- **Pass:** every critical requirement passes on the critical case and its variations; the emoji case is not a server refusal; the control still says "nothing needed" with the order cited.
+- One repeat cannot show a rate. A pass shows the failure is no longer systematic, not that it is gone.
+
+## 10. Remaining limitations (backlog, not blocking)
+
+- Reasons sometimes leave out case details (size, address, the owner's personal handling of an injury). Seen live 2/33, non-critical.
+- `evidenceShows` can still say less than what the message answers (`stale.already-ordered`). Non-critical.
+- A record added after a reading does not hide it (§8).
+- `evidenceShows`, `evidenceMessage` and `waitingOn` are not stored or measured from production.
+- Acknowledgement is per day; resolution for an unanswered customer is not measured; per-kind cost is not attributable; the holdout does not know when a kind was switched on.
+- The judge is uncalibrated against people, and scenarios are curated by us.
+
+## 11. Integration and production verification checklist
+
+Main has the stabilization up to a43f1e00 (pushed 7 Dec 18:30 UTC). This was verified live:
+- the new reading-feedback route answers with its own validation;
+- the schema check shows 2A applied and both 2B migrations pending.
+
+Contract 4 is local until approved. Then:
+1. Run the focused live run (≤ $0.30). If it passes, run the full build on a fresh clone and push. Contract 4 changes no schema, and old stored readings stay valid because `fromRow` accepts them.
+2. After the deploy, use "Kupto rastin" once as an owner, or wait for organic use. Confirm that `assistant.attention_understanding` events are not `invalid_reading`-heavy for the first 20 readings.
+3. Migrations, with approval: `20261209120000`, then `20261209130000`. Then `node scripts/db/schema-check.mjs` must show both applied, none PARTIAL.
+4. Confirm the rating buttons appear and record a rating as an owner (not the platform admin).
+5. **Automatic reasoning stays off** until a kind meets the stage 1 gate (§5). Then:
+   - one pilot business;
+   - the pg_cron schedule;
+   - watch `attention_reading_value` and its holdout.
+6. Rollback: switch the kinds off; the migrations have rollbacks in their headers; the code tolerates either migration being absent.
+
+## 12. Phase 3 — Semantic Discovery: transition
+
+**What carries over** (the architecture in `proactive-intelligence-phase-2-3-architecture.md` §4):
+- message-bound evidence: a quote is verbatim in the named customer message, at its time. This is the citation-validity check that §4.4 requires;
+- the separation of facts (server) from conversational evidence (model);
+- the freshness primitive (`shownContextVersion`) for findings that rest on business records;
+- the value measurement shape (acknowledged / accepted / executed / resolved, holdout);
+- the AIB discovery harness and its scorer (P3-0).
+
+**Entry conditions before any Phase 3 runtime:**
+- contract 4's focused live run passes;
+- at least one kind has stage 1 evidence, so readings are known to be useful to owners;
+- the P3-0 policies are compared on production-sized windows. That is its own paid evaluation, needing its own approval and budget.
+
+**First step when approved:** a read-only weekly discovery run for one pilot business. Findings are shown as hypotheses with citable, message-bound evidence. There is no automatic action, and owner usefulness feedback uses the same rating shape.
+
+## 13. Phase 3 readiness
 
 **Not ready.**
 - Phase 3 would build on 2B evidence that does not exist: 0 automatic readings, 0 ratings, 0 resolved episodes.
-- Contract 3's one live run still has the offer/order separation miss (critical).
+- Contract 3's one live run had the offer/order separation miss (critical); contract 4 addresses it, with its focused live run still to be approved.
 - The next step is the checklist above up to stage 1.

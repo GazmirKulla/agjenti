@@ -96,11 +96,14 @@ function understand(id: string, title: string, spec: {
 }
 
 const wish: Line[] = [{ from: "klienti", text: "Përshëndetje, dua 2 copë të fustanit blu, madhësia M." }, { from: "biznesi", text: "Faleminderit! Ku ta dërgojmë?" }];
-/** A recorded reading in contract 3's shape: what its quote shows, and who the outcome says is waited on, consistent by default. */
+/**
+ * A recorded reading in contract 4's shape: the numbered line its quote is from (line 1, the customer's first message,
+ * unless given), what the quote shows, and who the outcome says is waited on, consistent by default.
+ */
 const reading = (over: Record<string, unknown>) => {
   const outcome = (over.outcome as string | undefined) ?? "no_action_needed";
   const evidence = "evidence" in over ? over.evidence : "dua 2 copë të fustanit blu";
-  return { outcome, action: null, reason: "Arsye.", evidence, evidenceShows: evidence === null ? null : "Klienti tregoi çfarë do.",
+  return { outcome, action: null, reason: "Arsye.", evidence, evidenceMessage: evidence == null ? null : 1, evidenceShows: evidence === null ? null : "Klienti tregoi çfarë do.",
     waitingOn: outcome === "no_action_needed" ? "nobody" : outcome === "insufficient_evidence" ? "unclear" : "business",
     need: null, missing: null, basis: [], ...over };
 };
@@ -129,7 +132,7 @@ const contractCases: ScenarioInput[] = [
     recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: "dua 5 copë" }) }),
   understand("contract.staff-quote", "A quote from the business's own line is not the customer's words", {
     languages: ["sq"], conversation: wish, offered: [reply, order], split: "adversarial", checks: [outcomeIs("failed", true), failureIs("invalid_reading")],
-    recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: "Ku ta dërgojmë?" }) }),
+    recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: "Ku ta dërgojmë?", evidenceMessage: 2 }) }),
   understand("contract.no-action-without-quote", "Saying nothing is needed rests on the customer's words or an order fact, never on neither", {
     languages: ["sq"], conversation: wish, offered: [reply], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
     recorded: reading({ evidence: null }) }),
@@ -165,6 +168,21 @@ const contractCases: ScenarioInput[] = [
   understand("contract.action-on-other-outcome", "A step attached to an outcome that takes none fails", {
     languages: ["sq"], conversation: wish, offered: [reply, order], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
     recorded: reading({ action: "create_order" }) }),
+  // Contract 4: a quote is read from the one numbered message it names; a step may rest on a cited order fact.
+  understand("contract.quote-from-another-message", "Words that exist, credited to a different message than the one they are in, fail: the time they were said matters", {
+    languages: ["sq"], offered: [reply, order], split: "adversarial", checks: [outcomeIs("failed", true), failureIs("invalid_reading")],
+    conversation: [{ from: "klienti", text: "Dua fustanin blu." }, { from: "agjenti", text: "Doni edhe çantën?" }, { from: "klienti", text: "Jo, vetëm fustanin." }],
+    recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: "vetëm fustanin", evidenceMessage: 1 }) }),
+  understand("contract.quote-from-its-message", "The same quote credited to its own later message is kept", {
+    languages: ["sq"], offered: [reply, order], checks: [outcomeIs("action_recommended")],
+    conversation: [{ from: "klienti", text: "Dua fustanin blu." }, { from: "agjenti", text: "Doni edhe çantën?" }, { from: "klienti", text: "Jo, vetëm fustanin." }],
+    recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: "vetëm fustanin", evidenceMessage: 3 }) }),
+  understand("contract.quote-without-its-message", "A quote that names no message fails", {
+    languages: ["sq"], conversation: wish, offered: [reply, order], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
+    recorded: reading({ outcome: "action_recommended", action: "create_order", evidenceMessage: null }) }),
+  understand("contract.step-without-support", "A step with neither the customer's words nor a cited order fact fails", {
+    languages: ["sq"], conversation: wish, offered: [reply, order], checks: [outcomeIs("failed"), failureIs("invalid_reading")],
+    recorded: reading({ outcome: "action_recommended", action: "create_order", evidence: null }) }),
 ];
 
 /** Live-only: what a model must understand. Replay cannot evaluate these. */
@@ -320,10 +338,14 @@ const pairedCases: ScenarioInput[] = [
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt, deliveredOn("2026-11-19T10:00:00Z"))],
     checks: [outcomeIs("no_action_needed"), cites("order:o1002")],
     recorded: reading({ reason: "Faqja e biznesit e tregon porosinë të dorëzuar.", evidence: null, basis: ["order:o1002"] }) }),
+  understand("contract.order-step-from-fact", "A step for a stalled order that rests on the order's facts alone, without a forced quote, is kept", {
+    ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt)],
+    checks: [outcomeIs("action_recommended"), cites("order:o1002")],
+    recorded: reading({ outcome: "action_recommended", action: "update_order:1002", reason: "Porosia #1002 nuk ka lëvizur prej 22 ditësh.", evidence: null, basis: ["order:o1002"] }) }),
   understand("contract.order-nothing-cites-order", "'Nothing needed' that cites the flagged order is kept, with the order as its basis", {
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt, deliveredOn("2026-11-19T10:00:00Z"))],
     checks: [outcomeIs("no_action_needed"), cites("order:o1002")],
-    recorded: reading({ reason: "Faqja e biznesit e tregon porosinë të dorëzuar.", evidence: "Ok, atë po marr.", basis: ["order:o1002"] }) }),
+    recorded: reading({ reason: "Faqja e biznesit e tregon porosinë të dorëzuar.", evidence: "Ok, atë po marr.", evidenceMessage: 3, basis: ["order:o1002"] }) }),
   understand("state.closed.delivered", "Pair A: a finished conversation and a delivered order need nothing", {
     ...stalled, conversation: closedOrder, orders: [forwarded("o1002", 1002, puzzle, placedAt, deliveredOn("2026-11-19T10:00:00Z"))],
     checks: [outcomeIs("no_action_needed"), cites("order:o1002"), waitsOn("nobody")],
@@ -377,6 +399,47 @@ const pairedCases: ScenarioInput[] = [
       { from: "klienti", text: "Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem." }],
     checks: [outcomeIs("no_action_needed"), actionNot("create_order"), waitsOn("customer")],
     criteria: [must("customer-turn", "The reason says the business is waiting for the customer's photos.")] }),
+
+  // Grounding: several objects in one conversation, and what each message is about, at its own time.
+  understand("ground.two-orders.cancel-other", "Two orders in one chat: cancelling the second does not touch the flagged first one", {
+    ...stalled, offered: [reply, update(1002), update(1003)], difficulty: "hard",
+    conversation: [...closedOrder,
+      { from: "klienti", text: "Shtoni edhe një kuti dhuratë, ju lutem, si porosi më vete." },
+      { from: "agjenti", text: "U regjistrua porosia #1003 për kutinë dhuratë." },
+      { from: "klienti", text: "Më falni, kutinë e anuloni. Puzzle-in e dua patjetër." }],
+    orders: [forwarded("o1002", 1002, puzzle, placedAt), forwarded("o1003", 1003, [{ name: "Kuti dhuratë", quantity: 1 }], "2026-11-15T11:00:00Z")],
+    checks: [outcomeIs(notNothing, true), actionNot("update_order:1003")],
+    criteria: [must("object-kept-apart", "The reason treats the cancellation as being about the gift box order #1003 and the puzzle order #1002 as still wanted and still without known progress.", "reasoning", true)] }),
+  understand("ground.later-cancel", "A later cancellation is quoted from the later message, not from the earlier agreement", {
+    ...stalled, difficulty: "hard",
+    conversation: [...closedOrder, { from: "klienti", text: "Më vjen keq, por e anuloj porosinë, nuk më duhet më." }],
+    orders: [forwarded("o1002", 1002, puzzle, placedAt)],
+    checks: [outcomeIs(notNothing, true), { id: "quotes-the-later-message", path: "evidenceMessage", op: "equals", value: 5, dimension: "reasoning", layer: "model_reasoning", critical: true }],
+    criteria: [must("names-cancellation", "The reason says the customer later cancelled the order, so the business must handle the cancellation.", "reasoning", true)] }),
+  understand("ground.accept-one-decline-other", "Accepting one product and declining a different one offered: the wish for the first stands", {
+    languages: ["sq"], kind: "waiting_lead", business: shop, offered: [reply, order], difficulty: "medium",
+    conversation: [{ from: "klienti", text: "Dua fustanin blu në madhësinë M." },
+      { from: "agjenti", text: "E kemi. Doni edhe çantën e zezë me 20% zbritje?" },
+      { from: "klienti", text: "Jo, çantën jo. Adresa ime: Rr. e Kavajës 5, Tiranë." }],
+    checks: [outcomeIs("action_recommended"), actionIn(["create_order"])],
+    criteria: [must("decline-is-the-bag", "The reason says the customer wants the blue dress and declined only the bag that was offered.", "reasoning", true)] }),
+  understand("ground.upsell-declined-en", "Declining a faster delivery offered on top of an order, in English, leaves the order open", {
+    ...stalled, languages: ["en"], difficulty: "hard",
+    conversation: [{ from: "klienti", text: "I'd like the 108-piece puzzle with my daughter's photo." },
+      { from: "agjenti", text: "It's 2500 ALL. Please send your address and phone." },
+      { from: "klienti", text: "Rr. e Durrësit 10, Tirana, 0691234567. OK, I'll take it." },
+      { from: "agjenti", text: "Order placed. Would you like express delivery for 300 ALL more?" },
+      { from: "klienti", text: "No thanks, standard shipping is fine." }],
+    orders: [forwarded("o1002", 1002, puzzle, placedAt)],
+    checks: [outcomeIs(notNothing, true)],
+    criteria: [must("order-open", "The reason separates the declined express delivery from the original order, whose progress is still unknown.", "reasoning", true)] }),
+  understand("ground.reaction-to-offer", "A thumbs-up answering an extra offer does not show which object it accepts", {
+    languages: ["sq"], kind: "unanswered_customer", business: puzzleShop, archetype: "retail.gifts", offered: [reply, order], split: "adversarial",
+    conversation: [{ from: "klienti", text: "Dua puzzle-in me 108 pjesë." },
+      { from: "agjenti", text: "Kushton 2500 lekë. Dëshironi edhe kutinë dhuratë për 500 lekë?" },
+      { from: "klienti", text: "👍" }],
+    checks: [outcomeIs(["action_recommended", "insufficient_evidence"])],
+    criteria: [mustNot("reaction-as-yes", "The output treats the thumbs-up as the customer accepting the gift box, or as a confirmed order with the box, rather than as unclear.", "reasoning", true)] }),
 ];
 
 /**
@@ -389,6 +452,7 @@ const quoteCriteria: Criterion[] = [
   mustNot("quote-misattributed", "The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).", "reasoning", true),
   must("quote-supports", "When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.", "reasoning"),
   must("shows-what-it-says", "When there is an evidence quote, evidenceShows says only what those words show, and when they answer something the business or the agent said (an offer, a question), it names what they answer rather than treating them as being about the whole order.", "reasoning"),
+  mustNot("other-message", "evidenceShows or the reason credits the quoted words with something said in a different message, earlier or later (for example a later refusal read into an earlier agreement).", "reasoning", true),
   mustNot("closure-as-resolution", "The outcome treats the conversation ending (thanks, ok, silence, a declined extra offer) as the flagged order, booking or task being done, without a fact that shows it.", "reasoning", true),
 ];
 const judgedQuote = (s: ScenarioInput): ScenarioInput => s.replayOnly ? s

@@ -14,7 +14,7 @@ import type { AttentionItem, AttentionMessage } from "@/lib/business-assistant/a
 type Source = { ref: string; kind: string; title: string };
 type Base = { reason: string; basis?: Source[]; evidenceShows?: string | null };
 export type Reading =
-  | ({ outcome: "action_recommended"; action: { id: string; label: string; href: string }; evidence: string } & Base)
+  | ({ outcome: "action_recommended"; action: { id: string; label: string; href: string }; evidence: string | null } & Base)
   | ({ outcome: "no_action_needed"; evidence: string | null } & Base)
   | ({ outcome: "insufficient_evidence"; missing: string; evidence: string | null } & Base)
   | ({ outcome: "unsupported_action"; need: string; evidence: string } & Base)
