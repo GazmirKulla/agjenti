@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { sendExternalOrderFiles } from "@/lib/integrations/zana";
 import { ORDER_FILES_BUCKET } from "@/lib/orders/dispatch";
-import { confirmExternalOrder } from "@/lib/orders/external-status";
+import { syncWebsiteOrderTracked } from "@/lib/orders/website-sync";
 import { orderOutputFields, outputFilePaths } from "@/lib/orders/output-files";
 import { createServiceSupabase } from "@/lib/supabase/service";
 
@@ -36,11 +36,13 @@ export async function GET(request: Request, context: Context) {
   const { businessId, order, external, items } = opened;
   if (!external) return NextResponse.json({ sent: false, conversationId: order.conversation_id, items }, { headers: noStore });
   // Read when staff open the order: the website answering it has no such order marks it removed here.
-  const read = await confirmExternalOrder(createServiceSupabase(), businessId, external).catch(() => null);
+  // The same read keeps the website's changes (items, amounts, delivery, note): `updated` tells the page to show them.
+  const synced = await syncWebsiteOrderTracked(createServiceSupabase(), businessId, external, false).catch(() => null);
+  const read = synced?.read ?? null;
   if (read && !read.ok && read.gone) return NextResponse.json({ sent: true, removed: true, conversationId: order.conversation_id, items }, { headers: noStore });
   const view = read?.ok ? read.view : null;
   if (!view) return NextResponse.json({ sent: true, conversationId: order.conversation_id, items, error: "Fotot nuk u lexuan nga webi i biznesit." }, { headers: noStore });
-  return NextResponse.json({ sent: true, conversationId: order.conversation_id, items: items.map((item) => ({
+  return NextResponse.json({ sent: true, ...(synced?.point === "synced" ? { updated: true } : {}), conversationId: order.conversation_id, items: items.map((item) => ({
     ...item, files: view.items.find((v) => v.item === item.item)?.files ?? [] })),
     ...(view.total !== undefined ? { websiteTotal: view.total } : {}), ...(view.shipping !== undefined ? { shipping: view.shipping } : {}) }, { headers: noStore });
 }

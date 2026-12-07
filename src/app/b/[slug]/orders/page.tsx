@@ -64,9 +64,11 @@ function orderLines(rows: OrderItemRow[] | null, fields: BusinessField[] = []) {
       const quantity = Number(row.quantity);
       const unit = row.unit_amount == null ? null : Number(row.unit_amount);
       const choices = Object.entries(row.options ?? {})
+        .filter(([key]) => key !== "website_product")
         .filter(([, value]) => ["string", "number", "boolean"].includes(typeof value) && String(value).trim())
         .map(([key, value]) => ({ key, label: choiceLabel(key, fields), value: value === true ? "po" : String(value) }));
-      return { id: row.id, name: row.products?.name ?? "Produkt i hequr", quantity, unit,
+      const website = typeof row.options?.website_product === "string" ? row.options.website_product : null;
+      return { id: row.id, name: row.products?.name ?? website ?? "Produkt i hequr", quantity, unit,
         total: unit == null ? null : Math.round(unit * quantity * 100) / 100, choices };
     });
 }

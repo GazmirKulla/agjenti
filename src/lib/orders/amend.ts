@@ -26,6 +26,8 @@ export type DeliverySnapshot = { fulfillment: Record<string, unknown> | null; de
 export type StoredChangeValues = Omit<OrderChangeValues, "lines" | "fulfillment"> & { lines?: PricedLine[]; total?: number; currency?: string; fulfillment?: DeliverySnapshot };
 export type OrderChange = {
   changeId: string;
+  /** Who asked: staff (owner), the Agent, or the business website (its own change, kept here). */
+  source: "owner" | "agent" | "website";
   status: "pending" | "accepted" | "rejected" | "uncertain";
   external: boolean;
   before: { customer: Record<string, string | null>; note: string | null; lines?: PricedLine[]; total?: number | null; currency?: string | null; fulfillment?: DeliverySnapshot };
@@ -137,7 +139,8 @@ function readLines(raw: unknown): ManualOrderLine[] | null {
 function toChange(row: Record<string, unknown>): OrderChange {
   const before = (row.before ?? {}) as OrderChange["before"];
   return {
-    changeId: String(row.change_id), status: row.status as OrderChange["status"], external: row.external === true,
+    changeId: String(row.change_id), source: row.source === "website" || row.source === "agent" ? row.source : "owner",
+    status: row.status as OrderChange["status"], external: row.external === true,
     before: { ...before, customer: before.customer ?? {}, note: before.note ?? null }, changes: (row.changes ?? {}) as StoredChangeValues,
     error: typeof row.error === "string" ? row.error : null, createdAt: String(row.created_at),
   };
@@ -209,7 +212,7 @@ export async function readOrderChanges(businessId: string, orderId: string) {
     .eq("id", orderId).eq("business_id", businessId).maybeSingle();
   if (error) throw new Error("order_unavailable");
   if (!order) return null;
-  const { data: rows, error: historyError } = await db.from("order_changes").select("change_id,status,external,before,changes,error,created_at")
+  const { data: rows, error: historyError } = await db.from("order_changes").select("change_id,source,status,external,before,changes,error,created_at")
     .eq("business_id", businessId).eq("order_id", orderId).order("created_at", { ascending: false }).limit(10);
   if (historyError) throw new Error("order_unavailable");
   const { data: items, error: itemsError } = await db.from("order_items").select("product_id,variant_id,quantity,unit_amount,selection,position")

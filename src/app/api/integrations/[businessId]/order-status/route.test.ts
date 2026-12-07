@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ secret: "website-secret-123" as string | null, record: vi.fn(async () => true), logs: [] as unknown[],
-  confirm: vi.fn(), events: [] as unknown[][], later: [] as (() => Promise<unknown>)[], orders: [{ id: "o1" }] as unknown[] }));
+  confirm: vi.fn(), sync: vi.fn(async () => ({})), events: [] as unknown[][], later: [] as (() => Promise<unknown>)[], orders: [{ id: "o1" }] as unknown[] }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (work: () => Promise<unknown>) => { m.later.push(work); } }));
+vi.mock("@/lib/orders/website-sync", () => ({ syncWebsiteOrderTracked: m.sync }));
 vi.mock("@/lib/tracking/system-events", () => ({ recordSystem: async (...args: unknown[]) => { m.events.push(args); }, stepFailure: (_c: string, step: string) => `${step}:failed` }));
 vi.mock("@/lib/integrations/zana", () => ({ loadBusinessApiSecret: async () => m.secret, STATUS_KEY: /^[A-Za-z0-9_-]{1,40}$/ }));
 vi.mock("@/lib/orders/external-status", async (original) => ({
@@ -77,4 +78,14 @@ it("answers a removal notice at once, then believes only its own read of the web
   expect(m.confirm).not.toHaveBeenCalled();
   expect(m.events[0][1]).toBe("unknown_order");
   expect((await call({ orderId: "ord_1", removed: true }, "Bearer wrong")).status).toBe(401);
+});
+
+it("answers a change notice at once, then reads the order and keeps what it reads", async () => {
+  const res = await call({ orderId: "ord_1", changed: true });
+  expect(res.status).toBe(202);
+  expect(m.sync).not.toHaveBeenCalled();
+  await m.later[0]();
+  expect(m.sync).toHaveBeenCalledWith(expect.anything(), business, "ord_1", true);
+  expect((await call({ orderId: "ord 1", changed: true })).status).toBe(400);
+  expect((await call({ orderId: "ord_1", changed: true }, "Bearer wrong")).status).toBe(401);
 });

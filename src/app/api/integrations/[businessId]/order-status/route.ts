@@ -5,6 +5,7 @@ import { loadBusinessApiSecret } from "@/lib/integrations/zana";
 import { confirmExternalOrder, readExternalStatus, recordExternalStatus } from "@/lib/orders/external-status";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { recordSystem, stepFailure } from "@/lib/tracking/system-events";
+import { syncWebsiteOrderTracked } from "@/lib/orders/website-sync";
 
 type Context = { params: Promise<{ businessId: string }> };
 
@@ -44,6 +45,7 @@ async function confirmRemoval(businessId: string, orderId: string) {
  * POST {"orderId", "status", "statusLabel", "changedAt"} with the business's API secret.
  * Only that business's orders change, and an older notice never replaces a newer one.
  * POST {"orderId", "removed": true}: the website deleted the order; Agjenti checks by reading it, after answering.
+ * POST {"orderId", "changed": true}: the website changed the order; Agjenti reads it and keeps the same, after answering.
  */
 export async function POST(request: Request, context: Context) {
   const { businessId } = await context.params;
@@ -51,10 +53,15 @@ export async function POST(request: Request, context: Context) {
   const secret = await loadBusinessApiSecret(businessId).catch(() => null);
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (!secret || !token || !sameSecret(token, secret)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-  const body = await request.json().catch(() => null) as { orderId?: unknown; status?: unknown; statusLabel?: unknown; changedAt?: unknown; removed?: unknown } | null;
+  const body = await request.json().catch(() => null) as { orderId?: unknown; status?: unknown; statusLabel?: unknown; changedAt?: unknown; removed?: unknown; changed?: unknown } | null;
   const orderId = typeof body?.orderId === "string" && /^[A-Za-z0-9_.:-]{1,200}$/.test(body.orderId) ? body.orderId : null;
   if (orderId && body?.removed === true) {
     after(() => confirmRemoval(businessId, orderId));
+    return NextResponse.json({ ok: true, checking: true }, { status: 202 });
+  }
+  // The website changed the order: Agjenti reads it and keeps what it reads (the notice carries no values).
+  if (orderId && body?.changed === true) {
+    after(() => syncWebsiteOrderTracked(createServiceSupabase(), businessId, orderId, true).catch(() => undefined));
     return NextResponse.json({ ok: true, checking: true }, { status: 202 });
   }
   const status = body ? readExternalStatus(body) : null;
