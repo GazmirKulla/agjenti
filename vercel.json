@@ -67,6 +67,10 @@
       "schedule": "50 4 * * *"
     },
     {
+      "path": "/api/cron/attention-reasoning",
+      "schedule": "40 5 * * *"
+    },
+    {
       "path": "/api/cron/source-refresh",
       "schedule": "0 3 * * 1"
     }

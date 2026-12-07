@@ -1908,6 +1908,22 @@
         "src/lib/business-assistant/attention-understanding-service.ts"
       ]
     },
+    "assistant.attention_auto_reading": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Kuptimi automatik i një rasti te Aktiviteti (pa kërkesë të pronarit)",
+      "entry": null,
+      "exits": {
+        "action_recommended": "success",
+        "no_action_needed": "success",
+        "insufficient_evidence": "neutral",
+        "unsupported_action": "success",
+        "failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/attention-understanding-service.ts"
+      ]
+    },
     "assistant.message_blocks": {
       "agent": "assistant",
       "module": "assistant",

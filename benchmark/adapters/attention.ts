@@ -6,6 +6,7 @@ import { applyOwnerFeedback, type AttentionItem, type FeedbackRow } from "@/lib/
 import { composeSuggestedAction } from "@/lib/conversations/reply-suggestion";
 import { businessView, MAX_BUSINESS_CHARS, readUnderstanding } from "@/lib/business-assistant/attention-understanding";
 import { ORDER_STATUSES, orderFacts } from "@/lib/orders/status";
+import { planReadings } from "@/lib/business-assistant/attention-auto-reading";
 import { FORM_KINDS, type FormKind } from "@/lib/conversations/form-prefill";
 import { currentWorld, emptyWorld } from "../host/world";
 import type { Adapter } from "./types";
@@ -51,7 +52,13 @@ const understandSetup = z.object({ kind: z.literal("understand"),
   flagged: z.string().optional(),
   /** The moment the case is read at, so days since a change are the same on every run. */
   now: z.string().default("2026-12-07T10:00:00Z") }).strict();
-const setup = z.union([detectSetup, recommendSetup, understandSetup]);
+/**
+ * Phase 2B: which flagged items the server would read by itself now (planReadings), from the same tables the detectors
+ * read plus owners' choices, earlier readings and the day's count. Deterministic: no model is called.
+ */
+const planSetup = detectSetup.extend({ kind: z.literal("plan"),
+  autoKinds: z.array(z.enum(["waiting_lead", "unanswered_customer", "stalled_order"])) }).strict();
+const setup = z.union([detectSetup, recommendSetup, understandSetup, planSetup]);
 const input = z.object({ hours: z.number().default(0), checkpoint: z.boolean().default(true), add: rows.optional(),
   choice: z.object({ id: z.string(), state: z.enum(["dismissed","snoozed","resolved"]) }).optional() }).strict();
 
@@ -63,6 +70,19 @@ function recommendSession(seed: Recommend) {
     const action = await composeSuggestedAction({ lines, customerMessages, allowed: seed.allowed, deadline: Date.now() + 60_000,
       business: seed.business, thisConversation: seed.thisConversation });
     return { output: { action, kind: action?.kind ?? null }, text: JSON.stringify({ action }) };
+  } };
+}
+
+type Plan = z.output<typeof planSetup>;
+function planSession(seed: Plan) {
+  return { async turn(turn: z.output<typeof input>) {
+    const world = currentWorld();
+    for (const [table, added] of Object.entries(turn.add ?? {})) (world.tables[table] ??= []).push(...structuredClone(added));
+    const now = Date.parse(seed.at) + turn.hours * 3_600_000;
+    const plan = await planReadings(createServiceSupabase(), { id: seed.business, slug: "pilot", kinds: seed.autoKinds }, now);
+    return { output: { chosen: plan.chosen.map(c => c.item.id), basedOn: plan.chosen.map(c => c.basedOn), readToday: plan.readToday,
+      reads: world.reads.filter(read => read.kind === "table").map(read => read.name),
+      unsupported: world.reads.flatMap(read => read.unsupported ? [read.unsupported] : []) } };
   } };
 }
 
@@ -91,16 +111,16 @@ export const attentionAdapter: Adapter<z.output<typeof setup>,z.output<typeof in
   subsystem: "attention", dimensions: ADAPTER_DIMENSIONS.attention, setup, input,
   entry: ["src/lib/business-assistant/attention.ts#readAttentionEvidence", "src/lib/business-assistant/attention.ts#noticeCandidates",
     "src/lib/business-assistant/attention-model.ts#applyOwnerFeedback", "src/lib/conversations/reply-suggestion.ts#composeSuggestedAction",
-    "src/lib/business-assistant/attention-understanding.ts#readUnderstanding"],
+    "src/lib/business-assistant/attention-understanding.ts#readUnderstanding", "src/lib/business-assistant/attention-auto-reading.ts#planReadings"],
   world(seed) {
-    if ("kind" in seed) return emptyWorld();
+    if ("kind" in seed && seed.kind !== "plan") return emptyWorld();
     const world = emptyWorld();
     world.tables = structuredClone(seed.tables);
     world.rpcs.business_module_allowed = world.rpcs.current_user_module_allowed = args => seed.modules.includes(String(args?.p_module)) && args?.p_business === seed.business;
     return world;
   },
   start(seed) {
-    if ("kind" in seed) return seed.kind === "understand" ? understandSession(seed) : recommendSession(seed);
+    if ("kind" in seed) return seed.kind === "plan" ? planSession(seed) : seed.kind === "understand" ? understandSession(seed) : recommendSession(seed);
     let previous: AttentionItem[] = [];
     let lastShown: AttentionItem[] = [];
     const feedback: FeedbackRow[] = [];

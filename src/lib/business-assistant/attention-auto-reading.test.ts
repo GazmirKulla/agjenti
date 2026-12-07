@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AttentionItem } from "./attention-model";
+import type { Candidate } from "./attention-auto-reading";
+
+/** A chainable stand-in for the Supabase query builder: records each query and answers through `handle`. */
+type Query = { table: string; filters: [string, string, unknown][]; head?: boolean };
+let handle: (query: Query) => { data?: unknown; count?: number | null; error: unknown };
+const queries: Query[] = [];
+function client() {
+  return {
+    rpc: vi.fn(async () => ({ data: true, error: null })),
+    from(table: string) {
+      const query: Query = { table, filters: [] };
+      queries.push(query);
+      const answer = () => Promise.resolve(handle(query));
+      const record = (op: string) => (column: string, value: unknown) => { query.filters.push([op, column, value]); return builder; };
+      const builder: Record<string, unknown> = {
+        select: (_columns: string, options?: { head?: boolean }) => { query.head = options?.head; return builder; },
+        order: () => builder, limit: () => builder, eq: record("eq"), neq: record("neq"), in: record("in"), gte: record("gte"), or: record("or"),
+        maybeSingle: answer, single: answer,
+        then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => answer().then(resolve, reject),
+      };
+      return builder;
+    },
+  };
+}
+const service = client();
+const viewer = client();
+const readDetectors = vi.fn();
+const readCase = vi.fn();
+const recordSystem = vi.fn(async () => undefined);
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => service }));
+vi.mock("@/lib/tracking/system-events", () => ({ recordSystem }));
+vi.mock("@/lib/ai/prompts/files", () => ({ prompt: () => "instructions v1" }));
+vi.mock("./attention-detectors", () => ({ readDetectors }));
+vi.mock("./attention-understanding-service", async () => {
+  const actual = await vi.importActual<typeof import("./attention-understanding-service")>("./attention-understanding-service");
+  return { ...actual, readCase };
+});
+const { selectForReading, runAutomaticReadings, readyReading, AUTO_DAILY_LIMIT, AUTO_PER_RUN } = await import("./attention-auto-reading");
+const { attentionFingerprint } = await import("./attention");
+
+const NOW = Date.parse("2026-12-07T12:00:00Z");
+const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+const item = (n: number, kind: AttentionItem["kind"], since: string, severity: AttentionItem["severity"] = "normal"): AttentionItem => ({
+  id: `${kind === "stalled_order" ? "order" : kind === "waiting_lead" ? "lead" : "unanswered"}:${uuid(n)}`, kind, title: "t", detail: "d", href: "/",
+  action: "Hap", evidence: { objectId: uuid(n), since }, severity });
+const candidate = (it: AttentionItem, basedOn: string | null = `m-${it.id}`): Candidate => ({ item: it, conversationId: it.evidence!.objectId, flaggedOrderId: null, basedOn });
+const all = ["waiting_lead", "unanswered_customer", "stalled_order"] as const;
+const select = (candidates: ReturnType<typeof candidate>[], input: Partial<Parameters<typeof selectForReading>[1]> = {}) =>
+  selectForReading(candidates, { kinds: [...all], feedback: [], settled: new Set(), room: AUTO_DAILY_LIMIT, now: NOW, ...input }).map(c => c.item.id);
+
+describe("which flagged items the server reads by itself", () => {
+  const lead = item(1, "waiting_lead", "2026-12-05T10:00:00Z");
+  const old = item(2, "unanswered_customer", "2026-12-04T10:00:00Z");
+  const urgent = item(3, "unanswered_customer", "2026-12-06T10:00:00Z", "urgent");
+  const order = item(4, "stalled_order", "2026-12-01T10:00:00Z");
+
+  it("reads a channel window that is closing first, then the item that has waited longest", () => {
+    expect(select([lead, old, urgent].map(it => candidate(it)))).toEqual([urgent.id, old.id, lead.id]);
+  });
+
+  it("reads only the kinds switched on for the business", () => {
+    expect(select([lead, old, order].map(it => candidate(it)), { kinds: ["stalled_order"] })).toEqual([order.id]);
+  });
+
+  it("does not read an item an owner dismissed while it is unchanged, or snoozed until later", () => {
+    const feedback = [
+      { source_id: lead.id, state: "dismissed", fingerprint: attentionFingerprint(lead), snoozed_until: null, created_at: "2026-12-07T08:00:00Z" },
+      { source_id: old.id, state: "snoozed", fingerprint: attentionFingerprint(old), snoozed_until: "2026-12-08T08:00:00Z", created_at: "2026-12-07T08:00:00Z" },
+      { source_id: urgent.id, state: "snoozed", fingerprint: attentionFingerprint(urgent), snoozed_until: "2026-12-07T09:00:00Z", created_at: "2026-12-07T08:00:00Z" },
+    ];
+    expect(select([lead, old, urgent].map(it => candidate(it)), { feedback })).toEqual([urgent.id]);
+  });
+
+  it("reads a situation once: not when its newest message was already read or claimed, nor without a conversation or message", () => {
+    const fresh = candidate(old, "m-new");
+    expect(select([candidate(lead), fresh, candidate(urgent, null), { ...candidate(order), conversationId: null }],
+      { settled: new Set([`${lead.id}|m-${lead.id}`, `${old.id}|m-old`]) })).toEqual([old.id]);
+  });
+
+  it("stays inside the day's remaining room and the per-run limit", () => {
+    const many = Array.from({ length: 8 }, (_, n) => candidate(item(10 + n, "unanswered_customer", `2026-12-0${1 + (n % 6)}T10:00:00Z`)));
+    expect(select(many)).toHaveLength(AUTO_PER_RUN);
+    expect(select(many, { room: 1 })).toHaveLength(1);
+    expect(select(many, { room: 0 })).toEqual([]);
+  });
+
+  it("ignores items that are not a detector's", () => {
+    expect(select([candidate({ ...lead, kind: "workflow" })])).toEqual([]);
+  });
+});
+
+describe("the scheduled run", () => {
+  const unanswered = (n: number, severity: AttentionItem["severity"] = "normal") => item(n, "unanswered_customer", `2026-12-0${n}T10:00:00Z`, severity);
+  let readToday: number;
+  let detected: AttentionItem[];
+  beforeEach(() => {
+    queries.length = 0; readToday = 0; detected = [unanswered(1), unanswered(2, "urgent")];
+    readDetectors.mockReset().mockImplementation(async () => ({ revision: 1, runs: [{ kind: "unanswered_customer", result: { items: detected } }] }));
+    readCase.mockReset().mockResolvedValue({ understanding: { outcome: "no_action_needed" } });
+    recordSystem.mockClear();
+    handle = query => {
+      if (query.table === "businesses") return { data: [{ id: "b1", slug: "s", attention_auto_reading: ["unanswered_customer"] }], error: null };
+      if (query.table === "messages") return { data: { id: `m-${query.filters.find(f => f[1] === "conversation_id")?.[2]}` }, error: null };
+      if (query.table === "business_attention_understandings" && query.head) return { count: readToday, error: null };
+      return { data: [], error: null };
+    };
+  });
+
+  it("reads only businesses with 2A on and kinds chosen, urgent first, as the server and under the automatic budget", async () => {
+    const totals = await runAutomaticReadings(NOW);
+    expect(queries[0].filters).toEqual(expect.arrayContaining([["eq", "attention_understanding", true], ["neq", "attention_auto_reading", "{}"]]));
+    expect(readCase.mock.calls.map(([r]) => r.sourceId)).toEqual([`unanswered:${uuid(2)}`, `unanswered:${uuid(1)}`]);
+    expect(readCase.mock.calls[0][0]).toMatchObject({ origin: "automatic", userId: null, budget: { scope: "attention.auto" }, conversationId: uuid(2) });
+    expect(totals).toMatchObject({ businesses: 1, read: 2, failed: 0 });
+    expect(recordSystem).toHaveBeenCalledWith("system.attention_auto_reading", "completed", expect.objectContaining({ businessId: "b1", ref: "2/2" }));
+  });
+
+  it("reads nothing once the business has had its readings for the day", async () => {
+    readToday = AUTO_DAILY_LIMIT;
+    await runAutomaticReadings(NOW);
+    expect(readCase).not.toHaveBeenCalled();
+  });
+
+  it("stops reading for the business when the day's budget is spent", async () => {
+    readCase.mockResolvedValue({ understanding: { outcome: "failed", failure: "budget_exhausted" } });
+    const totals = await runAutomaticReadings(NOW);
+    expect(readCase).toHaveBeenCalledTimes(1);
+    expect(totals).toMatchObject({ read: 0, failed: 1 });
+  });
+
+  it("records a business it could not check as failed with its cause, and goes on", async () => {
+    readDetectors.mockRejectedValueOnce(Error("attention_configuration_unavailable"));
+    const totals = await runAutomaticReadings(NOW);
+    expect(totals).toMatchObject({ failed: 1, read: 0 });
+    expect(recordSystem).toHaveBeenCalledWith("system.attention_auto_reading", "failed", expect.objectContaining({ reason: "attention_configuration_unavailable" }));
+  });
+});
+
+describe("the ready reading shown when the owner opens an item", () => {
+  const SOURCE = `unanswered:${uuid(5)}`;
+  const reading = { outcome: "action_recommended", action_id: "create_order", action_label: "Hap porosinë", action_href: "/b/s/inbox/x", reason: "Klienti do ta blejë.",
+    evidence: "E dua", need: null, missing: null, basis: [], based_on: "m-new", created_at: "2026-12-07T11:00:00Z", origin: "automatic" };
+  let switchedOn: boolean;
+  let stored: unknown;
+  beforeEach(() => {
+    queries.length = 0; switchedOn = true; stored = reading;
+    viewer.rpc.mockReset().mockResolvedValue({ data: true, error: null });
+    handle = query => query.table === "businesses" ? { data: { attention_understanding: switchedOn }, error: null }
+      : query.table === "messages" ? { data: { id: "m-new" }, error: null }
+      : { data: stored, error: null };
+  });
+
+  it("shows the server's reading of the conversation's newest message, for this item and prompt", async () => {
+    expect(await readyReading(viewer as never, "b1", SOURCE, uuid(5))).toMatchObject({ origin: "automatic", basedOn: "m-new",
+      understanding: { outcome: "action_recommended", action: { id: "create_order" } } });
+    const read = queries.find(q => q.table === "business_attention_understandings")!;
+    expect(read.filters).toEqual(expect.arrayContaining([["eq", "origin", "automatic"], ["eq", "source_id", SOURCE], ["eq", "based_on", "m-new"],
+      ["eq", "contract", "attention-understanding-2"], ["neq", "outcome", "failed"]]));
+    expect(viewer.rpc).toHaveBeenCalledWith("current_user_module_allowed", { p_business: "b1", p_module: "orders" });
+  });
+
+  it("hides a reading whose step this person may not open", async () => {
+    viewer.rpc.mockResolvedValue({ data: false, error: null });
+    expect(await readyReading(viewer as never, "b1", SOURCE, uuid(5))).toBeNull();
+  });
+
+  it("shows nothing once 2A is switched off, without a conversation, or when no current reading exists", async () => {
+    switchedOn = false;
+    expect(await readyReading(viewer as never, "b1", SOURCE, uuid(5))).toBeNull();
+    switchedOn = true;
+    expect(await readyReading(viewer as never, "b1", SOURCE, null)).toBeNull();
+    stored = null;
+    expect(await readyReading(viewer as never, "b1", SOURCE, uuid(5))).toBeNull();
+  });
+});

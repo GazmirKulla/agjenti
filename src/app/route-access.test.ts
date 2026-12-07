@@ -61,6 +61,7 @@ type Method = (typeof METHODS)[number];
 const ROUTES: Record<string, Entry> = {
   "api/account/deletion": { kind: "user", checks: ["getRequestUser"] },
   "api/admin/businesses/[id]/attention-detectors": { kind: "admin", checks: ["isPlatformAdmin"] },
+  "api/admin/businesses/[id]/attention-auto-reading": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/attention-understanding": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/members": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses": { kind: "admin", checks: ["isPlatformAdmin"] },
@@ -134,6 +135,7 @@ const ROUTES: Record<string, Entry> = {
   "api/cron/live-sources": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/mobile-notifications": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/participant-avatars": { kind: "cron", checks: ["CRON_SECRET"] },
+  "api/cron/attention-reasoning": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/courier-tracking": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/prospect-scans": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/refresh-instagram-tokens": { kind: "cron", checks: ["CRON_SECRET"] },

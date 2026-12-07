@@ -130,12 +130,19 @@ export async function authorizeAttentionSource(slug: string, sourceId: string, r
   return { db, userId: user.id, businessId, source, conversationId, lines };
 }
 
+/** A reading made before the owner opened the item (attention-auto-reading.ts#readyAnalysis), passed in by the route. */
+export type ReadyAnalysis = (db: SupabaseClient, businessId: string, sourceId: string, conversationId: string | null) => Promise<AttentionDetail["analysis"] | null>;
+
 /** The latest messages of the conversation an item is about, and an order's lines, read when the owner opens it. */
-export async function loadAttentionDetail(slug: string, sourceId: string, request?: Request): Promise<AttentionDetail> {
+export async function loadAttentionDetail(slug: string, sourceId: string, request?: Request, ready?: ReadyAnalysis): Promise<AttentionDetail> {
   const { db, businessId, conversationId, lines } = await authorizeAttentionSource(slug, sourceId, request);
   try {
-    const messages = conversationId ? (await loadThreadMessages(db, businessId, conversationId, 4)).map(message) : [];
-    return { messages, ...(lines ? { order: { lines } } : {}) };
+    const [messages, analysis] = await Promise.all([
+      conversationId ? loadThreadMessages(db, businessId, conversationId, 4).then(rows => rows.map(message)) : [],
+      // A reading that cannot be checked is not shown; the owner can still ask for one.
+      ready ? ready(db, businessId, sourceId, conversationId).catch(() => null) : null,
+    ]);
+    return { messages, ...(lines ? { order: { lines } } : {}), ...(analysis ? { analysis } : {}) };
   } catch (error) {
     if (error instanceof InboxReadError) throw new BriefingError(503);
     throw error;

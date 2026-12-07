@@ -60,6 +60,15 @@ describe("Analiza e Agjentit", () => {
     expect(out).not.toContain("attention-analysis-evidence");
   });
 
+  it("shows the server's own reading as already made, marked as automatic, with the way to read again", () => {
+    const ready = { understanding: { outcome: "no_action_needed", reason: "Klienti falënderoi.", evidence: "Faleminderit" }, createdAt: at, reused: true, origin: "automatic" } as Analysis;
+    const out = renderToStaticMarkup(createElement(AttentionAnalysis, { slug: "shop", item, ready }));
+    expect(out).toContain("Analizuar automatikisht");
+    expect(out).toContain("Nuk kërkohet veprim tani");
+    expect(out).toContain("Analizo përsëri");
+    expect(out).not.toContain("Kupto rastin");
+  });
+
   it("says a reading was reused, and that newer messages make it outdated", () => {
     const reused = html(done({ outcome: "no_action_needed", reason: "R.", evidence: "x" }, { reused: true }), [message("customer", "x", "2026-12-07T12:00:00.000Z")]);
     expect(reused).toContain("E ruajtur · ");

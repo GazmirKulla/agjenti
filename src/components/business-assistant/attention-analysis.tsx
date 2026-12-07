@@ -8,7 +8,8 @@ import type { AttentionItem, AttentionMessage } from "@/lib/business-assistant/a
  * "Analiza e Agjentit": the owner asks, once per click, what one flagged conversation means (Phase 2A, switched on per
  * business). It sits apart from what the system detected and from the owner's own choices: the analysis proposes,
  * the owner decides, and nothing here changes the item. Each click goes to the server, which reuses a stored reading
- * when nothing it depends on changed and keeps the daily budget; nothing is read without a click.
+ * when nothing it depends on changed and keeps the daily budget. Where a platform admin switched on automatic reading
+ * (Phase 2B), the server may have read the item before it was opened: `ready` is that reading, shown while current.
  */
 type Source = { ref: string; kind: string; title: string };
 type Base = { reason: string; basis?: Source[] };
@@ -18,7 +19,7 @@ export type Reading =
   | ({ outcome: "insufficient_evidence"; missing: string; evidence: string | null } & Base)
   | ({ outcome: "unsupported_action"; need: string; evidence: string } & Base)
   | { outcome: "failed"; failure: string };
-export type Analysis = { understanding: Reading; reused?: boolean; createdAt?: string };
+export type Analysis = { understanding: Reading; reused?: boolean; createdAt?: string; origin?: "owner" | "automatic" };
 type State = { phase: "idle" } | { phase: "loading" } | { phase: "error" } | { phase: "done"; analysis: Analysis };
 
 /** Each outcome: its words, and an icon so it never rests on colour alone. */
@@ -71,12 +72,16 @@ export function isOutdated(analysis: Analysis, messages: readonly AttentionMessa
   return messages.some(message => Date.parse(message.at) > Date.parse(analysis.createdAt!));
 }
 
-export function AttentionAnalysis({ slug, item, messages, initial }: {
+export function AttentionAnalysis({ slug, item, messages, ready, initial }: {
   slug: string; item: AttentionItem; messages?: readonly AttentionMessage[];
+  /** The server's own reading of this item, made before it was opened (attention detail); shown until the owner asks. */
+  ready?: Analysis;
   /** Only for previews and tests: the state to start from. */
   initial?: State;
 }) {
-  const [state, setState] = useState<State>(initial ?? { phase: "idle" });
+  const [asked, setState] = useState<State>(initial ?? { phase: "idle" });
+  // The detail arrives after the panel: a ready reading fills the panel only until the owner asks for their own.
+  const state: State = asked.phase === "idle" && ready ? { phase: "done", analysis: ready } : asked;
   const running = useRef(false);
   const base = `/b/${encodeURIComponent(slug)}`;
 
@@ -100,7 +105,7 @@ export function AttentionAnalysis({ slug, item, messages, initial }: {
   const outdated = analysis ? isOutdated(analysis, messages) : false;
   const retry = state.phase === "error" || (!!reading && (reading.outcome !== "failed" || failureText(reading.failure).retry));
   const meta = reading && reading.outcome !== "failed" && analysis?.createdAt
-    ? `${analysis.reused ? "E ruajtur" : "Analizuar"} · ${when(analysis.createdAt)}` : null;
+    ? `${analysis.origin === "automatic" ? "Analizuar automatikisht" : analysis.reused ? "E ruajtur" : "Analizuar"} · ${when(analysis.createdAt)}` : null;
 
   return <section className="attention-analysis" aria-labelledby={`analysis-${item.id}`} aria-busy={loading}>
     <header>

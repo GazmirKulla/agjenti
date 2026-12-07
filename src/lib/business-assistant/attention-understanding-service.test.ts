@@ -15,6 +15,7 @@ function client() {
         select: () => builder, order: () => builder, limit: () => builder,
         eq: (column: string, value: unknown) => { query.filters.push(["eq", column, value]); return builder; },
         neq: (column: string, value: unknown) => { query.filters.push(["neq", column, value]); return builder; },
+        or: (expression: string) => { query.filters.push(["or", expression, null]); return builder; },
         is: (column: string, value: unknown) => { query.filters.push(["is", column, value]); return builder; },
         gte: (column: string, value: unknown) => { query.filters.push(["gte", column, value]); return builder; },
         insert: (row: Record<string, unknown>) => { query.insert = row; return builder; },
@@ -86,6 +87,7 @@ function database({ switchedOn = true } = {}): Handler {
       return { data: { created_at: clock }, error: null };
     }
     const hit = stored.filter(row => query.filters.every(([op, column, value]) =>
+      op === "or" ? column.split(",").some(part => { const [name, , ...rest] = part.split("."); return String(row[name]) === rest.join("."); }) :
       op === "eq" ? row[column] === value : op === "neq" ? row[column] !== value : op === "is" ? row[column] === value : String(row[column]) >= String(value)))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     return { data: hit ?? null, error: null };
@@ -268,5 +270,57 @@ describe("understandAttentionItem", () => {
     const written = queries.filter(q => q.insert).map(q => q.table);
     expect(written).toEqual(["business_attention_understandings", "business_attention_understandings"]);
     expect(new Set(queries.map(q => q.table))).toEqual(new Set(["businesses", "messages", "business_attention_understandings"]));
+  });
+});
+
+const { readCase } = await import("./attention-understanding-service");
+describe("readCase for an automatic reading (Phase 2B)", () => {
+  const claims: { taken: unknown[]; finished: [unknown, boolean][]; answer: boolean } = { taken: [], finished: [], answer: true };
+  const automatic = () => readCase({ db: service as never, businessId: "b1", slug: "s", sourceId: SOURCE, conversationId: CONVERSATION, flaggedOrderId: null,
+    origin: "automatic", userId: null, allowed: async actions => actions, budget: { scope: "attention.auto", defaultDailyMicroUsd: 50_000 },
+    claim: { take: async key => { claims.taken.push(key); return claims.answer; }, finish: async (key, final) => { claims.finished.push([key, final]); } } });
+  beforeEach(() => { claims.taken.length = 0; claims.finished.length = 0; claims.answer = true; });
+
+  it("stores a reading without a person, under its own capability and budget scope, and settles its claim for good", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    const result = await automatic();
+    expect(result).toMatchObject({ origin: "automatic", reused: false, understanding: { outcome: "action_recommended" } });
+    expect(stored).toEqual([expect.objectContaining({ user_id: null, origin: "automatic", based_on: "m2" })]);
+    expect(withModelBudget.mock.calls[0][0]).toMatchObject({ businessId: "b1", scope: "attention.auto" });
+    expect(recordCapabilityEvents.mock.calls[0][0][0]).toMatchObject({ capability: "assistant.attention_auto_reading", point: "action_recommended" });
+    expect(claims.taken).toEqual([expect.objectContaining({ sourceId: SOURCE, basedOn: "m2", contract: "attention-understanding-2" })]);
+    expect(claims.finished.map(([, final]) => final)).toEqual([true]);
+  });
+
+  it("reads nothing, stores nothing and asks no model when another run holds the claim", async () => {
+    claims.answer = false;
+    expect(await automatic()).toEqual({ skipped: "claimed" });
+    expect(structured).not.toHaveBeenCalled();
+    expect(withModelBudget).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
+  });
+
+  it("leaves a passing failure open for one retry, and closes one that a retry cannot change", async () => {
+    withModelBudget.mockResolvedValueOnce({ ok: false, reason: "budget_unavailable" });
+    await automatic();
+    structured.mockResolvedValue({ ok: true, value: { ...recommend, action: "no_such_step" } });
+    await automatic();
+    expect(claims.finished.map(([, final]) => final)).toEqual([false, true]);
+    expect(stored.map(row => row.failure)).toEqual(["budget_unavailable", "invalid_reading"]);
+  });
+
+  it("does not read a conversation without messages: there is no newest message to key the reading by", async () => {
+    handle = query => query.table === "messages" ? { data: [], error: null } : database()(query);
+    expect(await automatic()).toEqual({ skipped: "no_message" });
+    expect(claims.taken).toEqual([]);
+    expect(stored).toEqual([]);
+  });
+
+  it("gives the owner the automatic reading of the same conversation state instead of reading again", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    await automatic();
+    const owner = await understandAttentionItem("s", SOURCE);
+    expect(owner).toMatchObject({ reused: true, origin: "automatic" });
+    expect(structured).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,7 +6,7 @@ import { Icon } from "@/components/dashboard/icon";
 import { ParticipantAvatar } from "@/components/dashboard/participant-avatar";
 import { money, statusLabels } from "@/components/dashboard/ui";
 import { detectorLabels, isDetector, type AttentionDetail, type AttentionItem, type AttentionSnapshot, type Detector } from "@/lib/business-assistant/attention-model";
-import { AttentionAnalysis } from "./attention-analysis";
+import { AttentionAnalysis, type Analysis } from "./attention-analysis";
 import "./attention.css";
 
 type Choice = { state: "acknowledged" | "useful" | "snoozed" } | { state: "dismissed"; reason: "incorrect" | "not_important" };
@@ -268,7 +268,8 @@ export function AssistantAttention({ slug, active, onResume }: {
           <ItemDetail item={selected} detail={detailKey ? details[detailKey] : undefined} now={now} />
           {snapshot.understanding && isDetector(selected.kind) && (selected.kind !== "stalled_order" || selected.subject?.conversationId)
             && <AttentionAnalysis key={selected.id} slug={slug} item={selected}
-              messages={detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).messages : undefined} />}
+              messages={detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).messages : undefined}
+              ready={detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).analysis as Analysis | undefined : undefined} />}
           <div className="attention-decision" role="group" aria-label="Vendimi yt">
             <div className="attention-detail-actions">
               {selected.conversationId

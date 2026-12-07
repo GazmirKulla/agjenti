@@ -30,6 +30,7 @@ export const manualSurfaces = {
   "src/app/api/account/deletion/route.ts#POST": { exception: "Account deletion is a personal decision of the signed-in person and is never delegated to the business assistant." },
   "src/app/auth/mobile/session/route.ts#POST": { exception: "Mobile session establishment requires the signed-in person and OAuth boundary." },
   "src/app/api/admin/businesses/[id]/attention-detectors/route.ts#POST": { exception: "Only a platform administrator may enroll detectors in the controlled pilot." },
+  "src/app/api/admin/businesses/[id]/attention-auto-reading/route.ts#POST": { exception: "Only a platform administrator chooses which flagged items are read automatically for a business (controlled rollout and model cost)." },
   "src/app/api/admin/businesses/[id]/attention-understanding/route.ts#POST": { exception: "Only a platform administrator switches the case reading on for a business (controlled rollout and model cost)." },
   "src/app/api/business-assistant/attention/understand/route.ts#POST": { exception: "Read-only for the business: the owner asks for a reading of one case; nothing is executed and the reading is stored only to reuse and measure it." },
   "src/app/admin/businesses/page.tsx#createBusiness": {"exception": "Platform provisioning uses administrator-only limits and billing policy."},

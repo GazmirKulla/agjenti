@@ -2,6 +2,7 @@ import { conversationalQualityScenarios } from "./datasets/conversational-qualit
 import { attentionScenarios } from "./datasets/attention";
 import { attentionRecommendScenarios } from "./datasets/attention-recommend";
 import { attentionUnderstandScenarios } from "./datasets/attention-understand";
+import { attentionAutoScenarios } from "./datasets/attention-auto";
 import { datasetHash, parseScenario, type Scenario, type ScenarioInput } from "./scenario";
 import type { Lifecycle, Split, Subsystem, Tier } from "./taxonomy";
 import { assistantScenarios } from "./datasets/assistant";
@@ -25,7 +26,7 @@ export const DATASET_VERSION = "aib-dataset-2026.12.07.3";
 
 const sources: ScenarioInput[][] = [customerScenarios, customerVariantScenarios, assistantScenarios, knowledgeScenarios, discoveryScenarios,
   workflowScenarios, learningScenarios, catalogScenarios, crossScenarios, followUpScenarios, attentionScenarios, conversationalQualityScenarios,
-  attentionRecommendScenarios, attentionUnderstandScenarios, customerOrderStatusScenarios];
+  attentionRecommendScenarios, attentionUnderstandScenarios, customerOrderStatusScenarios, attentionAutoScenarios];
 
 let cached: Scenario[] | null = null;
 /** Every repository scenario, parsed; throws on an invalid scenario or a duplicate id. */

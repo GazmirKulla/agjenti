@@ -1,4 +1,4 @@
-import { AttentionPilot, AttentionUnderstandingSwitch } from "@/components/business-assistant/attention-pilot";
+import { AttentionAutoReading, AttentionPilot, AttentionUnderstandingSwitch } from "@/components/business-assistant/attention-pilot";
 import { ModuleDescription } from "@/components/dashboard/module-description";
 import "@/components/dashboard/actions.css";
 import Link from "next/link";
@@ -12,17 +12,19 @@ import { saveActionPolicy } from "@/lib/actions/manage";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { PageHeading } from "@/components/dashboard/ui";
+import { isDetector } from "@/lib/business-assistant/attention-model";
 export default async function BusinessPermissionsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user || !(await isPlatformAdmin(user.id))) redirect("/auth/continue");
   const { id } = await params;
   const db = createServiceSupabase();
-  const [record, overrides, events, understanding] = await Promise.all([
+  const [record, overrides, events, understanding, autoReading] = await Promise.all([
     db.from("businesses").select("id,name,slug,attention_detectors,attention_detector_revision").eq("id", id).maybeSingle(),
     db.from("business_actions").select("*").eq("business_id", id),
     db.from("action_executions").select("id,action_key,status,created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(30),
     // Read apart: until its migration is applied the switch is simply not shown.
     db.from("businesses").select("attention_understanding").eq("id", id).maybeSingle(),
+    db.from("businesses").select("attention_auto_reading").eq("id", id).maybeSingle(),
   ]);
   if (record.error || overrides.error) return <p role="alert">Lejet nuk u ngarkuan. Provo përsëri.</p>;
   const business = record.data;
@@ -39,6 +41,8 @@ export default async function BusinessPermissionsPage({ params }: { params: Prom
     <PageHeading eyebrow="Specifikat e biznesit" title={business.name} description="Leje të veçanta për modulet dhe aftësitë. Sipas paketës përdor rregullin e paketës; bllokimi global dhe varësitë kanë përparësi." />
     <AttentionPilot businessId={id} enabled={business.attention_detectors} revision={business.attention_detector_revision} />
     {!understanding.error && <AttentionUnderstandingSwitch businessId={id} enabled={understanding.data?.attention_understanding === true} />}
+    {!understanding.error && !autoReading.error && <AttentionAutoReading businessId={id}
+      kinds={((autoReading.data?.attention_auto_reading ?? []) as string[]).filter(isDetector)} understanding={understanding.data?.attention_understanding === true} />}
     <div className="capability-grid">
               {Object.keys(policyCatalog).map(key => {
                 const definition = policyCatalog[key];

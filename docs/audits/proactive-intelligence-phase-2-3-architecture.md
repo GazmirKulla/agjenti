@@ -628,3 +628,10 @@ What exists, locally only (no paid call, no production migration, nothing switch
   - The live runner `discovery.aib.ts` refuses without `AIB_MODE=live AIB_ALLOW_PAID=1`.
 
 Not yet measured: any intelligence (live development run, held-out run), cost per reading, owner usefulness.
+
+## 18. Phase 2B implementation status (7 Dec 2026, branch feat/proactive-2b, local)
+
+2B has been built as §3.4 and §11 describe, behind a per-business, per-kind setting that is off by default. Its scope, its differences from §3.4, its validation and its remaining issues are in `proactive-2b-automatic-reasoning.md`.
+
+The §3.4 entry gate still holds. Each kind is switched on only by an explicit decision once 2A value is measured for that kind. Nothing is applied, deployed or switched on.
+

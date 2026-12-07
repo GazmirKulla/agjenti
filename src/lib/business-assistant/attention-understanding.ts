@@ -95,6 +95,14 @@ export function understandable(item: Pick<AttentionItem, "kind" | "id">) {
   return ["waiting_lead", "unanswered_customer", "stalled_order"].includes(item.kind) && /^(lead|unanswered|order):[0-9a-f-]{36}$/i.test(item.id);
 }
 
+/** The module each offered step opens, by the step's id (before any ":"): what a viewer must be allowed to see it. */
+export const ACTION_MODULES = { reply: "inbox", create_order: "orders", create_booking: "bookings", save_customer: "inbox",
+  confirm_order: "orders", update_order: "orders", answer_question: "knowledge", resume_agent: "inbox" } as const;
+export const actionModule = (id: string): string | null => {
+  const key = id.split(":")[0];
+  return Object.hasOwn(ACTION_MODULES, key) ? ACTION_MODULES[key as keyof typeof ACTION_MODULES] : null;
+};
+
 /**
  * The steps this conversation offers, from what the server knows: the forms the Inbox would open, the conversation's
  * orders and pending order, the open customer questions it waits on, and the agent's state. Labels are UI text.
@@ -105,16 +113,16 @@ export function offeredActions(input: { slug: string; conversationId: string; co
   // Every saved order can still be reconciled or corrected; a draft is not an order yet.
   const open = input.context.orders.filter(order => order.status !== "draft");
   const actions: OfferedAction[] = [
-    { id: "reply", label: "Përgjigju klientit", href: chat, module: "inbox" },
-    ...(forms.includes("order") ? [{ id: "create_order", label: "Hap porosinë", href: chat, module: "orders" }] : []),
-    ...(forms.includes("booking") ? [{ id: "create_booking", label: "Hap rezervimin", href: chat, module: "bookings" }] : []),
-    ...(forms.includes("customer") ? [{ id: "save_customer", label: "Ruaj kontaktin", href: chat, module: "inbox" }] : []),
-    ...(input.context.pendingOrder ? [{ id: "confirm_order", label: "Shqyrto porosinë që pret konfirmim", href: chat, module: "orders", capability: "order.submit" as const }] : []),
+    { id: "reply", label: "Përgjigju klientit", href: chat, module: ACTION_MODULES.reply },
+    ...(forms.includes("order") ? [{ id: "create_order", label: "Hap porosinë", href: chat, module: ACTION_MODULES.create_order }] : []),
+    ...(forms.includes("booking") ? [{ id: "create_booking", label: "Hap rezervimin", href: chat, module: ACTION_MODULES.create_booking }] : []),
+    ...(forms.includes("customer") ? [{ id: "save_customer", label: "Ruaj kontaktin", href: chat, module: ACTION_MODULES.save_customer }] : []),
+    ...(input.context.pendingOrder ? [{ id: "confirm_order", label: "Shqyrto porosinë që pret konfirmim", href: chat, module: ACTION_MODULES.confirm_order, capability: "order.submit" as const }] : []),
     ...open.map(order => ({ id: `update_order:${order.orderNumber}`, label: `Përditëso porosinë #${order.orderNumber}`,
-      href: `${base}/orders?order=${encodeURIComponent(order.id)}`, module: "orders", capability: "order.reconcile" as const })),
+      href: `${base}/orders?order=${encodeURIComponent(order.id)}`, module: ACTION_MODULES.update_order, capability: "order.reconcile" as const })),
     ...input.openQuestions.map(question => ({ id: `answer_question:${question.id}`, label: "Përgjigju pyetjes së klientit",
-      href: `${base}/agents/learn?tab=shqyrtim#pyetjet`, module: "knowledge", capability: "knowledge.answer_request" as const })),
-    ...(input.context.conversation.status === "paused" ? [{ id: "resume_agent", label: "Rifillo agjentin në bisedë", href: chat, module: "inbox", capability: "conversation.resume" as const }] : []),
+      href: `${base}/agents/learn?tab=shqyrtim#pyetjet`, module: ACTION_MODULES.answer_question, capability: "knowledge.answer_request" as const })),
+    ...(input.context.conversation.status === "paused" ? [{ id: "resume_agent", label: "Rifillo agjentin në bisedë", href: chat, module: ACTION_MODULES.resume_agent, capability: "conversation.resume" as const }] : []),
   ];
   return actions;
 }

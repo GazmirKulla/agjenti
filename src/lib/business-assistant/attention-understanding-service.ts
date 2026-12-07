@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { withModelBudget } from "@/lib/ai/budget";
 import { effectiveModel } from "@/lib/ai/model-choice";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
@@ -39,9 +40,14 @@ const TIMEOUT_MS = 30_000;
 /** A second limit: everything a reading depends on is in its key, but nothing is kept longer than this. */
 export const READING_TTL_HOURS = 24;
 
-export type UnderstandingResult = { understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string };
+/** origin: who asked for the reading: the owner ("Kupto rastin") or the server before the owner opened the item (2B). */
+export type UnderstandingResult = { understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string; origin: Origin };
+export type Origin = "owner" | "automatic";
 
 const KINDS = { lead: "waiting_lead", unanswered: "unanswered_customer", order: "stalled_order" } as const;
+/** The fingerprint an item's readings are stored under: the detector's object, never its displayed words. */
+export const sourceFingerprint = (sourceId: string) =>
+  attentionFingerprint({ kind: KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS], id: sourceId, title: "", detail: "" });
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export type AttentionAccess = Awaited<ReturnType<typeof authorizeAttentionSource>>;
@@ -49,28 +55,56 @@ export type AttentionAccess = Awaited<ReturnType<typeof authorizeAttentionSource
 /** `access` is authorizeAttentionSource's answer for this slug and item, read by the route before anything else. */
 export async function understandAttentionItem(access: AttentionAccess, slug: string, sourceId: string): Promise<UnderstandingResult> {
   const { db, userId, businessId, conversationId } = access;
-  // authorizeAttentionSource accepted the id, so its prefix is one of the three detectors.
-  const kind = KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS];
   const service = createServiceSupabase();
   const switched = await service.from("businesses").select("attention_understanding").eq("id", businessId).maybeSingle();
   if (switched.error) throw new BriefingError(503);
   if (switched.data?.attention_understanding !== true) throw new BriefingError(403);
+  const read = await readCase({ db, businessId, slug, sourceId, conversationId, flaggedOrderId: access.source.kind === "order" ? access.source.id : null,
+    origin: "owner", userId, allowed: actions => allowedActions(db, businessId, actions), budget: { scope: BUDGET_SCOPE, defaultDailyMicroUsd: DEFAULT_DAILY_MICRO_USD } });
+  if ("skipped" in read) throw new BriefingError(503);
+  return read;
+}
 
+/** Who reads, through which client, which steps they may be offered, and the budget the model calls run inside. */
+export type CaseReader = {
+  db: SupabaseClient; businessId: string; slug: string; sourceId: string; conversationId: string | null; flaggedOrderId: string | null;
+  origin: Origin; userId: string | null;
+  allowed: (actions: OfferedAction[]) => Promise<OfferedAction[]>;
+  budget: { scope: string; defaultDailyMicroUsd: number };
+  /** Automatic readings only: one claim per situation (item, fingerprint, newest message, contract, prompt). */
+  claim?: { take: (key: ClaimKey) => Promise<boolean>; finish: (key: ClaimKey, final: boolean) => Promise<void> };
+};
+export type ClaimKey = { sourceId: string; fingerprint: string; basedOn: string; contract: string; promptHash: string };
+/** A failure another attempt cannot change: the situation is not read again until it changes. */
+const FINAL_FAILURES = new Set<Failure>(["invalid", "invalid_reading", "budget_unpriced", "no_conversation", "no_customer_message", "unconfigured"]);
+
+/**
+ * One reading of one flagged situation, shared by the owner's request and the server's automatic reading: the same
+ * context, contract, validation and storage. An automatic reading without a newest message to key it is not made.
+ */
+export async function readCase(reader: CaseReader): Promise<UnderstandingResult | { skipped: "claimed" | "no_message" }> {
+  const { db, businessId, slug, sourceId, conversationId, userId, origin } = reader;
+  // The id was accepted by authorizeAttentionSource or produced by a detector, so its prefix is one of the three detectors.
+  const service = createServiceSupabase();
   const started = Date.now();
   const instructions = understandingPrompt();
   const promptHash = hash(instructions);
-  const fingerprint = attentionFingerprint({ kind: kind, id: sourceId, title: "", detail: "" });
-  const record = (point: string, reason?: string) => recordCapabilityEvents([{ businessId, capability: "assistant.attention_understanding",
+  const kind = KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS];
+  const fingerprint = sourceFingerprint(sourceId);
+  const capability = origin === "automatic" ? "assistant.attention_auto_reading" : "assistant.attention_understanding";
+  const record = (point: string, reason?: string) => recordCapabilityEvents([{ businessId, capability,
     point, ...(reason ? { reason } : {}), mode: "live", ...(conversationId ? { conversationId } : {}), durationMs: Date.now() - started }]);
   const finish = async (understanding: Understanding, basedOn: string | null): Promise<UnderstandingResult> => {
     const stored = await service.from("business_attention_understandings").insert(row(understanding, basedOn)).select("created_at").single();
     if (stored.error) throw new BriefingError(503);
     await record(understanding.outcome, understanding.outcome === "failed" ? understanding.failure : understanding.outcome === "action_recommended" ? understanding.action.id.split(":")[0] : undefined);
-    return { understanding, basedOn, reused: false, createdAt: stored.data.created_at };
+    if (claimed) await reader.claim!.finish(claimed, understanding.outcome !== "failed" || FINAL_FAILURES.has(understanding.failure));
+    return { understanding, basedOn, reused: false, createdAt: stored.data.created_at, origin };
   };
   let contextHash: string | null = null;
+  let claimed: ClaimKey | null = null;
   const row = (u: Understanding, basedOn: string | null) => ({
-    business_id: businessId, user_id: userId, source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
+    business_id: businessId, user_id: userId, origin, source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
     contract: UNDERSTANDING_CONTRACT, prompt_hash: promptHash, context_hash: contextHash, outcome: u.outcome,
     action_id: u.outcome === "action_recommended" ? u.action.id : null,
     action_label: u.outcome === "action_recommended" ? u.action.label : null,
@@ -90,6 +124,12 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50);
   if (messages.error) throw new BriefingError(503);
   const chat = transcript(((messages.data ?? []) as TranscriptRow[]).reverse());
+  if (reader.claim) {
+    if (!chat.basedOn) return { skipped: "no_message" };
+    const key: ClaimKey = { sourceId, fingerprint, basedOn: chat.basedOn, contract: UNDERSTANDING_CONTRACT, promptHash };
+    if (!await reader.claim.take(key)) return { skipped: "claimed" };
+    claimed = key;
+  }
   if (!chat.customerMessages.length) return failed("no_customer_message", chat.basedOn);
 
   const [context, waiting] = await Promise.all([
@@ -97,7 +137,7 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     waitingInConversation(businessId, conversationId).catch(() => null),
   ]);
   if (!context || !waiting) return failed("unavailable", chat.basedOn);
-  const offered = await allowedActions(db, businessId, offeredActions({ slug, conversationId, context, openQuestions: waiting }));
+  const offered = await reader.allowed(offeredActions({ slug, conversationId, context, openQuestions: waiting }));
   const modules = await runtimeModules(businessId);
   const sources = await readBusinessSources(db, businessId, { modules }).catch(() => null);
   if (!sources) return failed("unavailable", chat.basedOn);
@@ -114,21 +154,22 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     openQuestions: waiting.map(q => q.question),
   };
   // The flagged order, when the item is one: the reading answers for it, not for the conversation around it.
-  const flagged = kind === "stalled_order" ? context.orders.find(o => o.id === access.source.id) ?? null : null;
+  const flagged = kind === "stalled_order" ? context.orders.find(o => o.id === reader.flaggedOrderId) ?? null : null;
   const orderSources: BusinessSource[] = context.orders.map(o => ({ ref: `order:${o.id}`, kind: "order", title: `Porosia #${o.orderNumber}` }));
   const item = { kind, ...(kind === "stalled_order" ? { order: flagged ? orderFacts(flagged) : null } : {}) };
   const model = await effectiveModel(businessId, "assistant").catch(() => null);
   // Everything this person's reading depends on that changes without a new message.
   contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, item, thisConversation, offered,
     business: businessSourcesVersion(sources), liveFacts: liveFacts.map(f => [f.knowledgeId, f.status, f.value, f.sourceDate]) }));
-  const key = { businessId, userId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash, contextHash };
-  const previous = await reused(service, key);
-  if (previous) {
-    await record("reused");
-    return previous;
+  if (userId) {
+    const previous = await reused(service, { businessId, userId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash, contextHash });
+    if (previous) {
+      await record("reused", previous.origin === "automatic" ? "automatic" : undefined);
+      return previous;
+    }
   }
 
-  const answer = await withModelBudget({ businessId, scope: BUDGET_SCOPE, defaultDailyMicroUsd: DEFAULT_DAILY_MICRO_USD }, async () => {
+  const answer = await withModelBudget({ businessId, ...reader.budget }, async () => {
     const deadline = Date.now() + TIMEOUT_MS;
     // Ranked as the customer agent ranks: by meaning, which may itself ask a model, so inside the budget.
     const business = await rankBusinessContext(sources, chat.customerMessages.slice(-3).join("\n"), deadline - 20_000);
@@ -144,12 +185,14 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
   return finish(answer.value, chat.basedOn);
 }
 
-/** Only the steps this owner may open: a module the role cannot use is not offered. */
-async function allowedActions(db: AttentionAccess["db"], businessId: string, actions: OfferedAction[]) {
+/** Only the steps this owner may open: a module the role cannot use is not offered. Automatic readings ask what the
+ * business may open (business_module_allowed); a viewer then sees one only when they may open its step. */
+export const businessAllowedActions = (db: AttentionAccess["db"], businessId: string, actions: OfferedAction[]) => allowedActions(db, businessId, actions, "business_module_allowed");
+async function allowedActions(db: AttentionAccess["db"], businessId: string, actions: OfferedAction[], rpc = "current_user_module_allowed") {
   const modules = [...new Set(actions.map(a => a.module))];
   const allowed = new Set<string>();
   for (const name of modules) {
-    const check = await db.rpc("current_user_module_allowed", { p_business: businessId, p_module: name });
+    const check = await db.rpc(rpc, { p_business: businessId, p_module: name });
     if (check.error) throw new BriefingError(503);
     if (check.data === true) allowed.add(name);
   }
@@ -157,17 +200,20 @@ async function allowedActions(db: AttentionAccess["db"], businessId: string, act
 }
 
 type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; action_label: string | null; action_href: string | null;
-  reason: string | null; evidence: string | null; need: string | null; missing: string | null; basis: BusinessSource[] | null; based_on: string | null; created_at: string };
+  reason: string | null; evidence: string | null; need: string | null; missing: string | null; basis: BusinessSource[] | null; based_on: string | null; created_at: string;
+  origin?: Origin | null };
 
 /**
- * The stored reading of this person for the same item, newest message, contract, prompt and context, younger than
- * READING_TTL_HOURS; never a failure. Never another person's: their reading was written from what they may see.
+ * The stored reading of this person, or the business's automatic one, for the same item, newest message, contract,
+ * prompt and context, younger than READING_TTL_HOURS; never a failure. Never another person's: their reading was
+ * written from what they may see. An automatic reading with the same context hash was offered exactly the steps this
+ * person is offered (the steps are part of the hash), so it shows them nothing beyond what they may open.
  */
 async function reused(service: ReturnType<typeof createServiceSupabase>, key: { businessId: string; userId: string; sourceId: string; fingerprint: string;
   basedOn: string | null; promptHash: string; contextHash: string }): Promise<UnderstandingResult | null> {
   let query = service.from("business_attention_understandings")
-    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
-    .eq("business_id", key.businessId).eq("user_id", key.userId).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
+    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at,origin")
+    .eq("business_id", key.businessId).or(`user_id.eq.${key.userId},origin.eq.automatic`).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
     .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).eq("context_hash", key.contextHash).neq("outcome", "failed")
     .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString());
   query = key.basedOn ? query.eq("based_on", key.basedOn) : query.is("based_on", null);
@@ -176,7 +222,7 @@ async function reused(service: ReturnType<typeof createServiceSupabase>, key: { 
   const stored = found.data as StoredRow | null;
   if (!stored) return null;
   const understanding = fromRow(stored);
-  return understanding ? { understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at } : null;
+  return understanding ? { understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at, origin: stored.origin === "automatic" ? "automatic" : "owner" } : null;
 }
 
 export function fromRow(row: StoredRow): Understanding | null {
