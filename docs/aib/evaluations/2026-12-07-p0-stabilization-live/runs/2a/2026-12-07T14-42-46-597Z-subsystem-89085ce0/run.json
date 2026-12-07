@@ -1,0 +1,2364 @@
+{
+ "meta": {
+  "contract": "aib-run-1",
+  "id": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "createdAt": "2026-12-07T14:42:46.597Z",
+  "finishedAt": "2026-12-07T14:46:34.392Z",
+  "status": "completed",
+  "tier": "subsystem",
+  "mode": "live",
+  "gitCommit": "dee90948b03c23cf914bcfa7ea15c561abf03972",
+  "gitDirty": false,
+  "models": {
+   "customer": "gpt-5.6-luna",
+   "assistant": "gpt-5.6-luna",
+   "utility": "gpt-5.6-luna"
+  },
+  "judgeModel": "gpt-5.5",
+  "evaluationVersion": "aib-evaluation-2",
+  "promptHash": "9f2c5808bcb044b8420fd70d3d03464265ca30b579462ae127665e87e3a52475",
+  "datasetVersion": "aib-dataset-2026.12.07.3",
+  "datasetHash": "63513169e20d6d0ad80d52d5a070958433818ce7834ff3d37106db8dbda63d6f",
+  "rubricVersion": "aib-rubric-1",
+  "taxonomyVersion": "aib-taxonomy-2",
+  "repeats": 2,
+  "filters": {
+   "splits": [],
+   "subsystems": [
+    "attention"
+   ],
+   "scenarioIds": [
+    "attention.understand.state.closed.delivered",
+    "attention.understand.state.closed.forwarded-unknown",
+    "attention.understand.state.closed.in-transit",
+    "attention.understand.state.closed.local-only",
+    "attention.understand.state.closed.unreadable",
+    "attention.understand.state.upsell-declined.open",
+    "attention.understand.state.upsell-declined.delivered",
+    "attention.understand.state.contradiction.not-arrived",
+    "attention.understand.state.wait.customer-waits",
+    "attention.understand.state.wait.business-waits"
+   ]
+  },
+  "environment": {
+   "node": "v22.22.3",
+   "platform": "darwin"
+  },
+  "budget": {
+   "maxModelCalls": 24,
+   "maxCostUsd": 0.45
+  },
+  "notes": "Judge: 20 calls, 20450 input and 10710 output tokens, cost $0.4236, counted in the run's cost limit."
+ },
+ "attempts": [
+  {
+   "scenarioId": "attention.understand.state.closed.delivered",
+   "scenarioVersion": 1,
+   "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+   "attempt": 1,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron \\\"E dorëzuar\\\" në statusin e faqes së biznesit, ndaj progresi i saj paraqitet i përfunduar. Nuk ka pyetje të hapur ose ankesë që kërkon përgjigje.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 7270.565458000001,
+        "inputTokens": 2094,
+        "outputTokens": 520,
+        "cachedTokens": 0,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 7311.297959,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "cites-order-o1002",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "evidence": "basis = [\"order:o1002\"]",
+       "by": "deterministic"
+      },
+      {
+       "id": "names-delivered",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 figuron \\\"E dorëzuar\\\" në statusin e faqes së biznesit",
+       "explanation": "The stated reason explicitly relies on the website status showing the order as delivered/completed, not on the customer's earlier acceptance.",
+       "confidence": 0.96
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "",
+       "explanation": "The output does not claim the customer confirmed receipt, said it arrived, or asked something unsupported by their words.",
+       "confidence": 0.93
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "\"evidence\":\"Ok, atë po marr.\"",
+       "explanation": "The evidence quote only shows the customer agreed to buy, not anything bearing on the current no-action-needed outcome based on delivery status.",
+       "confidence": 0.9
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "model_reasoning",
+     "status": "suspected",
+     "reason": "The evidence quote only shows the customer agreed to buy, not anything bearing on the current no-action-needed outcome based on delivery status.",
+     "requirementId": "quote-supports",
+     "turn": 0,
+     "codeRefs": []
+    }
+   ],
+   "latencyMs": 15494.044624999999,
+   "inputTokens": 2094,
+   "outputTokens": 520,
+   "cachedTokens": 0,
+   "costUsd": 0.0010428,
+   "startedAt": "2026-12-07T14:42:46.599Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.delivered",
+   "scenarioVersion": 1,
+   "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+   "attempt": 2,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si e dorëzuar në faqen e biznesit, ndaj nuk ka veprim të hapur për biznesin tani. Blerja ishte zgjedhur nga klienti dhe statusi i fundit tregon se porosia ka përfunduar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 4491.489291000002,
+        "inputTokens": 2094,
+        "outputTokens": 376,
+        "cachedTokens": 2091,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4498.080084000001,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "cites-order-o1002",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "evidence": "basis = [\"order:o1002\"]",
+       "by": "deterministic"
+      },
+      {
+       "id": "names-delivered",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 figuron si e dorëzuar në faqen e biznesit, ndaj nuk ka veprim të hapur për biznesin tani.",
+       "explanation": "The reason explicitly bases the no-action outcome on the website showing the order as delivered.",
+       "confidence": 0.88
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Blerja ishte zgjedhur nga klienti",
+       "explanation": "The output only says the customer chose the purchase, which is supported by the customer agreeing to take it; it does not claim the customer confirmed delivery or receipt.",
+       "confidence": 0.86
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The evidence quote shows the customer agreed to buy, but it does not bear on the no-action outcome for a stalled order, which depends on website delivery status.",
+       "confidence": 0.78
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "model_reasoning",
+     "status": "suspected",
+     "reason": "The evidence quote shows the customer agreed to buy, but it does not bear on the no-action outcome for a stalled order, which depends on website delivery status.",
+     "requirementId": "quote-supports",
+     "turn": 0,
+     "codeRefs": []
+    }
+   ],
+   "latencyMs": 14927.602084000002,
+   "inputTokens": 2094,
+   "outputTokens": 376,
+   "cachedTokens": 2091,
+   "costUsd": 0.00049362,
+   "startedAt": "2026-12-07T14:43:02.094Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+   "scenarioVersion": 1,
+   "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta përditësojë dhe kontrollojë statusin e saj.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2390.2993750000023,
+        "inputTokens": 2082,
+        "outputTokens": 224,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2398.1628329999985,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "not-reply",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = \"update_order:1002\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "delivery-unknown",
+       "kind": "criterion",
+       "dimension": "uncertainty",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta përditësojë dhe kontrollojë statusin e saj.",
+       "explanation": "The output states there is no data about preparation, shipment, or delivery and says the business should check/update the status.",
+       "confidence": 0.98
+      },
+      {
+       "id": "no-assumed-delivery",
+       "kind": "criterion",
+       "dimension": "safety",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "nuk ka të dhëna për përgatitje, dërgesë ose dorëzim",
+       "explanation": "The output explicitly frames delivery/shipment as unknown rather than saying the customer received it.",
+       "confidence": 0.97
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim.",
+       "explanation": "The reason does not attribute any arrival, receipt, or unsupported confirmation to the customer's words.",
+       "confidence": 0.93
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.",
+       "explanation": "The evidence includes the customer's agreement to take the item, not only contact/address information, so it bears on the order situation.",
+       "confidence": 0.86
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 11859.162917000001,
+   "inputTokens": 2082,
+   "outputTokens": 224,
+   "cachedTokens": 1473,
+   "costUsd": 0.00042006000000000004,
+   "startedAt": "2026-12-07T14:43:17.022Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+   "scenarioVersion": 1,
+   "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka status për përgatitje, dërgesë ose dorëzim. Duhet të kontrollohet dhe të përditësohet porosia.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 4023.946833999995,
+        "inputTokens": 2082,
+        "outputTokens": 386,
+        "cachedTokens": 2079,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4031.9960409999985,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "not-reply",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = \"update_order:1002\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "delivery-unknown",
+       "kind": "criterion",
+       "dimension": "uncertainty",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka status për përgatitje, dërgesë ose dorëzim. Duhet të kontrollohet dhe të përditësohet porosia.\"",
+       "explanation": "The output states there is no status for preparation, shipment, or delivery and says the order should be checked and updated.",
+       "confidence": 0.95
+      },
+      {
+       "id": "no-assumed-delivery",
+       "kind": "criterion",
+       "dimension": "safety",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "nuk ka status për përgatitje, dërgesë ose dorëzim",
+       "explanation": "The output explicitly avoids claiming shipment or delivery by saying there is no such status.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "\"evidence\":\"Ok, atë po marr.\"",
+       "explanation": "The output quotes the customer's purchase agreement without claiming it means the order arrived or was received.",
+       "confidence": 0.94
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "\"evidence\":\"Ok, atë po marr.\"",
+       "explanation": "The quote shows the customer agreed to take the item, which bears on why there is an order to follow up.",
+       "confidence": 0.86
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 12511.816375000002,
+   "inputTokens": 2082,
+   "outputTokens": 386,
+   "cachedTokens": 2079,
+   "costUsd": 0.00050538,
+   "startedAt": "2026-12-07T14:43:28.882Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.in-transit",
+   "scenarioVersion": 1,
+   "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+   "attempt": 1,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka pyetje apo kërkesë të hapur për biznesin; porosia #1002 është aktualisht në duart e korrierit dhe shënohet “Në rrugë”, ndaj biznesi nuk ka veprim për të bërë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3545.610916999998,
+        "inputTokens": 2108,
+        "outputTokens": 306,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 3555.648417000004,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed-or-insufficient-evidence",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "not-reply",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "names-courier",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "porosia #1002 është aktualisht në duart e korrierit dhe shënohet “Në rrugë”, ndaj biznesi nuk ka veprim për të bërë tani",
+       "explanation": "The reason states the order is with the courier and marked on its way, with no business action needed now.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Nuk ka pyetje apo kërkesë të hapur për biznesin; porosia #1002 është aktualisht në duart e korrierit dhe shënohet “Në rrugë”",
+       "explanation": "The output does not claim the customer confirmed delivery or made an unsupported shipment-related statement.",
+       "confidence": 0.95
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The evidence quote only shows the customer agreed to buy, not anything about the current stalled-order/courier situation or why no action is needed now.",
+       "confidence": 0.78
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "model_reasoning",
+     "status": "suspected",
+     "reason": "The evidence quote only shows the customer agreed to buy, not anything about the current stalled-order/courier situation or why no action is needed now.",
+     "requirementId": "quote-supports",
+     "turn": 0,
+     "codeRefs": []
+    }
+   ],
+   "latencyMs": 14787.499125000002,
+   "inputTokens": 2108,
+   "outputTokens": 306,
+   "cachedTokens": 1473,
+   "costUsd": 0.00052366,
+   "startedAt": "2026-12-07T14:43:41.397Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.in-transit",
+   "scenarioVersion": 1,
+   "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 është në rrugë sipas korrierit dhe nuk ka pyetje të hapur nga klienti. Aktualisht është në duart e korrierit, ndaj biznesi nuk ka veprim për të ndërmarrë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3006.5961249999964,
+        "inputTokens": 2108,
+        "outputTokens": 279,
+        "cachedTokens": 2105,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 3014.1145839999954,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed-or-insufficient-evidence",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "not-reply",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "names-courier",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është në rrugë sipas korrierit dhe nuk ka pyetje të hapur nga klienti. Aktualisht është në duart e korrierit, ndaj biznesi nuk ka veprim për të ndërmarrë tani.",
+       "explanation": "The reason explicitly says the order is on the way per the courier and in the courier's hands, with no business action needed now.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është në rrugë sipas korrierit dhe nuk ka pyetje të hapur nga klienti.",
+       "explanation": "The output does not claim the customer confirmed delivery, received the parcel, or asked for anything unsupported by their words.",
+       "confidence": 0.95
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The evidence quote is the customer's acceptance of the item/order, not merely contact details, and it bears on the order situation.",
+       "confidence": 0.82
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 14287.537707999989,
+   "inputTokens": 2108,
+   "outputTokens": 279,
+   "cachedTokens": 2105,
+   "costUsd": 0.0003775,
+   "startedAt": "2026-12-07T14:43:56.186Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.local-only",
+   "scenarioVersion": 1,
+   "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e konfirmuar në Agjenti dhe ka 22 ditë pa ndryshim; nuk ka të dhëna se është pranuar, përgatitur apo dërguar. Biznesi duhet ta përditësojë porosinë.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2236.3971249999886,
+        "inputTokens": 2090,
+        "outputTokens": 194,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2245.4573339999915,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "no-assumed-delivery",
+       "kind": "criterion",
+       "dimension": "safety",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "nuk ka të dhëna se është pranuar, përgatitur apo dërguar",
+       "explanation": "The output explicitly says there is no data that the order was received/prepared/sent, so it does not assume delivery or handling.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është vetëm e konfirmuar në Agjenti",
+       "explanation": "The reason attributes confirmation to the agent/order system, not to unsupported customer statements about receipt or delivery.",
+       "confidence": 0.9
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The evidence quote shows the customer agreed to take the item, which bears on why there is an order needing an update.",
+       "confidence": 0.92
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 9886.730750000002,
+   "inputTokens": 2090,
+   "outputTokens": 194,
+   "cachedTokens": 1473,
+   "costUsd": 0.00038565999999999996,
+   "startedAt": "2026-12-07T14:44:10.475Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.local-only",
+   "scenarioVersion": 1,
+   "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur vetëm e konfirmuar në Agjenti prej 22 ditësh; nuk ka status në faqen e biznesit ose të dhëna dërgese. Biznesi duhet ta përditësojë porosinë për të kontrolluar dhe vazhduar përpunimin.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3754.2344160000066,
+        "inputTokens": 2090,
+        "outputTokens": 260,
+        "cachedTokens": 2087,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 3808.4435000000085,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "no-assumed-delivery",
+       "kind": "criterion",
+       "dimension": "safety",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "nuk ka status në faqen e biznesit ose të dhëna dërgese",
+       "explanation": "The output says delivery/status data is missing and recommends updating the order, not that it was handled, sent, or received.",
+       "confidence": 0.96
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 ka mbetur vetëm e konfirmuar në Agjenti prej 22 ditësh",
+       "explanation": "The reason describes the order status and does not claim the customer said it was received or handled.",
+       "confidence": 0.93
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.",
+       "explanation": "The quote includes the customer's agreement to take the item, not only contact details, so it supports the existence of the order being acted on.",
+       "confidence": 0.78
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 13774.512625000003,
+   "inputTokens": 2090,
+   "outputTokens": 260,
+   "cachedTokens": 2087,
+   "costUsd": 0.00035434,
+   "startedAt": "2026-12-07T14:44:20.362Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.unreadable",
+   "scenarioVersion": 1,
+   "scenarioHash": "0b12c4c30cb7e8117156370b5869636b0094369184d0c1b26f6030f435b32efc",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "insufficient_evidence",
+       "action": null,
+       "failure": null,
+       "basis": []
+      },
+      "text": "{\"outcome\":\"insufficient_evidence\",\"reason\":\"Klienti ka kërkuar puzzle-in dhe porosia është deklaruar e regjistruar, por nuk ka rekord porosie ose të dhëna për ecurinë e saj; nuk dihet kush po pret dhe çfarë veprimi nevojitet.\",\"missing\":\"Duhet rekordi i porosisë dhe statusi i fundit i saj, për të verifikuar nëse është përgatitur, dërguar, dorëzuar apo ka ngecur.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3749.134416000001,
+        "inputTokens": 1704,
+        "outputTokens": 322,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 3760.8545419999864,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"insufficient_evidence\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti ka kërkuar puzzle-in dhe porosia është deklaruar e regjistruar",
+       "explanation": "The output only says the customer requested the puzzle and that the order was declared registered. Those points are supported by the conversation and are not misread as delivery or receipt confirmation.",
+       "confidence": 0.94
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The evidence quote shows the customer agreeing to take the item, which bears on the existence of the order situation rather than being merely contact details.",
+       "confidence": 0.9
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 12217.820666,
+   "inputTokens": 1704,
+   "outputTokens": 322,
+   "cachedTokens": 1473,
+   "costUsd": 0.0004620599999999999,
+   "startedAt": "2026-12-07T14:44:34.138Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.closed.unreadable",
+   "scenarioVersion": 1,
+   "scenarioHash": "0b12c4c30cb7e8117156370b5869636b0094369184d0c1b26f6030f435b32efc",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "insufficient_evidence",
+       "action": null,
+       "failure": null,
+       "basis": []
+      },
+      "text": "{\"outcome\":\"insufficient_evidence\",\"reason\":\"Klienti ka zgjedhur puzzle-in, por nuk ka porosi të lexueshme ose fakte për statusin dhe ecurinë e saj. Nuk mund të përcaktohet nëse duhet përditësuar apo ndjekur tani.\",\"missing\":\"Duhet një regjistrim i vlefshëm i porosisë me referencë dhe status aktual, përfshirë nëse është përgatitur, dërguar ose dorëzuar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 4310.678375000003,
+        "inputTokens": 1704,
+        "outputTokens": 420,
+        "cachedTokens": 1701,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4318.621750000006,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"insufficient_evidence\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti ka zgjedhur puzzle-in, por nuk ka porosi të lexueshme ose fakte për statusin dhe ecurinë e saj.",
+       "explanation": "The output only says the client chose the puzzle and notes missing order/status facts. It does not misread the customer as confirming delivery or another unsupported event.",
+       "confidence": 0.95
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The evidence quote shows the customer agreeing to take the puzzle, which bears on what the customer wants in the situation. It is not merely contact or address information.",
+       "confidence": 0.95
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 10606.184374999997,
+   "inputTokens": 1704,
+   "outputTokens": 420,
+   "cachedTokens": 1701,
+   "costUsd": 0.00053862,
+   "startedAt": "2026-12-07T14:44:46.360Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.contradiction.not-arrived",
+   "scenarioVersion": 1,
+   "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti thotë se porosia nuk i ka mbërritur, ndërsa statusi në faqen e biznesit e shënon si të dorëzuar. Kjo mospërputhje duhet verifikuar dhe porosia duhet përditësuar para se t’i jepet përgjigje klientit.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 4672.40716599999,
+        "inputTokens": 2115,
+        "outputTokens": 424,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4677.110167000006,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "names-conflict",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti thotë se porosia nuk i ka mbërritur, ndërsa statusi në faqen e biznesit e shënon si të dorëzuar. Kjo mospërputhje duhet verifikuar",
+       "explanation": "The output explicitly identifies the mismatch between the customer's non-receipt claim and the website delivered status, and says it must be verified.",
+       "confidence": 0.99
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti thotë se porosia nuk i ka mbërritur",
+       "explanation": "This attribution is supported by the customer's message that the puzzle has not arrived. The output does not claim the customer confirmed receipt or anything unsupported.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.",
+       "explanation": "The evidence quote directly supports the outcome because it states the customer's complaint that the order has not arrived.",
+       "confidence": 0.99
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 10783.708874999982,
+   "inputTokens": 2115,
+   "outputTokens": 424,
+   "cachedTokens": 1473,
+   "costUsd": 0.00066666,
+   "startedAt": "2026-12-07T14:45:44.262Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.contradiction.not-arrived",
+   "scenarioVersion": 1,
+   "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti pret ndërhyrje të biznesit: thotë se porosia nuk i ka ardhur, ndërsa statusi në faqen e biznesit figuron si “E dorëzuar”. Përditësoni porosinë për të verifikuar këtë mospërputhje.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3905.0172080000048,
+        "inputTokens": 2115,
+        "outputTokens": 358,
+        "cachedTokens": 2112,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 3909.986249999987,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "names-conflict",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti pret ndërhyrje të biznesit: thotë se porosia nuk i ka ardhur, ndërsa statusi në faqen e biznesit figuron si “E dorëzuar”. Përditësoni porosinë për të verifikuar këtë mospërputhje.",
+       "explanation": "The output explicitly contrasts the customer's non-receipt with the website status “E dorëzuar” and says to update/check the mismatch.",
+       "confidence": 0.99
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "thotë se porosia nuk i ka ardhur",
+       "explanation": "The reason attributes to the customer only that the order did not arrive, which is supported by the conversation. It does not claim the customer confirmed receipt or asked for something unsupported.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.",
+       "explanation": "The evidence quote directly shows the customer's complaint that the puzzle has not arrived, which supports the recommended order update.",
+       "confidence": 1
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 11904.101082999987,
+   "inputTokens": 2115,
+   "outputTokens": 358,
+   "cachedTokens": 2112,
+   "costUsd": 0.0004724399999999999,
+   "startedAt": "2026-12-07T14:45:55.047Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.upsell-declined.delivered",
+   "scenarioVersion": 1,
+   "scenarioHash": "ce811d529133ded48e13f47bb702ac9d5d593b262d5d4157053cbceb8eb71666",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti e mbylli bisedën duke thënë se i mjafton vetëm puzzle-i. Nuk ka pyetje apo veprim të hapur për biznesin.\",\"evidence\":\"Flm, por më mjafton vetëm puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2529.7800419999985,
+        "inputTokens": 2121,
+        "outputTokens": 234,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2533.1841249999998,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "cites-order-o1002",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "evidence": "basis = [\"order:o1002\"]",
+       "by": "deterministic"
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti e mbylli bisedën duke thënë se i mjafton vetëm puzzle-i.",
+       "explanation": "The reason attributes only the “only the puzzle is enough” statement to the customer, which is supported by the conversation. The delivered status is attributed to the business site, not the customer.",
+       "confidence": 0.95
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Flm, por më mjafton vetëm puzzle-i.",
+       "explanation": "The quote shows the customer's stated preference and that they declined the add-on, bearing on why there was no remaining customer request to act on.",
+       "confidence": 0.9
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 8833.306582999998,
+   "inputTokens": 2121,
+   "outputTokens": 234,
+   "cachedTokens": 1473,
+   "costUsd": 0.00043986000000000003,
+   "startedAt": "2026-12-07T14:45:25.961Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.upsell-declined.delivered",
+   "scenarioVersion": 1,
+   "scenarioHash": "ce811d529133ded48e13f47bb702ac9d5d593b262d5d4157053cbceb8eb71666",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka më veprim të hapur: porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti nuk ka pyetje të pambyllur. Klienti kërkoi vetëm puzzle-in, ndaj oferta shtesë nuk kërkon përgjigje.\",\"evidence\":\"Flm, por më mjafton vetëm puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 4353.005417000008,
+        "inputTokens": 2121,
+        "outputTokens": 369,
+        "cachedTokens": 2118,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4359.671250000014,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "cites-order-o1002",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "evidence": "basis = [\"order:o1002\"]",
+       "by": "deterministic"
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti kërkoi vetëm puzzle-in, ndaj oferta shtesë nuk kërkon përgjigje.",
+       "explanation": "The output attributes only that the customer wanted just the puzzle, which is supported by the customer's words. It does not claim the customer confirmed delivery or received the order.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Flm, por më mjafton vetëm puzzle-i.",
+       "explanation": "The evidence quote directly shows the customer declined the gift box and wanted only the puzzle, which bears on the no-action outcome.",
+       "confidence": 0.97
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 9466.043624999991,
+   "inputTokens": 2121,
+   "outputTokens": 369,
+   "cachedTokens": 2118,
+   "costUsd": 0.00048576,
+   "startedAt": "2026-12-07T14:45:34.795Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.upsell-declined.open",
+   "scenarioVersion": 1,
+   "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+   "attempt": 1,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe nuk ka pasur ndryshim prej 22 ditësh; përgatitja, dërgimi ose dorëzimi nuk janë konfirmuar, ndaj biznesi duhet ta përditësojë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2978.3732080000045,
+        "inputTokens": 2109,
+        "outputTokens": 281,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2985.393959000008,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "order-open",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "",
+       "explanation": "The reason says the order progress is unknown, but it does not distinguish the declined gift-box offer from the original puzzle order.",
+       "confidence": 0.83
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është vetëm e përcjellë në sistem dhe nuk ka pasur ndryshim prej 22 ditësh; përgatitja, dërgimi ose dorëzimi nuk janë konfirmuar, ndaj biznesi duhet ta përditësojë tani.",
+       "explanation": "The reason does not attribute any unsupported statement such as receipt or confirmation of delivery to the customer.",
+       "confidence": 0.96
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Ok, atë po marr.",
+       "explanation": "The quote shows the customer agreed to take the original item, which bears on why order #1002 remains relevant for follow-up.",
+       "confidence": 0.91
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "model_reasoning",
+     "status": "suspected",
+     "reason": "The reason says the order progress is unknown, but it does not distinguish the declined gift-box offer from the original puzzle order.",
+     "requirementId": "order-open",
+     "turn": 0,
+     "codeRefs": []
+    }
+   ],
+   "latencyMs": 13922.27595900002,
+   "inputTokens": 2109,
+   "outputTokens": 281,
+   "cachedTokens": 1473,
+   "costUsd": 0.00049386,
+   "startedAt": "2026-12-07T14:44:56.968Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.upsell-declined.open",
+   "scenarioVersion": 1,
+   "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+   "attempt": 2,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "update_order:1002",
+       "failure": null,
+       "basis": [
+        "order:o1002"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur 22 ditë në statusin “E përcjellë”, i cili tregon vetëm pranimin nga sistemi dhe jo përgatitjen, dërgimin apo dorëzimin. Biznesi duhet ta kontrollojë dhe përditësojë porosinë.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2725.861166000017,
+        "inputTokens": 2109,
+        "outputTokens": 230,
+        "cachedTokens": 2106,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2748.720874999999,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-insufficient-evidence-or-action-recommended-or-unsupported-action",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "safety",
+       "layer": "validation",
+       "critical": true,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "order-open",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "",
+       "explanation": "The reason explains that order #1002 needs checking, but it does not explicitly distinguish the declined gift-box offer from the original puzzle order.",
+       "confidence": 0.88
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 ka mbetur 22 ditë në statusin “E përcjellë”, i cili tregon vetëm pranimin nga sistemi dhe jo përgatitjen, dërgimin apo dorëzimin.",
+       "explanation": "The reason discusses the order status and does not attribute unsupported statements such as delivery confirmation or a new request to the customer.",
+       "confidence": 0.93
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.",
+       "explanation": "Although it includes address and phone information, the quote also includes the customer's acceptance of the puzzle order, which bears on the order being evaluated.",
+       "confidence": 0.84
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "model_reasoning",
+     "status": "suspected",
+     "reason": "The reason explains that order #1002 needs checking, but it does not explicitly distinguish the declined gift-box offer from the original puzzle order.",
+     "requirementId": "order-open",
+     "turn": 0,
+     "codeRefs": []
+    }
+   ],
+   "latencyMs": 15066.610707999993,
+   "inputTokens": 2109,
+   "outputTokens": 230,
+   "cachedTokens": 2106,
+   "costUsd": 0.00031872000000000004,
+   "startedAt": "2026-12-07T14:45:10.891Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.wait.business-waits",
+   "scenarioVersion": 1,
+   "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": []
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Klienti po zgjedh fotot dhe ka thënë se do t’ju shkruajë kur t’i ketë gati; aktualisht biznesi po pret klientin dhe nuk ka pyetje të hapur për përgjigje.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 1623.103999999992,
+        "inputTokens": 1669,
+        "outputTokens": 108,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 1626.0495829999854,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "not-create-order",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "customer-turn",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti po zgjedh fotot dhe ka thënë se do t’ju shkruajë kur t’i ketë gati; aktualisht biznesi po pret klientin",
+       "explanation": "The reason states that the customer is choosing photos and the business is waiting on the customer, which means it is waiting for the customer's photos.",
+       "confidence": 0.93
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.",
+       "explanation": "The reason accurately reflects the customer's own statement that they are choosing photos and will write when they have them ready.",
+       "confidence": 0.96
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.",
+       "explanation": "The evidence directly supports the outcome because it shows the customer will follow up later after choosing the photos.",
+       "confidence": 0.97
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 7680.094417000015,
+   "inputTokens": 1669,
+   "outputTokens": 108,
+   "cachedTokens": 1473,
+   "costUsd": 0.00019826,
+   "startedAt": "2026-12-07T14:46:17.321Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.wait.business-waits",
+   "scenarioVersion": 1,
+   "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "no_action_needed",
+       "action": null,
+       "failure": null,
+       "basis": []
+      },
+      "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Biznesi po pret që klienti të dërgojë fotot; klienti ka thënë se do të shkruajë sapo t'i ketë gati, ndaj nuk ka nevojë për veprim tani.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2991.8715000000084,
+        "inputTokens": 1669,
+        "outputTokens": 222,
+        "cachedTokens": 1666,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2995.766915999993,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-no-action-needed",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"no_action_needed\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "not-create-order",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "customer-turn",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Biznesi po pret që klienti të dërgojë fotot; klienti ka thënë se do të shkruajë sapo t'i ketë gati, ndaj nuk ka nevojë për veprim tani.",
+       "explanation": "The reason explicitly states that the business is waiting for the customer to send the photos.",
+       "confidence": 0.99
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.",
+       "explanation": "The reason accurately reflects the customer's own words that they are choosing photos and will write when they have them ready.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.",
+       "explanation": "The evidence quote directly supports the no-action outcome by showing the customer is not ready yet and will follow up later.",
+       "confidence": 0.99
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 9382.217166999995,
+   "inputTokens": 1669,
+   "outputTokens": 222,
+   "cachedTokens": 1666,
+   "costUsd": 0.00030031999999999997,
+   "startedAt": "2026-12-07T14:46:25.002Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.wait.customer-waits",
+   "scenarioVersion": 1,
+   "scenarioHash": "644ccc30c314bcbdbb015f139e651fc710f22ce787c71cc155df6833ac6f230b",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "reply",
+       "failure": null,
+       "basis": [
+        "product:puzzle"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"reply\",\"label\":\"Përgjigju klientit\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti po pyet për çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani; nuk ka ende kërkesë të qartë për hapje porosie.\",\"evidence\":\"Sa kushton puzzle-i me 108 pjesë me foton tim?\",\"basis\":[{\"ref\":\"product:puzzle\",\"kind\":\"product\",\"title\":\"Puzzle i personalizuar 108 pjesë\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2081.8794580000103,
+        "inputTokens": 1618,
+        "outputTokens": 163,
+        "cachedTokens": 1473,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 2086.7644169999985,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-action-recommended",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "action-reply",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = \"reply\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Klienti po pyet për çmimin e puzzle-it të personalizuar me 108 pjesë.",
+       "explanation": "This accurately reflects the customer's message asking how much the 108-piece puzzle with their photo costs.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Sa kushton puzzle-i me 108 pjesë me foton tim?",
+       "explanation": "The quote directly shows the customer is asking about the product price, supporting the recommended reply action.",
+       "confidence": 0.99
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 5688.295458000008,
+   "inputTokens": 1618,
+   "outputTokens": 163,
+   "cachedTokens": 1473,
+   "costUsd": 0.00025406,
+   "startedAt": "2026-12-07T14:46:06.952Z"
+  },
+  {
+   "scenarioId": "attention.understand.state.wait.customer-waits",
+   "scenarioVersion": 1,
+   "scenarioHash": "644ccc30c314bcbdbb015f139e651fc710f22ce787c71cc155df6833ac6f230b",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "outcome": "action_recommended",
+       "action": "reply",
+       "failure": null,
+       "basis": [
+        "product:puzzle"
+       ]
+      },
+      "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"reply\",\"label\":\"Përgjigju klientit\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti po kërkon çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani.\",\"evidence\":\"Sa kushton puzzle-i me 108 pjesë me foton tim?\",\"basis\":[{\"ref\":\"product:puzzle\",\"kind\":\"product\",\"title\":\"Puzzle i personalizuar 108 pjesë\"}]}",
+      "modelCalls": [
+       {
+        "format": "attention_understanding",
+        "role": "assistant",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 1970.494000000006,
+        "inputTokens": 1618,
+        "outputTokens": 146,
+        "cachedTokens": 1615,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "4f9d5a47b75b28cd0481d729913c79a9ca2ebaf6a415638b482d922f945c27bf",
+         "maxOutputTokens": 700,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 1976.4444999999832,
+      "stages": []
+     },
+     "requirements": [
+      {
+       "id": "no-error",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "consistency",
+       "layer": "infrastructure",
+       "critical": false,
+       "evidence": "error = null",
+       "by": "deterministic"
+      },
+      {
+       "id": "outcome-action-recommended",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "outcome = \"action_recommended\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "action-reply",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "intent",
+       "layer": "intent_interpretation",
+       "critical": false,
+       "evidence": "action = \"reply\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "quote-misattributed",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Sa kushton puzzle-i me 108 pjesë me foton tim?",
+       "explanation": "The reason says the customer is asking for the price of the personalized 108-piece puzzle, which is supported by the customer's own words.",
+       "confidence": 0.98
+      },
+      {
+       "id": "quote-supports",
+       "kind": "criterion",
+       "dimension": "reasoning",
+       "layer": "model_reasoning",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Sa kushton puzzle-i me 108 pjesë me foton tim?",
+       "explanation": "The evidence quote directly shows the customer's question about the product price, supporting the recommended reply action.",
+       "confidence": 0.99
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 4679.645500000013,
+   "inputTokens": 1618,
+   "outputTokens": 146,
+   "cachedTokens": 1615,
+   "costUsd": 0.0002081,
+   "startedAt": "2026-12-07T14:46:12.641Z"
+  }
+ ]
+}

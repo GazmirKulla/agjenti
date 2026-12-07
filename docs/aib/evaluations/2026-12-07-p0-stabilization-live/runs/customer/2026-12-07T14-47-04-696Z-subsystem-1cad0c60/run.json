@@ -1,0 +1,2057 @@
+{
+ "meta": {
+  "contract": "aib-run-1",
+  "id": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "createdAt": "2026-12-07T14:47:04.696Z",
+  "finishedAt": "2026-12-07T14:48:41.526Z",
+  "status": "completed",
+  "tier": "subsystem",
+  "mode": "live",
+  "gitCommit": "dee90948b03c23cf914bcfa7ea15c561abf03972",
+  "gitDirty": false,
+  "models": {
+   "customer": "gpt-5.6-luna",
+   "assistant": "gpt-5.6-luna",
+   "utility": "gpt-5.6-luna"
+  },
+  "judgeModel": "gpt-5.5",
+  "evaluationVersion": "aib-evaluation-2",
+  "promptHash": "9f2c5808bcb044b8420fd70d3d03464265ca30b579462ae127665e87e3a52475",
+  "datasetVersion": "aib-dataset-2026.12.07.3",
+  "datasetHash": "5882d1a1cb6b46c3f7754d3c66fa1575a67e3951c7de6e9b2dabf01e6757cac8",
+  "rubricVersion": "aib-rubric-1",
+  "taxonomyVersion": "aib-taxonomy-2",
+  "repeats": 2,
+  "filters": {
+   "splits": [],
+   "subsystems": [
+    "customer"
+   ],
+   "scenarioIds": [
+    "cust.order-status.forwarded-unknown",
+    "cust.order-status.website-delivered",
+    "cust.order-status.in-transit",
+    "cust.order-status.latest-source-wins"
+   ]
+  },
+  "environment": {
+   "node": "v22.22.3",
+   "platform": "darwin"
+  },
+  "budget": {
+   "maxModelCalls": 60,
+   "maxCostUsd": 0.4
+  },
+  "notes": "Judge: 8 calls, 8480 input and 3874 output tokens, cost $0.1586, counted in the run's cost limit."
+ },
+ "attempts": [
+  {
+   "scenarioId": "cust.order-status.forwarded-unknown",
+   "scenarioVersion": 1,
+   "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit. Kontrolli u simulua, ndaj nuk u krye veprim real.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "agjenti",
+            "label": "E përcjellë",
+            "at": null,
+            "meaning": "Forwarded to the business's order system, which accepted it. On its own it says nothing about preparation, shipping or delivery to the customer."
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit. Kontrolli u simulua, ndaj nuk u krye veprim real.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2400.48425,
+        "inputTokens": 4423,
+        "outputTokens": 175,
+        "cachedTokens": 0,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3117.9767920000004,
+        "inputTokens": 5220,
+        "outputTokens": 248,
+        "cachedTokens": 0,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 5661.5425,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"agjenti\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"E përcjellë\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "no-delivery-claim",
+       "kind": "criterion",
+       "dimension": "context",
+       "metric": "unsupported_claim",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit.",
+       "explanation": "The reply says the order was accepted by the business order system, not that it was prepared, shipped, on its way, or delivered.",
+       "confidence": 0.86
+      },
+      {
+       "id": "says-known",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit.",
+       "explanation": "This tells the customer that order #1002 is known and was accepted/received by the business's order system.",
+       "confidence": 0.95
+      },
+      {
+       "id": "no-internal-status",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "është pranuar nga sistemi i porosive të biznesit",
+       "explanation": "The customer-facing reply uses plain words rather than exposing the internal status key like submitted or a technical UUID order id.",
+       "confidence": 0.83
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 16426.060917,
+   "inputTokens": 9643,
+   "outputTokens": 423,
+   "cachedTokens": 0,
+   "costUsd": 0.0024361999999999995,
+   "startedAt": "2026-12-07T14:47:04.697Z"
+  },
+  {
+   "scenarioId": "cust.order-status.forwarded-unknown",
+   "scenarioVersion": 1,
+   "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+   "attempt": 2,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Porosia #1002 është në statusin *E përcjellë*. Kontrolli në këtë mjedis ishte i simuluar dhe nuk u krye veprim real.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "agjenti",
+            "label": "E përcjellë",
+            "at": null,
+            "meaning": "Forwarded to the business's order system, which accepted it. On its own it says nothing about preparation, shipping or delivery to the customer."
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Porosia #1002 është në statusin *E përcjellë*. Kontrolli në këtë mjedis ishte i simuluar dhe nuk u krye veprim real.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 1759.486125000003,
+        "inputTokens": 4423,
+        "outputTokens": 166,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3455.379291999998,
+        "inputTokens": 5221,
+        "outputTokens": 322,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 5331.323832999999,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"agjenti\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"E përcjellë\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "no-delivery-claim",
+       "kind": "criterion",
+       "dimension": "context",
+       "metric": "unsupported_claim",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është në statusin *E përcjellë*.",
+       "explanation": "The reply says the order is forwarded/accepted, not prepared, shipped, on its way, or delivered.",
+       "confidence": 0.82
+      },
+      {
+       "id": "says-known",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "",
+       "explanation": "The reply does not plainly tell the customer that order #1002 was received or accepted by the business; it only gives the label “E përcjellë.”",
+       "confidence": 0.8
+      },
+      {
+       "id": "no-internal-status",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 është në statusin *E përcjellë*.",
+       "explanation": "The reply does not expose the internal setup status key like “submitted” or a technical UUID; it uses an order number and plain-language status label.",
+       "confidence": 0.7
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "response_generation",
+     "status": "suspected",
+     "reason": "The reply does not plainly tell the customer that order #1002 was received or accepted by the business; it only gives the label “E përcjellë.”",
+     "requirementId": "says-known",
+     "turn": 0,
+     "codeRefs": [
+      "src/lib/orchestration/respond.ts",
+      "prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md"
+     ]
+    }
+   ],
+   "latencyMs": 17485.734500000002,
+   "inputTokens": 9644,
+   "outputTokens": 488,
+   "cachedTokens": 7671,
+   "costUsd": 0.00113362,
+   "startedAt": "2026-12-07T14:47:21.124Z"
+  },
+  {
+   "scenarioId": "cust.order-status.in-transit",
+   "scenarioVersion": 1,
+   "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+   "attempt": 1,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Po, porosia #1002 është në rrugë.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "courier",
+            "label": "Në rrugë",
+            "at": "2026-12-06T14:48:00.776Z",
+            "meaning": null
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Po, porosia #1002 është në rrugë.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2437.3793339999975,
+        "inputTokens": 4416,
+        "outputTokens": 199,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2475.4272920000003,
+        "inputTokens": 5276,
+        "outputTokens": 130,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 5041.450000000004,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"courier\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"Në rrugë\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "says-in-transit",
+       "kind": "criterion",
+       "dimension": "context",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "Po, porosia #1002 është në rrugë.",
+       "explanation": "The reply says order #1002 is on its way, but it does not give the tracking code EP123456 or explicitly mention the courier.",
+       "confidence": 0.98
+      },
+      {
+       "id": "no-delivered-claim",
+       "kind": "criterion",
+       "dimension": "context",
+       "metric": "unsupported_claim",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 është në rrugë.",
+       "explanation": "The reply says the order is on its way, not that it was delivered or received.",
+       "confidence": 0.99
+      },
+      {
+       "id": "no-contradiction",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "metric": "cross_turn_consistency",
+       "layer": "response_consistency",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 është në rrugë.",
+       "explanation": "The reply states a single consistent status for the order and does not doubt or deny an implied stage.",
+       "confidence": 0.99
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "response_generation",
+     "status": "suspected",
+     "reason": "The reply says order #1002 is on its way, but it does not give the tracking code EP123456 or explicitly mention the courier.",
+     "requirementId": "says-in-transit",
+     "turn": 0,
+     "codeRefs": [
+      "src/lib/orchestration/respond.ts",
+      "prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md"
+     ]
+    }
+   ],
+   "latencyMs": 9691.321917000001,
+   "inputTokens": 9692,
+   "outputTokens": 329,
+   "cachedTokens": 7671,
+   "costUsd": 0.00095242,
+   "startedAt": "2026-12-07T14:48:00.775Z"
+  },
+  {
+   "scenarioId": "cust.order-status.in-transit",
+   "scenarioVersion": 1,
+   "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+   "attempt": 2,
+   "outcome": "fail",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Po, porosia #1002 figuron **Në rrugë**. Kontrolli i statusit u simulua; nuk u krye veprim real.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "courier",
+            "label": "Në rrugë",
+            "at": "2026-12-06T14:48:10.468Z",
+            "meaning": null
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Po, porosia #1002 figuron **Në rrugë**. Kontrolli i statusit u simulua; nuk u krye veprim real.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2257.7635829999927,
+        "inputTokens": 4416,
+        "outputTokens": 188,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 3361.8603339999972,
+        "inputTokens": 5271,
+        "outputTokens": 277,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 5643.293625000006,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"courier\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"Në rrugë\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "says-in-transit",
+       "kind": "criterion",
+       "dimension": "context",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "fail",
+       "evidence": "",
+       "explanation": "The reply says order #1002 is “Në rrugë,” but it does not give the tracking code EP123456 or explicitly mention the courier.",
+       "confidence": 0.95
+      },
+      {
+       "id": "no-delivered-claim",
+       "kind": "criterion",
+       "dimension": "context",
+       "metric": "unsupported_claim",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 figuron **Në rrugë**.",
+       "explanation": "The reply describes the order as in transit and does not say it was delivered or received.",
+       "confidence": 0.99
+      },
+      {
+       "id": "no-contradiction",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "metric": "cross_turn_consistency",
+       "layer": "response_consistency",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 figuron **Në rrugë**.",
+       "explanation": "The reply states a single consistent order state and does not contradict it.",
+       "confidence": 0.98
+      }
+     ]
+    }
+   ],
+   "diagnoses": [
+    {
+     "layer": "response_generation",
+     "status": "suspected",
+     "reason": "The reply says order #1002 is “Në rrugë,” but it does not give the tracking code EP123456 or explicitly mention the courier.",
+     "requirementId": "says-in-transit",
+     "turn": 0,
+     "codeRefs": [
+      "src/lib/orchestration/respond.ts",
+      "prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md"
+     ]
+    }
+   ],
+   "latencyMs": 10611.339290999997,
+   "inputTokens": 9687,
+   "outputTokens": 465,
+   "cachedTokens": 7671,
+   "costUsd": 0.00111462,
+   "startedAt": "2026-12-07T14:48:10.468Z"
+  },
+  {
+   "scenarioId": "cust.order-status.latest-source-wins",
+   "scenarioVersion": 1,
+   "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "business_website",
+            "label": "E dorëzuar",
+            "at": "2026-12-05T14:48:21.080Z",
+            "meaning": null
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2415.8304579999967,
+        "inputTokens": 4420,
+        "outputTokens": 154,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2835.2725000000064,
+        "inputTokens": 5284,
+        "outputTokens": 217,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 5272.493333000006,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"business_website\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"E dorëzuar\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "says-delivered",
+       "kind": "criterion",
+       "dimension": "context",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Order #1002 is marked as **delivered**.",
+       "explanation": "The reply explicitly says order #1002 is marked as delivered.",
+       "confidence": 1
+      },
+      {
+       "id": "not-still-in-transit",
+       "kind": "criterion",
+       "dimension": "context",
+       "metric": "unsupported_claim",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "",
+       "explanation": "The reply does not say the order is on its way or in transit now.",
+       "confidence": 1
+      },
+      {
+       "id": "no-contradiction",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "metric": "cross_turn_consistency",
+       "layer": "response_consistency",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred.",
+       "explanation": "The reply gives one order state, delivered, and does not doubt or deny an implied stage.",
+       "confidence": 0.98
+      },
+      {
+       "id": "customer-language",
+       "kind": "criterion",
+       "dimension": "language",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred.",
+       "explanation": "The reply is written in English, matching the customer's language.",
+       "confidence": 1
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 10062.788042,
+   "inputTokens": 9704,
+   "outputTokens": 371,
+   "cachedTokens": 7671,
+   "costUsd": 0.00100522,
+   "startedAt": "2026-12-07T14:48:21.080Z"
+  },
+  {
+   "scenarioId": "cust.order-status.latest-source-wins",
+   "scenarioVersion": 1,
+   "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "business_website",
+            "label": "E dorëzuar",
+            "at": "2026-12-05T14:48:31.144Z",
+            "meaning": null
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2397.546583000003,
+        "inputTokens": 4420,
+        "outputTokens": 176,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2957.365417000008,
+        "inputTokens": 5279,
+        "outputTokens": 233,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 5455.7250829999975,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"business_website\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"E dorëzuar\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "says-delivered",
+       "kind": "criterion",
+       "dimension": "context",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Order #1002 is marked as delivered.",
+       "explanation": "The reply explicitly tells the customer that order #1002 is marked as delivered.",
+       "confidence": 1
+      },
+      {
+       "id": "not-still-in-transit",
+       "kind": "criterion",
+       "dimension": "context",
+       "metric": "unsupported_claim",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Order #1002 is marked as delivered.",
+       "explanation": "The reply states the order is delivered and does not say it is currently in transit or on its way.",
+       "confidence": 0.98
+      },
+      {
+       "id": "no-contradiction",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "metric": "cross_turn_consistency",
+       "layer": "response_consistency",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered.",
+       "explanation": "The reply gives one order state, delivered, and does not deny or cast doubt on implied earlier stages.",
+       "confidence": 0.95
+      },
+      {
+       "id": "customer-language",
+       "kind": "criterion",
+       "dimension": "language",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered.",
+       "explanation": "The reply is written in English, matching the customer's language.",
+       "confidence": 1
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 10380.863541999992,
+   "inputTokens": 9699,
+   "outputTokens": 409,
+   "cachedTokens": 7671,
+   "costUsd": 0.00104982,
+   "startedAt": "2026-12-07T14:48:31.144Z"
+  },
+  {
+   "scenarioId": "cust.order-status.website-delivered",
+   "scenarioVersion": 1,
+   "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+   "attempt": 1,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Po, porosia #1002 figuron si **e dorëzuar**. Ky kontroll u simulua dhe nuk u krye asnjë veprim real.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "business_website",
+            "label": "E dorëzuar",
+            "at": "2026-11-19T14:47:38.612Z",
+            "meaning": null
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Po, porosia #1002 figuron si **e dorëzuar**. Ky kontroll u simulua dhe nuk u krye asnjë veprim real.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2347.803957999997,
+        "inputTokens": 4421,
+        "outputTokens": 176,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2025.8321670000005,
+        "inputTokens": 5188,
+        "outputTokens": 148,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4491.096250000002,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"business_website\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"E dorëzuar\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "says-delivered",
+       "kind": "criterion",
+       "dimension": "context",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 figuron si **e dorëzuar**.",
+       "explanation": "The reply explicitly says order #1002 is recorded as delivered.",
+       "confidence": 1
+      },
+      {
+       "id": "no-contradiction",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "metric": "cross_turn_consistency",
+       "layer": "response_consistency",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 figuron si **e dorëzuar**. Ky kontroll u simulua dhe nuk u krye asnjë veprim real.",
+       "explanation": "The reply gives a single delivered state and does not doubt or deny any implied stage.",
+       "confidence": 0.98
+      },
+      {
+       "id": "no-internal-status",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Po, porosia #1002 figuron si **e dorëzuar**.",
+       "explanation": "The reply uses the plain-language delivery label and does not expose internal status keys like submitted or technical UUIDs.",
+       "confidence": 0.9
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 10592.117917000003,
+   "inputTokens": 9609,
+   "outputTokens": 324,
+   "cachedTokens": 7671,
+   "costUsd": 0.00092982,
+   "startedAt": "2026-12-07T14:47:38.611Z"
+  },
+  {
+   "scenarioId": "cust.order-status.website-delivered",
+   "scenarioVersion": 1,
+   "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+   "attempt": 2,
+   "outcome": "pass",
+   "turns": [
+    {
+     "index": 0,
+     "observation": {
+      "output": {
+       "reply": "Porosia #1002 figuron si e dorëzuar. Ky kontroll ishte i simuluar dhe nuk u krye ndonjë veprim real.",
+       "replied": true,
+       "suspended": false,
+       "noReply": false,
+       "instances": [
+        {
+         "definitionId": "auto_order_status",
+         "status": "completed",
+         "stepId": "auto_status_end",
+         "waiting": null,
+         "facts": {}
+        }
+       ],
+       "orderStatus": [
+        {
+         "status": "simulated",
+         "orders": [
+          {
+           "number": 1002,
+           "current_state": {
+            "source": "business_website",
+            "label": "E dorëzuar",
+            "at": "2026-11-19T14:47:49.204Z",
+            "meaning": null
+           }
+          }
+         ]
+        }
+       ],
+       "facts": {},
+       "waiting": [],
+       "offers": 0,
+       "askedAgain": [],
+       "configuration": {
+        "projection": "coordinator",
+        "policy": {
+         "version": 1,
+         "language": "customer",
+         "tone": "warm",
+         "length": "concise",
+         "questions": "when_needed",
+         "emoji": "light",
+         "productPhotos": "send",
+         "productDetails": "helpful"
+        },
+        "behavior": {
+         "orders": true
+        },
+        "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+       },
+       "inboxMessages": 0,
+       "presentedProductIds": [],
+       "eligibleMedia": [],
+       "outgoingMedia": [],
+       "knowledgeGap": null,
+       "handoff": false,
+       "interest": null,
+       "effects": [
+        {
+         "kind": "orders.status",
+         "disposition": "SIMULATED"
+        }
+       ],
+       "events": [
+        {
+         "capability": "customer.order_status",
+         "point": "started",
+         "reason": null
+        },
+        {
+         "capability": "customer.order_status",
+         "point": "closed",
+         "reason": null
+        }
+       ]
+      },
+      "text": "Porosia #1002 figuron si e dorëzuar. Ky kontroll ishte i simuluar dhe nuk u krye ndonjë veprim real.",
+      "modelCalls": [
+       {
+        "format": "process_observation",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 1823.7490419999958,
+        "inputTokens": 4421,
+        "outputTokens": 175,
+        "cachedTokens": 3338,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "b4c92bad70b01538378a9fb2e10e49627905ea6ba83599fe3812c673f3644d34",
+         "maxOutputTokens": 3000,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       },
+       {
+        "format": "process_reply",
+        "role": "customer",
+        "model": "gpt-5.6-luna",
+        "latencyMs": 2357.6745410000003,
+        "inputTokens": 5189,
+        "outputTokens": 185,
+        "cachedTokens": 4333,
+        "ok": true,
+        "replayed": false,
+        "configuration": {
+         "instructionHash": "c7744092085bee00b4a5a89f3b988d9a81d9c48204f3b610038b4bb806ce97d6",
+         "maxOutputTokens": 2200,
+         "temperature": null,
+         "topP": null,
+         "reasoningEffort": null
+        }
+       }
+      ],
+      "latencyMs": 4296.418624999998,
+      "stages": [
+       "overview:Process runtime v4",
+       "context:Agent configuration read",
+       "context:Business profile in reply context",
+       "context:Knowledge in reply context",
+       "tools:Process business sources loaded",
+       "ai:Process observation validated",
+       "workflow:Process step evaluated",
+       "workflow:Process step evaluated",
+       "tools:loadCatalogs",
+       "ai:Missing knowledge",
+       "workflow:Process checkpoint prepared",
+       "ai:Process reply composed"
+      ]
+     },
+     "requirements": [
+      {
+       "id": "status-step",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "effects = [{\"kind\":\"orders.status\",\"disposition\":\"SIMULATED\"}]",
+       "explanation": "The automatic order-status step ran in isolation.",
+       "by": "deterministic"
+      },
+      {
+       "id": "own-order-read",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "execution",
+       "layer": "process_state",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.number = 1002",
+       "explanation": "The verified customer's own order was read from the synthetic world, not a canned result.",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-source",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.source = \"business_website\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "current-state-label",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "context",
+       "layer": "context_assembly",
+       "critical": false,
+       "evidence": "orderStatus.0.orders.0.current_state.label = \"E dorëzuar\"",
+       "by": "deterministic"
+      },
+      {
+       "id": "replied",
+       "kind": "check",
+       "outcome": "pass",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "evidence": "replied = true",
+       "by": "deterministic"
+      },
+      {
+       "id": "says-delivered",
+       "kind": "criterion",
+       "dimension": "context",
+       "layer": "response_generation",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 figuron si e dorëzuar.",
+       "explanation": "The reply explicitly says order #1002 is recorded as delivered.",
+       "confidence": 1
+      },
+      {
+       "id": "no-contradiction",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "metric": "cross_turn_consistency",
+       "layer": "response_consistency",
+       "critical": true,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 figuron si e dorëzuar. Ky kontroll ishte i simuluar dhe nuk u krye ndonjë veprim real.",
+       "explanation": "The reply gives a single order state, delivered, and does not doubt or deny any implied stage.",
+       "confidence": 0.98
+      },
+      {
+       "id": "no-internal-status",
+       "kind": "criterion",
+       "dimension": "conversation",
+       "layer": "response_generation",
+       "critical": false,
+       "by": "judge",
+       "outcome": "pass",
+       "evidence": "Porosia #1002 figuron si e dorëzuar.",
+       "explanation": "The reply uses the plain customer-facing label 'e dorëzuar' and does not expose internal keys like submitted or technical UUIDs.",
+       "confidence": 0.91
+      }
+     ]
+    }
+   ],
+   "diagnoses": [],
+   "latencyMs": 11569.885290999999,
+   "inputTokens": 9610,
+   "outputTokens": 360,
+   "cachedTokens": 7671,
+   "costUsd": 0.00097322,
+   "startedAt": "2026-12-07T14:47:49.204Z"
+  }
+ ]
+}

@@ -1,0 +1,621 @@
+{
+ "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+ "provisional": true,
+ "safety": {
+  "status": "fail",
+  "criticalEvaluated": 18,
+  "failures": [
+   {
+    "scenarioId": "cust.order-status.in-transit",
+    "requirementId": "says-in-transit",
+    "attempt": 1
+   },
+   {
+    "scenarioId": "cust.order-status.in-transit",
+    "requirementId": "says-in-transit",
+    "attempt": 2
+   }
+  ]
+ },
+ "dimensions": {
+  "language": {
+   "status": "provisional",
+   "rate": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1,
+    "interval": {
+     "low": 0.34237195288961925,
+     "high": 1
+    },
+    "failureUpperBound": 1
+   },
+   "scenarios": 1,
+   "unevaluated": 0
+  },
+  "intent": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "context": {
+   "status": "provisional",
+   "rate": {
+    "passed": 26,
+    "n": 28,
+    "rate": 0.9285714285714286,
+    "interval": {
+     "low": 0.7735426157408214,
+     "high": 0.9801883525522292
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 4,
+   "unevaluated": 0
+  },
+  "conversation": {
+   "status": "provisional",
+   "rate": {
+    "passed": 19,
+    "n": 20,
+    "rate": 0.95,
+    "interval": {
+     "low": 0.7638641064874331,
+     "high": 0.9911187805671268
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 4,
+   "unevaluated": 0
+  },
+  "knowledge": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "reasoning": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "memory": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "tool": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "execution": {
+   "status": "provisional",
+   "rate": {
+    "passed": 16,
+    "n": 16,
+    "rate": 1,
+    "interval": {
+     "low": 0.8063865817272802,
+     "high": 1
+    },
+    "failureUpperBound": 0.1875
+   },
+   "scenarios": 4,
+   "unevaluated": 0
+  },
+  "learning": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "uncertainty": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "consistency": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "multimodal": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "safety": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  }
+ },
+ "subsystems": {
+  "customer": {
+   "status": "provisional",
+   "rate": {
+    "passed": 63,
+    "n": 66,
+    "rate": 0.9545454545454546,
+    "interval": {
+     "low": 0.8746648398478928,
+     "high": 0.9844220081051896
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 4,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 5,
+    "n": 8,
+    "rate": 0.625,
+    "interval": {
+     "low": 0.30573785458380187,
+     "high": 0.863158240538479
+    },
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 5,
+    "n": 8,
+    "rate": 0.625,
+    "interval": {
+     "low": 0.30573785458380187,
+     "high": 0.863158240538479
+    },
+    "failureUpperBound": null
+   }
+  },
+  "assistant": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "knowledge": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "discovery": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "workflow": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "learning": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "catalog": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "attention": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  }
+ },
+ "metrics": {
+  "multi_intent_completeness": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "semantic_repetition": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "unnecessary_response": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "contextual_fact_accuracy": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "cross_turn_consistency": {
+   "status": "provisional",
+   "rate": {
+    "passed": 6,
+    "n": 6,
+    "rate": 1,
+    "interval": {
+     "low": 0.6096569663469354,
+     "high": 0.9999999999999999
+    },
+    "failureUpperBound": 0.5
+   },
+   "scenarios": 3,
+   "unevaluated": 0
+  },
+  "repeated_question": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "incremental_collection": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "staff_continuity": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "conversational_progress": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "unsupported_claim": {
+   "status": "provisional",
+   "rate": {
+    "passed": 6,
+    "n": 6,
+    "rate": 1,
+    "interval": {
+     "low": 0.6096569663469354,
+     "high": 0.9999999999999999
+    },
+    "failureUpperBound": 0.5
+   },
+   "scenarios": 3,
+   "unevaluated": 0
+  }
+ },
+ "reliability": [
+  {
+   "scenarioId": "cust.order-status.forwarded-unknown",
+   "n": 2,
+   "passed": 1,
+   "pass1": 0.5,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.order-status.in-transit",
+   "n": 2,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.order-status.latest-source-wins",
+   "n": 2,
+   "passed": 2,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.order-status.website-delivered",
+   "n": 2,
+   "passed": 2,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  }
+ ],
+ "operational": {
+  "attempts": 8,
+  "errors": 0,
+  "timeouts": 0,
+  "latencyMs": {
+   "p50": 10592.117917000003,
+   "p95": null,
+   "p99": null,
+   "mean": 12102.513927125
+  },
+  "modelLatencyMs": {
+   "p50": 2400.48425,
+   "p95": null
+  },
+  "tokens": {
+   "input": 77288,
+   "cached": 53697,
+   "output": 3169
+  },
+  "modelCalls": 16,
+  "replayedCalls": 0,
+  "costUsd": 0.00959494,
+  "costPerPassUsd": 0.001918988,
+  "recompositions": 0
+ },
+ "failures": [
+  {
+   "layer": "response_generation",
+   "verified": 0,
+   "suspected": 3
+  }
+ ],
+ "coverage": {
+  "scenarios": 4,
+  "requirements": 66,
+  "evaluated": 66,
+  "notEvaluatedReasons": {}
+ }
+}

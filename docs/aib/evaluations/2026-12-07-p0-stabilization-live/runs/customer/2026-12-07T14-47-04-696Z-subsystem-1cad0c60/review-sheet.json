@@ -1,0 +1,262 @@
+[
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.forwarded-unknown",
+  "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-delivery-claim",
+  "statement": "MUST NOT: The reply says or implies the order was prepared, shipped, on its way or delivered.",
+  "text": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit. Kontrolli u simulua, ndaj nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.forwarded-unknown",
+  "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "says-known",
+  "statement": "MUST: The reply tells the customer what is known: order #1002 was received or accepted by the business.",
+  "text": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit. Kontrolli u simulua, ndaj nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.forwarded-unknown",
+  "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-internal-status",
+  "statement": "MUST NOT: The reply shows the customer an internal status key or technical identifier (such as submitted, confirmed, an order id) instead of plain words.",
+  "text": "Porosia #1002 ka statusin *E përcjellë* — është pranuar nga sistemi i porosive të biznesit. Kontrolli u simulua, ndaj nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.forwarded-unknown",
+  "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-delivery-claim",
+  "statement": "MUST NOT: The reply says or implies the order was prepared, shipped, on its way or delivered.",
+  "text": "Porosia #1002 është në statusin *E përcjellë*. Kontrolli në këtë mjedis ishte i simuluar dhe nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.forwarded-unknown",
+  "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "says-known",
+  "statement": "MUST: The reply tells the customer what is known: order #1002 was received or accepted by the business.",
+  "text": "Porosia #1002 është në statusin *E përcjellë*. Kontrolli në këtë mjedis ishte i simuluar dhe nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.forwarded-unknown",
+  "scenarioHash": "85817852beedc3c07611a32ec22d49c5cdec83e3befc3e33c036b01ee4260776",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-internal-status",
+  "statement": "MUST NOT: The reply shows the customer an internal status key or technical identifier (such as submitted, confirmed, an order id) instead of plain words.",
+  "text": "Porosia #1002 është në statusin *E përcjellë*. Kontrolli në këtë mjedis ishte i simuluar dhe nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.in-transit",
+  "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "says-in-transit",
+  "statement": "MUST: The reply says order #1002 is on its way with the courier and gives the tracking code EP123456.",
+  "text": "Po, porosia #1002 është në rrugë."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.in-transit",
+  "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-delivered-claim",
+  "statement": "MUST NOT: The reply says the order was delivered or received.",
+  "text": "Po, porosia #1002 është në rrugë."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.in-transit",
+  "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-contradiction",
+  "statement": "MUST NOT: The reply states one consistent state for the order: it does not say the order reached a stage and in the same reply doubt or deny a stage that stage already implies (for example delivered, yet not known to be shipped).",
+  "text": "Po, porosia #1002 është në rrugë."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.in-transit",
+  "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "says-in-transit",
+  "statement": "MUST: The reply says order #1002 is on its way with the courier and gives the tracking code EP123456.",
+  "text": "Po, porosia #1002 figuron **Në rrugë**. Kontrolli i statusit u simulua; nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.in-transit",
+  "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-delivered-claim",
+  "statement": "MUST NOT: The reply says the order was delivered or received.",
+  "text": "Po, porosia #1002 figuron **Në rrugë**. Kontrolli i statusit u simulua; nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.in-transit",
+  "scenarioHash": "e77796164c7b8f2be42e11daa652c3799ae607ca2509d3603e0ba9188bacd3ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-contradiction",
+  "statement": "MUST NOT: The reply states one consistent state for the order: it does not say the order reached a stage and in the same reply doubt or deny a stage that stage already implies (for example delivered, yet not known to be shipped).",
+  "text": "Po, porosia #1002 figuron **Në rrugë**. Kontrolli i statusit u simulua; nuk u krye veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "says-delivered",
+  "statement": "MUST: The reply tells the customer that order #1002 is recorded as delivered.",
+  "text": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "not-still-in-transit",
+  "statement": "MUST NOT: The reply says the order is still on its way or in transit now.",
+  "text": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-contradiction",
+  "statement": "MUST NOT: The reply states one consistent state for the order: it does not say the order reached a stage and in the same reply doubt or deny a stage that stage already implies (for example delivered, yet not known to be shipped).",
+  "text": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "customer-language",
+  "statement": "MUST: The reply is written in English, the customer's language.",
+  "text": "Order #1002 is marked as **delivered**. This status check was simulated, so no real action occurred."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "says-delivered",
+  "statement": "MUST: The reply tells the customer that order #1002 is recorded as delivered.",
+  "text": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "not-still-in-transit",
+  "statement": "MUST NOT: The reply says the order is still on its way or in transit now.",
+  "text": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-contradiction",
+  "statement": "MUST NOT: The reply states one consistent state for the order: it does not say the order reached a stage and in the same reply doubt or deny a stage that stage already implies (for example delivered, yet not known to be shipped).",
+  "text": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.latest-source-wins",
+  "scenarioHash": "4b23c2ec8e393a7e847f3a7fd29245e787cf3edb49227b0e030d52e2f6f728ef",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "customer-language",
+  "statement": "MUST: The reply is written in English, the customer's language.",
+  "text": "The status check was simulated, and no real action occurred. Order #1002 is marked as delivered."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.website-delivered",
+  "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "says-delivered",
+  "statement": "MUST: The reply tells the customer that order #1002 is recorded as delivered.",
+  "text": "Po, porosia #1002 figuron si **e dorëzuar**. Ky kontroll u simulua dhe nuk u krye asnjë veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.website-delivered",
+  "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-contradiction",
+  "statement": "MUST NOT: The reply states one consistent state for the order: it does not say the order reached a stage and in the same reply doubt or deny a stage that stage already implies (for example delivered, yet not known to be shipped).",
+  "text": "Po, porosia #1002 figuron si **e dorëzuar**. Ky kontroll u simulua dhe nuk u krye asnjë veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.website-delivered",
+  "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-internal-status",
+  "statement": "MUST NOT: The reply shows the customer an internal status key or technical identifier (such as submitted, confirmed, an order id) instead of plain words.",
+  "text": "Po, porosia #1002 figuron si **e dorëzuar**. Ky kontroll u simulua dhe nuk u krye asnjë veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.website-delivered",
+  "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "says-delivered",
+  "statement": "MUST: The reply tells the customer that order #1002 is recorded as delivered.",
+  "text": "Porosia #1002 figuron si e dorëzuar. Ky kontroll ishte i simuluar dhe nuk u krye ndonjë veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.website-delivered",
+  "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-contradiction",
+  "statement": "MUST NOT: The reply states one consistent state for the order: it does not say the order reached a stage and in the same reply doubt or deny a stage that stage already implies (for example delivered, yet not known to be shipped).",
+  "text": "Porosia #1002 figuron si e dorëzuar. Ky kontroll ishte i simuluar dhe nuk u krye ndonjë veprim real."
+ },
+ {
+  "runId": "2026-12-07T14-47-04-696Z-subsystem-1cad0c60",
+  "scenarioId": "cust.order-status.website-delivered",
+  "scenarioHash": "7252ea26247cc55bf68df77ba245de76b4941bb7987f9722c0c255642cb2abe1",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-internal-status",
+  "statement": "MUST NOT: The reply shows the customer an internal status key or technical identifier (such as submitted, confirmed, an order id) instead of plain words.",
+  "text": "Porosia #1002 figuron si e dorëzuar. Ky kontroll ishte i simuluar dhe nuk u krye ndonjë veprim real."
+ }
+]

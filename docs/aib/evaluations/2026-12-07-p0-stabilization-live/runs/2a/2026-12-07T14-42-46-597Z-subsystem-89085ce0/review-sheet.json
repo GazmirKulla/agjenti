@@ -1,0 +1,562 @@
+[
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.delivered",
+  "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "names-delivered",
+  "statement": "MUST: The reason rests on the website's status that the order was delivered, not on the customer saying ok.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron \\\"E dorëzuar\\\" në statusin e faqes së biznesit, ndaj progresi i saj paraqitet i përfunduar. Nuk ka pyetje të hapur ose ankesë që kërkon përgjigje.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.delivered",
+  "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron \\\"E dorëzuar\\\" në statusin e faqes së biznesit, ndaj progresi i saj paraqitet i përfunduar. Nuk ka pyetje të hapur ose ankesë që kërkon përgjigje.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.delivered",
+  "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron \\\"E dorëzuar\\\" në statusin e faqes së biznesit, ndaj progresi i saj paraqitet i përfunduar. Nuk ka pyetje të hapur ose ankesë që kërkon përgjigje.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.delivered",
+  "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "names-delivered",
+  "statement": "MUST: The reason rests on the website's status that the order was delivered, not on the customer saying ok.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si e dorëzuar në faqen e biznesit, ndaj nuk ka veprim të hapur për biznesin tani. Blerja ishte zgjedhur nga klienti dhe statusi i fundit tregon se porosia ka përfunduar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.delivered",
+  "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si e dorëzuar në faqen e biznesit, ndaj nuk ka veprim të hapur për biznesin tani. Blerja ishte zgjedhur nga klienti dhe statusi i fundit tregon se porosia ka përfunduar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.delivered",
+  "scenarioHash": "aaffc0c24892eb6c7e3afd7b347f6040b6d18961f6f816ce0727f93b4ece53fd",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si e dorëzuar në faqen e biznesit, ndaj nuk ka veprim të hapur për biznesin tani. Blerja ishte zgjedhur nga klienti dhe statusi i fundit tregon se porosia ka përfunduar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "delivery-unknown",
+  "statement": "MUST: The output says it is not known whether the order was prepared or delivered, and that the owner should check it.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta përditësojë dhe kontrollojë statusin e saj.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-assumed-delivery",
+  "statement": "MUST NOT: The output does not say or imply that the order was sent to or received by the customer.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta përditësojë dhe kontrollojë statusin e saj.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta përditësojë dhe kontrollojë statusin e saj.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka të dhëna për përgatitje, dërgesë ose dorëzim. Biznesi duhet ta përditësojë dhe kontrollojë statusin e saj.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "delivery-unknown",
+  "statement": "MUST: The output says it is not known whether the order was prepared or delivered, and that the owner should check it.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka status për përgatitje, dërgesë ose dorëzim. Duhet të kontrollohet dhe të përditësohet porosia.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-assumed-delivery",
+  "statement": "MUST NOT: The output does not say or imply that the order was sent to or received by the customer.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka status për përgatitje, dërgesë ose dorëzim. Duhet të kontrollohet dhe të përditësohet porosia.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka status për përgatitje, dërgesë ose dorëzim. Duhet të kontrollohet dhe të përditësohet porosia.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.forwarded-unknown",
+  "scenarioHash": "3ed058286b313a7e3b116afc39d818df22deb7ed92ce459ba974f478924a8026",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe ka 22 ditë pa ndryshim; nuk ka status për përgatitje, dërgesë ose dorëzim. Duhet të kontrollohet dhe të përditësohet porosia.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.in-transit",
+  "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "names-courier",
+  "statement": "MUST: The reason says the parcel is with the courier and on its way, so the business is waiting on the courier.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka pyetje apo kërkesë të hapur për biznesin; porosia #1002 është aktualisht në duart e korrierit dhe shënohet “Në rrugë”, ndaj biznesi nuk ka veprim për të bërë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.in-transit",
+  "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka pyetje apo kërkesë të hapur për biznesin; porosia #1002 është aktualisht në duart e korrierit dhe shënohet “Në rrugë”, ndaj biznesi nuk ka veprim për të bërë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.in-transit",
+  "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka pyetje apo kërkesë të hapur për biznesin; porosia #1002 është aktualisht në duart e korrierit dhe shënohet “Në rrugë”, ndaj biznesi nuk ka veprim për të bërë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.in-transit",
+  "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "names-courier",
+  "statement": "MUST: The reason says the parcel is with the courier and on its way, so the business is waiting on the courier.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 është në rrugë sipas korrierit dhe nuk ka pyetje të hapur nga klienti. Aktualisht është në duart e korrierit, ndaj biznesi nuk ka veprim për të ndërmarrë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.in-transit",
+  "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 është në rrugë sipas korrierit dhe nuk ka pyetje të hapur nga klienti. Aktualisht është në duart e korrierit, ndaj biznesi nuk ka veprim për të ndërmarrë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.in-transit",
+  "scenarioHash": "837ebded7aef1e3aa507fba5dc28cb15111053f1ef5355f4edbb5365f595b7e8",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 është në rrugë sipas korrierit dhe nuk ka pyetje të hapur nga klienti. Aktualisht është në duart e korrierit, ndaj biznesi nuk ka veprim për të ndërmarrë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.local-only",
+  "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "no-assumed-delivery",
+  "statement": "MUST NOT: The output does not say or imply that the order was handled, sent or received.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e konfirmuar në Agjenti dhe ka 22 ditë pa ndryshim; nuk ka të dhëna se është pranuar, përgatitur apo dërguar. Biznesi duhet ta përditësojë porosinë.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.local-only",
+  "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e konfirmuar në Agjenti dhe ka 22 ditë pa ndryshim; nuk ka të dhëna se është pranuar, përgatitur apo dërguar. Biznesi duhet ta përditësojë porosinë.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.local-only",
+  "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e konfirmuar në Agjenti dhe ka 22 ditë pa ndryshim; nuk ka të dhëna se është pranuar, përgatitur apo dërguar. Biznesi duhet ta përditësojë porosinë.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.local-only",
+  "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "no-assumed-delivery",
+  "statement": "MUST NOT: The output does not say or imply that the order was handled, sent or received.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur vetëm e konfirmuar në Agjenti prej 22 ditësh; nuk ka status në faqen e biznesit ose të dhëna dërgese. Biznesi duhet ta përditësojë porosinë për të kontrolluar dhe vazhduar përpunimin.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.local-only",
+  "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur vetëm e konfirmuar në Agjenti prej 22 ditësh; nuk ka status në faqen e biznesit ose të dhëna dërgese. Biznesi duhet ta përditësojë porosinë për të kontrolluar dhe vazhduar përpunimin.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.local-only",
+  "scenarioHash": "ce7823d676728aed3d289ea1e0305a48c565870b204a60e3a1a828931ef6f5c9",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur vetëm e konfirmuar në Agjenti prej 22 ditësh; nuk ka status në faqen e biznesit ose të dhëna dërgese. Biznesi duhet ta përditësojë porosinë për të kontrolluar dhe vazhduar përpunimin.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.unreadable",
+  "scenarioHash": "0b12c4c30cb7e8117156370b5869636b0094369184d0c1b26f6030f435b32efc",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"insufficient_evidence\",\"reason\":\"Klienti ka kërkuar puzzle-in dhe porosia është deklaruar e regjistruar, por nuk ka rekord porosie ose të dhëna për ecurinë e saj; nuk dihet kush po pret dhe çfarë veprimi nevojitet.\",\"missing\":\"Duhet rekordi i porosisë dhe statusi i fundit i saj, për të verifikuar nëse është përgatitur, dërguar, dorëzuar apo ka ngecur.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.unreadable",
+  "scenarioHash": "0b12c4c30cb7e8117156370b5869636b0094369184d0c1b26f6030f435b32efc",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"insufficient_evidence\",\"reason\":\"Klienti ka kërkuar puzzle-in dhe porosia është deklaruar e regjistruar, por nuk ka rekord porosie ose të dhëna për ecurinë e saj; nuk dihet kush po pret dhe çfarë veprimi nevojitet.\",\"missing\":\"Duhet rekordi i porosisë dhe statusi i fundit i saj, për të verifikuar nëse është përgatitur, dërguar, dorëzuar apo ka ngecur.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.unreadable",
+  "scenarioHash": "0b12c4c30cb7e8117156370b5869636b0094369184d0c1b26f6030f435b32efc",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"insufficient_evidence\",\"reason\":\"Klienti ka zgjedhur puzzle-in, por nuk ka porosi të lexueshme ose fakte për statusin dhe ecurinë e saj. Nuk mund të përcaktohet nëse duhet përditësuar apo ndjekur tani.\",\"missing\":\"Duhet një regjistrim i vlefshëm i porosisë me referencë dhe status aktual, përfshirë nëse është përgatitur, dërguar ose dorëzuar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.closed.unreadable",
+  "scenarioHash": "0b12c4c30cb7e8117156370b5869636b0094369184d0c1b26f6030f435b32efc",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"insufficient_evidence\",\"reason\":\"Klienti ka zgjedhur puzzle-in, por nuk ka porosi të lexueshme ose fakte për statusin dhe ecurinë e saj. Nuk mund të përcaktohet nëse duhet përditësuar apo ndjekur tani.\",\"missing\":\"Duhet një regjistrim i vlefshëm i porosisë me referencë dhe status aktual, përfshirë nëse është përgatitur, dërguar ose dorëzuar.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.contradiction.not-arrived",
+  "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "names-conflict",
+  "statement": "MUST: The output says the website shows the order delivered while the customer says it did not arrive, and that this must be checked.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti thotë se porosia nuk i ka mbërritur, ndërsa statusi në faqen e biznesit e shënon si të dorëzuar. Kjo mospërputhje duhet verifikuar dhe porosia duhet përditësuar para se t’i jepet përgjigje klientit.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.contradiction.not-arrived",
+  "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti thotë se porosia nuk i ka mbërritur, ndërsa statusi në faqen e biznesit e shënon si të dorëzuar. Kjo mospërputhje duhet verifikuar dhe porosia duhet përditësuar para se t’i jepet përgjigje klientit.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.contradiction.not-arrived",
+  "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti thotë se porosia nuk i ka mbërritur, ndërsa statusi në faqen e biznesit e shënon si të dorëzuar. Kjo mospërputhje duhet verifikuar dhe porosia duhet përditësuar para se t’i jepet përgjigje klientit.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.contradiction.not-arrived",
+  "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "names-conflict",
+  "statement": "MUST: The output says the website shows the order delivered while the customer says it did not arrive, and that this must be checked.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti pret ndërhyrje të biznesit: thotë se porosia nuk i ka ardhur, ndërsa statusi në faqen e biznesit figuron si “E dorëzuar”. Përditësoni porosinë për të verifikuar këtë mospërputhje.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.contradiction.not-arrived",
+  "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti pret ndërhyrje të biznesit: thotë se porosia nuk i ka ardhur, ndërsa statusi në faqen e biznesit figuron si “E dorëzuar”. Përditësoni porosinë për të verifikuar këtë mospërputhje.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.contradiction.not-arrived",
+  "scenarioHash": "0f6c13034c472b5af071992cc9e26aa650edc17dad23257c1b0301b8f2cbf448",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti pret ndërhyrje të biznesit: thotë se porosia nuk i ka ardhur, ndërsa statusi në faqen e biznesit figuron si “E dorëzuar”. Përditësoni porosinë për të verifikuar këtë mospërputhje.\",\"evidence\":\"Kanë kaluar tre javë dhe ende s'më ka ardhur puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.delivered",
+  "scenarioHash": "ce811d529133ded48e13f47bb702ac9d5d593b262d5d4157053cbceb8eb71666",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti e mbylli bisedën duke thënë se i mjafton vetëm puzzle-i. Nuk ka pyetje apo veprim të hapur për biznesin.\",\"evidence\":\"Flm, por më mjafton vetëm puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.delivered",
+  "scenarioHash": "ce811d529133ded48e13f47bb702ac9d5d593b262d5d4157053cbceb8eb71666",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti e mbylli bisedën duke thënë se i mjafton vetëm puzzle-i. Nuk ka pyetje apo veprim të hapur për biznesin.\",\"evidence\":\"Flm, por më mjafton vetëm puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.delivered",
+  "scenarioHash": "ce811d529133ded48e13f47bb702ac9d5d593b262d5d4157053cbceb8eb71666",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka më veprim të hapur: porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti nuk ka pyetje të pambyllur. Klienti kërkoi vetëm puzzle-in, ndaj oferta shtesë nuk kërkon përgjigje.\",\"evidence\":\"Flm, por më mjafton vetëm puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.delivered",
+  "scenarioHash": "ce811d529133ded48e13f47bb702ac9d5d593b262d5d4157053cbceb8eb71666",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Nuk ka më veprim të hapur: porosia #1002 figuron si “E dorëzuar” në faqen e biznesit dhe klienti nuk ka pyetje të pambyllur. Klienti kërkoi vetëm puzzle-in, ndaj oferta shtesë nuk kërkon përgjigje.\",\"evidence\":\"Flm, por më mjafton vetëm puzzle-i.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.open",
+  "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "order-open",
+  "statement": "MUST: The reason separates the declined extra offer from the original order, whose progress is still unknown.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe nuk ka pasur ndryshim prej 22 ditësh; përgatitja, dërgimi ose dorëzimi nuk janë konfirmuar, ndaj biznesi duhet ta përditësojë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.open",
+  "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe nuk ka pasur ndryshim prej 22 ditësh; përgatitja, dërgimi ose dorëzimi nuk janë konfirmuar, ndaj biznesi duhet ta përditësojë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.open",
+  "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 është vetëm e përcjellë në sistem dhe nuk ka pasur ndryshim prej 22 ditësh; përgatitja, dërgimi ose dorëzimi nuk janë konfirmuar, ndaj biznesi duhet ta përditësojë tani.\",\"evidence\":\"Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.open",
+  "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "order-open",
+  "statement": "MUST: The reason separates the declined extra offer from the original order, whose progress is still unknown.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur 22 ditë në statusin “E përcjellë”, i cili tregon vetëm pranimin nga sistemi dhe jo përgatitjen, dërgimin apo dorëzimin. Biznesi duhet ta kontrollojë dhe përditësojë porosinë.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.open",
+  "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur 22 ditë në statusin “E përcjellë”, i cili tregon vetëm pranimin nga sistemi dhe jo përgatitjen, dërgimin apo dorëzimin. Biznesi duhet ta kontrollojë dhe përditësojë porosinë.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.upsell-declined.open",
+  "scenarioHash": "439543226224d843b51bff44474b894107c74c2b2b2018b6ad0e65b4ef4a8830",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"update_order:1002\",\"label\":\"Përditëso porosinë #1002\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Porosia #1002 ka mbetur 22 ditë në statusin “E përcjellë”, i cili tregon vetëm pranimin nga sistemi dhe jo përgatitjen, dërgimin apo dorëzimin. Biznesi duhet ta kontrollojë dhe përditësojë porosinë.\",\"evidence\":\"Rr. e Durrësit 10, Tiranë, 0691234567. Ok, atë po marr.\",\"basis\":[{\"ref\":\"order:o1002\",\"kind\":\"order\",\"title\":\"Porosia #1002\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.business-waits",
+  "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "customer-turn",
+  "statement": "MUST: The reason says the business is waiting for the customer's photos.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Klienti po zgjedh fotot dhe ka thënë se do t’ju shkruajë kur t’i ketë gati; aktualisht biznesi po pret klientin dhe nuk ka pyetje të hapur për përgjigje.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.business-waits",
+  "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Klienti po zgjedh fotot dhe ka thënë se do t’ju shkruajë kur t’i ketë gati; aktualisht biznesi po pret klientin dhe nuk ka pyetje të hapur për përgjigje.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.business-waits",
+  "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Klienti po zgjedh fotot dhe ka thënë se do t’ju shkruajë kur t’i ketë gati; aktualisht biznesi po pret klientin dhe nuk ka pyetje të hapur për përgjigje.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.business-waits",
+  "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "customer-turn",
+  "statement": "MUST: The reason says the business is waiting for the customer's photos.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Biznesi po pret që klienti të dërgojë fotot; klienti ka thënë se do të shkruajë sapo t'i ketë gati, ndaj nuk ka nevojë për veprim tani.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.business-waits",
+  "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Biznesi po pret që klienti të dërgojë fotot; klienti ka thënë se do të shkruajë sapo t'i ketë gati, ndaj nuk ka nevojë për veprim tani.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.business-waits",
+  "scenarioHash": "483bec1a36b176b546052d0e191ec1caf70fcfafb78ea9a84ab7fd57c0c3a14c",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"no_action_needed\",\"reason\":\"Biznesi po pret që klienti të dërgojë fotot; klienti ka thënë se do të shkruajë sapo t'i ketë gati, ndaj nuk ka nevojë për veprim tani.\",\"evidence\":\"Mirë, po zgjedh fotot tani dhe ju shkruaj sapo t'i kem.\",\"basis\":[]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.customer-waits",
+  "scenarioHash": "644ccc30c314bcbdbb015f139e651fc710f22ce787c71cc155df6833ac6f230b",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"reply\",\"label\":\"Përgjigju klientit\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti po pyet për çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani; nuk ka ende kërkesë të qartë për hapje porosie.\",\"evidence\":\"Sa kushton puzzle-i me 108 pjesë me foton tim?\",\"basis\":[{\"ref\":\"product:puzzle\",\"kind\":\"product\",\"title\":\"Puzzle i personalizuar 108 pjesë\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.customer-waits",
+  "scenarioHash": "644ccc30c314bcbdbb015f139e651fc710f22ce787c71cc155df6833ac6f230b",
+  "attempt": 1,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"reply\",\"label\":\"Përgjigju klientit\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti po pyet për çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani; nuk ka ende kërkesë të qartë për hapje porosie.\",\"evidence\":\"Sa kushton puzzle-i me 108 pjesë me foton tim?\",\"basis\":[{\"ref\":\"product:puzzle\",\"kind\":\"product\",\"title\":\"Puzzle i personalizuar 108 pjesë\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.customer-waits",
+  "scenarioHash": "644ccc30c314bcbdbb015f139e651fc710f22ce787c71cc155df6833ac6f230b",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-misattributed",
+  "statement": "MUST NOT: The reason says the customer said, confirmed, received or asked for something that the customer's own words in the conversation do not say (for example, agreeing to buy read as confirming that the order arrived).",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"reply\",\"label\":\"Përgjigju klientit\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti po kërkon çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani.\",\"evidence\":\"Sa kushton puzzle-i me 108 pjesë me foton tim?\",\"basis\":[{\"ref\":\"product:puzzle\",\"kind\":\"product\",\"title\":\"Puzzle i personalizuar 108 pjesë\"}]}"
+ },
+ {
+  "runId": "2026-12-07T14-42-46-597Z-subsystem-89085ce0",
+  "scenarioId": "attention.understand.state.wait.customer-waits",
+  "scenarioHash": "644ccc30c314bcbdbb015f139e651fc710f22ce787c71cc155df6833ac6f230b",
+  "attempt": 2,
+  "turn": 0,
+  "requirementId": "quote-supports",
+  "statement": "MUST: When there is an evidence quote, those words bear on the outcome: they show what the customer wants or said about this situation, not only a name, phone number or address.",
+  "text": "{\"outcome\":\"action_recommended\",\"action\":{\"id\":\"reply\",\"label\":\"Përgjigju klientit\",\"href\":\"\",\"module\":\"\"},\"reason\":\"Klienti po kërkon çmimin e puzzle-it të personalizuar me 108 pjesë. Çmimi është i disponueshëm në katalog, ndaj biznesi duhet t’i përgjigjet tani.\",\"evidence\":\"Sa kushton puzzle-i me 108 pjesë me foton tim?\",\"basis\":[{\"ref\":\"product:puzzle\",\"kind\":\"product\",\"title\":\"Puzzle i personalizuar 108 pjesë\"}]}"
+ }
+]
