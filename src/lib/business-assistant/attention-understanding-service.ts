@@ -7,6 +7,7 @@ import { transcript, type TranscriptRow } from "@/lib/conversations/transcript";
 import { liveFactsFor } from "@/lib/knowledge/live-facts";
 import { waitingInConversation } from "@/lib/knowledge/requests";
 import { businessSourcesVersion, rankBusinessContext, readBusinessSources } from "@/lib/orchestration/business-context";
+import { orderFacts } from "@/lib/orders/status";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { attentionFingerprint } from "./attention";
@@ -107,13 +108,18 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
     savedCustomer: context.customer.linked,
     customer: Object.fromEntries(Object.entries(context.contact).flatMap(([field, value]) => value ? [[field, value.value]] : [])),
     collected: context.processes.map(p => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
-    orders: context.orders.map(o => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
+    // Each order with what its status proves and every operational fact Agjenti holds; `ref` is what a reading cites.
+    orders: context.orders.map(o => orderFacts(o)),
     bookings: context.bookings.map(b => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
     openQuestions: waiting.map(q => q.question),
   };
+  // The flagged order, when the item is one: the reading answers for it, not for the conversation around it.
+  const flagged = kind === "stalled_order" ? context.orders.find(o => o.id === access.source.id) ?? null : null;
+  const orderSources: BusinessSource[] = context.orders.map(o => ({ ref: `order:${o.id}`, kind: "order", title: `Porosia #${o.orderNumber}` }));
+  const item = { kind, ...(kind === "stalled_order" ? { order: flagged ? orderFacts(flagged) : null } : {}) };
   const model = await effectiveModel(businessId, "assistant").catch(() => null);
   // Everything this person's reading depends on that changes without a new message.
-  contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, thisConversation, offered,
+  contextHash = hash(JSON.stringify({ model, agent: context.conversation.status, item, thisConversation, offered,
     business: businessSourcesVersion(sources), liveFacts: liveFacts.map(f => [f.knowledgeId, f.status, f.value, f.sourceDate]) }));
   const key = { businessId, userId, sourceId, fingerprint, basedOn: chat.basedOn, promptHash, contextHash };
   const previous = await reused(service, key);
@@ -130,7 +136,7 @@ export async function understandAttentionItem(access: AttentionAccess, slug: str
       businessProcess: business.businessProcess, knowledge: business.sources.knowledge.records, products: business.sources.products.records,
       services: business.sources.services.records, liveFacts }, MAX_BUSINESS_CHARS);
     return readUnderstanding({
-      item: { kind }, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business: view, businessId,
+      item, conversation: chat.lines, customerMessages: chat.customerMessages, offered, business: view, businessId, records: orderSources,
       timeoutMs: Math.max(5_000, deadline - Date.now()), thisConversation,
     });
   });

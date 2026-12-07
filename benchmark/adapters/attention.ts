@@ -5,6 +5,7 @@ import { attentionFingerprint, noticeCandidates, readAttentionEvidence } from "@
 import { applyOwnerFeedback, type AttentionItem, type FeedbackRow } from "@/lib/business-assistant/attention-model";
 import { composeSuggestedAction } from "@/lib/conversations/reply-suggestion";
 import { businessView, MAX_BUSINESS_CHARS, readUnderstanding } from "@/lib/business-assistant/attention-understanding";
+import { ORDER_STATUSES, orderFacts } from "@/lib/orders/status";
 import { FORM_KINDS, type FormKind } from "@/lib/conversations/form-prefill";
 import { currentWorld, emptyWorld } from "../host/world";
 import type { Adapter } from "./types";
@@ -25,6 +26,7 @@ const recommendSetup = z.object({ kind: z.literal("recommend"),
  * Phase 2A ("Kupto rastin"): the five-outcome understanding through readUnderstanding, the reading the service runs,
  * with the steps the server would offer. Links are not part of what is measured, so every step points nowhere.
  */
+const ORDER_STATUS_KEYS = Object.keys(ORDER_STATUSES) as [keyof typeof ORDER_STATUSES, ...(keyof typeof ORDER_STATUSES)[]];
 const understandSetup = z.object({ kind: z.literal("understand"),
   item: z.enum(["waiting_lead", "unanswered_customer", "stalled_order"]),
   conversation: z.array(z.object({ from: z.enum(["klienti", "biznesi", "agjenti"]), text: z.string().min(1) }).strict()).min(1),
@@ -37,7 +39,18 @@ const understandSetup = z.object({ kind: z.literal("understand"),
     services: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) }).catchall(z.unknown())).optional(),
     liveFacts: z.array(z.object({ knowledgeId: z.string(), status: z.string(), value: z.string().nullable(), sourceDate: z.string().nullable() }).strict()).optional(),
   }).strict(),
-  thisConversation: z.record(z.string(), z.unknown()).default({}) }).strict();
+  thisConversation: z.record(z.string(), z.unknown()).default({}),
+  /** The conversation's orders as Agjenti stores them; the adapter gives them as the service does (orderFacts). */
+  orders: z.array(z.object({ id: z.string().min(1), orderNumber: z.number().int(), status: z.enum(ORDER_STATUS_KEYS),
+    items: z.array(z.object({ name: z.string(), quantity: z.number() }).catchall(z.unknown())), createdAt: z.string(), updatedAt: z.string(),
+    sent: z.boolean().optional(), removedFromWebsite: z.boolean().optional(),
+    websiteStatus: z.object({ key: z.string(), label: z.string(), at: z.string() }).strict().nullable().optional(),
+    shipment: z.object({ courier: z.string(), status: z.string().nullable(), statusAt: z.string().nullable() }).strict().nullable().optional(),
+  }).strict()).default([]),
+  /** For a stalled_order item: the id of the flagged order among `orders` (absent: it could not be read). */
+  flagged: z.string().optional(),
+  /** The moment the case is read at, so days since a change are the same on every run. */
+  now: z.string().default("2026-12-07T10:00:00Z") }).strict();
 const setup = z.union([detectSetup, recommendSetup, understandSetup]);
 const input = z.object({ hours: z.number().default(0), checkpoint: z.boolean().default(true), add: rows.optional(),
   choice: z.object({ id: z.string(), state: z.enum(["dismissed","snoozed","resolved"]) }).optional() }).strict();
@@ -56,10 +69,16 @@ function recommendSession(seed: Recommend) {
 type Understand = z.output<typeof understandSetup>;
 function understandSession(seed: Understand) {
   return { async turn() {
-    const result = await readUnderstanding({ item: { kind: seed.item }, conversation: seed.conversation.map(line => `${line.from}: ${line.text}`),
+    // As the service: each order with what its status proves, the flagged one as the item, every order citable.
+    const now = Date.parse(seed.now);
+    const flagged = seed.orders.find(order => order.id === seed.flagged);
+    const orders = seed.orders.map(order => orderFacts(order, now));
+    const item = { kind: seed.item, ...(seed.item === "stalled_order" ? { order: flagged ? orderFacts(flagged, now) : null } : {}) };
+    const result = await readUnderstanding({ item, conversation: seed.conversation.map(line => `${line.from}: ${line.text}`),
       customerMessages: seed.conversation.filter(line => line.from === "klienti").map(line => line.text),
       offered: seed.offered.map(step => ({ ...step, href: "", module: "" })), business: businessView(seed.business, MAX_BUSINESS_CHARS),
-      thisConversation: seed.thisConversation, timeoutMs: 60_000 });
+      thisConversation: { ...seed.thisConversation, ...(seed.orders.length ? { orders } : {}) },
+      records: seed.orders.map(order => ({ ref: `order:${order.id}`, kind: "order" as const, title: `Porosia #${order.orderNumber}` })), timeoutMs: 60_000 });
     const understanding = result.ok ? result.value : { outcome: "failed" as const, failure: result.reason };
     const output = { outcome: understanding.outcome, action: understanding.outcome === "action_recommended" ? understanding.action.id : null,
       failure: understanding.outcome === "failed" ? understanding.failure : null,

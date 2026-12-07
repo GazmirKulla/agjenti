@@ -2,6 +2,7 @@ import { z } from "zod";
 import { structured, type ModelFailure } from "@/lib/ai/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import type { ConversationContext } from "@/lib/conversations/context";
+import type { OrderFacts } from "@/lib/orders/status";
 import { availableActions, quotedByCustomer } from "@/lib/conversations/reply-suggestion";
 import { businessCapabilities } from "@/lib/registry/business-capabilities";
 import type { AttentionItem } from "./attention-model";
@@ -40,7 +41,7 @@ export const readingShape = z.object({
 export type Reading = z.output<typeof readingShape>;
 
 /** One record of the business the reading was given, by the ref it may cite; the title is what the owner sees. */
-export type BusinessSource = { ref: string; kind: "instructions" | "communication" | "profile" | "process" | "knowledge" | "product" | "service"; title: string };
+export type BusinessSource = { ref: string; kind: "instructions" | "communication" | "profile" | "process" | "knowledge" | "product" | "service" | "order"; title: string };
 /** What the reading is given about the business, and the records in it the reading may cite. */
 export type BusinessView = { text: string; sources: BusinessSource[] };
 export const MAX_BASIS = 5;
@@ -60,9 +61,10 @@ const filled = (value: string | null | undefined, max: number) => typeof value =
  * The reading's outcome when every rule holds, else failed/invalid_reading (never a softer outcome):
  * an action only from the offered list, quotes only from the customer's own lines, business records only from those
  * it was given, and each outcome with what it needs (a quote for a claim about what the customer wants or said; what
- * is missing; what is needed).
+ * is missing; what is needed). `flaggedRecord` is the ref of the record the item is about (the stalled order), or null
+ * when it was not available: "no action needed" must then cite it. This checks the reference, not that it is true.
  */
-export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customerMessages: readonly string[], sources: readonly BusinessSource[] = []): Understanding {
+export function checkUnderstanding(reading: Reading, offered: readonly OfferedAction[], customerMessages: readonly string[], sources: readonly BusinessSource[] = [], flaggedRecord?: string | null): Understanding {
   const invalid = { outcome: "failed", failure: "invalid_reading" } as const;
   if (!filled(reading.reason, 400)) return invalid;
   const refs = [...new Set(reading.basis)];
@@ -77,6 +79,9 @@ export function checkUnderstanding(reading: Reading, offered: readonly OfferedAc
       return action && evidence ? { outcome: "action_recommended", action, reason, evidence, basis } : invalid;
     }
     case "no_action_needed":
+      // A flagged record (an order) is answered for by that record: "nothing to do" must rest on it, never on the
+      // conversation alone. When the flagged record could not be read (null), nothing can show it needs nothing.
+      if (flaggedRecord !== undefined && (flaggedRecord === null || !basis.some(source => source.ref === flaggedRecord))) return invalid;
       return reading.action === null && evidence ? { outcome: "no_action_needed", reason, evidence, basis } : invalid;
     case "insufficient_evidence":
       return reading.action === null && filled(reading.missing, 300) ? { outcome: "insufficient_evidence", reason, missing: reading.missing!.trim(), evidence, basis } : invalid;
@@ -115,7 +120,8 @@ export function offeredActions(input: { slug: string; conversationId: string; co
 }
 
 export type ReadingInput = {
-  item: { kind: string };
+  /** The detector's kind, and for an order item the flagged order (null when it could not be read). */
+  item: { kind: string; order?: OrderFacts | null };
   /** "klienti: …", "biznesi: …", "agjenti: …", oldest first. */
   conversation: string[];
   customerMessages: string[];
@@ -123,6 +129,8 @@ export type ReadingInput = {
   /** What the business has told its Agent, from businessView. */
   business: BusinessView;
   thisConversation: Record<string, unknown>;
+  /** The conversation's own records the reading may cite besides the business's (its orders). */
+  records?: BusinessSource[];
   timeoutMs: number;
   /** The business the usage is attributed to; without it the enclosing attribution applies. */
   businessId?: string;
@@ -140,7 +148,8 @@ export async function readUnderstanding(input: ReadingInput): Promise<{ ok: true
     input: `{"business":${input.business.text},` + JSON.stringify({ item: input.item, conversation: input.conversation.join("\n"),
       thisConversation: input.thisConversation, offeredActions: input.offered.map(a => ({ id: a.id, label: a.label })) }).slice(1),
   });
-  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customerMessages, input.business.sources) } : reading;
+  const flagged = input.item.order !== undefined ? input.item.order?.ref ?? null : undefined;
+  return reading.ok ? { ok: true, value: checkUnderstanding(reading.value, input.offered, input.customerMessages, [...input.business.sources, ...(input.records ?? [])], flagged) } : reading;
 }
 
 /** The business as the Agent knows it, the reading's way: records the agent's context would hold, each with a ref. */

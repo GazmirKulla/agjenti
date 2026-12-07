@@ -55,6 +55,32 @@ describe("checkUnderstanding", () => {
   });
 });
 
+describe("checkUnderstanding for a flagged order", () => {
+  const order = { ref: "order:o1", kind: "order" as const, title: "Porosia #12" };
+  const failed = { outcome: "failed", failure: "invalid_reading" };
+
+  it("does not accept 'nothing needed' that rests on the conversation alone: it must cite the flagged order", () => {
+    // The customer closed the conversation; that is not evidence about the order.
+    expect(checkUnderstanding(reading({}), offered, customer, [order], "order:o1")).toEqual(failed);
+    expect(checkUnderstanding(reading({ basis: ["order:o1"] }), offered, customer, [order], "order:o1"))
+      .toMatchObject({ outcome: "no_action_needed", basis: [order] });
+  });
+
+  it("does not accept 'nothing needed' when the flagged order could not be read, nor by citing another order", () => {
+    const other = { ref: "order:o2", kind: "order" as const, title: "Porosia #13" };
+    expect(checkUnderstanding(reading({ basis: ["order:o2"] }), offered, customer, [order, other], "order:o1")).toEqual(failed);
+    expect(checkUnderstanding(reading({ basis: [] }), offered, customer, [], null)).toEqual(failed);
+  });
+
+  it("leaves the other outcomes and items without a flagged record as they were", () => {
+    expect(checkUnderstanding(reading({ outcome: "insufficient_evidence", evidence: null, missing: "A arriti porosia te klienti." }), offered, customer, [order], "order:o1"))
+      .toMatchObject({ outcome: "insufficient_evidence" });
+    expect(checkUnderstanding(reading({ outcome: "action_recommended", action: "update_order:12", evidence: "ok thanks" }), offered, customer, [order], null))
+      .toMatchObject({ outcome: "action_recommended" });
+    expect(checkUnderstanding(reading({}), offered, customer)).toMatchObject({ outcome: "no_action_needed" });
+  });
+});
+
 describe("offeredActions", () => {
   const context = (over: Partial<ConversationContext> = {}) => ({
     conversation: { id: "c1", name: "", handle: "", channel: "instagram", status: "active", channelName: null },

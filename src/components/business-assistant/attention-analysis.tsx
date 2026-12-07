@@ -31,7 +31,7 @@ export const outcomes = {
 } as const;
 
 const kinds: Record<string, string> = { instructions: "Udhëzim", communication: "Komunikimi", profile: "Profili", process: "Procesi",
-  knowledge: "Njohuri", product: "Produkt", service: "Shërbim" };
+  knowledge: "Njohuri", product: "Produkt", service: "Shërbim", order: "Porosi" };
 
 /** Where the owner already edits a cited record; a kind without its own page opens the list it lives in. */
 export function sourceHref(base: string, source: Source) {
@@ -40,6 +40,7 @@ export function sourceHref(base: string, source: Source) {
     case "knowledge": return `${base}/knowledge?entry=${encodeURIComponent(id)}`;
     case "product": return `${base}/products/${encodeURIComponent(id)}`;
     case "service": return `${base}/services`;
+    case "order": return `${base}/orders?order=${encodeURIComponent(id)}`;
     case "profile": return `${base}/agents/business`;
     case "process": return `${base}/agents/process`;
     case "instructions": case "communication": return `${base}/agents`;

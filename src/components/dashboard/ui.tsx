@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ORDER_STATUSES } from "@/lib/orders/status";
 import { Icon } from "./icon";
 /** The one way back to a parent page: an arrow and its name, small and above (or beside) the title. */
 export function BackLink({ href, children, inline = false }: { href: string; children: React.ReactNode; inline?: boolean }) {
@@ -111,11 +112,8 @@ export const statusLabels: Record<string, string> = {
   active: "Në proces",
   paused: "E pauzuar",
   completed: "E përfunduar",
-  draft: "Draft",
-  confirmed: "E konfirmuar",
-  submitted: "E përcjellë",
-  failed: "Dështoi",
-  pending_reconciliation: "Dërgim i paverifikuar — kërkon kontroll",
+  // Order statuses come from their one definition (also what the Agent reads).
+  ...Object.fromEntries(Object.entries(ORDER_STATUSES).map(([key, status]) => [key, status.label])),
   connected: "I lidhur",
   messages_off: "Lidhur, pa mesazhe",
   expired: "Ka skaduar",

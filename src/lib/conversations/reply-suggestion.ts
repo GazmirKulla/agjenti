@@ -17,6 +17,7 @@ import { inboxHistory, type InboxHistoryMessage } from "./inbox-history";
 import { processConversationMessage } from "./process-conversation-message";
 import { z } from "zod";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { orderFacts } from "@/lib/orders/status";
 
 /**
  * "Sugjerim nga Agjenti" in the Inbox (web and native app): the owner asks for the next message to the customer and,
@@ -206,7 +207,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
         thisConversation: {
           savedCustomer: context.customer.linked,
           collected: context.processes.map((p) => ({ name: p.name, status: p.status, fields: p.fields, missing: p.missing })),
-          orders: context.orders.map((o) => ({ number: o.orderNumber, status: o.statusLabel, items: o.items, createdAt: o.createdAt })),
+          orders: context.orders.map((o) => orderFacts(o)),
           bookings: context.bookings.map((b) => ({ service: b.service, startsAt: b.startsAt, status: b.statusLabel })),
           orderAwaitingConfirmation: Boolean(context.pendingOrder),
         },

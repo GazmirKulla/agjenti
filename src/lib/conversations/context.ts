@@ -9,6 +9,7 @@ import { statusLabels as leadStatusLabels, type LeadStatus } from "@/lib/leads/m
 import { loadThreadConversation } from "./inbox-read";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
+import { orderStatusLabel } from "@/lib/orders/status";
 import { orderFulfillmentView, type OrderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { readShipments, type ShipmentView } from "@/lib/couriers/shipments";
 
@@ -51,11 +52,11 @@ export type ConversationContext = {
     items?: { instanceId: string; name: string; photoFields: PendingPhotoField[] }[];
   } | null;
   /** `sent`: the order is on the business website, which keeps its item photos. */
-  orders: { id: string; orderNumber: number; status: string; statusLabel: string; total: number | null; currency: string | null; createdAt: string; items: OrderItemSummary[]; sent: boolean;
+  orders: { id: string; orderNumber: number; status: string; statusLabel: string; updatedAt: string; total: number | null; currency: string | null; createdAt: string; items: OrderItemSummary[]; sent: boolean;
     /** The delivery details this order was saved with. */
     delivery: { name: string | null; phone: string | null; city: string | null; address: string | null } | null;
     /** The order's status on the business website (its own workflow), as last read or notified; null when unknown. */
-    websiteStatus: { key: string; label: string } | null;
+    websiteStatus: { key: string; label: string; at: string | null } | null;
     /** How the order is delivered and paid (method, zone, details, payment, fee); null before delivery was configured. */
     fulfillment: OrderFulfillmentView | null;
     /** The parcel at the business's courier, once the courier accepted it. */
@@ -96,15 +97,6 @@ const processStatusLabels: Record<string, string> = {
   completed: "Përfunduar",
   cancelled: "Anuluar",
   failed: "Dështoi",
-};
-const orderStatusLabels: Record<string, string> = {
-  draft: "Draft",
-  confirmed: "E konfirmuar",
-  submitted: "E dërguar",
-  failed: "Dështoi",
-  pending_reconciliation: "Pret kontroll",
-  accepted: "E pranuar",
-  rejected: "E refuzuar",
 };
 const bookingStatusLabels: Record<string, string> = { pending: "Në pritje", confirmed: "E konfirmuar", cancelled: "Anuluar" };
 const invitationStatusLabels: Record<string, string> = { pending: "Dërguar, pa u pranuar", accepted: "E pranuar", revoked: "E anuluar", expired: "Ka skaduar" };
@@ -217,9 +209,9 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       .eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
     db.from("conversation_states").select("collected").eq("business_id", businessId).eq("conversation_id", conversationId).maybeSingle(),
     conversation.customer_id
-      ? db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,external_removed_at,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
+      ? db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,updated_at,external_system,external_order_id,external_status,external_status_label,external_status_at,external_removed_at,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .or(`conversation_id.eq.${conversationId},customer_id.eq.${conversation.customer_id}`).order("created_at", { ascending: false }).limit(10)
-      : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,external_removed_at,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
+      : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,updated_at,external_system,external_order_id,external_status,external_status_label,external_status_at,external_removed_at,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10),
     db.from("workflow_booking_effects").select("booking_id").eq("business_id", businessId).eq("conversation_id", conversationId).limit(20),
     db.from("conversations").select("lead_status,lead_interest").eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
@@ -447,7 +439,8 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       id: order.id,
       orderNumber: order.order_number,
       status: order.status,
-      statusLabel: label(orderStatusLabels, order.status),
+      statusLabel: orderStatusLabel(order.status),
+      updatedAt: order.updated_at,
       total: order.total_amount,
       currency: order.currency,
       createdAt: order.created_at,
@@ -457,7 +450,8 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       removedFromWebsite: order.external_system === "external" && Boolean(order.external_removed_at),
       delivery: deliveryOf(order.delivery),
       websiteStatus: !order.external_removed_at && typeof order.external_status === "string" && order.external_status
-        ? { key: order.external_status, label: typeof order.external_status_label === "string" && order.external_status_label ? order.external_status_label : order.external_status }
+        ? { key: order.external_status, label: typeof order.external_status_label === "string" && order.external_status_label ? order.external_status_label : order.external_status,
+          at: typeof order.external_status_at === "string" ? order.external_status_at : null }
         : null,
       fulfillment: orderFulfillmentView({ ...order, delivery: order.fulfillment_delivery }),
       shipment: (() => {
