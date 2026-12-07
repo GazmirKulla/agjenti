@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
   return q;
 } }) }));
 vi.mock("@/lib/crypto/tokens", () => ({ decryptSecret: () => "business-secret", encryptSecret: (v: string) => `cipher:${v}` }));
-import { amendExternalOrder, fetchExternalOrder } from "./zana";
+import { amendExternalOrder, fetchExternalOrder, readExternalOrder } from "./zana";
 
 const changeId = "30000000-0000-4000-8000-000000000001";
 const changes = { customer: { address: "Rr. Panajot Pano" } };
@@ -67,4 +67,18 @@ it("reads whether the website still allows a change", async () => {
   expect(await fetchExternalOrder("b", "ord_1")).toMatchObject({ status: "in_production", editable: false });
   m.fetch.mockResolvedValue(answer(200, { ok: true, status: "pending", editable: "yes", items: [] }));
   expect(await fetchExternalOrder("b", "ord_1")).not.toHaveProperty("editable");
+});
+
+it("calls an order gone only when the website answers that it has no such order", async () => {
+  m.fetch.mockResolvedValue(answer(404, { ok: false, reason: "order_not_found", error: "order_not_found" }));
+  expect(await readExternalOrder("b", "ord_1")).toEqual({ ok: false, gone: true });
+  // A wrong address, a server error, no answer or another refusal proves nothing.
+  for (const reply of [answer(404, null), answer(404, { reason: "route_missing" }), answer(500, { reason: "order_not_found" }), answer(401, { error: "Unauthorized" })]) {
+    m.fetch.mockResolvedValueOnce(reply);
+    expect(await readExternalOrder("b", "ord_1")).toEqual({ ok: false, gone: false });
+  }
+  m.fetch.mockRejectedValueOnce(new Error("timeout"));
+  expect(await readExternalOrder("b", "ord_1")).toEqual({ ok: false, gone: false });
+  m.fetch.mockResolvedValue(answer(200, { ok: true, status: "pending", items: [] }));
+  expect(await readExternalOrder("b", "ord_1")).toEqual({ ok: true, view: { status: "pending", items: [] } });
 });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
-import { changeExternalOrderStatus, fetchExternalOrder, STATUS_KEY } from "@/lib/integrations/zana";
-import { recordExternalStatus, statusOfView } from "@/lib/orders/external-status";
+import { changeExternalOrderStatus, STATUS_KEY } from "@/lib/integrations/zana";
+import { confirmExternalOrder, recordExternalStatus, statusOfView } from "@/lib/orders/external-status";
 
 type Context = { params: Promise<{ id: string; orderId: string }> };
 const noStore = { "Cache-Control": "private, no-store" };
@@ -13,7 +13,7 @@ async function open(request: Request, context: Context) {
   const access = await transportAccess(businessId, request);
   if (!access) return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   const { data: order, error } = await access.db.from("orders")
-    .select("id,external_order_id,external_system,external_status,external_status_label,external_status_at")
+    .select("id,external_order_id,external_system,external_status,external_status_label,external_status_at,external_removed_at")
     .eq("id", orderId).eq("business_id", businessId).maybeSingle();
   if (error) return { response: NextResponse.json({ error: "Porosia nuk u lexua." }, { status: 503 }) };
   if (!order) return { response: NextResponse.json({ error: "Porosia nuk u gjet." }, { status: 404 }) };
@@ -28,7 +28,9 @@ export async function GET(request: Request, context: Context) {
   const { businessId, db, order, external } = opened;
   if (!external) return NextResponse.json({ sent: false }, { headers: noStore });
   const kept = { status: order.external_status, statusLabel: order.external_status_label, at: order.external_status_at };
-  const view = await fetchExternalOrder(businessId, external);
+  const read = await confirmExternalOrder(db, businessId, external).catch(() => null);
+  if (read && !read.ok && read.gone) return NextResponse.json({ sent: true, removed: true, statuses: [], error: "Kjo porosi nuk ekziston më në webin e biznesit." }, { headers: noStore });
+  const view = read?.ok ? read.view : null;
   const status = view ? statusOfView(view) : null;
   if (!view || !status) return NextResponse.json({ sent: true, ...kept, statuses: [], error: "Statusi nuk u lexua nga webi i biznesit." }, { headers: noStore });
   await recordExternalStatus(db, businessId, external, status).catch(() => false);
@@ -39,8 +41,9 @@ export async function GET(request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   const opened = await open(request, context);
   if ("response" in opened) return opened.response;
-  const { businessId, db, external } = opened;
+  const { businessId, db, order, external } = opened;
   if (!external) return NextResponse.json({ error: "Kjo porosi nuk është dërguar në webin e biznesit." }, { status: 409 });
+  if (order.external_removed_at) return NextResponse.json({ error: "Kjo porosi nuk ekziston më në webin e biznesit." }, { status: 409 });
   const body = await request.json().catch(() => null) as { status?: unknown } | null;
   const next = typeof body?.status === "string" ? body.status : "";
   if (!STATUS_KEY.test(next)) return NextResponse.json({ error: "Statusi nuk është i vlefshëm." }, { status: 400 });

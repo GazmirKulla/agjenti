@@ -217,9 +217,9 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       .eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
     db.from("conversation_states").select("collected").eq("business_id", businessId).eq("conversation_id", conversationId).maybeSingle(),
     conversation.customer_id
-      ? db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
+      ? db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,external_removed_at,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .or(`conversation_id.eq.${conversationId},customer_id.eq.${conversation.customer_id}`).order("created_at", { ascending: false }).limit(10)
-      : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
+      : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,external_system,external_order_id,external_status,external_status_label,external_removed_at,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10),
     db.from("workflow_booking_effects").select("booking_id").eq("business_id", businessId).eq("conversation_id", conversationId).limit(20),
     db.from("conversations").select("lead_status,lead_interest").eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
@@ -453,8 +453,10 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       createdAt: order.created_at,
       items: orderItemSummary(order.order_items),
       sent: order.external_system === "external" && Boolean(order.external_order_id),
+      // The website answered that it no longer has this order (deleted there); its last status no longer holds.
+      removedFromWebsite: order.external_system === "external" && Boolean(order.external_removed_at),
       delivery: deliveryOf(order.delivery),
-      websiteStatus: typeof order.external_status === "string" && order.external_status
+      websiteStatus: !order.external_removed_at && typeof order.external_status === "string" && order.external_status
         ? { key: order.external_status, label: typeof order.external_status_label === "string" && order.external_status_label ? order.external_status_label : order.external_status }
         : null,
       fulfillment: orderFulfillmentView({ ...order, delivery: order.fulfillment_delivery }),

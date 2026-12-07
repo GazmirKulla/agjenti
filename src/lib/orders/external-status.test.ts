@@ -1,5 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { readExternalStatus, recordExternalStatus } from "./external-status";
+const read = vi.hoisted(() => ({ answer: vi.fn() }));
+vi.mock("@/lib/integrations/zana", async (original) => ({
+  ...(await original<typeof import("@/lib/integrations/zana")>()),
+  readExternalOrder: read.answer,
+}));
+import { confirmExternalOrder, readExternalStatus, recordExternalStatus } from "./external-status";
 
 const now = new Date("2026-11-17T10:00:00Z");
 
@@ -29,4 +34,29 @@ it("writes only this business's order sent to the website, and never over a newe
   expect(calls).toContainEqual(["or", "external_status_at.is.null,external_status_at.lte.2026-11-17T09:00:00.000Z"]);
   query.select.mockResolvedValueOnce({ data: [], error: null });
   expect(await recordExternalStatus(db, "biz", "ord_1", { status: "ready", label: "E printuar", at: "2026-11-17T08:00:00.000Z" })).toBe(false);
+});
+
+it("marks an order removed only when the website answers it has none, and clears the mark when it shows the order", async () => {
+  const calls: unknown[][] = [];
+  const query: Record<string, unknown> = {};
+  for (const name of ["update", "eq", "is", "not"]) query[name] = (...args: unknown[]) => (calls.push([name, ...args]), query);
+  query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
+  const db = { from: () => query } as never;
+
+  read.answer.mockResolvedValueOnce({ ok: false, gone: true });
+  expect(await confirmExternalOrder(db, "biz", "ord_1", now)).toEqual({ ok: false, gone: true });
+  expect(calls).toEqual([["update", { external_removed_at: now.toISOString() }], ["eq", "business_id", "biz"],
+    ["eq", "external_system", "external"], ["eq", "external_order_id", "ord_1"], ["is", "external_removed_at", null]]);
+
+  calls.length = 0;
+  read.answer.mockResolvedValueOnce({ ok: true, view: { status: "pending", items: [] } });
+  await confirmExternalOrder(db, "biz", "ord_1", now);
+  expect(calls[0]).toEqual(["update", { external_removed_at: null }]);
+  expect(calls).toContainEqual(["not", "external_removed_at", "is", null]);
+
+  // No answer or an error: nothing is written.
+  calls.length = 0;
+  read.answer.mockResolvedValueOnce({ ok: false, gone: false });
+  expect(await confirmExternalOrder(db, "biz", "ord_1", now)).toEqual({ ok: false, gone: false });
+  expect(calls).toEqual([]);
 });

@@ -205,7 +205,7 @@ function settled(change: OrderChange): OrderChangeOutcome {
 /** What the order editor shows: the current delivery, whether the website still allows a change, and the history. */
 export async function readOrderChanges(businessId: string, orderId: string) {
   const db = createServiceSupabase();
-  const { data: order, error } = await db.from("orders").select("id,status,conversation_id,currency,total_amount,external_system,external_order_id,delivery:payload->customer,note:payload->note,items_amount,fulfillment_fee,fulfillment,delivery_details:delivery,payment")
+  const { data: order, error } = await db.from("orders").select("id,status,conversation_id,currency,total_amount,external_system,external_order_id,external_removed_at,delivery:payload->customer,note:payload->note,items_amount,fulfillment_fee,fulfillment,delivery_details:delivery,payment")
     .eq("id", orderId).eq("business_id", businessId).maybeSingle();
   if (error) throw new Error("order_unavailable");
   if (!order) return null;
@@ -220,13 +220,14 @@ export async function readOrderChanges(businessId: string, orderId: string) {
   const products = ids.length ? await loadOrderProducts(db, businessId, { ids }) : [];
   const external = order.external_system === "external" && typeof order.external_order_id === "string" ? order.external_order_id : null;
   // The website decides; when it says nothing, Agjenti offers the change and the website can still refuse it.
-  const view = external ? await fetchExternalOrder(businessId, external) : null;
+  const removed = Boolean(external && order.external_removed_at);
+  const view = external && !removed ? await fetchExternalOrder(businessId, external) : null;
   const customer = (order.delivery && typeof order.delivery === "object" ? order.delivery : {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === "string" ? v : null);
   return {
     orderId: order.id as string,
     external: Boolean(external),
-    editable: order.status !== "pending_reconciliation" && (view?.editable ?? true),
+    editable: order.status !== "pending_reconciliation" && !removed && (view?.editable ?? true),
     websiteStatus: view?.status || null,
     delivery: { name: str(customer.name), phone: str(customer.phone), city: str(customer.city), address: str(customer.address) },
     note: str(order.note),

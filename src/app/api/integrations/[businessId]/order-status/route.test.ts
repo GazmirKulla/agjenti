@@ -1,12 +1,20 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ secret: "website-secret-123" as string | null, record: vi.fn(async () => true), logs: [] as unknown[] }));
+const m = vi.hoisted(() => ({ secret: "website-secret-123" as string | null, record: vi.fn(async () => true), logs: [] as unknown[],
+  confirm: vi.fn(), events: [] as unknown[][], later: [] as (() => Promise<unknown>)[], orders: [{ id: "o1" }] as unknown[] }));
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (work: () => Promise<unknown>) => { m.later.push(work); } }));
+vi.mock("@/lib/tracking/system-events", () => ({ recordSystem: async (...args: unknown[]) => { m.events.push(args); }, stepFailure: (_c: string, step: string) => `${step}:failed` }));
 vi.mock("@/lib/integrations/zana", () => ({ loadBusinessApiSecret: async () => m.secret, STATUS_KEY: /^[A-Za-z0-9_-]{1,40}$/ }));
 vi.mock("@/lib/orders/external-status", async (original) => ({
   ...(await original<typeof import("@/lib/orders/external-status")>()),
   recordExternalStatus: m.record,
+  confirmExternalOrder: m.confirm,
 }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: () => ({ insert: async (row: unknown) => { m.logs.push(row); return {}; } }) }) }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: () => {
+  const q: Record<string, unknown> = { insert: async (row: unknown) => { m.logs.push(row); return {}; } };
+  q.select = () => q; q.eq = () => q; q.limit = async () => ({ data: m.orders, error: null });
+  return q;
+} }) }));
 
 import { POST } from "./route";
 
@@ -19,6 +27,10 @@ beforeEach(() => {
   m.secret = "website-secret-123";
   m.record.mockClear();
   m.logs = [];
+  m.events = [];
+  m.later = [];
+  m.orders = [{ id: "o1" }];
+  m.confirm.mockReset();
 });
 
 it("keeps the status the business website sends for its order", async () => {
@@ -38,4 +50,31 @@ it("refuses a wrong or missing secret, a business without one, and an invalid pa
   expect((await call({ orderId: "ord_1", status: "" })).status).toBe(400);
   expect((await call({ orderId: "ord_1", status: "shipped" }, undefined, "not-a-business")).status).toBe(404);
   expect(m.record).not.toHaveBeenCalled();
+});
+
+it("answers a removal notice at once, then believes only its own read of the website", async () => {
+  m.confirm.mockResolvedValueOnce({ ok: false, gone: true });
+  const res = await call({ orderId: "ord_1", removed: true });
+  expect(res.status).toBe(202);
+  expect(m.confirm).not.toHaveBeenCalled();
+  await m.later[0]();
+  expect(m.confirm).toHaveBeenCalledWith(expect.anything(), business, "ord_1");
+  expect(m.events).toEqual([["system.order_removed", "removed", { businessId: business, reason: undefined, ref: "ord_1" }]]);
+
+  // The website still shows it, or did not answer: the order is not marked.
+  for (const [answer, point] of [[{ ok: true, view: { items: [] } }, "still_on_website"], [{ ok: false, gone: false }, "unread"]] as const) {
+    m.events = []; m.later = [];
+    m.confirm.mockResolvedValueOnce(answer);
+    await call({ orderId: "ord_1", removed: true });
+    await m.later[0]();
+    expect(m.events[0][1]).toBe(point);
+  }
+
+  // An order Agjenti does not have for this business: the website is not read.
+  m.events = []; m.later = []; m.orders = []; m.confirm.mockClear();
+  await call({ orderId: "ord_2", removed: true });
+  await m.later[0]();
+  expect(m.confirm).not.toHaveBeenCalled();
+  expect(m.events[0][1]).toBe("unknown_order");
+  expect((await call({ orderId: "ord_1", removed: true }, "Bearer wrong")).status).toBe(401);
 });

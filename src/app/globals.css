@@ -1039,7 +1039,8 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 }
 .status-failed,
 .status-expired,
-.status-revoked {
+.status-revoked,
+.status-website-removed {
   background: var(--danger-soft);
   color: var(--danger);
 }

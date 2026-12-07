@@ -1,3 +1,4 @@
+import { confirmExternalOrder } from "@/lib/orders/external-status";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isOwner } from "@/lib/team/service";
 
@@ -18,22 +19,33 @@ export type RemoveOrderOutcome = { ok: true } | { ok: false; status: number; err
  * with it: the database returns the reserved stock (orders_stock) and removes the items and changes.
  * Kept, with the reason: an order the business website has or may have (order_submissions also refuses the
  * delete) and an order with an Elite Post parcel (the parcel exists at the courier). An order the website refused
- * every time has nothing there: its refused sendings go with it.
+ * every time has nothing there: its refused sendings go with it. An order the website answered it no longer
+ * has (deleted there) is deleted too, after the website says so once more: its sendings go with it.
  */
 export async function removeOrder({ businessId, userId, orderId }: { businessId: string; userId: string; orderId: string }): Promise<RemoveOrderOutcome> {
   if (!uuid.test(businessId) || !uuid.test(orderId)) return { ok: false, status: 404, error: "Porosia nuk u gjet." };
   if (!await isOwner(businessId, userId)) return { ok: false, status: 403, error: "Vetëm pronari e fshin një porosi." };
   const db = createServiceSupabase();
   const [order, submission, shipment] = await Promise.all([
-    db.from("orders").select("id").eq("business_id", businessId).eq("id", orderId).maybeSingle(),
+    db.from("orders").select("id,external_system,external_order_id,external_removed_at").eq("business_id", businessId).eq("id", orderId).maybeSingle(),
     db.from("order_submissions").select("status,external_order_id").eq("business_id", businessId).eq("order_id", orderId),
     db.from("order_shipments").select("order_id").eq("order_id", orderId).limit(1),
   ]);
   if (order.error || submission.error || shipment.error) return { ok: false, status: 503, error: "Porosia nuk u lexua. Provo përsëri." };
   if (!order.data) return { ok: false, status: 404, error: "Porosia nuk u gjet ose është fshirë." };
-  if (websiteMayHaveOrder(submission.data as Submission[] | null)) return { ok: false, status: 409, error: "Kjo porosi iu dërgua webit të biznesit: anulohet atje, ndaj nuk fshihet këtu." };
+  const external = order.data.external_system === "external" && typeof order.data.external_order_id === "string" ? order.data.external_order_id : null;
+  const removedThere = Boolean(external && order.data.external_removed_at);
+  if (removedThere) {
+    // Marked earlier; deleted here only if the website still answers that it has no such order.
+    const read = await confirmExternalOrder(db, businessId, external as string).catch(() => null);
+    if (!read || (!read.ok && !read.gone)) return { ok: false, status: 503, error: "Webi i biznesit nuk u lexua. Provo përsëri." };
+    if (read.ok) return { ok: false, status: 409, error: "Kjo porosi ekziston përsëri në webin e biznesit: anulohet atje, ndaj nuk fshihet këtu." };
+  } else if (websiteMayHaveOrder(submission.data as Submission[] | null)) return { ok: false, status: 409, error: "Kjo porosi iu dërgua webit të biznesit: anulohet atje, ndaj nuk fshihet këtu." };
   if (shipment.data?.length) return { ok: false, status: 409, error: "Kjo porosi ka një pako te Elite Post: anuloje atje, ndaj nuk fshihet këtu." };
-  if (submission.data?.length) {
+  if (removedThere) {
+    const sendings = await db.from("order_submissions").delete().eq("business_id", businessId).eq("order_id", orderId);
+    if (sendings.error) return { ok: false, status: 503, error: "Porosia nuk u fshi. Provo përsëri." };
+  } else if (submission.data?.length) {
     // Only the refused sendings; a sending that started meanwhile stays and the database then refuses the order's delete.
     const refused = await db.from("order_submissions").delete().eq("business_id", businessId).eq("order_id", orderId)
       .eq("status", "rejected").is("external_order_id", null);

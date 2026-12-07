@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { STATUS_KEY, type ExternalOrderView } from "@/lib/integrations/zana";
+import { readExternalOrder, STATUS_KEY, type ExternalOrderRead, type ExternalOrderView } from "@/lib/integrations/zana";
 
 /** The website's status of an order, as Agjenti keeps it; `at` orders notices that arrive late. */
 export type ExternalStatus = { status: string; label: string; at: string };
@@ -31,4 +31,19 @@ export async function recordExternalStatus(db: SupabaseClient, businessId: strin
     .select("id");
   if (error) throw new Error("external_status_write_failed");
   return (data ?? []).length > 0;
+}
+
+/**
+ * Reads this business's order on its website now and keeps what the read proves: the website answered
+ * that it has no such order → the order is marked removed there (the first time is kept); the website
+ * shows it → a removal mark goes. No answer or an error changes nothing.
+ */
+export async function confirmExternalOrder(db: SupabaseClient, businessId: string, externalOrderId: string, now = new Date()): Promise<ExternalOrderRead> {
+  const read = await readExternalOrder(businessId, externalOrderId);
+  if (!read.ok && !read.gone) return read;
+  const scoped = db.from("orders").update({ external_removed_at: read.ok ? null : now.toISOString() })
+    .eq("business_id", businessId).eq("external_system", "external").eq("external_order_id", externalOrderId);
+  const { error } = read.ok ? await scoped.not("external_removed_at", "is", null) : await scoped.is("external_removed_at", null);
+  if (error) throw new Error("external_removed_write_failed");
+  return read;
 }

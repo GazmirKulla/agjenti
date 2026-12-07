@@ -147,7 +147,7 @@ export const customerCapabilities: CapabilityModule[] = [
       ["po", "Produkt publik ose draft: Agjenti e ofron dhe merr porosi vetëm për produktet publike; produktet e vjetra “vetëm për informim” i prezanton pa marrë porosi"],
       ["po", "Vetëm mblidh kërkesën: Agjenti mbledh të dhënat dhe konfirmimin, stafi e regjistron porosinë nga biseda (zgjedhje te Porositë)"],
       ["po", "Krijimi i porosisë: automatik për produktet aktive me çmim të caktuar ose variant me çmim"],
-      ["po", "Statusi i porosisë: automatik kur Porositë janë të ndezura; numër i përhershëm për biznesin në vend të UUID-së (kërkon migrimin readable_order_numbers)"],
+      ["po", "Statusi i porosisë: automatik kur Porositë janë të ndezura; numër i përhershëm për biznesin në vend të UUID-së (kërkon migrimin readable_order_numbers); një porosi që webi i biznesit e ka fshirë, Agjenti e di si të fshirë (pas leximit të webit), jo me statusin e vjetër"],
       ["po", "Porosia shkon te faqja e biznesit kur ajo është e lidhur"],
       ["jo", "Rikthehet te klienti që e la porosinë në mes"],
       ["pjes", "Shporta: disa produkte (deri në 10) në një porosi: çdo produkt me pyetjet e veta, të dhënat e klientit një herë, një përmbledhje me çdo artikull dhe totalin, një konfirmim dhe një porosi; klienti mund të shtojë, ndryshojë ose heqë artikuj para konfirmimit. Provuar në Provo Agjentin dhe në ChatLab real (Zana Store, porosia #1027 me dy bluza, e pranuar nga webi më 30 nëntor); dy produkte të njëjta me zgjedhje të ndryshme në një mesazh merren saktë (1 dhjetor). Stafi zgjedh fotot për çdo artikull dhe konfirmon deri në 7 ditë. Ende pa një porosi nga Instagram/WhatsApp"],

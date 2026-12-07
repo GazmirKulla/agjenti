@@ -468,15 +468,31 @@ export async function changeExternalOrderStatus(businessId: string, externalOrde
   return { ok: false, ...(code ? { code } : {}) };
 }
 
-/** Reads an order on the business website, with each item's photos. Read only; null when it cannot be read. */
-export async function fetchExternalOrder(businessId: string, externalOrderId: string): Promise<ExternalOrderView | null> {
+/**
+ * An order read on the business website: its view, or why there is none. `gone` only when the website
+ * answers that it has no such order (404 with `order_not_found`); no answer or any other error is not proof.
+ */
+export type ExternalOrderRead = { ok: true; view: ExternalOrderView } | { ok: false; gone: boolean };
+
+/** Reads an order on the business website, with each item's photos. Read only. */
+export async function readExternalOrder(businessId: string, externalOrderId: string): Promise<ExternalOrderRead> {
   if (isIsolatedExecution()) refuseIsolatedEffect("provider.http", "external_order_read");
   const target = await externalOrderUrl(businessId, externalOrderId);
-  if (!target) return null;
+  if (!target) return { ok: false, gone: false };
   const response = await fetch(target.url, { headers: target.secret ? { Authorization: `Bearer ${target.secret}` } : {}, redirect: "manual",
     signal: AbortSignal.timeout(15_000), cache: "no-store" }).catch(() => null);
-  if (!response?.ok) return null;
-  return readView(await response.json().catch(() => null));
+  const json = await response?.json().catch(() => null) as { reason?: unknown; error?: unknown } | null;
+  if (response?.ok) {
+    const view = readView(json);
+    return view ? { ok: true, view } : { ok: false, gone: false };
+  }
+  return { ok: false, gone: response?.status === 404 && (json?.reason === "order_not_found" || json?.error === "order_not_found") };
+}
+
+/** Reads an order on the business website, with each item's photos. Read only; null when it cannot be read. */
+export async function fetchExternalOrder(businessId: string, externalOrderId: string): Promise<ExternalOrderView | null> {
+  const read = await readExternalOrder(businessId, externalOrderId);
+  return read.ok ? read.view : null;
 }
 
 /**

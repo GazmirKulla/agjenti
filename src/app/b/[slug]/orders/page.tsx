@@ -104,7 +104,7 @@ export default async function OrdersPage({
       const query = db.from("orders").select(columns).eq("business_id", businessId);
       return id ? query.eq("id", id).limit(1) : query.order("created_at", { ascending: false }).limit(1000);
     };
-    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,external_removed_at,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
     type Orders = NonNullable<typeof result.data>;
     if (!result.error) return result.data;
     // Older schemas lack the submission rejection and fulfillment fields.
@@ -177,6 +177,8 @@ export default async function OrdersPage({
           const fulfillment = "fulfillment" in o ? orderFulfillmentView({ ...o, delivery: (o as { fulfillment_delivery?: unknown }).fulfillment_delivery }) : null;
           const extraDetails = (fulfillment?.details ?? []).filter(d => d.key !== "city" && d.key !== "address");
           const sent = o.external_system === "external" && Boolean(o.external_order_id);
+          // The website answered that it no longer has this order (deleted there): nothing to read or change on it.
+          const removedThere = sent && "external_removed_at" in o && Boolean(o.external_removed_at);
           const websiteStatus = typeof o.external_status === "string" && o.external_status
             ? { key: o.external_status, label: typeof o.external_status_label === "string" && o.external_status_label ? o.external_status_label : o.external_status }
             : null;
@@ -199,7 +201,8 @@ export default async function OrdersPage({
             facets: { status: o.status },
             cells: [
               money(o.total_amount, o.currency),
-              websiteStatus ? <StatusBadge key="status" status={`website-${websiteStatus.key}`} label={websiteStatus.label} />
+              removedThere ? <StatusBadge key="status" status="website-removed" label="U fshi në web" />
+                : websiteStatus ? <StatusBadge key="status" status={`website-${websiteStatus.key}`} label={websiteStatus.label} />
                 : <span key="status" className="order-status-cell"><StatusBadge status={o.status} />{o.status === "failed" && <small>{refusal ?? "Shkaku nuk u ruajt"}</small>}
                   {courierLine(shipments.get(o.id)) && <small className="order-courier-status">{courierLine(shipments.get(o.id))}</small>}</span>,
               formatDate(o.created_at),
@@ -237,7 +240,9 @@ export default async function OrdersPage({
                 {sent && (
                   <section className="order-web" aria-label="Statusi në webin e biznesit">
                     <span className="order-web-label"><Icon name="link" size={15} /> Webi i biznesit</span>
-                    <WebsiteStatusControl businessId={access.business.id} orderId={o.id} initial={websiteStatus} />
+                    {removedThere
+                      ? <p><span className="muted-copy">Statusi në web: </span><strong>U fshi në web</strong> · <span className="muted-copy">kjo porosi nuk ekziston më atje.</span></p>
+                      : <WebsiteStatusControl businessId={access.business.id} orderId={o.id} initial={websiteStatus} />}
                   </section>
                 )}
 
@@ -297,7 +302,7 @@ export default async function OrdersPage({
                     )}
                   </section>
                   {/* The photos belong to the items: they sit under them, not across the page. */}
-                  {o.external_system === "external" && o.external_order_id && <OrderOutputPhotos businessId={access.business.id} orderId={o.id} />}
+                  {o.external_system === "external" && o.external_order_id && !removedThere && <OrderOutputPhotos businessId={access.business.id} orderId={o.id} />}
                   </div>
 
                   <section className="order-card order-customer-card">
@@ -330,8 +335,8 @@ export default async function OrdersPage({
                       <p className="muted-copy">Kjo porosi nuk ka të dhëna dërgese të ruajtura.</p>
                     )}
                     {o.status !== "pending_reconciliation" && <OrderEditor businessId={access.business.id} orderId={o.id} />}
-                    {/* Only what the owner can delete here: an order not sent to the website and without a parcel. */}
-                    {owner && !o.external_system && !websiteMayHaveOrder(o.order_submissions as unknown as Parameters<typeof websiteMayHaveOrder>[0]) && !shipments.get(o.id) && <OrderDelete businessId={access.business.id} orderId={o.id} label={`#${o.order_number}`} />}
+                    {/* Only what the owner can delete here: an order not sent to the website (or deleted there) and without a parcel. */}
+                    {owner && (removedThere || !o.external_system && !websiteMayHaveOrder(o.order_submissions as unknown as Parameters<typeof websiteMayHaveOrder>[0])) && !shipments.get(o.id) && <OrderDelete businessId={access.business.id} orderId={o.id} label={`#${o.order_number}`} />}
                   </section>
                 </div>
 

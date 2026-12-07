@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 
 type Status = { key: string; label: string };
-type Answer = { status?: string | null; statusLabel?: string | null; statuses?: Status[]; error?: string; uncertain?: boolean };
+type Answer = { status?: string | null; statusLabel?: string | null; statuses?: Status[]; error?: string; uncertain?: boolean; removed?: boolean };
 
 /**
  * The order's status on the business website and, on request, a change to another of its statuses.
@@ -31,6 +31,8 @@ export function WebsiteStatusControl({ businessId, orderId, initial }: { busines
       const res = await fetch(url, { cache: "no-store" });
       const json = (await res.json().catch(() => ({}))) as Answer;
       if (!res.ok) throw new Error(json.error || t("Statusi nuk u lexua."));
+      // Deleted on the website: the page shows it so and offers the delete here.
+      if (json.removed) router.refresh();
       apply(json);
       setChoice(json.status ?? "");
       if (json.error) setMessage({ error: t(json.error) });
