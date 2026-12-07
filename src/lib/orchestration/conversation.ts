@@ -6,8 +6,6 @@ import { randomUUID } from "node:crypto";
 import type { AgentTurnParams, AgentTurnResult } from "@/lib/conversations/process-agent-turn";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { agentConfigurationColumns, configurationRead } from "@/lib/agents/configuration";
-import { readBusinessGrounding } from "@/lib/agents/business-grounding";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/ai/model-roles";
@@ -29,14 +27,9 @@ import { quoteWebsiteFulfillment } from "@/lib/fulfillment/website-quote";
 import { loadProcessVersion, compileProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "./version-store";
 import type { ProcessVersion } from "./linear-definition";
 import { processTrainingContext } from "./training-context";
-import { applyTrainingPreview } from "@/lib/conversation-training/preview";
 import { retrieveBusinessSources } from "@/lib/catalogs/retrieval";
-import { processGroundingContext } from "./grounding-context";
+import { readBusinessContext } from "./business-context";
 import { catalogPresentationFromReply, visibleCatalogPresentation } from "./catalog-presentation";
-import { loadBusinessProcess } from "@/lib/discovery/load-process";
-import { businessProcessContext } from "@/lib/discovery/business-process";
-import { agentProfileContext, readProfile, statedSections } from "@/lib/business-profile/model";
-import { readAgentContact } from "@/lib/conversations/profile";
 import { prospectTurnContext } from "@/lib/prospects/turn-context";
 import { openKnowledgeRequests } from "@/lib/conversations/knowledge-requests";
 import { liveFactsFor } from "@/lib/knowledge/live-facts";
@@ -103,40 +96,32 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     ...Object.values(state.instances).flatMap(instance => domains.flatMap(domain => domain.pins?.(instance) ?? [])),
     ...(params.referencedProductIds ?? []).map(id => ({ kind: "product" as const, id })),
   ];
-  const [agentRead, grounding, domainReads, journey, profileMemory, businessRead] = await Promise.all([
-    db.from("ai_agents").select(agentConfigurationColumns).eq("business_id", params.businessId).eq("is_active", true).maybeSingle(),
-    readBusinessGrounding(db, params.businessId, modules, catalogPins),
+  const [business, domainReads] = await Promise.all([
+    readBusinessContext(db, params.businessId, { modules, pins: catalogPins,
+      focus: [params.message, params.groundingHint].filter(Boolean).join("\n"),
+      rankingDeadline: () => Math.min(deadline - 18000, Date.now() + 10000),
+      // The same contact the Inbox shows (saved customer, latest order, agent memory), for this verified conversation only.
+      contact: ownIdentity?.instagramParticipantId ? ownIdentity : undefined,
+      // A training test reads the proposed knowledge, services and prices on top of the stored ones.
+      trainingPreview: mode === "test" ? params.trainingPreview : undefined, configurationPreview: params.configurationPreview }),
     Promise.all(domains.map(domain => domain.context?.() ?? {})),
-    loadBusinessProcess(params.businessId),
-    // The same contact the Inbox shows (saved customer, latest order, agent memory), for this verified conversation only.
-    ownIdentity?.instagramParticipantId ? readAgentContact(params.businessId, ownIdentity) : Promise.resolve(undefined),
-    // The public profile (contacts, address, opening hours) is read from its one source, every turn.
-    db.from("businesses").select("name,timezone,public_profile").eq("id", params.businessId).maybeSingle(),
   ]);
-  if (profileMemory) state.profileMemory = profileMemory;
-  // A training test reads the proposed knowledge, services and prices on top of the stored ones.
-  if (params.trainingPreview && mode === "test" && params.trainingPreview.businessId === params.businessId) applyTrainingPreview(grounding, params.trainingPreview);
-  if (agentRead.error) throw new Error("process_configuration_unavailable");
-  const agent = params.configurationPreview ?? agentRead.data;
-  const configuration = configurationRead(agent);
-  trace?.({ stage: "context", label: "Agent configuration read", data: { ...configuration, businessId: params.businessId } });
+  const { agent, grounding, sources: groundedContext } = business;
+  if (business.profileMemory) state.profileMemory = business.profileMemory;
+  trace?.({ stage: "context", label: "Agent configuration read", data: { ...business.configuration, businessId: params.businessId } });
   // Only for a business allowed to read prospects' public Instagram (Agjenti.app), on live chats;
   // Chat Lab reads the account itself before the isolated turn and hands the result in.
   const prospectRead = mode === "live" && transport ? prospectTurnContext({ businessId: params.businessId, conversationId: transport.conversationId, message: params.message, deadline, sender: params.prospectSender })
     : Promise.resolve(mode === "test" ? params.prospectPreview : undefined);
   const { bookingLookups, businessTimezone } = Object.assign({ ...emptyDomainContext }, ...domainReads);
   // Relative and partial dates ("të martën", "data 27") are read in the business's own calendar.
-  const businessZone = businessTimezone ?? (!businessRead.error ? businessRead.data?.timezone : null) ?? null;
-  const groundedContext = await processGroundingContext(grounding, [params.message, params.groundingHint].filter(Boolean).join("\n"), Math.min(deadline - 18000, Date.now() + 10000), {
-    productIds: catalogPins.filter(pin => pin.kind === "product").map(pin => pin.id),
-    serviceIds: catalogPins.filter(pin => pin.kind === "service").map(pin => pin.id),
-  });
+  const businessZone = businessTimezone ?? business.timezone ?? null;
   const context = {
     bookingLookups,
     businessTimezone,
-    instructions: agent?.instructions ?? "", communication: agent?.communication,
-    businessProcess: businessProcessContext(journey.process),
-    profile: businessRead.error || !businessRead.data ? undefined : agentProfileContext(readProfile(businessRead.data.public_profile), businessRead.data.name, businessRead.data.timezone ?? null),
+    instructions: business.instructions, communication: business.communication,
+    businessProcess: business.businessProcess,
+    profile: business.profile,
     // Delivery and payment as configured, with the methods of each product in this context that allows only some.
     fulfillment: fulfillmentForAgent(checkoutFulfillment, groundedContext.products.records.map(p => p.id)),
     ...groundedContext,
@@ -152,8 +137,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     businessProcess: context.businessProcess, products: context.products, services: context.services,
     attachments: context.attachments, campaigns: context.campaigns };
   // Which profile sections the reply was given (names only), or that the read failed: for the owner's test.
-  trace?.({ stage: "context", label: "Business profile in reply context", data: { status: businessRead.error ? "unavailable" : "complete",
-    sections: businessRead.error || !businessRead.data ? [] : statedSections(readProfile(businessRead.data.public_profile)) } });
+  trace?.({ stage: "context", label: "Business profile in reply context", data: business.profileRead });
   // Which knowledge entries this reply could read (ids only), for the owner's test; reading is not proof of use.
   trace?.({ stage: "context", label: "Knowledge in reply context", data: { knowledgeIds: context.knowledge.records.map(record => record.id), status: context.knowledge.status, reason: context.knowledge.reason ?? null } });
   trace?.({ stage: "tools", label: "Process business sources loaded", data: { knowledge: grounding.knowledge.status, products: grounding.products.status, services: grounding.services.status, readOnly: true } });
