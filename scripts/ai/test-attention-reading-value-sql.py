@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix="reading-value-", dir="/tmp") as directo
                     " source_id text, kind text, observed_at timestamptz, resolved_at timestamptz, stopped_at timestamptz);"
                     "create table business_attention_impressions(business_id uuid, user_id uuid, source_id text, kind text, day date);"
                     "create table order_shipments(order_id uuid, business_id uuid, state text, created_at timestamptz);"
-                    "create table leads(conversation_id uuid, business_id uuid, status text, status_changed_at timestamptz);"
+                    "create table conversations(id uuid primary key, business_id uuid, lead_status text, lead_status_changed_at timestamptz);"
                     "create table ai_budget_reservations(business_id uuid, scope text, status text, estimate_microusd bigint, actual_microusd bigint, created_at timestamptz);"
                     "grant select, update on businesses to authenticated, service_role;"
                     "grant all on all tables in schema public to service_role;")

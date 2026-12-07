@@ -86,8 +86,8 @@ language sql stable security invoker set search_path = pg_catalog, pg_temp as $$
    case r.kind
      when 'stalled_order' then (select min(s.created_at) from public.order_shipments s where s.order_id = r.object_id
        and s.business_id = r.business_id and s.state = 'created' and s.created_at >= r.created_at)
-     when 'waiting_lead' then (select min(l.status_changed_at) from public.leads l where l.conversation_id = r.object_id
-       and l.business_id = r.business_id and l.status in ('won', 'lost') and l.status_changed_at >= r.created_at)
+     when 'waiting_lead' then (select min(c.lead_status_changed_at) from public.conversations c where c.id = r.object_id
+       and c.business_id = r.business_id and c.lead_status in ('won', 'lost') and c.lead_status_changed_at >= r.created_at)
    end as resolved_at
   from readings r
  ), groups as (
