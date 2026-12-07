@@ -1,6 +1,7 @@
 import { productCurrencyName } from "./currencies";
 import type { BusinessWorkflow } from "@/lib/workflows/visual/business-workflow";
-import { priceMode, type PriceMode } from "./pricing";
+import { orderablePrice, priceMode, type PriceMode } from "./pricing";
+import { productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 export type CatalogField = "is_active";
 export type ProductRow = {
   id: string;
@@ -18,6 +19,8 @@ export type ProductRow = {
   price_mode?: PriceMode;
   price_max?: number | null;
   price_unit?: string | null;
+  /** Its own price in other currencies ({"EUR": 25}); see other-prices.ts. */
+  other_prices?: unknown;
   business_workflow?: BusinessWorkflow | null;
   is_active: boolean;
   /** What kind of item this is (product, property, vehicle…) and its own fields. */
@@ -86,6 +89,26 @@ const amountText = (amount: number) => {
   const [whole, decimal] = amount.toFixed(2).split(".");
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}${decimal === "00" ? "" : "," + decimal}`;
 };
+/**
+ * The business's own prices in other currencies, as shown next to the main one: "Nga 25 €" (the lowest of the
+ * active variants, "Nga" when they differ), or "25 €"; empty when it has none. Never converted.
+ */
+export function otherPricesText(product: Pick<ProductRow, "price_amount" | "price_mode" | "currency" | "other_prices" | "variants">): string {
+  const pricing = { currency: product.currency, basePrice: orderablePrice({ price_amount: product.price_amount, currency: product.currency, price_mode: product.price_mode }), otherPrices: product.other_prices };
+  const variants = (product.variants ?? []).filter(v => v.is_active);
+  return productCurrencies(pricing, variants).slice(1).flatMap(code => {
+    const prices = (variants.length ? variants.map(v => unitPriceIn(pricing, v, code)) : [unitPriceIn(pricing, undefined, code)]).filter((p): p is number => p !== null);
+    if (!prices.length) return [];
+    const min = Math.min(...prices);
+    return [productMoney(min, code, { mode: new Set(prices).size > 1 || prices.length < Math.max(variants.length, 1) ? "from" : "fixed" })];
+  }).join(" · ");
+}
+/** The main price with the other currencies' after it: "Nga 2 200 Lekë · Nga 25 €". */
+export function productPriceText(product: Pick<ProductRow, "price_amount" | "price_mode" | "price_max" | "price_unit" | "currency" | "other_prices" | "variants">) {
+  const main = productMoney(product.price_amount, product.currency, { mode: product.price_mode, max: product.price_max, unit: product.price_unit });
+  const others = otherPricesText(product);
+  return others ? `${main} · ${others}` : main;
+}
 /** "70 000–80 000 Lekë / m³", "Nga 500 Lekë", "Sipas kërkesës".
  * Deterministic across Node and browsers whose ICU currency data differs. */
 export function productMoney(amount: number | null, currency: string, price?: { mode?: string | null; max?: number | null; unit?: string | null }) {
