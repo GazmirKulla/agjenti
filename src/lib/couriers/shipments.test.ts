@@ -4,16 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // and an attempt without a clear answer left for staff instead of being sent again.
 const m = vi.hoisted(() => ({
   order: null as Record<string, unknown> | null, shipment: null as Record<string, unknown> | null,
-  rpc: vi.fn(), create: vi.fn(), setStatus: vi.fn(), add: vi.fn(), cities: vi.fn(), cancel: vi.fn(), status: vi.fn(), updates: [] as unknown[], accounts: [] as unknown[],
+  rpc: vi.fn(), create: vi.fn(), setStatus: vi.fn(), add: vi.fn(), cities: vi.fn(), cancel: vi.fn(), status: vi.fn(), updates: [] as unknown[], accounts: [] as unknown[], guards: [] as string[], open: [] as unknown[],
   courier: { accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } } as unknown,
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
   from: (table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const name of ["select", "eq", "in", "order", "limit", "or", "upsert", "insert"]) chain[name] = () => chain;
+    for (const name of ["select", "eq", "in", "order", "limit", "upsert", "insert", "not", "gte"]) chain[name] = () => chain;
+    chain.or = (filter: string) => { m.guards.push(filter); return chain; };
     chain.update = (values: unknown) => { m.updates.push(values); return chain; };
     chain.maybeSingle = async () => ({ data: table === "orders" ? m.order : m.shipment, error: null });
-    chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
+    chain.then = (resolve: (v: unknown) => void) => resolve({ data: table === "order_shipments" ? m.open : [], error: null });
     return chain;
   },
   rpc: m.rpc,
@@ -24,7 +25,7 @@ vi.mock("./elite-post", async original => ({ ...await original<object>(), create
 vi.mock("./express24", async original => ({ ...await original<object>(), createExpress24Package: m.add, readExpress24Cities: m.cities, cancelExpress24Package: m.cancel, readExpress24Status: m.status }));
 import { ElitePostError } from "./elite-post";
 import { Express24Error } from "./express24";
-import { cancelShipment, createShipment, matchCity, prepareShipment, shipmentReady } from "./shipments";
+import { cancelShipment, createShipment, matchCity, prepareShipment, refreshOpenShipments, refreshShipment, shipmentReady } from "./shipments";
 
 const elitePost = () => ({ accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } });
 const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, username: "u", password: "p", token: "t" }, settings: { weight: 2, canOpen: false, fragile: true } });
@@ -37,7 +38,7 @@ const order = (extra: Record<string, unknown> = {}) => ({ id: "order-1", order_n
 beforeEach(() => {
   m.order = order(); m.shipment = null; m.courier = elitePost(); m.accounts = [];
   for (const fn of [m.rpc, m.create, m.setStatus, m.add, m.cities, m.cancel, m.status]) fn.mockReset();
-  m.updates = [];
+  m.updates = []; m.guards = []; m.open = [];
   m.cities.mockResolvedValue(["Durrës", "Tirane", "Vlorë"]);
 });
 
@@ -184,5 +185,32 @@ describe("canceling an Express 24 parcel", () => {
     m.status.mockRejectedValueOnce(new Express24Error("timeout", null, true));
     await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk u kontrollua");
     expect(m.updates).toEqual([]);
+  });
+});
+
+describe("reading a parcel's tracking", () => {
+  const created = { id: "ship-1", provider: "express24", tracking_code: "4474-4006902", state: "created" };
+  it("an older entry never replaces a newer status, but a shipment without a status takes it (a parcel sent again after a cancel)", async () => {
+    m.courier = express24("x24-g");
+    m.shipment = created;
+    m.status.mockResolvedValue([{ statusId: null, label: "U krijua", notes: null, occurredAt: "2026-12-07T09:48:09.000Z" }]);
+    await refreshShipment("b", "order-1");
+    expect(m.updates).toContainEqual(expect.objectContaining({ carrier_status_label: "U krijua", carrier_status_at: "2026-12-07T09:48:09.000Z" }));
+    expect(m.guards).toEqual(["carrier_status_at.is.null,carrier_status_at.lte.2026-12-07T09:48:09.000Z,and(carrier_status_id.is.null,carrier_status_label.is.null)"]);
+  });
+
+  it("checks every open parcel in the background, counting one whose courier cannot be read and going on", async () => {
+    m.courier = express24("x24-h");
+    m.shipment = created;
+    m.open = [{ business_id: "b", order_id: "order-1" }, { business_id: "b", order_id: "order-2" }];
+    m.status.mockRejectedValueOnce(new Express24Error("timeout", null, true))
+      .mockResolvedValueOnce([{ statusId: null, label: "Në dorëzim", notes: null, occurredAt: "2026-12-07T12:00:00.000Z" }]);
+    expect(await refreshOpenShipments({ budgetMs: 60_000 })).toEqual({ open: 2, refreshed: 1, failed: 1, skipped: 0 });
+    expect(m.updates).toContainEqual(expect.objectContaining({ carrier_status_label: "Në dorëzim" }));
+  });
+
+  it("leaves the rest for the next run once the time budget is spent", async () => {
+    m.open = [{ business_id: "b", order_id: "order-1" }];
+    expect(await refreshOpenShipments({ budgetMs: -1 })).toEqual({ open: 1, refreshed: 0, failed: 0, skipped: 1 });
   });
 });

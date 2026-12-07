@@ -12,6 +12,14 @@ import { WebsiteStatusControl } from "@/components/dashboard/website-status-cont
 import { ShipmentControl } from "@/components/dashboard/shipment-control";
 import { COURIER_NAMES, readCourierAccounts } from "@/lib/couriers/accounts";
 import { readShipments, type ShipmentView } from "@/lib/couriers/shipments";
+
+/** The parcel's latest status at its courier, as the courier names it, for the list: "Express 24: U krijua". */
+function courierLine(shipment: ShipmentView | undefined) {
+  if (!shipment) return null;
+  if (shipment.state === "created") return `${shipment.courier}: ${shipment.status?.label ?? "pa status ende"}`;
+  if (shipment.state === "uncertain") return `${shipment.courier}: pa përgjigje të qartë`;
+  return null;
+}
 import { orderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { OrderOutputPhotos } from "@/components/dashboard/order-output-photos";
@@ -192,7 +200,8 @@ export default async function OrdersPage({
             cells: [
               money(o.total_amount, o.currency),
               websiteStatus ? <StatusBadge key="status" status={`website-${websiteStatus.key}`} label={websiteStatus.label} />
-                : <span key="status" className="order-status-cell"><StatusBadge status={o.status} />{o.status === "failed" && <small>{refusal ?? "Shkaku nuk u ruajt"}</small>}</span>,
+                : <span key="status" className="order-status-cell"><StatusBadge status={o.status} />{o.status === "failed" && <small>{refusal ?? "Shkaku nuk u ruajt"}</small>}
+                  {courierLine(shipments.get(o.id)) && <small className="order-courier-status">{courierLine(shipments.get(o.id))}</small>}</span>,
               formatDate(o.created_at),
             ],
             detail: (

@@ -143,6 +143,20 @@ export function formatDate(value: string | null, locale = "sq-AL") {
       }).format(new Date(value))
     : "—";
 }
+/** Date and time in Tirana's time, the same on the server and in the browser (no hydration mismatch). */
+export function formatDateTime(value: string | null, locale = "sq-AL") {
+  return value
+    ? new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: "Europe/Tirane",
+      }).format(new Date(value))
+    : "—";
+}
 export function money(value: number | null, currency = "ALL") {
   return value == null
     ? "—"

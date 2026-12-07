@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { connectionAttention, summarizeAttentionFeedback } from "./health";
-import { MISSED_MARGIN_HOURS, missedScheduledJobs, scheduledJobEveryHours } from "./scheduled-jobs";
+import { MISSED_MARGIN_HOURS, missedScheduledJobs, pgCronJobs, scheduledJobEveryHours } from "./scheduled-jobs";
 
 const base = { business_id: "business", updated_at: "2026-11-21T08:00:00Z" };
 describe("connections that look active but do not work", () => {
@@ -48,7 +48,7 @@ describe("scheduled jobs that did not complete in their period", () => {
       if (day === "*" && month === "*" && /^\d$/.test(weekday)) return 168;
       return NaN;
     };
-    expect(Object.fromEntries(crons.map(cron => [cron.path.replace("/api/cron/", ""), cron.path.endsWith("workflow-inbound") ? 1 : every(cron.schedule)])))
+    expect(Object.fromEntries(crons.map(cron => [cron.path.replace("/api/cron/", ""), (pgCronJobs as readonly string[]).includes(cron.path.replace("/api/cron/", "")) ? 1 : every(cron.schedule)])))
       .toEqual(scheduledJobEveryHours);
   });
 });

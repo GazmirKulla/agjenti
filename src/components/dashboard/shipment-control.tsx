@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
+import { formatDateTime } from "@/components/dashboard/ui";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import type { ShipmentView } from "@/lib/couriers/shipments";
 
@@ -9,7 +10,7 @@ type Courier = { provider: string; name: string };
 type Preview = { provider: string; lines: { label: string; value: string }[]; cod: number; weight: number; updatedAt: string; ready: boolean; city: string | null; cities: string[] | null };
 type Answer = { shipment?: ShipmentView | null; preview?: Preview; outcome?: { state: string; message: string; warning?: string }; error?: string };
 
-const when = (iso: string | null) => iso ? new Date(iso).toLocaleString("sq-AL", { dateStyle: "medium", timeStyle: "short" }) : "";
+const when = (iso: string | null) => iso ? formatDateTime(iso) : "";
 
 /**
  * The order's parcel at the business's courier (Elite Post or Express 24, chosen in the review when both are

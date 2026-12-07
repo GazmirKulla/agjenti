@@ -5630,6 +5630,7 @@ button.order-photo-image:hover:not(:disabled) {
 
 .order-status-cell { display: inline-grid; gap: 4px; justify-items: start; }
 .order-status-cell small { color: var(--danger); font-size: 12px; line-height: 1.35; max-width: 260px; }
+.order-status-cell small.order-courier-status { color: var(--ink-muted); font-size: var(--ui-text-xs); }
 .order-delete { display: grid; gap: 6px; justify-items: start; }
 .order-delete-button { color: var(--danger); }
 .order-failure { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); font-size: 14px; }

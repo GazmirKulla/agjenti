@@ -230,7 +230,11 @@ export async function findElitePostShipment(businessId: string, trackingCode: st
   return data?.id ?? null;
 }
 
-/** Keeps tracking entries (each once) and the newest as the shipment's status. */
+/**
+ * Keeps tracking entries (each once) and the newest as the shipment's status. An older entry never replaces a newer
+ * status; a shipment without a status takes it whatever its time (a parcel sent again after a cancel keeps the
+ * cancel's time, which is not a status of the new parcel).
+ */
 export async function recordTracking(shipmentId: string, entries: ElitePostTrackingEntry[], source: "webhook" | "refresh" | "create") {
   if (!entries.length) return;
   const db = createServiceSupabase();
@@ -239,7 +243,7 @@ export async function recordTracking(shipmentId: string, entries: ElitePostTrack
   if (kept.error) throw new ShipmentError("Gjurmimi nuk u ruajt.");
   const latest = [...entries].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
   const updated = await db.from("order_shipments").update({ carrier_status_id: latest.statusId, carrier_status_label: latest.label, carrier_status_at: latest.occurredAt, updated_at: new Date().toISOString() })
-    .eq("id", shipmentId).or(`carrier_status_at.is.null,carrier_status_at.lte.${latest.occurredAt}`);
+    .eq("id", shipmentId).or(`carrier_status_at.is.null,carrier_status_at.lte.${latest.occurredAt},and(carrier_status_id.is.null,carrier_status_label.is.null)`);
   if (updated.error) throw new ShipmentError("Gjurmimi nuk u ruajt.");
 }
 
@@ -345,6 +349,30 @@ export async function refreshShipment(businessId: string, orderId: string): Prom
   await track("tracked", businessId, provider, row.id);
   await recordTracking(row.id, entries, "refresh");
   return readShipment(businessId, orderId);
+}
+
+/** Days after its creation that a parcel's tracking is still read on its own; later only staff refresh it. */
+export const TRACKING_DAYS = 30;
+
+/**
+ * The background check: reads the tracking of every created parcel of the last TRACKING_DAYS, the least recently
+ * updated first, until the time budget runs out. A parcel whose courier cannot be read is counted and left for the
+ * next run (refreshShipment records the failure).
+ */
+export async function refreshOpenShipments({ budgetMs, now = Date.now() }: { budgetMs: number; now?: number }) {
+  const { data, error } = await createServiceSupabase().from("order_shipments").select("business_id,order_id").eq("state", "created")
+    .not("tracking_code", "is", null).gte("created_at", new Date(now - TRACKING_DAYS * 86_400_000).toISOString())
+    .order("updated_at", { ascending: true }).limit(200);
+  if (error) throw new Error("shipments_unavailable");
+  const rows = (data ?? []) as { business_id: string; order_id: string }[];
+  const summary = { open: rows.length, refreshed: 0, failed: 0, skipped: 0 };
+  const started = Date.now();
+  for (const row of rows) {
+    if (Date.now() - started > budgetMs) { summary.skipped++; continue; }
+    try { await refreshShipment(row.business_id, row.order_id); summary.refreshed++; }
+    catch { summary.failed++; }
+  }
+  return summary;
 }
 
 /**

@@ -133,6 +133,7 @@ const ROUTES: Record<string, Entry> = {
   "api/cron/live-sources": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/mobile-notifications": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/participant-avatars": { kind: "cron", checks: ["CRON_SECRET"] },
+  "api/cron/courier-tracking": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/prospect-scans": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/refresh-instagram-tokens": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/source-refresh": { kind: "cron", checks: ["CRON_SECRET"] },
