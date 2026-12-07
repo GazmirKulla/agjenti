@@ -304,6 +304,8 @@ export type ExternalOrderResult = {
   /** On success: what the customer pays on the website (items plus shipping) and the shipping. */
   total?: number;
   shipping?: number;
+  /** On success: the order's own number on the website, when it gave one. */
+  orderNumber?: number;
 };
 
 export async function submitExternalOrder(params: {
@@ -332,16 +334,16 @@ export async function submitExternalOrder(params: {
         ...(secret ? { Authorization: `Bearer ${secret}` } : {}) },
       body: JSON.stringify(params.payload), signal: AbortSignal.timeout(20_000),
     });
-    const json = await response.json().catch(() => null) as { ok?: unknown; orderId?: unknown; error?: unknown; reason?: unknown; field?: unknown; item?: unknown; total?: unknown; shipping?: unknown } | null;
+    const json = await response.json().catch(() => null) as { ok?: unknown; orderId?: unknown; error?: unknown; reason?: unknown; field?: unknown; item?: unknown; total?: unknown; shipping?: unknown; orderNumber?: unknown } | null;
     // Zana sends {reason: "missing_field", error: "missing_field", field: "character"}; the code wins over a sentence.
     const code = [json?.reason, json?.error].find((v): v is string => typeof v === "string" && /^[a-z][a-z0-9_]{0,59}$/.test(v));
     const field = typeof json?.field === "string" && /^[A-Za-z][A-Za-z0-9_.]{0,59}$/.test(json.field) ? json.field : undefined;
     const item = typeof json?.item === "number" && Number.isInteger(json.item) && json.item >= 1 && json.item <= 20 ? json.item : undefined;
     const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 9_999_999_999 ? v : undefined);
     if (response.ok && json?.ok === true) {
-      const total = amount(json.total), shipping = amount(json.shipping);
+      const total = amount(json.total), shipping = amount(json.shipping), orderNumber = websiteOrderNumber(json.orderNumber);
       result = { status: "accepted", ok: true, orderId: typeof json.orderId === "string" ? json.orderId.slice(0, 200) : undefined,
-        ...(total !== undefined ? { total } : {}), ...(shipping !== undefined ? { shipping } : {}) };
+        ...(total !== undefined ? { total } : {}), ...(shipping !== undefined ? { shipping } : {}), ...(orderNumber !== undefined ? { orderNumber } : {}) };
     } else if (json?.ok === false && (response.ok || response.status >= 400 && response.status < 500 && ![408, 409, 429].includes(response.status)
       // Contract v2: price_changed (and 2.2: discount_rejected) is answered before anything is created.
       || response.status === 409 && (code === "price_changed" || code === "discount_rejected"))) {
@@ -432,7 +434,7 @@ function readView(json: unknown): ExternalOrderView | null {
     }).slice(0, 100);
     return [{ item: num(item.item) ?? index + 1, productName: typeof item.productName === "string" ? item.productName.slice(0, 200) : null, files }];
   });
-  return { ...(num(j.orderNumber) !== undefined ? { orderNumber: num(j.orderNumber) } : {}), status: typeof j.status === "string" ? j.status.slice(0, 40) : "",
+  return { ...(websiteOrderNumber(j.orderNumber) !== undefined ? { orderNumber: websiteOrderNumber(j.orderNumber) } : {}), status: typeof j.status === "string" ? j.status.slice(0, 40) : "",
     ...(num(j.total) !== undefined ? { total: num(j.total) } : {}), ...(num(j.shipping) !== undefined ? { shipping: num(j.shipping) } : {}),
     ...(typeof j.editable === "boolean" ? { editable: j.editable } : {}),
     ...(typeof j.statusLabel === "string" && j.statusLabel.trim() ? { statusLabel: j.statusLabel.trim().slice(0, 80) } : {}),
@@ -440,6 +442,11 @@ function readView(json: unknown): ExternalOrderView | null {
 }
 
 const CATALOG_ID = /^[A-Za-z0-9_.:-]{1,200}$/;
+
+/** The website's own order number: a whole number from 1; anything else is not one. */
+export function websiteOrderNumber(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2_000_000_000 ? v : undefined;
+}
 
 /**
  * The whole order in a website's answer (contract 2.4), checked field by field; null when the website does not

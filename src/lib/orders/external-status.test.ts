@@ -4,7 +4,7 @@ vi.mock("@/lib/integrations/zana", async (original) => ({
   ...(await original<typeof import("@/lib/integrations/zana")>()),
   readExternalOrder: read.answer,
 }));
-import { confirmExternalOrder, readExternalStatus, recordExternalStatus } from "./external-status";
+import { confirmExternalOrder, readExternalStatus, recordExternalOrderNumber, recordExternalStatus } from "./external-status";
 
 const now = new Date("2026-11-17T10:00:00Z");
 
@@ -59,4 +59,21 @@ it("marks an order removed only when the website answers it has none, and clears
   read.answer.mockResolvedValueOnce({ ok: false, gone: false });
   expect(await confirmExternalOrder(db, "biz", "ord_1", now)).toEqual({ ok: false, gone: false });
   expect(calls).toEqual([]);
+});
+
+it("keeps the website's own order number from a read, only for this business's order and only when it differs", async () => {
+  const calls: unknown[][] = [];
+  const query: Record<string, unknown> = {};
+  for (const name of ["update", "eq", "is", "not", "or"]) query[name] = (...args: unknown[]) => (calls.push([name, ...args]), query);
+  query.select = async () => ({ data: [{ id: "o1" }], error: null });
+  query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
+  const db = { from: () => query } as never;
+  expect(await recordExternalOrderNumber(db, "biz", "ord_1", 558)).toBe(true);
+  expect(calls).toEqual([["update", { external_order_number: 558 }], ["eq", "business_id", "biz"], ["eq", "external_system", "external"],
+    ["eq", "external_order_id", "ord_1"], ["or", "external_order_number.is.null,external_order_number.neq.558"]]);
+
+  calls.length = 0;
+  read.answer.mockResolvedValueOnce({ ok: true, view: { orderNumber: 558, status: "in_progress", items: [] } });
+  await confirmExternalOrder(db, "biz", "ord_1", now);
+  expect(calls).toContainEqual(["update", { external_order_number: 558 }]);
 });

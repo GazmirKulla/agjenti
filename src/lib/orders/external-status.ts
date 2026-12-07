@@ -40,10 +40,21 @@ export async function recordExternalStatus(db: SupabaseClient, businessId: strin
  */
 export async function confirmExternalOrder(db: SupabaseClient, businessId: string, externalOrderId: string, now = new Date()): Promise<ExternalOrderRead> {
   const read = await readExternalOrder(businessId, externalOrderId);
+  if (read.ok && read.view.orderNumber !== undefined)
+    await recordExternalOrderNumber(db, businessId, externalOrderId, read.view.orderNumber).catch(() => false);
   if (!read.ok && !read.gone) return read;
   const scoped = db.from("orders").update({ external_removed_at: read.ok ? null : now.toISOString() })
     .eq("business_id", businessId).eq("external_system", "external").eq("external_order_id", externalOrderId);
   const { error } = read.ok ? await scoped.not("external_removed_at", "is", null) : await scoped.is("external_removed_at", null);
   if (error) throw new Error("external_removed_write_failed");
   return read;
+}
+
+/** Keeps the order's own number on the website (shown next to Agjenti's); written only when it differs. */
+export async function recordExternalOrderNumber(db: SupabaseClient, businessId: string, externalOrderId: string, orderNumber: number): Promise<boolean> {
+  const { data, error } = await db.from("orders").update({ external_order_number: orderNumber })
+    .eq("business_id", businessId).eq("external_system", "external").eq("external_order_id", externalOrderId)
+    .or(`external_order_number.is.null,external_order_number.neq.${orderNumber}`).select("id");
+  if (error) throw new Error("external_order_number_write_failed");
+  return (data ?? []).length > 0;
 }

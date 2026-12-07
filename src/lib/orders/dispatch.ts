@@ -1,4 +1,5 @@
 import { submitExternalOrder } from "@/lib/integrations/zana";
+import { recordExternalOrderNumber } from "@/lib/orders/external-status";
 import { assertBusinessEffectAllowed, isIsolatedExecution, refuseIsolatedEffect } from "@/lib/runtime/execution-context";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
@@ -69,6 +70,9 @@ export async function dispatchManualOrder(input: { businessId: string; userId: s
   const finished = await db.rpc("finish_order_submission", { p_business: input.businessId, p_order: input.orderId,
     p_attempt: begin.attemptId, p_status: result.status, p_external: result.orderId ?? null }).then((v) => v, () => null);
   if (!finished || finished.error) return { status: "pending_reconciliation", reason: "result_unrecorded" };
+  // The website's own number for the order, shown next to Agjenti's (the order stands without it).
+  if (result.status === "accepted" && result.orderId && result.orderNumber !== undefined)
+    await recordExternalOrderNumber(db, input.businessId, result.orderId, result.orderNumber).catch(() => false);
   const detail = result.status === "rejected" && result.field ? await refusedField(input.businessId, payload, result.code, result.field, result.item) : {};
   return { status: result.status, externalOrderId: result.orderId ?? null, ...(result.code ? { reason: result.code } : {}), ...detail, ...websiteTotals(result, payload) };
 }
