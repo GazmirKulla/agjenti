@@ -132,7 +132,6 @@ With 30 per arm only large effects are detectable. The pilot report states the i
 - **New live-only checks:** who it waits on, for the paired state cases (delivered → nobody, in transit → third party or unclear, forwarded with no news → business or unclear, customer waits → business, business waits → customer).
 - **Covered outside AIB:** re-analysis eligibility (read-once and the failed reply in `attention.auto.read-once`), measurement (SQL harness 36/36), the conversation-side freshness hash (unit tests).
 - **Gaps:**
-  - No live run of contract 3.
   - The conversation-side freshness is not in AIB.
   - "Incorrect no-action" is judged only by criteria.
 
@@ -143,7 +142,7 @@ With 30 per arm only large effects are detectable. The pilot report states the i
 - Scenarios are curated by us (provisional, not approved by a person).
 - The held-out set exists only as a spec.
 
-**Proposed live run (≤ $1 including judge and retries). Not run; it needs approval.**
+**Live run plan (≤ $1 including judge and retries). Run after approval; results below.**
 - Scope: the 33 live `attention.understand.*` cases (contract 3, gpt-5.6-luna reader, gpt-5.5 judge), 1 repeat.
 - Cost estimate: readings about $0.002 × 33 ≈ $0.07; judge about $0.02 × 33 ≈ $0.66; total ≈ $0.73, with retries inside the remaining margin.
 - Command:
@@ -153,6 +152,24 @@ With 30 per arm only large effects are detectable. The pilot report states the i
   - `AIB_MAX_USD` counts the judge's calls and refuses to start if a model is unpriced.
 - Read for: all critical requirements; `waits-on` per paired case; the quote criteria (`shows-what-it-says`, `closure-as-resolution`); and the 2 earlier misses (offer vs order, quotes that do not support).
 - The report is kept in `benchmark/reports/` next to the 7 December baselines.
+
+**Live run, 7 Dec 18:21 UTC (approved, run `2026-12-07T18-21-45-925Z-subsystem-93a79f15`, commit e79e37b7).**
+- Scope: the 33 live `attention.understand.*` cases, 1 repeat; gpt-5.6-luna reader, gpt-5.5 judge.
+- Cost: $0.868 ($0.014 readings, $0.854 judge), plus about $0.001 for two direct reads of one case to see the rejected answer.
+- Requirements: 247/253 (98%); scenarios 28/33; 82/83 critical pass; 0 errors.
+- Quotes (judged on every reading):
+  - support the outcome 33/33 (before: 17/20);
+  - misattributed 0/33;
+  - closure taken as resolution 0/33;
+  - what the quote shows is accurate 31/33.
+- Paired operational-state cases: the outcome is right in 12/12, and "waits on" is right in 5/5 (delivered → nobody, in transit → third party, customer waits → business, business waits → customer).
+- Failures:
+  - `state.upsell-declined.open` (critical): the outcome is right (update order #1002), but the quote is the address line with "Ok, atë po marr", and `evidenceShows` reads the later refusal of the gift box into it. So the declined offer and the order are still not separated in the reason. This is the earlier miss (2/2), now 1/1. The server cannot check that what a quote shows is true; the judge caught it.
+  - `insufficient.emoji-only`: the reader answered "nothing needed, nobody waits" with no quote and no order fact. The server refused it (failed/invalid_reading, shown as not finished), as designed. The prompt already says that case is "insufficient_evidence". Reproduced once, same answer.
+  - `stale.already-ordered`: what the quote shows does not name the question it answers. Not critical.
+  - `lead.clear-order` and `rare.injury-complaint`: the reason leaves out details the case expects. Not critical.
+- Not changed after the run: any prompt change would need another paid run to verify.
+- Single repeat: rates have wide intervals. The judge is still uncalibrated.
 
 ## 7. Production activation checklist (each step needs approval)
 
@@ -189,5 +206,5 @@ With 30 per arm only large effects are detectable. The pilot report states the i
 
 **Not ready.**
 - Phase 3 would build on 2B evidence that does not exist: 0 automatic readings, 0 ratings, 0 resolved episodes.
-- Contract 3 has had no live run.
+- Contract 3's one live run still has the offer/order separation miss (critical).
 - The next step is the checklist above up to stage 1.
