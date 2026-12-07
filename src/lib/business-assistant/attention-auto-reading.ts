@@ -56,17 +56,45 @@ export function selectForReading(candidates: readonly Candidate[], input: {
 const promptHash = () => createHash("sha256").update(understandingPrompt()).digest("hex");
 const startOfDay = (now: number) => new Date(Math.floor(now / 86_400_000) * 86_400_000).toISOString();
 
-/** The scheduled run: every business with automatic reading on, until the run's time is used. */
+type Enabled = { id: string; slug: string; attention_auto_reading: string[] | null };
+const PAGE = 1000;
+
+/**
+ * The order businesses are visited in this run: all of them, by id, starting one further each hour. The first business
+ * of a run is always read (the run's time is untouched then), so with n businesses each one is first at least once
+ * every n hourly runs: none can be left out for good by the run's time limit or by its place in the list.
+ */
+export function rotation<T extends { id: string }>(businesses: readonly T[], now: number): T[] {
+  if (!businesses.length) return [];
+  const sorted = [...businesses].sort((a, b) => a.id.localeCompare(b.id));
+  const start = Math.floor(now / 3_600_000) % sorted.length;
+  return [...sorted.slice(start), ...sorted.slice(0, start)];
+}
+
+/** Every business with automatic reading on, page by page; null where the setting does not exist yet (2B not migrated). */
+async function enabledBusinesses(db: SupabaseClient): Promise<Enabled[] | null> {
+  const all: Enabled[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await db.from("businesses").select("id,slug,attention_auto_reading")
+      .eq("attention_understanding", true).neq("attention_auto_reading", "{}").order("id").range(from, from + PAGE - 1);
+    // Undefined column: the 2B migration is not applied, so no business can have it on. Nothing to do, not a failure.
+    if (page.error?.code === "42703") return null;
+    if (page.error) throw Error("attention_auto_reading_unavailable");
+    all.push(...(page.data ?? []) as Enabled[]);
+    if ((page.data ?? []).length < PAGE) return all;
+  }
+}
+
+/** The scheduled run: every business with automatic reading on, in rotation, until the run's time is used. */
 export async function runAutomaticReadings(now = Date.now()) {
   const db = createServiceSupabase();
   const started = Date.now();
-  const businesses = await db.from("businesses").select("id,slug,attention_auto_reading")
-    .eq("attention_understanding", true).neq("attention_auto_reading", "{}").order("id").limit(100);
-  if (businesses.error) throw Error("attention_auto_reading_unavailable");
-  const totals = { businesses: 0, read: 0, skipped: 0, failed: 0, deferred: 0 };
-  for (const business of businesses.data ?? []) {
+  const totals = { businesses: 0, read: 0, skipped: 0, failed: 0, deferred: 0, installed: true };
+  const enabled = await enabledBusinesses(db);
+  if (!enabled) return { ...totals, installed: false };
+  for (const business of rotation(enabled, now)) {
     if (Date.now() - started > RUN_MS - READING_MS) { totals.deferred++; continue; }
-    const kinds = ((business.attention_auto_reading ?? []) as string[]).filter(isDetector);
+    const kinds = (business.attention_auto_reading ?? []).filter(isDetector);
     try {
       const result = await readBusiness(db, { id: business.id, slug: business.slug, kinds }, now, started);
       totals.businesses++; totals.read += result.read; totals.skipped += result.skipped; totals.failed += result.failed;
@@ -92,7 +120,7 @@ export async function planReadings(db: SupabaseClient, business: { id: string; s
   const [candidates, feedback, readToday] = await Promise.all([
     candidatesFor(db, business.id, items), feedbackFor(db, business.id, items),
     db.from("business_attention_understandings").select("id", { count: "exact", head: true }).eq("business_id", business.id)
-      .eq("origin", "automatic").gte("created_at", startOfDay(now)),
+      .is("user_id", null).gte("created_at", startOfDay(now)),
   ]);
   if (readToday.error || readToday.count === null) throw Error("daily_count_unavailable");
   const settled = await settledFor(db, business.id, candidates, now);
@@ -173,7 +201,7 @@ async function settledFor(db: SupabaseClient, businessId: string, candidates: Ca
 
 async function claim(db: SupabaseClient, businessId: string, key: ClaimKey) {
   const taken = await db.rpc("claim_attention_reading", { p_business: businessId, p_source: key.sourceId, p_fingerprint: key.fingerprint,
-    p_based_on: key.basedOn, p_contract: key.contract, p_prompt_hash: key.promptHash, p_lease_seconds: 600 });
+    p_based_on: key.basedOn, p_contract: key.contract, p_prompt_hash: key.promptHash, p_lease_seconds: 600, p_daily_limit: AUTO_DAILY_LIMIT });
   if (taken.error) throw Error("claim_unavailable");
   return taken.data === true;
 }
@@ -200,8 +228,8 @@ export async function readyReading(viewer: SupabaseClient, businessId: string, s
   ]);
   if (switched.error || switched.data?.attention_understanding !== true || !basedOn) return null;
   const found = await service.from("business_attention_understandings")
-    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at,origin")
-    .eq("business_id", businessId).eq("origin", "automatic").eq("source_id", sourceId).eq("fingerprint", sourceFingerprint(sourceId))
+    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
+    .eq("business_id", businessId).is("user_id", null).eq("source_id", sourceId).eq("fingerprint", sourceFingerprint(sourceId))
     .eq("based_on", basedOn).eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", promptHash()).neq("outcome", "failed")
     .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString())
     .order("created_at", { ascending: false }).limit(1).maybeSingle();

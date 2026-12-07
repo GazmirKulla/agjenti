@@ -16,7 +16,8 @@ function client() {
       const record = (op: string) => (column: string, value: unknown) => { query.filters.push([op, column, value]); return builder; };
       const builder: Record<string, unknown> = {
         select: (_columns: string, options?: { head?: boolean }) => { query.head = options?.head; return builder; },
-        order: () => builder, limit: () => builder, eq: record("eq"), neq: record("neq"), in: record("in"), gte: record("gte"), or: record("or"),
+        order: () => builder, limit: () => builder,
+        range: (from: number, to: number) => { query.filters.push(["range", String(from), to]); return builder; }, eq: record("eq"), neq: record("neq"), is: record("is"), in: record("in"), gte: record("gte"), or: record("or"),
         maybeSingle: answer, single: answer,
         then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => answer().then(resolve, reject),
       };
@@ -37,7 +38,7 @@ vi.mock("./attention-understanding-service", async () => {
   const actual = await vi.importActual<typeof import("./attention-understanding-service")>("./attention-understanding-service");
   return { ...actual, readCase };
 });
-const { selectForReading, runAutomaticReadings, readyReading, AUTO_DAILY_LIMIT, AUTO_PER_RUN } = await import("./attention-auto-reading");
+const { selectForReading, runAutomaticReadings, readyReading, rotation, AUTO_DAILY_LIMIT, AUTO_PER_RUN } = await import("./attention-auto-reading");
 const { attentionFingerprint } = await import("./attention");
 
 const NOW = Date.parse("2026-12-07T12:00:00Z");
@@ -138,6 +139,37 @@ describe("the scheduled run", () => {
   });
 });
 
+describe("no business is left out for good", () => {
+  const businesses = Array.from({ length: 250 }, (_, n) => ({ id: uuid(1000 + n) }));
+  it("starts one business further each hour, so each of n businesses is first within n runs", () => {
+    const firsts = new Set(Array.from({ length: businesses.length }, (_, hour) => rotation(businesses, NOW + hour * 3_600_000)[0].id));
+    expect(firsts.size).toBe(businesses.length);
+    expect(rotation(businesses, NOW)).toHaveLength(250);
+    expect(new Set(rotation(businesses, NOW).map(b => b.id)).size).toBe(250);
+    expect(rotation([], NOW)).toEqual([]);
+  });
+
+  it("reads every page of enabled businesses, not only the first", async () => {
+    const page = (from: number, size: number) => Array.from({ length: size }, (_, n) => ({ id: uuid(from + n), slug: "s", attention_auto_reading: ["unanswered_customer"] }));
+    readDetectors.mockReset().mockResolvedValue({ revision: 1, runs: [] });
+    queries.length = 0;
+    handle = query => query.table === "businesses"
+      ? { data: query.filters.some(([op, from]) => op === "range" && from === "0") ? page(0, 1000) : page(1000, 7), error: null }
+      : { data: [], error: null };
+    const totals = await runAutomaticReadings(NOW);
+    expect(queries.filter(q => q.table === "businesses")).toHaveLength(2);
+    expect(totals.businesses + totals.deferred).toBe(1007);
+  });
+
+  it("does nothing, and records no failure, where the setting does not exist yet", async () => {
+    recordSystem.mockClear(); readDetectors.mockReset();
+    handle = () => ({ data: null, error: { code: "42703" } });
+    expect(await runAutomaticReadings(NOW)).toMatchObject({ installed: false, failed: 0 });
+    expect(readDetectors).not.toHaveBeenCalled();
+    expect(recordSystem).not.toHaveBeenCalled();
+  });
+});
+
 describe("the ready reading shown when the owner opens an item", () => {
   const SOURCE = `unanswered:${uuid(5)}`;
   const reading = { outcome: "action_recommended", action_id: "create_order", action_label: "Hap porosinë", action_href: "/b/s/inbox/x", reason: "Klienti do ta blejë.",
@@ -156,7 +188,7 @@ describe("the ready reading shown when the owner opens an item", () => {
     expect(await readyReading(viewer as never, "b1", SOURCE, uuid(5))).toMatchObject({ origin: "automatic", basedOn: "m-new",
       understanding: { outcome: "action_recommended", action: { id: "create_order" } } });
     const read = queries.find(q => q.table === "business_attention_understandings")!;
-    expect(read.filters).toEqual(expect.arrayContaining([["eq", "origin", "automatic"], ["eq", "source_id", SOURCE], ["eq", "based_on", "m-new"],
+    expect(read.filters).toEqual(expect.arrayContaining([["is", "user_id", null], ["eq", "source_id", SOURCE], ["eq", "based_on", "m-new"],
       ["eq", "contract", "attention-understanding-2"], ["neq", "outcome", "failed"]]));
     expect(viewer.rpc).toHaveBeenCalledWith("current_user_module_allowed", { p_business: "b1", p_module: "orders" });
   });

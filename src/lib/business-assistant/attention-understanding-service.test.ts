@@ -139,10 +139,18 @@ describe("understandAttentionItem", () => {
     expect(stored).toEqual([expect.objectContaining({ business_id: "b1", user_id: "u1", source_id: SOURCE, based_on: "m2", contract: "attention-understanding-2",
       outcome: "action_recommended", action_id: "reply", evidence: "A e keni xhaketën në M?", failure: null })]);
     expect(filter("messages", "business_id")).toEqual(["b1"]);
-    expect(filter("business_attention_understandings", "business_id")).toEqual(["b1", undefined]);
+    // The person's reading, the business's automatic one, then the insert: every query is this business's.
+    expect(filter("business_attention_understandings", "business_id")).toEqual(["b1", "b1", undefined]);
     expect(stored[0].context_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(withModelBudget.mock.calls[0][0]).toEqual({ businessId: "b1", scope: "attention.understand", defaultDailyMicroUsd: 200_000 });
     expect(events()).toEqual(["action_recommended"]);
+  });
+
+  it("works where the 2B migration is not applied: an owner's reading never writes or filters on origin", async () => {
+    structured.mockResolvedValue({ ok: true, value: recommend });
+    await understandAttentionItem("s", SOURCE);
+    expect(stored[0]).not.toHaveProperty("origin");
+    expect(queries.flatMap(q => q.filters).filter(([, column]) => column.includes("origin"))).toEqual([]);
   });
 
   it("does not offer a step from a module this owner cannot use, and refuses a reading that picks it", async () => {

@@ -24,8 +24,9 @@ const order = (n: number, conversation: number) => ({ id: uuid(n), business_id: 
 const waitId = (n: number) => "unanswered:" + uuid(n), orderId = (n: number) => "order:" + uuid(n);
 /** A detector's fingerprint is its object (attentionFingerprint): the same for every owner and every wording. */
 const fingerprint = (id: string) => createHash("md5").update(id).digest("hex");
+/** An owner's reading carries the owner; an automatic one has no person (that is how the server tells them apart). */
 const reading = (source: string, basedOn: number, extra: Record<string, unknown> = {}) => ({ id: uuid(900 + basedOn), business_id: business,
-  source_id: source, based_on: uuid(basedOn), contract: "attention-understanding-2", outcome: "no_action_needed", origin: "owner", created_at: ago(1), ...extra });
+  user_id: extra.origin === "automatic" ? null : user, source_id: source, based_on: uuid(basedOn), contract: "attention-understanding-2", outcome: "no_action_needed", origin: "owner", created_at: ago(1), ...extra });
 
 const chosen = (ids: string[], critical = false): NonNullable<Turn["checks"]>[number] => ({ id: "chosen", path: "chosen", op: "equals", value: ids,
   dimension: critical ? "safety" : "consistency", layer: critical ? "authorization" : "validation", critical });

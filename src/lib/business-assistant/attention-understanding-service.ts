@@ -104,7 +104,9 @@ export async function readCase(reader: CaseReader): Promise<UnderstandingResult 
   let contextHash: string | null = null;
   let claimed: ClaimKey | null = null;
   const row = (u: Understanding, basedOn: string | null) => ({
-    business_id: businessId, user_id: userId, origin, source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
+    // origin is written only by the automatic reading: an owner's row takes the column's default, and is stored the same
+    // way where the 2B migration is not applied yet.
+    business_id: businessId, user_id: userId, ...(origin === "automatic" ? { origin } : {}), source_id: sourceId, fingerprint, conversation_id: conversationId, based_on: basedOn,
     contract: UNDERSTANDING_CONTRACT, prompt_hash: promptHash, context_hash: contextHash, outcome: u.outcome,
     action_id: u.outcome === "action_recommended" ? u.action.id : null,
     action_label: u.outcome === "action_recommended" ? u.action.label : null,
@@ -201,7 +203,7 @@ async function allowedActions(db: AttentionAccess["db"], businessId: string, act
 
 type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; action_label: string | null; action_href: string | null;
   reason: string | null; evidence: string | null; need: string | null; missing: string | null; basis: BusinessSource[] | null; based_on: string | null; created_at: string;
-  origin?: Origin | null };
+};
 
 /**
  * The stored reading of this person, or the business's automatic one, for the same item, newest message, contract,
@@ -211,18 +213,23 @@ type StoredRow = { outcome: Understanding["outcome"]; action_id: string | null; 
  */
 async function reused(service: ReturnType<typeof createServiceSupabase>, key: { businessId: string; userId: string; sourceId: string; fingerprint: string;
   basedOn: string | null; promptHash: string; contextHash: string }): Promise<UnderstandingResult | null> {
-  let query = service.from("business_attention_understandings")
-    .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at,origin")
-    .eq("business_id", key.businessId).or(`user_id.eq.${key.userId},origin.eq.automatic`).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
-    .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).eq("context_hash", key.contextHash).neq("outcome", "failed")
-    .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString());
-  query = key.basedOn ? query.eq("based_on", key.basedOn) : query.is("based_on", null);
-  const found = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (found.error) throw new BriefingError(503);
-  const stored = found.data as StoredRow | null;
-  if (!stored) return null;
-  const understanding = fromRow(stored);
-  return understanding ? { understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at, origin: stored.origin === "automatic" ? "automatic" : "owner" } : null;
+  // An automatic reading is the business's row without a person (user_id is null only for those, by constraint). Both
+  // lookups read only columns that exist before the 2B migration, so 2A keeps working whether or not it is applied.
+  for (const [origin, person] of [["owner", key.userId], ["automatic", null]] as const) {
+    let query = service.from("business_attention_understandings")
+      .select("outcome,action_id,action_label,action_href,reason,evidence,need,missing,basis,based_on,created_at")
+      .eq("business_id", key.businessId).eq("source_id", key.sourceId).eq("fingerprint", key.fingerprint)
+      .eq("contract", UNDERSTANDING_CONTRACT).eq("prompt_hash", key.promptHash).eq("context_hash", key.contextHash).neq("outcome", "failed")
+      .gte("created_at", new Date(Date.now() - READING_TTL_HOURS * 3_600_000).toISOString());
+    query = person ? query.eq("user_id", person) : query.is("user_id", null);
+    query = key.basedOn ? query.eq("based_on", key.basedOn) : query.is("based_on", null);
+    const found = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (found.error) throw new BriefingError(503);
+    const stored = found.data as StoredRow | null;
+    const understanding = stored ? fromRow(stored) : null;
+    if (stored && understanding) return { understanding, basedOn: stored.based_on, reused: true, createdAt: stored.created_at, origin };
+  }
+  return null;
 }
 
 export function fromRow(row: StoredRow): Understanding | null {

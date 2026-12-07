@@ -65,18 +65,27 @@ create table if not exists public.business_attention_reading_claims (
   created_at timestamptz not null default now(),
   primary key (business_id, source_id, fingerprint, based_on, contract, prompt_hash)
 );
+create index if not exists business_attention_reading_claims_day on public.business_attention_reading_claims(business_id, created_at);
 alter table public.business_attention_reading_claims enable row level security;
 revoke all on public.business_attention_reading_claims from anon, authenticated;
 grant all on public.business_attention_reading_claims to service_role;
 
 -- True when this worker may read the situation now: never read before, or an earlier attempt failed in a way worth
--- one retry and its lease ran out. Done claims are final.
+-- one retry and its lease ran out; and the business has room left today. Done claims are final. Every attempt (first
+-- or retry) counts toward p_daily_limit for the UTC day the claim was made, checked under a per-business lock, so
+-- overlapping runs (the hourly pg_cron call and the daily Vercel one) can never read more than the limit together.
+drop function if exists public.claim_attention_reading(uuid, text, text, uuid, text, text, integer);
 create or replace function public.claim_attention_reading(p_business uuid, p_source text, p_fingerprint text, p_based_on uuid,
-  p_contract text, p_prompt_hash text, p_lease_seconds integer default 600)
+  p_contract text, p_prompt_hash text, p_lease_seconds integer default 600, p_daily_limit integer default 5)
 returns boolean language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare claimed boolean;
+declare claimed boolean; used bigint;
 begin
   if p_lease_seconds is null or p_lease_seconds not between 30 and 3600 then raise exception 'invalid_lease'; end if;
+  if p_daily_limit is null or p_daily_limit not between 1 and 50 then raise exception 'invalid_daily_limit'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('attention_auto_reading:' || p_business::text, 0));
+  select coalesce(sum(attempts), 0) into used from public.business_attention_reading_claims
+    where business_id = p_business and created_at >= (date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC');
+  if used >= p_daily_limit then return false; end if;
   insert into public.business_attention_reading_claims(business_id, source_id, fingerprint, based_on, contract, prompt_hash, leased_until)
     values (p_business, p_source, p_fingerprint, p_based_on, p_contract, p_prompt_hash, clock_timestamp() + make_interval(secs => p_lease_seconds))
   on conflict (business_id, source_id, fingerprint, based_on, contract, prompt_hash) do update
@@ -96,7 +105,7 @@ returns void language sql security definer set search_path = pg_catalog, pg_temp
     where business_id = p_business and source_id = p_source and fingerprint = p_fingerprint and based_on = p_based_on
       and contract = p_contract and prompt_hash = p_prompt_hash;
 $$;
-revoke all on function public.claim_attention_reading(uuid, text, text, uuid, text, text, integer),
+revoke all on function public.claim_attention_reading(uuid, text, text, uuid, text, text, integer, integer),
   public.finish_attention_reading(uuid, text, text, uuid, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.claim_attention_reading(uuid, text, text, uuid, text, text, integer),
+grant execute on function public.claim_attention_reading(uuid, text, text, uuid, text, text, integer, integer),
   public.finish_attention_reading(uuid, text, text, uuid, text, text, boolean) to service_role;

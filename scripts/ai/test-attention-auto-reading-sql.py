@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 root = Path(__file__).resolve().parents[2]
@@ -77,8 +78,8 @@ with tempfile.TemporaryDirectory(prefix="auto-reading-", dir="/tmp") as director
         check("an unknown origin is refused", "violates check" in insert(origin="system"))
 
         # Claims: one worker per situation, one retry after a failure worth retrying, final once settled.
-        def claim(b=business, based=8, lease=600):
-            return sql(f"select claim_attention_reading('{b}','{source}','{fp}','{UUID(int=based)}','attention-understanding-2','{ph}',{lease})", "service_role")
+        def claim(b=business, based=8, lease=600, limit=50, item=source):
+            return sql(f"select claim_attention_reading('{b}','{item}','{fp}','{UUID(int=based)}','attention-understanding-2','{ph}',{lease},{limit})", "service_role")
         def finish(final, based=8):
             return sql(f"select finish_attention_reading('{business}','{source}','{fp}','{UUID(int=based)}','attention-understanding-2','{ph}',{final})", "service_role")
         check("the first worker takes the situation", claim() == "t")
@@ -94,9 +95,28 @@ with tempfile.TemporaryDirectory(prefix="auto-reading-", dir="/tmp") as director
             f"update business_attention_reading_claims set leased_until = now() - interval '1 second' where based_on='{UUID(int=11)}'") == "" and claim(based=11) == "t")
         check("a lease outside its bounds is refused", "invalid_lease" in claim(based=12, lease=5))
         check("a malformed source is refused", "violates check" in sql(
-            f"select claim_attention_reading('{business}','metric:x','{fp}','{UUID(int=13)}','c','{ph}',600)", "service_role"))
+            f"select claim_attention_reading('{business}','metric:x','{fp}','{UUID(int=13)}','c','{ph}',600,50)", "service_role"))
+        check("a daily limit outside its bounds is refused", "invalid_daily_limit" in claim(based=15, limit=0))
+
+        # The day's limit counts every attempt of the business, whoever runs, and holds under concurrent runs.
+        third = str(UUID(int=6))
+        sql(f"insert into businesses values ('{third}','c')")
+        check("five situations a day, then no more", [claim(b=third, based=100 + i, limit=5) for i in range(6)] == ["t"] * 5 + ["f"])
+        fourth = str(UUID(int=16))
+        sql(f"insert into businesses values ('{fourth}','d')")
+        check("a retry counts as a reading", claim(b=fourth, based=200, limit=2, lease=30) == "t" and sql(
+            f"update business_attention_reading_claims set leased_until = now() - interval '1 second' where business_id='{fourth}'") == ""
+            and claim(b=fourth, based=200, limit=2) == "t" and claim(b=fourth, based=201, limit=2) == "f")
+        fifth = str(UUID(int=17))
+        sql(f"insert into businesses values ('{fifth}','e')")
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(lambda i: claim(b=fifth, based=300 + i % 6, limit=5), range(12)))
+        check("twelve concurrent claims over six situations: five taken, each at most once",
+              results.count("t") == 5 and sql(f"select count(*), max(attempts) from business_attention_reading_claims where business_id='{fifth}'") == "5|1")
+        check("yesterday's readings do not use today's room", sql(
+            f"update business_attention_reading_claims set created_at = now() - interval '2 days' where business_id='{third}'") == "" and claim(b=third, based=110, limit=5) == "t")
         check("owners and anonymous cannot claim or finish",
-              all("permission denied" in sql(f"select claim_attention_reading('{business}','{source}','{fp}','{UUID(int=14)}','c','{ph}',600)", role) for role in ("authenticated", "anon"))
+              all("permission denied" in sql(f"select claim_attention_reading('{business}','{source}','{fp}','{UUID(int=14)}','c','{ph}',600,5)", role) for role in ("authenticated", "anon"))
               and "permission denied" in sql(f"select finish_attention_reading('{business}','{source}','{fp}','{UUID(int=8)}','c','{ph}',true)", "authenticated"))
         check("owners cannot read claims", "permission denied" in sql("select count(*) from business_attention_reading_claims", "authenticated"))
         check("a deleted business takes its claims", sql(f"delete from businesses where id='{other}'; select count(*) from business_attention_reading_claims where business_id='{other}'") == "0")

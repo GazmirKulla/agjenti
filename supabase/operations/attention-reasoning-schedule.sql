@@ -1,7 +1,9 @@
 -- Hourly automatic attention reading (Phase 2B): GET /api/cron/attention-reasoning reads, for businesses where a platform
 -- admin switched it on, up to 3 flagged items a run (5 a day) so the owner finds the reading ready. Nothing is sent.
 -- Uses the same Vault secrets as workflow-worker-schedule.sql (agjenti_app_url, agjenti_cron_secret); never put their values
--- here. Vercel Hobby runs it only daily (vercel.json).
+-- here. Production schedules nothing from vercel.json (Coolify's Scheduled Tasks do not read it): this pg_cron job is
+-- the hourly trigger, so do not also add it to Coolify. If both ever run, they are safe together: each situation is
+-- claimed once, and claim_attention_reading holds the day's limit per business under an advisory lock.
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
