@@ -3,6 +3,16 @@
 .activity-plan:first-of-type { margin-top: 12px; }
 .activity-plan h3 { margin: 0; }
 .activity-plan .muted-copy { margin: 6px 0 0; font-size: 13px; }
+/* Follow-up notices: one compact line per notice, the whole row opens it. */
+.activity-notices { list-style: none; margin: 12px 0 0; padding: 0; }
+.activity-notices li + li { border-top: 1px solid var(--line); }
+.activity-notices a { display: flex; align-items: center; gap: var(--ui-gap); padding: var(--ui-cell-pad-y) 8px; margin: 0 -8px; border-radius: var(--ui-control-radius); color: inherit; text-decoration: none; }
+.activity-notices a:hover { background: var(--hover); }
+.activity-notice-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.activity-notice-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-notice-text strong { font-size: var(--ui-text); font-weight: 600; }
+.activity-notice-text span { color: var(--ink-muted); font-size: var(--ui-text-sm); }
+.activity-notices time { flex: none; color: var(--ink-muted); font-size: var(--ui-text-xs); }
 .activity-plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 
 /* Shared status vocabulary: success, warning, danger, neutral. */

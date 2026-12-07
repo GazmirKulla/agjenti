@@ -59,7 +59,15 @@ export async function OperationActivity({ actor }: { actor: CommandActor }) {
       }) : <p>Ende nuk ke plane me disa hapa.</p>}
     </section>
     <section className="panel section-pad"><h2>Njoftimet e ndjekjes</h2>
-      {events.error ? <p role="alert">Njoftimet nuk u ngarkuan.</p> : events.data?.length ? events.data.map(event => <article key={event.id} className="activity-plan"><h3>{event.title}</h3><p>{event.detail}</p><p className="muted-copy">{formatActivityTime(event.created_at)} · Gjendja në çastin e kontrollit</p><Link className="inline-link" href={event.href}>Kontrollo gjendjen →</Link></article>) : <p>Ende nuk ka njoftime. Ndjekjen ditore e aktivizon te <Link className="inline-link" href={`/b/${slug}/settings/preferences`}>Preferencat</Link>.</p>}
+      {events.error ? <p role="alert">Njoftimet nuk u ngarkuan.</p> : events.data?.length
+        // One line each: the full text stays in the tooltip and in what the row opens.
+        ? <ul className="activity-notices">{events.data.map(event => <li key={event.id}>
+          <Link href={event.href || `/b/${slug}/activity`} title={event.detail ? `${event.title}\n${event.detail}` : event.title}>
+            <span className="activity-notice-text"><strong>{event.title}</strong>{event.detail && <span>{event.detail}</span>}</span>
+            <time dateTime={event.created_at}>{formatActivityTime(event.created_at)}</time>
+          </Link>
+        </li>)}</ul>
+        : <p>Ende nuk ka njoftime. Ndjekjen ditore e aktivizon te <Link className="inline-link" href={`/b/${slug}/settings/preferences`}>Preferencat</Link>.</p>}
     </section>
   </>;
 }

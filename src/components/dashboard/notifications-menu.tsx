@@ -37,7 +37,7 @@ export function NotificationsMenu({ base, items, onNavigate }: {
       {items === null ? <p role="alert">{t("Njoftimet nuk u ngarkuan.")}</p>
         : items.length === 0 ? <p className={s.notificationsEmpty}>{t("Nuk ke njoftime për momentin.")}</p>
         : <ul>{items.map(item => <li key={item.id}>
-          <Link href={item.href || `${base}/activity`} onClick={close}>
+          <Link href={item.href || `${base}/activity`} onClick={close} title={item.detail ? `${item.title}\n${item.detail}` : item.title}>
             <strong>{item.title}</strong>
             {item.detail && <span>{item.detail}</span>}
             <small>{formatActivityTime(item.created_at)}</small>
