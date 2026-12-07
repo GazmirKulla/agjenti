@@ -12,7 +12,9 @@
 .attention-queue-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}
 .attention-row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:var(--ui-cell-pad-y) 12px;border:0;border-radius:var(--ui-control-radius);background:transparent;color:inherit;text-align:left;cursor:pointer}
 .attention-row:hover{background:var(--hover)}
+.attention-row{position:relative}
 .attention-row[aria-current="true"]{background:var(--paper-2)}
+.attention-row[aria-current="true"]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--accent)}
 .attention-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .attention-row-text{display:grid;gap:2px;min-width:0;flex:1}
 .attention-row-head{display:flex;align-items:center;gap:8px;min-width:0}
@@ -26,6 +28,7 @@
 .attention-more a{display:flex;align-items:center;gap:6px;padding:var(--ui-cell-pad-y) 12px;color:var(--accent);font-size:var(--ui-text-sm)}
 
 .attention-detail{display:grid;gap:12px;padding:var(--ui-gap);border:1px solid var(--line);border-radius:var(--ui-control-radius);background:var(--paper)}
+.is-wide .attention-detail{position:sticky;top:var(--ui-gap);max-height:calc(100vh - 2 * var(--ui-gap));overflow:auto}
 .attention-detail:focus{outline:none}
 .attention-detail:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .attention-detail-nav{display:flex;align-items:center;gap:8px;color:var(--ink-muted);font-size:var(--ui-text-xs)}
@@ -37,6 +40,10 @@
 .attention-detail-who small{color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .assistant-attention .attention-detail-who .attention-avatar{width:var(--ui-thumb-lg);height:var(--ui-thumb-lg)}
 .attention-detail-body{display:grid;gap:12px}
+.attention-detected{display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--ink-muted);font-size:var(--ui-text-xs)}
+.assistant-attention .attention-detected{margin:0;font-size:var(--ui-text-xs);line-height:1.5}
+.attention-detected svg{flex:none;margin-top:2px}
+.attention-detected strong{color:var(--ink);font-weight:600}
 .attention-thread{display:grid;gap:6px;padding-top:12px;border-top:1px solid var(--line)}
 .attention-thread > small{color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .assistant-attention .attention-message{display:grid;gap:2px;max-width:85%;margin:0;padding:8px 12px;border-radius:var(--ui-control-radius);background:var(--paper-2);font-size:var(--ui-text-sm);line-height:1.45;overflow-wrap:anywhere}
@@ -48,17 +55,53 @@
 .attention-facts dd{display:grid;gap:2px;margin:0}
 .attention-facts dd span{color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .attention-detail-actions{display:flex;flex-wrap:wrap;gap:8px}
-.attention-understanding{display:grid;justify-items:start;gap:6px;padding-top:12px;border-top:1px solid var(--line);font-size:var(--ui-text-sm)}
-.attention-understanding p{margin:0}
-.attention-understanding p span,.attention-understanding small{color:var(--ink-muted)}
-.attention-understanding small{font-size:var(--ui-text-xs)}
-.attention-understanding blockquote{margin:0;padding-left:10px;border-left:2px solid var(--line);color:var(--ink-muted)}
+/* "Analiza e Agjentit": its own surface, apart from what was detected and from the owner's decision. */
+.attention-analysis{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--ui-control-radius);background:var(--surface)}
+.attention-analysis > header{display:flex;align-items:center;gap:8px;min-height:var(--ui-control-h-sm)}
+.attention-analysis h3{margin:0;font-size:var(--ui-text-sm);font-weight:600}
+.attention-analysis > header small{margin-left:auto;color:var(--ink-muted);font-size:var(--ui-text-xs);text-align:right}
+.attention-analysis-mark{display:inline-grid;place-items:center;padding:4px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.assistant-attention .attention-analysis p{margin:0}
+.attention-analysis-start{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.attention-analysis-start p{flex:1 1 220px;color:var(--ink-muted)}
+.attention-analysis-loading{display:flex;align-items:center;gap:10px;color:var(--ink-muted);font-size:var(--ui-text-sm)}
+.attention-analysis-pulse{display:inline-flex;gap:3px}
+.attention-analysis-pulse i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:attention-pulse 1.2s ease-in-out infinite}
+.attention-analysis-pulse i:nth-child(2){animation-delay:.15s}
+.attention-analysis-pulse i:nth-child(3){animation-delay:.3s}
+@keyframes attention-pulse{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.attention-analysis-pulse i{animation:none;opacity:.6}}
+.attention-analysis-result{display:grid;justify-items:start;gap:8px;font-size:var(--ui-text-sm);line-height:1.55}
+.attention-analysis-outcome{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+.attention-analysis-result[data-tone="action"] .attention-analysis-outcome svg{color:var(--accent)}
+.attention-analysis-result[data-tone="calm"] .attention-analysis-outcome svg{color:var(--success)}
+.attention-analysis-result[data-tone="attention"] .attention-analysis-outcome svg{color:var(--warning)}
+.attention-analysis-result[data-tone="neutral"] .attention-analysis-outcome svg{color:var(--ink-muted)}
+.attention-analysis-field{display:grid;gap:2px}
+.attention-analysis-field span{color:var(--ink-muted);font-size:var(--ui-text-xs)}
+.attention-analysis-outdated{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:var(--ui-control-radius);background:var(--warning-soft);color:var(--warning);font-size:var(--ui-text-xs);font-weight:600}
+.attention-analysis-evidence{display:grid;gap:8px;width:100%}
+.attention-analysis-evidence figure{display:grid;gap:2px;margin:0;padding-left:10px;border-left:2px solid var(--line)}
+.attention-analysis-evidence blockquote{margin:0;color:var(--ink)}
+.attention-analysis-evidence blockquote::before{content:"«"}
+.attention-analysis-evidence blockquote::after{content:"»"}
+.attention-analysis-evidence figcaption{color:var(--ink-muted);font-size:var(--ui-text-xs)}
+.attention-analysis-evidence ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.attention-analysis-evidence li{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:var(--ui-text-sm)}
+.attention-analysis-evidence li span{flex:none;color:var(--ink-muted);font-size:var(--ui-text-xs)}
+.attention-analysis-evidence li a{color:var(--accent);overflow-wrap:anywhere}
+.assistant-attention .attention-analysis-action svg{margin:0 0 0 6px}
+.attention-analysis > footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.attention-analysis > footer small{flex:1 1 200px;color:var(--ink-muted);font-size:var(--ui-text-xs)}
+.attention-decision{display:grid;gap:10px}
 .attention-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .assistant-attention .attention-feedback button{padding:0;border:0;background:none;color:var(--ink-muted);font-size:var(--ui-text-xs);cursor:pointer}
 .assistant-attention .attention-feedback button:hover{color:var(--accent)}
 .assistant-attention .attention-feedback button:disabled{opacity:.5;cursor:default}
 @media (max-width:760px){
   .attention-row{min-height:44px}
+  .attention-analysis > header{flex-wrap:wrap}
+  .attention-analysis .btn{min-height:44px}
   .attention-detail-actions .btn{flex:1 1 auto}
   .assistant-attention .attention-feedback button{min-height:44px}
 }

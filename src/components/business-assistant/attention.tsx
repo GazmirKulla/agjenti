@@ -6,6 +6,7 @@ import { Icon } from "@/components/dashboard/icon";
 import { ParticipantAvatar } from "@/components/dashboard/participant-avatar";
 import { money, statusLabels } from "@/components/dashboard/ui";
 import { detectorLabels, isDetector, type AttentionDetail, type AttentionItem, type AttentionSnapshot, type Detector } from "@/lib/business-assistant/attention-model";
+import { AttentionAnalysis } from "./attention-analysis";
 import "./attention.css";
 
 type Choice = { state: "acknowledged" | "useful" | "snoozed" } | { state: "dismissed"; reason: "incorrect" | "not_important" };
@@ -265,22 +266,26 @@ export function AssistantAttention({ slug, active, onResume }: {
             </span>
           </div>
           <ItemDetail item={selected} detail={detailKey ? details[detailKey] : undefined} now={now} />
-          <div className="attention-detail-actions">
-            {selected.conversationId
-              ? <button type="button" className="btn btn-primary" onClick={() => { void tell(selected, { state: "acknowledged" }); onResume(selected.conversationId!); }}>{selected.action}</button>
-              : <Link className="btn btn-primary" href={selected.href} onClick={() => void tell(selected, { state: "acknowledged" })}>{selected.action}</Link>}
-            {selected.kind === "stalled_order" && selected.subject?.conversationId &&
-              <Link className="btn btn-ghost" href={`${basePath(selected)}/inbox/${encodeURIComponent(selected.subject.conversationId)}`} onClick={() => void tell(selected, { state: "acknowledged" })}>Hap bisedën</Link>}
-            {canGiveFeedback && <button type="button" className="btn btn-ghost" disabled={saving === selected.id} onClick={() => choose(selected, { state: "snoozed" })}>Më kujto nesër</button>}
+          {snapshot.understanding && isDetector(selected.kind) && (selected.kind !== "stalled_order" || selected.subject?.conversationId)
+            && <AttentionAnalysis key={selected.id} slug={slug} item={selected}
+              messages={detailKey && typeof details[detailKey] === "object" ? (details[detailKey] as AttentionDetail).messages : undefined} />}
+          <div className="attention-decision" role="group" aria-label="Vendimi yt">
+            <div className="attention-detail-actions">
+              {selected.conversationId
+                ? <button type="button" className="btn btn-primary" onClick={() => { void tell(selected, { state: "acknowledged" }); onResume(selected.conversationId!); }}>{selected.action}</button>
+                : <Link className="btn btn-primary" href={selected.href} onClick={() => void tell(selected, { state: "acknowledged" })}>{selected.action}</Link>}
+              {selected.kind === "stalled_order" && selected.subject?.conversationId &&
+                <Link className="btn btn-ghost" href={`${basePath(selected)}/inbox/${encodeURIComponent(selected.subject.conversationId)}`} onClick={() => void tell(selected, { state: "acknowledged" })}>Hap bisedën</Link>}
+              {canGiveFeedback && <button type="button" className="btn btn-ghost" disabled={saving === selected.id} onClick={() => choose(selected, { state: "snoozed" })}><Icon name="clock" size={16} />Më kujto nesër</button>}
+            </div>
+            {canGiveFeedback && <div className="attention-feedback" role="group" aria-label="A ishte e saktë kjo ndjekje?">
+              <span>Kjo ndjekje:</span>
+              {selected.feedback === "useful" ? <span><Icon name="check" size={13} /> E shënove të dobishme</span>
+                : <button type="button" disabled={saving === selected.id} onClick={() => choose(selected, { state: "useful" })}>E dobishme</button>}
+              <button type="button" disabled={saving === selected.id} onClick={() => choose(selected, { state: "dismissed", reason: "incorrect" })}>Nuk është e saktë</button>
+              <button type="button" disabled={saving === selected.id} onClick={() => choose(selected, { state: "dismissed", reason: "not_important" })}>Nuk ka rëndësi</button>
+            </div>}
           </div>
-          {snapshot.understanding && isDetector(selected.kind) && (selected.kind !== "stalled_order" || selected.subject?.conversationId) && <CaseUnderstanding key={selected.id} slug={slug} item={selected} />}
-          {canGiveFeedback && <div className="attention-feedback" role="group" aria-label="A ishte e vlefshme kjo?">
-            <span>A ishte e vlefshme?</span>
-            {selected.feedback === "useful" ? <span>✓ E shënove të dobishme</span>
-              : <button type="button" disabled={saving === selected.id} onClick={() => choose(selected, { state: "useful" })}>E dobishme</button>}
-            <button type="button" disabled={saving === selected.id} onClick={() => choose(selected, { state: "dismissed", reason: "incorrect" })}>Nuk është e saktë</button>
-            <button type="button" disabled={saving === selected.id} onClick={() => choose(selected, { state: "dismissed", reason: "not_important" })}>Nuk ka rëndësi</button>
-          </div>}
         </div>}
       </div>}
       {feedbackError && <p role="alert">{feedbackError}</p>}
@@ -291,66 +296,24 @@ export function AssistantAttention({ slug, active, onResume }: {
   </section>;
 }
 
-type Basis = { basis?: { ref: string; title: string }[] };
-type Reading =
-  | ({ outcome: "action_recommended"; action: { id: string; label: string; href: string }; reason: string; evidence: string } & Basis)
-  | ({ outcome: "no_action_needed"; reason: string; evidence: string } & Basis)
-  | ({ outcome: "insufficient_evidence"; reason: string; missing: string; evidence: string | null } & Basis)
-  | ({ outcome: "unsupported_action"; reason: string; need: string; evidence: string } & Basis)
-  | { outcome: "failed"; failure: string };
-const outcomeTitles = {
-  action_recommended: "Hapi i rekomanduar", no_action_needed: "Nuk duhet bërë asgjë tani",
-  insufficient_evidence: "Biseda nuk mjafton për të kuptuar", unsupported_action: "Duhet diçka që nuk e ke si veprim këtu",
-} as const;
-
-/** "Kupto rastin" (switched on per business): what the conversation means and what to do; the owner opens any step. */
-function CaseUnderstanding({ slug, item }: { slug: string; item: AttentionItem }) {
-  const [state, setState] = useState<"idle" | "loading" | "error" | Reading>("idle");
-  const read = async () => {
-    setState("loading");
-    try {
-      const response = await fetch("/api/business-assistant/attention/understand", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, item: item.id }) });
-      const body = response.ok ? await response.json() as { understanding: Reading } : null;
-      setState(body?.understanding ?? "error");
-    } catch { setState("error"); }
-  };
-  if (state === "idle" || state === "loading") return <div className="attention-understanding">
-    <button type="button" className="btn btn-ghost" disabled={state === "loading"} onClick={() => void read()}>
-      <Icon name="spark" size={16} />{state === "loading" ? "Po lexohet biseda…" : "Kupto rastin"}</button>
-  </div>;
-  if (state === "error" || state.outcome === "failed") return <div className="attention-understanding" role="status">
-    <p>{typeof state === "object" && state.failure === "budget_exhausted" ? "U arrit kufiri ditor i leximeve për sot." : "Rasti nuk u lexua. Lista mbetet siç ishte."}</p>
-    {!(typeof state === "object" && state.failure === "budget_exhausted") && <button type="button" className="btn btn-ghost btn-small" onClick={() => void read()}>Provo përsëri</button>}
-  </div>;
-  return <div className="attention-understanding" role="status">
-    <strong>{outcomeTitles[state.outcome]}</strong>
-    <p>{state.reason}</p>
-    {state.evidence && <blockquote>«{state.evidence}»</blockquote>}
-    {state.outcome === "insufficient_evidence" && <p><span>Mungon:</span> {state.missing}</p>}
-    {state.outcome === "unsupported_action" && <p><span>Nevojitet:</span> {state.need}</p>}
-    {!!state.basis?.length && <p><span>Bazuar te:</span> {state.basis.map(source => source.title).join(" · ")}</p>}
-    {state.outcome === "action_recommended" && <Link className="btn btn-primary btn-small" href={state.action.href}>{state.action.label}</Link>}
-    <small>Lexim automatik i bisedës: kontrolloje para se të veprosh.</small>
-  </div>;
-}
-
 /** One item in full: who it is about, the latest messages, the interest and the order. */
 function ItemDetail({ item, detail, now }: { item: AttentionItem; detail?: AttentionDetail | "loading" | "failed"; now: number }) {
   const subject = item.subject, since = item.evidence?.since;
-  const context = item.kind === "unanswered_customer" && since
-    ? `${detectorLabels.unanswered_customer} · pret ${waited(since, now)}, ${hoursLeft(since, now)} orë deri sa mbyllet afati 24-orësh`
-    : item.kind === "waiting_lead" && since ? `${detectorLabels.waiting_lead} · që nga ${dateOf(since)}`
-    : item.kind === "stalled_order" && since ? `${detectorLabels.stalled_order} · prej ${waited(since, now)}` : item.title;
+  // What the system detected, in its own words: a fact about time and state, never a judgement of the conversation.
+  const detected = item.kind === "unanswered_customer" && since
+    ? { label: detectorLabels.unanswered_customer, text: `pret ${waited(since, now)} · ${hoursLeft(since, now)} orë deri sa mbyllet afati 24-orësh` }
+    : item.kind === "waiting_lead" && since ? { label: detectorLabels.waiting_lead, text: `që nga ${dateOf(since)}` }
+    : item.kind === "stalled_order" && since ? { label: detectorLabels.stalled_order, text: `prej ${waited(since, now)}` } : null;
   return <div className="attention-detail-body">
     <div className="attention-detail-who">
       <Avatar item={item} size={44} />
       <div>
         <strong>{subject?.name ?? item.title}</strong>
         {subject && <small>{[subject.username && `@${subject.username}`, subject.channel && subject.channel[0].toUpperCase() + subject.channel.slice(1)].filter(Boolean).join(" · ")}</small>}
-        <small>{context}</small>
+        {!detected && <small>{item.title}</small>}
       </div>
     </div>
+    {detected && <p className="attention-detected"><Icon name="bell" size={14} /><span><strong>{detected.label}</strong> · {detected.text}</span></p>}
     {!isDetector(item.kind) && <p>{item.detail}</p>}
     {isDetector(item.kind) && <div className="attention-thread" aria-label="Mesazhet e fundit">
       {detail === "loading" || detail === undefined ? <small role="status">Po ngarkohen mesazhet…</small>
