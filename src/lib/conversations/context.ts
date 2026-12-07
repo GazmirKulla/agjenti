@@ -57,6 +57,10 @@ export type ConversationContext = {
     delivery: { name: string | null; phone: string | null; city: string | null; address: string | null } | null;
     /** The order's status on the business website (its own workflow), as last read or notified; null when unknown. */
     websiteStatus: { key: string; label: string; at: string | null } | null;
+    /** The website answered that it no longer has this order. */
+    removedFromWebsite: boolean;
+    /** The order's own number on the business website. */
+    websiteOrderNumber: number | null;
     /** How the order is delivered and paid (method, zone, details, payment, fee); null before delivery was configured. */
     fulfillment: OrderFulfillmentView | null;
     /** The parcel at the business's courier, once the courier accepted it. */

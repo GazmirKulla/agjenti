@@ -5,6 +5,7 @@ import { getDashboardTranslator } from "@/lib/dashboard/language/server";
 import { BookingForm, ConfirmAgentOrder, CopyInvitationLink, LeadStatusControl, ManualOrderForm, SaveCustomerForm } from "./conversation-panel-controls";
 import { formatDate, money } from "./ui";
 import { ParticipantAvatar } from "./participant-avatar";
+import { OrderEditor } from "./order-editor";
 import { orderItemsText } from "@/lib/orders/item-summary";
 import { contactSourceLabels, type ContactKey } from "@/lib/customers/contact";
 
@@ -100,11 +101,15 @@ export async function ConversationPanel({ context, businessId, slug }: { context
         )}
         {context.orders.length ? (
           context.orders.map((order) => (
-            <Link className="customer-order" key={order.id} href={`/b/${slug}/orders?order=${order.id}`}>
-              <div><strong>#{order.orderNumber}</strong><span className="muted-copy">{t(order.statusLabel)}</span></div>
-              <p>{formatDate(order.createdAt, locale)}<strong>{money(order.total, order.currency ?? undefined)}</strong></p>
-              {order.items.length > 0 && <p className="muted-copy">{orderItemsText(order.items)}</p>}
-            </Link>
+            <div key={order.id} className="mb-3">
+              <Link className="customer-order" href={`/b/${slug}/orders?order=${order.id}`}>
+                <div><strong>#{order.orderNumber}</strong><span className="muted-copy">{t(order.statusLabel)}</span></div>
+                <p>{formatDate(order.createdAt, locale)}<strong>{money(order.total, order.currency ?? undefined)}</strong></p>
+                {order.items.length > 0 && <p className="muted-copy">{orderItemsText(order.items)}</p>}
+              </Link>
+              {/* The same editor as on Porositë, here in the conversation: an order on the website changes only when it accepts. */}
+              {order.status !== "pending_reconciliation" && !order.removedFromWebsite && <OrderEditor businessId={businessId} orderId={order.id} />}
+            </div>
           ))
         ) : (
           <p className="muted-copy">{t("Nuk ka porosi për këtë bisedë.")}</p>
