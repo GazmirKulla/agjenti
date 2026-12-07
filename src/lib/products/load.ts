@@ -12,15 +12,15 @@ import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 async function readCatalog(businessId: string) {
   const db = createServiceSupabase();
   const read = (columns: string) => db.from("products").select(columns).eq("business_id", businessId).order("created_at", { ascending: false });
-  const counted = await read(`${productCatalogColumns},stock_mode,stock_quantity,agent_orders,fulfillment_method_ids`);
+  const counted = await read(`${productCatalogColumns},stock_mode,stock_quantity,agent_orders,fulfillment_method_ids,other_prices`);
   return (counted.error ? await read(productCatalogColumns) : counted) as unknown as { data: ProductRow[] | null; error: unknown };
 }
 async function readVariants(businessId: string) {
   const db = createServiceSupabase();
   const read = (columns: string) => db.from("product_variants").select(columns).eq("business_id", businessId).order("position");
-  const counted = await read("id,product_id,options,sku,price_amount,is_active,position,stock_quantity");
+  const counted = await read("id,product_id,options,sku,price_amount,is_active,position,stock_quantity,other_prices");
   return (counted.error ? await read("id,product_id,options,sku,price_amount,is_active,position") : counted) as unknown as
-    { data: { id: string; product_id: string; options: unknown; sku: string | null; price_amount: number | null; is_active: boolean; stock_quantity?: number | null }[] | null; error: unknown };
+    { data: { id: string; product_id: string; options: unknown; sku: string | null; price_amount: number | null; is_active: boolean; stock_quantity?: number | null; other_prices?: unknown }[] | null; error: unknown };
 }
 export const loadProducts = cache(async (slug: string) => {
   const user = await getSessionUser();
@@ -51,7 +51,7 @@ export const loadProducts = cache(async (slug: string) => {
     products: ((products.data ?? []) as ProductRow[]).map(product => {
       const own = (variants.data ?? []).filter(v => v.product_id === product.id)
         .map(v => ({ id: v.id as string, options: v.options as Record<string, string>, sku: v.sku as string | null, price_amount: v.price_amount as number | null, is_active: v.is_active as boolean,
-          stock_quantity: (v.stock_quantity ?? null) as number | null }));
+          stock_quantity: (v.stock_quantity ?? null) as number | null, other_prices: v.other_prices ?? {} }));
       return { ...product, variants: own, business_workflow: choices.workflow ?? null };
     }),
     /** The business's process, shown on the product pages; orders never come from a workflow linked to a product. */

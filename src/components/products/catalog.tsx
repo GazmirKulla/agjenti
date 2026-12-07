@@ -17,7 +17,7 @@ import {
 } from "@/lib/products/catalog";
 import { bulkConfigureProducts } from "@/lib/products/actions";
 import { updateCatalogField } from "@/lib/products/inline-actions";
-import { productMoney as money } from "@/lib/products/catalog";
+import { productPriceText } from "@/lib/products/catalog";
 
 import { useManualOperation } from "@/components/dashboard/operation-button";
 import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
@@ -378,7 +378,7 @@ export function ProductCatalog({
                         <strong>{p.name}{fromWebsite(p) && <WebsiteBadge />}</strong>
                         <small>{itemSubline(p, extra)}</small>
                         <span className="product-card-meta">
-                          <span>{money(p.price_amount, p.currency, { mode: p.price_mode, max: p.price_max, unit: p.price_unit })}</span>
+                          <span>{productPriceText(p)}</span>
                           <span className={`product-status is-${status}`}>{STATUS_LABEL[status] ?? status}</span>
                           {p.availability && p.availability !== "available" && <span className={`product-availability is-${p.availability}`}>{availabilityLabels[p.availability]}</span>}{stockBadge(p)}{missingBadge(p)}
                         </span>
@@ -407,7 +407,7 @@ export function ProductCatalog({
                     <strong>{p.name}{fromWebsite(p) && <WebsiteBadge />}</strong>
                     <small>{itemSubline(p, extra)}</small>
                     <span className="product-card-meta">
-                      <span>{money(p.price_amount, p.currency, { mode: p.price_mode, max: p.price_max, unit: p.price_unit })}</span>
+                      <span>{productPriceText(p)}</span>
                       <span className={`product-status is-${status}`}>{STATUS_LABEL[status] ?? status}</span>
                       {p.availability && p.availability !== "available" && <span className={`product-availability is-${p.availability}`}>{availabilityLabels[p.availability]}</span>}{stockBadge(p)}{missingBadge(p)}
                     </span>
@@ -464,7 +464,7 @@ export function ProductCatalog({
                         </span>
                       </Link>
                     </td>
-                    <td className="product-table-price">{money(p.price_amount, p.currency, { mode: p.price_mode, max: p.price_max, unit: p.price_unit })}</td>
+                    <td className="product-table-price">{productPriceText(p)}</td>
                     <td>
                       <span className={`product-status is-${status}`}>
                         {STATUS_LABEL[status] ?? status}

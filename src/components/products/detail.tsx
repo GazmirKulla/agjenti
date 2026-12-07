@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { attributeDetails, availabilityLabels, fieldsOf } from "@/lib/items/kinds";
 import { attributeFields, variantFields, type BusinessField } from "@/lib/items/fields";
-import { catalogStatus, productMoney, type Option, type ProductRow } from "@/lib/products/catalog";
+import { catalogStatus, productMoney, productPriceText, type Option, type ProductRow } from "@/lib/products/catalog";
+import { readOtherPrices } from "@/lib/currency/other-prices";
 import { priceMode, priceModeLabels } from "@/lib/products/pricing";
 import { usePageAssistantContext } from "@/components/business-assistant/workspace";
 import { useManualOperation } from "@/components/dashboard/operation-button";
@@ -63,7 +64,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   const variants = product.variants ?? [];
   const activeVariants = variants.filter(v => v.is_active).length;
   const businessWorkflow = workflows.find(w => w.businessWorkflow)?.businessWorkflow;
-  const price = productMoney(product.price_amount, product.currency, { mode: product.price_mode, max: product.price_max, unit: product.price_unit });
+  const price = productPriceText(product);
   const inCatalog = product.is_active && !product.archived_at;
   const values = product.attributes ?? {};
   const details = fieldsOf(kindId, extra).flatMap(f => {
@@ -223,7 +224,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
                       <tr key={v.id ?? i}>
                         <td>{label(v.options)}</td>
                         <td>{v.sku || "—"}</td>
-                        <td className="product-table-price">{v.price_amount === null ? <span className="muted-copy">si produkti</span> : productMoney(v.price_amount, product.currency)}</td>
+                        <td className="product-table-price">{v.price_amount === null ? <span className="muted-copy">si produkti</span> : productMoney(v.price_amount, product.currency)}
+                          {Object.entries(readOtherPrices(v.other_prices, product.currency)).map(([code, amount]) => <span key={code}> · {productMoney(amount, code)}</span>)}</td>
                         <td>{v.is_active ? "Po" : "Jo"}</td>
                       </tr>
                     ))}
