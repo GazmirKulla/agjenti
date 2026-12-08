@@ -1,6 +1,6 @@
 # Phase 5 — Outcome Evaluation
 
-Status (2026-12-08): implemented locally, not pushed. Migration `20261214120000_action_outcomes.sql` has not been applied. The daily job `action-outcomes` is not scheduled in Coolify. No paid model call was made; Phase 5 makes none.
+Status (2026-12-08): migration `20261214120000_action_outcomes.sql` applied in production (owner approved); code pushed to main. The corrective `20261214130000_proactive_privileges.sql` (below) awaits approval. The daily job `action-outcomes` is not scheduled in Coolify. No paid model call was made; Phase 5 makes none.
 
 Phase 5 measures what happened after an executed proactive action (Phase 4). The roadmap defines it as "outcome checks per kind: did resolution follow, did the metric move" (`proactive-intelligence-readiness.md`, `proactive-intelligence-resumption.md` §1). It answers from stored facts, by code. The answers are kept apart, each states how much was observed, and every change is recorded as history.
 
@@ -29,6 +29,11 @@ Phase 5 measures what happened after an executed proactive action (Phase 4). The
 - **Writer:** only `record_action_outcome`, a security-definer function callable by service_role alone. It locks the action, requires it to belong to the business and to be `executed` or `uncertain`, and inserts only when the signature differs from the action's latest entry.
 - **Signature:** leaves out the number of days, so a passing day records nothing, while any changed fact does. The history is the sequence of changes, for example `pending → no_change → improved`.
 - **Access:** service_role has select only; there is no update or delete grant. Owners and anon have no access, and RLS is on. Deleting an action or a business cascades to its history.
+
+**Correction found in production (2026-12-08).** After applying the migration, the production grants showed ALL for service_role on both `business_action_outcomes` and `business_proposed_actions`. The platform's default privileges give every new table ALL, and the migrations granted without revoking them first. Owners and anon never had access, so business isolation was not affected. The server key, however, could rewrite or delete history and delete proposals.
+- **Fix:** `20261214130000_proactive_privileges.sql` revokes all from service_role, then grants back only select on the history, and select, insert and update on the proposals.
+- **Harnesses:** both SQL harnesses now apply the platform's default privileges first, and show the gap without the fix.
+- **Schema check:** `scripts/db/schema-check.mjs` gained a `revoked` probe, so the fix is reported as pending until applied.
 
 ## 3. When it runs (no new engine)
 - **On approval:** right after execution, `decideAction` records the first entry. The receipt is confirmed and the situation is usually not observed yet. An evaluation failure never fails the approval.

@@ -12,6 +12,7 @@ from uuid import UUID
 root = Path(__file__).resolve().parents[2]
 actions = root / "supabase/migrations/20261213120000_proactive_actions.sql"
 migration = root / "supabase/migrations/20261214120000_action_outcomes.sql"
+privileges = root / "supabase/migrations/20261214130000_proactive_privileges.sql"
 business, other, owner = [str(UUID(int=i)) for i in range(1, 4)]
 checks = []
 
@@ -37,6 +38,8 @@ with tempfile.TemporaryDirectory(prefix="action-outcomes-", dir="/tmp") as direc
             return result.stdout.strip() if not result.returncode else "ERROR:" + result.stderr.strip()
 
         setup = sql("create role authenticated; create role anon; create role service_role bypassrls;"
+                    # As the platform does: every new table gets ALL for service_role unless a migration revokes it.
+                    "alter default privileges in schema public grant all on tables to service_role;"
                     "create table businesses(id uuid primary key, name text, proactive_actions_seen boolean default true); create table platform_admins(user_id uuid primary key);"
                     "create table capability_events(business_id uuid, agent text, capability text, point text, outcome text, reason text, ref text, mode text);"
                     "grant select, update on businesses to authenticated, service_role;"
@@ -46,6 +49,9 @@ with tempfile.TemporaryDirectory(prefix="action-outcomes-", dir="/tmp") as direc
         before = sql("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name='business_proposed_actions'")
         check("the migration applies", not sql(migration.read_text()).startswith("ERROR"))
         check("it applies twice (idempotent)", not sql(migration.read_text()).startswith("ERROR"))
+        check("without the privilege fix the server key could rewrite history (the production gap)",
+              sql("select has_table_privilege('service_role','business_action_outcomes','update')") == "t")
+        check("the privilege fix applies, twice", not sql(privileges.read_text()).startswith("ERROR") and not sql(privileges.read_text()).startswith("ERROR"))
         check("the Phase 4 table is unchanged", sql("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name='business_proposed_actions'") == before)
         check("no business flag changes", sql("select count(*) from businesses where proactive_actions") == "0")
 

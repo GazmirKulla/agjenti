@@ -19,13 +19,18 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SER
 if (!url || !key) throw new Error("Mungojnë NEXT_PUBLIC_SUPABASE_URL ose SUPABASE_SERVICE_ROLE_KEY.");
 
 const { migrations } = JSON.parse(readFileSync(new URL("../../supabase/schema-requirements.json", import.meta.url), "utf8"));
-const name = object => object.table ? `table:${object.table}` : object.column ? `column:${object.column}` : `function:${object.function}`;
+// A "revoked" object is "role:table:privilege": present when that role does NOT hold the privilege (a narrowing migration).
+const name = object => object.table ? `table:${object.table}` : object.column ? `column:${object.column}` : object.revoked ? `revoked:${object.revoked}` : `function:${object.function}`;
 const literal = value => `'${String(value).replace(/'/g, "''")}'`;
 const probes = migrations.flatMap(m => m.objects).map(object => {
   if (object.table) return `select ${literal(name(object))} as object, to_regclass(${literal(`public.${object.table}`)}) is not null as present`;
   if (object.column) {
     const [table, column] = object.column.split(".");
     return `select ${literal(name(object))}, exists(select 1 from information_schema.columns where table_schema='public' and table_name=${literal(table)} and column_name=${literal(column)})`;
+  }
+  if (object.revoked) {
+    const [role, table, privilege] = object.revoked.split(":");
+    return `select ${literal(name(object))}, not has_table_privilege(${literal(role)}, ${literal(`public.${table}`)}, ${literal(privilege)})`;
   }
   return `select ${literal(name(object))}, exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=${literal(object.function)})`;
 });

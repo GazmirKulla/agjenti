@@ -10,6 +10,7 @@ from uuid import UUID
 
 root = Path(__file__).resolve().parents[2]
 migration = root / "supabase/migrations/20261213120000_proactive_actions.sql"
+privileges = root / "supabase/migrations/20261214130000_proactive_privileges.sql"
 business, other, admin, owner, source = [str(UUID(int=i)) for i in range(1, 6)]
 checks = []
 
@@ -36,6 +37,8 @@ with tempfile.TemporaryDirectory(prefix="proactive-actions-", dir="/tmp") as dir
 
         # Existing columns and flags stand for the production ones: the migration must leave them as they are.
         setup = sql("create role authenticated; create role anon; create role service_role bypassrls;"
+                    # As the platform does: every new table gets ALL for service_role unless a migration revokes it.
+                    "alter default privileges in schema public grant all on tables to service_role;"
                     "create table businesses(id uuid primary key, name text, attention_findings boolean not null default false); create table platform_admins(user_id uuid primary key);"
                     "create table capability_events(business_id uuid, agent text, capability text, point text, outcome text, reason text check (reason is null or (reason ~ '^[A-Za-z0-9_.:-]+$' and length(reason) <= 80)), ref text, mode text);"
                     "grant select, update on businesses to authenticated, service_role;"
@@ -43,6 +46,11 @@ with tempfile.TemporaryDirectory(prefix="proactive-actions-", dir="/tmp") as dir
         assert not setup.startswith("ERROR"), setup
         check("the migration applies", not sql(migration.read_text()).startswith("ERROR"))
         check("it applies twice (idempotent)", not sql(migration.read_text()).startswith("ERROR"))
+        check("without the privilege fix the server key could delete proposals (the production gap)",
+              sql("select has_table_privilege('service_role','business_proposed_actions','delete')") == "t")
+        sql("create table business_action_outcomes(id int)")
+        check("the privilege fix applies", not sql(privileges.read_text()).startswith("ERROR"))
+        sql("drop table business_action_outcomes")
         check("existing flags are untouched", sql("select string_agg(attention_findings::text, ',' order by name) from businesses") == "true,false")
 
         # The switch: off for every business, changed only through the admin function, recorded when it changes.

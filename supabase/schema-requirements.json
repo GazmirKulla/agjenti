@@ -78,6 +78,15 @@
         { "function": "record_action_outcome" }
       ],
       "without": "Phase 5 still evaluates each executed action when the owner reads it, but keeps no history: outcomes are shown for the moment only, and the daily job records nothing."
+    },
+    {
+      "name": "20261214130000_proactive_privileges",
+      "objects": [
+        { "revoked": "service_role:business_action_outcomes:update" },
+        { "revoked": "service_role:business_action_outcomes:delete" },
+        { "revoked": "service_role:business_proposed_actions:delete" }
+      ],
+      "without": "The server key keeps ALL on business_proposed_actions and business_action_outcomes (platform default privileges): the app works the same, but the outcome history is not append-only against the server key and proposals can be deleted. Owners and anonymous have no access either way."
     }
   ]
 }
