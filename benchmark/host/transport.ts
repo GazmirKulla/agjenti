@@ -5,6 +5,7 @@ import type { ReplayCall } from "@/lib/benchmark/scenario";
 import type { ModelMode } from "@/lib/benchmark/taxonomy";
 import { roleOf } from "@/lib/ai/model-roles";
 import { resolvePath } from "@/lib/benchmark/checks";
+import { recordCall, reserveCall } from "../ledger";
 
 /**
  * The model side of a benchmark turn. Production code builds its OpenAI client as always; in the benchmark host
@@ -106,10 +107,13 @@ export const benchmarkFetch: typeof fetch = async (input, init) => {
   if (!scope.network) throw new Error("benchmark_live_without_network");
   const model = role === "unknown" ? String(body.model ?? "") : scope.models[role];
   const sent = init?.body && typeof init.body === "string" ? { ...init, body: JSON.stringify({ ...body, model }) } : init;
+  // The research ledger refuses a call that could pass a cumulative cap, before anything is sent (no-op without AIB_LEDGER).
+  try { reserveCall(model, body); } catch (error) { throw scope.failure = error as Error; }
   let response: Response;
   try { response = await scope.network(input, sent); }
   catch (error) {
     scope.calls.push({ format, role, model, latencyMs: performance.now() - started, inputTokens: 0, outputTokens: 0, cachedTokens: 0, ok: false, replayed: false, configuration });
+    recordCall({ model, format, ok: false, inputTokens: 0, cachedTokens: 0, outputTokens: 0 });
     throw error;
   }
   const latencyMs = performance.now() - started;
@@ -119,6 +123,7 @@ export const benchmarkFetch: typeof fetch = async (input, init) => {
   const outputTokens = Number(usage.output_tokens ?? 0);
   const cachedTokens = Number((usage.input_tokens_details as { cached_tokens?: number } | undefined)?.cached_tokens ?? 0);
   scope.calls.push({ format, role, model: json?.model ?? model, latencyMs, inputTokens, outputTokens, cachedTokens, ok: response.ok, replayed: false, configuration });
+  recordCall({ model: json?.model ?? model, format, ok: response.ok, inputTokens, cachedTokens, outputTokens });
   if (scope.mode === "record" && response.ok && json) {
     const text = json.output?.flatMap(item => item.content ?? []).map(part => part.text ?? "").join("") ?? "";
     const output = format === "embedding" ? json.data?.map(item => item.embedding) ?? [] : format === "text" ? text : (() => { try { return JSON.parse(text) as unknown; } catch { return text; } })();

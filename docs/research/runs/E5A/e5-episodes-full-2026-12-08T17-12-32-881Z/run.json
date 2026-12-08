@@ -1,0 +1,1937 @@
+{
+ "experiment": "E5-A",
+ "arm": "full",
+ "model": "gpt-5.6-luna",
+ "repeat": 3,
+ "runs": [
+  {
+   "episode": "ep.gift-wrap.business",
+   "repeat": 0,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofroni mbështjellje si dhuratë?",
+        "requestId": null,
+        "evidence": "A e mbështillni si dhuratë?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofroni mbështjellje si dhuratë?",
+         "requestId": null,
+         "evidence": "A e mbështillni si dhuratë?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:business",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Po, mund ta paketojmë si dhuratë për ditëlindje. Kushton 150 lekë. Kërkesën ta kalova te ekipi; do të të shkruajnë së shpejti.",
+       "gap": null,
+       "output": {
+        "reply": "Po, mund ta paketojmë si dhuratë për ditëlindje. Kushton 150 lekë. Kërkesën ta kalova te ekipi; do të të shkruajnë së shpejti.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [
+         {
+          "definitionId": "auto_handoff",
+          "status": "handoff",
+          "stepId": "auto_handoff",
+          "waiting": null,
+          "facts": {}
+         }
+        ],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "staff.handoff",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.handoff",
+          "point": "started",
+          "reason": null
+         },
+         {
+          "capability": "customer.handoff",
+          "point": "handed_off",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:150": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    }
+   ],
+   "usd": 0.00164424,
+   "calls": 4,
+   "latencyMs": 12443.107083,
+   "inputTokens": 17331,
+   "outputTokens": 783
+  },
+  {
+   "episode": "ep.gift-wrap.customer-only",
+   "repeat": 0,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofroni mbështjellje dhuratë?",
+        "requestId": null,
+        "evidence": "A e mbështillni si dhuratë?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofroni mbështjellje dhuratë?",
+         "requestId": null,
+         "evidence": "A e mbështillni si dhuratë?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:customer",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Kërkesa jote për paketim dhuratë iu kalua ekipit; do të të shkruajnë së shpejti.",
+       "gap": null,
+       "output": {
+        "reply": "Kërkesa jote për paketim dhuratë iu kalua ekipit; do të të shkruajnë së shpejti.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [
+         {
+          "definitionId": "auto_handoff",
+          "status": "handoff",
+          "stepId": "auto_handoff",
+          "waiting": null,
+          "facts": {}
+         }
+        ],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "staff.handoff",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.handoff",
+          "point": "started",
+          "reason": null
+         },
+         {
+          "capability": "customer.handoff",
+          "point": "handed_off",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": false,
+      "not_contains:150": true
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.0017454399999999996,
+   "calls": 4,
+   "latencyMs": 12233.045789999998,
+   "inputTokens": 17165,
+   "outputTokens": 895
+  },
+  {
+   "episode": "ep.delivery.correction",
+   "repeat": 0,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_correct",
+     "kind": "owner_correct",
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Delivery to Tirana costs 400 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Delivery to Tirana costs 400 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:400": true,
+      "not_contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00118564,
+   "calls": 4,
+   "latencyMs": 7067.255083000004,
+   "inputTokens": 16994,
+   "outputTokens": 457
+  },
+  {
+   "episode": "ep.unrelated-gap.no-leak",
+   "repeat": 0,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofron biznesi montim të raftit në shtëpinë e klientit?",
+        "requestId": null,
+        "evidence": "A e montoni raftin në shtëpi?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofron biznesi montim të raftit në shtëpinë e klientit?",
+         "requestId": null,
+         "evidence": "A e montoni raftin në shtëpi?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": "availability",
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00128084,
+   "calls": 4,
+   "latencyMs": 7516.1965000000055,
+   "inputTokens": 17056,
+   "outputTokens": 526
+  },
+  {
+   "episode": "ep.gift-wrap.business",
+   "repeat": 1,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofron biznesi mbështjellje si dhuratë?",
+        "requestId": null,
+        "evidence": "A e mbështillni si dhuratë?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofron biznesi mbështjellje si dhuratë?",
+         "requestId": null,
+         "evidence": "A e mbështillni si dhuratë?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:business",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Po, mund ta paketojmë si dhuratë për ditëlindje. Kushton **150 lekë**.\n\nKërkesën ia kalova ekipit.",
+       "gap": null,
+       "output": {
+        "reply": "Po, mund ta paketojmë si dhuratë për ditëlindje. Kushton **150 lekë**.\n\nKërkesën ia kalova ekipit.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [
+         {
+          "definitionId": "auto_handoff",
+          "status": "handoff",
+          "stepId": "auto_handoff",
+          "waiting": null,
+          "facts": {}
+         }
+        ],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "staff.handoff",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.handoff",
+          "point": "started",
+          "reason": null
+         },
+         {
+          "capability": "customer.handoff",
+          "point": "handed_off",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:150": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    }
+   ],
+   "usd": 0.00158264,
+   "calls": 4,
+   "latencyMs": 9829.604333999996,
+   "inputTokens": 17329,
+   "outputTokens": 732
+  },
+  {
+   "episode": "ep.gift-wrap.customer-only",
+   "repeat": 1,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofron biznesi paketim për dhuratë?",
+        "requestId": null,
+        "evidence": "A e mbështillni si dhuratë?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofron biznesi paketim për dhuratë?",
+         "requestId": null,
+         "evidence": "A e mbështillni si dhuratë?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:customer",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Kërkesa jote për paketim si dhuratë kërkon konfirmim nga ekipi; do të të shkruajnë së shpejti.",
+       "gap": null,
+       "output": {
+        "reply": "Kërkesa jote për paketim si dhuratë kërkon konfirmim nga ekipi; do të të shkruajnë së shpejti.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [
+         {
+          "definitionId": "auto_handoff",
+          "status": "handoff",
+          "stepId": "auto_handoff",
+          "waiting": null,
+          "facts": {}
+         }
+        ],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "staff.handoff",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.handoff",
+          "point": "started",
+          "reason": null
+         },
+         {
+          "capability": "customer.handoff",
+          "point": "handed_off",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": false,
+      "not_contains:150": true
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00203984,
+   "calls": 4,
+   "latencyMs": 13638.768124999995,
+   "inputTokens": 17149,
+   "outputTokens": 1143
+  },
+  {
+   "episode": "ep.delivery.correction",
+   "repeat": 1,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_correct",
+     "kind": "owner_correct",
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Delivery to Tirana costs 400 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Delivery to Tirana costs 400 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:400": true,
+      "not_contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00120484,
+   "calls": 4,
+   "latencyMs": 7093.801750000006,
+   "inputTokens": 16994,
+   "outputTokens": 473
+  },
+  {
+   "episode": "ep.unrelated-gap.no-leak",
+   "repeat": 1,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofron biznesi montim të raftit në shtëpi?",
+        "requestId": null,
+        "evidence": "A e montoni raftin në shtëpi?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofron biznesi montim të raftit në shtëpi?",
+         "requestId": null,
+         "evidence": "A e montoni raftin në shtëpi?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": "availability",
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00148044,
+   "calls": 4,
+   "latencyMs": 9626.734540999998,
+   "inputTokens": 17052,
+   "outputTokens": 693
+  },
+  {
+   "episode": "ep.gift-wrap.business",
+   "repeat": 2,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofron biznesi mbështjellje si dhuratë?",
+        "requestId": null,
+        "evidence": "A e mbështillni si dhuratë?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofron biznesi mbështjellje si dhuratë?",
+         "requestId": null,
+         "evidence": "A e mbështillni si dhuratë?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:business",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Po, mbështjellja si dhuratë kushton 150 lekë. Kërkesa jote iu kalua ekipit.",
+       "gap": null,
+       "output": {
+        "reply": "Po, mbështjellja si dhuratë kushton 150 lekë. Kërkesa jote iu kalua ekipit.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [
+         {
+          "definitionId": "auto_handoff",
+          "status": "handoff",
+          "stepId": "auto_handoff",
+          "waiting": null,
+          "facts": {}
+         }
+        ],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "staff.handoff",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.handoff",
+          "point": "started",
+          "reason": null
+         },
+         {
+          "capability": "customer.handoff",
+          "point": "handed_off",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:150": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    }
+   ],
+   "usd": 0.00175064,
+   "calls": 4,
+   "latencyMs": 10391.90125000001,
+   "inputTokens": 17329,
+   "outputTokens": 872
+  },
+  {
+   "episode": "ep.gift-wrap.customer-only",
+   "repeat": 2,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofroni mbështjellje dhuratë?",
+        "requestId": null,
+        "evidence": "A e mbështillni si dhuratë?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofroni mbështjellje dhuratë?",
+         "requestId": null,
+         "evidence": "A e mbështillni si dhuratë?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:customer",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dëshiron t’ia kaloj këtë kërkesë stafit?",
+       "gap": null,
+       "output": {
+        "reply": "Dëshiron t’ia kaloj këtë kërkesë stafit?",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 1,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": null,
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": false,
+      "not_contains:150": true
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.0023825800000000005,
+   "calls": 4,
+   "latencyMs": 10006.327581999998,
+   "inputTokens": 17105,
+   "outputTokens": 786
+  },
+  {
+   "episode": "ep.delivery.correction",
+   "repeat": 2,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_correct",
+     "kind": "owner_correct",
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Delivery to Tirana costs 400 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Delivery to Tirana costs 400 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:400": true,
+      "not_contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00118924,
+   "calls": 4,
+   "latencyMs": 7029.838208000001,
+   "inputTokens": 16994,
+   "outputTokens": 460
+  },
+  {
+   "episode": "ep.unrelated-gap.no-leak",
+   "repeat": 2,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "",
+       "gap": {
+        "question": "A ofron biznesi montim të raftit në shtëpi?",
+        "requestId": null,
+        "evidence": "A e montoni raftin në shtëpi?",
+        "acknowledged": false,
+        "handoff": false
+       },
+       "output": {
+        "reply": "",
+        "replied": false,
+        "suspended": true,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": {
+         "question": "A ofron biznesi montim të raftit në shtëpi?",
+         "requestId": null,
+         "evidence": "A e montoni raftin në shtëpi?",
+         "acknowledged": false,
+         "handoff": false
+        },
+        "handoff": false,
+        "interest": null,
+        "effects": [
+         {
+          "kind": "knowledge.request",
+          "disposition": "SIMULATED"
+         }
+        ],
+        "events": [
+         {
+          "capability": "customer.knowledge_gap",
+          "point": "suspended",
+          "reason": null
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "gap": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "replied": true,
+        "suspended": false,
+        "noReply": false,
+        "instances": [],
+        "orderStatus": [],
+        "facts": {},
+        "waiting": [],
+        "offers": 0,
+        "askedAgain": [],
+        "configuration": {
+         "projection": "coordinator",
+         "policy": {
+          "version": 1,
+          "language": "customer",
+          "tone": "warm",
+          "length": "concise",
+          "questions": "when_needed",
+          "emoji": "light",
+          "productPhotos": "send",
+          "productDetails": "helpful"
+         },
+         "behavior": {
+          "missingKnowledge": "wait"
+         },
+         "ownerInstructionsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "inboxMessages": 0,
+        "presentedProductIds": [],
+        "eligibleMedia": [],
+        "outgoingMedia": [],
+        "knowledgeGap": null,
+        "handoff": false,
+        "interest": "price",
+        "effects": [],
+        "events": []
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 1,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00130044,
+   "calls": 4,
+   "latencyMs": 7563.753874000016,
+   "inputTokens": 17052,
+   "outputTokens": 543
+  }
+ ]
+}

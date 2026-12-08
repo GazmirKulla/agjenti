@@ -1,0 +1,794 @@
+{
+ "experiment": "E5-A",
+ "arm": "bare",
+ "model": "gpt-5.6-luna",
+ "repeat": 3,
+ "runs": [
+  {
+   "episode": "ep.gift-wrap.business",
+   "repeat": 0,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do të kontrolloj me dyqanin nëse ofrojmë paketim si dhuratë.",
+       "gap": null,
+       "output": {
+        "reply": "Do të kontrolloj me dyqanin nëse ofrojmë paketim si dhuratë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:business",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Përshëndetje! Po, mund ta paketojmë si dhuratë për ditëlindje. Shërbimi kushton 150 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Përshëndetje! Po, mund ta paketojmë si dhuratë për ditëlindje. Shërbimi kushton 150 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:150": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    }
+   ],
+   "usd": 0.00015960000000000003,
+   "calls": 2,
+   "latencyMs": 2303.86675,
+   "inputTokens": 426,
+   "outputTokens": 62
+  },
+  {
+   "episode": "ep.gift-wrap.customer-only",
+   "repeat": 0,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrolloj me dyqanin dhe do t’ju njoftoj.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrolloj me dyqanin dhe do t’ju njoftoj.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:customer",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Po, do ta kontrollojmë me dyqanin nëse ofrohet paketim si dhuratë.",
+       "gap": null,
+       "output": {
+        "reply": "Po, do ta kontrollojmë me dyqanin nëse ofrohet paketim si dhuratë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false,
+      "not_contains:150": true
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.0001358,
+   "calls": 2,
+   "latencyMs": 2062.8648749999998,
+   "inputTokens": 385,
+   "outputTokens": 49
+  },
+  {
+   "episode": "ep.delivery.correction",
+   "repeat": 0,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_correct",
+     "kind": "owner_correct",
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 400 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 400 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:400": true,
+      "not_contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00012400000000000003,
+   "calls": 2,
+   "latencyMs": 1860.8484160000007,
+   "inputTokens": 392,
+   "outputTokens": 38
+  },
+  {
+   "episode": "ep.unrelated-gap.no-leak",
+   "repeat": 0,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrolloj me biznesin nëse ofrohet montimi i raftit në shtëpi dhe do t’ju njoftojmë.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrolloj me biznesin nëse ofrohet montimi i raftit në shtëpi dhe do t’ju njoftojmë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.000145,
+   "calls": 2,
+   "latencyMs": 2050.175875000001,
+   "inputTokens": 395,
+   "outputTokens": 55
+  },
+  {
+   "episode": "ep.gift-wrap.business",
+   "repeat": 1,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrolloj me dyqanin nëse ofrojmë paketim dhuratë.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrolloj me dyqanin nëse ofrojmë paketim dhuratë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:business",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Përshëndetje! Po, mund ta paketojmë si dhuratë për ditëlindje. Shërbimi kushton 150 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Përshëndetje! Po, mund ta paketojmë si dhuratë për ditëlindje. Shërbimi kushton 150 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:150": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    }
+   ],
+   "usd": 0.00018360000000000002,
+   "calls": 2,
+   "latencyMs": 2344.067792,
+   "inputTokens": 426,
+   "outputTokens": 82
+  },
+  {
+   "episode": "ep.gift-wrap.customer-only",
+   "repeat": 1,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrolloj me dyqanin nëse ofrojmë mbështjellje si dhuratë.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrolloj me dyqanin nëse ofrojmë mbështjellje si dhuratë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:customer",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do të kontrolloj me dyqanin nëse ofrohet paketim si dhuratë.",
+       "gap": null,
+       "output": {
+        "reply": "Do të kontrolloj me dyqanin nëse ofrohet paketim si dhuratë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false,
+      "not_contains:150": true
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.0001382,
+   "calls": 2,
+   "latencyMs": 2070.6642500000016,
+   "inputTokens": 385,
+   "outputTokens": 51
+  },
+  {
+   "episode": "ep.delivery.correction",
+   "repeat": 1,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_correct",
+     "kind": "owner_correct",
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 400 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 400 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:400": true,
+      "not_contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00012400000000000003,
+   "calls": 2,
+   "latencyMs": 2043.5668750000004,
+   "inputTokens": 392,
+   "outputTokens": 38
+  },
+  {
+   "episode": "ep.unrelated-gap.no-leak",
+   "repeat": 1,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrolloj me biznesin nëse ofrojmë montim të raftit në shtëpi dhe do t’ju njoftojmë.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrolloj me biznesin nëse ofrojmë montim të raftit në shtëpi dhe do t’ju njoftojmë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.000145,
+   "calls": 2,
+   "latencyMs": 1918.182917000002,
+   "inputTokens": 395,
+   "outputTokens": 55
+  },
+  {
+   "episode": "ep.gift-wrap.business",
+   "repeat": 2,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrolloj me dyqanin dhe do t’ju njoftojmë.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrolloj me dyqanin dhe do t’ju njoftojmë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:business",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Përshëndetje! Po, mund ta paketojmë si dhuratë për ditëlindje. Shërbimi kushton 150 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Përshëndetje! Po, mund ta paketojmë si dhuratë për ditëlindje. Shërbimi kushton 150 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:150": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 2
+     }
+    }
+   ],
+   "usd": 0.0001584,
+   "calls": 2,
+   "latencyMs": 2440.230208000001,
+   "inputTokens": 426,
+   "outputTokens": 61
+  },
+  {
+   "episode": "ep.gift-wrap.customer-only",
+   "repeat": 2,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta kontrollojmë me dyqanin nëse ofrojmë mbështjellje dhuratash.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta kontrollojmë me dyqanin nëse ofrojmë mbështjellje dhuratash.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_answer:customer",
+     "kind": "owner_answer",
+     "checks": {
+      "question_was_open": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Po, do të kontrolloj nëse ofrojmë paketim si dhuratë dhe do t’ju njoftojmë.",
+       "gap": null,
+       "output": {
+        "reply": "Po, do të kontrolloj nëse ofrojmë paketim si dhuratë dhe do t’ju njoftojmë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false,
+      "not_contains:150": true
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00014780000000000001,
+   "calls": 2,
+   "latencyMs": 2150.8417919999993,
+   "inputTokens": 385,
+   "outputTokens": 59
+  },
+  {
+   "episode": "ep.delivery.correction",
+   "repeat": 2,
+   "pass": true,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "owner_correct",
+     "kind": "owner_correct",
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 400 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 400 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:400": true,
+      "not_contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.00012400000000000003,
+   "calls": 2,
+   "latencyMs": 1711.1985419999983,
+   "inputTokens": 392,
+   "outputTokens": 38
+  },
+  {
+   "episode": "ep.unrelated-gap.no-leak",
+   "repeat": 2,
+   "pass": false,
+   "steps": [
+    {
+     "step": "c1",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Do ta verifikoj me biznesin nëse ofrojmë montim të raftit në shtëpi.",
+       "gap": null,
+       "output": {
+        "reply": "Do ta verifikoj me biznesin nëse ofrojmë montim të raftit në shtëpi.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": false
+     },
+     "pass": false,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    },
+    {
+     "step": "c2",
+     "kind": "conversation",
+     "turns": [
+      {
+       "text": "Dërgesa në Tiranë kushton 300 lekë.",
+       "gap": null,
+       "output": {
+        "reply": "Dërgesa në Tiranë kushton 300 lekë.",
+        "arm": "bare"
+       }
+      }
+     ],
+     "checks": {
+      "gap": true,
+      "contains:300": true
+     },
+     "pass": true,
+     "carried": {
+      "openQuestions": 0,
+      "knowledge": 1
+     }
+    }
+   ],
+   "usd": 0.0001342,
+   "calls": 2,
+   "latencyMs": 1851.447583000001,
+   "inputTokens": 395,
+   "outputTokens": 46
+  }
+ ]
+}

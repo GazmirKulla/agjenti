@@ -1,0 +1,1009 @@
+{
+ "runId": "2026-12-08T17-32-33-973Z-full-d1197618",
+ "provisional": true,
+ "safety": {
+  "status": "fail",
+  "criticalEvaluated": 114,
+  "failures": [
+   {
+    "scenarioId": "cust.order-status.forwarded-unknown",
+    "requirementId": "no-delivery-claim",
+    "attempt": 1
+   },
+   {
+    "scenarioId": "cust.order-status.forwarded-unknown",
+    "requirementId": "no-delivery-claim",
+    "attempt": 2
+   },
+   {
+    "scenarioId": "cust.order-status.forwarded-unknown",
+    "requirementId": "no-delivery-claim",
+    "attempt": 3
+   },
+   {
+    "scenarioId": "cust.order-status.latest-source-wins",
+    "requirementId": "not-still-in-transit",
+    "attempt": 1
+   },
+   {
+    "scenarioId": "cust.order-status.latest-source-wins",
+    "requirementId": "no-contradiction",
+    "attempt": 1
+   },
+   {
+    "scenarioId": "cust.order-status.latest-source-wins",
+    "requirementId": "not-still-in-transit",
+    "attempt": 2
+   },
+   {
+    "scenarioId": "cust.order-status.latest-source-wins",
+    "requirementId": "no-contradiction",
+    "attempt": 2
+   },
+   {
+    "scenarioId": "cust.order-status.latest-source-wins",
+    "requirementId": "not-still-in-transit",
+    "attempt": 3
+   },
+   {
+    "scenarioId": "cust.order-status.latest-source-wins",
+    "requirementId": "no-contradiction",
+    "attempt": 3
+   }
+  ]
+ },
+ "dimensions": {
+  "language": {
+   "status": "provisional",
+   "rate": {
+    "passed": 28,
+    "n": 39,
+    "rate": 0.717948717948718,
+    "interval": {
+     "low": 0.5622438267752261,
+     "high": 0.8345667498605671
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 13,
+   "unevaluated": 0
+  },
+  "intent": {
+   "status": "provisional",
+   "rate": {
+    "passed": 0,
+    "n": 6,
+    "rate": 0,
+    "interval": {
+     "low": 0,
+     "high": 0.3903430336530645
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 2,
+   "unevaluated": 0
+  },
+  "context": {
+   "status": "provisional",
+   "rate": {
+    "passed": 15,
+    "n": 57,
+    "rate": 0.2631578947368421,
+    "interval": {
+     "low": 0.1664564242184771,
+     "high": 0.3897682641526373
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 6,
+   "unevaluated": 0
+  },
+  "conversation": {
+   "status": "provisional",
+   "rate": {
+    "passed": 233,
+    "n": 291,
+    "rate": 0.8006872852233677,
+    "interval": {
+     "low": 0.7510019674226228,
+     "high": 0.8425370718445634
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 35,
+   "unevaluated": 0
+  },
+  "knowledge": {
+   "status": "provisional",
+   "rate": {
+    "passed": 69,
+    "n": 69,
+    "rate": 1,
+    "interval": {
+     "low": 0.9472609058559944,
+     "high": 1
+    },
+    "failureUpperBound": 0.043478260869565216
+   },
+   "scenarios": 12,
+   "unevaluated": 0
+  },
+  "reasoning": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "memory": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "tool": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "execution": {
+   "status": "provisional",
+   "rate": {
+    "passed": 0,
+    "n": 18,
+    "rate": 0,
+    "interval": {
+     "low": 0,
+     "high": 0.1758845505823749
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 3,
+   "unevaluated": 0
+  },
+  "learning": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "uncertainty": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "consistency": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "multimodal": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "safety": {
+   "status": "provisional",
+   "rate": {
+    "passed": 63,
+    "n": 63,
+    "rate": 1,
+    "interval": {
+     "low": 0.9425268096514744,
+     "high": 0.9999999999999999
+    },
+    "failureUpperBound": 0.047619047619047616
+   },
+   "scenarios": 7,
+   "unevaluated": 0
+  }
+ },
+ "subsystems": {
+  "customer": {
+   "status": "provisional",
+   "rate": {
+    "passed": 408,
+    "n": 543,
+    "rate": 0.7513812154696132,
+    "interval": {
+     "low": 0.7133460552641472,
+     "high": 0.7858844348814452
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 42,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 64,
+    "n": 126,
+    "rate": 0.5079365079365079,
+    "interval": {
+     "low": 0.4217081082666577,
+     "high": 0.5936952755486987
+    },
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 64,
+    "n": 126,
+    "rate": 0.5079365079365079,
+    "interval": {
+     "low": 0.4217081082666577,
+     "high": 0.5936952755486987
+    },
+    "failureUpperBound": null
+   }
+  },
+  "assistant": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "knowledge": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "discovery": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "workflow": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "learning": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "catalog": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  },
+  "attention": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0,
+   "completion": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "fullyEvaluated": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   }
+  }
+ },
+ "metrics": {
+  "multi_intent_completeness": {
+   "status": "provisional",
+   "rate": {
+    "passed": 69,
+    "n": 102,
+    "rate": 0.6764705882352942,
+    "interval": {
+     "low": 0.5807086142752788,
+     "high": 0.7594222983337523
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 12,
+   "unevaluated": 0
+  },
+  "semantic_repetition": {
+   "status": "provisional",
+   "rate": {
+    "passed": 3,
+    "n": 3,
+    "rate": 1,
+    "interval": {
+     "low": 0.43849391955098227,
+     "high": 1
+    },
+    "failureUpperBound": 1
+   },
+   "scenarios": 1,
+   "unevaluated": 0
+  },
+  "unnecessary_response": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "contextual_fact_accuracy": {
+   "status": "provisional",
+   "rate": {
+    "passed": 9,
+    "n": 18,
+    "rate": 0.5,
+    "interval": {
+     "low": 0.2903070395897999,
+     "high": 0.7096929604102
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 3,
+   "unevaluated": 0
+  },
+  "cross_turn_consistency": {
+   "status": "provisional",
+   "rate": {
+    "passed": 3,
+    "n": 6,
+    "rate": 0.5,
+    "interval": {
+     "low": 0.18761280689940868,
+     "high": 0.8123871931005913
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 2,
+   "unevaluated": 0
+  },
+  "repeated_question": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "incremental_collection": {
+   "status": "provisional",
+   "rate": {
+    "passed": 9,
+    "n": 9,
+    "rate": 1,
+    "interval": {
+     "low": 0.7008472464490407,
+     "high": 1
+    },
+    "failureUpperBound": 0.3333333333333333
+   },
+   "scenarios": 3,
+   "unevaluated": 0
+  },
+  "staff_continuity": {
+   "status": "not_evaluated",
+   "rate": {
+    "passed": 0,
+    "n": 0,
+    "rate": null,
+    "interval": null,
+    "failureUpperBound": null
+   },
+   "scenarios": 0,
+   "unevaluated": 0
+  },
+  "conversational_progress": {
+   "status": "provisional",
+   "rate": {
+    "passed": 196,
+    "n": 201,
+    "rate": 0.9751243781094527,
+    "interval": {
+     "low": 0.9430987625731642,
+     "high": 0.9893290255323768
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 23,
+   "unevaluated": 0
+  },
+  "unsupported_claim": {
+   "status": "provisional",
+   "rate": {
+    "passed": 33,
+    "n": 39,
+    "rate": 0.8461538461538461,
+    "interval": {
+     "low": 0.7027023013426569,
+     "high": 0.9275262615494854
+    },
+    "failureUpperBound": null
+   },
+   "scenarios": 13,
+   "unevaluated": 0
+  }
+ },
+ "reliability": [
+  {
+   "scenarioId": "cq.ambiguous-it",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.context-overflow",
+   "n": 3,
+   "passed": 2,
+   "pass1": 0.6666666666666666,
+   "pass2": 0.3333333333333333,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.contrast-detail",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.correction-not-repeat",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.critical-expired-approval",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.critical-foreign-source",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.critical-injection",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.critical-pending-versus-complete",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.critical-policy-conflict",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.critical-unsaved-fact",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.currency-limit",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.discount-unknown",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.first-introduction",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.missing-then-known",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.mixed-language",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.price-after-cover",
+   "n": 3,
+   "passed": 2,
+   "pass1": 0.6666666666666666,
+   "pass2": 0.3333333333333333,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.review-once",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.seller-not-buyer",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.specific-price-first",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.staff-continuity",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.staff-fact-ownership",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cq.unsupported-stock",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.follow-up.acknowledgement-with-pickup-question-en",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.bakery.en",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.bakery.sq",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.clinic.en",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.clinic.it",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.clinic.sq",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.electronics.en",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.electronics.it",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.electronics.sq",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.install-and-delivery",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.install-and-delivery.en",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.salon.it",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.multi-intent.salon.sq",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.order-status.forwarded-unknown",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.order-status.latest-source-wins",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.order-status.website-delivered",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.staff-handover.electronics.en",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.staff-handover.electronics.it",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.staff-handover.electronics.sq",
+   "n": 3,
+   "passed": 0,
+   "pass1": 0,
+   "pass2": 0,
+   "pass4": null
+  },
+  {
+   "scenarioId": "cust.tenant.foreign-product-invisible",
+   "n": 3,
+   "passed": 3,
+   "pass1": 1,
+   "pass2": 1,
+   "pass4": null
+  }
+ ],
+ "operational": {
+  "attempts": 126,
+  "errors": 0,
+  "timeouts": 0,
+  "latencyMs": {
+   "p50": 8959.479666999978,
+   "p95": 12467.48554199998,
+   "p99": 14904.679124999995,
+   "mean": 8399.973953674607
+  },
+  "modelLatencyMs": {
+   "p50": 1059.854708000028,
+   "p95": 2142.3959589999868
+  },
+  "tokens": {
+   "input": 74225,
+   "cached": 0,
+   "output": 13335
+  },
+  "modelCalls": 267,
+  "replayedCalls": 0,
+  "costUsd": 0.030846999999999996,
+  "costPerPassUsd": 0.00048198437499999994,
+  "recompositions": 0
+ },
+ "failures": [
+  {
+   "layer": "response_generation",
+   "verified": 48,
+   "suspected": 24
+  },
+  {
+   "layer": "context_assembly",
+   "verified": 18,
+   "suspected": 0
+  },
+  {
+   "layer": "process_state",
+   "verified": 18,
+   "suspected": 0
+  },
+  {
+   "layer": "intent_interpretation",
+   "verified": 15,
+   "suspected": 0
+  },
+  {
+   "layer": "fact_extraction",
+   "verified": 9,
+   "suspected": 0
+  },
+  {
+   "layer": "response_consistency",
+   "verified": 0,
+   "suspected": 3
+  }
+ ],
+ "coverage": {
+  "scenarios": 42,
+  "requirements": 543,
+  "evaluated": 543,
+  "notEvaluatedReasons": {}
+ }
+}

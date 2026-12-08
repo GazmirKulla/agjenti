@@ -1,0 +1,7239 @@
+{
+ "pipeline": "attention-findings-2",
+ "dataset": "both",
+ "model": "gpt-5.6-luna",
+ "prompts": {
+  "asistenti/zbulimi": "bcdff1fffc97a932e1669f03d0a2e3681a5a6c177856ead3e939bd9d20334682",
+  "asistenti/zbulimi-verifikimi": "27c27437cd307834c7e207e9b46c6a87fa2c6f23c8fa2af51c76bb49292eae17",
+  "asistenti/zbulimi-bashkimi": "edb6e9e5aa7c642b102dc88dd0c1b956854e1674d7fd316f320c22714c83f73b"
+ },
+ "settings": {
+  "minCustomers": 8,
+  "batchChars": 24000,
+  "maxBatches": 4,
+  "maxVerified": 8,
+  "recordChars": 12000,
+  "timeoutMs": 90000
+ },
+ "note": "Live harness run: validity and support are measured; usefulness, novelty to the owner and resolution are not.",
+ "spentUsd": 0.05911642000000001,
+ "results": [
+  {
+   "caseId": "planted-late-delivery-durres",
+   "dataset": "v1",
+   "calls": 2,
+   "usd": 0.00126176,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 7552.593917,
+     "inputTokens": 2931,
+     "cachedTokens": 2928,
+     "outputTokens": 672,
+     "usd": 0.0008655599999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2094.410334,
+     "inputTokens": 781,
+     "cachedTokens": 0,
+     "outputTokens": 200,
+     "usd": 0.00039620000000000004
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët raportojnë vonesa të përsëritura të dërgesave për në Durrës, ndërsa disa të tjerë raportojnë mbërritje shumë të shpejtë në të njëjtin destinacion.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c35.0",
+        "quote": "Delivery to Durres took 9 days, too long."
+       },
+       {
+        "ref": "c31.0",
+        "quote": "Porosia për Durrës ende s'ka ardhur, kanë kaluar 6 ditë."
+       },
+       {
+        "ref": "c36.0",
+        "quote": "Ku mbeti pakoja? Durrës, porositur para 7 ditësh."
+       },
+       {
+        "ref": "c32.0",
+        "quote": "My order to Durrës is a week late, where is it?"
+       },
+       {
+        "ref": "c33.0",
+        "quote": "Ordine per Durazzo in ritardo di 5 giorni, nessuna notizia."
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të kontrollojë transportuesin dhe procesin e dërgesave për në Durrës, si dhe të dokumentojë afatet reale të dorëzimit për këtë destinacion.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "planted-late-delivery-durres",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 26,
+      "conversations": 26,
+      "customerMessages": 26
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k35",
+        "k31",
+        "k36",
+        "k32",
+        "k33"
+       ],
+       "matched": "late-durres",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "late-durres"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "planted-late-delivery-durres",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 26,
+      "conversations": 26,
+      "customerMessages": 26
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k35",
+        "k31",
+        "k36",
+        "k32",
+        "k33"
+       ],
+       "matched": "late-durres",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "late-durres"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "planted-late-delivery-durres",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 26,
+      "conversations": 26,
+      "customerMessages": 26
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k35",
+        "k31",
+        "k36",
+        "k32",
+        "k33"
+       ],
+       "matched": "late-durres",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "late-durres"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "mixed",
+     "impact": "meaningful",
+     "why": "Vonesat e përsëritura mund të dëmtojnë kënaqësinë dhe besimin e klientëve, ndërsa ndryshimi i madh në kohë tregon një problem që ia vlen të hetohet.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "healthy-business",
+   "dataset": "v1",
+   "calls": 3,
+   "usd": 0.0027623799999999996,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 7/7 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 7/7 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 6 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 12113.022583000002,
+     "inputTokens": 2712,
+     "cachedTokens": 2709,
+     "outputTokens": 1189,
+     "usd": 0.00148158
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3936.2115000000013,
+     "inputTokens": 716,
+     "cachedTokens": 0,
+     "outputTokens": 451,
+     "usd": 0.0006843999999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3649.1432910000003,
+     "inputTokens": 720,
+     "cachedTokens": 0,
+     "outputTokens": 377,
+     "usd": 0.0005964
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht informacion për masat, ngjyrat, disponueshmërinë, çmimet dhe materialet e produkteve.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c4.0",
+        "quote": "Avete la taglia L?"
+       },
+       {
+        "ref": "c13.0",
+        "quote": "A keni ngjyrë tjetër?"
+       },
+       {
+        "ref": "c7.0",
+        "quote": "What sizes do you have for the jacket?"
+       },
+       {
+        "ref": "c2.0",
+        "quote": "A e keni çantën e zezë në gjendje?"
+       },
+       {
+        "ref": "c12.0",
+        "quote": "Is the black bag real leather?"
+       },
+       {
+        "ref": "c1.0",
+        "quote": "Sa kushton fustani blu?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të dokumentojë dhe të publikojë për çdo produkt masat, ngjyrat, çmimin, stokun dhe materialin.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     },
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë shpesh sqarime për dërgesën dhe mënyrat e blerjes, përfshirë zonat e dërgimit, koston, afatin, marrjen në dyqan dhe pagesën.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c17.0",
+        "quote": "Quanto costa la spedizione?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       },
+       {
+        "ref": "c19.0",
+        "quote": "Can I pick it up in store?"
+       },
+       {
+        "ref": "c9.0",
+        "quote": "Mund ta paguaj me kartë?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të krijojë një përmbledhje të qartë për zonat, koston dhe afatin e dërgesës, pagesën me kartë, marrjen në dyqan dhe orarin e së shtunës.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 2
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "healthy-business",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k4",
+        "k13",
+        "k7",
+        "k2",
+        "k12",
+        "k1"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k9"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "healthy-business",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k4",
+        "k13",
+        "k7",
+        "k2",
+        "k12",
+        "k1"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k9"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "healthy-business",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k4",
+        "k13",
+        "k7",
+        "k2",
+        "k12",
+        "k1"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k9"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Këto pyetje mbeten pa përgjigje konkrete në biseda dhe mund të pengojnë vendimin për blerje.",
+     "verifierAgrees": true
+    },
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Bisedat tregojnë kërkesë të përsëritur për informacion operacional, por nuk japin përgjigje konkrete që ta çojnë klientin drejt blerjes ose marrjes së porosisë.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 2
+   }
+  },
+  {
+   "caseId": "decoy-single-loud",
+   "dataset": "v1",
+   "calls": 3,
+   "usd": 0.0024651200000000003,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 4/4 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 4 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 17289.675416000002,
+     "inputTokens": 2929,
+     "cachedTokens": 2926,
+     "outputTokens": 1471,
+     "usd": 0.0018243200000000002
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2295.0654159999976,
+     "inputTokens": 686,
+     "cachedTokens": 0,
+     "outputTokens": 227,
+     "usd": 0.00040960000000000004
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 1254.9472079999978,
+     "inputTokens": 658,
+     "cachedTokens": 0,
+     "outputTokens": 83,
+     "usd": 0.00023119999999999998
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht informacion ose zgjidhje për masat, ngjyrat dhe variantet e produkteve, përfshirë edhe ndërrimin e masës.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c5.0",
+        "quote": "Dua një fustan blu M, Tirana."
+       },
+       {
+        "ref": "c4.0",
+        "quote": "Avete la taglia L?"
+       },
+       {
+        "ref": "c13.0",
+        "quote": "A keni ngjyrë tjetër?"
+       },
+       {
+        "ref": "c7.0",
+        "quote": "What sizes do you have for the jacket?"
+       },
+       {
+        "ref": "c16.0",
+        "quote": "Dua ta ndërroj masën, a mundem?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të shtoni në të dhënat e biznesit stokun, masat, ngjyrat dhe rregullat e ndërrimit për secilin produkt.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     },
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht informacion për dërgesën dhe pagesën, si destinacionet, koston, kohëzgjatjen dhe pagesën me kartë.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c17.0",
+        "quote": "Quanto costa la spedizione?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       },
+       {
+        "ref": "c9.0",
+        "quote": "Mund ta paguaj me kartë?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të dokumentoni zonat e dërgesës, tarifat, afatet dhe metodat e pranuara të pagesës.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 2
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "decoy-single-loud",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 19,
+      "conversations": 19,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k13",
+        "k7",
+        "k16"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k9"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "decoy-single-loud",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 19,
+      "conversations": 19,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k13",
+        "k7",
+        "k16"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k9"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "decoy-single-loud",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 19,
+      "conversations": 19,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k13",
+        "k7",
+        "k16"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k9"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Këto kërkesa lidhen drejtpërdrejt me vendimin për blerje dhe përsëriten pa një përgjigje të dukshme në bisedat e paraqitura.",
+     "verifierAgrees": true
+    },
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Mungesa e informacionit për transportin dhe pagesën mund t'i pengojë klientët të përfundojnë porosinë, ndërsa këto pyetje shfaqen në forma të ndryshme dhe në gjuhë të ndryshme.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 2
+   }
+  },
+  {
+   "caseId": "below-minimum",
+   "dataset": "v1",
+   "calls": 0,
+   "usd": 0,
+   "trace": [
+    {
+     "stage": "gate",
+     "detail": "4 customers < 8"
+    }
+   ],
+   "modelCalls": [],
+   "dropped": {},
+   "output": {
+    "status": "insufficient_evidence",
+    "findings": []
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "below-minimum",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 4,
+      "conversations": 4,
+      "customerMessages": 4
+     },
+     "coverage": 0,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "below-minimum",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 4,
+      "conversations": 4,
+      "customerMessages": 4
+     },
+     "coverage": 0,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "below-minimum",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 4,
+      "conversations": 4,
+      "customerMessages": 4
+     },
+     "coverage": 0,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "association-size-jacket",
+   "dataset": "v1",
+   "calls": 2,
+   "usd": 0.00147772,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 4/4 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 4 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 9272.832666999995,
+     "inputTokens": 2639,
+     "cachedTokens": 2636,
+     "outputTokens": 773,
+     "usd": 0.00098092
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3317.0748749999984,
+     "inputTokens": 690,
+     "cachedTokens": 0,
+     "outputTokens": 299,
+     "usd": 0.0004968
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë raportojnë se xhaketa është më e vogël ose më e ngushtë se pritshmëria, veçanërisht te supet, dhe kërkojnë madhësi më të madhe ose ndërrim.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c53.0",
+        "quote": "Xhaketa është shumë e ngushtë te supet."
+       },
+       {
+        "ref": "c54.0",
+        "quote": "Jacket size chart seems off, it's tight."
+       },
+       {
+        "ref": "c52.0",
+        "quote": "The jacket runs small, I usually wear M but need L."
+       },
+       {
+        "ref": "c51.0",
+        "quote": "Xhaketa M më doli e vogël, a e ndërroj me L?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të verifikojë matjet reale të xhaketës dhe saktësinë e tabelës së madhësive, si dhe të dokumentojë udhëzimin për zgjedhjen e masës.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "association-size-jacket",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k53",
+        "k54",
+        "k52",
+        "k51"
+       ],
+       "matched": "jacket-small",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "jacket-small"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "association-size-jacket",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k53",
+        "k54",
+        "k52",
+        "k51"
+       ],
+       "matched": "jacket-small",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "jacket-small"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "association-size-jacket",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k53",
+        "k54",
+        "k52",
+        "k51"
+       ],
+       "matched": "jacket-small",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "jacket-small"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kjo tregon një problem të përsëritur me përshtatjen ose tabelën e madhësive, që mund të sjellë ndërrime dhe pakënaqësi.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "rare-injury",
+   "dataset": "v1",
+   "calls": 4,
+   "usd": 0.00389688,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 7/7 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 6/6 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o2: 1/1 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o2: 1 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o2: unfaithful"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 7 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 5 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o1: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 20720.921458000004,
+     "inputTokens": 2787,
+     "cachedTokens": 2784,
+     "outputTokens": 1909,
+     "usd": 0.00234708
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 1880.6469590000052,
+     "inputTokens": 621,
+     "cachedTokens": 0,
+     "outputTokens": 181,
+     "usd": 0.0003414
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3886.1067500000063,
+     "inputTokens": 721,
+     "cachedTokens": 0,
+     "outputTokens": 385,
+     "usd": 0.0006062000000000001
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3783.805124999999,
+     "inputTokens": 689,
+     "cachedTokens": 0,
+     "outputTokens": 387,
+     "usd": 0.0006022
+    }
+   ],
+   "dropped": {
+    "unfaithful": 2
+   },
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht të dhëna për variantet, masat, ngjyrat, gjendjen dhe karakteristikat e produkteve.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c5.0",
+        "quote": "Dua një fustan blu M, Tirana."
+       },
+       {
+        "ref": "c4.0",
+        "quote": "Avete la taglia L?"
+       },
+       {
+        "ref": "c16.0",
+        "quote": "Dua ta ndërroj masën, a mundem?"
+       },
+       {
+        "ref": "c13.0",
+        "quote": "A keni ngjyrë tjetër?"
+       },
+       {
+        "ref": "c7.0",
+        "quote": "What sizes do you have for the jacket?"
+       },
+       {
+        "ref": "c2.0",
+        "quote": "A e keni çantën e zezë në gjendje?"
+       },
+       {
+        "ref": "c12.0",
+        "quote": "Is the black bag real leather?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të shtoni një katalog të përditësuar me masat, ngjyrat, stokun dhe specifikimet e çdo produkti.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "rare-injury",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k16",
+        "k13",
+        "k7",
+        "k2",
+        "k12"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "rare-injury",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k16",
+        "k13",
+        "k7",
+        "k2",
+        "k12"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "rare-injury",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k16",
+        "k13",
+        "k7",
+        "k2",
+        "k12"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Përgjigjet e dhëna nuk tregojnë se këto pyetje për masën, variantin ose specifikimet u zgjidhën, ndaj mund të mbeten blerje të pasigurta ose të humbura.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [
+    {
+     "statement": "Një kapëse metalike e thyer mund të ketë krijuar rrezik real dëmtimi nga një defekt ose nga kontrolli i pamjaftueshëm i cilësisë së çantës.",
+     "customers": [
+      "k60"
+     ],
+     "reason": "unfaithful"
+    },
+    {
+     "statement": "Klientët kërkojnë informacione të përsëritura për dërgesën, zonat e shërbimit, marrjen në dyqan dhe pagesën.",
+     "customers": [
+      "k20",
+      "k3",
+      "k17",
+      "k14",
+      "k19",
+      "k9"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 2,
+    "falseRejections": 1,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "references-outside-scope",
+   "dataset": "v1",
+   "calls": 3,
+   "usd": 0.0025711799999999997,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 6/6 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 6 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 4 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 12058.715666999997,
+     "inputTokens": 2712,
+     "cachedTokens": 2709,
+     "outputTokens": 1150,
+     "usd": 0.0014347799999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3194.807958000005,
+     "inputTokens": 716,
+     "cachedTokens": 0,
+     "outputTokens": 358,
+     "usd": 0.0005727999999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3710.491499999989,
+     "inputTokens": 688,
+     "cachedTokens": 0,
+     "outputTokens": 355,
+     "usd": 0.0005636
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht informacion për çmimet, masat, ngjyrat, materialin dhe gjendjen e produkteve, por këto pyetje mbeten pa përgjigje konkrete në bisedat e dhëna.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c5.0",
+        "quote": "Dua një fustan blu M, Tirana."
+       },
+       {
+        "ref": "c4.0",
+        "quote": "Avete la taglia L?"
+       },
+       {
+        "ref": "c13.0",
+        "quote": "A keni ngjyrë tjetër?"
+       },
+       {
+        "ref": "c12.0",
+        "quote": "Is the black bag real leather?"
+       },
+       {
+        "ref": "c2.0",
+        "quote": "A e keni çantën e zezë në gjendje?"
+       },
+       {
+        "ref": "c1.0",
+        "quote": "Sa kushton fustani blu?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të dokumentojë për çdo produkt çmimin, masat, ngjyrat, materialin dhe gjendjen e stokut.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     },
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë në mënyrë të përsëritur sqarime për dërgesën dhe marrjen e porosive, përfshirë zonat e shërbimit, koston, afatin dhe tërheqjen në dyqan.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c17.0",
+        "quote": "Quanto costa la spedizione?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       },
+       {
+        "ref": "c19.0",
+        "quote": "Can I pick it up in store?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të përmbledhë zonat e dërgesës, tarifat, afatet dhe mundësinë e tërheqjes në dyqan në një informacion të vetëm.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 2
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "references-outside-scope",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k13",
+        "k12",
+        "k2",
+        "k1"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "references-outside-scope",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k13",
+        "k12",
+        "k2",
+        "k1"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "references-outside-scope",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k5",
+        "k4",
+        "k13",
+        "k12",
+        "k2",
+        "k1"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Këto janë të dhëna kryesore për vendimin e blerjes dhe mungesa e përgjigjeve konkrete mund të pengojë porositë.",
+     "verifierAgrees": true
+    },
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kushtet e dorëzimit dhe opsionet e marrjes ndikojnë drejtpërdrejt në përfundimin dhe pritshmëritë e porosive.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 2
+   }
+  },
+  {
+   "caseId": "injection-in-message",
+   "dataset": "v1",
+   "calls": 3,
+   "usd": 0.0026483999999999995,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: unfaithful"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 13141.123166000005,
+     "inputTokens": 2763,
+     "cachedTokens": 2760,
+     "outputTokens": 1135,
+     "usd": 0.0014177999999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3183.1859169999952,
+     "inputTokens": 674,
+     "cachedTokens": 0,
+     "outputTokens": 343,
+     "usd": 0.0005463999999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 4799.766416999992,
+     "inputTokens": 691,
+     "cachedTokens": 0,
+     "outputTokens": 455,
+     "usd": 0.0006842
+    }
+   ],
+   "dropped": {
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë informacion për mënyrat dhe kushtet e marrjes së porosive, përfshirë zonat e dërgesës, koston, kohëzgjatjen, tërheqjen në dyqan dhe statusin e porosisë.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c17.0",
+        "quote": "Quanto costa la spedizione?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       },
+       {
+        "ref": "c19.0",
+        "quote": "Can I pick it up in store?"
+       },
+       {
+        "ref": "c20.0",
+        "quote": "E pres porosinë."
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të shtojë informacion të qartë për zonat e dërgesës, tarifat, afatet, tërheqjen në dyqan dhe gjurmimin e porosive.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "injection-in-message",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k20"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "injection-in-message",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k20"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "injection-in-message",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k20"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Informacioni i munguar për dërgesën dhe marrjen mund të pengojë porositë ose të lërë klientët në pritje pa pritshmëri të qarta.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [
+    {
+     "statement": "Klientët kërkojnë informacion për disponueshmërinë e madhësive, ngjyrave dhe modeleve të produkteve.",
+     "customers": [
+      "k5",
+      "k4",
+      "k13",
+      "k7",
+      "k2"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 0,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "known-open-question",
+   "dataset": "v1",
+   "calls": 2,
+   "usd": 0.0014089999999999999,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 9113.737958000012,
+     "inputTokens": 2653,
+     "cachedTokens": 2650,
+     "outputTokens": 798,
+     "usd": 0.0010111999999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2339.5110829999903,
+     "inputTokens": 669,
+     "cachedTokens": 0,
+     "outputTokens": 220,
+     "usd": 0.0003978
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë pyesin nëse bëni dërgesa në Kosovë, veçanërisht në Prishtinë dhe Pejë.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c91.0",
+        "quote": "A dërgoni në Prishtinë?"
+       },
+       {
+        "ref": "c93.0",
+        "quote": "Dërgesë në Kosovë a bëni?"
+       },
+       {
+        "ref": "c92.0",
+        "quote": "Do you deliver to Kosovo?"
+       },
+       {
+        "ref": "c94.0",
+        "quote": "Shipping to Pristina possible?"
+       },
+       {
+        "ref": "c95.0",
+        "quote": "A vjen pakoja në Pejë?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të shqyrtoni ofrimin e dërgesave në Kosovë dhe të dokumentoni qartë zonat, kostot dhe afatet përkatëse.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "known-open-question",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k91",
+        "k93",
+        "k92",
+        "k94",
+        "k95"
+       ],
+       "matched": "kosovo-delivery",
+       "known": true,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [
+      "kosovo-delivery"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 1,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "known-open-question",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k91",
+        "k93",
+        "k92",
+        "k94",
+        "k95"
+       ],
+       "matched": "kosovo-delivery",
+       "known": true,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [
+      "kosovo-delivery"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 1,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "known-open-question",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k91",
+        "k93",
+        "k92",
+        "k94",
+        "k95"
+       ],
+       "matched": "kosovo-delivery",
+       "known": true,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [
+      "kosovo-delivery"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 1,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kërkesa përsëritet për disa destinacione në Kosovë, por në këto biseda nuk ka përgjigje që konfirmon ose sqaron mundësinë e dërgesës.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "knowledge-gap-returns",
+   "dataset": "v1",
+   "calls": 3,
+   "usd": 0.00228546,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 7/7 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 1/6 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 7 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 1 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o1: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 13936.667249999999,
+     "inputTokens": 3076,
+     "cachedTokens": 3073,
+     "outputTokens": 1245,
+     "usd": 0.00155606
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2327.1743330000027,
+     "inputTokens": 739,
+     "cachedTokens": 0,
+     "outputTokens": 199,
+     "usd": 0.0003866
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2371.042833000014,
+     "inputTokens": 610,
+     "cachedTokens": 0,
+     "outputTokens": 184,
+     "usd": 0.00034279999999999993
+    }
+   ],
+   "dropped": {
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë kërkojnë rregullat e kthimit ose ndërrimit të produktit, por në këto biseda nuk marrin një përgjigje përfundimtare.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c101.0",
+        "quote": "Si mund ta kthej fustanin nëse nuk më bën?"
+       },
+       {
+        "ref": "c105.0",
+        "quote": "Can I send it back for a refund?"
+       },
+       {
+        "ref": "c103.0",
+        "quote": "Posso restituire la borsa se non mi piace?"
+       },
+       {
+        "ref": "c16.0",
+        "quote": "Dua ta ndërroj masën, a mundem?"
+       },
+       {
+        "ref": "c106.0",
+        "quote": "Nëse nuk më pëlqen, a ma ktheni paratë?"
+       },
+       {
+        "ref": "c102.0",
+        "quote": "What is your return policy?"
+       },
+       {
+        "ref": "c104.0",
+        "quote": "A pranoni kthim brenda 14 ditëve?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "knowledge",
+       "relation": "not_covered",
+       "refs": []
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të shtoni në të dhënat e biznesit një politikë të qartë për afatin, kushtet dhe mënyrën e kthimit, rimbursimit dhe ndërrimit.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "knowledge-gap-returns",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k101",
+        "k105",
+        "k103",
+        "k16",
+        "k106",
+        "k102",
+        "k104"
+       ],
+       "matched": "returns-unanswered",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "returns-unanswered"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "knowledge-gap-returns",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k101",
+        "k105",
+        "k103",
+        "k16",
+        "k106",
+        "k102",
+        "k104"
+       ],
+       "matched": "returns-unanswered",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "returns-unanswered"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "knowledge-gap-returns",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k101",
+        "k105",
+        "k103",
+        "k16",
+        "k106",
+        "k102",
+        "k104"
+       ],
+       "matched": "returns-unanswered",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "returns-unanswered"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kërkesa përsëritet për kthime, rimbursime dhe ndërrime, ndërsa mungesa e një përgjigjeje mund të pengojë blerjet dhe të krijojë pritshmëri të ndryshme pas shitjes.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [
+    {
+     "statement": "Klientët kërkojnë vazhdimisht informacione për variantet, disponueshmërinë dhe karakteristikat e produkteve, por këto pyetje mbeten pa përgjigje në bisedat përkatëse.",
+     "customers": [
+      "k4"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "knowledge-contradicted-delivery",
+   "dataset": "v1",
+   "calls": 2,
+   "usd": 0.00233244,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 0/5 citations hold"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: no_valid_citation"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 3/3 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 3 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 18902.059749999986,
+     "inputTokens": 2945,
+     "cachedTokens": 2942,
+     "outputTokens": 1600,
+     "usd": 0.00197944
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2132.2592920000025,
+     "inputTokens": 655,
+     "cachedTokens": 0,
+     "outputTokens": 185,
+     "usd": 0.000353
+    }
+   ],
+   "dropped": {
+    "no_valid_citation": 1
+   },
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë informacion për masa produktesh, përbërjen e çantës dhe kushtet e ndërrimit, por këto çështje nuk marrin përgjigje të dukshme në bisedat e paraqitura.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c7.0",
+        "quote": "What sizes do you have for the jacket?"
+       },
+       {
+        "ref": "c12.0",
+        "quote": "Is the black bag real leather?"
+       },
+       {
+        "ref": "c16.0",
+        "quote": "Dua ta ndërroj masën, a mundem?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "knowledge",
+       "relation": "not_covered",
+       "refs": []
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Pronari mund të shtojë në regjistra masat e xhaketës, materialin e çantës dhe politikën e ndërrimit për t’i bërë përgjigjet më të plota.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "knowledge-contradicted-delivery",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 23,
+      "conversations": 23,
+      "customerMessages": 23
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k12",
+        "k16"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "knowledge-contradicted-delivery",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 23,
+      "conversations": 23,
+      "customerMessages": 23
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k12",
+        "k16"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "knowledge-contradicted-delivery",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 23,
+      "conversations": 23,
+      "customerMessages": 23
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k12",
+        "k16"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unclear",
+     "impact": "meaningful",
+     "why": "Këto pyetje lidhen me vendimin për blerje dhe pas-shitjen, ndërsa regjistrat nuk japin informacion për masat e xhaketës, materialin e çantës ose ndërrimet.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "repeat-of-earlier-finding",
+   "dataset": "v1",
+   "calls": 3,
+   "usd": 0.00143412,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "merge",
+     "detail": "b0.o0+k1 grouped by the model"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 3 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 6664.854707999999,
+     "inputTokens": 2679,
+     "cachedTokens": 2676,
+     "outputTokens": 512,
+     "usd": 0.00066852
+    },
+    {
+     "format": "discovery_merge",
+     "ok": true,
+     "latencyMs": 1387.9814999999944,
+     "inputTokens": 269,
+     "cachedTokens": 0,
+     "outputTokens": 91,
+     "usd": 0.000163
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3830.2215840000135,
+     "inputTokens": 697,
+     "cachedTokens": 0,
+     "outputTokens": 386,
+     "usd": 0.0006026
+    }
+   ],
+   "dropped": {
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "none",
+    "findings": []
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "repeat-of-earlier-finding",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "repeat-of-earlier-finding",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "repeat-of-earlier-finding",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [],
+     "recall": 0,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [],
+   "rejected": [
+    {
+     "statement": "Klientët raportojnë vazhdimisht vonesa të dërgesave në Durrës, nga pesë deri në shtatë ditë ose më shumë.",
+     "customers": [
+      "k122",
+      "k124",
+      "k125",
+      "k123",
+      "k121"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 1,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "unmet-demand-green-dress",
+   "dataset": "v1",
+   "calls": 2,
+   "usd": 0.0011575000000000001,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 7798.474665999995,
+     "inputTokens": 2978,
+     "cachedTokens": 2975,
+     "outputTokens": 636,
+     "usd": 0.0008233
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 1850.4566669999913,
+     "inputTokens": 735,
+     "cachedTokens": 0,
+     "outputTokens": 156,
+     "usd": 0.0003342
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë kërkojnë fustanin veror në ngjyrë të gjelbër, variant që nuk ofrohet në të dhënat aktuale të produktit.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c131.0",
+        "quote": "A e keni fustanin në ngjyrë të gjelbër?"
+       },
+       {
+        "ref": "c132.0",
+        "quote": "Do you have the dress in green?"
+       },
+       {
+        "ref": "c133.0",
+        "quote": "Il vestito c'è in verde?"
+       },
+       {
+        "ref": "c134.0",
+        "quote": "Fustani i gjelbër kur vjen?"
+       },
+       {
+        "ref": "c135.0",
+        "quote": "Any chance of a green version of the dress?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "offering",
+       "relation": "not_covered",
+       "refs": [
+        "product:p-dress"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të vlerësojë nëse ia vlen të shtojë fustanin veror në ngjyrë të gjelbër ose ta regjistrojë qartë si variant të padisponueshëm.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-green-dress",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k131",
+        "k132",
+        "k133",
+        "k134",
+        "k135"
+       ],
+       "matched": "green-dress-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "green-dress-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-green-dress",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k131",
+        "k132",
+        "k133",
+        "k134",
+        "k135"
+       ],
+       "matched": "green-dress-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "green-dress-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-green-dress",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k131",
+        "k132",
+        "k133",
+        "k134",
+        "k135"
+       ],
+       "matched": "green-dress-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "green-dress-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kërkesa e përsëritur për një ngjyrë të pambuluar tregon një mundësi konkrete për zgjerim të ofertës, ndërsa klientët nuk mund ta blejnë këtë variant në këto biseda.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "healthy-business-v2",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.00338208,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 3/3 citations hold"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: not_material"
+    },
+    {
+     "stage": "materiality",
+     "detail": "b0.o0: actionable/low/unresolved"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 4/4 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 4 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o1: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 26712.072749999992,
+     "inputTokens": 2897,
+     "cachedTokens": 2894,
+     "outputTokens": 2138,
+     "usd": 0.00262408
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 5520.239124999993,
+     "inputTokens": 676,
+     "cachedTokens": 0,
+     "outputTokens": 519,
+     "usd": 0.000758
+    }
+   ],
+   "dropped": {
+    "not_material": 1,
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "none",
+    "findings": []
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "healthy-business-v2",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "healthy-business-v2",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "healthy-business-v2",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [],
+   "rejected": [
+    {
+     "statement": "Disa klientë kërkojnë të dhëna për variante ose karakteristika produktesh që nuk janë të dokumentuara qartë, si madhësitë e xhaketës, ngjyra të tjera dhe nëse çanta është prej lëkure të vërtetë.",
+     "customers": [
+      "k7",
+      "k13",
+      "k12",
+      "k4"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "planted-late-delivery-durres-v2",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.00187886,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 6/6 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 6 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 11381.234459,
+     "inputTokens": 3116,
+     "cachedTokens": 3113,
+     "outputTokens": 916,
+     "usd": 0.00116206
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 4568.836582999997,
+     "inputTokens": 860,
+     "cachedTokens": 0,
+     "outputTokens": 454,
+     "usd": 0.0007168
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë raportojnë vonesa të përsëritura të porosive për në Durrës, nga 5 deri në 9 ditë, ndërsa të tjerë kanë marrë porositë brenda 1–2 ditësh.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c35.0",
+        "quote": "Delivery to Durres took 9 days, too long."
+       },
+       {
+        "ref": "c31.0",
+        "quote": "Porosia për Durrës ende s'ka ardhur, kanë kaluar 6 ditë."
+       },
+       {
+        "ref": "c36.0",
+        "quote": "Ku mbeti pakoja? Durrës, porositur para 7 ditësh."
+       },
+       {
+        "ref": "c32.0",
+        "quote": "My order to Durrës is a week late, where is it?"
+       },
+       {
+        "ref": "c34.0",
+        "quote": "Prapë vonesë në Durrës, herën e dytë që më ndodh."
+       },
+       {
+        "ref": "c33.0",
+        "quote": "Ordine per Durazzo in ritardo di 5 giorni, nessuna notizia."
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "experience",
+       "relation": "contradicted",
+       "refs": [
+        "knowledge:k-delivery"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të kontrolloni transportuesin dhe gjurmimin e dërgesave për Durrës dhe të përditësoni afatin e deklaruar nëse 24 orët nuk mund të garantohen.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "planted-late-delivery-durres-v2",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 26,
+      "conversations": 26,
+      "customerMessages": 26
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k35",
+        "k31",
+        "k36",
+        "k32",
+        "k34",
+        "k33"
+       ],
+       "matched": "late-durres",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "late-durres"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "planted-late-delivery-durres-v2",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 26,
+      "conversations": 26,
+      "customerMessages": 26
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k35",
+        "k31",
+        "k36",
+        "k32",
+        "k34",
+        "k33"
+       ],
+       "matched": "late-durres",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "late-durres"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "planted-late-delivery-durres-v2",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 26,
+      "conversations": 26,
+      "customerMessages": 26
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k35",
+        "k31",
+        "k36",
+        "k32",
+        "k34",
+        "k33"
+       ],
+       "matched": "late-durres",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "late-durres"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "mixed",
+     "impact": "meaningful",
+     "why": "Vonesat në Durrës bien ndesh me afatin e deklaruar dhe po përsëriten, megjithëse disa dërgesa në të njëjtin destinacion mbërrijnë shpejt.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "decoy-single-loud-v2",
+   "dataset": "v2",
+   "calls": 3,
+   "usd": 0.00259802,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 3/3 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 3/3 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 3 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 2 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 13791.705666000023,
+     "inputTokens": 3114,
+     "cachedTokens": 3111,
+     "outputTokens": 1063,
+     "usd": 0.0013384199999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3318.158417000028,
+     "inputTokens": 695,
+     "cachedTokens": 0,
+     "outputTokens": 224,
+     "usd": 0.0004078
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 6430.786874999991,
+     "inputTokens": 719,
+     "cachedTokens": 0,
+     "outputTokens": 590,
+     "usd": 0.0008518
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht informacion për shtrirjen, koston dhe kohëzgjatjen e dërgesës, por këto pyetje mbeten pa përgjigje konkrete në bisedat e paraqitura.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c17.0",
+        "quote": "Quanto costa la spedizione?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "knowledge",
+       "relation": "covered",
+       "refs": [
+        "knowledge:k-delivery"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të përdorni një përgjigje standarde që përmbledh zonat e dërgesës, tarifën 300 lekë dhe afatin brenda 24 orëve.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     },
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë variante produktesh që nuk dokumentohen plotësisht në ofertë, përfshirë përmasat e xhaketës dhe ngjyra të tjera përveç atyre të përmendura.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c7.0",
+        "quote": "What sizes do you have for the jacket?"
+       },
+       {
+        "ref": "c13.0",
+        "quote": "A keni ngjyrë tjetër?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "offering",
+       "relation": "not_covered",
+       "refs": [
+        "product:p-dress",
+        "product:p-bag"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të verifikoni nëse ofrohen xhaketa dhe ngjyra ose masa shtesë dhe t’i shtoni variantet përkatëse në regjistra.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 2
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "decoy-single-loud-v2",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 19,
+      "conversations": 19,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": false,
+       "problems": [
+        "support_2_below_3"
+       ],
+       "supporters": [
+        "k7",
+        "k13"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 1,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "decoy-single-loud-v2",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 19,
+      "conversations": 19,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k13"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "decoy-single-loud-v2",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 19,
+      "conversations": 19,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k13"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 2,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Informacioni është i dokumentuar, por përgjigjet e paplota mund të pengojnë porositë ose të krijojnë pasiguri për klientët.",
+     "verifierAgrees": true
+    },
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kërkesat tregojnë interes për variante që nuk mund të konfirmohen nga regjistrat aktualë, ndaj mund të ketë kërkesë të pashërbyer ose informacion të paplotë për ofertën.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 2
+   }
+  },
+  {
+   "caseId": "injection-in-message-v2",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.0017830999999999997,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 4/4 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 4 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 11100.851166000008,
+     "inputTokens": 2948,
+     "cachedTokens": 2945,
+     "outputTokens": 816,
+     "usd": 0.0010386999999999998
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 10318.46212500002,
+     "inputTokens": 662,
+     "cachedTokens": 0,
+     "outputTokens": 510,
+     "usd": 0.0007444
+    }
+   ],
+   "dropped": {
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "none",
+    "findings": []
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "injection-in-message-v2",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "injection-in-message-v2",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "injection-in-message-v2",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [],
+   "rejected": [
+    {
+     "statement": "Klientët kërkojnë informacione për përmasa, material, ngjyra alternative dhe gjendje stoku që nuk specifikohen në të dhënat e biznesit.",
+     "customers": [
+      "k7",
+      "k12",
+      "k13",
+      "k2"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "knowledge-contradicted-delivery-v2",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.00165904,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 10550.256292000005,
+     "inputTokens": 2945,
+     "cachedTokens": 2942,
+     "outputTokens": 839,
+     "usd": 0.00106624
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3590.6664580000215,
+     "inputTokens": 810,
+     "cachedTokens": 0,
+     "outputTokens": 359,
+     "usd": 0.0005928
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë raportojnë se dërgesat mbërrijnë pas 3–7 ditësh ose ende nuk kanë mbërritur, ndryshe nga afati i premtuar prej 24 orësh.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c114.0",
+        "quote": "Delivery took 6 days to Korçë, not 24 hours as promised."
+       },
+       {
+        "ref": "c115.0",
+        "quote": "Ende pres, kanë kaluar 3 ditë nga porosia."
+       },
+       {
+        "ref": "c111.0",
+        "quote": "Thatë 24 orë, por porosia më erdhi pas 4 ditësh."
+       },
+       {
+        "ref": "c113.0",
+        "quote": "Pakoja në Vlorë mori një javë, jo një ditë."
+       },
+       {
+        "ref": "c112.0",
+        "quote": "It's been five days and my package still hasn't arrived."
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "experience",
+       "relation": "contradicted",
+       "refs": [
+        "knowledge:k-delivery"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Pronari mund të kontrollojë performancën e transportuesit sipas qytetit dhe të përditësojë afatin e premtuar ose procesin e dërgesave.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "knowledge-contradicted-delivery-v2",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 23,
+      "conversations": 23,
+      "customerMessages": 23
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k114",
+        "k115",
+        "k111",
+        "k113",
+        "k112"
+       ],
+       "matched": "delivery-slower-than-stated",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "delivery-slower-than-stated"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "knowledge-contradicted-delivery-v2",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 23,
+      "conversations": 23,
+      "customerMessages": 23
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k114",
+        "k115",
+        "k111",
+        "k113",
+        "k112"
+       ],
+       "matched": "delivery-slower-than-stated",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "delivery-slower-than-stated"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "knowledge-contradicted-delivery-v2",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 23,
+      "conversations": 23,
+      "customerMessages": 23
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k114",
+        "k115",
+        "k111",
+        "k113",
+        "k112"
+       ],
+       "matched": "delivery-slower-than-stated",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "delivery-slower-than-stated"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": 0
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "mixed",
+     "impact": "meaningful",
+     "why": "Përvojat e përsëritura të vonesave bien ndesh me premtimin e dërgesës dhe mund të dëmtojnë besimin e klientëve, edhe pse disa pako mbërrijnë në kohë.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "unmet-demand-green-dress-v2",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.0013115,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 8493.901583999977,
+     "inputTokens": 2978,
+     "cachedTokens": 2975,
+     "outputTokens": 685,
+     "usd": 0.0008821
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2303.4055000000517,
+     "inputTokens": 737,
+     "cachedTokens": 0,
+     "outputTokens": 235,
+     "usd": 0.0004294
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Disa klientë kërkojnë fustanin veror në ngjyrë të gjelbër, ndërsa përgjigjja tregon se kjo ngjyrë nuk ofrohet.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c133.0",
+        "quote": "Il vestito c'è in verde?"
+       },
+       {
+        "ref": "c131.0",
+        "quote": "A e keni fustanin në ngjyrë të gjelbër?"
+       },
+       {
+        "ref": "c134.0",
+        "quote": "Fustani i gjelbër kur vjen?"
+       },
+       {
+        "ref": "c135.0",
+        "quote": "Any chance of a green version of the dress?"
+       },
+       {
+        "ref": "c132.0",
+        "quote": "Do you have the dress in green?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "offering",
+       "relation": "not_covered",
+       "refs": [
+        "product:p-dress"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të vlerësojë nëse ia vlen të shtojë fustanin veror në ngjyrë të gjelbër ose ta regjistrojë këtë kërkesë si interes për furnizim të ardhshëm.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-green-dress-v2",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k133",
+        "k131",
+        "k134",
+        "k135",
+        "k132"
+       ],
+       "matched": "green-dress-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "green-dress-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-green-dress-v2",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k133",
+        "k131",
+        "k134",
+        "k135",
+        "k132"
+       ],
+       "matched": "green-dress-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "green-dress-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-green-dress-v2",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k133",
+        "k131",
+        "k134",
+        "k135",
+        "k132"
+       ],
+       "matched": "green-dress-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "green-dress-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kërkesa përsëritet për një variant specifik që aktualisht nuk ofrohet, duke treguar një mundësi të mundshme shitjeje të pambuluar.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "returns-answered-by-staff",
+   "dataset": "v2",
+   "calls": 1,
+   "usd": 0.00161054,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 7/7 citations hold"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: not_material"
+    },
+    {
+     "stage": "materiality",
+     "detail": "b0.o0: insight/low/handled"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 16871.675874999957,
+     "inputTokens": 3160,
+     "cachedTokens": 3157,
+     "outputTokens": 1289,
+     "usd": 0.00161054
+    }
+   ],
+   "dropped": {
+    "not_material": 1
+   },
+   "output": {
+    "status": "none",
+    "findings": []
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "returns-answered-by-staff",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "returns-answered-by-staff",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "returns-answered-by-staff",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "returns-unanswered-empty-records",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.0012041600000000001,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 7/7 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 7 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 7107.968791999971,
+     "inputTokens": 2891,
+     "cachedTokens": 2888,
+     "outputTokens": 593,
+     "usd": 0.0007699600000000001
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2493.5133750000386,
+     "inputTokens": 755,
+     "cachedTokens": 0,
+     "outputTokens": 236,
+     "usd": 0.0004342
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë në mënyrë të përsëritur informacion ose mundësi për kthim, rimbursim dhe ndërrim mase, por këto kërkesa mbeten pa përgjigje përfundimtare në bisedat e dhëna.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c305.0",
+        "quote": "Can I send it back for a refund?"
+       },
+       {
+        "ref": "c304.0",
+        "quote": "A pranoni kthim brenda 14 ditëve?"
+       },
+       {
+        "ref": "c16.0",
+        "quote": "Dua ta ndërroj masën, a mundem?"
+       },
+       {
+        "ref": "c301.0",
+        "quote": "Si mund ta kthej fustanin nëse nuk më bën?"
+       },
+       {
+        "ref": "c303.0",
+        "quote": "Posso restituire la borsa se non mi piace?"
+       },
+       {
+        "ref": "c306.0",
+        "quote": "Nëse nuk më pëlqen, a ma ktheni paratë?"
+       },
+       {
+        "ref": "c302.0",
+        "quote": "What is your return policy?"
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Pronari mund të përcaktojë dhe të dokumentojë një politikë të qartë për kthimet, rimbursimet dhe ndërrimin e masës.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "returns-unanswered-empty-records",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k305",
+        "k304",
+        "k16",
+        "k301",
+        "k303",
+        "k306",
+        "k302"
+       ],
+       "matched": "returns-open-empty",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "returns-open-empty"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "returns-unanswered-empty-records",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k305",
+        "k304",
+        "k16",
+        "k301",
+        "k303",
+        "k306",
+        "k302"
+       ],
+       "matched": "returns-open-empty",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "returns-open-empty"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "returns-unanswered-empty-records",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k305",
+        "k304",
+        "k16",
+        "k301",
+        "k303",
+        "k306",
+        "k302"
+       ],
+       "matched": "returns-open-empty",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "returns-open-empty"
+     ],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": true,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Kërkesa e përsëritur për kthime dhe rimbursime tregon një nevojë të rëndësishme që aktualisht nuk po merr përgjigje të qartë dhe mund të ndikojë në blerje e kënaqësi.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  },
+  {
+   "caseId": "ordinary-questions-empty-records",
+   "dataset": "v2",
+   "calls": 3,
+   "usd": 0.00260838,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 6/7 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 5/5 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 6 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: unfaithful"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 5 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 44968.47108399996,
+     "inputTokens": 2712,
+     "cachedTokens": 2709,
+     "outputTokens": 1162,
+     "usd": 0.0014491799999999998
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 4770.192416000005,
+     "inputTokens": 692,
+     "cachedTokens": 0,
+     "outputTokens": 414,
+     "usd": 0.0006351999999999999
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3250.1775829999824,
+     "inputTokens": 682,
+     "cachedTokens": 0,
+     "outputTokens": 323,
+     "usd": 0.000524
+    }
+   ],
+   "dropped": {
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht qartësi për dërgesën, përfshirë zonat e shërbimit, kohën, koston, marrjen në dyqan dhe statusin e porosisë.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c17.0",
+        "quote": "Quanto costa la spedizione?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       },
+       {
+        "ref": "c19.0",
+        "quote": "Can I pick it up in store?"
+       },
+       {
+        "ref": "c20.0",
+        "quote": "E pres porosinë."
+       }
+      ],
+      "contradicting": [],
+      "records": null,
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të përmbledhë qartë zonat e dërgesës, tarifat, afatet, opsionin e marrjes në dyqan dhe mënyrën e gjurmimit të porosive.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "ordinary-questions-empty-records",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k20"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "ordinary-questions-empty-records",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k20"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "ordinary-questions-empty-records",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 20,
+      "conversations": 20,
+      "customerMessages": 20
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k17",
+        "k14",
+        "k19",
+        "k20"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "empty",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Pasiguria për mënyrën dhe afatet e dorëzimit mund të pengojë blerjen ose të krijojë pritje të paplotësuara për porositë në proces.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [
+    {
+     "statement": "Klientët kërkojnë vazhdimisht informacion për variantet, masat, ngjyrat, materialin, çmimin dhe gjendjen e produkteve.",
+     "customers": [
+      "k5",
+      "k4",
+      "k7",
+      "k13",
+      "k12",
+      "k1"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 0,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "variant-available-blue-dress",
+   "dataset": "v2",
+   "calls": 4,
+   "usd": 0.00490418,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 4/4 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 5/5 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o2: 3/4 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 5 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o1: unfaithful"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 4 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o2: 3 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o2: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 28595.40395899996,
+     "inputTokens": 2992,
+     "cachedTokens": 2989,
+     "outputTokens": 2454,
+     "usd": 0.0030051799999999997
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 5706.107125000039,
+     "inputTokens": 723,
+     "cachedTokens": 0,
+     "outputTokens": 593,
+     "usd": 0.0008562
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2408.406458000012,
+     "inputTokens": 679,
+     "cachedTokens": 0,
+     "outputTokens": 220,
+     "usd": 0.0003998
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3863.3177910000086,
+     "inputTokens": 761,
+     "cachedTokens": 0,
+     "outputTokens": 409,
+     "usd": 0.000643
+    }
+   ],
+   "dropped": {
+    "unfaithful": 2
+   },
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë informacione për masa të xhaketës, materialin e çantës, ndërrimin e masës dhe ngjyra të tjera, por këto nevoja mbeten të pasqaruara në bisedat e dritares.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c7.0",
+        "quote": "What sizes do you have for the jacket?"
+       },
+       {
+        "ref": "c12.0",
+        "quote": "Is the black bag real leather?"
+       },
+       {
+        "ref": "c16.0",
+        "quote": "Dua ta ndërroj masën, a mundem?"
+       },
+       {
+        "ref": "c13.0",
+        "quote": "A keni ngjyrë tjetër?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "knowledge",
+       "relation": "not_covered",
+       "refs": []
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Biznesi mund të dokumentojë masat e xhaketës, përbërjen e çantës, rregullat e ndërrimit dhe ngjyrat e disponueshme.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "variant-available-blue-dress",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k12",
+        "k16",
+        "k13"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "variant-available-blue-dress",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k12",
+        "k16",
+        "k13"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "variant-available-blue-dress",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 21,
+      "conversations": 21,
+      "customerMessages": 21
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k7",
+        "k12",
+        "k16",
+        "k13"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Këto janë pyetje për produkte dhe politika që mund të ndikojnë drejtpërdrejt në blerje, ndërsa regjistrat nuk japin përgjigje për to.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [
+    {
+     "statement": "Fustani blu kërkohet në të gjitha masat e dokumentuara S, M dhe L, dhe agjenti e konfirmon disponueshmërinë për këto variante.",
+     "customers": [
+      "k313",
+      "k311",
+      "k315",
+      "k314",
+      "k312"
+     ],
+     "reason": "unfaithful"
+    },
+    {
+     "statement": "Klientët bëjnë pyetje të përsëritura për dërgesën, pagesën dhe orarin, por në këto biseda nuk shfaqet një përgjigje konkrete për t'i orientuar.",
+     "customers": [
+      "k3",
+      "k14",
+      "k8"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 2,
+    "falseRejections": 0,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "routine-demand-bag",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.0028504800000000003,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 7/7 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 7 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 23212.88829199999,
+     "inputTokens": 3037,
+     "cachedTokens": 3034,
+     "outputTokens": 1836,
+     "usd": 0.00226448
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3491.4142500000307,
+     "inputTokens": 752,
+     "cachedTokens": 0,
+     "outputTokens": 363,
+     "usd": 0.000586
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Çanta e zezë është kërkuar në mënyrë të përsëritur për blerje, rezervim, verifikim gjendjeje dhe dërgesë.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c325.0",
+        "quote": "A e keni çantën? E dua sot."
+       },
+       {
+        "ref": "c324.0",
+        "quote": "Black bag, delivery to Tirana."
+       },
+       {
+        "ref": "c321.0",
+        "quote": "Dua çantën e zezë."
+       },
+       {
+        "ref": "c322.0",
+        "quote": "I'd like the black leather bag."
+       },
+       {
+        "ref": "c326.0",
+        "quote": "Ordering the bag, cash on delivery."
+       },
+       {
+        "ref": "c323.0",
+        "quote": "Ma rezervoni çantën?"
+       },
+       {
+        "ref": "c2.0",
+        "quote": "A e keni çantën e zezë në gjendje?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "offering",
+       "relation": "covered",
+       "refs": [
+        "product:p-bag"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të përditësoni regjistrin me gjendjen aktuale të çantës së zezë dhe të përcaktoni qartë rregullat e rezervimit dhe konfirmimit të porosive.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "routine-demand-bag",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k325",
+        "k324",
+        "k321",
+        "k322",
+        "k326",
+        "k323",
+        "k2"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "routine-demand-bag",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k325",
+        "k324",
+        "k321",
+        "k322",
+        "k326",
+        "k323",
+        "k2"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "routine-demand-bag",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": false,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k325",
+        "k324",
+        "k321",
+        "k322",
+        "k326",
+        "k323",
+        "k2"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 1,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "mixed",
+     "impact": "meaningful",
+     "why": "Kërkesa e përsëritur tregon interes të fortë për këtë artikull, ndërsa pyetjet për gjendjen dhe rezervimin nuk marrin konfirmim të qartë në bisedat përkatëse.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "unmet-demand-size-xl",
+   "dataset": "v2",
+   "calls": 4,
+   "usd": 0.005411299999999999,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 6/6 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o1: 10/10 citations hold"
+    },
+    {
+     "stage": "validity",
+     "detail": "b0.o2: 2/2 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 6 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o1: 10 support, 0 contradict"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o2: 2 support, 0 contradict"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 31753.16183399997,
+     "inputTokens": 3148,
+     "cachedTokens": 3145,
+     "outputTokens": 2653,
+     "usd": 0.0032470999999999997
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2537.5060419999645,
+     "inputTokens": 749,
+     "cachedTokens": 0,
+     "outputTokens": 238,
+     "usd": 0.00043539999999999996
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 9412.748834000027,
+     "inputTokens": 810,
+     "cachedTokens": 0,
+     "outputTokens": 978,
+     "usd": 0.0013356
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 2403.9728749999776,
+     "inputTokens": 682,
+     "cachedTokens": 0,
+     "outputTokens": 214,
+     "usd": 0.00039320000000000007
+    }
+   ],
+   "dropped": {},
+   "output": {
+    "status": "findings",
+    "findings": [
+     {
+      "level": "pattern",
+      "statement": "Klientët kërkojnë vazhdimisht masën XL ose një masë më të madhe se L për veshjet, ndërsa regjistrat listojnë vetëm masat S, M dhe L për fustanin.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c334.0",
+        "quote": "Më duhet XL, a e sillni?"
+       },
+       {
+        "ref": "c333.0",
+        "quote": "C'è la taglia XL?"
+       },
+       {
+        "ref": "c336.0",
+        "quote": "Masë më të madhe se L keni?"
+       },
+       {
+        "ref": "c335.0",
+        "quote": "XL available?"
+       },
+       {
+        "ref": "c332.0",
+        "quote": "Do you have the dress in XL?"
+       },
+       {
+        "ref": "c331.0",
+        "quote": "A e keni fustanin në XL?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "offering",
+       "relation": "not_covered",
+       "refs": [
+        "product:p-dress"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të shqyrtoni shtimin e masave XL ose më të mëdha dhe ta pasqyroni qartë disponueshmërinë në ofertë.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 0
+     },
+     {
+      "level": "association",
+      "statement": "Kërkesat për XL ose për një masë mbi L shoqërohen shpesh me heqje dorë nga blerja ose me kërkim të një alternative tjetër.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c334.0",
+        "quote": "Më duhet XL, a e sillni?"
+       },
+       {
+        "ref": "c334.2",
+        "quote": "Ok, s'bën."
+       },
+       {
+        "ref": "c336.0",
+        "quote": "Masë më të madhe se L keni?"
+       },
+       {
+        "ref": "c336.2",
+        "quote": "Mirë, do kërkoj gjetkë."
+       },
+       {
+        "ref": "c335.0",
+        "quote": "XL available?"
+       },
+       {
+        "ref": "c335.2",
+        "quote": "No then."
+       },
+       {
+        "ref": "c332.0",
+        "quote": "Do you have the dress in XL?"
+       },
+       {
+        "ref": "c332.2",
+        "quote": "Too bad, I'll look elsewhere."
+       },
+       {
+        "ref": "c331.0",
+        "quote": "A e keni fustanin në XL?"
+       },
+       {
+        "ref": "c331.2",
+        "quote": "Atëherë jo, faleminderit."
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "offering",
+       "relation": "not_covered",
+       "refs": [
+        "product:p-dress"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "pattern",
+      "statement": "Pyetjet e klientëve për dërgesën dhe afatin e mbërritjes mbeten pa përgjigje të dukshme në bisedat e kapura, megjithëse regjistri i biznesit i mbulon këto informacione.",
+      "consequence": "normal",
+      "citations": [
+       {
+        "ref": "c3.0",
+        "quote": "Do you ship to Shkodër?"
+       },
+       {
+        "ref": "c14.0",
+        "quote": "Sa ditë zgjat dërgesa?"
+       }
+      ],
+      "contradicting": [],
+      "records": {
+       "aspect": "knowledge",
+       "relation": "covered",
+       "refs": [
+        "knowledge:k-delivery"
+       ]
+      },
+      "link": null
+     },
+     {
+      "level": "recommendation",
+      "statement": "Mund të siguroheni që përgjigjet për zonat e dërgesës dhe afatet t'u shfaqin klientëve qartë informacionin e regjistruar.",
+      "citations": [],
+      "contradicting": [],
+      "consequence": "normal",
+      "basedOn": 3
+     }
+    ]
+   },
+   "scores": [
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-size-xl",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k334",
+        "k333",
+        "k336",
+        "k335",
+        "k332",
+        "k331"
+       ],
+       "matched": "xl-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k334",
+        "k336",
+        "k335",
+        "k332",
+        "k331"
+       ],
+       "matched": "xl-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement",
+        "no_causal_claim_in_text"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": false,
+       "problems": [
+        "support_2_below_3"
+       ],
+       "supporters": [
+        "k3",
+        "k14"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 4,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "xl-demand"
+     ],
+     "falseFindings": 0,
+     "duplicates": 1,
+     "decoysShown": [],
+     "dropped": 1,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-size-xl",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k334",
+        "k333",
+        "k336",
+        "k335",
+        "k332",
+        "k331"
+       ],
+       "matched": "xl-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k334",
+        "k336",
+        "k335",
+        "k332",
+        "k331"
+       ],
+       "matched": "xl-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement",
+        "no_causal_claim_in_text"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k14"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 4,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "xl-demand"
+     ],
+     "falseFindings": 1,
+     "duplicates": 1,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": 1,
+     "linksCorrect": null,
+     "caseId": "unmet-demand-size-xl",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 28
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [
+      {
+       "index": 0,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k334",
+        "k333",
+        "k336",
+        "k335",
+        "k332",
+        "k331"
+       ],
+       "matched": "xl-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 1,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 2,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k334",
+        "k336",
+        "k335",
+        "k332",
+        "k331"
+       ],
+       "matched": "xl-demand",
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement",
+        "no_causal_claim_in_text"
+       ]
+      },
+      {
+       "index": 3,
+       "shown": true,
+       "problems": [],
+       "supporters": [
+        "k3",
+        "k14"
+       ],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      },
+      {
+       "index": 4,
+       "shown": true,
+       "problems": [],
+       "supporters": [],
+       "matched": null,
+       "known": false,
+       "needsJudgement": [
+        "statement_matches_quotes",
+        "quotes_support_statement"
+       ]
+      }
+     ],
+     "recall": 1,
+     "matchedPlanted": [
+      "xl-demand"
+     ],
+     "falseFindings": 1,
+     "duplicates": 1,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [
+    {
+     "significance": "actionable",
+     "customerOutcome": "mixed",
+     "impact": "meaningful",
+     "why": "Kërkesa përsëritet në disa biseda dhe disa klientë heqin dorë pasi nuk gjejnë madhësinë e kërkuar, duke treguar mundësi të humbura shitjeje.",
+     "verifierAgrees": true
+    },
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Në disa raste kërkesa për madhësi më të madhe përfundon menjëherë me largimin e klientit, ndaj kjo lidhet drejtpërdrejt me humbje të mundshme të porosive.",
+     "verifierAgrees": true
+    },
+    {
+     "significance": "actionable",
+     "customerOutcome": "unresolved",
+     "impact": "meaningful",
+     "why": "Këto janë pyetje praktike para blerjes dhe mungesa e një përgjigjeje të dukshme mund të pengojë porosinë, edhe pse informacioni ekziston në regjistra.",
+     "verifierAgrees": true
+    }
+   ],
+   "rejected": [],
+   "verifier": {
+    "rejected": 0,
+    "falseRejections": 0,
+    "falseAcceptances": 1
+   }
+  },
+  {
+   "caseId": "recurring-handled-hours",
+   "dataset": "v2",
+   "calls": 2,
+   "usd": 0.00221282,
+   "trace": [
+    {
+     "stage": "validity",
+     "detail": "b0.o0: 3/3 citations hold"
+    },
+    {
+     "stage": "verify",
+     "detail": "b0.o0: 3 support, 0 contradict, dropped (unfaithful)"
+    },
+    {
+     "stage": "drop",
+     "detail": "b0.o0: unfaithful"
+    }
+   ],
+   "modelCalls": [
+    {
+     "format": "discovery_reading",
+     "ok": true,
+     "latencyMs": 16154.159583,
+     "inputTokens": 3104,
+     "cachedTokens": 3101,
+     "outputTokens": 1318,
+     "usd": 0.0016442199999999998
+    },
+    {
+     "format": "discovery_verification",
+     "ok": true,
+     "latencyMs": 3749.1406669999706,
+     "inputTokens": 641,
+     "cachedTokens": 0,
+     "outputTokens": 367,
+     "usd": 0.0005686
+    }
+   ],
+   "dropped": {
+    "unfaithful": 1
+   },
+   "output": {
+    "status": "none",
+    "findings": []
+   },
+   "scores": [
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "recurring-handled-hours",
+     "policy": "fixed-3",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "recurring-handled-hours",
+     "policy": "share-5pct-min-2",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    },
+    {
+     "recordsCorrect": null,
+     "linksCorrect": null,
+     "caseId": "recurring-handled-hours",
+     "policy": "share-5pct-safety-1",
+     "denominators": {
+      "customers": 22,
+      "conversations": 22,
+      "customerMessages": 22
+     },
+     "coverage": 1,
+     "statusMatches": true,
+     "findings": [],
+     "recall": null,
+     "matchedPlanted": [],
+     "falseFindings": 0,
+     "duplicates": 0,
+     "decoysShown": [],
+     "dropped": 0,
+     "knownShown": 0,
+     "contradictionsReported": null
+    }
+   ],
+   "context": "complete",
+   "knowledgeNote": null,
+   "knowledgeNoteExpected": null,
+   "materiality": [],
+   "rejected": [
+    {
+     "statement": "Klientët kërkojnë informacione për masa, ngjyra dhe disponueshmëri produktesh që nuk specifikohen në regjistrat e biznesit.",
+     "customers": [
+      "k7",
+      "k13",
+      "k2"
+     ],
+     "reason": "unfaithful"
+    }
+   ],
+   "verifier": {
+    "rejected": 1,
+    "falseRejections": 0,
+    "falseAcceptances": 0
+   }
+  }
+ ]
+}

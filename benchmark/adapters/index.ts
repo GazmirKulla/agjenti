@@ -4,6 +4,7 @@ import type { Adapter } from "./types";
 import { assistantAdapter } from "./assistant";
 import { catalogAdapter } from "./catalog";
 import { customerAdapter } from "./customer";
+import { bareCustomerAdapter } from "./bare-customer";
 import { discoveryAdapter } from "./discovery";
 import { knowledgeAdapter } from "./knowledge";
 import { learningAdapter } from "./learning";
@@ -21,7 +22,10 @@ const adapters: Partial<Record<Subsystem, AnyAdapter>> = {
   learning: learningAdapter as unknown as AnyAdapter,
   catalog: catalogAdapter as unknown as AnyAdapter,
 };
+/** Research arms (AIB_ARM): "bare" replaces the Customer Agent with the underlying model and a minimal prompt (arm A). */
+const bareArm: Partial<Record<Subsystem, AnyAdapter>> = { customer: bareCustomerAdapter as unknown as AnyAdapter };
 export function adapterFor(subsystem: Subsystem): Adapter<unknown, unknown> | undefined {
+  if (process.env.AIB_ARM === "bare") return bareArm[subsystem] as Adapter<unknown, unknown> | undefined;
   return adapters[subsystem] as Adapter<unknown, unknown> | undefined;
 }
 export function supportedSubsystems(): Subsystem[] { return Object.keys(adapters) as Subsystem[]; }

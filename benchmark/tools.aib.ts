@@ -2,6 +2,7 @@
  * Dataset tools, run through the benchmark host (AIB_TASK chooses one):
  *   AIB_TASK=coverage           coverage matrix and gaps          -> <AIB_OUT>/coverage.json
  *   AIB_TASK=duplicates         lexical near-duplicates           -> <AIB_OUT>/duplicates.json
+ *   AIB_TASK=ledger AIB_LEDGER=<file>   cumulative research spend by experiment, phase and kind (system, judge, generation)
  *   AIB_TASK=register-heldout   ids and hashes of .aib-heldout/ into benchmark/heldout-manifest.json
  *   AIB_TASK=generate AIB_SEED=<id> AIB_KIND=paraphrase|language|adversarial|industry [AIB_COUNT=3] [AIB_LANGUAGE=de]
  *     AIB_GENERATOR_MODEL=<model> AIB_ALLOW_PAID=1   drafts to benchmark/drafts/ (a paid call; refused without both)
@@ -16,6 +17,7 @@ import { SUBSYSTEMS } from "@/lib/benchmark/taxonomy";
 import { adapterFor } from "./adapters";
 import { generateVariations, VARIATION_KINDS, type VariationKind } from "./generate";
 import { registerHeldout } from "./heldout";
+import { readLedger, totalsOf } from "./ledger";
 import { realOpenAIKey } from "./host/setup";
 
 const task = process.env.AIB_TASK;
@@ -29,6 +31,9 @@ it.skipIf(!task)(`AIB tool ${task ?? "(none)"}`, async () => {
     writeFileSync(path.join(out, "coverage.json"), JSON.stringify(coverageOf(all, supported), null, 1));
   } else if (task === "duplicates") {
     writeFileSync(path.join(out, "duplicates.json"), JSON.stringify(nearDuplicates(all), null, 1));
+  } else if (task === "ledger") {
+    if (!process.env.AIB_LEDGER) throw new Error("AIB_LEDGER must name the ledger file");
+    console.info(JSON.stringify(totalsOf(readLedger(path.resolve(process.env.AIB_LEDGER))), null, 1));
   } else if (task === "register-heldout") {
     console.info(registerHeldout());
   } else if (task === "generate") {
