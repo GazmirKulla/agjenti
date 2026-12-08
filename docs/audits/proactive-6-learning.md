@@ -1,6 +1,6 @@
 # Phase 6: learning and adaptation
 
-Status, 2026-12-08: built and tested locally. Migration `20261215120000_learning_adaptation.sql` has **not** been applied, and nothing is pushed. Both new switches are off for every business. This phase made no paid model calls.
+Status, 2026-12-08: migration `20261215120000_learning_adaptation.sql` applied in production with the owner's approval. Schema check: 10 applied, 0 pending. The flags hash is unchanged, both switches are off for all 27 businesses, grants are as intended and both pg_cron jobs are active. The code is pushed to main. This phase made no paid model calls.
 
 Phase 6 continues Phases 4 and 5 (`proactive-4-actions.md`, `proactive-5-outcomes.md`; the continuation design is in Phase 5 §8). It adds no new engine. Every model call goes through the Model Port (`structured`) inside a budget scope. Operations come from the Capability Registry (operations marked `proactive`). Proposals are prepared by the existing operation coordinator. Owner questions use the existing Knowledge Requests. Memory is the existing knowledge entries, versions, live sources and knowledge review. Outcomes are the Phase 5 history. Tests use the AIB replay transport and the shared in-memory database.
 

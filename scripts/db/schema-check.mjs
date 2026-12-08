@@ -30,7 +30,8 @@ const probes = migrations.flatMap(m => m.objects).map(object => {
   }
   if (object.revoked) {
     const [role, table, privilege] = object.revoked.split(":");
-    return `select ${literal(name(object))}, not has_table_privilege(${literal(role)}, ${literal(`public.${table}`)}, ${literal(privilege)})`;
+    // A table that does not exist yet means its narrowing migration is not applied (has_table_privilege would fail).
+    return `select ${literal(name(object))}, coalesce(to_regclass(${literal(`public.${table}`)}) is not null and not has_table_privilege(${literal(role)}, to_regclass(${literal(`public.${table}`)}), ${literal(privilege)}), false)`;
   }
   return `select ${literal(name(object))}, exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=${literal(object.function)})`;
 });
