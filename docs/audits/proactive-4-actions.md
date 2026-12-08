@@ -1,6 +1,6 @@
 # Phase 4 — Proactive Actions
 
-Status (2026-12-08): implemented locally, not pushed. The migration `20261213120000_proactive_actions.sql` has not been applied in production.
+Status (2026-12-08): implemented locally, not pushed. The migration `20261213120000_proactive_actions.sql` was applied in production on 2026-12-08 (owner approved); existing flags verified unchanged.
 The feature is off for every business. No paid model call was made.
 
 ## 1. What it does
