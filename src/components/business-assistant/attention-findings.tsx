@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ProposedAction } from "./proposed-action";
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
 import type { FindingsView, ObservationStatus, OwnerFinding } from "@/lib/business-assistant/attention-findings-service";
@@ -131,6 +132,7 @@ export function FindingsList({ slug, view, saving, error, onChoose }: { slug: st
               </ul>}
             </div>}
             {finding.recommendation && <p className="attention-analysis-field"><span>Mund ta shqyrtosh</span>{finding.recommendation}</p>}
+            {finding.recommendation && <ProposedAction slug={slug} source={{ kind: "finding", id: finding.id }} />}
             <small className="attention-finding-meta">
               {finding.support.timesObserved > 1 ? `Parë në ${finding.support.timesObserved} lexime javore · ${finding.support.allRuns} klientë gjithsej` : `Parë për herë të parë më ${date(finding.firstSeenAt)}`}
               {finding.window.coverage !== null && finding.window.coverage < 1 && ` · u lexuan ${Math.round(finding.window.coverage * 100)}% e mesazheve të klientëve`}

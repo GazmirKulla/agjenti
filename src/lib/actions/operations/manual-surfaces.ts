@@ -34,6 +34,7 @@ export const manualSurfaces = {
   "src/app/api/admin/businesses/[id]/attention-understanding/route.ts#POST": { exception: "Only a platform administrator switches the case reading on for a business (controlled rollout and model cost)." },
   "src/app/api/business-assistant/attention/understand/route.ts#POST": { exception: "Read-only for the business: the owner asks for a reading of one case; nothing is executed and the reading is stored only to reuse and measure it." },
   "src/app/api/business-assistant/attention/findings/route.ts#POST": { exception: "A member's judgement of a discovery finding (useful, incorrect, not important), kept only to measure its usefulness; it changes no business record and has nothing for the Assistant to do." },
+  "src/app/api/business-assistant/attention/actions/route.ts#POST": { exception: "Phase 4: prepares a registry operation from a recommendation and, on the owner's approval of that exact preview, runs it through executeOperation with its receipt; the operations themselves keep their own manual surfaces." },
   "src/app/api/business-assistant/attention/reading-feedback/route.ts#POST": { exception: "The owner's rating of a reading, kept only to measure its value; it changes no business record and has nothing for the Assistant to do." },
   "src/app/admin/businesses/page.tsx#createBusiness": {"exception": "Platform provisioning uses administrator-only limits and billing policy."},
   "src/app/admin/businesses/page.tsx#addMember": {"exception": "Membership changes are security administration."},

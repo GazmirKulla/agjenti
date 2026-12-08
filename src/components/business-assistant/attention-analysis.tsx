@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { ProposedAction } from "./proposed-action";
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
 import type { AttentionItem, AttentionMessage } from "@/lib/business-assistant/attention-model";
@@ -178,6 +179,7 @@ export function AttentionAnalysis({ slug, item, messages, ready, staleReading, i
       {reading.outcome === "action_recommended" && <Link className="btn btn-ghost btn-small attention-analysis-action" href={reading.action.href}
         onClick={() => { if (analysis?.id && analysis.feedback) feedback(analysis.id, "followed"); }}>
         {reading.action.label}<Icon name="arrow" size={14} /></Link>}
+      {reading.outcome === "action_recommended" && analysis?.id && <ProposedAction slug={slug} source={{ kind: "reading", id: analysis.id }} />}
       {analysis?.id && analysis.feedback && (() => {
         const mine = rated?.id === analysis.id ? rated : null;
         return <div className="attention-feedback" role="group" aria-label="Vlerëso analizën">

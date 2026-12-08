@@ -61,6 +61,15 @@
         { "column": "business_attention_finding_runs.knowledge_note" }
       ],
       "without": "Phase 3 stays as first installed: a run's context state and consolidated note are not stored, and an offering relation that cites the record lacking a variant fails the old check, so do not switch discovery on before applying it."
+    },
+    {
+      "name": "20261213120000_proactive_actions",
+      "objects": [
+        { "column": "businesses.proactive_actions" },
+        { "function": "set_proactive_actions" },
+        { "table": "business_proposed_actions" }
+      ],
+      "without": "Phase 4 off: actionsEnabled reads the missing column as off, the actions route answers enabled:false, and findings and readings show no Përgatit një veprim button. Nothing else changes."
     }
   ]
 }

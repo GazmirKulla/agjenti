@@ -78,6 +78,10 @@ const ROUTES: Record<string, Entry> = {
   },
   "api/business-assistant/attention/detail": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "loadAttentionDetail"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   "api/business-assistant/attention/understand": { kind: "business", via: ["@/lib/business-assistant/attention-subjects", "authorizeAttentionSource"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  "api/business-assistant/attention/actions": {
+    GET: { kind: "business", via: ["@/lib/business-assistant/proactive-actions-service", "loadActions"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+    POST: { kind: "business", via: ["@/lib/business-assistant/proactive-actions-service", "decideAction"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  },
   "api/business-assistant/attention/findings": {
     GET: { kind: "business", via: ["@/lib/business-assistant/attention-findings-service", "loadFindings"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
     POST: { kind: "business", via: ["@/lib/business-assistant/attention-findings-service", "recordFindingChoice"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
