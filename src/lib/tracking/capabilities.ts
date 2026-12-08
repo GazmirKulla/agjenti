@@ -211,7 +211,7 @@ export const capabilities: Record<string, CapabilitySpec> = {
     exits: { findings: "success", none: "success", unobserved: "neutral", failed: "failure" },
     emittedBy: ["src/lib/business-assistant/attention-findings-service.ts"] },
   "assistant.proactive_actions": { agent: "assistant", module: "assistant", label: "Përgatitja e një veprimi nga një rekomandim, miratimi dhe ekzekutimi i tij (faza 4)", entry: null,
-    exits: { proposed: "success", no_action: "success", not_supported: "success", insufficient_evidence: "neutral", invalid: "failure", not_preparable: "failure",
+    exits: { proposed: "success", no_action: "success", not_supported: "success", insufficient_evidence: "neutral", unchanged: "neutral", invalid: "failure", not_preparable: "failure",
       failed: "failure", rejected: "success", changed: "neutral", executed: "success", uncertain: "failure" },
     emittedBy: ["src/lib/business-assistant/proactive-actions-service.ts"] },
   "assistant.message_blocks": { agent: "assistant", module: "assistant", label: "Ruajtja e tekstit të formatuar, kartave, tabelave dhe grafikëve në bisedë",

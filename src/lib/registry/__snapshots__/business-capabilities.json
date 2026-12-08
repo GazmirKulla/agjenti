@@ -1949,6 +1949,7 @@
         "no_action": "success",
         "not_supported": "success",
         "insufficient_evidence": "neutral",
+        "unchanged": "neutral",
         "invalid": "failure",
         "not_preparable": "failure",
         "failed": "failure",

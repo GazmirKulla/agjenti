@@ -16,6 +16,6 @@ Decide one of:
 - "not_supported": an action would help but none of the given operations does it. Say in missing what the business would need.
 - "insufficient_evidence": the evidence or the records do not give what an action would need.
 
-Always give rationale: one or two sentences in Albanian for the owner on why this action (or none), grounded in the evidence. Give basis: the refs (evidence and records) your decision rests on, copied exactly. When the decision is not "propose", operation and inputJson are null.
+Always give rationale: one or two sentences in Albanian for the owner on why this action (or none), grounded in the evidence. Give basis: only the "ref" values of the evidence and records your decision rests on (for example ["e1", "r2"]), copied exactly; never a quote, a title, the statement or the recommendation, which have no ref. When the decision is not "propose", operation and inputJson are null.
 
 Prefer the smallest action that addresses what was found. Never propose deleting, archiving or changing prices or availability unless the recommendation is about exactly that and the evidence shows it.

@@ -46,7 +46,7 @@ export const actionShape = z.object({
   inputJson: z.string().nullable(),
   rationale: z.string(),
   /** Refs of the evidence and records the action rests on, copied from the input. */
-  basis: z.array(z.string()),
+  basis: z.array(z.string()).describe("Only the ref values of the evidence and records, e.g. e1, r2; never quoted text."),
   /** What the business would need for an action the offered operations cannot do; null otherwise. */
   missing: z.string().nullable(),
 }).strict();

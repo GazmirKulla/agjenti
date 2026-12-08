@@ -23,7 +23,7 @@ const OUTCOME_TEXT: Record<OwnerAction["outcome"], string | null> = {
 };
 const RESULT_TEXT: Record<string, string> = {
   no_action: "Sipas Asistentit nuk ka nevojë për veprim.", not_supported: "Asnjë nga veprimet që biznesi mund të bëjë nga këtu nuk e zgjidh këtë.",
-  insufficient_evidence: "Nuk ka mjaft të dhëna për të përgatitur një veprim.", failed: "Veprimi nuk u përgatit. Provo më vonë.",
+  insufficient_evidence: "Nuk ka mjaft të dhëna për të përgatitur një veprim.", unchanged: "Veprimi që gjeti Asistenti nuk do të ndryshonte asgjë nga ajo që është ruajtur.", failed: "Veprimi nuk u përgatit. Provo më vonë.",
 };
 
 // One read per page and business; refreshed after any change.
@@ -49,7 +49,7 @@ export function ProposedAction({ slug, source }: { slug: string; source: { kind:
       const response = await fetch("/api/business-assistant/attention/actions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, ...body }) });
       const result = await response.json().catch(() => null) as ((ProposeResult | DecideResult) & { error?: string }) | null;
       if (!response.ok || !result) setNote(result?.error ?? "Veprimi nuk u krye.");
-      else if (RESULT_TEXT[result.status]) setNote([RESULT_TEXT[result.status], "rationale" in result ? result.rationale : ""].filter(Boolean).join(" "));
+      else if (RESULT_TEXT[result.status]) setNote([RESULT_TEXT[result.status], "rationale" in result && result.status !== "unchanged" ? result.rationale : ""].filter(Boolean).join(" "));
       else if (result.status === "changed") setNote("Diçka ndryshoi që kur u përgatit: shiko sërish çfarë do të ndryshojë.");
       else if (result.status === "uncertain") setNote(STATE_TEXT.uncertain!);
       else if (result.status === "executed") setNote(result.message);

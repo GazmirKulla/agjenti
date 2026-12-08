@@ -93,7 +93,7 @@ async function readSource(db: SupabaseClient, businessId: string, source: Source
 
 export type ProposeResult =
   | { status: "proposed" | "existing"; action: OwnerAction }
-  | { status: "no_action" | "not_supported" | "insufficient_evidence"; rationale: string; missing: string | null }
+  | { status: "no_action" | "not_supported" | "insufficient_evidence" | "unchanged"; rationale: string; missing: string | null }
   | { status: "failed"; code: string };
 
 /** The owner asks for an action from one recommendation. One open proposal per source: asking again returns it. */
@@ -134,6 +134,8 @@ export async function proposeAction(slug: string, source: SourceKey, request?: R
   let prepared: PreparedOperation;
   try { prepared = await prepareOperation(access.businessId, access.userId, action.operation, action.input, access.token); }
   catch { await track(access.businessId, "not_preparable", action.operation); return { status: "failed", code: "not_preparable" }; }
+  // A proposal whose every shown field keeps its stored value would change nothing: compared as values, not read.
+  if (unchanged(prepared.preview)) { await track(access.businessId, "unchanged", prepared.key); return { status: "unchanged", rationale: action.rationale, missing: null }; }
   const basis = action.basis.map(ref => refOf(actionSource, ref));
   const inserted = await db.from("business_proposed_actions").insert({ business_id: access.businessId, source_kind: source.kind, source_id: source.id,
     requested_by: access.userId, operation: prepared.key, input: prepared.input, preview: prepared.preview, preview_hash: previewHash(prepared.key, prepared.input, prepared.preview),
@@ -145,6 +147,13 @@ export async function proposeAction(slug: string, source: SourceKey, request?: R
   }
   await track(access.businessId, "proposed", prepared.key);
   return { status: "proposed", action: ownerAction(inserted.data as Row, "not_measured") };
+}
+
+/** True when the coordinator's preview lists fields and none of them would change. An operation with no listed fields
+ * (pausing a conversation) is not "unchanged": its effect is not a field. */
+export function unchanged(preview: unknown) {
+  const fields = (preview as { fields?: { before?: unknown; after?: unknown }[] } | null)?.fields;
+  return Array.isArray(fields) && fields.length > 0 && fields.every(f => JSON.stringify(f.before ?? null) === JSON.stringify(f.after ?? null));
 }
 
 /** A basis ref as stored: the record's own ref, or the evidence's conversation. */

@@ -58,7 +58,7 @@ vi.mock("@/lib/actions/operations/service", () => ({ prepareOperation: m.prepare
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: m.events }));
 vi.mock("./proactive-actions", async original => ({ ...await original<typeof import("./proactive-actions")>(), draftAction: m.draft }));
 
-import { decideAction, loadActions, outcomeOf, proposeAction, ActionError } from "./proactive-actions-service";
+import { decideAction, loadActions, outcomeOf, proposeAction, unchanged, ActionError } from "./proactive-actions-service";
 import { previewHash } from "./proactive-actions";
 
 const BUSINESS = "00000000-0000-4000-8000-0000000000b1", USER = "00000000-0000-4000-8000-0000000000u1".replace("u", "a");
@@ -106,6 +106,19 @@ describe("proposeAction", () => {
     expect(await propose()).toEqual({ status: "failed", code: "unknown_id" });
     expect(store.business_proposed_actions ?? []).toEqual([]);
     expect(events()).toEqual(["invalid:unknown_id"]);
+  });
+
+  it("stores nothing when the prepared preview would change no field", async () => {
+    m.prepare.mockResolvedValue(prepared({ fields: [{ label: "Titulli", before: "Kthimet", after: "Kthimet" }] }));
+    expect(await propose()).toMatchObject({ status: "unchanged" });
+    expect(store.business_proposed_actions ?? []).toEqual([]);
+    expect(events()).toEqual(["unchanged"]);
+  });
+
+  it("a pause has no fields and is a real proposal", () => {
+    expect(unchanged({ fields: [] })).toBe(false);
+    expect(unchanged({ fields: [{ before: "Jo", after: "Po" }] })).toBe(false);
+    expect(unchanged({ fields: [{ before: "a", after: "a" }, { before: null }] })).toBe(true);
   });
 
   it("stores nothing when the coordinator cannot prepare it", async () => {
