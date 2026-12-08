@@ -20,8 +20,10 @@ import { businessCapabilities } from "@/lib/registry/business-capabilities";
  * the owner approves, and the operation's own handler validates again. No phrase lists, no topic rules.
  */
 export const ACTION_CONTRACT = "proactive-action-1";
-export const actionPrompt = () => prompt("asistenti/veprimi-proaktiv");
-export const actionPromptHash = () => createHash("sha256").update(actionPrompt()).digest("hex");
+/** Phase 6: the same contract plus "ask" (a question for the owner), used only where the business has continuations on. */
+export const ACTION_CONTRACT_ASK = "proactive-action-2";
+export const actionPrompt = (ask = false) => ask ? `${prompt("asistenti/veprimi-proaktiv")}\n\n${prompt("asistenti/veprimi-proaktiv-pyetja")}` : prompt("asistenti/veprimi-proaktiv");
+export const actionPromptHash = (ask = false) => createHash("sha256").update(actionPrompt(ask)).digest("hex");
 export const ACTION_FORMAT = "proactive_action";
 export const DECISIONS = ["propose", "no_action", "not_supported", "insufficient_evidence"] as const;
 export type Decision = (typeof DECISIONS)[number];
@@ -50,7 +52,13 @@ export const actionShape = z.object({
   /** What the business would need for an action the offered operations cannot do; null otherwise. */
   missing: z.string().nullable(),
 }).strict();
-export type RawAction = z.output<typeof actionShape>;
+export type RawAction = z.output<typeof actionShape> & { ask?: { request: string | null; question: string | null } | null };
+/** Contract 2: the owner may be asked for what is missing. A ref of an open question offered, or a new question. */
+export const askShape = actionShape.extend({
+  ask: z.object({ request: z.string().nullable(), question: z.string().nullable() }).strict().nullable()
+    .describe("Only with insufficient_evidence, when the owner alone can give what is missing: the ref of an offered open question (q1 ...), or a new question for the owner; null otherwise."),
+}).strict();
+export type OwnerAsk = { requestId: string | null; question: string | null };
 
 /** The recommendation and its grounds, as the server gives them; refs are short and mapped back by the server. */
 export type ActionSource = {
@@ -60,11 +68,13 @@ export type ActionSource = {
   evidence: { ref: string; quote: string; conversationId: string | null }[];
   records: { ref: string; id: string; kind: string; title: string; text: string }[];
 };
-export type ActionInput = { business: { name: string; instructions: string }; source: ActionSource; offered: OfferedOperation[] };
+/** Open questions the owner has not answered yet, offered so an existing one is reused instead of asked twice (contract 2). */
+export type OfferedRequest = { ref: string; id: string; question: string };
+export type ActionInput = { business: { name: string; instructions: string }; source: ActionSource; offered: OfferedOperation[]; requests?: OfferedRequest[] };
 
 export type CheckedAction =
   | { status: "proposed"; operation: string; input: Record<string, unknown>; rationale: string; basis: string[] }
-  | { status: "no_action" | "not_supported" | "insufficient_evidence"; rationale: string; missing: string | null }
+  | { status: "no_action" | "not_supported" | "insufficient_evidence"; rationale: string; missing: string | null; ask?: OwnerAsk }
   | { status: "invalid"; code: string };
 
 /** Every id the input may name: the records' own ids and the conversations of the evidence. Identity, not meaning. */
@@ -75,10 +85,21 @@ const ID_FIELDS = new Set(["id", "conversationId", "requestId", "orderId"]);
 export function checkAction(raw: RawAction, input: ActionInput): CheckedAction {
   const rationale = raw.rationale.trim().slice(0, 600);
   if (!rationale) return { status: "invalid", code: "empty_rationale" };
+  if (raw.ask && (raw.decision !== "insufficient_evidence" || !input.requests)) return { status: "invalid", code: "ask_not_allowed" };
   if (raw.decision !== "propose") {
     if (raw.operation || raw.inputJson) return { status: "invalid", code: "operation_without_proposal" };
     if (raw.decision === "not_supported" && !raw.missing?.trim()) return { status: "invalid", code: "unsupported_without_need" };
-    return { status: raw.decision, rationale, missing: raw.missing?.trim() || null };
+    const missing = raw.missing?.trim() || null;
+    if (!raw.ask) return { status: raw.decision, rationale, missing };
+    // The question is the owner's to answer: an offered open one (by ref), or a new one. Identity and length only.
+    if (raw.ask.request) {
+      const offered = input.requests!.find(r => r.ref === raw.ask!.request);
+      if (!offered) return { status: "invalid", code: "unknown_request" };
+      return { status: "insufficient_evidence", rationale, missing, ask: { requestId: offered.id, question: null } };
+    }
+    const question = raw.ask.question?.trim() ?? "";
+    if (!question || question.length > 500) return { status: "invalid", code: "invalid_question" };
+    return { status: "insufficient_evidence", rationale, missing, ask: { requestId: null, question } };
   }
   const offered = input.offered.find(o => o.key === raw.operation);
   if (!offered) return { status: "invalid", code: "operation_not_offered" };
@@ -100,15 +121,16 @@ export function checkAction(raw: RawAction, input: ActionInput): CheckedAction {
 
 /** One model call; the check is the server's. A failure is its own result and never a proposal. */
 export async function draftAction(input: ActionInput, timeoutMs = 45_000): Promise<{ ok: true; action: CheckedAction } | { ok: false; reason: ModelFailure }> {
-  const answer = await structured({ role: "assistant", name: ACTION_FORMAT, schema: actionShape, instructions: actionPrompt(), timeoutMs, maxOutputTokens: 1_200,
-    input: JSON.stringify({ business: input.business,
+  const ask = Boolean(input.requests);
+  const answer = await structured({ role: "assistant", name: ACTION_FORMAT, schema: ask ? askShape : actionShape, instructions: actionPrompt(ask), timeoutMs, maxOutputTokens: 1_200,
+    input: JSON.stringify({ business: input.business, ...(ask ? { openQuestions: input.requests!.map(({ ref, question }) => ({ ref, question })) } : {}),
       source: { kind: input.source.kind, statement: input.source.statement, recommendation: input.source.recommendation,
         evidence: input.source.evidence.map(({ ref, quote }) => ({ ref, quote })),
         records: input.source.records.map(({ ref, kind, title, text, id }) => ({ ref, kind, id, title, text: text.slice(0, 800) })),
         conversations: [...new Set(input.source.evidence.flatMap(e => e.conversationId ? [e.conversationId] : []))] },
       operations: input.offered.map(({ key, title, fields, description }) => ({ key, title, fields, description })) }) });
   if (!answer.ok) return { ok: false, reason: answer.reason };
-  return { ok: true, action: checkAction(answer.value, input) };
+  return { ok: true, action: checkAction(answer.value as RawAction, input) };
 }
 
 /** The stage the owner sees: a stored state, and whether the outcome was measured with enough observation (Phase 5). */

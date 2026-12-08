@@ -19,6 +19,10 @@
       "schedule": "50 4 * * *"
     },
     {
+      "path": "/api/cron/learning-reflection",
+      "schedule": "10 5 * * 1"
+    },
+    {
       "path": "/api/cron/business-discovery",
       "schedule": "0 3 * * *"
     },

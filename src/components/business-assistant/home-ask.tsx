@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
 import { AssistantAttention } from "./attention";
 import { AttentionFindings } from "./attention-findings";
+import { LearningPanel } from "./learning-panel";
 import { useAssistantWorkspace } from "./workspace";
 import { PersonalAssistantAvatar } from "./personal-assistant";
 
@@ -37,5 +38,6 @@ export function ActivityAttention({ slug }: { slug: string }) {
   return <>
     <AssistantAttention slug={slug} active={!assistant?.open} onResume={id => assistant?.resumeRef.current?.(id)} />
     <AttentionFindings slug={slug} />
+    <LearningPanel slug={slug} />
   </>;
 }

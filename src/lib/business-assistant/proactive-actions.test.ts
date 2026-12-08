@@ -54,3 +54,23 @@ describe("stages and preview hash", () => {
     expect(previewHash("service.save", { id: ID }, { before: 1 })).not.toBe(base);
   });
 });
+
+describe("checkAction with ask (contract 2, Phase 6)", () => {
+  const REQUEST = "00000000-0000-4000-8000-00000000d001";
+  const asking: ActionInput = { ...input, requests: [{ ref: "q1", id: REQUEST, question: "Sa ditë keni për kthim?" }] };
+  const need = (ask: RawAction["ask"]) => raw({ decision: "insufficient_evidence", operation: null, inputJson: null, missing: "Afati i kthimit", ask });
+  it("maps an offered open question by its ref, never trusting an id from the model", () =>
+    expect(checkAction(need({ request: "q1", question: null }), asking)).toMatchObject({ status: "insufficient_evidence", ask: { requestId: REQUEST, question: null } }));
+  it("keeps a new question, trimmed", () =>
+    expect(checkAction(need({ request: null, question: "  Sa ditë keni për kthim?  " }), asking)).toMatchObject({ ask: { requestId: null, question: "Sa ditë keni për kthim?" } }));
+  it.each([
+    ["unknown_request", need({ request: "q9", question: null }), asking],
+    ["invalid_question", need({ request: null, question: " " }), asking],
+    ["invalid_question", need({ request: null, question: "x".repeat(501) }), asking],
+    // Where continuations are off the server offers no questions: an ask is refused, not silently kept.
+    ["ask_not_allowed", need({ request: null, question: "Pyetje?" }), input],
+    ["ask_not_allowed", raw({ ask: { request: null, question: "Pyetje?" } }), asking],
+  ] as const)("refuses %s", (code, answer, given) => expect(checkAction(answer, given)).toEqual({ status: "invalid", code }));
+  it("leaves contract 1 answers as they were (no ask field)", () =>
+    expect(checkAction(need(null), asking)).toEqual({ status: "insufficient_evidence", rationale: "arsye", missing: "Afati i kthimit" }));
+});

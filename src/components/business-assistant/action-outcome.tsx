@@ -42,7 +42,7 @@ const REASON_TEXT: Record<string, string> = {
 
 
 /** The observation behind the outcome, in counts: never a percentage. */
-export function coverageText(entry: OutcomeEntry, sourceKind: "finding" | "reading") {
+export function coverageText(entry: OutcomeEntry, sourceKind: "finding" | "reading" | "learning") {
   const { days, coveredRuns, uncoveredRuns, episodes, openEpisodes } = entry.coverage;
   const observed = days === 1 ? "1 ditë" : `${days} ditë`;
   if (entry.situation === "not_checked") return `Vëzhguar ${observed}.`;
@@ -51,7 +51,7 @@ export function coverageText(entry: OutcomeEntry, sourceKind: "finding" | "readi
   return episodes ? `Vëzhguar ${observed} te punët për t’u ndjekur${openEpisodes ? "; ende e hapur" : ""}.` : `Vëzhguar ${observed}.`;
 }
 
-export function ActionOutcome({ latest, history, sourceKind, operation }: { latest: OutcomeEntry; history: OutcomeEntry[]; sourceKind: "finding" | "reading"; operation: string }) {
+export function ActionOutcome({ latest, history, sourceKind, operation }: { latest: OutcomeEntry; history: OutcomeEntry[]; sourceKind: "finding" | "reading" | "learning"; operation: string }) {
   const reasons = latest.reasons.map(code => REASON_TEXT[code]).filter(Boolean);
   const effect = (operation === "conversation.pause" ? PAUSE_EFFECT_TEXT : EFFECT_TEXT)[latest.effect];
   return <div className="action-outcome" data-verdict={latest.verdict}>

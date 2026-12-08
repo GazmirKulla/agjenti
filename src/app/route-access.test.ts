@@ -82,6 +82,10 @@ const ROUTES: Record<string, Entry> = {
     GET: { kind: "business", via: ["@/lib/business-assistant/proactive-actions-service", "loadActions"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
     POST: { kind: "business", via: ["@/lib/business-assistant/proactive-actions-service", "decideAction"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
   },
+  "api/business-assistant/attention/learning": {
+    GET: { kind: "business", via: ["@/lib/business-assistant/proactive-actions-service", "ownerAccess"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+    POST: { kind: "business", via: ["@/lib/business-assistant/proactive-actions-service", "ownerAccess"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
+  },
   "api/business-assistant/attention/findings": {
     GET: { kind: "business", via: ["@/lib/business-assistant/attention-findings-service", "loadFindings"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
     POST: { kind: "business", via: ["@/lib/business-assistant/attention-findings-service", "recordFindingChoice"], checks: ["authenticatedReadClient", "requireBusinessAccess"] },
@@ -137,6 +141,7 @@ const ROUTES: Record<string, Entry> = {
   "api/cron/booking-reminders": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/attention-findings": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/action-outcomes": { kind: "cron", checks: ["CRON_SECRET"] },
+  "api/cron/learning-reflection": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/business-attention": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/business-discovery": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/campaigns": { kind: "cron", checks: ["CRON_SECRET"] },

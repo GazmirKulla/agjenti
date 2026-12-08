@@ -1,6 +1,7 @@
 import { permittedWrite } from "@/lib/auth/request";
 import { BriefingError } from "@/lib/business-assistant/briefing";
 import { ActionError, decideAction, loadActions, proposeAction } from "@/lib/business-assistant/proactive-actions-service";
+import { resumeContinuations } from "@/lib/business-assistant/action-continuations-service";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,7 +18,8 @@ export async function GET(request: Request) {
 
 /**
  * The owner's requests: prepare an action from a finding or a reading ({ op: "propose", source: { kind, id } }), or
- * decide on a proposal ({ op: "approve" | "reject", id, previewHash: the preview the owner saw }). Formats only here;
+ * decide on a proposal ({ op: "approve" | "reject", id, previewHash: the preview the owner saw }), or resume the
+ * recommendations that waited on an answered question ({ op: "resume" }). Formats only here;
  * access, the switch, states and execution are the service's.
  */
 export async function POST(request: Request) {
@@ -30,6 +32,11 @@ export async function POST(request: Request) {
       if (!slug || (source?.kind !== "finding" && source?.kind !== "reading") || typeof source.id !== "string" || !UUID.test(source.id))
         return Response.json({ error: "Kërkesë e pavlefshme." }, { status: 400 });
       return Response.json(await proposeAction(slug, { kind: source.kind, id: source.id }, request), { headers });
+    }
+    // Phase 6: recommendations whose question the owner answered as knowledge are prepared again, in this request.
+    if (body?.op === "resume") {
+      if (!slug) return Response.json({ error: "Kërkesë e pavlefshme." }, { status: 400 });
+      return Response.json(await resumeContinuations(slug, request), { headers });
     }
     if (body?.op === "approve" || body?.op === "reject") {
       if (!slug || typeof body.id !== "string" || !UUID.test(body.id) || typeof body.previewHash !== "string" || !HASH.test(body.previewHash))

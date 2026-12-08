@@ -1956,10 +1956,26 @@
         "rejected": "success",
         "changed": "neutral",
         "executed": "success",
-        "uncertain": "failure"
+        "uncertain": "failure",
+        "asked_owner": "neutral"
       },
       "emittedBy": [
         "src/lib/business-assistant/proactive-actions-service.ts"
+      ]
+    },
+    "assistant.learning_notes": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Vendimi i pronarit për një shënim të reflektimit (faza 6)",
+      "entry": null,
+      "exits": {
+        "accepted": "success",
+        "dismissed": "success",
+        "unchanged": "neutral",
+        "not_preparable": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/learning-service.ts"
       ]
     },
     "assistant.message_blocks": {

@@ -47,6 +47,9 @@ export async function answerKnowledgeQuestion(slug: string, input: { requestId: 
     return { conversationId: link.conversation_id, name: c.participant_display_name, written };
   });
   if (chats.some(chat => chat.written)) after(async () => (await import("@/lib/conversations/continue")).continueTransport());
+  // Phase 6: a recommendation that waited on this question is prepared again, with this owner's access, after the
+  // response. The database already marked it ready with the answer; if this does not run, Aktiviteti resumes it later.
+  if (scope === "business") after(async () => { await (await import("@/lib/business-assistant/action-continuations-service")).resumeContinuations(actor.business.slug).catch(() => undefined); });
   revalidatePath(`/b/${actor.business.slug}`, "layout");
   return { done: { scope, chats, answer } };
 }

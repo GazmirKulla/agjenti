@@ -9,7 +9,7 @@ import { evaluateOutcome, OUTCOME_EVALUATOR, stillObserved, type Evaluation, typ
  * reads the actions, right after an approval, and from the daily job. Before the migration it still evaluates, and
  * keeps nothing. Codes only in tracking.
  */
-export type OutcomeAction = { id: string; state: string; operation: string; input: Record<string, unknown>; source_kind: "finding" | "reading";
+export type OutcomeAction = { id: string; state: string; operation: string; input: Record<string, unknown>; source_kind: "finding" | "reading" | "learning";
   source_id: string; receipt_id: string | null; executed_at: string | null; decided_at: string | null };
 export type OutcomeEntry = Omit<Evaluation, "signature"> & { evaluatedAt: string };
 export type ActionOutcome = { latest: OutcomeEntry; history: OutcomeEntry[]; stored: boolean };

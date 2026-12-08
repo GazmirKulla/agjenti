@@ -144,8 +144,24 @@
 .proposed-action-stages li{padding:2px 8px;border-radius:var(--ui-control-radius);background:var(--surface-muted);color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .proposed-action-stages li[data-reached]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .proposed-action-buttons{display:flex;flex-wrap:wrap;gap:8px}
+/* Phase 6: the question a recommendation waits on, then what became of it. */
+.proposed-action-question{display:grid;gap:4px;padding:8px 10px;border-radius:var(--ui-control-radius);background:var(--surface-muted);font-size:var(--ui-text-sm)}
+.proposed-action-question q{font-weight:600}
 .action-outcome{display:grid;gap:4px;padding:8px;border-radius:var(--ui-control-radius);background:var(--surface-muted)}
 .action-outcome strong{font-size:var(--ui-text-sm)}
 .action-outcome[data-verdict="improved"] strong{color:var(--accent)}
 .action-outcome-history summary{cursor:pointer;color:var(--ink-muted);font-size:var(--ui-text-xs)}
 .action-outcome-history ol{margin:4px 0 0;padding-left:18px;font-size:var(--ui-text-xs);color:var(--ink-muted)}
+/* Mësimet (Phase 6): the kind of each note is a word, never colour alone. */
+.learning-notes,.learning-items{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.learning-notes > li,.learning-accepted{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:var(--ui-control-radius)}
+.learning-notes p,.learning-accepted p{margin:0}
+.learning-notes small,.learning-panel > small{color:var(--ink-muted);font-size:var(--ui-text-xs)}
+.learning-kind{justify-self:start;padding:2px 8px;border-radius:var(--ui-control-radius);background:var(--surface-muted);color:var(--ink-muted);font-size:var(--ui-text-xs);font-weight:600}
+.learning-notes > li[data-kind="hypothesis"] .learning-kind{background:var(--accent-soft);color:var(--accent)}
+.learning-section{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.learning-section > summary{cursor:pointer;font-size:var(--ui-text-sm);font-weight:600}
+.learning-items li{font-size:var(--ui-text-sm)}
+.learning-facts{display:grid;gap:10px;margin:10px 0 0}
+.learning-facts dt{font-size:var(--ui-text-sm);font-weight:600}
+.learning-facts dd{margin:2px 0 0;color:var(--ink-muted);font-size:var(--ui-text-sm);line-height:1.5}

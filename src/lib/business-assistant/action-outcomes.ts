@@ -29,7 +29,7 @@ export type Situation = (typeof SITUATIONS)[number];
 export type Verdict = (typeof VERDICTS)[number];
 
 export type OutcomeFacts = {
-  action: { state: string; operation: string; sourceKind: "finding" | "reading"; executedAt: string | null; decidedAt: string | null };
+  action: { state: string; operation: string; sourceKind: "finding" | "reading" | "learning"; executedAt: string | null; decidedAt: string | null };
   /** The coordinator's receipt for the action's request id; null when there is none. */
   receipt: { state: string; operation: string } | null;
   /** The record the operation wrote; null when the action names none the server can read. */

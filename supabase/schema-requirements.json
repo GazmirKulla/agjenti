@@ -87,6 +87,28 @@
         { "revoked": "service_role:business_proposed_actions:delete" }
       ],
       "without": "The server key keeps ALL on business_proposed_actions and business_action_outcomes (platform default privileges): the app works the same, but the outcome history is not append-only against the server key and proposals can be deleted. Owners and anonymous have no access either way."
+    },
+    {
+      "name": "20261215120000_learning_adaptation",
+      "objects": [
+        { "column": "businesses.action_continuations" },
+        { "column": "businesses.learning_reflection" },
+        { "column": "business_proposed_actions.continuation_id" },
+        { "column": "business_proposed_actions.learning_note_id" },
+        { "table": "knowledge_request_continuations" },
+        { "table": "business_learning_runs" },
+        { "table": "business_learning_notes" },
+        { "function": "ask_owner_for_action" },
+        { "function": "claim_action_continuations" },
+        { "function": "finish_action_continuation" },
+        { "function": "claim_learning_runs" },
+        { "function": "finish_learning_run" },
+        { "function": "decide_learning_note" },
+        { "function": "set_learning_feature" },
+        { "revoked": "service_role:knowledge_request_continuations:update" },
+        { "revoked": "service_role:business_learning_notes:update" }
+      ],
+      "without": "Phase 6 stays off: the switches read as off (missing columns), so proposals keep contract 1 and never ask the owner, nothing resumes, the weekly reflection claims nothing and Mësimet is hidden. Phases 4 and 5 work as before."
     }
   ]
 }

@@ -1,6 +1,6 @@
 /** The scheduled runs (vercel.json), each one a folder under src/app/api/cron; the coverage test checks the list. */
 export const scheduledJobs = {
-  "account-deletions": "Fshirja e llogarive", "action-outcomes": "Matja e rezultateve të veprimeve", "attention-findings": "Zbulimet javore nga bisedat", "attention-reasoning": "Leximi automatik i rasteve", "booking-reminders": "Kujtesat e rezervimeve", "business-attention": "Njoftimet për pronarët", "business-discovery": "Analiza e bizneseve (radha)", "knowledge-review": "Rishikimi i njohurive të Agjentit",
+  "account-deletions": "Fshirja e llogarive", "action-outcomes": "Matja e rezultateve të veprimeve", "attention-findings": "Zbulimet javore nga bisedat", "attention-reasoning": "Leximi automatik i rasteve", "booking-reminders": "Kujtesat e rezervimeve", "business-attention": "Njoftimet për pronarët", "business-discovery": "Analiza e bizneseve (radha)", "knowledge-review": "Rishikimi i njohurive të Agjentit", "learning-reflection": "Reflektimi javor mbi përvojën (faza 6)",
   campaigns: "Fushatat (radha)", "capability-health": "Matja ditore e shëndetit", "conversation-training": "Importi i bisedave (radha)",
   "courier-tracking": "Gjurmimi i dërgesave te korrieri",
   "live-sources": "Leximi i burimeve të gjalla",
@@ -12,7 +12,7 @@ export const scheduledJobs = {
  * more often than vercel.json (supabase/operations/*-schedule.sql) are listed in pgCronJobs. attention-reasoning runs hourly as a Coolify task, like the daily jobs. */
 export const pgCronJobs: readonly (keyof typeof scheduledJobs)[] = ["workflow-inbound", "courier-tracking"];
 export const scheduledJobEveryHours: Record<keyof typeof scheduledJobs, number> = {
-  "account-deletions": 24, "action-outcomes": 24, "attention-findings": 24, "attention-reasoning": 1, "booking-reminders": 24, "business-attention": 24, "business-discovery": 24, "knowledge-review": 24, campaigns: 24,
+  "account-deletions": 24, "action-outcomes": 24, "attention-findings": 24, "attention-reasoning": 1, "booking-reminders": 24, "business-attention": 24, "business-discovery": 24, "knowledge-review": 24, "learning-reflection": 168, campaigns: 24,
   "capability-health": 24, "conversation-training": 24, "courier-tracking": 1, "live-sources": 24, "mobile-notifications": 24, "participant-avatars": 24,
   "prospect-scans": 24, "refresh-instagram-tokens": 24, "source-refresh": 168, "workflow-inbound": 1,
 };
