@@ -11,6 +11,7 @@ from uuid import UUID
 root = Path(__file__).resolve().parents[2]
 understanding = root / "supabase/migrations/20261208130000_attention_understanding.sql"
 migration = root / "supabase/migrations/20261209120000_attention_auto_reading.sql"
+reason_fix = root / "supabase/migrations/20261212120000_attention_auto_reading_event_reason.sql"
 business, other, admin, owner, chat = [str(UUID(int=i)) for i in range(1, 6)]
 source = f"unanswered:{chat}"
 checks = []
@@ -38,13 +39,14 @@ with tempfile.TemporaryDirectory(prefix="auto-reading-", dir="/tmp") as director
 
         setup = sql("create role authenticated; create role anon; create role service_role bypassrls;"
                     "create table businesses(id uuid primary key, name text); create table platform_admins(user_id uuid primary key);"
-                    "create table capability_events(business_id uuid, agent text, capability text, point text, outcome text, reason text, ref text, mode text);"
+                    "create table capability_events(business_id uuid, agent text, capability text, point text, outcome text, reason text check (reason is null or (reason ~ '^[A-Za-z0-9_.:-]+$' and length(reason) <= 80)), ref text, mode text);"
                     "grant select, update on businesses to authenticated, service_role;")
         assert not setup.startswith("ERROR"), setup
-        for file in (understanding, migration):
+        for file in (understanding, migration, reason_fix):
             applied = sql(file.read_text())
             assert not applied.startswith("ERROR"), applied
         check("the migration applies twice (idempotent)", not sql(migration.read_text()).startswith("ERROR"))
+        check("the event-reason fix applies on top again", not sql(reason_fix.read_text()).startswith("ERROR"))
         sql(f"insert into businesses values ('{business}','a'),('{other}','b'); insert into platform_admins values ('{admin}');")
 
         # The setting: no kind by default, changed only through the admin function, recorded when it changes.
@@ -60,9 +62,12 @@ with tempfile.TemporaryDirectory(prefix="auto-reading-", dir="/tmp") as director
               sql(f"select set_attention_auto_reading('{business}','{admin}','{{unanswered_customer,stalled_order,stalled_order}}')", "service_role") == "{stalled_order,unanswered_customer}")
         check("only that business", sql(f"select cardinality(attention_auto_reading) from businesses where id='{other}'") == "0")
         check("the change is recorded once, as a system event",
-              sql("select string_agg(agent||'/'||capability||'/'||point||'/'||reason, ';') from capability_events") == "system/system.attention_auto_reading/configured/stalled_order,unanswered_customer")
+              sql("select string_agg(agent||'/'||capability||'/'||point||'/'||reason, ';') from capability_events") == "system/system.attention_auto_reading/configured/stalled_order:unanswered_customer")
         sql(f"select set_attention_auto_reading('{business}','{admin}','{{stalled_order,unanswered_customer}}')", "service_role")
         check("the same choice again records nothing", sql("select count(*) from capability_events") == "1")
+        check("switching it off is recorded too, as 'none'", sql(f"select set_attention_auto_reading('{business}','{admin}','{{}}')", "service_role") == "{}"
+              and sql("select reason from capability_events order by ctid desc limit 1") == "none")
+        sql(f"select set_attention_auto_reading('{business}','{admin}','{{stalled_order,unanswered_customer}}')", "service_role")
         check("an unknown business is refused", "unknown_business" in sql(f"select set_attention_auto_reading('{UUID(int=99)}','{admin}','{{}}')", "service_role"))
 
         # Readings: an automatic one has no person; an owner's always has one; earlier rows stay the owner's.
