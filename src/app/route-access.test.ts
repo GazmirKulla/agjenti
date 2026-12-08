@@ -136,6 +136,7 @@ const ROUTES: Record<string, Entry> = {
   "api/cron/account-deletions": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/booking-reminders": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/attention-findings": { kind: "cron", checks: ["CRON_SECRET"] },
+  "api/cron/action-outcomes": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/business-attention": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/business-discovery": { kind: "cron", checks: ["CRON_SECRET"] },
   "api/cron/campaigns": { kind: "cron", checks: ["CRON_SECRET"] },

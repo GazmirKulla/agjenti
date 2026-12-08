@@ -15,6 +15,10 @@
       "schedule": "30 4 * * *"
     },
     {
+      "path": "/api/cron/action-outcomes",
+      "schedule": "50 4 * * *"
+    },
+    {
       "path": "/api/cron/business-discovery",
       "schedule": "0 3 * * *"
     },

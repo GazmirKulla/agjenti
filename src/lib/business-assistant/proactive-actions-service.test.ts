@@ -1,50 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { memoryDb, recordActionOutcome, type Row } from "@/test/memory-db";
 
 /**
- * The Phase 4 flow against an in-memory database that applies the filters the service sends, so the state changes
+ * The Phase 4 flow against an in-memory database (src/test/memory-db.ts) that applies the filters the service sends, so the state changes
  * (claimed once, back to proposed on a changed preview, executed with its receipt) are the real ones. The model and
  * the existing coordinator are mocked: their own tests cover them.
  */
-type Row = Record<string, unknown>;
-type Filter = (row: Row) => boolean;
-const store: Record<string, Row[]> = {};
-function query(table: string) {
-  const filters: Filter[] = [];
-  let op: "select" | "insert" | "update" = "select", values: Row = {}, mode: "many" | "single" | "maybe" = "many";
-  const run = () => {
-    const rows = (store[table] ??= []);
-    if (op === "insert") {
-      const open = (r: Row) => r.state === "proposed" || r.state === "executing";
-      if (table === "business_proposed_actions" && rows.some(r => open(r) && r.business_id === values.business_id && r.source_kind === values.source_kind && r.source_id === values.source_id))
-        return { data: null, error: { code: "23505" } };
-      const row = { id: `00000000-0000-4000-8000-${String(rows.length + 1).padStart(12, "0")}`, state: "proposed", failure: null, receipt_id: null,
-        decided_at: null, executed_at: null, created_at: new Date(NOW).toISOString(), ...values };
-      rows.push(row);
-      return { data: row, error: null };
-    }
-    const hit = rows.filter(r => filters.every(f => f(r)));
-    if (op === "update") for (const r of hit) Object.assign(r, values);
-    if (mode === "many") return { data: hit.map(r => ({ ...r })), error: null };
-    if (mode === "single" && hit.length !== 1) return { data: null, error: { code: "PGRST116" } };
-    return { data: hit[0] ? { ...hit[0] } : null, error: null };
-  };
-  const chain: Record<string, unknown> = {
-    select: () => chain, order: () => chain, limit: () => chain,
-    insert: (v: Row) => { op = "insert"; values = v; return chain; },
-    update: (v: Row) => { op = "update"; values = v; return chain; },
-    eq: (c: string, v: unknown) => { filters.push(r => r[c] === v); return chain; },
-    neq: (c: string, v: unknown) => { filters.push(r => r[c] !== v); return chain; },
-    in: (c: string, v: unknown[]) => { filters.push(r => v.includes(r[c])); return chain; },
-    gt: (c: string, v: string) => { filters.push(r => String(r[c]) > v); return chain; },
-    gte: (c: string, v: string) => { filters.push(r => String(r[c]) >= v); return chain; },
-    lte: (c: string, v: string) => { filters.push(r => String(r[c]) <= v); return chain; },
-    single: () => { mode = "single"; return chain; }, maybeSingle: () => { mode = "maybe"; return chain; },
-    then: (resolve: (v: unknown) => void) => resolve(run()),
-  };
-  return chain;
-}
-const db = { from: query, rpc: async () => ({ data: true, error: null }) } as unknown as SupabaseClient;
+const open = (r: Row) => r.state === "proposed" || r.state === "executing";
+const memory = memoryDb({
+  unique: { business_proposed_actions: (r, v) => open(r) && r.business_id === v.business_id && r.source_kind === v.source_kind && r.source_id === v.source_id },
+  defaults: { business_proposed_actions: rows => ({ id: `00000000-0000-4000-8000-${String(rows.length + 1).padStart(12, "0")}`, state: "proposed", failure: null,
+    receipt_id: null, decided_at: null, executed_at: null, created_at: new Date(NOW).toISOString() }) },
+  rpc: { record_action_outcome: recordActionOutcome },
+});
+const { db, store } = memory;
 
 const m = vi.hoisted(() => ({ draft: vi.fn(), prepare: vi.fn(), execute: vi.fn(), events: vi.fn(), budget: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => db }));
@@ -58,7 +27,7 @@ vi.mock("@/lib/actions/operations/service", () => ({ prepareOperation: m.prepare
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: m.events }));
 vi.mock("./proactive-actions", async original => ({ ...await original<typeof import("./proactive-actions")>(), draftAction: m.draft }));
 
-import { decideAction, loadActions, outcomeOf, proposeAction, unchanged, ActionError } from "./proactive-actions-service";
+import { decideAction, loadActions, proposeAction, unchanged, ActionError } from "./proactive-actions-service";
 import { previewHash } from "./proactive-actions";
 
 const BUSINESS = "00000000-0000-4000-8000-0000000000b1", USER = "00000000-0000-4000-8000-0000000000u1".replace("u", "a");
@@ -71,7 +40,7 @@ const events = () => m.events.mock.calls.flatMap(([list]) => (list as { point: s
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const key of Object.keys(store)) delete store[key];
+  memory.reset();
   store.businesses = [{ id: BUSINESS, proactive_actions: true }];
   store.business_attention_findings = [{ id: FINDING, business_id: BUSINESS, statement: "Pyetje për kthimet pa përgjigje.", recommendation: "Shto njohuri.",
     evidence: [{ conversation_id: "00000000-0000-4000-8000-00000000c001", quote: "Si e kthej?" }], knowledge_refs: [`knowledge:${KNOWLEDGE}`], last_run_id: "run-1" }];
@@ -150,8 +119,17 @@ describe("decideAction", () => {
   it("executes once, with the coordinator's receipt, only for the preview the owner saw", async () => {
     const action = await proposed();
     await expect(decideAction("b", action.id, "approve", "f".repeat(64), undefined, NOW)).rejects.toMatchObject({ code: "not_open" });
+    m.execute.mockImplementation(async () => {
+      store.business_operation_receipts = [{ id: prepared(null).requestId, business_id: BUSINESS, state: "completed", operation: "knowledge.save", result: {} }];
+      // The operation's own write, at the moment it runs.
+      store.knowledge_entries = [{ id: KNOWLEDGE, business_id: BUSINESS, updated_at: new Date().toISOString() }];
+      return { message: "U ruajt.", path: "knowledge" };
+    });
     const done = await decideAction("b", action.id, "approve", action.previewHash, undefined, NOW);
-    expect(done).toMatchObject({ status: "executed", action: { state: "executed", stage: "executed", outcome: "pending" } });
+    // The first outcome entry is recorded at once: the receipt confirmed it, the finding not yet observed again.
+    expect(done).toMatchObject({ status: "executed", action: { state: "executed", stage: "executed", outcome: "pending",
+      evaluation: { execution: "confirmed", effect: "persisted", situation: "not_observed" } } });
+    expect(store.business_action_outcomes).toHaveLength(1);
     expect(m.execute).toHaveBeenCalledTimes(1);
     expect(store.business_proposed_actions[0]).toMatchObject({ state: "executed", receipt_id: prepared(null).requestId, decided_by: USER });
     await expect(decideAction("b", action.id, "approve", action.previewHash, undefined, NOW)).rejects.toBeInstanceOf(ActionError);
@@ -204,20 +182,5 @@ describe("decideAction", () => {
 
   it("is refused for another business's member", async () => {
     await expect(decideAction("other", "00000000-0000-4000-8000-000000000001", "approve", "a".repeat(64), undefined, NOW)).rejects.toMatchObject({ status: 403 });
-  });
-});
-
-describe("outcomeOf", () => {
-  const executed = { state: "executed" as const, source_kind: "finding" as const, source_id: FINDING, executed_at: "2026-12-10T10:00:00Z" };
-  const findings = new Map([[FINDING, { lastRunId: "run-2" }]]);
-  it("is verified only when a later finished run did not observe the finding again", () => {
-    expect(outcomeOf(executed, findings, [])).toBe("pending");
-    expect(outcomeOf(executed, findings, [{ id: "run-2", finishedAt: "2026-12-11T04:30:00Z", status: "findings" }])).toBe("not_verified");
-    expect(outcomeOf(executed, findings, [{ id: "run-3", finishedAt: "2026-12-11T04:30:00Z", status: "none" }])).toBe("verified");
-    expect(outcomeOf(executed, findings, [{ id: "run-3", finishedAt: "2026-12-11T04:30:00Z", status: "failed" }])).toBe("pending");
-  });
-  it("is not measured for readings or anything not executed", () => {
-    expect(outcomeOf({ ...executed, source_kind: "reading" }, findings, [])).toBe("not_measured");
-    expect(outcomeOf({ ...executed, state: "uncertain" }, findings, [])).toBe("not_measured");
   });
 });

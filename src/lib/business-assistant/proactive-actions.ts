@@ -111,10 +111,12 @@ export async function draftAction(input: ActionInput, timeoutMs = 45_000): Promi
   return { ok: true, action: checkAction(answer.value, input) };
 }
 
-/** The stage the owner sees: a stored state, and whether the source's own measure has changed since execution. */
-export function stageOf(state: ActionState, outcome: "verified" | "not_verified" | "pending" | "not_measured"): ActionStage {
-  if (state === "executed") return outcome === "verified" ? "verified" : "executed";
-  if (state === "executing") return "approved";
+/** The stage the owner sees: a stored state, and whether the outcome was measured with enough observation (Phase 5). */
+export function stageOf(state: ActionState, outcome: string): ActionStage {
+  // "Verified" means measured with enough observation, whichever way it went (improved or unchanged).
+  if (state === "executed") return outcome === "improved" || outcome === "no_change" ? "verified" : "executed";
+  // Uncertain: approved, and whether it ran is not known (the outcome's execution says what the receipt shows).
+  if (state === "executing" || state === "uncertain") return "approved";
   if (state === "proposed") return "proposed";
   return "recommendation";
 }

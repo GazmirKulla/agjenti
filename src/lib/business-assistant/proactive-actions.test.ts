@@ -39,7 +39,11 @@ describe("stages and preview hash", () => {
     expect(stageOf("proposed", "not_measured")).toBe("proposed");
     expect(stageOf("executing", "not_measured")).toBe("approved");
     expect(stageOf("executed", "pending")).toBe("executed");
-    expect(stageOf("executed", "verified")).toBe("verified");
+    expect(stageOf("executed", "inconclusive")).toBe("executed");
+    // Verified = measured with enough observation, whichever way it went.
+    expect(stageOf("executed", "improved")).toBe("verified");
+    expect(stageOf("executed", "no_change")).toBe("verified");
+    expect(stageOf("uncertain", "execution_uncertain")).toBe("approved");
     expect(stageOf("rejected", "not_measured")).toBe("recommendation");
   });
   it("changes when anything the owner approves changes", () => {

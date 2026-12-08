@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
+import { ActionOutcome } from "./action-outcome";
 import type { ActionsView, DecideResult, OwnerAction, ProposeResult } from "@/lib/business-assistant/proactive-actions-service";
 import type { ActionStage } from "@/lib/business-assistant/proactive-actions";
 
@@ -16,10 +17,6 @@ const STAGES: { stage: ActionStage; label: string }[] = [
 const STATE_TEXT: Partial<Record<OwnerAction["state"], string>> = {
   rejected: "E refuzove; nuk u bë asgjë.", expired: "Skadoi pa vendim; nuk u bë asgjë.",
   failed: "Nuk u krye. Asgjë nuk ndryshoi.", uncertain: "Nuk dihet nëse u krye: kontrolloje te faqja përkatëse para se ta provosh sërish.",
-};
-const OUTCOME_TEXT: Record<OwnerAction["outcome"], string | null> = {
-  verified: "Leximi javor pas veprimit nuk e pa më këtë.", not_verified: "Leximi javor pas veprimit e pa përsëri.",
-  pending: "Rezultati matet në leximin e ardhshëm javor.", not_measured: null,
 };
 const RESULT_TEXT: Record<string, string> = {
   no_action: "Sipas Asistentit nuk ka nevojë për veprim.", not_supported: "Asnjë nga veprimet që biznesi mund të bëjë nga këtu nuk e zgjidh këtë.",
@@ -76,8 +73,9 @@ export function ProposedAction({ slug, source }: { slug: string; source: { kind:
           <Icon name="check" size={13} />Mirato dhe kryeje</button>
         <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => send({ op: "reject", id: action.id, previewHash: action.previewHash })}>Refuzo</button>
       </div>}
-      {action.state === "executed" && OUTCOME_TEXT[action.outcome] && <small>{OUTCOME_TEXT[action.outcome]}</small>}
-      {STATE_TEXT[action.state] && <small role="status">{STATE_TEXT[action.state]}</small>}
+      {action.evaluation && <ActionOutcome latest={action.evaluation} history={action.history} sourceKind={action.source.kind} operation={action.operation} />}
+      {/* The measured outcome already says whether the execution is confirmed; the state's sentence would repeat it. */}
+      {STATE_TEXT[action.state] && !action.evaluation && <small role="status">{STATE_TEXT[action.state]}</small>}
     </>}
     {action && open && STATE_TEXT[action.state] && <small>{STATE_TEXT[action.state]}</small>}
     {open && <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => send({ op: "propose", source })}>

@@ -8,6 +8,8 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { BriefingError } from "./briefing";
+import { evaluateActions, type ActionOutcome, type OutcomeEntry } from "./action-outcomes-service";
+import type { Verdict } from "./action-outcomes";
 import {
   actionPromptHash, draftAction, previewHash, proactiveOperations, PROPOSAL_DAYS, stageOf,
   type ActionInput, type ActionSource, type ActionStage, type ActionState, type CheckedAction,
@@ -104,7 +106,7 @@ export async function proposeAction(slug: string, source: SourceKey, request?: R
   const open = await db.from("business_proposed_actions").select(COLUMNS).eq("business_id", access.businessId)
     .eq("source_kind", source.kind).eq("source_id", source.id).in("state", ["proposed", "executing"]).maybeSingle();
   if (open.error) throw new BriefingError(503);
-  if (open.data && Date.parse((open.data as Row).expires_at) > now) return { status: "existing", action: ownerAction(open.data as Row, "not_measured") };
+  if (open.data && Date.parse((open.data as Row).expires_at) > now) return { status: "existing", action: ownerAction(open.data as Row) };
   // A waiting proposal past its time is closed first, or the open index would refuse the new one.
   if (open.data && (open.data as Row).state === "proposed") {
     const closed = await db.from("business_proposed_actions").update({ state: "expired", updated_at: new Date(now).toISOString() })
@@ -146,7 +148,7 @@ export async function proposeAction(slug: string, source: SourceKey, request?: R
     throw new BriefingError(503);
   }
   await track(access.businessId, "proposed", prepared.key);
-  return { status: "proposed", action: ownerAction(inserted.data as Row, "not_measured") };
+  return { status: "proposed", action: ownerAction(inserted.data as Row) };
 }
 
 /** True when the coordinator's preview lists fields and none of them would change. An operation with no listed fields
@@ -183,7 +185,7 @@ export async function decideAction(slug: string, id: string, decision: "approve"
   if (claimed.error) throw new BriefingError(503);
   if (!claimed.data) throw new ActionError(409, "not_open");
   const row = claimed.data as Row;
-  if (decision === "reject") { await track(access.businessId, "rejected", row.operation); return { status: "rejected", action: ownerAction(row, "not_measured") }; }
+  if (decision === "reject") { await track(access.businessId, "rejected", row.operation); return { status: "rejected", action: ownerAction(row) }; }
 
   let prepared: PreparedOperation;
   try { prepared = await prepareOperation(access.businessId, access.userId, row.operation, row.input, access.token); }
@@ -194,7 +196,7 @@ export async function decideAction(slug: string, id: string, decision: "approve"
       preview_hash: hash, updated_at: stamp }).eq("business_id", access.businessId).eq("id", id).eq("state", "executing").select(COLUMNS).single();
     if (back.error) throw new BriefingError(503);
     await track(access.businessId, "changed", row.operation);
-    return { status: "changed", action: ownerAction(back.data as Row, "not_measured") };
+    return { status: "changed", action: ownerAction(back.data as Row) };
   }
   try {
     const result = await executeOperation(access.businessId, access.userId, prepared, access.token);
@@ -202,7 +204,9 @@ export async function decideAction(slug: string, id: string, decision: "approve"
       updated_at: new Date().toISOString() }).eq("business_id", access.businessId).eq("id", id).eq("state", "executing").select(COLUMNS).single();
     if (done.error) throw new BriefingError(503);
     await track(access.businessId, "executed", row.operation);
-    return { status: "executed", message: result.message, action: ownerAction(done.data as Row, "pending") };
+    // The first outcome entry: the receipt confirmed, the situation not yet observed. Never fails the approval.
+    const outcome = await evaluateActions(access.businessId, [done.data as Row], Date.now(), db).then(m => m.get(id), () => undefined);
+    return { status: "executed", message: result.message, action: ownerAction(done.data as Row, outcome) };
   } catch (error) {
     if (error instanceof BriefingError) throw error;
     // The coordinator's receipt says what happened: none means it refused before claiming (no effect); otherwise the
@@ -226,32 +230,18 @@ const COLUMNS = "id,source_kind,source_id,operation,input,preview,preview_hash,r
 type Row = { id: string; source_kind: "finding" | "reading"; source_id: string; operation: string; input: Record<string, unknown>; preview: unknown;
   preview_hash: string; rationale: string; basis: string[]; state: ActionState; failure: string | null; receipt_id: string | null;
   decided_at: string | null; executed_at: string | null; expires_at: string; created_at: string };
-export type Outcome = "verified" | "not_verified" | "pending" | "not_measured";
+export type Outcome = Verdict | "not_measured";
 export type OwnerAction = {
   id: string; source: { kind: "finding" | "reading"; id: string }; operation: string; title: string; preview: unknown; previewHash: string;
-  rationale: string; basis: string[]; state: ActionState; stage: ActionStage; outcome: Outcome; failure: string | null;
-  decidedAt: string | null; executedAt: string | null; expiresAt: string; createdAt: string;
+  rationale: string; basis: string[]; state: ActionState; stage: ActionStage; outcome: Outcome; evaluation: OutcomeEntry | null; history: OutcomeEntry[];
+  failure: string | null; decidedAt: string | null; executedAt: string | null; expiresAt: string; createdAt: string;
 };
-function ownerAction(row: Row, outcome: Outcome): OwnerAction {
+function ownerAction(row: Row, measured?: ActionOutcome): OwnerAction {
   const title = proactiveOperations().find(o => o.key === row.operation)?.title ?? row.operation;
+  const outcome: Outcome = measured?.latest.verdict ?? "not_measured";
   return { id: row.id, source: { kind: row.source_kind, id: row.source_id }, operation: row.operation, title, preview: row.preview, previewHash: row.preview_hash,
-    rationale: row.rationale, basis: row.basis, state: row.state, stage: stageOf(row.state, outcome), outcome, failure: row.failure,
-    decidedAt: row.decided_at, executedAt: row.executed_at, expiresAt: row.expires_at, createdAt: row.created_at };
-}
-
-/**
- * The verified outcome, from the source's own measure and never from the action: a finding acted on is "verified" when
- * a discovery run finished after the execution and did not observe it again, "not_verified" when it did, "pending"
- * before such a run. Readings have no per-situation measure yet ("not_measured"). Pure.
- */
-export function outcomeOf(action: Pick<Row, "state" | "source_kind" | "source_id" | "executed_at">,
-  findings: Map<string, { lastRunId: string }>, runs: { id: string; finishedAt: string | null; status: string }[]): Outcome {
-  if (action.state !== "executed" || !action.executed_at) return "not_measured";
-  if (action.source_kind !== "finding") return "not_measured";
-  const after = runs.filter(r => r.finishedAt && r.finishedAt > action.executed_at! && (r.status === "findings" || r.status === "none"));
-  if (!after.length) return "pending";
-  const finding = findings.get(action.source_id);
-  return finding && after.some(r => r.id === finding.lastRunId) ? "not_verified" : "verified";
+    rationale: row.rationale, basis: row.basis, state: row.state, stage: stageOf(row.state, outcome), outcome, evaluation: measured?.latest ?? null,
+    history: measured?.history ?? [], failure: row.failure, decidedAt: row.decided_at, executedAt: row.executed_at, expiresAt: row.expires_at, createdAt: row.created_at };
 }
 
 export type ActionsView = { enabled: false } | { enabled: true; actions: OwnerAction[] };
@@ -263,15 +253,11 @@ export async function loadActions(slug: string, request?: Request, now = Date.no
   const stamp = new Date(now).toISOString();
   await db.from("business_proposed_actions").update({ state: "expired", updated_at: stamp }).eq("business_id", access.businessId)
     .eq("state", "proposed").lte("expires_at", stamp);
-  const [rows, findings, runs] = await Promise.all([
-    db.from("business_proposed_actions").select(COLUMNS).eq("business_id", access.businessId).gte("created_at", new Date(now - 30 * DAY).toISOString())
-      .order("created_at", { ascending: false }).limit(50),
-    db.from("business_attention_findings").select("id,last_run_id").eq("business_id", access.businessId),
-    db.from("business_attention_finding_runs").select("id,status,finished_at").eq("business_id", access.businessId).neq("status", "running")
-      .order("created_at", { ascending: false }).limit(12),
-  ]);
+  const rows = await db.from("business_proposed_actions").select(COLUMNS).eq("business_id", access.businessId)
+    .gte("created_at", new Date(now - 30 * DAY).toISOString()).order("created_at", { ascending: false }).limit(50);
   if (rows.error) throw new BriefingError(503);
-  const byFinding = new Map(((findings.data ?? []) as { id: string; last_run_id: string }[]).map(f => [f.id, { lastRunId: f.last_run_id }]));
-  const finished = ((runs.data ?? []) as { id: string; status: string; finished_at: string | null }[]).map(r => ({ id: r.id, status: r.status, finishedAt: r.finished_at }));
-  return { enabled: true, actions: ((rows.data ?? []) as Row[]).map(row => ownerAction(row, outcomeOf(row, byFinding, finished))) };
+  const list = (rows.data ?? []) as Row[];
+  // The outcome is measured as the list is read; a failed measurement leaves the actions readable, unmeasured.
+  const outcomes = await evaluateActions(access.businessId, list, now, db).catch(() => new Map<string, ActionOutcome>());
+  return { enabled: true, actions: list.map(row => ownerAction(row, outcomes.get(row.id))) };
 }

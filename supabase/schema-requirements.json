@@ -70,6 +70,14 @@
         { "table": "business_proposed_actions" }
       ],
       "without": "Phase 4 off: actionsEnabled reads the missing column as off, the actions route answers enabled:false, and findings and readings show no Përgatit një veprim button. Nothing else changes."
+    },
+    {
+      "name": "20261214120000_action_outcomes",
+      "objects": [
+        { "table": "business_action_outcomes" },
+        { "function": "record_action_outcome" }
+      ],
+      "without": "Phase 5 still evaluates each executed action when the owner reads it, but keeps no history: outcomes are shown for the moment only, and the daily job records nothing."
     }
   ]
 }
