@@ -1,6 +1,6 @@
 # Phase 5 — Outcome Evaluation
 
-Status (2026-12-08): migration `20261214120000_action_outcomes.sql` applied in production (owner approved); code pushed to main. The corrective `20261214130000_proactive_privileges.sql` (below) awaits approval. The daily job `action-outcomes` is not scheduled in Coolify. No paid model call was made; Phase 5 makes none.
+Status (2026-12-08): migration `20261214120000_action_outcomes.sql` applied in production (owner approved); code pushed to main. The corrective `20261214130000_proactive_privileges.sql` (below) was applied the same day (owner approved; grants verified). The daily job `action-outcomes` is not scheduled in Coolify. No paid model call was made; Phase 5 makes none.
 
 Phase 5 measures what happened after an executed proactive action (Phase 4). The roadmap defines it as "outcome checks per kind: did resolution follow, did the metric move" (`proactive-intelligence-readiness.md`, `proactive-intelligence-resumption.md` §1). It answers from stored facts, by code. The answers are kept apart, each states how much was observed, and every change is recorded as history.
 
