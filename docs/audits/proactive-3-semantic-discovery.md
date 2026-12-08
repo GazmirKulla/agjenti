@@ -422,6 +422,7 @@ Non-critical limitations, in order of expected impact:
 | P3-1 evaluation harness | Done earlier; now runs the runtime pipeline |
 | **P3-R runtime (this milestone)** | **Done locally:** pipeline, storage, job, owner view, tracking, tests |
 | P3-L live synthetic evaluation | Run 7 Dec (§12): recall, validity and links pass; false findings and record relations fail |
+| P3-R2 refinement | Built 8 Dec (§14), local; live run proposed (§14.6), waiting for approval |
 | P3-2 held-out + production windows | D3, D4 |
 | P3-3 pilot on one business | §9 checklist |
 | P3-4 backlog items 1, 3, 5 | After the pilot shows value |
@@ -552,7 +553,7 @@ The predefined truth for those cases says ordinary answered questions are not fi
 
 ---
 
-## 13. Refinement milestone (P3-R2): plan, not started
+## 13. Refinement milestone (P3-R2): plan (implemented, see §14)
 
 **Scope:** the request of 7 December. Same pipeline, Model Port, budget, evidence contracts and AIB; no new engine; local only; no paid run without approval. Nothing below is implemented yet.
 
@@ -598,3 +599,158 @@ The predefined truth for those cases says ordinary answered questions are not fi
    - update this report, the capability report and the limitations.
 
 **Order if time is short:** 1 → 5 → 2 → 4 → 3 → 6. Step 1 plus the v2 context alone should remove most false findings, and both are testable without a model.
+
+---
+
+## 14. Refinement P3-R2 (8 December 2026): built locally, no live run yet
+
+**Status:**
+- Local only and unpushed.
+- The additive migration `20261211120000_attention_findings_refinement.sql` is **not applied**.
+- No paid call was made and nothing was enabled.
+
+**Pipeline:**
+- The pipeline is now `attention-findings-2`, with a new reading prompt version and a new verifier prompt version.
+- The same Model Port, budget scope, evidence contract and AIB harness are used. No new engine was added.
+
+### 14.1 Business context (request 1)
+
+- **Context state.** The server derives `unavailable | empty | partial | complete` from what it could read and give:
+  - **unavailable:** no kind of record could be read;
+  - **empty:** the business has none;
+  - **partial:** the records were cut or partly read;
+  - **complete:** every record was given.
+  The reading gets the state, not a boolean.
+- **No relation without records.** With an empty or unavailable context, no record relation is kept.
+  - "Not covered" is still kept only when the context is complete.
+  - The prompt says a business with no records can still answer well, and tells the model to judge from the business's and agent's replies.
+- **One consolidated note.** When customers asked what a record-less business has not written down, the server builds one `knowledge_note` per run (topics, customer count, the same support policy as a pattern). The owner sees one suggestion to complete the information, not one finding per question.
+- **Still eligible.** A business with no records still gets read. A material observation stays a finding, with no relation.
+
+### 14.2 Materiality (request 2)
+
+- **The reading judges each observation's worth.** It gives:
+  - `significance`: observation, recurring, insight or actionable;
+  - `customerOutcome`, from the replies: handled, unresolved, mixed or unclear;
+  - `impact`: none, low or meaningful;
+  - one sentence on why.
+- **The server shows** only insight or actionable findings with meaningful impact, plus harm to a person at any level. This is a rule over structured fields, not words: no phrase lists and no topic categories.
+- **Valid but unshown observations** are counted (`dropped.not_material`) and never reach the verifier, so this removes calls rather than adding them.
+- **Old prompt rule removed.** The rule "ordinary questions the business answers are not observations" is gone. The model now reports them, and they are kept out by materiality.
+
+### 14.3 Record relations (request 3)
+
+- **What changed:** the single relation now names its aspect:
+  - **knowledge:** does a record answer it?
+  - **offering:** is the requested variant offered? A record that mentions the product does not show the variant is offered. An offering that is "not covered" cites the record that lacks the variant.
+  - **experience:** what customers report, set against a record.
+- **Combinations refused by the server and the database:**
+  - an offering cannot be "contradicted";
+  - an experience cannot be "not covered";
+  - knowledge "not covered" cites no record.
+- **What the verifier checks:** whether the relation holds for its aspect, against the records' text.
+- **Owner view:** the wording depends on the aspect.
+
+### 14.4 Verifier (request 4)
+
+**Three questions, kept apart:**
+
+| Question | Who answers | Decides? |
+|---|---|---|
+| Evidence validity (exact quote, customer line, in window, this business) | Server, deterministic | Yes (unchanged) |
+| Semantic faithfulness | Verifier | Yes |
+| Materiality | Reading (it sees the replies) | Yes. The verifier's view (`material`) is recorded beside it and decides nothing. |
+
+**Why the first run went wrong** (from the stored traces, no new calls):
+- **30 false acceptances.** The verifier was only ever asked about faithfulness, and the 30 statements were faithful to their quotes. Materiality had no stage. They were also checked against nothing, because the empty record set counted as complete.
+- **3 false rejections.** Each was dropped as "unfaithful". The old instruction counted "generalisations" as additions, so a statement that summarised several customers could fail. The new instruction says summarising is not adding. Whether that fixes the problem is unmeasured until a live run.
+
+**Baseline (v1 run, 7 Dec, measured against the case truth):**
+- False acceptance: 30 of the 30 unwanted observations that reached the verifier were shown.
+- False rejection: 3 of the 35 planted-case runs lost their true finding at the verifier.
+- 17 "unfaithful" drops in total.
+
+**From now on**, each run stores the observations the verifier rejected, with their customers. `scoreVerifier` counts both errors per case against the truth, never against the verifier.
+
+### 14.5 Evaluation integrity (request 5)
+
+**v1 is unchanged** (`benchmark/discovery/cases.ts`): its 13 cases, truths and gates stay as first evaluated, and its live results in §12 stand. The file only exports its helpers.
+
+**Dataset v2** (`cases-v2.ts`, `dataset: "v2"`) is reported separately. Its clarifications of v1:
+- the quiet cases state the business's records;
+- the green dress is an **offering** relation, "not covered", citing the dress record (v1 left the aspect unstated and scored "not covered" without refs);
+- the contradicted delivery names the **experience** aspect.
+
+**v2 pairs** (each pair differs in one thing):
+
+| Pair | Case A | Case B |
+|---|---|---|
+| Answered vs unanswered recurring question | returns answered clearly by staff (expect none) | v1 returns gap, agent defers (finding) |
+| Empty vs populated knowledge | returns unanswered, no records (finding, no relation, one note) | v1 returns gap (finding, not covered) |
+| Empty vs populated, quiet | 20 ordinary questions, no records (none) | healthy business v2 (none) |
+| Product mentioned vs variant available | blue dress offered and ordered (none) | green dress v2 (offering not covered) |
+| Routine vs meaningful unmet demand | black bag ordered (none) | dress in XL, customers leave (offering not covered) |
+| Valid observation not worth attention | opening hours asked and answered from the records (none) | v1 returns gap |
+
+**How v2 was written:** from the refinement's definitions, before any v2 run, and not from the failed runs' outputs. The authors are not independent of the prompt, which is why the held-out step below still applies.
+
+**Human review:** `python3 benchmark/discovery/review-pack.py <reports dir>` writes one row per shown finding and per verifier rejection. Each row has blank reviewer columns:
+- supported;
+- material;
+- relation right;
+- notes.
+
+The scorer's match is placed last so it can be hidden. The 7 December reports give 83 rows. A person should label them before the held-out cases (≥ 10, written outside the repository by someone who does not tune the prompt).
+
+### 14.6 Live evaluation proposal (waiting for approval)
+
+**Run:**
+- v1 and v2 (`AIB_DISCOVERY_SET=both`, 26 cases), 5 repeats, gpt-5.6-luna, pipeline `attention-findings-2`.
+- Per repeat: `AIB_MAX_USD=0.09`. The **hard total cap is $0.50** across all repeats, retries included (the port does not retry).
+
+**Expected spend:**
+- About $0.035–0.045 per repeat: v1 cost $0.017 per pass and v2 is the same size.
+- Reading output grows by about 15% from the materiality fields.
+- Verifier calls fall, because unshown observations are no longer verified.
+- That gives **about $0.20 in total**.
+
+**Gates.** v1's gates (§12.1) are reused unchanged and reported for v1. v2's gates are fixed here, before any v2 run:
+
+| v2 gate | Threshold |
+|---|---|
+| False findings on the 8 v2 quiet cases | 0 in ≥ 4 of 5 repeats |
+| Planted v2 truths found (runs) | ≥ 80% |
+| `recordsCorrect` with aspect | ≥ 0.8 |
+| Consolidated note | Present in the empty-records returns case ≥ 4 of 5; never on a case with records |
+| Invalid citations shown | 0 |
+| Verifier false rejections (all cases) | ≤ 1 per repeat on average |
+
+**Also reported, with no gate:**
+- verifier false acceptances;
+- verifier agreement on materiality;
+- cost, tokens and latency by stage;
+- stability across repeats.
+
+**Run with:**
+- the command in §12, with `AIB_DISCOVERY_SET=both`;
+- then `summarize-live.py` (v1 gates, then the v2 section);
+- then `review-pack.py`.
+
+### 14.7 Before activation (unchanged order)
+
+1. Approve and run §14.6, and report it.
+2. Human review of the review pack.
+3. Held-out cases.
+4. Apply `20261211120000` in production (`schema-check` lists it as pending until then).
+5. A pilot business with the owner's consent.
+
+Pushing this code before the migration is safe because the feature is off for every business. Switching it on before the migration is not, because a run would fail the old check on an offering relation. That is why `schema-requirements.json` says so.
+
+### 14.8 Limitations now
+
+- **Materiality** is the model's judgement. Thresholds are rules over its labels, and nothing has measured whether its labels match an owner's.
+- **The consolidated note** has no owner action yet beyond reading it. It is shown once per latest run and has no rating.
+- **"Unavailable"** is derived only when no kind of record could be read. One unreadable kind among readable ones is "partial".
+- **v2 authorship:** written by the same author as the prompt.
+- **The verifier's prompt change** for summaries is untested live.
+- **Scheduler:** `attention-reasoning` was corrected to Coolify in the registry (commit `4a1f125d`). `cron.job` has no attention job, so there is no duplicate.

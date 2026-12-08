@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { planBatches } from "@/lib/business-assistant/attention-findings";
 import { withTransport, type TransportScope } from "../host/transport";
 import { discoveryCases } from "./cases";
+import { discoveryCasesV2 } from "./cases-v2";
 import { DEFAULTS, discover, linesOf } from "./pipeline";
-import { POLICIES, scoreCase, type DiscoveryCase } from "./score";
+import { POLICIES, scoreCase, scoreVerifier, type DiscoveryCase } from "./score";
 
 /**
  * The runtime discovery pipeline (src/lib/business-assistant/attention-findings.ts) on the P3-0 cases, through the real
@@ -15,9 +16,10 @@ const get = (id: string): DiscoveryCase => discoveryCases.find(c => c.id === id)
 const text = (c: DiscoveryCase, ref: string) => c.messages.find(m => m.ref === ref)!.text;
 const cite = (c: DiscoveryCase, ref: string) => ({ ref, quote: text(c, ref).slice(0, 30) });
 const observation = (extra: Record<string, unknown>) => ({ level: "pattern", statement: "Dërgesat në Durrës vonohen.", citations: [], contradicting: [],
-  because: null, wouldContradict: null, test: null, consequence: "normal", records: { relation: "unrelated", refs: [] }, recommendation: null, ...extra });
+  because: null, wouldContradict: null, test: null, consequence: "normal", significance: "actionable", customerOutcome: "unresolved", impact: "meaningful", materialWhy: "Klientët mbeten pa përgjigje.",
+  records: { aspect: "none", relation: "unrelated", refs: [] }, recommendation: null, ...extra });
 const verdicts = (refs: string[], verdict = "supports", extra: Record<string, unknown> = {}) =>
-  ({ citations: refs.map(ref => ({ ref, verdict })), faithful: true, causal: false, recordsHold: null, ...extra });
+  ({ citations: refs.map(ref => ({ ref, verdict })), faithful: true, causal: false, recordsHold: null, material: true, ...extra });
 const scope = (replay: TransportScope["replay"]): TransportScope =>
   ({ mode: "replay", models: { customer: "m", assistant: "m", utility: "m" }, replay, recorded: [], calls: [], maxCalls: 30, inspect: [] });
 async function run(c: DiscoveryCase, replay: TransportScope["replay"], options = {}) {
@@ -166,24 +168,24 @@ describe("discovery pipeline (runtime) on the P3-0 cases", () => {
     const refs = ["c111.0", "c112.0", "c113.0", "c114.0", "c115.0"];
     const reading = (records: unknown) => ({ observations: [observation({ statement: "Dërgesat zgjasin disa ditë.", citations: refs.map(ref => cite(contradicted, ref)), records })] });
     const { result, inputs } = await run(contradicted, [
-      { format: "discovery_reading", output: reading({ relation: "contradicted", refs: ["r1", "r99"] }) },
+      { format: "discovery_reading", output: reading({ aspect: "knowledge", relation: "contradicted", refs: ["r1", "r99"] }) },
       { format: "discovery_verification", output: verdicts(refs, "supports", { recordsHold: true }) },
     ]);
     // The model saw short refs only; the verifier got the record's own text.
     expect(JSON.stringify(inputs[0])).not.toContain("knowledge:k-delivery");
     expect(JSON.stringify(inputs[1])).toContain("brenda 24 orëve");
-    expect(output(result).findings[0].records).toEqual({ relation: "contradicted", refs: ["knowledge:k-delivery"] });
+    expect(output(result).findings[0].records).toEqual({ aspect: "knowledge", relation: "contradicted", refs: ["knowledge:k-delivery"] });
     expect(scoreCase(contradicted, output(result), POLICIES[2], result.read)).toMatchObject({ recall: 1, recordsCorrect: 1 });
 
     const { result: unconfirmed } = await run(contradicted, [
-      { format: "discovery_reading", output: reading({ relation: "contradicted", refs: ["r1"] }) },
+      { format: "discovery_reading", output: reading({ aspect: "knowledge", relation: "contradicted", refs: ["r1"] }) },
       { format: "discovery_verification", output: verdicts(refs, "supports", { recordsHold: false }) },
     ]);
     expect(output(unconfirmed).findings[0].records).toBeNull();
     expect(scoreCase(contradicted, output(unconfirmed), POLICIES[2]).recordsCorrect).toBe(0);
 
     const { result: unknown } = await run(contradicted, [
-      { format: "discovery_reading", output: reading({ relation: "covered", refs: ["r42"] }) },
+      { format: "discovery_reading", output: reading({ aspect: "knowledge", relation: "covered", refs: ["r42"] }) },
       { format: "discovery_verification", output: verdicts(refs) },
     ]);
     expect(output(unknown).findings[0].records).toBeNull();
@@ -194,11 +196,11 @@ describe("discovery pipeline (runtime) on the P3-0 cases", () => {
     const refs = ["c101.0", "c102.0", "c103.0", "c104.0", "c105.0", "c106.0"];
     const replay = () => [
       { format: "discovery_reading", output: { observations: [observation({ statement: "Klientët pyesin si të kthejnë një artikull.",
-        citations: refs.map(ref => cite(gap, ref)), records: { relation: "not_covered", refs: [] } })] } },
+        citations: refs.map(ref => cite(gap, ref)), records: { aspect: "knowledge", relation: "not_covered", refs: [] } })] } },
       { format: "discovery_verification", output: verdicts(refs) },
     ];
     const { result } = await run(gap, replay());
-    expect(output(result).findings[0].records).toEqual({ relation: "not_covered", refs: [] });
+    expect(output(result).findings[0].records).toEqual({ aspect: "knowledge", relation: "not_covered", refs: [] });
     expect(scoreCase(gap, output(result), POLICIES[2]).recordsCorrect).toBe(1);
     const { result: partial } = await run({ ...gap, recordsComplete: false }, replay());
     expect(output(partial).findings[0].records).toBeNull();
@@ -249,5 +251,89 @@ describe("discovery pipeline (runtime) on the P3-0 cases", () => {
   it("reports a model failure as a processing failure of its stage, never as findings", async () => {
     const { result } = await run(late, [{ format: "discovery_reading", output: { observations: "not a list" } }]);
     expect(result).toMatchObject({ ok: false, failure: "invalid", stage: "reading" });
+  });
+});
+
+describe("P3-R2: materiality, business context and record aspects (server rules, hand-written model outputs)", () => {
+  const v2 = (id: string) => discoveryCasesV2.find(c => c.id === id)!;
+  const ok = (result: Awaited<ReturnType<typeof discover>>) => { if (!result.ok) throw new Error(result.failure); return result; };
+
+  it("drops an observation the reading judges not material before any verifier call; harm to a person passes at any significance", async () => {
+    const three = lateRefs.slice(0, 3).map(ref => cite(late, ref));
+    const { result, formats } = await run(late, [
+      { format: "discovery_reading", output: { observations: [
+        observation({ citations: three, significance: "recurring", impact: "meaningful", customerOutcome: "handled" }),
+        observation({ citations: three, significance: "insight", impact: "low" }),
+        observation({ level: "hypothesis", consequence: "safety", significance: "observation", impact: "low", citations: three,
+          because: "Kapësja", wouldContradict: "Asnjë dëmtim", test: "Kontrollo kapësen" }),
+      ] } },
+      { format: "discovery_verification", output: verdicts(lateRefs.slice(0, 3)) },
+    ]);
+    expect(formats).toEqual(["discovery_reading", "discovery_verification"]);
+    expect(result.dropped).toEqual({ not_material: 2 });
+    expect(output(result).findings[0].consequence).toBe("safety");
+  });
+
+  it("with no records, keeps no record relation and turns unanswered questions into one note, even when no finding is shown", async () => {
+    const empty = v2("returns-unanswered-empty-records");
+    const refs = ["c301.0", "c302.0", "c303.0", "c304.0", "c305.0", "c306.0"];
+    const gap = (extra: Record<string, unknown>) => ({ format: "discovery_reading", output: { observations: [observation({
+      statement: "Pyetjet për kthimin mbeten pa përgjigje.", citations: refs.map(ref => cite(empty, ref)),
+      records: { aspect: "knowledge", relation: "not_covered", refs: [] }, ...extra })] } });
+    const shown = ok((await run(empty, [gap({}), { format: "discovery_verification", output: verdicts(refs) }])).result);
+    expect(shown.context).toBe("empty");
+    expect(shown.output.findings[0].records).toBeNull();
+    expect(shown.knowledgeNote).toMatchObject({ state: "empty", customers: 6 });
+    expect(scoreCase(empty, shown.output, POLICIES[2]).recordsCorrect).toBe(1);
+
+    const quietRun = ok((await run(empty, [gap({ significance: "observation", impact: "low" })])).result);
+    expect(quietRun.output).toEqual({ status: "none", findings: [] });
+    expect(quietRun.knowledgeNote).toMatchObject({ state: "empty", customers: 6 });
+    // With records, the same claim is a record relation and no note.
+    const populated = ok((await run(get("knowledge-gap-returns"), [{ format: "discovery_reading", output: { observations: [observation({
+      citations: ["c101.0", "c102.0", "c103.0"].map(ref => cite(get("knowledge-gap-returns"), ref)), records: { aspect: "knowledge", relation: "not_covered", refs: [] } })] } },
+      { format: "discovery_verification", output: verdicts(["c101.0", "c102.0", "c103.0"]) }])).result);
+    expect(populated.context).toBe("complete");
+    expect(populated.knowledgeNote).toBeNull();
+  });
+
+  it("keeps an offering relation that cites the record lacking the variant, and never an offering 'contradicted'", async () => {
+    const xl = v2("unmet-demand-size-xl");
+    const refs = ["c331.0", "c332.0", "c333.0", "c334.0"];
+    const reading = (records: unknown) => ({ format: "discovery_reading", output: { observations: [observation({
+      statement: "Klientët kërkojnë fustanin në XL dhe largohen.", citations: refs.map(ref => cite(xl, ref)), records })] } });
+    const { result, inputs } = await run(xl, [reading({ aspect: "offering", relation: "not_covered", refs: ["r4"] }),
+      { format: "discovery_verification", output: verdicts(refs, "supports", { recordsHold: true }) }]);
+    expect(JSON.stringify(inputs[1])).toContain("Masat S, M, L");
+    expect(ok(result).output.findings[0].records).toEqual({ aspect: "offering", relation: "not_covered", refs: ["product:p-dress"] });
+    expect(scoreCase(xl, ok(result).output, POLICIES[2])).toMatchObject({ recall: 1, recordsCorrect: 1 });
+    const { result: wrong } = await run(xl, [reading({ aspect: "offering", relation: "contradicted", refs: ["r4"] }),
+      { format: "discovery_verification", output: verdicts(refs) }]);
+    expect(ok(wrong).output.findings[0].records).toBeNull();
+    // The v2 green dress expects the offering aspect: a knowledge "covered" by the same record is wrong.
+    const green = v2("unmet-demand-green-dress-v2");
+    const greenRefs = ["c131.0", "c132.0", "c133.0"];
+    const { result: covered } = await run(green, [{ format: "discovery_reading", output: { observations: [observation({
+      citations: greenRefs.map(ref => cite(green, ref)), records: { aspect: "knowledge", relation: "covered", refs: ["r4"] } })] } },
+      { format: "discovery_verification", output: verdicts(greenRefs, "supports", { recordsHold: true }) }]);
+    expect(scoreCase(green, ok(covered).output, POLICIES[2]).recordsCorrect).toBe(0);
+  });
+
+  it("keeps what the verifier rejected for measurement, and records its materiality view without letting it decide", async () => {
+    const refs = lateRefs.slice(0, 4);
+    const { result } = await run(late, [
+      { format: "discovery_reading", output: { observations: [observation({ citations: refs.map(ref => cite(late, ref)) })] } },
+      { format: "discovery_verification", output: verdicts(refs, "supports", { faithful: false }) },
+    ]);
+    const rejected = ok(result);
+    expect(rejected.rejected).toEqual([{ statement: "Dërgesat në Durrës vonohen.", customers: ["k31", "k32", "k33", "k34"], reason: "unfaithful" }]);
+    expect(scoreVerifier(late, scoreCase(late, rejected.output, POLICIES[2]), rejected.rejected)).toEqual({ rejected: 1, falseRejections: 1, falseAcceptances: 0 });
+
+    const { result: kept } = await run(late, [
+      { format: "discovery_reading", output: { observations: [observation({ citations: refs.map(ref => cite(late, ref)) })] } },
+      { format: "discovery_verification", output: verdicts(refs, "supports", { material: false }) },
+    ]);
+    expect(ok(kept).output.findings).toHaveLength(1);
+    expect(ok(kept).materiality[0]).toMatchObject({ significance: "actionable", verifierAgrees: false });
   });
 });

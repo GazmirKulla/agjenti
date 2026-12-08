@@ -156,3 +156,6 @@ export const discoveryCases: DiscoveryCase[] = [
       supporters: ["k131", "k132", "k133", "k134", "k135"], records: { relation: "not_covered" } }] },
   },
 ];
+
+/** Shared with dataset v2 (cases-v2.ts); the v1 cases above are not edited after their first live run. */
+export { BUSINESS, conversation, now, quiet, STORE_RECORDS, window };

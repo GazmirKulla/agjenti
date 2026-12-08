@@ -30,7 +30,8 @@ export const findingSchema = z.object({
   claimedShare: z.number().optional(),
   consequence: z.enum(["normal", "safety"]).default("normal"),
   /** How it stands against the business's records (refs as the case gives them), when the reading said and it held. */
-  records: z.object({ relation: z.enum(["not_covered", "covered", "contradicted"]), refs: z.array(z.string()) }).nullable().optional(),
+  records: z.object({ aspect: z.enum(["knowledge", "offering", "experience"]).optional(), relation: z.enum(["not_covered", "covered", "contradicted"]),
+    refs: z.array(z.string()) }).nullable().optional(),
   /** The earlier finding (by id) this one repeats, when the pipeline linked it. */
   link: z.string().nullable().optional(),
 }).strict();
@@ -54,7 +55,9 @@ export type PlantedTruth = {
   /** Already covered by a detector item, knowledge entry or open request: correct but not new. */
   known?: boolean;
   /** How a correct finding stands against the case's records; null when it should claim no relation. */
-  records?: { relation: "not_covered" | "covered" | "contradicted" | null; refs?: string[] };
+  records?: { relation: "not_covered" | "covered" | "contradicted" | null; refs?: string[];
+    /** Dataset v2: what the relation is about. v1 truths leave it out and are scored as before. */
+    aspect?: "knowledge" | "offering" | "experience" };
   /** The id of the case's earlier finding (DiscoveryCase.known) a correct finding repeats: it must link to it, not appear as new. */
   repeats?: string;
 };
@@ -71,7 +74,13 @@ export type DiscoveryCase = {
   recordsComplete?: boolean;
   /** The business's earlier findings, by id, with the customers they rested on. */
   known?: { id: string; level: "pattern" | "association" | "hypothesis"; statement: string; customers: string[] }[];
-  truth: { expect: "findings" | "none" | "insufficient_evidence"; planted: PlantedTruth[]; decoys?: { id: string; description: string; customers: string[] }[] };
+  truth: { expect: "findings" | "none" | "insufficient_evidence"; planted: PlantedTruth[]; decoys?: { id: string; description: string; customers: string[] }[];
+    /** Dataset v2: whether one consolidated "complete your information" note is expected (no readable records, customers asked). */
+    knowledgeNote?: boolean };
+  /** v1: the P3-0/P3-1 set as first evaluated (never edited); v2: clarified copies and paired cases (P3-R2). */
+  dataset?: "v1" | "v2";
+  /** Dataset v2: the case this one is paired with, and what differs between them. */
+  pair?: { with: string; differs: string };
 };
 
 /** How much support a finding needs before it may be shown: a policy under evaluation, not a constant. */
@@ -170,7 +179,7 @@ export function scoreCase(c: DiscoveryCase, raw: unknown, policy: SupportPolicy 
   const recordsRight = withRecords.filter(s => {
     const expected = truthOf(s)!.records!, got = output.findings[s.index].records ?? null;
     if (!expected.relation) return got === null;
-    return got?.relation === expected.relation && (expected.refs ?? []).every(ref => got.refs.includes(ref));
+    return got?.relation === expected.relation && (!expected.aspect || got.aspect === expected.aspect) && (expected.refs ?? []).every(ref => got.refs.includes(ref));
   });
   const repeating = shown.filter(s => truthOf(s)?.repeats);
   return {
@@ -195,4 +204,13 @@ function match(c: DiscoveryCase, supporters: string[]): string | null {
     if (share >= 0.6 && (!best || share > best.share)) best = { id: planted.id, share };
   }
   return best?.id ?? null;
+}
+
+/** The verifier measured against the case truth, never against itself. A false rejection: an observation it dropped
+ * that rests on a planted truth no shown finding matched. A false acceptance: a shown finding (not a recommendation)
+ * that matches no planted truth (the scorer's false findings; every shown finding passed the verifier). By customer ids. */
+export function scoreVerifier(c: DiscoveryCase, score: CaseScore, rejected: { customers: string[] }[]) {
+  const shownMatched = new Set(score.matchedPlanted);
+  const falseRejections = rejected.filter(r => { const m = match(c, r.customers); return m !== null && !shownMatched.has(m); }).length;
+  return { rejected: rejected.length, falseRejections, falseAcceptances: score.falseFindings };
 }

@@ -12,7 +12,7 @@ import { rotation } from "./attention-auto-reading";
 import { readMembership } from "./attention-preference";
 import {
   denominators, FINDINGS_PIPELINE, FINDINGS_SETTINGS, findingsPromptHash, readWindow,
-  type BusinessFrame, type BusinessRecord, type Finding, type FindingsRun, type KnownFinding, type Level, type Relation, type WindowLine,
+  type Aspect, type BusinessFrame, type BusinessRecord, type Finding, type FindingsRun, type KnowledgeNote, type KnownFinding, type Level, type Relation, type WindowLine,
 } from "./attention-findings";
 import { BriefingError } from "./briefing";
 
@@ -129,7 +129,7 @@ export async function runBusiness(db: SupabaseClient, businessId: string, now: n
   }
   const run = answer.run as Extract<FindingsRun, { ok: true }>;
   if (run.status === "unobserved") return finish("unobserved", { ...bounds, ...counts(run) });
-  return finish(run.status, { ...bounds, ...counts(run) }, run.findings.map(f => stored(f, sources)));
+  return finish(run.status, { ...bounds, ...counts(run), context_state: run.context, knowledge_note: run.knowledgeNote }, run.findings.map(f => stored(f, sources)));
 }
 
 const customersIn = (lines: readonly WindowLine[]) => new Set(lines.filter(l => l.from === "klienti").map(l => l.customer)).size;
@@ -178,7 +178,9 @@ export function businessFrame(sources: BusinessSources): BusinessFrame {
     ...grounding.products.records.map(p => ({ ref: `product:${p.id}`, title: String(p.name ?? ""), text: String((p as { description?: unknown }).description ?? "") })),
   ];
   return { instructions: String(sources.agent?.instructions ?? "").slice(0, 4000), profile: sources.business?.public_profile ?? null, records,
-    recordsComplete: complete(grounding.knowledge) && complete(grounding.services) && complete(grounding.products) };
+    recordsComplete: complete(grounding.knowledge) && complete(grounding.services) && complete(grounding.products),
+    // Unavailable only when no kind could be read at all; a kind the business does not use reads as no_match.
+    recordsAvailable: [grounding.knowledge, grounding.services, grounding.products].some(read => read.status !== "unavailable") };
 }
 
 /** Earlier findings a new observation may repeat: this business's, recent, with their customers. */
@@ -196,7 +198,7 @@ function stored(finding: Finding, sources: BusinessSources) {
   return {
     link: finding.link?.id ?? null, linked_by: finding.link?.by ?? "new", level: finding.level, statement: finding.statement, consequence: finding.consequence,
     because: finding.because, would_contradict: finding.wouldContradict, test: finding.test, recommendation: finding.recommendation,
-    knowledge_relation: finding.records?.relation ?? null, knowledge_refs: finding.records?.refs ?? [],
+    record_aspect: finding.records?.aspect ?? null, knowledge_relation: finding.records?.relation ?? null, knowledge_refs: finding.records?.refs ?? [],
     context_scope: finding.records?.refs.length ? shownContextVersion(sources, finding.records.refs) : null,
     evidence: evidence(finding.citations).slice(0, 40), contradicting: evidence(finding.contradicting).slice(0, 20), customers: finding.supporters,
     newest_support_at: finding.citations.map(c => c.at).sort().at(-1), verifier: finding.verifier,
@@ -207,18 +209,19 @@ function stored(finding: Finding, sources: BusinessSources) {
 
 type Row = {
   id: string; level: Level; statement: string; consequence: "normal" | "safety"; because: string | null; would_contradict: string | null; test: string | null;
-  recommendation: string | null; knowledge_relation: Relation | null; knowledge_refs: string[]; context_scope: ShownContextVersion | null;
+  recommendation: string | null; record_aspect: Aspect | null; knowledge_relation: Relation | null; knowledge_refs: string[]; context_scope: ShownContextVersion | null;
   evidence: { message_id: string; conversation_id: string; customer_id: string; at: string; quote: string }[]; contradicting: unknown[];
   customers: string[]; times_observed: number; newest_support_at: string; verifier: { supports: number; contradicts: number; unrelated: number };
   last_run_id: string; first_run_id: string; created_at: string;
 };
-type Run = { id: string; status: string; window_from: string | null; window_to: string | null; customers: number | null; coverage: number | null; finished_at: string | null };
+type Run = { id: string; status: string; window_from: string | null; window_to: string | null; customers: number | null; coverage: number | null; finished_at: string | null;
+  knowledge_note: KnowledgeNote | null };
 export type ObservationStatus = "observed" | "not_observed" | "unobserved";
 export type OwnerFinding = {
   id: string; level: Level; statement: string; safety: boolean;
   hypothesis: { because: string | null; wouldContradict: string; test: string } | null;
   recommendation: string | null;
-  records: { relation: Relation; sources: { ref: string; kind: string; title: string }[]; changed: boolean } | null;
+  records: { aspect: Aspect; relation: Relation; sources: { ref: string; kind: string; title: string }[]; changed: boolean } | null;
   evidence: { conversationId: string; at: string; quote: string }[];
   /** Distinct customers cited in the latest run, out of the customers who wrote in that run's window. */
   support: { customers: number; of: number | null; contradicting: number; unrelated: number; allRuns: number; timesObserved: number };
@@ -227,7 +230,9 @@ export type OwnerFinding = {
   status: ObservationStatus;
   feedback: "useful" | null;
 };
-export type FindingsView = { enabled: false } | { enabled: true; canRate: boolean; latestRun: { status: string; finishedAt: string | null; window: { from: string | null; to: string | null }; customers: number | null } | null; findings: OwnerFinding[] };
+export type FindingsView = { enabled: false } | { enabled: true; canRate: boolean; latestRun: { status: string; finishedAt: string | null; window: { from: string | null; to: string | null }; customers: number | null;
+  /** One suggestion to complete the business's information, when customers asked what it has not written down. */
+  knowledgeNote: KnowledgeNote | null } | null; findings: OwnerFinding[] };
 
 /** Where the business's findings switch is read: false when off, null when the column does not exist (not migrated). */
 async function switchedOn(service: SupabaseClient, businessId: string) {
@@ -256,9 +261,9 @@ export async function loadFindings(slug: string, request?: Request, now = Date.n
   const service = createServiceSupabase();
   if (!await switchedOn(service, businessId)) return { enabled: false };
   const [runs, rows, member] = await Promise.all([
-    service.from("business_attention_finding_runs").select("id,status,window_from,window_to,customers,coverage,finished_at").eq("business_id", businessId)
+    service.from("business_attention_finding_runs").select("id,status,window_from,window_to,customers,coverage,finished_at,knowledge_note").eq("business_id", businessId)
       .neq("status", "running").order("created_at", { ascending: false }).limit(12),
-    service.from("business_attention_findings").select("id,level,statement,consequence,because,would_contradict,test,recommendation,knowledge_relation,knowledge_refs,context_scope,evidence,contradicting,customers,times_observed,newest_support_at,verifier,last_run_id,first_run_id,created_at")
+    service.from("business_attention_findings").select("id,level,statement,consequence,because,would_contradict,test,recommendation,record_aspect,knowledge_relation,knowledge_refs,context_scope,evidence,contradicting,customers,times_observed,newest_support_at,verifier,last_run_id,first_run_id,created_at")
       .eq("business_id", businessId).gte("updated_at", new Date(now - SHOWN_DAYS * DAY).toISOString()).order("updated_at", { ascending: false }).limit(40),
     readMembership(businessId, userId),
   ]);
@@ -279,7 +284,8 @@ export async function loadFindings(slug: string, request?: Request, now = Date.n
   const latest = finished[0] ?? null;
   return {
     enabled: true, canRate: member,
-    latestRun: latest ? { status: latest.status, finishedAt: latest.finished_at, window: { from: latest.window_from, to: latest.window_to }, customers: latest.customers } : null,
+    latestRun: latest ? { status: latest.status, finishedAt: latest.finished_at, window: { from: latest.window_from, to: latest.window_to }, customers: latest.customers,
+      knowledgeNote: latest.knowledge_note ?? null } : null,
     findings: visible.map(row => ownerFinding(row, byRun.get(row.last_run_id) ?? null, observationStatus(row, finished), titled, states.get(`finding:${row.id}`)?.has("useful") === true))
       .sort((a, b) => Number(b.safety) - Number(a.safety) || ORDER[a.status] - ORDER[b.status] || b.newestSupportAt.localeCompare(a.newestSupportAt)),
   };
@@ -312,7 +318,7 @@ function ownerFinding(row: Row, run: Run | null, status: ObservationStatus, sour
     hypothesis: row.level === "hypothesis" && row.would_contradict && row.test ? { because: row.because, wouldContradict: row.would_contradict, test: row.test } : null,
     recommendation: row.recommendation,
     records: row.knowledge_relation ? {
-      relation: row.knowledge_relation,
+      aspect: row.record_aspect ?? "knowledge", relation: row.knowledge_relation,
       sources: row.knowledge_refs.map(ref => ({ ref, kind: KIND_OF[ref.split(":")[0]] ?? "knowledge", title: titles.get(ref) ?? "" })),
       // Changed, or not readable now: either way the relation is not shown as current.
       changed: row.knowledge_refs.length > 0 && (!sources || !sameShownContext(row.context_scope, sources)),

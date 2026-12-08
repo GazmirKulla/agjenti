@@ -11,6 +11,8 @@ from uuid import UUID
 
 root = Path(__file__).resolve().parents[2]
 migration = root / "supabase/migrations/20261210120000_attention_findings.sql"
+# P3-R2, additive: applied after the original, as production gets it.
+refinement = root / "supabase/migrations/20261211120000_attention_findings_refinement.sql"
 business, other, admin, owner = [str(UUID(int=i)) for i in range(1, 5)]
 k = [str(UUID(int=100 + i)) for i in range(10)]
 ph = "a" * 64
@@ -55,6 +57,7 @@ with tempfile.TemporaryDirectory(prefix="findings-", dir="/tmp") as directory:
         applied = sql(migration.read_text())
         assert not applied.startswith("ERROR"), applied
         check("the migration applies twice (idempotent)", not sql(migration.read_text()).startswith("ERROR"))
+        check("the refinement applies on top, twice", not sql(refinement.read_text()).startswith("ERROR") and not sql(refinement.read_text()).startswith("ERROR"))
         sql(f"insert into businesses values ('{business}','a'),('{other}','b'); insert into platform_admins values ('{admin}');")
 
         # The switch: off by default, changed only through the admin function, recorded when it changes.
@@ -87,9 +90,9 @@ with tempfile.TemporaryDirectory(prefix="findings-", dir="/tmp") as directory:
         sql(f"update business_attention_finding_runs set leased_until = now() - interval '1 second' where id='{run}'")
         check("never a third attempt", claim() == "")
 
-        def finish(r, status, findings=(), failure="NULL", b=business):
+        def finish(r, status, findings=(), failure="NULL", b=business, **extra):
             summary = json.dumps({"window_from": "2026-11-23T00:00:00Z", "window_to": "2026-12-07T00:00:00Z", "customers": 20, "conversations": 20,
-                                  "customer_messages": 25, "coverage": 1, "dropped": {"below_support": 2}})
+                                  "customer_messages": 25, "coverage": 1, "dropped": {"below_support": 2}, **extra})
             return sql(f"select finish_attention_findings_run('{b}','{r}','{status}',{failure},'{summary}'::jsonb,'{json.dumps(list(findings))}'::jsonb)", "service_role")
         check("findings need a non-empty list and the reverse", "status_mismatch" in finish(run, "findings") and "status_mismatch" in finish(run, "none", [finding()]))
         check("an unknown status is refused", "invalid_status" in finish(run, "resolved"))
@@ -145,6 +148,22 @@ with tempfile.TemporaryDirectory(prefix="findings-", dir="/tmp") as directory:
         finish(run5, "failed", failure="'budget_exhausted'")
         check("a budget refusal is final for that week", claim(w="2027-01-04") == "")
         check("a failure needs its code", "violates check" in sql(f"update business_attention_finding_runs set failure=null where id='{run5}'"))
+
+        # P3-R2: a relation names its aspect; a run keeps its context state and at most one consolidated note.
+        run6 = claim(w="2027-02-01")
+        check("a relation needs its aspect", "violates check" in finish(run6, "findings", [finding(knowledge_relation="covered", knowledge_refs=["knowledge:x"])]))
+        check("an offering cannot be 'contradicted', an experience cannot be 'not_covered'",
+              "violates check" in finish(run6, "findings", [finding(record_aspect="offering", knowledge_relation="contradicted", knowledge_refs=["product:p"])])
+              and "violates check" in finish(run6, "findings", [finding(record_aspect="experience", knowledge_relation="not_covered")]))
+        check("a knowledge 'not_covered' still cites no record", "violates check" in finish(run6, "findings",
+              [finding(record_aspect="knowledge", knowledge_relation="not_covered", knowledge_refs=["knowledge:x"])]))
+        check("an unknown context state is refused", "violates check" in finish(run6, "none", context_state="maybe"))
+        note = {"state": "empty", "topics": ["Kthimet"], "customers": 6}
+        check("an offering not covered cites the record that lacks it; the context and the note are stored",
+              finish(run6, "findings", [finding(record_aspect="offering", knowledge_relation="not_covered", knowledge_refs=["product:p"])],
+                     context_state="empty", knowledge_note=note) == "1"
+              and sql(f"select context_state||'/'||(knowledge_note->>'customers') from business_attention_finding_runs where id='{run6}'") == "empty/6"
+              and sql(f"select record_aspect from business_attention_findings where last_run_id='{run6}'") == "offering")
 
         # Concurrency: twelve workers asking for the same week at once get one run between them.
         with ThreadPoolExecutor(max_workers=12) as pool:

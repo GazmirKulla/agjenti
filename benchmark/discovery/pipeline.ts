@@ -36,7 +36,10 @@ export const linesOf = (c: DiscoveryCase): WindowLine[] => windowOf(c).lines.map
   customer: m.customer, at: m.at, from: m.from, text: m.text }));
 
 export type DiscoveryRun =
-  | { ok: true; output: DiscoveryOutput; read: string[]; trace: FindingsRun["trace"]; dropped: Record<string, number> }
+  | { ok: true; output: DiscoveryOutput; read: string[]; trace: FindingsRun["trace"]; dropped: Record<string, number>;
+      context: string; knowledgeNote: Extract<FindingsRun, { ok: true }>["knowledgeNote"]; rejected: Extract<FindingsRun, { ok: true }>["rejected"];
+      /** Per shown finding (same order as the non-recommendation findings): the reading's and the verifier's materiality. */
+      materiality: Extract<FindingsRun, { ok: true }>["findings"][number]["materiality"][] }
   | { ok: false; failure: string; stage: string; read: string[]; trace: FindingsRun["trace"]; dropped: Record<string, number> };
 
 export async function discover(c: DiscoveryCase, options: Partial<FindingsSettings> = {}): Promise<DiscoveryRun> {
@@ -44,7 +47,8 @@ export async function discover(c: DiscoveryCase, options: Partial<FindingsSettin
     business: { instructions: c.instructions ?? "", records: c.records ?? [], recordsComplete: c.recordsComplete ?? true },
     known: c.known ?? [] }, options);
   if (!run.ok) return { ok: false, failure: run.failure, stage: run.stage, read: run.read, trace: run.trace, dropped: run.dropped };
-  return { ok: true, output: toOutput(run), read: run.read, trace: run.trace, dropped: run.dropped };
+  return { ok: true, output: toOutput(run), read: run.read, trace: run.trace, dropped: run.dropped, context: run.context,
+    knowledgeNote: run.knowledgeNote, rejected: run.rejected, materiality: run.findings.map(f => f.materiality) };
 }
 
 /** The runtime result in the scorer's contract. */

@@ -52,6 +52,15 @@
         { "function": "finish_attention_findings_run" }
       ],
       "without": "Phase 3 off: the daily job reports installed:false and reads nothing; the findings route answers enabled:false, so Aktiviteti shows no Zbulimet section."
+    },
+    {
+      "name": "20261211120000_attention_findings_refinement",
+      "objects": [
+        { "column": "business_attention_findings.record_aspect" },
+        { "column": "business_attention_finding_runs.context_state" },
+        { "column": "business_attention_finding_runs.knowledge_note" }
+      ],
+      "without": "Phase 3 stays as first installed: a run's context state and consolidated note are not stored, and an offering relation that cites the record lacking a variant fails the old check, so do not switch discovery on before applying it."
     }
   ]
 }

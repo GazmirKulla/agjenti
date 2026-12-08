@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
 import type { FindingsView, ObservationStatus, OwnerFinding } from "@/lib/business-assistant/attention-findings-service";
-import type { Level, Relation } from "@/lib/business-assistant/attention-findings";
+import type { Aspect, Level, Relation } from "@/lib/business-assistant/attention-findings";
 import { sourceHref } from "./attention-analysis";
 import "./attention.css";
 
@@ -24,10 +24,21 @@ export const statusLabels: Record<ObservationStatus, string> = {
   not_observed: "Nuk u pa në leximin e fundit; kjo nuk do të thotë se u zgjidh",
   unobserved: "Leximi i fundit kishte pak biseda për ta parë",
 };
-export const relationLabels: Record<Relation, string> = {
-  not_covered: "Sipas leximit, të dhënat e biznesit nuk e mbulojnë",
-  covered: "Njohuritë e biznesit e mbulojnë tashmë",
-  contradicted: "Klientët përshkruajnë diçka ndryshe nga ç’kanë shënuar të dhënat e biznesit",
+/** By aspect: what the business knows, what it offers, what customers experience. Combinations the server never keeps are absent. */
+export const relationLabels: Record<Aspect, Partial<Record<Relation, string>>> = {
+  knowledge: {
+    not_covered: "Sipas leximit, të dhënat e biznesit nuk i përgjigjen kësaj",
+    covered: "Njohuritë e biznesit i përgjigjen tashmë",
+    contradicted: "Të dhënat e biznesit thonë diçka tjetër",
+  },
+  offering: {
+    not_covered: "Sipas të dhënave, ajo që kërkojnë klientët nuk ofrohet",
+    covered: "Sipas të dhënave, ajo që kërkojnë klientët ofrohet",
+  },
+  experience: {
+    covered: "Përvoja e klientëve përputhet me të dhënat e biznesit",
+    contradicted: "Klientët përshkruajnë diçka ndryshe nga ç’kanë shënuar të dhënat e biznesit",
+  },
 };
 const date = (value: string | null) => value ? new Date(value).toLocaleDateString("sq-AL", { day: "numeric", month: "short" }) : "";
 
@@ -84,6 +95,10 @@ export function FindingsList({ slug, view, saving, error, onChoose }: { slug: st
     {run?.status === "unobserved" && <p>Në javët e fundit shkruan pak klientë për të parë diçka të përsëritur. Kjo nuk do të thotë se nuk ka asgjë.</p>}
     {run?.status === "failed" && <p role="status">Leximi i fundit nuk u përfundua; provohet përsëri automatikisht.</p>}
     {run && run.status !== "unobserved" && view.findings.length === 0 && run.status !== "failed" && <p>Nuk doli asgjë që e thonë disa klientë në leximin e fundit.</p>}
+    {run?.knowledgeNote && <p className="attention-findings-note">
+      <Icon name="info" size={13} />Disa klientë pyetën për gjëra që biznesi nuk i ka shënuar ende te Agjenti. Plotësimi i informacionit të biznesit
+      (njohuri, produkte, shërbime) e ndihmon Agjentin të përgjigjet dhe leximin të dallojë çfarë mungon vërtet.
+    </p>}
     {view.findings.length > 0 && <ul className="attention-findings-list">
       {view.findings.map(finding => <li key={finding.id}>
         <details className="attention-finding" data-safety={finding.safety || undefined}>
@@ -106,7 +121,7 @@ export function FindingsList({ slug, view, saving, error, onChoose }: { slug: st
               </figure>)}
             </div>
             {finding.records && <div className="attention-analysis-field">
-              <span>{relationLabels[finding.records.relation]}</span>
+              <span>{relationLabels[finding.records.aspect][finding.records.relation]}</span>
               {finding.records.changed && <span className="attention-analysis-outdated"><Icon name="refresh" size={13} />Këto të dhëna janë ndryshuar pas leximit</span>}
               {finding.records.sources.length > 0 && <ul className="attention-finding-sources">
                 {finding.records.sources.map(source => {

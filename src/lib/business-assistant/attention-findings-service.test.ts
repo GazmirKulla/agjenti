@@ -51,7 +51,7 @@ describe("the weekly run", () => {
     const { db, calls } = fakeDb(lines(20), { claim_attention_findings_run: null });
     expect(await runBusiness(db, "b", now)).toBe("skipped");
     expect(calls.map(c => c.rpc)).toEqual(["claim_attention_findings_run"]);
-    expect(calls[0].args).toMatchObject({ p_week: "2026-12-07", p_pipeline: "attention-findings-1" });
+    expect(calls[0].args).toMatchObject({ p_week: "2026-12-07", p_pipeline: "attention-findings-2" });
     expect(m.readWindow).not.toHaveBeenCalled();
   });
 

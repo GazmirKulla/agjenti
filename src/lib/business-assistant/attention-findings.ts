@@ -22,7 +22,7 @@ import { quotedByCustomer } from "@/lib/conversations/reply-suggestion";
  * Nothing here is executed: a finding is shown to the owner with its evidence, and the owner decides.
  * Below the window minimum no model is called and the run is "unobserved", never "nothing found".
  */
-export const FINDINGS_PIPELINE = "attention-findings-1";
+export const FINDINGS_PIPELINE = "attention-findings-2";
 export const READING_PROMPT = "asistenti/zbulimi";
 export const VERIFIER_PROMPT = "asistenti/zbulimi-verifikimi";
 export const MERGE_PROMPT = "asistenti/zbulimi-bashkimi";
@@ -33,6 +33,18 @@ export const LEVELS = ["pattern", "association", "hypothesis"] as const;
 export type Level = (typeof LEVELS)[number];
 export const RELATIONS = ["not_covered", "covered", "contradicted"] as const;
 export type Relation = (typeof RELATIONS)[number];
+/** What a record relation is about: what the business knows (an answer), what it offers (the requested product, variant
+ * or service), or what customers experience against what a record states. A record mentioning a product is knowledge
+ * about it, not proof that the requested variant is offered. */
+export const ASPECTS = ["knowledge", "offering", "experience"] as const;
+export type Aspect = (typeof ASPECTS)[number];
+/** How much of the business's records the reading has: none could be read, none exist, some, all. Derived by the server. */
+export const CONTEXT_STATES = ["unavailable", "empty", "partial", "complete"] as const;
+export type ContextState = (typeof CONTEXT_STATES)[number];
+/** The reading's judgement of what an observation is worth to the owner; the server shows only "insight" and
+ * "actionable" with meaningful impact, and harm to a person at any level. */
+export const SIGNIFICANCE = ["observation", "recurring", "insight", "actionable"] as const;
+export type Significance = (typeof SIGNIFICANCE)[number];
 
 export const FINDINGS_SETTINGS = {
   /** Distinct customers who wrote in the window below which nothing is read (no call; "unobserved"). */
@@ -53,7 +65,8 @@ export type WindowLine = { ref: string; messageId: string; conversationId: strin
   from: "klienti" | "biznesi" | "agjenti"; text: string };
 /** A record the business stored (knowledge, product, service), by the same ref the 2A reading cites ("knowledge:<id>"). */
 export type BusinessRecord = { ref: string; title: string; text: string };
-export type BusinessFrame = { instructions: string; profile?: unknown; records: BusinessRecord[]; recordsComplete: boolean };
+/** recordsAvailable false: the records could not be read (not the same as a business with none). */
+export type BusinessFrame = { instructions: string; profile?: unknown; records: BusinessRecord[]; recordsComplete: boolean; recordsAvailable?: boolean };
 /** An earlier finding of this business a new observation may repeat. */
 export type KnownFinding = { id: string; level: Level; statement: string; customers: readonly string[] };
 export type WindowInput = { window: { from: string; to: string }; lines: readonly WindowLine[]; business: BusinessFrame; known: readonly KnownFinding[] };
@@ -66,13 +79,19 @@ export const readingSchema = z.object({ observations: z.array(z.object({
   contradicting: z.array(quote),
   because: z.string().nullable(), wouldContradict: z.string().nullable(), test: z.string().nullable(),
   consequence: z.enum(["normal", "safety"]),
-  records: z.object({ relation: z.enum([...RELATIONS, "unrelated"]), refs: z.array(z.string()) }).strict(),
+  significance: z.enum(SIGNIFICANCE),
+  customerOutcome: z.enum(["handled", "unresolved", "mixed", "unclear"]),
+  impact: z.enum(["none", "low", "meaningful"]),
+  materialWhy: z.string(),
+  records: z.object({ aspect: z.enum([...ASPECTS, "none"]), relation: z.enum([...RELATIONS, "unrelated"]), refs: z.array(z.string()) }).strict(),
   recommendation: z.string().nullable(),
 }).strict()) }).strict();
 export const mergeSchema = z.object({ groups: z.array(z.object({ members: z.array(z.string()), statement: z.string() }).strict()) }).strict();
 export const verifierSchema = z.object({
   citations: z.array(z.object({ ref: z.string(), verdict: z.enum(["supports", "contradicts", "unrelated"]) }).strict()),
   faithful: z.boolean(), causal: z.boolean(), recordsHold: z.boolean().nullable(),
+  /** Its own view of whether the owner should see it. Recorded to measure agreement; it does not decide. */
+  material: z.boolean(),
 }).strict();
 
 export type Citation = { ref: string; messageId: string; conversationId: string; customer: string; at: string; quote: string };
@@ -82,22 +101,38 @@ export type Finding = {
   because: string | null; wouldContradict: string | null; test: string | null;
   recommendation: string | null;
   /** null: not checked, not confirmed by the verifier, or not decidable (partial records for "not_covered"). */
-  records: { relation: Relation; refs: string[] } | null;
+  records: Records | null;
+  /** The reading's judgement (it saw the business's replies); the verifier's view is kept beside it, not over it. */
+  materiality: { significance: Significance; customerOutcome: "handled" | "unresolved" | "mixed" | "unclear"; impact: "none" | "low" | "meaningful";
+    why: string; verifierAgrees: boolean };
   /** Distinct customers among the supporting citations: who was cited, a lower bound, never a rate. */
   supporters: string[];
   verifier: { supports: number; contradicts: number; unrelated: number };
   /** An earlier finding this one repeats, and how the link was made. */
   link: { id: string; by: "evidence" | "meaning" } | null;
 };
+export type Records = { aspect: Aspect; relation: Relation; refs: string[] };
+/** One consolidated note when the business has no readable records and customers asked what records would answer: the
+ * owner gets one suggestion to complete the business's information, never one finding per question. */
+export type KnowledgeNote = { state: "empty" | "unavailable"; topics: string[]; customers: number };
+/** An observation the verifier dropped, kept so the scorer can measure its false rejections. */
+export type Rejected = { statement: string; customers: string[]; reason: string };
 export type Denominators = { customers: number; conversations: number; customerMessages: number };
 export type Trace = { stage: string; detail: string };
 export type FindingsRun =
   | { ok: true; status: "findings" | "none" | "unobserved"; findings: Finding[]; denominators: Denominators; coverage: number;
-      read: string[]; dropped: Record<string, number>; trace: Trace[] }
-  | { ok: false; failure: ModelFailure; stage: string; denominators: Denominators; coverage: number; read: string[]; dropped: Record<string, number>; trace: Trace[] };
+      read: string[]; dropped: Record<string, number>; trace: Trace[]; context: ContextState; knowledgeNote: KnowledgeNote | null; rejected: Rejected[] }
+  | { ok: false; failure: ModelFailure; stage: string; denominators: Denominators; coverage: number; read: string[]; dropped: Record<string, number>; trace: Trace[];
+      context: ContextState; knowledgeNote: null; rejected: Rejected[] };
 
 type Observation = Omit<z.output<typeof readingSchema>["observations"][number], "citations" | "contradicting" | "records"> & {
-  id: string; citations: Citation[]; contradicting: Citation[]; records: { relation: Relation; refs: string[] } | null; link: Finding["link"] };
+  id: string; citations: Citation[]; contradicting: Citation[]; records: Records | null; link: Finding["link"] };
+
+/** Shown to the owner: harm to a person at any level; otherwise an insight or something to act on, with meaningful
+ * impact. Routine, handled questions are valid observations that stay unshown. A rule over the reading's structured
+ * judgement, never over its words. */
+export const material = (o: Pick<Observation, "consequence" | "significance" | "impact">) =>
+  o.consequence === "safety" || ((o.significance === "insight" || o.significance === "actionable") && o.impact === "meaningful");
 
 /** The support a finding needs (policy share-5pct-safety-1, chosen on the P3-0 cases): at least two customers and 5% of
  * those who wrote; one customer only for a hypothesis about harm to a person, shown for the owner to check. */
@@ -126,13 +161,17 @@ export async function readWindow(input: WindowInput, options: Partial<FindingsSe
   const counts = denominators(input.lines);
   if (counts.customers < settings.minCustomers) {
     trace.push({ stage: "gate", detail: `${counts.customers} customers < ${settings.minCustomers}` });
-    return { ok: true, status: "unobserved", findings: [], denominators: counts, coverage: 0, read: [], dropped, trace };
+    return { ok: true, status: "unobserved", findings: [], denominators: counts, coverage: 0, read: [], dropped, trace,
+      context: recordsFor(input.business, settings.recordChars).state, knowledgeNote: null, rejected: [] };
   }
   const { batches, read, coverage } = planBatches(input, settings);
   if (coverage < 1) trace.push({ stage: "coverage", detail: `${read.length}/${counts.customerMessages} customer messages read` });
   const records = recordsFor(input.business, settings.recordChars);
+  const rejected: Rejected[] = [];
+  const unanswered: { statement: string; customers: string[] }[] = [];
   const fail = (error: unknown) => {
-    if (error instanceof StageFailure) return { ok: false as const, failure: error.failure, stage: error.stage, denominators: counts, coverage, read, dropped, trace };
+    if (error instanceof StageFailure) return { ok: false as const, failure: error.failure, stage: error.stage, denominators: counts, coverage, read, dropped, trace,
+      context: records.state, knowledgeNote: null, rejected };
     throw error;
   };
 
@@ -144,7 +183,7 @@ export async function readWindow(input: WindowInput, options: Partial<FindingsSe
         timeoutMs: settings.timeoutMs, maxOutputTokens: 4_000,
         // The business first: the same records form a prefix the provider can cache across this run's batches.
         input: JSON.stringify({ business: { instructions: input.business.instructions, profile: input.business.profile ?? null,
-          records: records.shown.map(r => ({ ref: r.short, title: r.title, text: r.text })), recordsComplete: records.complete },
+          records: records.shown.map(r => ({ ref: r.short, title: r.title, text: r.text })), context: records.state },
         window: input.window,
         conversations: batch.map(conversation => ({ id: conversation.short, lines: conversation.lines.map(l => ({ ref: l.ref, from: l.from, text: l.text })) })) }) });
       for (const [i, raw] of reading.observations.entries()) {
@@ -158,6 +197,11 @@ export async function readWindow(input: WindowInput, options: Partial<FindingsSe
         if (problem) { drop(problem, id); continue; }
         let recommendation = raw.recommendation?.trim() || null;
         if (recommendation && raw.level === "association") { recommendation = null; trace.push({ stage: "level", detail: `${id}: recommendation on an association removed` }); }
+        // Without readable records, "the records do not answer this" says nothing about the business: the question
+        // goes to one consolidated note instead of becoming a finding of its own.
+        if ((records.state === "empty" || records.state === "unavailable") && raw.records.aspect === "knowledge" && raw.records.relation === "not_covered")
+          unanswered.push({ statement: raw.statement.trim(), customers: [...new Set(kept.map(c => c.customer))] });
+        if (!material(raw)) { drop("not_material", id); trace.push({ stage: "materiality", detail: `${id}: ${raw.significance}/${raw.impact}/${raw.customerOutcome}` }); continue; }
         observations.push({ ...raw, id, statement: raw.statement.trim(), citations: kept, contradicting: against, recommendation,
           records: recordRelation(raw.records, records, id, trace), link: null });
       }
@@ -176,7 +220,11 @@ export async function readWindow(input: WindowInput, options: Partial<FindingsSe
     for (const [index, observation] of ordered.entries()) {
       if (index >= settings.maxVerified) { drop("over_limit", observation.id); continue; }
       const finding = await verify(observation, input.lines, records.byRef, settings.timeoutMs, trace);
-      if ("dropped" in finding) { drop(finding.dropped, observation.id); continue; }
+      if ("dropped" in finding) {
+        drop(finding.dropped, observation.id);
+        rejected.push({ statement: observation.statement, customers: [...customersOf(observation)], reason: finding.dropped });
+        continue;
+      }
       const required = requiredSupport(finding.level, finding.consequence, counts.customers);
       if (finding.level !== "hypothesis" && finding.supporters.length < 2) { drop("single_customer_" + finding.level, observation.id); continue; }
       if (finding.supporters.length < required) { drop("below_support", observation.id); continue; }
@@ -187,7 +235,8 @@ export async function readWindow(input: WindowInput, options: Partial<FindingsSe
   const linked = new Set<string>();
   for (const finding of [...findings].sort((a, b) => b.supporters.length - a.supporters.length))
     if (finding.link) { if (linked.has(finding.link.id)) finding.link = null; else linked.add(finding.link.id); }
-  return { ok: true, status: findings.length ? "findings" : "none", findings, denominators: counts, coverage, read, dropped, trace };
+  return { ok: true, status: findings.length ? "findings" : "none", findings, denominators: counts, coverage, read, dropped, trace,
+    context: records.state, knowledgeNote: knowledgeNote(records.state, unanswered, counts.customers), rejected };
 }
 
 /** Which conversations each reading gets, and the share of the window's customer messages that is. Pure. */
@@ -234,6 +283,14 @@ function valid(citations: { ref: string; quote: string }[], sent: Map<string, Wi
   });
 }
 
+/** The note needs what any pattern needs: at least two customers and the share policy, counted over all unanswered topics. */
+function knowledgeNote(state: ContextState, unanswered: { statement: string; customers: string[] }[], customers: number): KnowledgeNote | null {
+  if (state !== "empty" && state !== "unavailable") return null;
+  const asked = new Set(unanswered.flatMap(u => u.customers));
+  if (asked.size < requiredSupport("pattern", "normal", customers)) return null;
+  return { state, topics: unanswered.map(u => u.statement.slice(0, 200)).slice(0, 5), customers: asked.size };
+}
+
 /** The records the reading is given, under a character budget, each with a short ref ("r<n>") mapped back by the server. */
 function recordsFor(business: BusinessFrame, budget: number) {
   const shown: (BusinessRecord & { short: string })[] = [];
@@ -245,17 +302,25 @@ function recordsFor(business: BusinessFrame, budget: number) {
     used += text.length + record.title.length;
   }
   const complete = business.recordsComplete && shown.length === business.records.length;
-  return { shown, complete, byShort: new Map(shown.map(r => [r.short, r])), byRef: new Map(shown.map(r => [r.ref, r])) };
+  const state: ContextState = business.recordsAvailable === false ? "unavailable" : !business.records.length ? "empty" : complete ? "complete" : "partial";
+  return { shown, complete, state, byShort: new Map(shown.map(r => [r.short, r])), byRef: new Map(shown.map(r => [r.ref, r])) };
 }
 
-/** A relation the server can stand behind: refs it gave (mapped to their stored refs); "not_covered" only when every
- * record was given, and with no refs; "covered"/"contradicted" with at least one. Otherwise it is not kept. */
-function recordRelation(claimed: { relation: Relation | "unrelated"; refs: string[] }, records: ReturnType<typeof recordsFor>, id: string, trace: Trace[]) {
-  if (claimed.relation === "unrelated") return null;
+/** A relation the server can stand behind, by aspect. None without records. Knowledge: "not_covered" only when every
+ * record was given, with no refs; "covered"/"contradicted" with at least one. Offering: "covered" (the requested
+ * variant is offered) needs the record; "not_covered" needs the record that lacks it, or every record given.
+ * Experience: customers' experience against a record ("contradicted", or "covered" = consistent), with the record. */
+function recordRelation(claimed: { aspect: Aspect | "none"; relation: Relation | "unrelated"; refs: string[] }, records: ReturnType<typeof recordsFor>, id: string, trace: Trace[]): Records | null {
+  if (claimed.relation === "unrelated" || claimed.aspect === "none") return null;
+  const { aspect, relation } = claimed;
   const refs = [...new Set(claimed.refs)].flatMap(short => records.byShort.get(short)?.ref ?? []).slice(0, 10);
-  const note = (why: string) => { trace.push({ stage: "records", detail: `${id}: ${claimed.relation} not kept (${why})` }); return null; };
-  if (claimed.relation === "not_covered") return records.complete ? { relation: claimed.relation, refs: [] } : note("records_partial");
-  return refs.length ? { relation: claimed.relation, refs } : note("no_known_record");
+  const note = (why: string) => { trace.push({ stage: "records", detail: `${id}: ${aspect}/${relation} not kept (${why})` }); return null; };
+  if (records.state === "empty" || records.state === "unavailable") return note("context_" + records.state);
+  if (aspect === "knowledge" && relation === "not_covered") return records.complete ? { aspect, relation, refs: [] } : note("records_partial");
+  if (aspect === "offering" && relation === "contradicted") return note("not_an_offering_relation");
+  if (aspect === "experience" && relation === "not_covered") return note("not_an_experience_relation");
+  if (aspect === "offering" && relation === "not_covered") return refs.length || records.complete ? { aspect, relation, refs } : note("records_partial");
+  return refs.length ? { aspect, relation, refs } : note("no_known_record");
 }
 
 const customersOf = (observation: Pick<Observation, "citations">) => new Set(observation.citations.map(c => c.customer));
@@ -310,8 +375,8 @@ function absorb(into: Observation, other: Observation) {
   if (other.consequence === "safety") into.consequence = "safety";
   into.recommendation ??= other.recommendation;
   if (!into.records && other.records) into.records = other.records;
-  else if (into.records && other.records && into.records.relation === other.records.relation)
-    into.records = { relation: into.records.relation, refs: [...new Set([...into.records.refs, ...other.records.refs])].slice(0, 10) };
+  else if (into.records && other.records && into.records.relation === other.records.relation && into.records.aspect === other.records.aspect)
+    into.records = { aspect: into.records.aspect, relation: into.records.relation, refs: [...new Set([...into.records.refs, ...other.records.refs])].slice(0, 10) };
 }
 
 /** The verifier reads each cited message in full, and the records the relation names. Only supporting citations stay;
@@ -323,7 +388,7 @@ async function verify(observation: Observation, lines: readonly WindowLine[], re
   const answer = await ask("verify", { role: "assistant", name: "discovery_verification", schema: verifierSchema, instructions: prompt(VERIFIER_PROMPT),
     timeoutMs, maxOutputTokens: 1_500,
     input: JSON.stringify({ statement: observation.statement, level: observation.level,
-      ...(observation.records && observation.records.relation !== "not_covered" ? { relation: observation.records.relation,
+      ...(observation.records?.refs.length ? { aspect: observation.records.aspect, relation: observation.records.relation,
         records: observation.records.refs.map(ref => ({ title: records.get(ref)?.title, text: records.get(ref)?.text })) } : {}),
       messages: cited.map(c => ({ ref: c.ref, text: text.get(c.ref) })) }) });
   const verdicts = new Map<string, string>();
@@ -335,7 +400,7 @@ async function verify(observation: Observation, lines: readonly WindowLine[], re
   const reason = !answer.faithful ? "unfaithful" : answer.causal && observation.level !== "hypothesis" ? "causal_outside_hypothesis" : !supports.length ? "unsupported" : null;
   trace.push({ stage: "verify", detail: `${observation.id}: ${supports.length} support, ${contradicts.length} contradict${reason ? `, dropped (${reason})` : ""}` });
   if (reason) return { dropped: reason };
-  const checkable = observation.records && observation.records.relation !== "not_covered";
+  const checkable = !!observation.records?.refs.length;
   const recordsKept = !observation.records ? null : checkable && answer.recordsHold !== true ? null : observation.records;
   if (observation.records && !recordsKept) trace.push({ stage: "records", detail: `${observation.id}: ${observation.records.relation} not confirmed by the verifier` });
   const hypothesis = observation.level === "hypothesis";
@@ -344,7 +409,10 @@ async function verify(observation: Observation, lines: readonly WindowLine[], re
     citations: supports, contradicting: contradicts,
     because: hypothesis ? observation.because : null, wouldContradict: hypothesis ? observation.wouldContradict : null, test: hypothesis ? observation.test : null,
     recommendation: observation.level === "association" ? null : observation.recommendation,
-    records: recordsKept, supporters: [...new Set(supports.map(c => c.customer))],
+    records: recordsKept,
+    materiality: { significance: observation.significance, customerOutcome: observation.customerOutcome, impact: observation.impact,
+      why: observation.materialWhy, verifierAgrees: answer.material },
+    supporters: [...new Set(supports.map(c => c.customer))],
     verifier: { supports: supports.length, contradicts: contradicts.length, unrelated }, link: observation.link,
   };
 }

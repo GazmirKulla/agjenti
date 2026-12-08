@@ -101,6 +101,7 @@
 .assistant-attention .attention-feedback button[aria-pressed="true"]{color:var(--accent);font-weight:600}
 /* Zbulimet (Phase 3): one disclosure per finding; the level and the support line are text, never colour alone. */
 .attention-findings-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.attention-findings-note{display:flex;align-items:flex-start;gap:6px;color:var(--ink-muted);font-size:var(--ui-text-sm)}
 .attention-finding{border:1px solid var(--line);border-radius:var(--ui-control-radius);background:var(--paper)}
 .attention-finding[data-safety]{border-color:var(--warning)}
 .attention-finding > summary{display:grid;gap:2px;padding:var(--ui-cell-pad-y) 12px;cursor:pointer;list-style:none}
