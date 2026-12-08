@@ -63,7 +63,7 @@ An owner asking themselves reuses an automatic reading when the context hash is 
 
 ## Scheduling and concurrency
 
-- **Production trigger.** Coolify's Scheduled Tasks do not read vercel.json; it only documents the times (`proactive-intelligence-phase-1-plan.md`). Production's hourly jobs run from pg_cron (`cron.job`: workflow-inbound, courier-tracking). The hourly trigger is `supabase/operations/attention-reasoning-schedule.sql` (pg_cron at :40). Do not also add the job to Coolify.
+- **Production trigger.** Coolify's Scheduled Tasks do not read vercel.json; it only documents the times (`proactive-intelligence-phase-1-plan.md`). **Updated 8 Dec:** the hourly trigger is a Coolify Scheduled Task (`10 * * * *`), added 7 Dec, with the first run at 21:13 UTC. The pg_cron script was removed so that it cannot be run as a second trigger. `cron.job` holds only workflow-inbound and courier-tracking.
 - **vercel.json.** It keeps a daily entry (05:10 UTC, off the pg_cron minute), because the health test requires every job to be listed there. It does not run in production.
 - **If two runs overlap** (both triggers, or a slow run), they are safe together:
   - each situation is claimed once (primary key plus lease), so it is never read twice at the same time;
@@ -111,7 +111,7 @@ Not validated:
 ## To switch it on (each needs approval)
 
 1. Apply `supabase/migrations/20261209120000_attention_auto_reading.sql` to production.
-2. Apply `supabase/operations/attention-reasoning-schedule.sql`. It needs the Vault secrets already used by courier tracking.
+2. ~~Apply the pg_cron script~~. Done instead as a Coolify task (7 Dec).
 3. Deploy.
 4. For a pilot business with 2A on (Filiz, Zana), choose the kinds on the admin page.
 5. After a day, check:

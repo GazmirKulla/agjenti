@@ -72,7 +72,7 @@
     },
     {
       "path": "/api/cron/attention-reasoning",
-      "schedule": "10 5 * * *"
+      "schedule": "10 * * * *"
     },
     {
       "path": "/api/cron/source-refresh",

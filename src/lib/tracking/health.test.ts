@@ -43,7 +43,7 @@ describe("scheduled jobs that did not complete in their period", () => {
     const crons = (JSON.parse(readFileSync("vercel.json", "utf8")).crons as { path: string; schedule: string }[]);
     const every = (schedule: string) => {
       const [minute, hour, day, month, weekday] = schedule.split(" ");
-      if (minute === "*" && hour === "*") return 1;
+      if (hour === "*" && (minute === "*" || /^\d+$/.test(minute))) return 1;
       if (day === "*" && month === "*" && weekday === "*") return 24;
       if (day === "*" && month === "*" && /^\d$/.test(weekday)) return 168;
       return NaN;
