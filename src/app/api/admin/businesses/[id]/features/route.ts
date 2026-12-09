@@ -1,7 +1,7 @@
 import { permittedWrite } from "@/lib/auth/request";
 import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
 import { saveFeatureSwitch } from "@/lib/business-assistant/attention-pilot";
-import { featureSwitches, isFeatureSwitch } from "@/lib/business-assistant/feature-switches";
+import { features, isFeatureSwitch } from "@/lib/business-assistant/feature-switches";
 
 /** The per-business feature switches (feature-switches.ts); only a platform admin changes them. */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -13,7 +13,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   const result = await saveFeatureSwitch(id, user.id, input.feature, input.enabled);
   if (result.error?.message?.includes("reference_context_required")) {
-    const needed = featureSwitches.reference_context.title;
+    const needed = features.reference_context.title;
     return Response.json({ error: `Ndiz fillimisht “${needed}”.` }, { status: 409 });
   }
   if (result.error) return Response.json({ error: "Cilësimi nuk u ruajt." }, { status: 503 });

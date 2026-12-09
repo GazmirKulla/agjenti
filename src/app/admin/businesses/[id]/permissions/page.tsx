@@ -1,4 +1,3 @@
-import { AttentionAutoReading, AttentionPilot, AttentionUnderstandingSwitch } from "@/components/business-assistant/attention-pilot";
 import { ModuleDescription } from "@/components/dashboard/module-description";
 import "@/components/dashboard/actions.css";
 import Link from "next/link";
@@ -13,7 +12,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { PageHeading } from "@/components/dashboard/ui";
 import { isDetector } from "@/lib/business-assistant/attention-model";
-import { FeatureSwitches } from "@/components/business-assistant/feature-switches";
+import { AgentFeatures, type AgentFeatureState } from "@/components/business-assistant/agent-features";
 import { featureSwitchIds, type FeatureSwitch } from "@/lib/business-assistant/feature-switches";
 export default async function BusinessPermissionsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
@@ -34,10 +33,17 @@ export default async function BusinessPermissionsPage({ params }: { params: Prom
       return [feature, typeof value === "boolean" ? value : undefined] as const;
     })),
   ]);
-  const featureState = Object.fromEntries(features.filter(([, value]) => value !== undefined)) as Partial<Record<FeatureSwitch, boolean>>;
   if (record.error || overrides.error) return <p role="alert">Lejet nuk u ngarkuan. Provo përsëri.</p>;
   const business = record.data;
   if (!business) notFound();
+  const featureState: AgentFeatureState = {
+    switches: {
+      ...Object.fromEntries(features.filter(([, value]) => value !== undefined)) as Partial<Record<FeatureSwitch, boolean>>,
+      ...(understanding.error ? {} : { attention_understanding: understanding.data?.attention_understanding === true }),
+    },
+    detectors: { kinds: ((business.attention_detectors ?? []) as string[]).filter(isDetector), revision: business.attention_detector_revision },
+    ...(understanding.error || autoReading.error ? {} : { autoReading: ((autoReading.data?.attention_auto_reading ?? []) as string[]).filter(isDetector) }),
+  };
   const [allowed, profile] = await Promise.all([loadAllowedModules(id), loadDashboardProfile(id)]);
   const allowedModules = new Set(allowed);
   const checks = await Promise.all(Object.keys(policyCatalog).filter(key => !key.startsWith("module.")).map(async key => {
@@ -48,11 +54,7 @@ export default async function BusinessPermissionsPage({ params }: { params: Prom
   return <>
     <Link className="soft-link" href="/admin/businesses">← Bizneset</Link>
     <PageHeading eyebrow="Specifikat e biznesit" title={business.name} description="Leje të veçanta për modulet dhe aftësitë. Sipas paketës përdor rregullin e paketës; bllokimi global dhe varësitë kanë përparësi." />
-    <AttentionPilot businessId={id} enabled={business.attention_detectors} revision={business.attention_detector_revision} />
-    {!understanding.error && <AttentionUnderstandingSwitch businessId={id} enabled={understanding.data?.attention_understanding === true} />}
-    {!understanding.error && !autoReading.error && <AttentionAutoReading businessId={id}
-      kinds={((autoReading.data?.attention_auto_reading ?? []) as string[]).filter(isDetector)} understanding={understanding.data?.attention_understanding === true} />}
-    <FeatureSwitches businessId={id} initial={featureState} />
+    <AgentFeatures businessId={id} initial={featureState} />
     <div className="capability-grid">
               {Object.keys(policyCatalog).map(key => {
                 const definition = policyCatalog[key];
