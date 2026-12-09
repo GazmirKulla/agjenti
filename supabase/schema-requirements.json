@@ -109,6 +109,20 @@
         { "revoked": "service_role:business_learning_notes:update" }
       ],
       "without": "Phase 6 stays off: the switches read as off (missing columns), so proposals keep contract 1 and never ask the owner, nothing resumes, the weekly reflection claims nothing and Mësimet is hidden. Phases 4 and 5 work as before."
+    },
+    {
+      "name": "20261216120000_instagram_references",
+      "objects": [
+        { "column": "businesses.reference_context" },
+        { "column": "businesses.reference_vision" },
+        { "column": "businesses.message_corrections" },
+        { "table": "conversation_referrals" },
+        { "table": "reference_readings" },
+        { "function": "set_reference_feature" },
+        { "revoked": "service_role:conversation_referrals:delete" },
+        { "revoked": "anon:conversation_referrals:select" }
+      ],
+      "without": "The three switches read as off (missing columns), so the agent and the reply suggestion read only shared posts, as before; referrals are not stored (they stay in the queue payload) and the Inbox shows no ad; image readings are not cached; message edits and deletions stay in the Inbox only."
     }
   ]
 }

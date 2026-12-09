@@ -50,3 +50,30 @@ describe("model failure boundary", () => {
     expect(sent.history).toEqual([{ role: "user", content: "Si e porosis?" }, { role: "assistant", content: "Më dërgo emrin dhe adresën", author: "staff" }]);
   });
 });
+
+// Agent Core regression for the optional needsVisual contract (instagram-coverage-plan §3): without visual candidates
+// the reading's request is exactly the earlier one; with them, only offered refs come back, at most 2.
+describe("needsVisual contract", () => {
+  const reply = (extra: Record<string, unknown> = {}) => ({ status: "completed", output_text: JSON.stringify({ revision: 0, needsClarification: false, commands: [], ...extra }) });
+  it("leaves the request unchanged when nothing can be seen on request", async () => {
+    create.mockResolvedValue(reply());
+    const result = await interpretCustomer(input());
+    const sent = create.mock.calls[0][0];
+    expect(sent.instructions).not.toMatch(/visualRequestable/);
+    expect(JSON.parse(sent.input)).not.toHaveProperty("visualRequestable");
+    expect(JSON.stringify(sent.text.format.schema)).not.toContain("needsVisual");
+    expect(result.needsVisual).toEqual([]);
+  });
+  it("offers the candidates and keeps only offered refs, at most two", async () => {
+    create.mockResolvedValue(reply({ needsVisual: ["r1", "r9", "r2", "r3"] }));
+    const result = await interpretCustomer({ ...input(), visualRequestable: [{ ref: "r1", kind: "customer_photo" }, { ref: "r2", kind: "customer_photo" }, { ref: "r3", kind: "story" }] });
+    const sent = create.mock.calls[0][0];
+    expect(JSON.parse(sent.input).visualRequestable).toHaveLength(3);
+    expect(JSON.stringify(sent.text.format.schema)).toContain("needsVisual");
+    expect(result.needsVisual).toEqual(["r1", "r2"]);
+  });
+  it("rejects a needsVisual the request did not offer the schema for", async () => {
+    create.mockResolvedValue(reply({ needsVisual: ["r1"] }));
+    await expect(interpretCustomer(input())).rejects.toMatchObject({ reason: "invalid_output" });
+  });
+});

@@ -245,6 +245,8 @@ export const english: Record<string, string> = {
   "Mesazhi u fshi": "Message deleted",
   "Mesazhi nuk gjendet": "Message not available",
   "Iu përgjigj story-t tuaj": "Replied to your story",
+  "Erdhi nga një reklamë": "Came from an ad",
+  "Erdhi nga një lidhje": "Came from a link",
   "Story": "Story",
   "Ju përmendi në story": "Mentioned you in their story",
   "Shpërndau një story": "Shared a story",

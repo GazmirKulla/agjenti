@@ -277,10 +277,25 @@ export async function loadThreadPage(
   const oldest = page.at(-1);
   // A quote that cannot be read is left out; the reply itself still shows.
   const quotes = await loadReplyQuotes(db, businessId, conversationId, page).catch(() => new Map());
+  const referrals = await loadMessageReferrals(db, businessId, conversationId, page.map(m => m.id));
   return {
-    messages: page.reverse().map((m) => ({ ...m, reply_quote: quotes.get(m.id) ?? null })),
+    messages: page.reverse().map((m) => ({ ...m, reply_quote: quotes.get(m.id) ?? null, referral: referrals.get(m.id) ?? null })),
     older: (data ?? []).length > limit && oldest ? cursorOf(oldest.created_at, oldest.id) : null,
   };
+}
+
+/** The ad or ig.me link a message came from (what staff see beside it). */
+export type MessageReferral = { source: string | null; adTitle: string | null; ref: string | null };
+
+/** Empty when none, when unreadable, or before the referrals table exists: the messages still show. */
+async function loadMessageReferrals(db: SupabaseClient, businessId: string, conversationId: string, messageIds: string[]) {
+  const found = new Map<string, MessageReferral>();
+  if (!messageIds.length) return found;
+  const { data, error } = await db.from("conversation_referrals").select("message_id,source,ad_title,ref")
+    .eq("business_id", businessId).eq("conversation_id", conversationId).in("message_id", messageIds);
+  if (error) return found;
+  for (const row of data ?? []) if (row.message_id) found.set(row.message_id, { source: row.source, adTitle: row.ad_title, ref: row.ref });
+  return found;
 }
 
 /** The latest messages, oldest first. */

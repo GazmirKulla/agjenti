@@ -5,6 +5,8 @@ import type { NormalizedBusinessEcho } from "@/lib/instagram/types";
 import { parseProviderReceipts, persistProviderReceipts } from "@/lib/conversations/provider-receipts";
 import { parseProviderReactions, persistProviderReactions } from "@/lib/conversations/provider-reactions";
 import { parseProviderMessageChanges, persistProviderMessageChanges } from "@/lib/conversations/provider-message-changes";
+import { queueMessageCorrections } from "@/lib/conversations/message-corrections";
+import { persistStandaloneReferrals } from "@/lib/conversations/referrals";
 import { verifyMetaSignature } from "@/lib/instagram/meta-webhook";
 import { enqueueWorkflowMessage } from "@/lib/conversations/workflow-queue";
 import { after, NextResponse } from "next/server";
@@ -78,14 +80,20 @@ export async function POST(request: Request) {
 			return NextResponse.json({ received: true, ignored: true });
 		}
 
-		const { messages, echoes, ignored } = parseInstagramWebhookPayload(payload);
+		const { messages, echoes, referrals, ignored } = parseInstagramWebhookPayload(payload);
 		storeEchoesLater(echoes);
+        // Kept before answering: a failure answers with an error, so Meta delivers the referral again.
+        await persistStandaloneReferrals(referrals);
         await persistProviderReceipts(parseProviderReceipts(payload));
         await persistProviderReactions(parseProviderReactions(payload));
-        await persistProviderMessageChanges(parseProviderMessageChanges(payload));
+        // Before the change is applied (the earlier text is read): a correction turn, only with the business's switch on.
+        const changes = parseProviderMessageChanges(payload);
+        const corrections = await queueMessageCorrections(changes);
+        await persistProviderMessageChanges(changes);
 		console.log("[meta webhook][POST]", {
 			accepted: messages.length,
 			echoes: echoes.length,
+			referrals: referrals.length,
 			ignored: ignored.length,
 			matchedSecret: verified.matched,
 		});
@@ -95,7 +103,7 @@ export async function POST(request: Request) {
 			if (isMetaDashboardTestMessage(message)) await handleInboundMessage(message);
 			else await enqueueWorkflowMessage(message);
 		}
-		if (messages.length) after(async () => {
+		if (messages.length || corrections) after(async () => {
 			try {
 				await continueTransport();
 			} catch (err) {

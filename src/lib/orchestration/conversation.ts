@@ -13,7 +13,7 @@ import { initialSnapshot, TransitionError, type InstanceStatus, type Snapshot, t
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
 import { businessTime } from "./observation";
-import { recordPresentation, definitionFor, carryRequestBoundary, type Environment } from "./transition";
+import { recordPresentation, definitionFor, carryRequestBoundary, transitionFactWithdrawal, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
 import { composeProcessReply, type ReplyRetry } from "./respond";
@@ -144,10 +144,16 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const tools: ToolPolicy[] = [];
   for (const domain of domains) tools.push(...await domain.tools?.() ?? []);
   const traversed: string[] = [];
+  // A product read from a reference this turn (not matched by id) is a candidate until the customer confirms it.
+  const referenceTurn = { byId: new Set(params.referencedProductIds ?? []), productName: (id: string) => {
+    const row = (groundedContext.products.records as { id: string; name?: unknown }[]).find(record => record.id === id);
+    return typeof row?.name === "string" ? row.name : null;
+  } };
   const env: Environment = { mode, now: Date.now(), definitions, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
     bindDependencies: (instance, eventId) => { for (const domain of domains) domain.bindDependencies?.(instance, eventId); },
     resolveDefinition: (definition, instance) => domains.reduce((resolved, domain) => domain.resolveDefinition?.(resolved, instance) ?? resolved, definition),
     serverFacts: (definition, instance) => Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), photoReceived: params.hasPhoto, photoIds: params.photoIds,
+    ...(params.referenceCandidates ? { referenceTurn } : {}),
     onStep: step => {
       const version = versions.get(step.versionId);
       const editorNodeId = version ? editorStep(version, step.stepId) : step.stepId;
@@ -157,6 +163,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   for (const domain of domains) domain.retire?.(state, trace);
   for (const domain of domains) await domain.prepare?.(state, definitions);
   const beforeRevision = state.revision;
+  let visualRead = false;
   // Live: the inbox's copy, with each message's time and author; the end of the last finished request is kept on it.
   const history = params.state?.recentMessages?.length ? carryRequestBoundary(params.state.recentMessages, state.history) : state.history ?? [];
   // The request's earlier messages (requestMessages) are read from this copy too, by the model and by the server's
@@ -189,7 +196,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // A resume after the owner answered reads no new customer message: nothing is interpreted and no process moves.
   // It never runs over an unfinished customer turn, whose own reply comes first.
   if (params.knowledgeResume && state.pendingTurn) throw new TransitionError("unfinished_process_turn");
-  const result = params.knowledgeResume ? { state, notices: [], actions: [] } : await runProcessTurn({ state, event, env, deadline, lease: transport, adapters,
+  // A deleted message: its facts are withdrawn by the server, with no reading of the (empty) message.
+  const withdrawal = params.mode === "production" && params.messageChange?.kind === "delete"
+    ? transitionFactWithdrawal(state, params.messageChange.withdrawnEventIds, env) : null;
+  if (withdrawal) trace?.({ stage: "workflow", label: "Facts of a deleted message withdrawn", data: { instanceIds: withdrawal.withdrawn } });
+  const result = params.knowledgeResume ? { state, notices: [], actions: [] } : withdrawal ? withdrawal : await runProcessTurn({ state, event, env, deadline, lease: transport, adapters,
     onState: currentState => { state = currentState; },
     // Delivery the website prices itself: its fee for this order, asked before the customer's review.
     quote: request => mode === "live" ? quoteWebsiteFulfillment(params.businessId, request) : Promise.resolve(null),
@@ -197,8 +208,21 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       if (transition.notices.some(n => n.kind === "handoff") && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
     },
     interpret: async () => {
-      const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
-        observationExtras: observationExtras(state) });
+      // A reference the reading may ask to see is offered only while it has not been read in this turn.
+      const offered = !visualRead && params.visualReferences?.candidates.length ? params.visualReferences.candidates : undefined;
+      let interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
+        observationExtras: observationExtras(state), visualRequestable: offered });
+      // Read once, then the same message is read again with what the image shows (or with the reference still unseen).
+      if (offered && interpretation.needsVisual.length && params.visualReferences && deadline - Date.now() > 12000) {
+        visualRead = true;
+        // What the image shows is evidence of a candidate product, never the customer's choice.
+        env.referenceTurn = referenceTurn;
+        const attachments = await params.visualReferences.read(interpretation.needsVisual).catch(() => null);
+        trace?.({ stage: "ai", label: "Referenced image read on the reading's request", data: { refs: interpretation.needsVisual, read: attachments !== null } });
+        if (attachments) { interpretContext.attachments = attachments; context.attachments = attachments; }
+        interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
+          observationExtras: observationExtras(state) });
+      }
       for (const domain of domains) await domain.prepare?.(state, definitions, interpretation.observation);
       modelUsed = interpretation.model;
       escalation = interpretation.observation.escalation;
@@ -250,7 +274,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // A reading the server refused (an identifier it did not issue, an expired or unpresented review, a quote
   // not in the message) is kept with its code, so a live refusal can be diagnosed without the trace.
   for (const notice of notices) if (notice.kind === "clarify" && notice.reason)
-    capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "refused", reason: notice.reason });
+    // A candidate product held for the customer's confirmation is the rule working, not a refused reading.
+    capabilityEvents.push(notice.reason === "candidate_product"
+      ? { capability: "customer.references", conversationId: state.conversationId, ref: event.id, point: "candidate_held" }
+      : { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "refused", reason: notice.reason });
   if (training.examplesUnavailable) {
     trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
     capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });

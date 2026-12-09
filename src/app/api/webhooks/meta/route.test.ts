@@ -1,12 +1,13 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ enqueue: vi.fn(), run: vi.fn(), after: vi.fn(), handle: vi.fn(), receipts: vi.fn(), reactions: vi.fn(), changes: vi.fn(), echoes: vi.fn() }));
+const m = vi.hoisted(() => ({ enqueue: vi.fn(), run: vi.fn(), after: vi.fn(), handle: vi.fn(), receipts: vi.fn(), reactions: vi.fn(), changes: vi.fn(), echoes: vi.fn(), corrections: vi.fn(async () => 0) }));
 vi.mock("@/lib/conversations/business-echo", () => ({ persistBusinessEchoes: m.echoes }));
 vi.mock("@/lib/conversations/provider-reactions", async original => ({ ...await original<typeof import("@/lib/conversations/provider-reactions")>(), persistProviderReactions: m.reactions }));
 vi.mock("@/lib/conversations/provider-message-changes", async original => ({ ...await original<typeof import("@/lib/conversations/provider-message-changes")>(), persistProviderMessageChanges: m.changes }));
 vi.mock("@/lib/conversations/provider-receipts", async original => ({ ...await original<typeof import("@/lib/conversations/provider-receipts")>(), persistProviderReceipts: m.receipts }));
 vi.mock("@/lib/conversations/workflow-queue", () => ({ enqueueWorkflowMessage: m.enqueue, runWorkflowQueue: m.run }));
 vi.mock("@/lib/conversations/handle-inbound", () => ({ handleInboundMessage: m.handle }));
+vi.mock("@/lib/conversations/message-corrections", () => ({ queueMessageCorrections: m.corrections }));
 vi.mock("next/server", async importOriginal => ({ ...await importOriginal<typeof import("next/server")>(), after: m.after }));
 import { GET, POST } from "./route";
 beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("META_APP_SECRET", "meta-secret"); vi.stubEnv("INSTAGRAM_APP_SECRET", "ig-secret"); vi.stubEnv("META_WEBHOOK_VERIFY_TOKEN", "verify-me"); m.enqueue.mockResolvedValue(true); m.receipts.mockResolvedValue(undefined); });
@@ -103,6 +104,10 @@ it("records an Instagram unsend and edit without waking the AI queue, and asks M
   expect.objectContaining({ messageId: "gone", participantId: "customer", deleted: true }),
   expect.objectContaining({ messageId: "changed", deleted: false, text: "Nr. 42" }),
  ]);
+ // Corrections read the earlier text, so they run before the change is applied; with the switch off they queue nothing.
+ expect(m.corrections).toHaveBeenCalledWith(m.changes.mock.calls[0][0]);
+ expect(m.corrections.mock.invocationCallOrder[0]).toBeLessThan(m.changes.mock.invocationCallOrder[0]);
+ expect(m.after).not.toHaveBeenCalled();
  expect(m.enqueue).not.toHaveBeenCalled();
  expect(m.handle).not.toHaveBeenCalled();
  m.changes.mockRejectedValueOnce(new Error("synthetic outage"));

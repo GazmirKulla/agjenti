@@ -24,6 +24,10 @@ import { isMetaDashboardTestMessage } from "@/lib/instagram/parse-webhook";
 import { fetchInstagramUserProfile, type InstagramUserProfile } from "@/lib/instagram/user-profile";
 import { avatarIsStale, refreshInstagramParticipantAvatar } from "./participant-avatar";
 import { replyTargetFrom } from "./reply-target";
+import { recordMessageReferral } from "./referrals";
+import { referenceFeatures } from "./reference-features";
+import { affectedInstances, messageChangeOf } from "./message-corrections";
+import { buildTurnReferences, type TurnReferences } from "./turn-references";
 import type { NormalizedIncomingMessage } from "@/lib/instagram/types";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isIsolatedExecution, refuseIsolatedEffect } from "@/lib/runtime/execution-context";
@@ -76,7 +80,7 @@ async function alreadyHandled(externalId: string): Promise<boolean> {
 
 /** Why an incoming message got no reply from the agent, as a code for Shëndeti i Agjentit. */
 export type NoReplyReason = "meta_test" | "account_missing" | "already_handled" | "unknown_account" | "token_unreadable" | "no_conversation"
-  | "duplicate" | "marketing_preference" | "auto_reply_off" | "conversation_paused" | "conversation_closed";
+  | "duplicate" | "marketing_preference" | "auto_reply_off" | "conversation_paused" | "conversation_closed" | "message_change_stale";
 type Skipped = { skipped: NoReplyReason };
 const skipped = (value: object): value is Skipped => "skipped" in value;
 
@@ -139,10 +143,18 @@ export async function handleInboundMessage(
     return declined;
   }
   const read = await readTurnState(supabase, businessId, conversationId, job);
+  // The state may have moved since the change was queued (a later answer, an action started): only a fact still held
+  // by an open instance with no action is corrected; otherwise the change is settled with nothing to do.
+  const change = messageChangeOf(message.contextMetadata);
+  if (change && !affectedInstances(read.state.runtime as Parameters<typeof affectedInstances>[0], change.withdrawnEventIds).free.length) {
+    await recordCapabilityEvents([{ businessId, capability: "customer.message_correction", mode: "live", conversationId, point: "ignored", reason: `${change.kind}:stale` }]);
+    return { skipped: "message_change_stale" };
+  }
   // Direct processor calls can test production routing, but live state commits
   // and sends for shared conversations must always pass through the durable queue.
   if (!job) throw new Error("workflow_queue_required");
-  const context = await readTurnContext(supabase, message, batch, receiver, conversationId, read.state, job);
+  const context = change ? await readTurnContext(supabase, message, batch, receiver, conversationId, read.state, job, [], true)
+    : await readTurnContext(supabase, message, batch, receiver, conversationId, read.state, job, stored.storedInbound.map(m => m.id));
   const voice = await readVoice(businessId, conversationId, stored.voiceMessageIds);
   // Capture pre-turn evidence before the coordinator may update/suspend state.
   const reactionHistory = context.history.map(entry => ({ ...entry }));
@@ -165,10 +177,23 @@ export async function handleInboundMessage(
     message: voice.length ? messageWithVoice(message.text, voice) : message.text ?? "",
     hasPhoto: message.attachments.some((a) => a.kind === "image"),
     photoIds: stored.photoIds,
-    ...(context.sharedMedia ? { attachmentContext: context.sharedMedia.attachmentContext, referencedProductIds: context.sharedMedia.productIds, groundingHint: context.sharedMedia.groundingHint } : {}),
+    ...(context.references
+      // The business's references switch on: story replies, message replies and ads too, through the shared function.
+      ? context.references.turn ? { attachmentContext: context.references.turn.attachmentContext, referencedProductIds: context.references.turn.referencedProductIds,
+        referenceCandidates: context.references.turn.candidateInThisTurn,
+        groundingHint: context.references.turn.groundingHint, ...(context.references.visualReferences ? { visualReferences: context.references.visualReferences } : {}) } : {}
+      : context.sharedMedia ? { attachmentContext: context.sharedMedia.attachmentContext, referencedProductIds: context.sharedMedia.productIds, groundingHint: context.sharedMedia.groundingHint } : {}),
+    ...(change ? {
+      messageChange: { kind: change.kind, previousText: change.previousText, withdrawnEventIds: change.withdrawnEventIds },
+      // The edit is read as what the customer says now, with the earlier words beside it (data, never instructions).
+      ...(change.kind === "edit" ? { attachmentContext: JSON.stringify({ messageEdit: { before: change.previousText, now: message.text,
+        note: "The customer edited an earlier message. Read the new text as what they say now; it replaces the earlier words." } }) } : {}),
+    } : {}),
     state: context.state,
     previousResponseId: context.restart ? null : conversation.open?.openai_previous_response_id ?? null,
   });
+  if (change) await recordCapabilityEvents([{ businessId, capability: "customer.message_correction", mode: "live", conversationId,
+    point: "applied", reason: change.kind }]);
   await commitTurn(job, businessId, conversationId, read.revision, turn, stored.storedInbound);
   // Persist the normal reply first. Optional acknowledgements never replace it
   // or turn a reaction persistence/provider failure into a message retry.
@@ -265,6 +290,9 @@ async function openConversation(supabase: Db, message: NormalizedIncomingMessage
   const open = await findConversation(supabase, message, adapter, businessId, conn.id, job);
   const preview = { last_inbound_at: message.timestamp.toISOString(), last_message_at: message.timestamp.toISOString(),
     last_message_preview: message.text?.slice(0, 140) ?? "[media]", unread_count: 1 };
+  // A correction is not a new message: it never moves the reply window, the preview or the unread count.
+  if (open?.id && messageChangeOf(message.contextMetadata)) return { id: open.id, open, createdFresh: false };
+  if (messageChangeOf(message.contextMetadata)) return { skipped: "no_conversation" };
   if (open?.id) {
     const conversationPatch: Record<string, unknown> = { ...preview };
     if (sender.username) conversationPatch.participant_username = sender.username;
@@ -337,6 +365,15 @@ async function storeInbound(supabase: Db, message: NormalizedIncomingMessage, ba
   conversationId: string, correlationId: string, job?: WorkflowJob): Promise<Stored | Skipped> {
   const { businessId, conn } = receiver;
   const stored: Stored = { reactionMessageId: null, storedInbound: [], voiceMessageIds: [], photoIds: [], onlyMarketingWithdrawal: batch.originals.length > 0 };
+  // A correction (message-corrections.ts) points at the customer's own stored message; it adds no row and no reaction.
+  const change = messageChangeOf(message.contextMetadata);
+  if (change) {
+    const { data, error } = await supabase.from("messages").select("id").eq("business_id", businessId).eq("conversation_id", conversationId)
+      .eq(adapter.connection, conn.id).eq("external_message_id", change.messageId).eq("direction", "inbound").eq("source", "customer").maybeSingle();
+    if (error) throw new Error("Corrected message unavailable");
+    if (!data?.id) return { skipped: "message_change_stale" };
+    return { ...stored, onlyMarketingWithdrawal: false, storedInbound: [{ id: data.id, text: message.text ?? "" }] };
+  }
   let persistenceStage: InboundPersistenceError["stage"] = "message_insert";
   try {
     for (const original of batch.originals) {
@@ -377,6 +414,10 @@ async function storeInbound(supabase: Db, message: NormalizedIncomingMessage, ba
       }
       stored.reactionMessageId = id;
       stored.storedInbound.push({ id, text: original.text ?? "" });
+      // An ad or ig.me link this message came from: kept once with it (a failure is recorded, never fails the message).
+      if (message.channel === "instagram" && original.contextMetadata?.referral) await recordMessageReferral(supabase, { businessId, connectionId: conn.id,
+        participantId: original.externalParticipantId, conversationId, messageId: id, externalMessageId: original.externalMessageId,
+        receivedAt: original.timestamp.toISOString(), raw: original.contextMetadata.referral }).catch(() => undefined);
       if (original.attachments.some(a => a.kind === "audio" || a.kind === "video")) stored.voiceMessageIds.push(id);
       original.attachments.forEach((a, index) => { if (a.kind === "image") stored.photoIds.push(`${id}:${index}`); });
       const preference = await reviewMarketingPreference(businessId, id);
@@ -429,7 +470,7 @@ async function readTurnState(supabase: Db, businessId: string, conversationId: s
  * Stops when the previous prompt's delivery is not yet known, so this message is not read as its answer.
  */
 async function readTurnContext(supabase: Db, message: NormalizedIncomingMessage, batch: Batch, receiver: Receiver, conversationId: string,
-  stored: ConversationStatePayload, job: WorkflowJob) {
+  stored: ConversationStatePayload, job: WorkflowJob, turnMessageIds: string[], correction = false) {
   const { businessId, accessToken } = receiver;
   const runtime = stored.runtime ?? initialSnapshot(businessId, conversationId, "live");
   const state: ConversationStatePayload = { ...stored, runtime };
@@ -446,11 +487,21 @@ async function readTurnContext(supabase: Db, message: NormalizedIncomingMessage,
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (historyError || outboundError) throw new Error("Conversation history unavailable");
-  const history = inboxHistory((historyRows ?? []) as InboxHistoryMessage[], new Set(batch.originals.map(original => original.externalMessageId)));
+  // A correction reads the conversation as the customer left it, even before the change reached the stored message:
+  // a deleted message is not in the history at all; an edited one is this turn's message (its new text), not history.
+  const change = correction ? messageChangeOf(message.contextMetadata) : null;
+  const rows = ((historyRows ?? []) as InboxHistoryMessage[]).filter(row => !(change && row.direction === "inbound" && row.external_message_id === change.messageId));
+  const history = inboxHistory(rows, new Set(batch.originals.map(original => original.externalMessageId)));
   state.recentMessages = history.messages;
   const currentIds = new Set(batch.originals.map(original => original.externalMessageId));
+  // With the business's references switch on, every kind the customer points at, through the shared function;
+  // off (the default, and without the migration), shared posts only, exactly as before.
+  const features = await referenceFeatures(supabase, businessId);
+  const references: TurnReferences | null = features.context && !correction ? await buildTurnReferences(supabase, { businessId, conversationId, turnMessageIds,
+    asOf: new Date().toISOString(), token: message.channel === "instagram" ? accessToken : null, features, scope: "live", deadline: Date.now() + 20_000,
+    turnReferralPhoto: adPhoto(batch.originals.map(o => o.contextMetadata?.referral)), mode: "live" }) : null;
   // Shared posts/reels from this turn and the last few customer messages; the business's own post resolves to its product.
-  const sharedMedia = await sharedMediaTurnContext(supabase, businessId, {
+  const sharedMedia = references || correction ? null : await sharedMediaTurnContext(supabase, businessId, {
     current: message.attachments,
     earlier: ((historyRows ?? []) as (InboxHistoryMessage & { media?: unknown })[])
       .filter(row => row.direction === "inbound" && !currentIds.has(row.external_message_id ?? "")).slice(0, 3).map(row => row.media),
@@ -469,7 +520,16 @@ async function readTurnContext(supabase: Db, message: NormalizedIncomingMessage,
   // (staff resume, delete, or abandoned) and must not force the clarify prompt.
   if (attempted && ["prepared", "sending", "uncertain"].includes(attempted.status)) throw new Error("delivery_unverified");
   if (attempted && attempted.reply !== deliveredReply) deliveredReply = null;
-  return { state, history: history.messages, sharedMedia, deliveredReply, restart: resumedHandoff || staffReplied };
+  return { state, history: history.messages, sharedMedia, references, deliveredReply, restart: resumedHandoff || staffReplied };
+}
+
+/** The ad's image Meta sent with this turn's message, if any (used in this turn only, never stored). */
+function adPhoto(referrals: unknown[]): string | null {
+  for (const referral of referrals) {
+    const ads = referral && typeof referral === "object" ? (referral as { ads_context_data?: { photo_url?: unknown } }).ads_context_data : undefined;
+    if (typeof ads?.photo_url === "string" && ads.photo_url.startsWith("https://") && ads.photo_url.length <= 4096) return ads.photo_url;
+  }
+  return null;
 }
 
 /** What the customer said in voice messages and videos, when the business lets the agent read them. */

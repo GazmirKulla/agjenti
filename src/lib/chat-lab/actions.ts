@@ -1,5 +1,6 @@
 "use server";
 import { processConversationMessage } from "@/lib/conversations/process-conversation-message";
+import { formatReferences, referencesFromFixtures, REFERENCE_KINDS, type ReferenceFixture, type ReferenceKind } from "@/lib/conversations/message-references";
 
 import { publishedBusinessWorkflow } from "@/lib/workflows/visual/business-workflow";
 
@@ -54,16 +55,43 @@ export async function loadLabSetup(businessId: string): Promise<{ setup: LabSetu
   } catch { return { error: "Unable to load business setup. Check access and try again." }; }
 }
 
-export async function runLabTurn(input: { businessId: string; message: string; hasPhoto?: boolean; session?: string | null }): Promise<LabResult> {
+/** What the owner points at in a Chat Lab turn (a story, an ad, a shared post, a product photo…): at most 4, as fixtures. */
+type LabReference = { kind: ReferenceKind; text?: string | null; productId?: string | null; available?: boolean };
+
+async function labReferences(db: ReturnType<typeof createServiceSupabase>, businessId: string, raw: unknown): Promise<ReferenceFixture[] | null> {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > 4) return null;
+  const fixtures: ReferenceFixture[] = [];
+  for (const item of raw as LabReference[]) {
+    if (!item || typeof item !== "object" || !REFERENCE_KINDS.includes(item.kind)) return null;
+    if (item.text != null && (typeof item.text !== "string" || item.text.length > 500)) return null;
+    if (item.productId != null && !validId(item.productId)) return null;
+    if (item.available !== undefined && typeof item.available !== "boolean") return null;
+    fixtures.push({ kind: item.kind, text: item.text ?? null, productId: item.productId ?? null, ...(item.available !== undefined ? { available: item.available } : {}) });
+  }
+  // A product given by id must be this business's own.
+  const ids = [...new Set(fixtures.flatMap(f => f.productId ? [f.productId] : []))];
+  if (ids.length) {
+    const read = await db.from("products").select("id").eq("business_id", businessId).in("id", ids);
+    if (read.error || (read.data ?? []).length !== ids.length) return null;
+  }
+  return fixtures;
+}
+
+export async function runLabTurn(input: { businessId: string; message: string; hasPhoto?: boolean; session?: string | null; references?: LabReference[] }): Promise<LabResult> {
   const trace: TimedTraceEvent[] = [];
   let start = Date.now();
   try {
     const userId = await adminId();
-    if (!input || !validId(input.businessId) || typeof input.message !== "string" || input.message.length > 2000 || (!input.message.trim() && !input.hasPhoto) || (input.hasPhoto !== undefined && typeof input.hasPhoto !== "boolean") || (input.session != null && typeof input.session !== "string")) return { error: "Invalid test message (maximum 2,000 characters)." };
+    if (!input || !validId(input.businessId) || typeof input.message !== "string" || input.message.length > 2000 || (!input.message.trim() && !input.hasPhoto && !input.references?.length) || (input.hasPhoto !== undefined && typeof input.hasPhoto !== "boolean") || (input.session != null && typeof input.session !== "string")) return { error: "Invalid test message (maximum 2,000 characters)." };
     if (!process.env.TOKEN_ENCRYPTION_KEY?.trim()) return { error: "Test session encryption is not configured." };
     const db = createServiceSupabase();
     const business = await db.from("businesses").select("id").eq("id", input.businessId).single();
     if (business.error || !business.data) return { error: "Business no longer exists." };
+    const fixtures = await labReferences(db, input.businessId, input.references);
+    if (!fixtures) return { error: "Invalid references (at most 4; a product must belong to this business)." };
+    // The same formatter the live agent uses: the turn sees exactly what a real reference would give it.
+    const references = formatReferences(referencesFromFixtures(fixtures));
     let session;
     try {
       session = readTestSession(input.session ?? null, userId, input.businessId);
@@ -77,6 +105,8 @@ export async function runLabTurn(input: { businessId: string; message: string; h
       businessId: input.businessId, message: input.message.trim(), hasPhoto: input.hasPhoto === true,
       state: session.state, previousResponseId: session.previousResponseId,
       mode: "test", source: "admin_chat_lab",
+      ...(references ? { attachmentContext: references.attachmentContext, referencedProductIds: references.referencedProductIds, groundingHint: references.groundingHint,
+        referenceCandidates: references.candidateInThisTurn } : {}),
       onTrace: (event) => trace.push({ ...structuredClone(event), elapsedMs: Date.now() - start }),
     }));
     const externalActions = result.externalActions ?? snapshotExternalActions();

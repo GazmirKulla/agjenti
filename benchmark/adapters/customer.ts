@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { applyReading, formatReferences, REFERENCE_KINDS, referencesFromFixtures, type ReferenceFixture, type ReferenceKind } from "@/lib/conversations/message-references";
 import { INBOX_HISTORY_LIMIT, eligibleInboxMessage, inboxHistory, type InboxHistoryMessage } from "@/lib/conversations/inbox-history";
 import { sendReplyWithPhotos, type ReplyProductPhoto } from "@/lib/conversations/reply-photos";
 import { checkpointReply } from "@/lib/conversations/workflow-reply";
@@ -25,6 +26,8 @@ import type { Adapter } from "./types";
  * the scenario's world. A multi-turn scenario carries the runtime state and the inbox copy (with authors and times)
  * from turn to turn, as the live queue does; a staff turn only adds a staff message to that copy.
  */
+/** Probe hook only (benchmark/probe/photo-chain.aib.ts): reads a fixture's image for real instead of using its text. Unset in every tier. */
+export const imageReading: { read: ((image: string) => Promise<string | null>) | null } = { read: null };
 export const BENCHMARK_BUSINESS = "00000000-0000-4000-8000-00000000a1b1";
 const MODULES = ["inbox", "products", "orders", "knowledge", "services", "bookings", "workflows", "catalogs"];
 
@@ -76,8 +79,17 @@ export const customerSetup = z.object({
  * The change is applied to the world as the confirmed write would leave it; it is the scenario's premise, not
  * something the benchmark claims the Assistant did.
  */
+/** What the customer points at in this turn, as the shared reference function would give it (fixture; no Graph, no image model). */
+const referenceFixture = z.object({
+  kind: z.enum(REFERENCE_KINDS as unknown as [ReferenceKind, ...ReferenceKind[]]),
+  text: z.string().max(1500).nullable().optional(), productId: z.string().nullable().optional(), touch: z.enum(["first", "later"]).nullable().optional(),
+  available: z.boolean().optional(), inThisTurn: z.boolean().optional(), ownedByBusiness: z.boolean().nullable().optional(),
+  /** What a reading of its image would say; read only if the agent asks for it (needsVisual). */
+  image: z.string().max(600).nullable().optional(),
+}).strict();
 export const customerInput = z.union([
-  z.object({ from: z.enum(["customer", "staff"]), text: z.string() }).strict(),
+  z.object({ from: z.literal("customer"), text: z.string(), references: z.array(referenceFixture).max(6).optional() }).strict(),
+  z.object({ from: z.literal("staff"), text: z.string() }).strict(),
   z.object({ from: z.literal("owner"), knowledge: z.array(knowledge).min(1) }).strict(),
 ]);
 export type CustomerSetup = z.output<typeof customerSetup>;
@@ -213,7 +225,24 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
         const projected = setup.projection === "inbox" ? inboxHistory(messages.filter(eligibleInboxMessage).slice(0, INBOX_HISTORY_LIMIT + 1), new Set([current])).messages : inbox.slice(0, -1);
         const prior = state?.runtime as Snapshot | undefined;
         currentWorld().tables.messages = [...messages, ...(setup.rows.messages ?? [])];
+        // The same formatter as the live agent; the image reader is the fixture's own text, and records what was asked.
+        const fixtures = input.references ? referencesFromFixtures(input.references as ReferenceFixture[]) : [];
+        const referenceTurn = formatReferences(fixtures, { visualCandidates: true });
+        const visualRequested: string[] = [];
+        const visualReferences = referenceTurn?.visualCandidates.length ? { candidates: referenceTurn.visualCandidates, read: async (refs: string[]) => {
+          visualRequested.push(...refs);
+          const read = await Promise.all(fixtures.map(async r => {
+            if (!refs.includes(r.ref) || !r.visual) return r;
+            const image = input.references![Number(r.ref.slice(1)) - 1].image;
+            const reading = image ? imageReading.read ? await imageReading.read(image) : image : null;
+            return applyReading(r, reading ? { reading, cached: false } : { failed: "unavailable" });
+          }));
+          return formatReferences(read)?.attachmentContext ?? null;
+        } } : undefined;
         const result = await isolated(setup, () => processConversation({ businessId: BENCHMARK_BUSINESS, message: input.text, hasPhoto: false, mode: "test",
+          ...(referenceTurn ? { attachmentContext: referenceTurn.attachmentContext, referencedProductIds: referenceTurn.referencedProductIds, groundingHint: referenceTurn.groundingHint,
+            referenceCandidates: referenceTurn.candidateInThisTurn } : {}),
+          ...(visualReferences ? { visualReferences } : {}),
           state: { ...state, recentMessages: projected } as AgentTurnParams["state"],
           replyDiagnostic: {
             ...(setup.projection === "inbox" ? { mediaConversationId: conversationId } : {}),
@@ -260,6 +289,7 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
           presentedProductIds: result.presentedProducts?.map(p => p.id) ?? [], eligibleMedia, outgoingMedia,
           knowledgeGap: result.knowledgeGap ?? null, handoff: Boolean(result.escalation?.action === "handoff" || result.knowledgeGap?.handoff),
           interest: result.interest?.kind ?? null,
+          referencedProductIds: referenceTurn?.referencedProductIds ?? [], visualRequested,
           effects: (result.externalActions ?? []).map(action => ({ kind: action.kind, disposition: action.disposition })),
           events: (result.capabilityEvents ?? []).map(event => ({ capability: event.capability, point: event.point, reason: event.reason ?? null })),
         } };

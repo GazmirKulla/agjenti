@@ -1,4 +1,5 @@
 import { sharedMediaId } from "@/lib/instagram/shared-media";
+import { referralFields, type StandaloneReferral } from "@/lib/instagram/referral";
 import type {
 	NormalizedAttachment,
 	NormalizedAttachmentKind,
@@ -62,6 +63,8 @@ export type ParsedInstagramWebhook = {
 	messages: NormalizedIncomingMessage[];
 	/** Messages the business sent itself (Instagram app or our own Send API). */
 	echoes: NormalizedBusinessEcho[];
+	/** Referrals (an ad, an ig.me link) that came without a customer message; kept by the webhook, never a turn. */
+	referrals: StandaloneReferral[];
 	ignored: IgnoredInstagramEvent[];
 };
 
@@ -281,6 +284,7 @@ function normalizeMessagingEvent(
 ): {
 	message?: NormalizedIncomingMessage;
 	echo?: NormalizedBusinessEcho;
+	referral?: StandaloneReferral;
 	ignored?: IgnoredInstagramEvent;
 } {
 	const hasInbound = Boolean(event.message || event.postback);
@@ -326,7 +330,12 @@ function normalizeMessagingEvent(
 
 	const isPostback = Boolean(postback);
 	if (!msg && !isPostback && event.referral) {
-		return { ignored: ignore("referral_only") };
+		// A customer's referral without a message: kept (not a turn). The business's own or Meta's test events are not.
+		const fields = referralFields(event.referral);
+		const participantId = asStringId(event.sender?.id);
+		if (!fields || metaDashboardTest || fromBusiness || !resolvedAccountId || !participantId || participantId === resolvedAccountId)
+			return { ignored: ignore("referral_only") };
+		return { referral: { accountId: resolvedAccountId, participantId, receivedAt: timestampFrom(event.timestamp).toISOString(), fields } };
 	}
 	if (!msg && !isPostback) {
 		return { ignored: ignore("empty_event") };
@@ -391,10 +400,11 @@ export function parseInstagramWebhookPayload(
 ): ParsedInstagramWebhook {
 	const messages: NormalizedIncomingMessage[] = [];
 	const echoes: NormalizedBusinessEcho[] = [];
+	const referrals: StandaloneReferral[] = [];
 	const ignored: IgnoredInstagramEvent[] = [];
 
 	if (payload.object !== "instagram") {
-		return { messages, echoes, ignored: [ignore("object_not_instagram")] };
+		return { messages, echoes, referrals, ignored: [ignore("object_not_instagram")] };
 	}
 
 	for (const entry of payload.entry ?? []) {
@@ -409,8 +419,9 @@ export function parseInstagramWebhookPayload(
 			if (result.ignored) ignored.push(result.ignored);
 			if (result.message) messages.push(result.message);
 			if (result.echo) echoes.push(result.echo);
+			if (result.referral) referrals.push(result.referral);
 		}
 	}
 
-	return { messages, echoes, ignored };
+	return { messages, echoes, referrals, ignored };
 }

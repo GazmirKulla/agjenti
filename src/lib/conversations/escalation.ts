@@ -50,3 +50,14 @@ export async function notifyStaffOfUnansweredCustomer(businessId: string, conver
     detail: "Përgjigjja dështoi pas disa përpjekjeve. Shkruaji vetë klientit; Agjenti i përgjigjet mesazhit të tij të ardhshëm.",
   });
 }
+
+/**
+ * Tells the business's owners that the customer edited or deleted a message an action already started from (an
+ * order, a booking): the agent changes nothing; staff decide through the existing amendment paths. Once per change.
+ */
+export async function notifyStaffOfChangedFact(businessId: string, conversationId: string, changeKey: string, kind: "edit" | "delete") {
+  return noticeOwners(businessId, conversationId, `message_change:${changeKey}`, {
+    title: kind === "delete" ? "Klienti fshiu një mesazh që përdori një veprim" : "Klienti ndryshoi një mesazh që përdori një veprim",
+    detail: "Agjenti nuk e ndryshoi veprimin e nisur. Shiko bisedën dhe ndrysho porosinë ose rezervimin nëse duhet.",
+  });
+}

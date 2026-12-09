@@ -71,6 +71,12 @@ export type Instance = {
   facts: Record<string, Fact>;
   visited?: string[];
   skippedFields?: Record<string, { eventId: string; evidence: string }>;
+  /**
+   * Values withdrawn because the customer deleted the message they came from (field id → digest of the value). The
+   * same value is taken again only when the customer writes it in the current message, never rebuilt from history
+   * (an earlier summary of the agent still shows it). Cleared once the field gets a value again.
+   */
+  withdrawnValues?: Record<string, string>;
   wait?: Wait;
   approval?: Approval;
   action?: Action;
@@ -150,7 +156,9 @@ export type ToolPolicy = {
   allowed: boolean;
   inputs: { key: string; type: Field["type"]; required: boolean; options?: string[]; min?: number; max?: number; step?: number }[];
 };
-export type RuntimeNotice = { kind: "question" | "approval" | "offer" | "message" | "completed" | "handoff" | "blocked" | "clarify"; instanceId?: string; targetId?: string; field?: Field; text?: string; reason?: string };
+export type RuntimeNotice = { kind: "question" | "approval" | "offer" | "message" | "completed" | "handoff" | "blocked" | "clarify"; instanceId?: string; targetId?: string; field?: Field; text?: string; reason?: string;
+  /** With reason candidate_product: the catalogue product the reading took from a reference, held for the customer's confirmation. */
+  productId?: string };
 export type Transition = { state: Snapshot; notices: RuntimeNotice[]; actions: Action[] };
 export class TransitionError extends Error {
   constructor(readonly code: string) { super(code); }

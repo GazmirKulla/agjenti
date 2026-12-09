@@ -2,11 +2,12 @@ import { zonedParts } from "@/lib/calendar/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import type { CustomerCommand, Observation, Snapshot } from "./contracts";
 import { definitionFor, type Environment } from "./transition";
-import { observationModelSchema, parseObservationZod } from "./observation-contract";
+import { observationModelSchema, observationWithVisualModelSchema, parseObservationZod } from "./observation-contract";
 
 /** The model's reading is checked against the Zod contract in observation-contract.ts. */
 export const parseObservation = parseObservationZod;
 export const observationSchema = observationModelSchema();
+export const observationWithVisualSchema = observationWithVisualModelSchema();
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** The business's local date, time and weekday at this moment, in its IANA time zone. */

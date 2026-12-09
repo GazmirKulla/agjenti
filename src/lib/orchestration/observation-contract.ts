@@ -77,3 +77,21 @@ export function parseObservationZod(value: unknown): Observation {
 
 /** The JSON Schema the model is asked to fill: the shape only, without the hidden checks. */
 export const observationModelSchema = () => modelJsonSchema(observationZod);
+
+/**
+ * The optional request to see a reference's image (docs/research/instagram-coverage-plan.md §4). Only a turn that
+ * offers references the agent may ask to see uses the schema with this field; every other turn keeps the schema above
+ * unchanged. The server keeps only refs it offered, at most two, and reads them once.
+ */
+export const VISUAL_REQUEST_LIMIT = 2;
+const visualRequestZod = observationZod.extend({ needsVisual: z.array(z.string().refine(v => v.length > 0 && v.length <= 16)) });
+export const observationWithVisualModelSchema = () => modelJsonSchema(visualRequestZod);
+
+/** Splits the visual request off the reading; the rest is checked exactly as any reading. Unknown refs are dropped. */
+export function takeVisualRequest(value: unknown, offered: readonly string[]): { rest: unknown; refs: string[] } {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("needsVisual" in value)) return { rest: value, refs: [] };
+  const { needsVisual, ...rest } = value as Record<string, unknown>;
+  const allowed = new Set(offered);
+  const refs = Array.isArray(needsVisual) ? [...new Set(needsVisual.filter((ref): ref is string => typeof ref === "string" && allowed.has(ref)))].slice(0, VISUAL_REQUEST_LIMIT) : [];
+  return { rest, refs };
+}

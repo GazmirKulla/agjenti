@@ -74,8 +74,16 @@ type TurnCommon = {
   attachmentContext?: string;
   /** Server-resolved products the customer referred to by sharing this business's own post. */
   referencedProductIds?: string[];
+  /** From the shared references (message-references.ts): this turn points at something not matched by id. */
+  referenceCandidates?: boolean;
   /** Extra text for catalog relevance only (e.g. a shared post's caption); never read as the customer's message. */
   groundingHint?: string;
+  /**
+   * References whose image the reading may ask to see once (a customer photo or story without text), and the caller's
+   * reader: it reads the asked refs and returns the turn's new attachmentContext (null when nothing could be read).
+   * Supplied only by the live turn with the business's vision switch on, and by AIB fixtures; never by a client.
+   */
+  visualReferences?: { candidates: { ref: string; kind: string }[]; read: (refs: string[]) => Promise<string | null> };
 };
 
 /** Fields that belong to one kind of turn only; the other kind may not carry them. */
@@ -91,6 +99,12 @@ type LiveOnly = {
   deliveredReply?: string | null;
   /** The customer's own Instagram account: the DM sender, or Real chat Inputs. */
   prospectSender?: string | null;
+  /**
+   * Server-only, from the message-change job (message-corrections.ts): the customer edited or deleted an earlier
+   * message an open process took facts from. An edit is read as the customer's new message with the earlier text
+   * alongside; a deletion withdraws the facts of those turns without a reading.
+   */
+  messageChange?: { kind: "edit" | "delete"; previousText: string | null; withdrawnEventIds: string[] };
 };
 type IsolatedOnly = {
   /** Internal diagnostics with a synthetic world. Never populated from a client request. */

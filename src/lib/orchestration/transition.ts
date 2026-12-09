@@ -26,6 +26,12 @@ export type Environment = {
   resolveDefinition?: (definition: ProcessDefinition, instance: Instance) => ProcessDefinition;
   /** Delivery fees the business website gave in this turn, by request (contract 2.1); see FulfillmentQuoteRequired. */
   fulfillmentQuotes?: Readonly<Record<string, number>>;
+  /**
+   * Set when this turn's own message points at something the server did not match to a product by id (a photo, a
+   * story or post read by its caption or image, an ad's title): whatever product the reading takes from it is a
+   * candidate. `byId` are the products the server matched by id; `productName` names a catalogue product.
+   */
+  referenceTurn?: { byId: ReadonlySet<string>; productName: (id: string) => string | null };
 };
 const closed = new Set<Instance["status"]>(["completed", "cancelled", "handoff", "failed"]);
 function fail(code: string): never { throw new TransitionError(code); }
@@ -76,6 +82,21 @@ const foldQuote = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "")
 function quotes(message: string, text: string) {
   const folded = foldQuote(text);
   return message.includes(text) || folded.length > 0 && foldQuote(message).includes(folded);
+}
+/**
+ * A product taken from a reference without an id match is a candidate, not the customer's choice and not a request to
+ * order (instagram-coverage-plan, release readiness): an order does not start or change to it in that turn. It is
+ * the customer's when the server matched it by id, when it is already the instance's product, or when the customer
+ * names it in this message; otherwise the reply asks them to confirm it, and their answer is read as usual next turn.
+ */
+function unconfirmedProduct(definitionId: string, values: readonly FactInput[], current: Instance | undefined, event: CustomerEvent, env: Environment): string | null {
+  const turn = env.referenceTurn;
+  if (!turn) return null;
+  const key = orderFields(definitionId).key("productId");
+  const item = values.find(value => value.fieldId === key);
+  if (!item || typeof item.value !== "string" || current?.facts[key]?.value === item.value || turn.byId.has(item.value)) return null;
+  const name = turn.productName(item.value);
+  return name && quotes(event.message, name) ? null : item.value;
 }
 function evidence(text: string, event: CustomerEvent) {
   // Literal provenance validation, not interpretation of the customer's language.
@@ -157,6 +178,10 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
     // The basket's checkout takes only the customer's details; each item is its own instance.
     if (instance.checkout && field.subject !== "customer") fail("invalid_fact");
     keys.add(item.fieldId);
+    // A value the customer withdrew (deleted its message) comes back only from what they write now.
+    const withdrawn = instance.withdrawnValues?.[field.id];
+    if (withdrawn !== undefined && withdrawn === digest(item.value)
+      && !(typeof item.value === "string" && item.value.trim() && quotes(event.message, item.value))) continue;
     if (digest(instance.facts[field.id]?.value ?? null) !== digest(item.value)) {
       if (Object.hasOwn(instance.facts, field.id)) {
         // Re-evaluate conditional paths after a correction. Never replay a past effect: only a completed read
@@ -176,6 +201,7 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
       instance.facts[field.id] = { fieldId: field.id, subject: field.subject, value: item.value,
         revision: state.revision + 1, eventId: event.id, evidence: item.evidence };
       if (instance.skippedFields) delete instance.skippedFields[field.id];
+      if (instance.withdrawnValues) { delete instance.withdrawnValues[field.id]; if (!Object.keys(instance.withdrawnValues).length) delete instance.withdrawnValues; }
       delete instance.approval;
       if (instance.wait?.kind === "approval") delete instance.wait;
     }
@@ -576,6 +602,8 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     else if (command.kind === "start") factEvidence(command.evidence, event, requestMessages(snapshot, env.now));
     else evidence(command.evidence, event);
     if (command.kind === "start") {
+      const candidate = unconfirmedProduct(command.definitionId, command.initialFacts, undefined, event, env);
+      if (candidate) { notices.push({ kind: "clarify", reason: "candidate_product", productId: candidate }); continue; }
       const instance = start(state, command.definitionId, command.versionId, env);
       applyFacts(state, instance, command.initialFacts, event, env);
       applyProfileMemory(state, instance, env);
@@ -594,6 +622,12 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (command.kind === "accept_offer" || command.kind === "decline_offer") {
       const offer = Object.hasOwn(state.offers, command.offerId) ? state.offers[command.offerId] : undefined;
       if (!offer || offer.presentedAt === undefined || offer.presentedAt > env.now || offer.expiresAt <= env.now) fail("offer_not_presented_or_expired");
+      const candidate = command.kind === "accept_offer" ? unconfirmedProduct(offer.definitionId, command.initialFacts, undefined, event, env) : null;
+      if (candidate) {
+        // The offer stays open: the customer's confirmation can accept it next turn.
+        notices.push({ kind: "clarify", reason: "candidate_product", productId: candidate });
+        continue;
+      }
       if (command.kind === "accept_offer") {
         const instance = start(state, offer.definitionId, offer.versionId, env);
         applyFacts(state, instance, command.initialFacts, event, env);
@@ -611,7 +645,11 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (command.kind === "facts") {
       // A ready item can still be corrected; it goes through its questions again and back into the basket.
       if (instance.status === "suspended" || instance.status === "waiting_event" && !readyItem(instance) || !command.values.length || command.values.length > 64) fail("facts_not_expected");
-      applyFacts(state, instance, command.values, event, env);
+      // A candidate product does not replace the instance's product; its other facts are kept.
+      const candidate = unconfirmedProduct(instance.definitionId, command.values, instance, event, env);
+      const values = candidate ? command.values.filter(value => value.fieldId !== orderFields(instance.definitionId).key("productId")) : command.values;
+      if (candidate) notices.push({ kind: "clarify", instanceId: instance.id, reason: "candidate_product", productId: candidate });
+      if (values.length) applyFacts(state, instance, values, event, env);
       continue;
     }
     if (controls.has(instance.id)) fail("conflicting_instance_commands");
@@ -697,6 +735,49 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
   syncBaskets(state, env, notices, actions);
   state.revision++;
   return { state, notices, actions };
+}
+
+/**
+ * The customer deleted a message that facts of an open process came from: those facts have no evidence left. The server
+ * (the message-change job, never a model) names the turns they came from; each open instance that took a fact from them
+ * and has not started an action loses those facts and goes back to its entry, as a correction does, so it asks again
+ * and any review the customer confirmed no longer matches. An instance with an action is never changed here (after an
+ * effect started, a change goes to staff and the existing amendment paths).
+ */
+export function transitionFactWithdrawal(snapshot: Snapshot, withdrawnEventIds: readonly string[], env: Environment): Transition & { withdrawn: string[] } {
+  validateEnvironment(snapshot, env);
+  const state = structuredClone(snapshot);
+  const notices: RuntimeNotice[] = [];
+  const actions: Action[] = [];
+  const ids = new Set(withdrawnEventIds);
+  const withdrawn: string[] = [];
+  for (const instance of Object.values(state.instances)) {
+    if (closed.has(instance.status) || instance.status === "suspended" || instance.status === "waiting_effect" || instance.action) continue;
+    const fields = Object.values(instance.facts).filter(fact => ids.has(fact.eventId)).map(fact => fact.fieldId);
+    const skipped = Object.values(instance.skippedFields ?? {}).some(skip => ids.has(skip.eventId));
+    if (!fields.length && !skipped) continue;
+    const definition = definitionFor(state, instance, env);
+    assertPolicy(instance, definition);
+    for (const field of fields) {
+      instance.withdrawnValues = { ...instance.withdrawnValues, [field]: digest(instance.facts[field].value ?? null) };
+      delete instance.facts[field];
+    }
+    // A field skipped in the deleted message is asked again too; its evidence was that message.
+    for (const [field, skip] of Object.entries(instance.skippedFields ?? {})) if (ids.has(skip.eventId)) delete instance.skippedFields![field];
+    const block = instance.checkout ? basketBlocks(definition).find(b => b.checkoutSteps.includes(instance.stepId)) ?? basketBlocks(definition)[0] : undefined;
+    instance.stepId = block?.checkout ?? definition.entry;
+    instance.status = "running";
+    delete instance.wait;
+    delete instance.approval;
+    withdrawn.push(instance.id);
+    // A semantic branch needs a reading: the instance then waits at its entry for the customer's next message.
+    try { advance(state, instance, env, notices, actions); }
+    catch (error) { if (!(error instanceof TransitionError)) throw error; }
+  }
+  // Nothing may run from a withdrawal: an action here means the process would act on what it no longer knows.
+  if (!withdrawn.length || actions.length) return { state: snapshot, notices: [], actions: [], withdrawn: [] };
+  state.revision++;
+  return { state, notices, actions, withdrawn };
 }
 
 /** Called only with targets from a persisted reply whose transport receipt was verified. */

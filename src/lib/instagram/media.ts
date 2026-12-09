@@ -269,3 +269,41 @@ function instagramPermalink(value: string | null): string | null {
 		return null;
 	}
 }
+
+/** One of the business's own media read by id: a story a customer replied to, or an ad shown in stories. */
+export type OwnMedia = { productType: "STORY" | "AD" | "FEED" | "REELS" | "OTHER"; mediaType: string; caption: string | null; imageUrl: string | null };
+
+/**
+ * The business's own media by id, with the business's own token: what Meta lets that account read (an id of another
+ * account, or one Meta no longer serves, reads as null). Read only, one request, with a timeout; never retried.
+ */
+export async function readOwnMedia(
+	token: string,
+	mediaId: string,
+	{ timeoutMs = 3000, fetchImpl = fetch }: { timeoutMs?: number; fetchImpl?: typeof fetch } = {},
+): Promise<{ media: OwnMedia } | { failed: "not_readable" | "unavailable" }> {
+	const clean = token.trim();
+	if (!clean || !/^[0-9]{5,40}$/.test(mediaId)) return { failed: "not_readable" };
+	const url = new URL(`https://graph.instagram.com/${graphVersion()}/${mediaId}`);
+	url.searchParams.set("fields", "id,media_type,media_product_type,caption,media_url,thumbnail_url");
+	url.searchParams.set("access_token", clean);
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+		const response = await fetchImpl(url, { signal: controller.signal, cache: "no-store", headers: { accept: "application/json" } });
+		const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+		// Meta answers 400 for an id this account cannot read (code 100): not readable, not an outage.
+		if (!response.ok || !body || body.id !== mediaId) return { failed: response.status >= 500 ? "unavailable" : "not_readable" };
+		const mediaType = typeof body.media_type === "string" ? body.media_type : "";
+		const product = typeof body.media_product_type === "string" ? body.media_product_type : "";
+		const caption = typeof body.caption === "string" && body.caption.trim() ? body.caption.trim().slice(0, 2200) : null;
+		return { media: {
+			productType: product === "STORY" || product === "AD" || product === "FEED" || product === "REELS" ? product : "OTHER",
+			mediaType, caption, imageUrl: safeImage(pickImage(body, mediaType)),
+		} };
+	} catch {
+		return { failed: "unavailable" };
+	} finally {
+		clearTimeout(timer);
+	}
+}

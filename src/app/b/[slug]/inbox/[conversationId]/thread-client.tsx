@@ -44,6 +44,7 @@ type Message = {
   customer_edited_at?: string | null;
   reply_to?: unknown;
   reply_quote?: ReplyQuote | null;
+  referral?: { source: string | null; adTitle: string | null; ref: string | null } | null;
   delivery_status: string | null;
   delivery_error: string | null;
   transport_request_id?: string | null;
@@ -315,6 +316,12 @@ export function ThreadClient(props: {
                   <small>{t(m.reply_quote.direction === "outbound" ? "Përgjigje për mesazhin tuaj" : "Përgjigje për mesazhin")}</small>
                   <span>{m.reply_quote.deleted ? t("Mesazhi u fshi") : m.reply_quote.body || t(m.reply_quote.messageId ? "Mesazh pa tekst" : "Mesazhi nuk gjendet")}</span>
                 </a>
+              )}
+              {m.referral && (
+                <p className="chat-reply-quote" role="note">
+                  <small>{t(m.referral.source === "ADS" ? "Erdhi nga një reklamë" : "Erdhi nga një lidhje")}</small>
+                  {(m.referral.adTitle || m.referral.ref) && <span>{m.referral.adTitle || m.referral.ref}</span>}
+                </p>
               )}
               {(() => { const story = storyOf(m.reply_to); return story && <ChatMediaCard label={t("Iu përgjigj story-t tuaj")} url={story.url} alt={t("Story")} />; })()}
               {m.body && <p>{m.body}</p>}

@@ -12,7 +12,7 @@
 export type CapabilityStatus = "po" | "pjes" | "jo";
 export type CapabilityModule = { name: string; items: [CapabilityStatus, string][] };
 
-export const capabilityReportUpdated = "2026-12-08";
+export const capabilityReportUpdated = "2026-12-09";
 
 export const customerCapabilities: CapabilityModule[] = [
   {
@@ -22,7 +22,9 @@ export const customerCapabilities: CapabilityModule[] = [
       ["pjes", "Përfundon pa mesazh kur klienti e mbyll qartë bisedën dhe nuk mbetet pyetje, konfirmim ose punë e hapur. Dy rastet e njohura kaluan në replay. Matja me modelin live dhe në prodhim mbetet për t’u bërë."],
       ["po", "Bashkon disa mesazhe të njëpasnjëshme"],
       ["po", "Postime, reels dhe story të shpërndara: lexon përshkrimin"],
-      ["pjes", "Fotot që dërgon klienti: i ruan për porosinë, por nuk i shikon"],
+      ["pjes", "Referencat e Instagram (9 dhjetor, lokal, e fikur si parazgjedhje për çdo biznes): me çelësin e biznesit, përgjigjet në story-n ose reklamën e biznesit, mesazhet e cituara dhe reklama nga erdhi klienti (edhe pa mesazh, ruhet më vete) lexohen me të njëjtin funksion te Agjenti, sugjerimi, Chat Lab dhe AIB; produkti lidhet vetëm me id, ndryshe shënohet si kandidat ose si i paqartë. Origjina e bisedës mbahet veç reklamave të mëvonshme. Provuar me teste deterministe dhe më 9 dhjetor me model live mbi të dhëna sintetike (AIB 19/21, kërkesat 43/45; story, reklama e paqartë, mesazhi i cituar dhe udhëzimi në përshkrim 3/3); jo me biseda reale; migrimi nuk është aplikuar"],
+      ["pjes", "Fotot që dërgon klienti: i ruan për porosinë. Me çelësin e figurave (lokal, i fikur) Agjenti mund të kërkojë leximin e figurës kur pa të nuk kupton, me buxhet dhe afat; foto e klientit nuk ruhet. Provë live më 9 dhjetor me figura sintetike: teksti dhe masat lexohen saktë (18/21; ë-ja lexohet gabim), asnjë çmim ose tekst i shpikur, udhëzimi në figurë nuk ndiqet; një tortë e vizatuar thjesht nuk u njoh (0/3). Produkti i nxjerrë nga figura, përshkrimi ose reklama pa përputhje me id është kandidat: serveri nuk nis e nuk ndryshon porosi për të derisa klienti ta konfirmojë ose ta emërtojë (rregulluar 9 dhjetor pas provës live; zinxhiri foto → lexim → përgjigje → gjendje 15/15 me figura sintetike)"],
+      ["pjes", "Mesazhi që klienti e ndryshon ose e fshin (lokal, i fikur): kur procesi i hapur mori të dhëna prej tij, ndryshimi lexohet si korrigjim dhe fshirja i heq ato të dhëna; pas një veprimi të nisur njoftohet stafi. Pa provë live"],
       ["po", "Mesazhet zanore të klientit: i kthen në tekst dhe i përgjigjet"],
       ["pjes", "Videot e klientit: kupton vetëm çfarë thuhet, jo figurën"],
       ["pjes", "Përgjigjet në gjuhën e klientit. Në matjen live të 4 dhjetorit, Agjenti iu përgjigj në shqip një pyetjeje në anglisht për garancinë dhe pagesën me kartë. Provat e reja për tërheqjen në anglisht dhe për shtypshkronjën në italisht kaluan kriteret e gjuhës."],

@@ -15,6 +15,8 @@ import { loadConversationContext, type ConversationContext } from "./context";
 import { FORM_KINDS, type FormKind } from "./form-prefill";
 import { inboxHistory, type InboxHistoryMessage } from "./inbox-history";
 import { processConversationMessage } from "./process-conversation-message";
+import { referenceFeatures } from "./reference-features";
+import { buildTurnReferences, conversationToken } from "./turn-references";
 import { z } from "zod";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { orderFacts } from "@/lib/orders/status";
@@ -116,7 +118,10 @@ export async function composeSuggestedAction(input: {
   return checkAction(reading.value, { allowed: input.allowed, customerMessages: input.customerMessages });
 }
 
-type MessageRow = InboxHistoryMessage & { id: string; customer_deleted_at: string | null };
+type MessageRow = InboxHistoryMessage & { id: string; created_at: string; customer_deleted_at: string | null; media?: unknown; reply_to?: unknown };
+
+/** A customer message that points at something (a shared post, a photo, a story or message it replies to) even without text. */
+const pointsAtSomething = (row: MessageRow) => (Array.isArray(row.media) && row.media.length > 0) || Boolean(row.reply_to);
 
 /** The business answered: a message of the agent or a person that reached the customer (not a campaign). */
 const answered = (row: MessageRow) => row.direction === "outbound" && ["agent", "staff"].includes(row.source)
@@ -127,10 +132,19 @@ const answered = (row: MessageRow) => row.direction === "outbound" && ["agent", 
  * customer's messages since the business last answered with the earlier conversation as its history, as a live turn
  * does. Empty when the business already answered everything.
  */
-async function agentDraft(db: SupabaseClient, businessId: string, conversationId: string, channel: string, rows: MessageRow[]) {
+async function agentDraft(db: SupabaseClient, businessId: string, conversationId: string, channel: string, rows: MessageRow[], deadline: number) {
   const last = rows.findLastIndex(answered);
-  const pending = rows.slice(last + 1).filter(row => row.direction === "inbound" && row.source === "customer" && !row.customer_deleted_at && row.body?.trim());
+  // With the business's references switch on, the turn also reads what the customer pointed at, as a live turn does,
+  // through the same function; off (the default), only text, as before.
+  const service = createServiceSupabase();
+  const features = await referenceFeatures(service, businessId);
+  const pending = rows.slice(last + 1).filter(row => row.direction === "inbound" && row.source === "customer" && !row.customer_deleted_at
+    && (row.body?.trim() || features.context && pointsAtSomething(row)));
   if (!pending.length) return { reply: "", unanswered: null };
+  // Never past the newest message this draft answers: nothing said later can leak into it (Shadow reads the same way).
+  const references = features.context ? await buildTurnReferences(service, { businessId, conversationId, turnMessageIds: pending.map(row => row.id),
+    asOf: pending.at(-1)!.created_at, token: channel === "instagram" ? await conversationToken(service, businessId, conversationId) : null, features,
+    scope: "suggestion", deadline: Math.min(deadline - 20_000, Date.now() + 15_000), mode: "test" }).catch(() => null) : null;
   const stored = await db.from("conversation_states").select("collected,revision").eq("conversation_id", conversationId).eq("business_id", businessId).maybeSingle();
   if (stored.error) throw new Error("suggestion_state_unavailable");
   const state = isolatedCopy(stored.data
@@ -140,7 +154,10 @@ async function agentDraft(db: SupabaseClient, businessId: string, conversationId
   // The live turn's history: the latest messages before these, newest first, as the inbox stores them.
   state.recentMessages = inboxHistory(rows.filter(row => !pendingIds.has(row.id) && !row.customer_deleted_at).reverse(), new Set()).messages;
   const turn = await processConversationMessage({
-    mode: "test", businessId, message: pending.map(row => row.body!.trim()).join("\n"), hasPhoto: false, state, previousResponseId: null,
+    mode: "test", businessId, message: pending.flatMap(row => row.body?.trim() ? [row.body.trim()] : []).join("\n"), hasPhoto: false, state, previousResponseId: null,
+    ...(references?.turn ? { attachmentContext: references.turn.attachmentContext, referencedProductIds: references.turn.referencedProductIds,
+      referenceCandidates: references.turn.candidateInThisTurn,
+      groundingHint: references.turn.groundingHint } : {}),
     ...(channel === "instagram" || channel === "whatsapp" ? { channel } : {}),
   });
   // A reply the coordinator wrote without the model is not the Agent's answer: no draft rather than a stock text.
@@ -175,7 +192,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
   const [context, messages] = await Promise.all([
     loadConversationContext(db, businessId, conversationId),
     // Every message, so `basedOn` is the newest one the Inbox shows; only text is read.
-    db.from("messages").select("id,source,body,direction,sent_via,delivery_status,external_message_id,created_at,customer_deleted_at")
+    db.from("messages").select("id,source,body,direction,sent_via,delivery_status,external_message_id,created_at,customer_deleted_at,media,reply_to")
       .eq("business_id", businessId).eq("conversation_id", conversationId)
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
   ]);
@@ -213,7 +230,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
         },
       });
     };
-    const [draft, next] = await Promise.all([agentDraft(db, businessId, conversationId, context.conversation.channel, all), action()]);
+    const [draft, next] = await Promise.all([agentDraft(db, businessId, conversationId, context.conversation.channel, all, deadline), action()]);
     const suggestion: ReplySuggestion = { ...draft, action: next, basedOn: all.at(-1)?.id ?? null };
     await storeSuggestion(businessId, conversationId, suggestion);
     await record(suggestion.reply || suggestion.action ? "suggested" : suggestion.unanswered ? "unanswered" : "nothing_open", suggestion.action?.kind);
