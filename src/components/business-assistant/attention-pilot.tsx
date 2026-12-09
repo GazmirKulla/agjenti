@@ -22,6 +22,7 @@ export function AttentionPilot({ businessId, enabled, revision }: { businessId: 
   }}>
     <fieldset className="grid gap-3" disabled={busy}>
       <legend>Ndjekja pilot në Kreu</legend>
+      <p className="muted-copy">Çdo ditë gjen rastet që kërkojnë vëmendjen e pronarit dhe i tregon te Kreu e Aktiviteti, deri në 5 në ditë. Pa AI, pa kosto. Puna në sfond: business-attention (07:00 UTC). Është baza për “Kupto rastin”, leximin automatik dhe veprimet proaktive.</p>
       {detectorIds.map(kind => <label key={kind}><input type="checkbox" name="detector" value={kind}
         defaultChecked={enabled.includes(kind)} /> {detectorLabels[kind]}</label>)}
     </fieldset>
@@ -48,6 +49,7 @@ export function AttentionUnderstandingSwitch({ businessId, enabled }: { business
     finally { setBusy(false); }
   };
   return <div className="panel section-pad grid gap-3">
+    <p className="muted-copy">Te një rast i ndjekjes, pronari klikon “Kupto rastin” dhe AI shpjegon çfarë po ndodh dhe çfarë mund të bëjë, duke cituar bisedat dhe porositë. Kosto: brenda kufirit ditor të biznesit ($0.20 si parazgjedhje). Kërkon ndjekjen pilot.</p>
     <label><input type="checkbox" checked={on} disabled={busy} onChange={event => void change(event.currentTarget.checked)} /> Kupto rastin te Aktiviteti (lexim me AI me kërkesë të pronarit, brenda kufirit ditor)</label>
     <p role="status">{message}</p>
   </div>;
@@ -75,6 +77,7 @@ export function AttentionAutoReading({ businessId, kinds, understanding }: { bus
   }}>
     <fieldset className="grid gap-3" disabled={busy}>
       <legend>Leximi automatik i rasteve (pa klikim të pronarit)</legend>
+      <p className="muted-copy">I njëjti lexim si “Kupto rastin”, i bërë më herët: deri në 5 raste në ditë, brenda kufirit ditor. Puna në sfond: attention-reasoning (çdo orë). Kur pronari hap rastin, shpjegimi është gati.</p>
       {!understanding && <p>Kërkon që “Kupto rastin” të jetë i ndezur.</p>}
       {detectorIds.map(kind => <label key={kind}><input type="checkbox" name="kind" value={kind}
         defaultChecked={kinds.includes(kind)} /> {detectorLabels[kind]}</label>)}

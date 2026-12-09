@@ -63,6 +63,7 @@ const ROUTES: Record<string, Entry> = {
   "api/admin/businesses/[id]/attention-detectors": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/attention-auto-reading": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/attention-understanding": { kind: "admin", checks: ["isPlatformAdmin"] },
+  "api/admin/businesses/[id]/features": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses/[id]/members": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/intelligence-lab/runs": { kind: "admin", checks: ["isPlatformAdmin"] },
