@@ -5911,3 +5911,9 @@ button.order-photo-image:hover:not(:disabled) {
 .order-shipment-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .order-shipment-events li { display: flex; justify-content: space-between; gap: 12px; }
 .order-shipment-events small { color: var(--ink-muted); }
+
+/* A voice message or video in the conversation: the player, then what the agent heard. */
+.chat-voice { display: grid; gap: 6px; }
+.chat-voice audio { width: min(var(--ui-chat-image), 100%); min-width: 220px; height: 40px; }
+.chat-voice video { width: var(--ui-chat-image); max-width: 100%; max-height: var(--ui-chat-image-h); border-radius: 12px; background: #000; }
+.chat-voice-transcript { overflow-wrap: anywhere; }

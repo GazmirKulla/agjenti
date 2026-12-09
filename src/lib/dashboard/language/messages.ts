@@ -240,6 +240,7 @@ export const english: Record<string, string> = {
   "Instagram nuk e tregon përmbajtjen e këtij mesazhi. Shiheni në aplikacionin e Instagram-it.": "Instagram does not show what this message contains. See it in the Instagram app.",
   "Shiko reklamën në Ads Manager": "View the ad in Ads Manager",
   "Story nuk shihet më: Instagram e heq pas 24 orësh.": "This story can no longer be seen: Instagram removes it after 24 hours.",
+  "Nuk luhet më këtu: lidhja e Instagram-it ka skaduar.": "It can no longer be played here: Instagram's link has expired.",
   "Iu përgjigjët mesazhit": "You replied",
   "Iu përgjigj mesazhit tuaj": "Replied to your message",
   "Iu përgjigj mesazhit": "Replied to a message",

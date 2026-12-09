@@ -18,6 +18,7 @@ import { ParticipantAvatar } from "@/components/dashboard/participant-avatar";
 import { showsInlineDelivery, threadReceipt } from "@/lib/conversations/delivery-status";
 import type { ReplyQuote } from "@/lib/conversations/reply-target";
 import { ChatMediaCard } from "@/components/dashboard/chat-media-card";
+import { ChatVoice } from "@/components/dashboard/chat-voice";
 import { sharedMediaFrom } from "@/lib/instagram/shared-media";
 import { ReplySuggestionControl } from "@/components/dashboard/reply-suggestion";
 
@@ -361,12 +362,14 @@ export function ThreadClient(props: {
                   if (shared) {
                     return <ChatMediaCard key={index} label={t(shareLabels[shared.type] ?? "Shpërndau një postim")} url={null} media={shared} alt={t("Postim i shpërndarë")} openLabel={t("Hap në Instagram")} />;
                   }
-                  // What the customer said in a voice message or video, as the agent read it.
-                  if ((attachment.kind === "audio" || attachment.kind === "video") && (attachment.transcript || attachment.transcriptFailure))
-                    return <div key={index} className="chat-attachment" style={{ display: "grid", gap: 4 }}>
-                      <small>{attachment.kind === "audio" ? t("🎤 Mesazh zanor") : t("🎬 Video")}{typeof url === "string" && url.startsWith("https://") && <> · <a href={url} target="_blank" rel="noopener noreferrer">{t("Hap")} ↗</a></>}</small>
-                      {attachment.transcript ? <span>“{attachment.transcript}”</span> : <span className="muted-copy">{t("Nuk u dëgjua; Agjenti i kërkoi klientit ta shkruajë.")}</span>}
-                    </div>;
+                  // A voice message or video plays here, with what the agent heard when it transcribed it.
+                  if (attachment.kind === "audio" || attachment.kind === "video") {
+                    const playable = typeof url === "string" && url.startsWith("https://") ? url : null;
+                    if (!playable && !attachment.transcript && !attachment.transcriptFailure) return null;
+                    return <ChatVoice key={index} kind={attachment.kind} url={playable} transcript={attachment.transcript} failed={!!attachment.transcriptFailure}
+                      labels={{ title: attachment.kind === "audio" ? t("🎤 Mesazh zanor") : t("🎬 Video"), open: t("Hap"),
+                        expired: t("Nuk luhet më këtu: lidhja e Instagram-it ka skaduar."), notHeard: t("Nuk u dëgjua; Agjenti i kërkoi klientit ta shkruajë.") }} />;
+                  }
                   if (typeof url !== "string" || !url.startsWith("https://"))
                     return null;
                   return (
@@ -390,7 +393,7 @@ export function ThreadClient(props: {
                         />
                       ) : (
                         <span>
-                          {t("Hap")}{attachment.filename || t("bashkëngjitjen")} ↗
+                          {t("Hap")} {attachment.filename || t("bashkëngjitjen")} ↗
                         </span>
                       )}
                     </a>
