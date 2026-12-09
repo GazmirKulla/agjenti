@@ -480,11 +480,9 @@ html[data-resolved="dark"] .agent-test-step.is-current .agent-test-step-mark {
 .chat-history-row span { font-size: 12px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; width: 100%; }
 .chat-history-row small { font-size: 10px; color: var(--ink-muted); }
 .chat-workspace .agent-test-composer > .chat-edit-notice { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 5px; font-size: 11px; color: var(--accent); }
-.chat-attachments { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; }
-.chat-attachment { display: flex; align-items: center; gap: 8px; max-width: 230px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink-muted); }
-.chat-attachment > img { height: 36px; width: 36px; object-fit: cover; border-radius: 6px; }
-.chat-attachment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-.chat-attachment small { display: block; font-size: 9px; margin-top: 3px; }
+/* Product photos in the test chat only: written bare, these rules shrank every conversation photo in the inbox to 36px. */
+.agent-test-photos .chat-attachment { display: flex; align-items: center; gap: 8px; max-width: 230px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink-muted); }
+.agent-test-photos .chat-attachment > img { height: 36px; width: 36px; object-fit: cover; border-radius: 6px; }
 .chat-file-pill { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; font-size: 11px; margin: 4px; border: 1px solid var(--line); border-radius: 9px; }
 .chat-jump { position: absolute; bottom: 170px; left: calc(50% - 17px); border: 1px solid var(--line); background: var(--surface); box-shadow: 0 3px 10px color-mix(in srgb, var(--brand-secondary) 13.3%, transparent); border-radius: 50%; }
 .chat-thinking-dot { display: inline-block; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; margin-right: 9px; animation: chat-pulse 1s infinite alternate; }
