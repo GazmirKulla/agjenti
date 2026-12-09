@@ -194,7 +194,7 @@ describe("canceling an Express 24 parcel", () => {
     m.cancel.mockResolvedValue(true);
     await cancelShipment("b", "order-1");
     expect(m.cancel).toHaveBeenCalledWith(expect.anything(), "4474-4002273", expect.any(String));
-    expect(m.updates).toContainEqual(expect.objectContaining({ state: "failed", error: "canceled_at_courier", tracking_code: null }));
+    expect(m.updates).toContainEqual(expect.objectContaining({ state: "failed", error: "canceled_at_courier", tracking_code: null, carrier_status_id: null }));
   });
   it("keeps the parcel when Express 24 refuses, or gives no clear answer", async () => {
     m.courier = express24("x24-f");

@@ -109,7 +109,7 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
           onChange={e => { change(setCountry)(e.target.value); setCity(""); }}>
           <option value="">{t("Zgjidh shtetin")}</option>{preview.countries.map(c => <option key={c} value={c}>{c}</option>)}</select></label>}
         {drafting && preview?.provider === "express24" && preview.cities && <label>{t("Qyteti (Express 24)")}<select value={city} onChange={e => change(setCity)(e.target.value)}>
-          <option value="">{t("Zgjidh qytetin")}</option>{preview.cities.map(c => <option key={c} value={c}>{c}</option>)}</select></label>}
+          <option value="">{t("Zgjidh qytetin")}</option>{preview.cities.map((c, i) => <option key={`${i}-${c}`} value={c}>{c}</option>)}</select></label>}
         {drafting && <>
           <label>{t("Mbledh korrieri")}<input inputMode="decimal" value={cod} onChange={e => change(setCod)(e.target.value)}/></label>
           <label>{t("Pesha (kg)")}<input inputMode="decimal" value={weight} onChange={e => change(setWeight)(e.target.value)}/></label>

@@ -454,7 +454,7 @@ export async function cancelShipment(businessId: string, orderId: string): Promi
   const now = new Date().toISOString();
   await db.from("order_shipment_events").insert({ shipment_id: row.id, status_id: null, label: "Anuluar", notes: `Kodi ${row.tracking_code}`, occurred_at: now, source: "refresh" });
   const { error } = await db.from("order_shipments").update({ state: "failed", error: CANCELED_AT_COURIER, tracking_code: null, tracking_url: null,
-    carrier_status_label: "Anuluar", carrier_status_at: now, updated_at: now }).eq("id", row.id).eq("state", "created");
+    carrier_status_id: null, carrier_status_label: "Anuluar", carrier_status_at: now, updated_at: now }).eq("id", row.id).eq("state", "created");
   if (error) throw new ShipmentError(`Pakoja u anulua te Express 24 (${row.tracking_code}) por porosia nuk u përditësua. Rifresko faqen.`);
   return readShipment(businessId, orderId);
 }
