@@ -2598,10 +2598,27 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   color: var(--accent);
   overflow-wrap: anywhere;
 }
+/* The photo keeps its own proportions and the bubble shrinks around it: no empty band beside or above it. */
+.chat-attachment:has(> img) {
+  width: fit-content;
+  line-height: 0;
+}
 .chat-attachment img {
-  max-width: 100%;
+  display: block;
+  width: auto;
   height: auto;
-  max-height: 260px;
+  max-width: var(--ui-chat-image, 240px);
+  max-height: var(--ui-chat-image-h, 320px);
+}
+.chat-reply-quote .chat-reply-quote-images {
+  display: flex;
+  gap: 4px;
+}
+.chat-reply-quote-images img {
+  width: var(--ui-thumb-lg, 44px);
+  height: var(--ui-thumb-lg, 44px);
+  border-radius: 4px;
+  object-fit: cover;
 }
 .action-form-fields {
   display: contents;

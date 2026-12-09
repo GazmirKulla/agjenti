@@ -40,6 +40,8 @@ describe("loadReplyQuotes", () => {
   const messages = [
     { id: "a", business_id: "b", conversation_id: "c", body: "Sa kushton?", direction: "inbound", customer_deleted_at: null, external_message_id: "mid-a" },
     { id: "agent", business_id: "b", conversation_id: "c", body: "25 €", direction: "outbound", customer_deleted_at: null, external_message_id: null },
+    { id: "photos", business_id: "b", conversation_id: "c", body: null, direction: "outbound", customer_deleted_at: null, external_message_id: "mid-photos",
+      media: [{ kind: "image", sourceUrl: "https://cdn.example/1.jpg" }, { kind: "video", sourceUrl: "https://cdn.example/v.mp4" }, { kind: "image", sourceUrl: "http://insecure/2.jpg" }, { kind: "sticker", sourceUrl: "https://cdn.example/s.png" }] },
     { id: "gone", business_id: "b", conversation_id: "c", body: null, direction: "inbound", customer_deleted_at: "2026-11-16T10:00:00Z", external_message_id: "mid-gone" },
     { id: "foreign", business_id: "b", conversation_id: "other", body: "secret", direction: "inbound", customer_deleted_at: null, external_message_id: "mid-foreign" },
   ];
@@ -50,16 +52,22 @@ describe("loadReplyQuotes", () => {
     const quotes = await loadReplyQuotes(db, "b", "c", [
       { id: "r1", reply_to: { mid: "mid-a" } }, { id: "r2", reply_to: { mid: "mid-part-2" } }, { id: "r3", reply_to: { mid: "mid-gone" } }, { id: "r4", reply_to: null },
     ]);
-    expect(quotes.get("r1")).toEqual({ messageId: "a", body: "Sa kushton?", direction: "inbound", deleted: false });
-    expect(quotes.get("r2")).toEqual({ messageId: "agent", body: "25 €", direction: "outbound", deleted: false });
-    expect(quotes.get("r3")).toEqual({ messageId: "gone", body: null, direction: "inbound", deleted: true });
+    expect(quotes.get("r1")).toEqual({ messageId: "a", body: "Sa kushton?", direction: "inbound", deleted: false, images: [] });
+    expect(quotes.get("r2")).toEqual({ messageId: "agent", body: "25 €", direction: "outbound", deleted: false, images: [] });
+    expect(quotes.get("r3")).toEqual({ messageId: "gone", body: null, direction: "inbound", deleted: true, images: [] });
     expect(quotes.has("r4")).toBe(false);
+  });
+
+  it("a reply to our photo shows that message's photos (https images and stickers only)", async () => {
+    const { db } = fakeDb({ messages, message_transport_parts: [] });
+    const quotes = await loadReplyQuotes(db, "b", "c", [{ id: "r1", reply_to: { mid: "mid-photos" } }]);
+    expect(quotes.get("r1")).toEqual({ messageId: "photos", body: null, direction: "outbound", deleted: false, images: ["https://cdn.example/1.jpg", "https://cdn.example/s.png"] });
   });
 
   it("never quotes a message from another conversation", async () => {
     const { db, reads } = fakeDb({ messages, message_transport_parts: [] });
     const quotes = await loadReplyQuotes(db, "b", "c", [{ id: "r1", reply_to: { mid: "mid-foreign" } }]);
-    expect(quotes.get("r1")).toEqual({ messageId: null, body: null, direction: null, deleted: false });
+    expect(quotes.get("r1")).toEqual({ messageId: null, body: null, direction: null, deleted: false, images: [] });
     expect(reads.filter((r) => r.table === "messages").every((r) => r.filters.some(([, col, val]) => col === "conversation_id" && val === "c"))).toBe(true);
   });
 

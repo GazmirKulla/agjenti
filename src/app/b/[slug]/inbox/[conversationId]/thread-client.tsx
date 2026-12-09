@@ -314,7 +314,11 @@ export function ThreadClient(props: {
               {m.reply_quote && (
                 <a className="chat-reply-quote" href={m.reply_quote.messageId ? `#message-${m.reply_quote.messageId}` : undefined}>
                   <small>{t(m.reply_quote.direction === "outbound" ? "Përgjigje për mesazhin tuaj" : "Përgjigje për mesazhin")}</small>
-                  <span>{m.reply_quote.deleted ? t("Mesazhi u fshi") : m.reply_quote.body || t(m.reply_quote.messageId ? "Mesazh pa tekst" : "Mesazhi nuk gjendet")}</span>
+                  {(m.reply_quote.images?.length ?? 0) > 0 && <span className="chat-reply-quote-images">
+                    {m.reply_quote.images!.map((src, i) => <Image key={i} src={src} width={44} height={44} unoptimized alt={t("Foto nga biseda")} referrerPolicy="no-referrer" />)}
+                  </span>}
+                  {(m.reply_quote.deleted || m.reply_quote.body || !m.reply_quote.images?.length) &&
+                    <span>{m.reply_quote.deleted ? t("Mesazhi u fshi") : m.reply_quote.body || t(m.reply_quote.messageId ? "Mesazh pa tekst" : "Mesazhi nuk gjendet")}</span>}
                 </a>
               )}
               {m.referral && (
