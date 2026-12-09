@@ -218,6 +218,19 @@ describe("a question the business's sources do not answer", () => {
     expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.knowledge_gap", point: "suspended" }));
     expect(compose.mock.calls[0][0].missing).toMatchObject({ mode: "wait", requests: [{ id: "request-1" }] });
   });
+  it("waits for the owner when the reading only found the same message unclear, but not while a product or process waits on it", async () => {
+    // Production 2026-12-10: the reading asked to clarify which item was meant, the reply read the price as missing
+    // knowledge, and every composition was refused, so the customer got nothing and the owner never saw the question.
+    interpret.mockResolvedValue({ observation: { revision: 0, commands: [], needsClarification: true }, model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
+    compose.mockResolvedValue({ reply: "", unanswered: gap("request-1"), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(compose.mock.calls[0][0].notices).toContainEqual({ kind: "clarify" });
+    expect(result).toMatchObject({ suspended: true, reply: "", knowledgeGap: { requestId: "request-1" } });
+    expect(compose).toHaveBeenCalledOnce();
+    // Without the reading of an unanswered question, an unclear message still needs a reply.
+    compose.mockResolvedValue({ reply: "", targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    await expect(turn()).rejects.toThrow("empty_process_reply");
+  });
   it("sends the part it can answer and keeps the question for the owner", async () => {
     compose.mockResolvedValue({ reply: "Kushton 20 €.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     const result = await turn();

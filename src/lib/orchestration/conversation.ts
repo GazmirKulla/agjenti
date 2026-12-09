@@ -9,7 +9,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/ai/model-roles";
-import { initialSnapshot, TransitionError, type InstanceStatus, type Snapshot, type ToolPolicy } from "./contracts";
+import { initialSnapshot, TransitionError, type InstanceStatus, type RuntimeNotice, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
 import { businessTime } from "./observation";
@@ -43,6 +43,13 @@ const RECOMPOSE_BUDGET_MS = 6000;
 function retryFor(error: ReplyUnavailable): ReplyRetry {
   return error.code === "empty_process_reply" ? "empty" : error.code === "invalid_reply_targets" ? "targets" : error.code === "invalid_live_slot" ? "live" : "output";
 }
+
+/**
+ * The reading only found this message unclear: no process, step or product is waiting on the answer. When the reply
+ * reads the same message as a question the business's sources do not answer and the owner chose to wait, the wait
+ * settles it: the owner's answer replies to the customer, so there is nothing else left unsaid.
+ */
+const messageUnclear = (notice: RuntimeNotice) => notice.kind === "clarify" && !notice.instanceId && !notice.productId && !notice.reason;
 
 export async function processConversation(params: AgentTurnParams): Promise<AgentTurnResult> {
   const existing = params.state?.runtime;
@@ -305,7 +312,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
         documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });
-    return { composed: reply, settled: settleKnowledgeGap({ composed: reply, missing, quoted, resume, othersToSay: notices.length > 0 || handoff, mode,
+    return { composed: reply, settled: settleKnowledgeGap({ composed: reply, missing, quoted, resume, othersToSay: notices.some(notice => !messageUnclear(notice)) || handoff, mode,
       conversationId: state.conversationId, eventId: event.id, trace }) };
   };
   // A reply the server refused (empty while something is still to be said, a missing prompt, a bad live slot,
