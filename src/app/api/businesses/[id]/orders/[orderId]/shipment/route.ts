@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { COURIER_NAMES, loadCourierAuth, readCourierAccounts } from "@/lib/couriers/accounts";
+import { express24Countries } from "@/lib/couriers/express24";
 import { attemptOutcome, cancelShipment, CITY_REQUIRED, createShipment, express24Cities, prepareShipment, readShipment, refreshShipment, resolveShipment, ShipmentError, shipmentReady } from "@/lib/couriers/shipments";
 
 type Context = { params: Promise<{ id: string; orderId: string }> };
@@ -19,7 +20,7 @@ const failure = (error: unknown, fallback: string) =>
 
 /**
  * The order's parcel at its courier, or (with ?prepare) what a new parcel would carry, with the courier named by
- * ?courier when the business has more than one, and Express 24's cities to choose from. Reads only.
+ * ?courier when the business has more than one, and Express 24's countries and cities to choose from. Reads only.
  */
 export async function GET(request: Request, context: Context) {
   const opened = await open(request, context);
@@ -32,16 +33,17 @@ export async function GET(request: Request, context: Context) {
     const url = new URL(request.url);
     if (url.searchParams.has("prepare")) {
       const courier = url.searchParams.get("courier") || accounts[0].provider;
-      const prepared = await prepareShipment(businessId, { orderId, courier, city: url.searchParams.get("city") ?? undefined,
+      const prepared = await prepareShipment(businessId, { orderId, courier, city: url.searchParams.get("city") ?? undefined, country: url.searchParams.get("country") ?? undefined,
         cashOnDelivery: url.searchParams.get("cod") ?? undefined, weight: url.searchParams.get("weight") ?? undefined, notes: url.searchParams.get("notes") ?? undefined });
       let cities: string[] | null = null;
-      if (prepared.provider === "express24") {
+      if (prepared.provider === "express24" && prepared.country) {
         const auth = await loadCourierAuth(businessId, "express24");
-        cities = auth?.provider === "express24" ? await express24Cities(auth.auth).catch(() => null) : null;
+        cities = auth?.provider === "express24" ? await express24Cities(auth.auth, prepared.country).then(list => list.map(c => c.name)).catch(() => null) : null;
       }
       return NextResponse.json({ connected: true, couriers, shipment, preview: {
         provider: prepared.provider, lines: prepared.lines, cod: prepared.cod, weight: prepared.weight, updatedAt: prepared.updatedAt,
         ready: shipmentReady(prepared), city: prepared.provider === "express24" ? prepared.city : null, cities,
+        country: prepared.provider === "express24" ? prepared.country : null, countries: prepared.provider === "express24" ? express24Countries().map(c => c.name) : null,
       } }, { headers: noStore });
     }
     return NextResponse.json({ connected: true, couriers, shipment }, { headers: noStore });
@@ -71,7 +73,7 @@ export async function POST(request: Request, context: Context) {
     if (!requestId) return NextResponse.json({ error: "Kërkesa nuk është e vlefshme." }, { status: 400 });
     const earlier = await attemptOutcome(businessId, orderId, requestId);
     if (earlier) return NextResponse.json({ outcome: earlier, shipment: await readShipment(businessId, orderId) }, { headers: noStore });
-    const prepared = await prepareShipment(businessId, { orderId, courier: body?.courier, city: body?.city, cashOnDelivery: body?.cashOnDelivery, weight: body?.weight, notes: body?.notes });
+    const prepared = await prepareShipment(businessId, { orderId, courier: body?.courier, city: body?.city, country: body?.country, cashOnDelivery: body?.cashOnDelivery, weight: body?.weight, notes: body?.notes });
     if (!shipmentReady(prepared)) return NextResponse.json({ error: CITY_REQUIRED }, { status: 409 });
     if (typeof body?.updatedAt === "string" && body.updatedAt !== prepared.updatedAt)
       return NextResponse.json({ error: "Porosia ndryshoi që kur e pe. Rishiko dërgesën." }, { status: 409 });

@@ -471,7 +471,7 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
       if (!outcome) {
         const fresh = await prepareShipment(businessId, { orderId: shown.orderId, courier: shown.provider ?? "elite_post", cashOnDelivery: shown.cod,
           weight: shown.weight ?? (shown.package as { weight?: number }).weight, notes: shown.notes ?? (shown.package as { r_notes?: string }).r_notes,
-          ...(shown.provider === "express24" ? { city: shown.city } : {}) });
+          ...(shown.provider === "express24" ? { city: shown.city, country: shown.country } : {}) });
         if (fresh.updatedAt !== shown.updatedAt || JSON.stringify(fresh.package) !== JSON.stringify(shown.package))
           throw new ShipmentError("Porosia ose llogaria e korrierit ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
         outcome = await createShipment(businessId, userId, fresh, prepared.requestId);

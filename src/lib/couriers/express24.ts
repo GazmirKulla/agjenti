@@ -1,41 +1,98 @@
+import { createHash, createHmac, randomBytes } from "node:crypto";
+
 /**
- * Express 24's client API (express24.al, "Legacy API · v1"), with a business's own account: the API user's username
- * and password and the business's token, all three sent with each write. Requests are form-encoded; the documentation
- * gives no fixed success or error shape, so every answer is read here and nowhere else: what is not clearly a success
- * after the request left counts as uncertain (the parcel may exist), never as created.
+ * Express 24's Public API v2 (OpenAPI: {base}/openapi.json), with a business's own credential: a Key ID and an HMAC
+ * secret the owner creates in Express 24's panel. Every request is signed (RFC 9421 HTTP Message Signature, label sig1,
+ * hmac-sha256, over the method, the full URI, the body's RFC 9530 Content-Digest, a timestamp and a single-use nonce);
+ * every write carries an Idempotency-Key (the same key only for a byte-identical retry). Refusals are Problem JSON
+ * {type,title,status,code,request_id,errors?}. What is not clearly an answer after a write left counts as uncertain
+ * (the parcel may exist), never as done.
  */
-const BASE_URL = (process.env.EXPRESS24_API_URL?.trim() || "https://express24.al/login").replace(/\/+$/, "");
-const DATA_PATH = "/Api/data.php";
-const LABEL_PATH = "/print_label.php";
+const BASE_URL = (process.env.EXPRESS24_API_V2_URL?.trim() || "https://login.express24.al/Api/v2/index.php/integrations/v2").replace(/\/+$/, "");
 const TIMEOUT_MS = 20_000;
-export const EXPRESS24_COUNTRY = "Shqipëri";
-/** The currencies Express 24 collects in, as its API names them (the documentation shows L for lek). */
-export const EXPRESS24_CURRENCIES: Record<string, string> = { ALL: "L" };
+const SIGNATURE_WINDOW_S = 300;
+const COMPONENTS = ["@method", "@target-uri", "content-digest", "x-express24-timestamp", "x-express24-nonce"] as const;
 
-export type Express24Auth = { accountId: string; username: string; password: string; token: string };
+/** The countries Express 24 delivers to, as its API names them (GET /cities?country=…). */
+export const EXPRESS24_COUNTRY_NAMES = ["Shqipëri", "Kosovë", "Maqedoni"] as const;
+export type Express24Country = { name: string; id: number };
+/**
+ * The countries a parcel can be addressed to: each needs Express 24's country_id, which its API does not list. Albania's
+ * (1) is in the specification's examples; the others come from EXPRESS24_COUNTRY_IDS ({"Kosovë": n, "Maqedoni": n}),
+ * read from GET /shipments/{code} (destination.country_id) of a parcel created there, until then they are not offered.
+ */
+export function express24Countries(env = process.env.EXPRESS24_COUNTRY_IDS): Express24Country[] {
+  const ids: Record<string, number> = { "Shqipëri": 1 };
+  try {
+    const extra = env?.trim() ? JSON.parse(env) as Record<string, unknown> : {};
+    for (const [name, id] of Object.entries(extra)) if ((EXPRESS24_COUNTRY_NAMES as readonly string[]).includes(name) && Number.isSafeInteger(id) && Number(id) > 0) ids[name] = Number(id);
+  } catch { /* an unreadable setting offers Albania only */ }
+  return EXPRESS24_COUNTRY_NAMES.filter(name => ids[name]).map(name => ({ name, id: ids[name] }));
+}
+export const EXPRESS24_DEFAULT_COUNTRY = "Shqipëri";
+/** The currencies Express 24 collects in, as its API names them. */
+export const EXPRESS24_CURRENCIES: Record<string, "L" | "EUR"> = { ALL: "L", EUR: "EUR" };
 
-/** Body of v=Add, as the documentation lists it (credentials are added when sent). */
-export type Express24Package = {
-  package_id: string; emri: string; adresa: string; telefoni: string; shteti: string; qyteti: string;
-  pesha: string; vp: string; valuta: string; nderrim: "0"; info?: string; thyeshme: "Po" | "Jo"; hapje: "Po" | "Jo";
+/**
+ * keyEncoding: how the secret becomes the HMAC key: its base64url bytes (the 43-character form Express 24 shows for
+ * 32-byte secrets) or its text. The account check finds which one Express 24 accepts and keeps it.
+ */
+export type Express24KeyEncoding = "base64url" | "text";
+export type Express24Auth = { accountId: string; keyId: string; secret: string; keyEncoding: Express24KeyEncoding };
+
+/** Body of POST /shipments without external_id, which is the attempt's and is added when sent. */
+export type Express24Shipment = {
+  recipient: { name: string; phone: string; address: string };
+  destination: { country_id: number; city_id: number };
+  package: { weight: string; value: { amount: string; currency: "L" | "EUR" }; can_open: boolean; fragile: boolean; express: false; exchange: false };
+  notes?: string;
 };
-export type Express24TrackingEntry = { statusId: null; label: string | null; notes: string | null; occurredAt: string };
+export type Express24TrackingEntry = { statusId: number | null; label: string | null; notes: string | null; occurredAt: string };
+export type Express24City = { id: number; name: string };
 
-/** A failed call. `uncertain`: no answer that says whether the courier acted, so a parcel may exist. */
+/** A failed call. `uncertain`: no answer that says whether the courier acted, so a parcel may exist (or be canceled). */
 export class Express24Error extends Error {
-  constructor(message: string, readonly httpStatus: number | null, readonly uncertain: boolean) { super(message); this.name = "Express24Error"; }
+  constructor(message: string, readonly httpStatus: number | null, readonly uncertain: boolean, readonly code: string | null = null) { super(message); this.name = "Express24Error"; }
+}
+
+const digestOf = (body: string) => `sha-256=:${createHash("sha256").update(body, "utf8").digest("base64")}:`;
+const utcSeconds = (epoch: number) => new Date(epoch * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+const hmacKey = (auth: Pick<Express24Auth, "secret" | "keyEncoding">) => auth.keyEncoding === "base64url" ? Buffer.from(auth.secret, "base64url") : Buffer.from(auth.secret, "utf8");
+
+/**
+ * The signed headers of one request (RFC 9421 with RFC 9530 Content-Digest). `now` (epoch seconds) and `nonce` are
+ * given by tests; otherwise the clock and 24 random bytes.
+ */
+export function signExpress24Request(input: { method: string; url: string; body: string; auth: Pick<Express24Auth, "keyId" | "secret" | "keyEncoding">; now?: number; nonce?: string }) {
+  const created = input.now ?? Math.floor(Date.now() / 1000);
+  const nonce = input.nonce ?? randomBytes(24).toString("base64url");
+  const digest = digestOf(input.body);
+  const timestamp = utcSeconds(created);
+  const params = `(${COMPONENTS.map(c => `"${c}"`).join(" ")});created=${created};expires=${created + SIGNATURE_WINDOW_S};keyid="${input.auth.keyId}";alg="hmac-sha256"`;
+  const values = [input.method.toUpperCase(), input.url, digest, timestamp, nonce];
+  const base = [...COMPONENTS.map((c, i) => `"${c}": ${values[i]}`), `"@signature-params": ${params}`].join("\n");
+  const signature = createHmac("sha256", hmacKey(input.auth)).update(base, "utf8").digest("base64");
+  return {
+    "Content-Digest": digest, "X-Express24-Key-Id": input.auth.keyId, "X-Express24-Timestamp": timestamp, "X-Express24-Nonce": nonce,
+    "Signature-Input": `sig1=${params}`, Signature: `sig1=:${signature}:`,
+  };
 }
 
 type Answer = { status: number; text: string; json: unknown };
 
-async function call(path: string, init: { method: "GET" | "POST"; params: Record<string, string>; accept?: string }): Promise<Answer> {
-  const query = new URLSearchParams(init.params).toString();
+async function call(auth: Express24Auth, method: "GET" | "POST", path: string, init: { query?: Record<string, string>; body?: unknown; idempotencyKey?: string } = {}): Promise<Answer> {
+  if (!auth.keyId || !auth.secret)
+    throw new Express24Error("Llogaria e Express 24 është lidhur me API-n e vjetër. Shto Key ID dhe secret-in e API v2 te Porositë → Cilësimet → Dorëzimi dhe pagesa.", null, false, "CREDENTIAL_V2_MISSING");
+  const query = init.query ? new URLSearchParams(init.query).toString() : "";
+  const url = `${BASE_URL}${path}${query ? `?${query}` : ""}`;
+  const body = init.body === undefined ? "" : JSON.stringify(init.body);
   let res: Response;
   try {
-    res = await fetch(init.method === "GET" ? `${BASE_URL}${path}?${query}` : `${BASE_URL}${path}`, {
-      method: init.method, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: init.accept ?? "application/json, text/plain, */*", ...(init.method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
-      ...(init.method === "POST" ? { body: query } : {}),
+    res = await fetch(url, {
+      method, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { Accept: "application/json, application/problem+json", ...signExpress24Request({ method, url, body, auth }),
+        ...(body ? { "Content-Type": "application/json" } : {}), ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}) },
+      ...(body ? { body } : {}),
     });
   } catch (error) {
     throw new Express24Error(error instanceof Error && error.name === "TimeoutError" ? "Express 24 nuk u përgjigj në kohë." : "Nuk u lidh me Express 24.", null, true);
@@ -46,135 +103,133 @@ async function call(path: string, init: { method: "GET" | "POST"; params: Record
   return { status: res.status, text, json };
 }
 
-/** The courier's own words for a refusal, short and without markup. */
-function words(answer: Answer, fallback: string) {
-  const value = answer.json;
-  const parts: string[] = [];
-  if (typeof value === "string") parts.push(value);
-  else if (value && typeof value === "object" && !Array.isArray(value))
-    for (const item of Object.values(value as Record<string, unknown>)) if (typeof item === "string" && item.trim()) parts.push(item.trim());
-  if (!parts.length && answer.text.trim() && !/<[a-z!]/i.test(answer.text)) parts.push(answer.text.trim());
-  const text = parts.join(" · ").replace(/\s+/g, " ").trim().slice(0, 300);
-  return text || fallback;
+type Problem = { title: string | null; code: string | null; errors: string[] };
+/** The Problem JSON of a refusal, its parts short and without markup. */
+export function readProblem(json: unknown): Problem {
+  const value = json && typeof json === "object" && !Array.isArray(json) ? json as Record<string, unknown> : {};
+  const short = (text: unknown) => typeof text === "string" && text.trim() ? text.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 200) : null;
+  const errors = value.errors && typeof value.errors === "object" ? Object.entries(value.errors as Record<string, unknown>).flatMap(([field, text]) => short(text) ? [`${field}: ${short(text)}`] : []) : [];
+  return { title: short(value.title), code: typeof value.code === "string" ? value.code : null, errors: errors.slice(0, 5) };
 }
+/** A refusal as an error: certain for 4xx (except a conflict still being processed), uncertain for 5xx or no Problem. */
+function refusal(answer: Answer, fallback: string) {
+  const problem = readProblem(answer.json);
+  const message = [problem.title, ...problem.errors].filter(Boolean).join(" · ") || `${fallback} (HTTP ${answer.status}).`;
+  const uncertain = answer.status >= 500 || answer.status === 429 || problem.code === "PUBLIC_API_IDEMPOTENCY_IN_PROGRESS";
+  return new Express24Error(message, answer.status, uncertain, problem.code);
+}
+const dataOf = (answer: Answer) => answer.json && typeof answer.json === "object" && !Array.isArray(answer.json) ? (answer.json as Record<string, unknown>).data : undefined;
+const nextCursor = (answer: Answer) => {
+  const meta = answer.json && typeof answer.json === "object" ? (answer.json as { meta?: { pagination?: { has_next?: unknown; next_cursor?: unknown } } }).meta : undefined;
+  return meta?.pagination?.has_next === true && typeof meta.pagination.next_cursor === "string" ? meta.pagination.next_cursor : null;
+};
+const MAX_PAGES = 10;
 
-/** Express 24 tracking codes look like 4136-3404045. */
-const CODE = /\b\d{2,8}-\d{4,12}\b/;
+/** A secret that is the base64url form of at least 32 bytes (what Express 24 shows for its HMAC secrets). */
+const looksBase64url = (secret: string) => /^[A-Za-z0-9_-]{43,}$/.test(secret) && Buffer.from(secret, "base64url").length >= 32;
 
 /**
- * The tracking code in the answer to v=Add: a code-shaped value in the JSON (any depth) or in the text. Null when
- * there is none: the caller then treats the creation as uncertain.
+ * Checks the credential without creating anything, by reading Albania's cities, and returns how its secret is used as
+ * the HMAC key: its base64url bytes when it has that form and Express 24 accepts them, otherwise its text.
  */
-export function readCreatedCode(answer: { text: string; json: unknown }): string | null {
-  const seen: unknown[] = [answer.json];
-  while (seen.length) {
-    const value = seen.shift();
-    if (typeof value === "string" || typeof value === "number") {
-      const match = String(value).match(CODE);
-      if (match) return match[0];
-    } else if (value && typeof value === "object") seen.push(...Object.values(value as Record<string, unknown>));
+export async function checkExpress24Account(credential: { accountId: string; keyId: string; secret: string }): Promise<Express24KeyEncoding> {
+  const encodings: Express24KeyEncoding[] = looksBase64url(credential.secret) ? ["base64url", "text"] : ["text"];
+  for (const keyEncoding of encodings) {
+    const answer = await call({ ...credential, keyEncoding }, "GET", "/cities", { query: { country: EXPRESS24_DEFAULT_COUNTRY, page_size: "50" } });
+    if (answer.status < 300) return keyEncoding;
+    const problem = readProblem(answer.json);
+    if (answer.status === 401 && problem.code !== "PUBLIC_API_REPLAY_DETECTED") continue;
+    if (answer.status === 403) throw new Express24Error("Kredenciali i Express 24 nuk ka lejen të lexojë qytetet. Jepi lejet cities:read, shipments:create, shipments:read, shipments:cancel dhe labels:read.", 403, false, problem.code);
+    throw refusal(answer, "Express 24 nuk e kontrolloi kredencialin");
   }
-  return answer.text.match(CODE)?.[0] ?? null;
+  throw new Express24Error("Express 24 nuk e pranoi Key ID ose secret-in e API v2.", 401, false, "PUBLIC_API_AUTHENTICATION_FAILED");
 }
 
-const credentials = (auth: Express24Auth) => ({ username: auth.username, password: auth.password, token: auth.token });
-
-/**
- * Checks the account without creating anything: the token by reading the city list, the username and password by
- * asking for the label of a parcel that does not exist (401 refuses them; "not found" accepts them).
- */
-export async function checkExpress24Account(auth: Express24Auth) {
-  const cities = await readExpress24Cities(auth);
-  if (!cities.length) throw new Express24Error("Express 24 nuk e pranoi token-in (lista e qyteteve erdhi bosh).", null, false);
-  const label = await call(LABEL_PATH, { method: "POST", params: { trackingcode: "0", ...credentials(auth) }, accept: "text/html" });
-  if (label.status === 401 || label.status === 403) throw new Express24Error("Express 24 nuk e pranoi përdoruesin ose fjalëkalimin e API-së.", label.status, false);
-  if (label.status >= 500) throw new Express24Error("Express 24 nuk u përgjigj. Provo përsëri.", label.status, true);
+/** The cities Express 24 delivers to in this country, with the ids a parcel is addressed with, by name. */
+export async function readExpress24Cities(auth: Express24Auth, country = EXPRESS24_DEFAULT_COUNTRY): Promise<Express24City[]> {
+  const found = new Map<number, string>();
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const answer = await call(auth, "GET", "/cities", { query: { country, page_size: "200", ...(cursor ? { cursor } : {}) } });
+    if (answer.status >= 400) throw refusal(answer, "Qytetet e Express 24 nuk u lexuan");
+    for (const city of readCities(dataOf(answer))) found.set(city.id, city.name);
+    cursor = nextCursor(answer);
+    if (!cursor) break;
+  }
+  return [...found].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "sq"));
 }
-
-/** The city names Express 24 delivers to in this country, as it spells them. */
-export async function readExpress24Cities(auth: Express24Auth, country = EXPRESS24_COUNTRY): Promise<string[]> {
-  const answer = await call(DATA_PATH, { method: "GET", params: { v: "Cities", shteti: country, token: auth.token } });
-  if (answer.status === 401 || answer.status === 403) throw new Express24Error("Express 24 nuk e pranoi token-in.", answer.status, false);
-  if (answer.status >= 400) throw new Express24Error(words(answer, `Qytetet e Express 24 nuk u lexuan (HTTP ${answer.status}).`), answer.status, answer.status >= 500);
-  return readCityNames(answer.json);
-}
-
-/** City names from the v=Cities answer: a list of names, or of records that each hold the name as their text value. */
-export function readCityNames(json: unknown): string[] {
-  const list = Array.isArray(json) ? json
-    : json && typeof json === "object" ? Object.values(json as Record<string, unknown>).find(Array.isArray) ?? [] : [];
-  const names = (list as unknown[]).map(item => {
-    if (typeof item === "string") return item.trim();
-    if (item && typeof item === "object") {
-      const texts = Object.values(item as Record<string, unknown>).filter((v): v is string => typeof v === "string" && v.trim() !== "" && !/^\d+$/.test(v.trim()));
-      return texts.length === 1 ? texts[0].trim() : "";
-    }
-    return "";
-  }).filter(Boolean);
-  return [...new Set(names)].sort((a, b) => a.localeCompare(b, "sq"));
-}
-
-/**
- * Creates the parcel. A refusal before the courier acted (400, 401, 422) is certain; anything else after the request
- * left (no answer, a server error, a 200 without a tracking code) is uncertain: the parcel may exist.
- */
-export async function createExpress24Package(auth: Express24Auth, pkg: Express24Package) {
-  const answer = await call(DATA_PATH, { method: "POST", params: { v: "Add", ...pkg, ...credentials(auth) } });
-  if ([400, 401, 403, 422].includes(answer.status)) throw new Express24Error(words(answer, `Express 24 e refuzoi pakon (HTTP ${answer.status}).`), answer.status, false);
-  const code = answer.status < 300 ? readCreatedCode(answer) : null;
-  if (!code) throw new Express24Error(words(answer, "Express 24 nuk dha një përgjigje të qartë."), answer.status, true);
-  return { trackingCode: code, trackingUrl: null, statusId: null, statusLabel: null };
-}
-
-/** Cancels a parcel, when its current status allows it. */
-export async function cancelExpress24Package(auth: Express24Auth, trackingCode: string) {
-  const answer = await call(DATA_PATH, { method: "POST", params: { v: "Delete", code: trackingCode, ...credentials(auth) } });
-  if (answer.status >= 400) throw new Express24Error(words(answer, `Pakoja nuk u anulua (HTTP ${answer.status}).`), answer.status, answer.status >= 500);
-  return words(answer, "Express 24 e mori kërkesën për anulim.");
-}
-
-/** Express 24 writes times in Albania's local time without a zone ("2026-12-06 14:43:46"). */
-export function tiranaTime(text: string): string | null {
-  const m = text.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (!m) return null;
-  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Tirane", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(asUtc)).map(p => [p.type, p.value]));
-  const offset = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second) - asUtc;
-  return new Date(asUtc - offset).toISOString();
-}
-
-/**
- * The parcel's history from v=Status ({wisata: [{status, notes, date}]}, as Express 24 sends it), oldest first.
- * Null when the courier does not know the code (no entry).
- */
-export function readStatusEntries(json: unknown): Express24TrackingEntry[] | null {
-  const list = json && typeof json === "object" && !Array.isArray(json) ? Object.values(json as Record<string, unknown>).find(Array.isArray) : Array.isArray(json) ? json : null;
-  const entries = ((list ?? []) as unknown[]).flatMap(item => {
-    if (!item || typeof item !== "object") return [];
-    const row = item as Record<string, unknown>;
-    const label = typeof row.status === "string" && row.status.trim() ? row.status.trim().slice(0, 120) : null;
-    const at = typeof row.date === "string" ? tiranaTime(row.date) : null;
-    if (!label || !at) return [];
-    return [{ statusId: null, label, notes: typeof row.notes === "string" && row.notes.trim() ? row.notes.trim().slice(0, 500) : null, occurredAt: at }];
+export function readCities(data: unknown): Express24City[] {
+  return (Array.isArray(data) ? data : []).flatMap(item => {
+    const row = item && typeof item === "object" ? item as Record<string, unknown> : {};
+    return Number.isSafeInteger(row.id) && Number(row.id) > 0 && typeof row.name === "string" && row.name.trim() ? [{ id: Number(row.id), name: row.name.trim() }] : [];
   });
-  return entries.length ? entries.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)) : null;
 }
 
-/** The parcel's tracking history (Express 24 gives no notices; it is read on request), or null for an unknown code. */
+/**
+ * Creates the parcel. `externalId` names the attempt at Express 24 (the same id with the same parcel answers with the
+ * parcel already created); `idempotencyKey` makes a retry of these same bytes safe. A refusal (4xx) is certain;
+ * no answer, a server error or a success without a tracking code is uncertain: the parcel may exist.
+ */
+export async function createExpress24Package(auth: Express24Auth, shipment: Express24Shipment, attempt: { externalId: string; idempotencyKey: string }) {
+  const answer = await call(auth, "POST", "/shipments", { body: { external_id: attempt.externalId, ...shipment }, idempotencyKey: attempt.idempotencyKey });
+  if (answer.status >= 400) throw refusal(answer, "Express 24 e refuzoi pakon");
+  const data = dataOf(answer) as { tracking_code?: unknown; status?: { id?: unknown; label?: unknown } } | undefined;
+  const code = typeof data?.tracking_code === "string" && data.tracking_code.trim() ? data.tracking_code.trim() : null;
+  if (answer.status >= 300 || !code) throw new Express24Error("Express 24 nuk dha një kod gjurmimi të qartë.", answer.status, true);
+  return { trackingCode: code, trackingUrl: null, statusId: Number.isSafeInteger(data?.status?.id) ? Number(data!.status!.id) : null,
+    statusLabel: typeof data?.status?.label === "string" ? data.status.label.slice(0, 120) : null };
+}
+
+/** A 404 about the parcel (not about the address, which would be a wrong base URL). */
+const unknownCode = (answer: Answer) => answer.status === 404 && readProblem(answer.json).code !== "ROUTE_NOT_FOUND";
+const codePath = (trackingCode: string) => `/shipments/${encodeURIComponent(trackingCode)}`;
+
+/**
+ * Cancels a parcel, when its current status allows it. True only when Express 24 answers that it is canceled (now or
+ * before); a refusal names its reason; no answer is uncertain. The key is the parcel's, so a retry is the same command.
+ */
+export async function cancelExpress24Package(auth: Express24Auth, trackingCode: string, reason: string) {
+  const answer = await call(auth, "POST", `${codePath(trackingCode)}/cancel`, { body: { reason }, idempotencyKey: `cancel-${createHash("sha256").update(`${trackingCode}\n${reason}`).digest("hex").slice(0, 40)}` });
+  if (answer.status >= 400) throw refusal(answer, "Pakoja nuk u anulua");
+  const meta = answer.json && typeof answer.json === "object" ? (answer.json as { meta?: { cancelled?: unknown } }).meta : undefined;
+  if (answer.status >= 300 || meta?.cancelled !== true) throw new Express24Error("Express 24 nuk e konfirmoi anulimin.", answer.status, true);
+  return true;
+}
+
+/** The parcel's events from GET …/events (times carry their zone); entries without a time or status are left out. */
+export function readEvents(data: unknown): Express24TrackingEntry[] {
+  return (Array.isArray(data) ? data : []).flatMap(item => {
+    const row = item && typeof item === "object" ? item as Record<string, unknown> : {};
+    const status = row.status && typeof row.status === "object" ? row.status as Record<string, unknown> : {};
+    const at = typeof row.occurred_at === "string" && !Number.isNaN(Date.parse(row.occurred_at)) ? new Date(row.occurred_at).toISOString() : null;
+    const label = typeof status.label === "string" && status.label.trim() ? status.label.trim().slice(0, 120) : null;
+    if (!at || (!label && !Number.isSafeInteger(status.id))) return [];
+    return [{ statusId: Number.isSafeInteger(status.id) ? Number(status.id) : null, label,
+      notes: typeof row.comment === "string" && row.comment.trim() ? row.comment.trim().slice(0, 500) : null, occurredAt: at }];
+  });
+}
+
+/** The parcel's tracking history, oldest first, or null when Express 24 does not know the code for this business. */
 export async function readExpress24Status(auth: Express24Auth, trackingCode: string): Promise<Express24TrackingEntry[] | null> {
-  const answer = await call(DATA_PATH, { method: "GET", params: { v: "Status", code: trackingCode, token: auth.token } });
-  if (answer.status === 404) return null;
-  if (answer.status >= 400) throw new Express24Error(words(answer, `Gjurmimi nuk u lexua (HTTP ${answer.status}).`), answer.status, answer.status >= 500);
-  return readStatusEntries(answer.json);
+  const entries: Express24TrackingEntry[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const answer = await call(auth, "GET", `${codePath(trackingCode)}/events`, { query: { page_size: "100", ...(cursor ? { cursor } : {}) } });
+    if (unknownCode(answer)) return null;
+    if (answer.status >= 400) throw refusal(answer, "Gjurmimi nuk u lexua");
+    entries.push(...readEvents(dataOf(answer)));
+    cursor = nextCursor(answer);
+    if (!cursor) break;
+  }
+  return entries.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 }
 
-/** The parcel's printable label (HTML with QR and barcode), or null when the courier does not know the code. */
-export async function readExpress24Label(auth: Express24Auth, trackingCode: string): Promise<string | null> {
-  const answer = await call(LABEL_PATH, { method: "POST", params: { trackingcode: trackingCode, ...credentials(auth) }, accept: "text/html" });
-  if (answer.status === 404) return null;
-  if (answer.status !== 200 || !answer.text.trim()) throw new Express24Error(`Etiketa nuk u gjenerua (HTTP ${answer.status}).`, answer.status, answer.status >= 500);
-  // The label names its QR code and logo relative to Express 24's own page.
-  const base = `<base href="${BASE_URL}/">`;
-  return /<head[^>]*>/i.test(answer.text) ? answer.text.replace(/<head[^>]*>/i, m => `${m}${base}`) : `${base}${answer.text}`;
+/** The parcel's label model (GET …/label, 100 mm wide), or null when Express 24 does not know the code. */
+export async function readExpress24Label(auth: Express24Auth, trackingCode: string): Promise<unknown | null> {
+  const answer = await call(auth, "GET", `${codePath(trackingCode)}/label`);
+  if (unknownCode(answer)) return null;
+  if (answer.status >= 400) throw refusal(answer, "Etiketa nuk u lexua");
+  const data = dataOf(answer);
+  if (!data || typeof data !== "object") throw new Express24Error("Express 24 nuk dha etiketën.", answer.status, true);
+  return data;
 }

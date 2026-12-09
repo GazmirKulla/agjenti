@@ -7,7 +7,8 @@ import { useDashboardTranslator } from "@/components/dashboard/language";
 import type { ShipmentView } from "@/lib/couriers/shipments";
 
 type Courier = { provider: string; name: string };
-type Preview = { provider: string; lines: { label: string; value: string }[]; cod: number; weight: number; updatedAt: string; ready: boolean; city: string | null; cities: string[] | null };
+type Preview = { provider: string; lines: { label: string; value: string }[]; cod: number; weight: number; updatedAt: string; ready: boolean; city: string | null; cities: string[] | null;
+  country: string | null; countries: string[] | null };
 type Answer = { shipment?: ShipmentView | null; preview?: Preview; outcome?: { state: string; message: string; warning?: string }; error?: string };
 
 const when = (iso: string | null) => iso ? formatDateTime(iso) : "";
@@ -29,6 +30,7 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
   const [notes, setNotes] = useState("");
   const [courier, setCourier] = useState(couriers[0]?.provider ?? "");
   const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
   const [code, setCode] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
   }
   const prepare = () => run(() => {
     setDrafting(true);
-    const query = new URLSearchParams({ prepare: "1", ...(courier ? { courier } : {}), ...(city ? { city } : {}), ...(cod ? { cod } : {}), ...(weight ? { weight } : {}), ...(notes ? { notes } : {}) });
+    const query = new URLSearchParams({ prepare: "1", ...(courier ? { courier } : {}), ...(country ? { country } : {}), ...(city ? { city } : {}), ...(cod ? { cod } : {}), ...(weight ? { weight } : {}), ...(notes ? { notes } : {}) });
     return fetch(`${url}?${query}`, { cache: "no-store" });
   }, json => {
     if (!json.preview) return;
@@ -56,10 +58,11 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
     if (!cod) setCod(String(json.preview.cod));
     if (!weight) setWeight(String(json.preview.weight));
     if (!city && json.preview.city) setCity(json.preview.city);
+    if (!country && json.preview.country) setCountry(json.preview.country);
     setRequestId(crypto.randomUUID());
   });
   const create = () => run(() => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "create", requestId: requestId ?? crypto.randomUUID(), courier, city: city || undefined, cashOnDelivery: cod, weight, notes, updatedAt: preview?.updatedAt }) }), json => {
+    body: JSON.stringify({ action: "create", requestId: requestId ?? crypto.randomUUID(), courier, country: country || undefined, city: city || undefined, cashOnDelivery: cod, weight, notes, updatedAt: preview?.updatedAt }) }), json => {
     setPreview(null); setDrafting(false);
     if (json.outcome?.state === "uncertain") setMessage({ error: json.outcome.message });
     else if (json.outcome) setMessage({ success: [json.outcome.message, json.outcome.warning].filter(Boolean).join(" ") });
@@ -100,8 +103,11 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
       {state === "failed" && !canceled && shipment?.error && <p className="order-failure" role="note">{name} {t("nuk e krijoi:")} {shipment.error}</p>}
       {preview && <dl className="order-facts">{preview.lines.map(line => <div key={line.label}><dt>{line.label}</dt><dd>{line.value}</dd></div>)}</dl>}
       {(drafting || couriers.length > 1) && <div className="order-shipment-form">
-        {couriers.length > 1 && <label>{t("Korrieri")}<select value={courier} onChange={e => { change(setCourier)(e.target.value); setCity(""); }}>
+        {couriers.length > 1 && <label>{t("Korrieri")}<select value={courier} onChange={e => { change(setCourier)(e.target.value); setCity(""); setCountry(""); }}>
           {couriers.map(c => <option key={c.provider} value={c.provider}>{c.name}</option>)}</select></label>}
+        {drafting && preview?.provider === "express24" && preview.countries && (preview.countries.length > 1 || !preview.country) && <label>{t("Shteti (Express 24)")}<select value={country}
+          onChange={e => { change(setCountry)(e.target.value); setCity(""); }}>
+          <option value="">{t("Zgjidh shtetin")}</option>{preview.countries.map(c => <option key={c} value={c}>{c}</option>)}</select></label>}
         {drafting && preview?.provider === "express24" && preview.cities && <label>{t("Qyteti (Express 24)")}<select value={city} onChange={e => change(setCity)(e.target.value)}>
           <option value="">{t("Zgjidh qytetin")}</option>{preview.cities.map(c => <option key={c} value={c}>{c}</option>)}</select></label>}
         {drafting && <>
@@ -110,7 +116,7 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
           <label>{t("Shënim për korrierin")}<input value={notes} maxLength={300} onChange={e => change(setNotes)(e.target.value)}/></label>
         </>}
       </div>}
-      {preview && !preview.ready && preview.cities && <p className="order-failure" role="note">{t("Zgjidh qytetin nga lista e Express 24, pastaj shiko sërish përmbledhjen.")}</p>}
+      {preview && !preview.ready && preview.provider === "express24" && <p className="order-failure" role="note">{t("Zgjidh shtetin dhe qytetin nga lista e Express 24, pastaj shiko sërish përmbledhjen.")}</p>}
       {preview && preview.ready ? <button type="button" className="btn btn-primary btn-small order-shipment-start" disabled={busy} onClick={create}>
           <Icon name="check" size={15} />{busy ? t("Duke krijuar…") : t("Konfirmo dhe krijo pakon")}</button>
         : <button type="button" className="btn btn-primary btn-small order-shipment-start" disabled={busy} onClick={prepare}><Icon name="car" size={15} />{drafting ? t("Shiko përmbledhjen") : state === "failed" && !canceled ? t("Provo sërish") : `${t("Krijo dërgesën te")} ${name}`}</button>}

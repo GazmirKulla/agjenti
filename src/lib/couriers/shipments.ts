@@ -6,9 +6,10 @@ import {
   readElitePostTracking, setElitePostStatus, type ElitePostPackage, type ElitePostTrackingEntry,
 } from "./elite-post";
 import {
-  cancelExpress24Package, createExpress24Package, EXPRESS24_COUNTRY, EXPRESS24_CURRENCIES, Express24Error,
-  readExpress24Cities, readExpress24Label, readExpress24Status, type Express24Auth, type Express24Package,
+  cancelExpress24Package, createExpress24Package, EXPRESS24_CURRENCIES, EXPRESS24_DEFAULT_COUNTRY, express24Countries, Express24Error,
+  readExpress24Cities, readExpress24Label, readExpress24Status, type Express24Auth, type Express24City, type Express24Shipment,
 } from "./express24";
+import { express24LabelHtml } from "./express24-label";
 
 /**
  * The parcel of an order at one of the business's couriers (Elite Post, Express 24): prepared from the order as it was
@@ -28,15 +29,18 @@ type PreparedBase = {
   orderId: string; orderNumber: number; updatedAt: string; cod: number; currency: string | null; weight: number; notes: string | null;
   lines: { label: string; value: string }[];
 };
-/** Express 24: `city` is one of its cities, as it spells it; null until one is chosen (the parcel is not ready). */
+/**
+ * Express 24: `country` and `city` are its own, as it names them; null until one is chosen (the parcel is not ready).
+ * The package has no external_id yet: that is the attempt's, added when it is sent.
+ */
 export type PreparedShipment = PreparedBase & (
   | { provider: "elite_post"; package: ElitePostPackage }
-  | { provider: "express24"; package: Express24Package; city: string | null; orderCity: string | null });
+  | { provider: "express24"; package: Express24Shipment; country: string | null; city: string | null; orderCity: string | null; orderCountry: string | null });
 
-/** Whether the parcel can be created as prepared: an Express 24 parcel needs one of its cities. */
-export const shipmentReady = (prepared: PreparedShipment) => prepared.provider !== "express24" || Boolean(prepared.city);
+/** Whether the parcel can be created as prepared: an Express 24 parcel needs one of its countries and cities. */
+export const shipmentReady = (prepared: PreparedShipment) => prepared.provider !== "express24" || Boolean(prepared.country && prepared.city);
 /** Express 24 parcels that wait for a city say so instead of being created. */
-export const CITY_REQUIRED = "Zgjidh qytetin nga lista e Express 24.";
+export const CITY_REQUIRED = "Zgjidh shtetin dhe qytetin nga lista e Express 24.";
 
 type Input = Record<string, unknown>;
 const textOf = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
@@ -82,14 +86,15 @@ export async function readShipments(businessId: string, orderIds: string[]) {
 }
 
 const CITY_TTL_MS = 6 * 3600_000;
-const cityLists = new Map<string, { at: number; names: string[] }>();
-/** Express 24's cities for this account, kept in memory for a few hours. */
-export async function express24Cities(auth: Express24Auth): Promise<string[]> {
-  const kept = cityLists.get(auth.accountId);
-  if (kept && Date.now() - kept.at < CITY_TTL_MS) return kept.names;
-  const names = await readExpress24Cities(auth);
-  if (names.length) cityLists.set(auth.accountId, { at: Date.now(), names });
-  return names;
+const cityLists = new Map<string, { at: number; cities: Express24City[] }>();
+/** Express 24's cities in this country for this account, kept in memory for a few hours. */
+export async function express24Cities(auth: Express24Auth, country = EXPRESS24_DEFAULT_COUNTRY): Promise<Express24City[]> {
+  const key = `${auth.accountId}\n${auth.keyId}\n${country}`;
+  const kept = cityLists.get(key);
+  if (kept && Date.now() - kept.at < CITY_TTL_MS) return kept.cities;
+  const cities = await readExpress24Cities(auth, country);
+  if (cities.length) cityLists.set(key, { at: Date.now(), cities });
+  return cities;
 }
 /** A place name compared without case, accents or extra spaces (Tiranë = tirane). A format rule, not a reading of meaning. */
 const placeKey = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("sq").replace(/\s+/g, " ").trim();
@@ -172,13 +177,13 @@ export async function prepareShipment(businessId: string, input: Input): Promise
   else throw new ShipmentError(`Porosia nuk ka mënyrë pagese të ruajtur: shkruaj sa mbledh korrieri (totali është ${money(total, currency)}; 0 nëse është paguar).`);
   cod = Math.round(cod * 100) / 100;
   if (cod > 0 && courier.provider === "elite_post" && !(currency && ELITE_POST_CURRENCIES[currency])) throw new ShipmentError("Elite Post mbledh para vetëm në ALL, EUR ose USD.");
-  if (cod > 0 && courier.provider === "express24" && !(currency && EXPRESS24_CURRENCIES[currency])) throw new ShipmentError("Express 24 mbledh para vetëm në lekë (ALL).");
+  if (cod > 0 && courier.provider === "express24" && !(currency && EXPRESS24_CURRENCIES[currency])) throw new ShipmentError("Express 24 mbledh para vetëm në lekë (ALL) ose euro (EUR).");
 
   const weight = input.weight === undefined || input.weight === null || input.weight === "" ? courier.settings.weight : Number(input.weight);
   if (!Number.isFinite(weight) || weight <= 0 || weight > 30) throw new ShipmentError("Pesha duhet të jetë mbi 0 dhe deri në 30 kg.");
   const items = (order.order_items ?? []) as unknown as { quantity: number | null; products: { name: string | null } | null }[];
   const quantity = Math.max(1, items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0));
-  const names = [...new Set(items.map(item => textOf(item.products?.name)).filter((n): n is string => Boolean(n)))];
+  const productNames = [...new Set(items.map(item => textOf(item.products?.name)).filter((n): n is string => Boolean(n)))];
   const notes = textOf(input.notes) ?? textOf(delivery.note);
   const email = textOf(delivery.email);
   const roundedWeight = Math.round(weight * 100) / 100;
@@ -193,20 +198,35 @@ export async function prepareShipment(businessId: string, input: Input): Promise
   ];
 
   if (courier.provider === "express24") {
-    let cities: string[];
-    try { cities = await express24Cities(courier.auth); }
-    catch (cause) { throw new ShipmentError(cause instanceof Error ? cause.message : "Qytetet e Express 24 nuk u lexuan."); }
+    // The country: the one chosen, else the order's when Express 24 names it the same, else Albania for an order
+    // without one. An order whose country is not one Express 24 is set up for waits for a choice.
+    const countries = express24Countries();
+    const orderCountry = textOf(delivery.country);
+    const chosenCountry = textOf(input.country);
+    const byName = (value: string) => { const name = matchCity(value, countries.map(c => c.name)); return countries.find(c => c.name === name) ?? null; };
+    const country = byName(chosenCountry ?? orderCountry ?? EXPRESS24_DEFAULT_COUNTRY);
+    if (chosenCountry && !country) throw new ShipmentError(`Express 24 dërgon këtu vetëm në: ${countries.map(c => c.name).join(", ")}.`);
+    let cities: Express24City[] = [];
+    if (country) {
+      try { cities = await express24Cities(courier.auth, country.name); }
+      catch (cause) { throw new ShipmentError(cause instanceof Error ? cause.message : "Qytetet e Express 24 nuk u lexuan."); }
+    }
     const chosen = textOf(input.city);
-    const place = chosen ? matchCity(chosen, cities) : matchCity(city, cities);
-    if (chosen && !place) throw new ShipmentError("Qyteti nuk është në listën e Express 24.");
-    const info = [notes, names.length ? names.join(", ") : null].filter(Boolean).join(" · ").slice(0, 300);
-    const pkg: Express24Package = {
-      package_id: String(order.order_number), emri: recipient!.slice(0, 120), adresa: address!.slice(0, 300), telefoni: phone!.slice(0, 40),
-      shteti: EXPRESS24_COUNTRY, qyteti: place ?? "", pesha: String(roundedWeight), vp: String(cod), valuta: EXPRESS24_CURRENCIES.ALL, nderrim: "0",
-      ...(info ? { info } : {}), thyeshme: courier.settings.fragile ? "Po" : "Jo", hapje: courier.settings.canOpen ? "Po" : "Jo",
+    const names = cities.map(c => c.name);
+    const placeName = chosen ? matchCity(chosen, names) : matchCity(city, names);
+    if (chosen && country && !placeName) throw new ShipmentError("Qyteti nuk është në listën e Express 24.");
+    const place = placeName ? cities.find(c => c.name === placeName)! : null;
+    const info = [notes, productNames.length ? productNames.join(", ") : null].filter(Boolean).join(" · ").slice(0, 2000);
+    const pkg: Express24Shipment = {
+      recipient: { name: recipient!.slice(0, 180), phone: phone!.slice(0, 40), address: address!.slice(0, 500) },
+      destination: { country_id: country?.id ?? 0, city_id: place?.id ?? 0 },
+      package: { weight: String(roundedWeight), value: { amount: String(cod), currency: EXPRESS24_CURRENCIES[currency ?? ""] ?? "L" },
+        can_open: courier.settings.canOpen, fragile: courier.settings.fragile, express: false, exchange: false },
+      ...(info ? { notes: info } : {}),
     };
-    return { ...base, provider: "express24", package: pkg, city: place, orderCity: city,
-      lines: lines(place ?? (city ? `${city} (zgjidh qytetin e Express 24)` : "Zgjidh qytetin e Express 24")) };
+    const where = place ? [place.name, country && country.name !== EXPRESS24_DEFAULT_COUNTRY ? country.name : null].filter(Boolean).join(", ")
+      : !country ? `${[city, orderCountry].filter(Boolean).join(", ")} (zgjidh shtetin e Express 24)` : city ? `${city} (zgjidh qytetin e Express 24)` : "Zgjidh qytetin e Express 24";
+    return { ...base, provider: "express24", package: pkg, country: country?.name ?? null, city: place?.name ?? null, orderCity: city, orderCountry, lines: lines(where) };
   }
 
   const pkg: ElitePostPackage = {
@@ -214,7 +234,7 @@ export async function prepareShipment(businessId: string, input: Input): Promise
     ...(city ? { consignee_zone_name: city.slice(0, 120) } : {}), ...(email ? { consignee_email: email.slice(0, 200) } : {}),
     package_type_id: ELITE_POST_PARCEL, weight: roundedWeight, quantity,
     consignee_has_payment: cod > 0, ...(cod > 0 ? { consignee_payment_amount: cod, consignee_payment_currency_id: ELITE_POST_CURRENCIES[currency!] } : {}),
-    invoice_number: String(order.order_number), ...(names.length ? { description: names.join(", ").slice(0, 200) } : {}),
+    invoice_number: String(order.order_number), ...(productNames.length ? { description: productNames.join(", ").slice(0, 200) } : {}),
     ...(notes ? { r_notes: notes.slice(0, 300) } : {}), can_be_opened_on_delivery: courier.settings.canOpen, include_tracking_url: true,
   };
   return { ...base, provider: "elite_post", package: pkg, lines: lines(city ?? "") };
@@ -284,7 +304,10 @@ export async function createShipment(businessId: string, userId: string, prepare
       p_error: values.error ?? null, p_status_id: values.statusId ?? null, p_status_label: values.statusLabel ?? null });
   let created: Created;
   try {
-    created = courier.provider === "express24" && prepared.provider === "express24" ? await createExpress24Package(courier.auth, prepared.package)
+    // Express 24 knows the attempt by external_id (the order number with the attempt's id: a parcel sent again after a
+    // cancel is a new one) and a retry of the same bytes by the request id.
+    created = courier.provider === "express24" && prepared.provider === "express24"
+      ? await createExpress24Package(courier.auth, prepared.package, { externalId: `${prepared.orderNumber}-${requestId.slice(0, 8)}`, idempotencyKey: requestId })
       : courier.provider === "elite_post" && prepared.provider === "elite_post" ? await createElitePostPackage(courier.auth, prepared.package)
       : (() => { throw new ElitePostError("Korrieri ndryshoi.", null, false); })();
   } catch (cause) {
@@ -405,7 +428,8 @@ export const CANCELED_AT_COURIER = "canceled_at_courier";
 
 /**
  * Cancels the parcel at Express 24 (while its status allows it there), then frees the order to be shipped again;
- * the history keeps the canceled code. Elite Post parcels are canceled at Elite Post.
+ * the history keeps the canceled code. The order is freed only on Express 24's answer that the parcel is canceled.
+ * Elite Post parcels are canceled at Elite Post.
  */
 export async function cancelShipment(businessId: string, orderId: string): Promise<ShipmentView | null> {
   const row = await shipmentRow(businessId, orderId);
@@ -414,14 +438,12 @@ export async function cancelShipment(businessId: string, orderId: string): Promi
   if (provider !== "express24") throw new ShipmentError(`Dërgesa anulohet te ${COURIER_NAMES[provider]}.`);
   const courier = await connected(businessId, provider);
   if (courier.provider !== "express24") throw new ShipmentError("Korrieri ndryshoi.");
-  let reply: string;
-  try { reply = await cancelExpress24Package(courier.auth, row.tracking_code); }
-  catch (cause) { throw new ShipmentError(`Express 24 nuk e anuloi: ${cause instanceof Error ? cause.message : "gabim"}`); }
-  // The order is freed only when Express 24 no longer knows the parcel, whatever its reply says.
-  let left: ElitePostTrackingEntry[] | null;
-  try { left = await readExpress24Status(courier.auth, row.tracking_code); }
-  catch { throw new ShipmentError(`Anulimi u dërgua, por nuk u kontrollua te Express 24. Shiko pakon ${row.tracking_code} atje para se ta ridërgosh.`); }
-  if (left) throw new ShipmentError(`Express 24 nuk e anuloi pakon ${row.tracking_code}${reply ? ` (${reply})` : ""}. Statusi i saj mund të mos e lejojë më.`);
+  try { await cancelExpress24Package(courier.auth, row.tracking_code, "Anuluar nga biznesi"); }
+  catch (cause) {
+    if (cause instanceof Express24Error && cause.uncertain)
+      throw new ShipmentError(`Anulimi u dërgua, por Express 24 nuk dha përgjigje të qartë. Provo përsëri ose shiko pakon ${row.tracking_code} atje para se ta ridërgosh.`);
+    throw new ShipmentError(`Express 24 nuk e anuloi pakon ${row.tracking_code}: ${cause instanceof Error ? cause.message : "gabim"}`);
+  }
   await track("canceled", businessId, provider, row.id);
   const db = createServiceSupabase();
   const now = new Date().toISOString();
@@ -432,14 +454,16 @@ export async function cancelShipment(businessId: string, orderId: string): Promi
   return readShipment(businessId, orderId);
 }
 
-/** The printable label of an Express 24 parcel (the courier's HTML), or null when there is none. */
+/** The printable label of an Express 24 parcel (its label model drawn as a page), or null when there is none. */
 export async function shipmentLabel(businessId: string, orderId: string): Promise<string | null> {
   const row = await shipmentRow(businessId, orderId);
   if (!row?.tracking_code || row.state !== "created" || providerOf(row) !== "express24") return null;
   const courier = await connected(businessId, "express24");
   if (courier.provider !== "express24") return null;
-  try { return await readExpress24Label(courier.auth, row.tracking_code); }
+  let model: unknown;
+  try { model = await readExpress24Label(courier.auth, row.tracking_code); }
   catch (cause) { throw new ShipmentError(cause instanceof Error ? cause.message : "Etiketa nuk u lexua."); }
+  return model ? express24LabelHtml(model) : null;
 }
 
 /** The outcome of an attempt already made with this request id (a retry of the same request), or null. */

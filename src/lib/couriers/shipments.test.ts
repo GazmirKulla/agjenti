@@ -28,7 +28,7 @@ import { Express24Error } from "./express24";
 import { cancelShipment, createShipment, matchCity, prepareShipment, refreshOpenShipments, refreshShipment, shipmentReady } from "./shipments";
 
 const elitePost = () => ({ accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } });
-const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, username: "u", password: "p", token: "t" }, settings: { weight: 2, canOpen: false, fragile: true } });
+const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, keyId: "e24_example_01", secret: "s", keyEncoding: "text" }, settings: { weight: 2, canOpen: false, fragile: true } });
 
 const order = (extra: Record<string, unknown> = {}) => ({ id: "order-1", order_number: 1003, status: "confirmed", external_system: null, currency: "ALL", total_amount: 2700,
   payment: { kind: "cash_on_delivery" }, delivery: { city: "Tiranë", address: "Rr. 1", note: "Pas orës 5" }, fulfillment: { kind: "courier" },
@@ -39,7 +39,7 @@ beforeEach(() => {
   m.order = order(); m.shipment = null; m.courier = elitePost(); m.accounts = [];
   for (const fn of [m.rpc, m.create, m.setStatus, m.add, m.cities, m.cancel, m.status]) fn.mockReset();
   m.updates = []; m.guards = []; m.open = [];
-  m.cities.mockResolvedValue(["Durrës", "Tirane", "Vlorë"]);
+  m.cities.mockImplementation(async (_auth: unknown, country: string) => country === "Kosovë" ? [{ id: 71, name: "Prishtinë" }] : [{ id: 2, name: "Durrës" }, { id: 1, name: "Tirane" }, { id: 9, name: "Vlorë" }]);
 });
 
 describe("preparing a parcel", () => {
@@ -84,13 +84,28 @@ describe("preparing a parcel", () => {
 });
 
 describe("an Express 24 parcel", () => {
-  it("takes the order's city in Express 24's spelling, the order number as package_id, and the account's defaults", async () => {
+  it("takes the order's city in Express 24's spelling, addressed by its ids, with the account's defaults", async () => {
     m.courier = express24();
     const prepared = await prepareShipment("b", { orderNumber: 1003, courier: "express24" });
-    expect(prepared).toMatchObject({ provider: "express24", city: "Tirane", cod: 2700 });
-    expect(prepared.package).toEqual({ package_id: "1003", emri: "Ana", adresa: "Rr. 1", telefoni: "0691112222", shteti: "Shqipëri", qyteti: "Tirane",
-      pesha: "2", vp: "2700", valuta: "L", nderrim: "0", info: "Pas orës 5 · Puzzle, Libër", thyeshme: "Po", hapje: "Jo" });
+    expect(prepared).toMatchObject({ provider: "express24", country: "Shqipëri", city: "Tirane", cod: 2700 });
+    expect(prepared.package).toEqual({ recipient: { name: "Ana", phone: "0691112222", address: "Rr. 1" }, destination: { country_id: 1, city_id: 1 },
+      package: { weight: "2", value: { amount: "2700", currency: "L" }, can_open: false, fragile: true, express: false, exchange: false }, notes: "Pas orës 5 · Puzzle, Libër" });
     expect(shipmentReady(prepared)).toBe(true);
+  });
+
+  it("sends to Kosovo in euro once its country id is set, and waits for a choice when the order's country is not offered", async () => {
+    m.courier = express24("x24-k");
+    m.order = order({ currency: "EUR", total_amount: 25, delivery: { city: "Prishtinë", country: "Kosovë", address: "Rr. 1" } });
+    const waiting = await prepareShipment("b", { orderNumber: 1003 });
+    expect(waiting).toMatchObject({ country: null, city: null, orderCountry: "Kosovë" });
+    expect(shipmentReady(waiting)).toBe(false);
+    await expect(prepareShipment("b", { orderNumber: 1003, country: "Kosovë" })).rejects.toThrow("vetëm në: Shqipëri");
+    vi.stubEnv("EXPRESS24_COUNTRY_IDS", '{"Kosovë": 4}');
+    try {
+      const prepared = await prepareShipment("b", { orderNumber: 1003 });
+      expect(prepared).toMatchObject({ country: "Kosovë", city: "Prishtinë" });
+      expect(prepared.package).toMatchObject({ destination: { country_id: 4, city_id: 71 }, package: { value: { amount: "25", currency: "EUR" } } });
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it("waits for a city when the order's is not on Express 24's list, and refuses one that is not", async () => {
@@ -99,27 +114,30 @@ describe("an Express 24 parcel", () => {
     const prepared = await prepareShipment("b", { orderNumber: 1003 });
     expect(shipmentReady(prepared)).toBe(false);
     expect(prepared.lines.find(l => l.label === "Adresa")?.value).toContain("zgjidh qytetin");
-    await expect(createShipment("b", "u", prepared, "req")).rejects.toThrow("Zgjidh qytetin");
+    await expect(createShipment("b", "u", prepared, "req")).rejects.toThrow("Zgjidh shtetin dhe qytetin");
     expect(m.rpc).not.toHaveBeenCalled();
-    expect((await prepareShipment("b", { orderNumber: 1003, city: "durres" })).package).toMatchObject({ qyteti: "Durrës" });
+    expect((await prepareShipment("b", { orderNumber: 1003, city: "durres" })).package).toMatchObject({ destination: { country_id: 1, city_id: 2 } });
     await expect(prepareShipment("b", { orderNumber: 1003, city: "Paris" })).rejects.toThrow("nuk është në listën");
   });
 
-  it("collects cash only in lek", async () => {
+  it("collects cash only in lek or euro", async () => {
     m.courier = express24("x24-c");
-    m.order = order({ currency: "EUR" });
-    await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("vetëm në lekë");
-    m.order = order({ currency: "EUR", payment: { kind: "bank_transfer" } });
+    m.order = order({ currency: "USD" });
+    await expect(prepareShipment("b", { orderNumber: 1003 })).rejects.toThrow("lekë (ALL) ose euro (EUR)");
+    m.order = order({ currency: "USD", payment: { kind: "bank_transfer" } });
     expect((await prepareShipment("b", { orderNumber: 1003 })).cod).toBe(0);
+    m.order = order({ currency: "EUR" });
+    expect((await prepareShipment("b", { orderNumber: 1003 })).package).toMatchObject({ package: { value: { amount: "2700", currency: "EUR" } } });
   });
 
   it("is created once, without Elite Post's pick-up status; an answer without a code stays uncertain", async () => {
     m.courier = express24("x24-d");
     m.rpc.mockImplementation(async (name: string) => name === "begin_order_shipment" ? { data: { id: "ship-1", replay: false }, error: null } : { data: true, error: null });
     m.add.mockResolvedValueOnce({ trackingCode: "4136-3404045", trackingUrl: null, statusId: null, statusLabel: null });
-    const outcome = await createShipment("b", "u", await prepareShipment("b", { orderNumber: 1003 }), "req");
+    const outcome = await createShipment("b", "u", await prepareShipment("b", { orderNumber: 1003 }), "0b7c4e0e-1d2f-4a8b-9c3d-2e1f0a9b8c7d");
     expect(outcome).toMatchObject({ state: "created", trackingCode: "4136-3404045" });
     expect(outcome.message).toContain("Express 24");
+    expect(m.add).toHaveBeenCalledWith(expect.anything(), expect.anything(), { externalId: "1003-0b7c4e0e", idempotencyKey: "0b7c4e0e-1d2f-4a8b-9c3d-2e1f0a9b8c7d" });
     expect(m.setStatus).not.toHaveBeenCalled();
     m.add.mockRejectedValueOnce(new Express24Error("Express 24 nuk dha një përgjigje të qartë.", 200, true));
     const unclear = await createShipment("b", "u", await prepareShipment("b", { orderNumber: 1003 }), "req2");
@@ -167,23 +185,21 @@ describe("creating the parcel", () => {
 
 describe("canceling an Express 24 parcel", () => {
   const created = { id: "ship-1", provider: "express24", tracking_code: "4474-4002273", state: "created" };
-  it("frees the order only once Express 24 no longer knows the parcel", async () => {
+  it("frees the order once Express 24 answers that the parcel is canceled", async () => {
     m.courier = express24("x24-e");
     m.shipment = created;
-    m.cancel.mockResolvedValue("Deleted");
-    m.status.mockResolvedValue(null);
+    m.cancel.mockResolvedValue(true);
     await cancelShipment("b", "order-1");
-    expect(m.cancel).toHaveBeenCalledWith(expect.anything(), "4474-4002273");
+    expect(m.cancel).toHaveBeenCalledWith(expect.anything(), "4474-4002273", expect.any(String));
     expect(m.updates).toContainEqual(expect.objectContaining({ state: "failed", error: "canceled_at_courier", tracking_code: null }));
   });
-  it("keeps the parcel when Express 24 still has it, or when it cannot be checked", async () => {
+  it("keeps the parcel when Express 24 refuses, or gives no clear answer", async () => {
     m.courier = express24("x24-f");
     m.shipment = created;
-    m.cancel.mockResolvedValue("Nuk mund të fshihet");
-    m.status.mockResolvedValueOnce([{ statusId: null, label: "Në dorëzim", notes: null, occurredAt: "2026-12-06T13:00:00.000Z" }]);
-    await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk e anuloi pakon 4474-4002273");
-    m.status.mockRejectedValueOnce(new Express24Error("timeout", null, true));
-    await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk u kontrollua");
+    m.cancel.mockRejectedValueOnce(new Express24Error("Statusi aktual nuk lejon anulimin.", 409, false));
+    await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk e anuloi pakon 4474-4002273: Statusi aktual");
+    m.cancel.mockRejectedValueOnce(new Express24Error("timeout", null, true));
+    await expect(cancelShipment("b", "order-1")).rejects.toThrow("nuk dha përgjigje të qartë");
     expect(m.updates).toEqual([]);
   });
 });
