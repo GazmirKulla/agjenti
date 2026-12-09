@@ -44,7 +44,9 @@ type Message = {
   customer_edited_at?: string | null;
   reply_to?: unknown;
   reply_quote?: ReplyQuote | null;
-  referral?: { source: string | null; adTitle: string | null; ref: string | null } | null;
+  referral?: { source: string | null; adTitle: string | null; ref: string | null; adId?: string | null } | null;
+  /** The business's own posts the customer shared, by attachment index: the post's photo and instagram.com link. */
+  shared_posts?: Record<number, { permalink: string | null; imageUrl: string | null }> | null;
   delivery_status: string | null;
   delivery_error: string | null;
   transport_request_id?: string | null;
@@ -88,6 +90,25 @@ export function ThreadClient(props: {
   const [olderError, setOlderError] = useState(false);
   const keepScroll = useRef<number | null>(null);
   const latestIds = new Set(props.messages.map((m) => m.id));
+  // A reply is shown as Instagram shows it: what it answers, faded, above the message.
+  const withReply = (m: Message, bubble: React.ReactNode) => {
+    const quote = m.reply_quote;
+    if (!quote) return bubble;
+    const images = quote.deleted ? [] : quote.images ?? [];
+    const text = quote.deleted ? t("Mesazhi u fshi") : quote.body || (images.length ? null : t(quote.messageId ? "Mesazh pa tekst" : "Mesazhi nuk gjendet"));
+    return (
+      <div className={`chat-reply-group ${m.direction === "outbound" ? "outbound" : "inbound"}`}>
+        <a className="chat-reply-context" href={quote.messageId ? `#message-${quote.messageId}` : undefined}>
+          <small>↩ {t(m.direction === "outbound" ? "Iu përgjigjët mesazhit" : quote.direction === "outbound" ? "Iu përgjigj mesazhit tuaj" : "Iu përgjigj mesazhit")}</small>
+          {images.length > 0 && <span className="chat-reply-context-images">
+            {images.map((src, i) => <Image key={i} src={src} width={120} height={160} unoptimized alt={t("Foto nga biseda")} referrerPolicy="no-referrer" />)}
+          </span>}
+          {text && <span className="chat-reply-context-text">{text}</span>}
+        </a>
+        {bubble}
+      </div>
+    );
+  };
   const escalationOf = new Map((props.escalations ?? []).map((e) => [e.messageId, e]));
   // A link from Shëndeti (?message=…) opens the conversation on that message, loading earlier pages until it is shown.
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -301,7 +322,7 @@ export function ThreadClient(props: {
             return <Fragment key={m.id}>
               {date.day !== previous?.day && <div className="chat-date-separator"><time dateTime={date.day}>{date.label}</time></div>}
 
-            <div
+            {withReply(m, <div
               id={`message-${m.id}`}
               className={`chat-message ${m.direction === "outbound" ? "outbound" : "inbound"}${escalationOf.has(m.id) ? " is-escalation" : ""}${focusId === m.id ? " is-focused" : ""}`}
             >
@@ -311,20 +332,12 @@ export function ThreadClient(props: {
                   {" · "}{t(escalation.handedOff ? "ia kaloi stafit" : "njoftoi stafin")}
                 </p>
               ); })()}
-              {m.reply_quote && (
-                <a className="chat-reply-quote" href={m.reply_quote.messageId ? `#message-${m.reply_quote.messageId}` : undefined}>
-                  <small>{t(m.reply_quote.direction === "outbound" ? "Përgjigje për mesazhin tuaj" : "Përgjigje për mesazhin")}</small>
-                  {(m.reply_quote.images?.length ?? 0) > 0 && <span className="chat-reply-quote-images">
-                    {m.reply_quote.images!.map((src, i) => <Image key={i} src={src} width={44} height={44} unoptimized alt={t("Foto nga biseda")} referrerPolicy="no-referrer" />)}
-                  </span>}
-                  {(m.reply_quote.deleted || m.reply_quote.body || !m.reply_quote.images?.length) &&
-                    <span>{m.reply_quote.deleted ? t("Mesazhi u fshi") : m.reply_quote.body || t(m.reply_quote.messageId ? "Mesazh pa tekst" : "Mesazhi nuk gjendet")}</span>}
-                </a>
-              )}
               {m.referral && (
                 <p className="chat-reply-quote" role="note">
                   <small>{t(m.referral.source === "ADS" ? "Erdhi nga një reklamë" : "Erdhi nga një lidhje")}</small>
                   {(m.referral.adTitle || m.referral.ref) && <span>{m.referral.adTitle || m.referral.ref}</span>}
+                  {m.referral.adId && <a href={`https://adsmanager.facebook.com/adsmanager/manage/ads?selected_ad_ids=${m.referral.adId}`} target="_blank" rel="noopener noreferrer">
+                    {t("Shiko reklamën në Ads Manager")} ↗</a>}
                 </p>
               )}
               {(() => { const story = storyOf(m.reply_to); return story && <ChatMediaCard label={t("Iu përgjigj story-t tuaj")} url={story.url} alt={t("Story")} />; })()}
@@ -333,7 +346,10 @@ export function ThreadClient(props: {
               {(Array.isArray(m.media) ? m.media : []).map(
                 (attachment, index) => {
                   const url = attachment?.sourceUrl;
-                  const shared = sharedMediaFrom(attachment);
+                  const found = sharedMediaFrom(attachment);
+                  const own = m.shared_posts?.[index];
+                  // The business's own post, read from Instagram: its photo and its link outlive the message's expiring link.
+                  const shared = found && own ? { ...found, permalink: own.permalink ?? found.permalink, mediaUrl: own.imageUrl ?? found.mediaUrl } : found;
                   if (shared) {
                     return <ChatMediaCard key={index} label={t(shareLabels[shared.type] ?? "Shpërndau një postim")} url={null} media={shared} alt={t("Postim i shpërndarë")} openLabel={t("Hap në Instagram")} />;
                   }
@@ -374,7 +390,7 @@ export function ThreadClient(props: {
                 },
               )}
               {m.customer_deleted_at ? <p className="chat-message-deleted">{t("Klienti e fshiu këtë mesazh")}</p>
-                : !m.body && !m.media?.length && <p>{t("Mesazh pa tekst")}</p>}
+                : !m.body && !m.media?.length && <p className="chat-message-unsupported">{t("Instagram nuk e tregon përmbajtjen e këtij mesazhi. Shiheni në aplikacionin e Instagram-it.")}</p>}
               <div className="chat-message-footer">
               <small>
                 {m.sent_via === "campaign" ? `${t("Fushatë")}: ${m.campaign_name || "—"}` : m.sent_via === "marketing_preference" ? t("Preferencat e ofertave") : m.source === "agent"
@@ -397,7 +413,7 @@ export function ThreadClient(props: {
                 <p className="text-danger text-xs mt-1">{t(m.delivery_error)}</p>
               )}
               {m.transport_request_id && outbox.operations.some(o => o.requestId === m.transport_request_id && o.canRetry) && <button type="button" onClick={()=>void outbox.retry(m.transport_request_id!)}>Provo përsëri të njëjtin dërgim</button>}
-            </div>
+            </div>)}
             </Fragment>;
           })
         ) : (

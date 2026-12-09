@@ -17,7 +17,7 @@ export async function GET(request: Request, context: Context) {
   if (error) return NextResponse.json({ error: "Mesazhet nuk u ngarkuan." }, { status: 503 });
   if (!conversation) return NextResponse.json({ error: "Biseda nuk u gjet." }, { status: 404 });
   try {
-    const page = await loadThreadPage(access.db, businessId, conversationId, { before });
+    const page = await loadThreadPage(access.db, businessId, conversationId, { before, sharedPosts: true });
     return NextResponse.json(page, { headers: { "Cache-Control": "private, no-store" } });
   } catch (failure) {
     if (failure instanceof InboxReadError) return NextResponse.json({ error: "Mesazhet nuk u ngarkuan." }, { status: 503 });

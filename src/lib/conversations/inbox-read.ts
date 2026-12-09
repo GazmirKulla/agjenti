@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { conversationDisplayName } from "./ensure-customer";
 import { participantAvatarUrl } from "./participant-avatar";
 import { loadReplyQuotes } from "./reply-target";
+import { loadSharedPosts, type SharedPost } from "./shared-posts";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
 import { waitingLeadCriteria, type LeadFilter } from "@/lib/leads/model";
 
@@ -258,7 +259,8 @@ export async function loadThreadPage(
   db: SupabaseClient,
   businessId: string,
   conversationId: string,
-  options: { before?: PageCursor | null; limit?: number } = {},
+  /** sharedPosts: the web inbox's view of the business's own posts customers shared (photo and link; reads Instagram). */
+  options: { before?: PageCursor | null; limit?: number; sharedPosts?: boolean } = {},
 ) {
   const limit = pageSize(options.limit, THREAD_PAGE, 200);
   let read = db
@@ -276,25 +278,32 @@ export async function loadThreadPage(
   const page = (data ?? []).slice(0, limit);
   const oldest = page.at(-1);
   // A quote that cannot be read is left out; the reply itself still shows.
-  const quotes = await loadReplyQuotes(db, businessId, conversationId, page).catch(() => new Map());
-  const referrals = await loadMessageReferrals(db, businessId, conversationId, page.map(m => m.id));
+  const [quotes, referrals, posts] = await Promise.all([
+    loadReplyQuotes(db, businessId, conversationId, page).catch(() => new Map()),
+    loadMessageReferrals(db, businessId, conversationId, page.map(m => m.id)),
+    // A post that cannot be read keeps the channel's own card.
+    options.sharedPosts ? loadSharedPosts(businessId, conversationId, page).catch(() => new Map<string, Record<number, SharedPost>>()) : new Map<string, Record<number, SharedPost>>(),
+  ]);
   return {
-    messages: page.reverse().map((m) => ({ ...m, reply_quote: quotes.get(m.id) ?? null, referral: referrals.get(m.id) ?? null })),
+    messages: page.reverse().map((m) => ({ ...m, reply_quote: quotes.get(m.id) ?? null, referral: referrals.get(m.id) ?? null, shared_posts: posts.get(m.id) ?? null })),
     older: (data ?? []).length > limit && oldest ? cursorOf(oldest.created_at, oldest.id) : null,
   };
 }
 
 /** The ad or ig.me link a message came from (what staff see beside it). */
-export type MessageReferral = { source: string | null; adTitle: string | null; ref: string | null };
+export type MessageReferral = { source: string | null; adTitle: string | null; ref: string | null;
+  /** Meta's ad id (digits), to open that ad in Ads Manager. */
+  adId: string | null };
 
 /** Empty when none, when unreadable, or before the referrals table exists: the messages still show. */
 async function loadMessageReferrals(db: SupabaseClient, businessId: string, conversationId: string, messageIds: string[]) {
   const found = new Map<string, MessageReferral>();
   if (!messageIds.length) return found;
-  const { data, error } = await db.from("conversation_referrals").select("message_id,source,ad_title,ref")
+  const { data, error } = await db.from("conversation_referrals").select("message_id,source,ad_title,ref,ad_id")
     .eq("business_id", businessId).eq("conversation_id", conversationId).in("message_id", messageIds);
   if (error) return found;
-  for (const row of data ?? []) if (row.message_id) found.set(row.message_id, { source: row.source, adTitle: row.ad_title, ref: row.ref });
+  for (const row of data ?? []) if (row.message_id) found.set(row.message_id, { source: row.source, adTitle: row.ad_title, ref: row.ref,
+    adId: typeof row.ad_id === "string" && /^[0-9]{1,64}$/.test(row.ad_id) ? row.ad_id : null });
   return found;
 }
 

@@ -271,7 +271,9 @@ function instagramPermalink(value: string | null): string | null {
 }
 
 /** One of the business's own media read by id: a story a customer replied to, or an ad shown in stories. */
-export type OwnMedia = { productType: "STORY" | "AD" | "FEED" | "REELS" | "OTHER"; mediaType: string; caption: string | null; imageUrl: string | null };
+export type OwnMedia = { productType: "STORY" | "AD" | "FEED" | "REELS" | "OTHER"; mediaType: string; caption: string | null; imageUrl: string | null;
+	/** The post's public instagram.com link, when Meta gives one (stories have none). */
+	permalink?: string | null };
 
 /**
  * The business's own media by id, with the business's own token: what Meta lets that account read (an id of another
@@ -285,7 +287,7 @@ export async function readOwnMedia(
 	const clean = token.trim();
 	if (!clean || !/^[0-9]{5,40}$/.test(mediaId)) return { failed: "not_readable" };
 	const url = new URL(`https://graph.instagram.com/${graphVersion()}/${mediaId}`);
-	url.searchParams.set("fields", "id,media_type,media_product_type,caption,media_url,thumbnail_url");
+	url.searchParams.set("fields", "id,media_type,media_product_type,caption,media_url,thumbnail_url,permalink");
 	url.searchParams.set("access_token", clean);
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -300,6 +302,7 @@ export async function readOwnMedia(
 		return { media: {
 			productType: product === "STORY" || product === "AD" || product === "FEED" || product === "REELS" ? product : "OTHER",
 			mediaType, caption, imageUrl: safeImage(pickImage(body, mediaType)),
+			permalink: instagramPost(body.permalink)?.permalink ?? null,
 		} };
 	} catch {
 		return { failed: "unavailable" };

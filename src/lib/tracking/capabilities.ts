@@ -166,7 +166,7 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
   "system.instagram_referral": { agent: "system", module: "integrations", label: "Ruajtja e reklamës ose lidhjes nga erdhi klienti (Instagram)", entry: null,
     exits: { stored: "success", not_stored: "neutral", failed: "failure" }, emittedBy: ["src/lib/conversations/referrals.ts"] },
   "system.instagram_media": { agent: "system", module: "integrations", label: "Leximi i story-ve dhe postimeve të biznesit (Instagram)", entry: null,
-    exits: { read: "success", not_readable: "neutral", unavailable: "failure" }, emittedBy: ["src/lib/conversations/turn-references.ts"] },
+    exits: { read: "success", not_readable: "neutral", unavailable: "failure" }, emittedBy: ["src/lib/conversations/turn-references.ts", "src/lib/conversations/shared-posts.ts"] },
   "system.reference_features": { agent: "system", module: "jobs", label: "Ndryshim i referencave, figurave ose korrigjimeve të mesazheve", entry: null,
     exits: { configured: "success" }, emittedBy: ["supabase/migrations/20261216120000_instagram_references.sql"] },
   "system.instagram_connect": { agent: "system", module: "integrations", label: "Lidhja me Instagram", entry: null,

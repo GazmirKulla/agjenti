@@ -17,7 +17,7 @@ export async function readInboxWorkspace(businessId: string, selected: string | 
     db.from("whatsapp_connections").select("status").eq("business_id", businessId).maybeSingle(),
     settle(loadInboxPage(db, businessId, { lead })),
     selected ? settle(loadThreadConversation(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),
-    selected ? settle(loadThreadPage(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),
+    selected ? settle(loadThreadPage(db, businessId, selected, { sharedPosts: true })) : Promise.resolve({ data: null, error: null }),
     selected ? settle(loadConversationContext(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),
     selected
       ? db.from("integration_logs").select("id,target,status,error,created_at").eq("business_id", businessId)

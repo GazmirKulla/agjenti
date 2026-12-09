@@ -33,6 +33,7 @@
   --ui-thumb-lg: 44px;      /* the avatar at the head of an opened item */
   --ui-chat-image: 240px;   /* widest photo in a conversation bubble; the bubble takes the photo's own size */
   --ui-chat-image-h: 320px; /* tallest photo in a conversation bubble */
+  --ui-chat-quote-image: 120px; /* tallest quoted photo above a reply */
   --ui-badge: 16px;         /* a channel mark on the corner of an avatar */
 }
 @media (max-width: 760px) {

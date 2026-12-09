@@ -35,10 +35,13 @@ export function ChatMediaCard({ label, url, alt, media, openLabel }: {
           className="chat-media-card-preview" onError={() => setFailed(true)} />
       ))}
       {media?.caption && <span className="chat-media-card-caption">{media.caption}</span>}
+      {media?.permalink && <span className="chat-media-card-open">{openLabel ?? "Instagram"} ↗</span>}
     </>
   );
-  return source ? (
-    <a className="chat-media-card" href={source} target="_blank" rel="noopener noreferrer">{body}</a>
+  // A post with its instagram.com link opens there; otherwise the channel's own media link.
+  const href = media?.permalink ?? source;
+  return href ? (
+    <a className="chat-media-card" href={href} target="_blank" rel="noopener noreferrer">{body}</a>
   ) : (
     <div className="chat-media-card">{body}</div>
   );
