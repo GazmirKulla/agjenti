@@ -3,7 +3,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { isOwner } from "@/lib/team/service";
 import { readOrdersWebsite } from "@/lib/fulfillment/config";
 import { checkElitePostAccount, ElitePostError, type ElitePostAuth } from "./elite-post";
-import { checkExpress24Account, Express24Error, type Express24Auth } from "./express24";
+import { checkExpress24Account, EXPRESS24_SECRET, Express24Error, type Express24Auth } from "./express24";
 
 /**
  * A business's own courier accounts (Elite Post, Express 24; at most one of each): the credentials stay encrypted on
@@ -20,6 +20,8 @@ export type CourierSettings = { weight: number; canOpen: boolean; fragile: boole
 export type CourierAccountView = {
   id: string; provider: CourierProvider; authMode: "credentials" | "token"; username: string | null;
   hasWebhookSecret: boolean; webhookUrl: string | null; settings: CourierSettings;
+  /** Express 24 connected with the old API (username, password, token): it needs a v2 Key ID and secret to send. */
+  needsNewCredential: boolean;
 };
 export const defaultCourierSettings: CourierSettings = { weight: 1, canOpen: true, fragile: false };
 
@@ -43,16 +45,21 @@ export type CourierAuth =
   | { accountId: string; provider: "elite_post"; auth: ElitePostAuth; settings: CourierSettings }
   | { accountId: string; provider: "express24"; auth: Express24Auth; settings: CourierSettings };
 
-/** Express 24 keeps the API password and the business's token together, as one encrypted secret. */
-function express24Secret(ciphertext: string) {
-  const value = JSON.parse(decryptSecret(ciphertext)) as { password?: unknown; token?: unknown };
-  return { password: typeof value.password === "string" ? value.password : "", token: typeof value.token === "string" ? value.token : "" };
+/**
+ * Express 24 (API v2): the Key ID is kept as the account's username (it is not secret) and the HMAC secret, encrypted.
+ * An account connected with the old API (auth_mode credentials: password and token)
+ * has no v2 secret: its calls refuse until the owner adds one.
+ */
+function express24Secret(row: Row): { secret: string } {
+  if (row.auth_mode !== "token") return { secret: "" };
+  const value = JSON.parse(decryptSecret(row.secret_ciphertext)) as { secret?: unknown };
+  return { secret: typeof value.secret === "string" ? value.secret : "" };
 }
 
 function authOf(row: Row): CourierAuth {
   const settings = readCourierSettings(row.settings);
   if (row.provider === "express24")
-    return { accountId: row.id, provider: "express24", settings, auth: { accountId: row.id, username: row.username ?? "", ...express24Secret(row.secret_ciphertext) } };
+    return { accountId: row.id, provider: "express24", settings, auth: { accountId: row.id, keyId: row.auth_mode === "token" ? row.username ?? "" : "", ...express24Secret(row) } };
   const secret = decryptSecret(row.secret_ciphertext);
   return { accountId: row.id, provider: "elite_post", settings, auth: row.auth_mode === "token"
     ? { accountId: row.id, mode: "token", token: secret } : { accountId: row.id, mode: "credentials", username: row.username ?? "", password: secret } };
@@ -61,7 +68,8 @@ function authOf(row: Row): CourierAuth {
 function viewOf(row: Row): CourierAccountView {
   const provider = row.provider === "express24" ? "express24" : "elite_post";
   return { id: row.id, provider, authMode: row.auth_mode === "token" ? "token" : "credentials", username: row.username,
-    hasWebhookSecret: Boolean(row.webhook_secret_ciphertext), webhookUrl: provider === "elite_post" ? courierWebhookUrl(row.id) : null, settings: readCourierSettings(row.settings) };
+    hasWebhookSecret: Boolean(row.webhook_secret_ciphertext), webhookUrl: provider === "elite_post" ? courierWebhookUrl(row.id) : null, settings: readCourierSettings(row.settings),
+    needsNewCredential: provider === "express24" && row.auth_mode !== "token" };
 }
 
 /** The business's courier accounts as its settings show them (no secret), Elite Post first. The caller checked access. */
@@ -99,8 +107,8 @@ export async function loadWebhookAccount(accountId: string) {
 export type CourierAccountInput = {
   provider?: CourierProvider;
   mode?: "credentials" | "token"; username?: string; secret?: string; webhookSecret?: string; clearWebhookSecret?: boolean;
-  /** Express 24: the API user's password and the business's token (the username goes in `username`). */
-  password?: string; token?: string;
+  /** Express 24 (API v2): the credential's Key ID and HMAC secret, created by the owner in Express 24's panel. */
+  keyId?: string; keySecret?: string;
   weight?: number; canOpen?: boolean; fragile?: boolean;
 };
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -156,22 +164,24 @@ async function elitePostAccount(input: CourierAccountInput, kept: Row | null): P
   } };
 }
 
-/** Express 24: the API user's username and password with the business's token; a new one is checked before it is kept. */
+/**
+ * Express 24 (API v2): the Key ID and HMAC secret the owner created in Express 24's panel. A new or changed credential
+ * is checked with a read-only call before it is kept. Leaving the
+ * secret empty keeps the stored one for the same Key ID; an account still on the old API must give both.
+ */
 async function express24Account(input: CourierAccountInput, kept: Row | null): Promise<Prepared> {
-  const username = text(input.username, 200);
-  if (username.length < 2) return { error: "Shkruaj përdoruesin e API-së së Express 24." };
-  const stored = kept ? (() => { try { return express24Secret(kept.secret_ciphertext); } catch { return null; } })() : null;
-  const password = text(input.password, 500) || (stored && kept?.username === username ? stored.password : "");
-  const token = text(input.token, 500) || stored?.token || "";
-  if (!password) return { error: "Vendos fjalëkalimin e API-së së Express 24." };
-  if (!token) return { error: "Vendos token-in e Express 24 (te Express 24 → Token)." };
-  const changed = !stored || stored.password !== password || stored.token !== token || kept?.username !== username;
-  if (changed) {
-    try { await checkExpress24Account({ accountId: kept?.id ?? "new", username, password, token }); }
+  const keyId = text(input.keyId ?? input.username, 64);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{11,63}$/.test(keyId)) return { error: "Shkruaj Key ID e kredencialit të Express 24 (API v2), siç e tregon paneli i Express 24." };
+  const stored = kept?.auth_mode === "token" && kept.username === keyId ? (() => { try { return express24Secret(kept); } catch { return null; } })() : null;
+  const given = text(input.keySecret, 500);
+  if (!given && !stored?.secret) return { error: "Vendos secret-in HMAC të kredencialit të Express 24." };
+  if (given && !EXPRESS24_SECRET.test(given)) return { error: "Secret-i HMAC i Express 24 ka 43 shenja (shkronja, shifra, - dhe _), siç e tregon paneli kur krijohet kredenciali." };
+  if (given) {
+    try { await checkExpress24Account({ accountId: kept?.id ?? "new", keyId, secret: given }); }
     catch (cause) { return { error: cause instanceof Express24Error ? cause.message : "Express 24 nuk u kontrollua. Provo përsëri." }; }
   }
-  return { checked: changed, columns: {
-    auth_mode: "credentials", username, secret_ciphertext: changed ? encryptSecret(JSON.stringify({ password, token })) : kept!.secret_ciphertext,
+  return { checked: Boolean(given), columns: {
+    auth_mode: "token", username: keyId, secret_ciphertext: given ? encryptSecret(JSON.stringify({ secret: given })) : kept!.secret_ciphertext,
     webhook_secret_ciphertext: null,
   } };
 }
