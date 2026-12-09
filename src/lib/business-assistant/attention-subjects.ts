@@ -27,6 +27,28 @@ function orderSummary(order: Order): AttentionSubject["order"] {
     items: orderItemSummary(order.order_items).reduce((sum, line) => sum + line.quantity, 0) };
 }
 
+/** Who wrote in a conversation, as the Inbox names them: the account's name, else the customer's, else the username. */
+export type Speaker = { name: string; username?: string; channel?: string; avatarUrl: string | null };
+function speakerOf(businessId: string, chat: Conversation): Speaker {
+  const customer = chat.customers;
+  return {
+    name: text(chat.participant_display_name) ?? text(customer?.display_name) ?? text(chat.participant_username) ?? text(customer?.username) ?? "Klient",
+    username: text(chat.participant_username) ?? text(customer?.username), channel: chat.channel ?? undefined,
+    avatarUrl: participantAvatarUrl(businessId, chat.id, chat.participant_avatar_path, chat.participant_avatar_checked_at),
+  };
+}
+
+/** The person behind each of these conversations of this business; conversations that cannot be read are left out. */
+export async function describeSpeakers(db: SupabaseClient, businessId: string, conversationIds: string[]): Promise<Map<string, Speaker>> {
+  const ids = [...new Set(conversationIds)].slice(0, 200);
+  const speakers = new Map<string, Speaker>();
+  if (!ids.length) return speakers;
+  const read = await db.from("conversations").select(conversationColumns).eq("business_id", businessId).in("id", ids);
+  if (read.error) throw read.error;
+  for (const row of (read.data ?? []) as unknown as Conversation[]) speakers.set(row.id, speakerOf(businessId, { ...row, customers: one(row.customers) }));
+  return speakers;
+}
+
 /**
  * Adds who and what each detector item is about: the customer's name and photo, the latest message, the recorded
  * interest and the order. Reads only this business's rows; an item whose rows cannot be read keeps its own text.
@@ -67,10 +89,12 @@ export async function describeSubjects(db: SupabaseClient, businessId: string, i
       if (item.kind === "stalled_order" ? !order : !chat) return item;
       const customer = chat?.customers ?? one(order?.customers ?? null);
       const known = order ?? (chat?.customer_id ? latest.get(chat.customer_id) : undefined);
+      // An order's customer names the person when the conversation's own record has no name.
+      const who = chat ? speakerOf(businessId, { ...chat, customers: customer }) : null;
       const subject: AttentionSubject = {
-        name: text(chat?.participant_display_name) ?? text(customer?.display_name) ?? text(chat?.participant_username) ?? text(customer?.username) ?? "Klient",
-        username: text(chat?.participant_username) ?? text(customer?.username), channel: chat?.channel ?? undefined,
-        avatarUrl: chat ? participantAvatarUrl(businessId, chat.id, chat.participant_avatar_path, chat.participant_avatar_checked_at) : null,
+        name: who?.name ?? text(customer?.display_name) ?? text(customer?.username) ?? "Klient",
+        username: who?.username ?? text(customer?.username), channel: who?.channel,
+        avatarUrl: who?.avatarUrl ?? null,
         conversationId: chat?.id, preview: text(chat?.last_message_preview), interest: text(chat?.lead_interest),
         order: known ? orderSummary(known) : undefined,
       };

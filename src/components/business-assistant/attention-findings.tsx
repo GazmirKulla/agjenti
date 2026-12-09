@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ProposedAction } from "./proposed-action";
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/icon";
+import { ParticipantAvatar } from "@/components/dashboard/participant-avatar";
 import type { FindingsView, ObservationStatus, OwnerFinding } from "@/lib/business-assistant/attention-findings-service";
 import type { Aspect, Level, Relation } from "@/lib/business-assistant/attention-findings";
 import { sourceHref } from "./attention-analysis";
@@ -116,10 +117,18 @@ export function FindingsList({ slug, view, saving, error, onChoose }: { slug: st
             </dl>}
             <div className="attention-analysis-evidence">
               <span>Çfarë thanë klientët</span>
-              {finding.evidence.map((quote, index) => <figure key={index}>
-                <blockquote>{quote.quote}</blockquote>
-                <figcaption>{date(quote.at)} · <Link href={`${base}/inbox/${encodeURIComponent(quote.conversationId)}`}>Hap bisedën</Link></figcaption>
-              </figure>)}
+              {finding.evidence.map((quote, index) => {
+                const name = quote.who?.name ?? "Klient";
+                return <figure key={index} className="finding-quote">
+                  <ParticipantAvatar name={name} src={quote.who?.avatarUrl} size={32} className="finding-quote-avatar" />
+                  <div className="finding-quote-text">
+                    <figcaption><strong>{name}</strong>{quote.who?.username && quote.who.username !== name && <span>@{quote.who.username}</span>}<span>{date(quote.at)}</span></figcaption>
+                    <blockquote>{quote.quote}</blockquote>
+                  </div>
+                  <Link className="finding-quote-open" href={`${base}/inbox/${encodeURIComponent(quote.conversationId)}`}
+                    aria-label={`Hap bisedën me ${name}`} title="Hap bisedën"><Icon name="chat" size={16} /></Link>
+                </figure>;
+              })}
             </div>
             {finding.records && <div className="attention-analysis-field">
               <span>{relationLabels[finding.records.aspect][finding.records.relation]}</span>

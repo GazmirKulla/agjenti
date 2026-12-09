@@ -15,6 +15,7 @@ import {
   type Aspect, type BusinessFrame, type BusinessRecord, type Finding, type FindingsRun, type KnowledgeNote, type KnownFinding, type Level, type Relation, type WindowLine,
 } from "./attention-findings";
 import { BriefingError } from "./briefing";
+import { describeSpeakers, type Speaker } from "./attention-subjects";
 
 /**
  * Phase 3 storage and schedule around the discovery reading (attention-findings.ts), and the owner's read of it.
@@ -222,7 +223,8 @@ export type OwnerFinding = {
   hypothesis: { because: string | null; wouldContradict: string; test: string } | null;
   recommendation: string | null;
   records: { aspect: Aspect; relation: Relation; sources: { ref: string; kind: string; title: string }[]; changed: boolean } | null;
-  evidence: { conversationId: string; at: string; quote: string }[];
+  /** Each quote with who wrote it, read now from the conversation (absent when it cannot be read). */
+  evidence: { conversationId: string; at: string; quote: string; who?: Speaker }[];
   /** Distinct customers cited in the latest run, out of the customers who wrote in that run's window. */
   support: { customers: number; of: number | null; contradicting: number; unrelated: number; allRuns: number; timesObserved: number };
   window: { from: string | null; to: string | null; coverage: number | null };
@@ -281,12 +283,15 @@ export async function loadFindings(slug: string, request?: Request, now = Date.n
   // Record freshness needs the business's records as they are now: read once, only when a shown finding cites them.
   const titled = visible.some(f => f.knowledge_refs.length)
     ? await runtimeModules(businessId).then(modules => readBusinessSources(service, businessId, { modules })).catch(() => null) : null;
+  // Who said each quote, read now: names and photos are not stored with the finding. Without them the quotes stand alone.
+  const speakers = visible.length ? await describeSpeakers(service, businessId, visible.flatMap(f => f.evidence.map(e => e.conversation_id)))
+    .catch(() => new Map<string, Speaker>()) : new Map<string, Speaker>();
   const latest = finished[0] ?? null;
   return {
     enabled: true, canRate: member,
     latestRun: latest ? { status: latest.status, finishedAt: latest.finished_at, window: { from: latest.window_from, to: latest.window_to }, customers: latest.customers,
       knowledgeNote: latest.knowledge_note ?? null } : null,
-    findings: visible.map(row => ownerFinding(row, byRun.get(row.last_run_id) ?? null, observationStatus(row, finished), titled, states.get(`finding:${row.id}`)?.has("useful") === true))
+    findings: visible.map(row => ownerFinding(row, byRun.get(row.last_run_id) ?? null, observationStatus(row, finished), titled, states.get(`finding:${row.id}`)?.has("useful") === true, speakers))
       .sort((a, b) => Number(b.safety) - Number(a.safety) || ORDER[a.status] - ORDER[b.status] || b.newestSupportAt.localeCompare(a.newestSupportAt)),
   };
 }
@@ -306,7 +311,7 @@ export function observationStatus(row: Pick<Row, "last_run_id">, finished: reado
 }
 
 const KIND_OF: Record<string, string> = { knowledge: "knowledge", product: "product", service: "service" };
-function ownerFinding(row: Row, run: Run | null, status: ObservationStatus, sources: BusinessSources | null, useful: boolean): OwnerFinding {
+function ownerFinding(row: Row, run: Run | null, status: ObservationStatus, sources: BusinessSources | null, useful: boolean, speakers: Map<string, Speaker> = new Map()): OwnerFinding {
   const latestCustomers = new Set(row.evidence.map(e => e.customer_id)).size;
   const titles = new Map<string, string>(sources ? [
     ...sources.grounding.knowledge.records.map(k => [`knowledge:${k.id}`, k.title] as [string, string]),
@@ -323,7 +328,7 @@ function ownerFinding(row: Row, run: Run | null, status: ObservationStatus, sour
       // Changed, or not readable now: either way the relation is not shown as current.
       changed: row.knowledge_refs.length > 0 && (!sources || !sameShownContext(row.context_scope, sources)),
     } : null,
-    evidence: row.evidence.map(e => ({ conversationId: e.conversation_id, at: e.at, quote: e.quote })),
+    evidence: row.evidence.map(e => { const who = speakers.get(e.conversation_id); return { conversationId: e.conversation_id, at: e.at, quote: e.quote, ...(who ? { who } : {}) }; }),
     support: { customers: latestCustomers, of: run?.customers ?? null, contradicting: row.contradicting.length, unrelated: row.verifier?.unrelated ?? 0,
       allRuns: row.customers.length, timesObserved: row.times_observed },
     window: { from: run?.window_from ?? null, to: run?.window_to ?? null, coverage: run?.coverage === null || run?.coverage === undefined ? null : Number(run.coverage) },

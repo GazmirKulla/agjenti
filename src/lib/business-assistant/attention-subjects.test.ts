@@ -7,7 +7,7 @@ vi.mock("@/lib/auth/read-client", () => ({ authenticatedReadClient: m.identity }
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess: m.access }));
 vi.mock("@/lib/conversations/participant-avatar", () => ({ participantAvatarUrl: (business: string, chat: string, path: string | null) => path ? `/avatar/${business}/${chat}` : null }));
 vi.mock("@/lib/conversations/inbox-read", async original => ({ ...await original<typeof import("@/lib/conversations/inbox-read")>(), loadThreadMessages: m.thread }));
-import { describeSubjects, loadAttentionDetail } from "./attention-subjects";
+import { describeSpeakers, describeSubjects, loadAttentionDetail } from "./attention-subjects";
 import { attentionFingerprint } from "./attention";
 
 type Row = Record<string, unknown>;
@@ -118,4 +118,18 @@ it("refuses an id the detectors never make, and an order without the orders modu
   expect(await loadAttentionDetail("shop", `order:${order}`)).toEqual({ messages: [], order: { lines: [] } });
   m.access.mockResolvedValue(null);
   await expect(loadAttentionDetail("shop", `lead:${lead}`)).rejects.toMatchObject({ status: 403 });
+});
+
+it("names who said each finding quote, only from this business's conversations", async () => {
+  const mine = "11111111-1111-4111-8111-111111111111", theirs = "33333333-3333-4333-8333-333333333333";
+  const { db, reads } = database({ conversations: [
+    chat(mine, { participant_display_name: "Ana Hoxha", participant_username: "ana.h", participant_avatar_path: "a.jpg" }),
+    { ...chat(theirs, { participant_display_name: "Other" }), business_id: "elsewhere" },
+  ] });
+  const speakers = await describeSpeakers(db, "tenant", [mine, mine, theirs]);
+  expect(speakers.get(mine)).toEqual({ name: "Ana Hoxha", username: "ana.h", channel: "instagram", avatarUrl: `/avatar/tenant/${mine}` });
+  expect(speakers.has(theirs)).toBe(false);
+  expect(reads[0].filters).toContainEqual(["eq", "business_id", "tenant"]);
+  await expect(describeSpeakers(database({}, "conversations").db, "tenant", [mine])).rejects.toBeTruthy();
+  expect((await describeSpeakers(db, "tenant", [])).size).toBe(0);
 });
