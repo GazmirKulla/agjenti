@@ -8,8 +8,10 @@ import type { SharedMedia } from "@/lib/instagram/shared-media";
  * channel's link still works. Instagram links expire; the label stays when the preview cannot load.
  * A public post/reel link is shown through Instagram's own embed page, which carries its caption.
  */
-export function ChatMediaCard({ label, url, alt, media, openLabel }: {
+export function ChatMediaCard({ label, url, alt, media, openLabel, unavailableLabel }: {
   label: string; url: string | null; alt: string; media?: SharedMedia | null; openLabel?: string;
+  /** Said when there is nothing to show (no preview and no caption), e.g. a story Instagram no longer serves. */
+  unavailableLabel?: string;
 }) {
   const [failed, setFailed] = useState(false);
   if (media?.embedUrl && media.permalink) {
@@ -35,6 +37,7 @@ export function ChatMediaCard({ label, url, alt, media, openLabel }: {
           className="chat-media-card-preview" onError={() => setFailed(true)} />
       ))}
       {media?.caption && <span className="chat-media-card-caption">{media.caption}</span>}
+      {!preview && !media?.caption && unavailableLabel && <span className="chat-media-card-caption chat-media-card-unavailable">{unavailableLabel}</span>}
       {media?.permalink && <span className="chat-media-card-open">{openLabel ?? "Instagram"} ↗</span>}
     </>
   );

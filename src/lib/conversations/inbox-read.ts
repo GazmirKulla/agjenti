@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { conversationDisplayName } from "./ensure-customer";
 import { participantAvatarUrl } from "./participant-avatar";
 import { loadReplyQuotes } from "./reply-target";
-import { loadSharedPosts, type SharedPost } from "./shared-posts";
+import { loadSharedPosts, type SharedPosts } from "./shared-posts";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
 import { waitingLeadCriteria, type LeadFilter } from "@/lib/leads/model";
 
@@ -282,7 +282,7 @@ export async function loadThreadPage(
     loadReplyQuotes(db, businessId, conversationId, page).catch(() => new Map()),
     loadMessageReferrals(db, businessId, conversationId, page.map(m => m.id)),
     // A post that cannot be read keeps the channel's own card.
-    options.sharedPosts ? loadSharedPosts(businessId, conversationId, page).catch(() => new Map<string, Record<number, SharedPost>>()) : new Map<string, Record<number, SharedPost>>(),
+    options.sharedPosts ? loadSharedPosts(businessId, conversationId, page).catch(() => new Map<string, SharedPosts>()) : new Map<string, SharedPosts>(),
   ]);
   return {
     messages: page.reverse().map((m) => ({ ...m, reply_quote: quotes.get(m.id) ?? null, referral: referrals.get(m.id) ?? null, shared_posts: posts.get(m.id) ?? null })),

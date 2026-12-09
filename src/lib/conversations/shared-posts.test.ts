@@ -21,6 +21,15 @@ describe("shared posts in the inbox", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it("a story reply shows the business's post the story was (its link expires with the story)", async () => {
+    const read = vi.fn(async () => ({ media: { productType: "FEED" as const, mediaType: "IMAGE", caption: null, imageUrl: "https://cdn.example/s.jpg", permalink: "https://www.instagram.com/p/STORY1/" } }));
+    const posts = await loadSharedPosts("b3", "c1", [{ id: "m1", reply_to: { story: { id: "55555", url: "https://lookaside.fbsbx.com/x" } } }, { id: "m2", reply_to: { mid: "m-1" } }],
+      { read, token: async () => "token", now: () => 0 });
+    expect(posts.get("m1")).toEqual({ story: { permalink: "https://www.instagram.com/p/STORY1/", imageUrl: "https://cdn.example/s.jpg" } });
+    expect(posts.has("m2")).toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("reads nothing for a post that already has its instagram.com link, or without the business's token", async () => {
     const read = vi.fn();
     const linked = [{ id: "m1", media: [share("33333", "https://www.instagram.com/reel/DdcRykPM0UX/")] }];

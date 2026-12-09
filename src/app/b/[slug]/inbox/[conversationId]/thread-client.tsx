@@ -46,7 +46,7 @@ type Message = {
   reply_quote?: ReplyQuote | null;
   referral?: { source: string | null; adTitle: string | null; ref: string | null; adId?: string | null } | null;
   /** The business's own posts the customer shared, by attachment index: the post's photo and instagram.com link. */
-  shared_posts?: Record<number, { permalink: string | null; imageUrl: string | null }> | null;
+  shared_posts?: Record<string, { permalink: string | null; imageUrl: string | null }> | null;
   delivery_status: string | null;
   delivery_error: string | null;
   transport_request_id?: string | null;
@@ -340,7 +340,15 @@ export function ThreadClient(props: {
                     {t("Shiko reklamën në Ads Manager")} ↗</a>}
                 </p>
               )}
-              {(() => { const story = storyOf(m.reply_to); return story && <ChatMediaCard label={t("Iu përgjigj story-t tuaj")} url={story.url} alt={t("Story")} />; })()}
+              {(() => {
+                const story = storyOf(m.reply_to);
+                if (!story) return null;
+                // The story's own link expires with it; the business's post it showed is read from Instagram (inbox-read).
+                const own = m.shared_posts?.story;
+                return <ChatMediaCard label={t("Iu përgjigj story-t tuaj")} url={own?.imageUrl ?? story.url} alt={t("Story")}
+                  media={own ? { type: "story", caption: null, mediaId: null, permalink: own.permalink, embedUrl: null, mediaUrl: own.imageUrl ?? story.url } : null}
+                  openLabel={t("Hap në Instagram")} unavailableLabel={t("Story nuk shihet më: Instagram e heq pas 24 orësh.")} />;
+              })()}
               {m.body && <p>{m.body}</p>}
               {(m.message_transport_parts?.length ?? 0) > 1 && <details><summary>Pjesët e dërgimit</summary>{m.message_transport_parts?.slice().sort((a,b)=>a.part_index-b.part_index).map(p=><p key={p.id}>Pjesa {p.part_index+1}/{p.part_count}: {p.status}</p>)}</details>}
               {(Array.isArray(m.media) ? m.media : []).map(

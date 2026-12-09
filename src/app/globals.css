@@ -1904,6 +1904,10 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   font-size: 12px;
   color: var(--accent, inherit);
 }
+.chat-media-card-unavailable {
+  font-style: italic;
+  color: var(--ink-muted);
+}
 .chat-media-card-caption:last-child {
   padding-bottom: 10px;
 }
