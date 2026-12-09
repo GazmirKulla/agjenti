@@ -14,7 +14,7 @@ const isUuid = (value: unknown): value is string => typeof value === "string" &&
 
 /** What the owner sees for one match: where the two disagree, or that they speak of the same thing. */
 export function matchLine(title: string, match: CurrentMatch): PreviewLine {
-  return { label: `Kontrolli · “${short(title, 60)}”`, before: `“${short(match.title, 60)}”: ${short(match.body)}`,
+  return { label: `Kontrolli · “${short(title, 60)}”`, before: `“${short(match.title, 60)}”: ${short(match.body, 1200)}`,
     after: match.differs ? `Thotë ndryshe: ${match.difference || "të dyja flasin për të njëjtën gjë, por nuk përputhen"}` : "Flet për të njëjtën gjë: mund të jetë dyfishim" };
 }
 

@@ -55,6 +55,11 @@ export class ConfigurationError extends Error {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (value: unknown): value is string => typeof value === "string" && uuidPattern.test(value);
+/**
+ * Knowledge and instruction texts are shown whole for approval, up to this length (nine in ten are under 330
+ * characters); the review folds long ones. The cap keeps a proposal's stored preview within its size limit.
+ */
+const APPROVAL_TEXT = 1200;
 const short = (value: unknown, max = 160) => {
   const text = typeof value === "string" ? value.trim() : value === null || value === undefined ? "" : String(value);
   return text.length > max ? `${text.slice(0, max - 1)}…` : text || "—";
@@ -126,7 +131,7 @@ async function editKnowledge(businessId: string, request: KnowledgeSave, { title
   if ("live_source" in live && JSON.stringify(live.live_source) !== JSON.stringify(before.live_source))
     draft.lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: liveLabel(before.live_source), after: liveLabel(live.live_source) });
   if (before.title !== title) draft.lines.push({ label: `Njohuria “${short(before.title, 60)}” · titulli`, before: short(before.title), after: short(title) });
-  if (before.body !== body) draft.lines.push({ label: `Njohuria “${short(title, 60)}”`, before: short(before.body), after: short(body) });
+  if (before.body !== body) draft.lines.push({ label: `Njohuria “${short(title, 60)}”`, before: short(before.body, APPROVAL_TEXT), after: short(body, APPROVAL_TEXT) });
   if (request.is_active !== undefined && request.is_active !== before.is_active) draft.lines.push({ label: `Njohuria “${short(title, 60)}” · përdoret nga Agjenti`, before: onOff(before.is_active), after: onOff(request.is_active) });
 }
 
@@ -135,7 +140,7 @@ function createKnowledge(request: KnowledgeSave, { title, body, live }: { title:
   if (request.newId !== undefined && !isId(request.newId)) throw new ConfigurationError("Identiteti i njohurisë nuk është i vlefshëm.");
   draft.changes.push({ type: "knowledge.save", id: request.newId ?? randomUUID(), title, body, is_active: request.is_active ?? true, intent_key: request.intent_key ?? null,
     source: request.source ?? knowledgeSource("owner"), ...live });
-  draft.lines.push({ label: "Njohuri e re", before: "—", after: `${short(title, 60)}: ${short(body)}${request.is_active === false ? " (e fikur)" : ""}` });
+  draft.lines.push({ label: "Njohuri e re", before: "—", after: `${short(title, 60)}: ${short(body, APPROVAL_TEXT)}${request.is_active === false ? " (e fikur)" : ""}` });
   if ("live_source" in live && live.live_source) draft.lines.push({ label: `Njohuria “${short(title, 60)}” · burimi i gjallë`, before: "—", after: liveLabel(live.live_source) });
 }
 
@@ -169,7 +174,7 @@ async function updateAgent(businessId: string, request: Extract<ConfigurationReq
   if (request.expected && !sameStamp(request.expected, agent.updated_at)) throw new ConfigurationError("Udhëzimet ndryshuan ndërkohë. Rifresko dhe rishqyrtoji.", "stale");
   const instructions = request.instructions?.trim() ?? agent.instructions;
   draft.changes.push({ type: "agent.update", id: agent.id, instructions, communication, expected: request.expected ?? agent.updated_at });
-  if (instructions !== agent.instructions) draft.lines.push({ label: `Udhëzimet e ${agent.name}`, before: short(agent.instructions, 400), after: short(instructions, 400) });
+  if (instructions !== agent.instructions) draft.lines.push({ label: `Udhëzimet e ${agent.name}`, before: short(agent.instructions, APPROVAL_TEXT), after: short(instructions, APPROVAL_TEXT) });
   for (const [key, value] of Object.entries(communication)) {
     const was = (current as Record<string, unknown>)[key];
     if (JSON.stringify(was) !== JSON.stringify(value)) draft.lines.push({ label: `Komunikimi · ${key}`, before: short(was), after: short(value) });
@@ -232,7 +237,7 @@ async function saveTraining(businessId: string, request: Extract<ConfigurationRe
     customer_message: input.kind === "example" ? input.customerMessage?.trim() ?? "" : "", desired_response: input.kind === "example" ? input.desiredResponse?.trim() ?? "" : "",
     visual_flow_id: input.visualFlowId ?? null, visual_node_id: input.visualNodeId ?? null,
     ...(input.id ? { expected_revision: expected } : { source: input.receipt ? "test_feedback" : "manual" }) });
-  draft.lines.push({ label: input.kind === "example" ? "Shembull përgjigjeje" : input.kind === "workflow" ? "Mësim për procesin" : "Preferencë stili", before: input.id ? "Mësim ekzistues" : "—", after: short(input.instruction) });
+  draft.lines.push({ label: input.kind === "example" ? "Shembull përgjigjeje" : input.kind === "workflow" ? "Mësim për procesin" : "Preferencë stili", before: input.id ? "Mësim ekzistues" : "—", after: short(input.instruction, APPROVAL_TEXT) });
 }
 
 async function changeTraining(businessId: string, request: Extract<ConfigurationRequest, { type: "training.active" | "training.delete" }>, draft: Draft) {
