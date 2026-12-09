@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  cancelExpress24Package, checkExpress24Account, createExpress24Package, express24Countries, Express24Error, readExpress24Cities, readExpress24Label,
+  cancelExpress24Package, checkExpress24Account, createExpress24Package, EXPRESS24_COUNTRIES, Express24Error, readExpress24Cities, readExpress24Label,
   readExpress24Status, readProblem, signExpress24Request,
 } from "./express24";
 import { CODE128_PATTERNS, code128Values, express24LabelHtml } from "./express24-label";
 
 // Express 24's Public API v2: signed requests (RFC 9421), Problem JSON refusals; what is not clearly an answer after a write left is uncertain.
 const BASE = "https://login.express24.al/Api/v2/index.php/integrations/v2";
-const auth = { accountId: "a", keyId: "e24_example_01", secret: "test-secret-0123456789", keyEncoding: "text" as const };
+const auth = { accountId: "a", keyId: "e24_example_01", secret: "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA" };
 const shipment = { recipient: { name: "Ana", phone: "0691112222", address: "Rr. 1" }, destination: { country_id: 1, city_id: 1 },
   package: { weight: "1", value: { amount: "2700", currency: "L" as const }, can_open: true, fragile: false, express: false as const, exchange: false as const } };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -28,19 +28,15 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the request signature", () => {
   // Expected values computed independently with openssl over the RFC 9421 signature base.
   const fixed = { method: "POST", url: `${BASE}/shipments/3144-3353202/cancel`, body: '{"reason":"test"}', now: 1786387212, nonce: "nonce-0123456789abcdefghij" };
-  it("matches a fixed vector (text secret)", () => {
+  it("matches a fixed vector (the secret's base64url bytes are the key)", () => {
     expect(signExpress24Request({ ...fixed, auth })).toEqual({
       "Content-Digest": "sha-256=:Ip/4MlEsRPyc8A7J2KCvyNlSCVR1l4jnNAEsYksIrS0=:",
       "X-Express24-Key-Id": "e24_example_01",
       "X-Express24-Timestamp": "2026-08-10T18:40:12Z",
       "X-Express24-Nonce": "nonce-0123456789abcdefghij",
       "Signature-Input": 'sig1=("@method" "@target-uri" "content-digest" "x-express24-timestamp" "x-express24-nonce");created=1786387212;expires=1786387512;keyid="e24_example_01";alg="hmac-sha256"',
-      Signature: "sig1=:vZLbxN6uTAL5qFYe1WlowFBAGKN2Tb4I57RfKFCwy4s=:",
+      Signature: "sig1=:lpOtVuv78NdO/ULdJWVrN09jg8AiFlbf2bSu6PyFqIQ=:",
     });
-  });
-  it("matches a fixed vector (base64url secret used as its bytes)", () => {
-    const signed = signExpress24Request({ ...fixed, auth: { keyId: "e24_example_01", secret: "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", keyEncoding: "base64url" } });
-    expect(signed.Signature).toBe("sig1=:lpOtVuv78NdO/ULdJWVrN09jg8AiFlbf2bSu6PyFqIQ=:");
   });
   it("signs a GET over the empty body's digest, with a fresh nonce each time", () => {
     const a = signExpress24Request({ method: "get", url: `${BASE}/cities?country=Kosov%C3%AB`, body: "", auth });
@@ -82,19 +78,17 @@ describe("creating a parcel", () => {
 });
 
 describe("checking the credential", () => {
-  it("reads Albania's cities, creates nothing, and keeps the key encoding Express 24 accepts", async () => {
+  it("reads Albania's cities and creates nothing; a refused key or missing permission says so", async () => {
     serve(page([{ id: 1, name: "Tiranë", country: "Shqipëri", number: 1 }]));
-    await expect(checkExpress24Account(auth)).resolves.toBe("text");
+    await expect(checkExpress24Account(auth)).resolves.toBeUndefined();
     expect(calls.map(c => c.method)).toEqual(["GET"]);
     expect(calls[0].url).toBe(`${BASE}/cities?country=Shqip%C3%ABri&page_size=50`);
-    const b64 = { accountId: "a", keyId: "e24_example_01", secret: "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA" };
-    serve(problem(401, "PUBLIC_API_AUTHENTICATION_FAILED", "Nënshkrimi nuk u pranua."), page([]));
-    await expect(checkExpress24Account(b64)).resolves.toBe("text");
-    expect(calls[0].headers.Signature).not.toBe(calls[1].headers.Signature);
-    serve(problem(401, "PUBLIC_API_AUTHENTICATION_FAILED", "x"), problem(401, "PUBLIC_API_AUTHENTICATION_FAILED", "x"));
-    await expect(checkExpress24Account(b64)).rejects.toThrow("nuk e pranoi Key ID ose secret-in");
+    serve(problem(401, "PUBLIC_API_AUTHENTICATION_FAILED", "Nënshkrimi nuk u pranua."));
+    await expect(checkExpress24Account(auth)).rejects.toThrow("nuk e pranoi Key ID ose secret-in");
     serve(problem(403, "PUBLIC_API_SCOPE_DENIED", "Kredenciali nuk ka lejen."));
     await expect(checkExpress24Account(auth)).rejects.toThrow("cities:read");
+    serve(json(503, {}));
+    await expect(checkExpress24Account(auth)).rejects.toMatchObject({ uncertain: true });
   });
 });
 
@@ -104,10 +98,8 @@ describe("cities", () => {
     expect(await readExpress24Cities(auth, "Kosovë")).toEqual([{ id: 1, name: "Prishtinë" }, { id: 2, name: "Prizren" }]);
     expect(calls[1].url).toBe(`${BASE}/cities?country=Kosov%C3%AB&page_size=200&cursor=c1`);
   });
-  it("offers Albania, and other countries once their ids are set", () => {
-    expect(express24Countries(undefined)).toEqual([{ name: "Shqipëri", id: 1 }]);
-    expect(express24Countries('{"Kosovë": 4, "Greqi": 9, "Maqedoni": "x"}')).toEqual([{ name: "Shqipëri", id: 1 }, { name: "Kosovë", id: 4 }]);
-    expect(express24Countries("{not json")).toEqual([{ name: "Shqipëri", id: 1 }]);
+  it("addresses each country by Express 24's id", () => {
+    expect(EXPRESS24_COUNTRIES).toEqual([{ name: "Shqipëri", id: 1 }, { name: "Kosovë", id: 2 }, { name: "Maqedoni", id: 3 }]);
   });
 });
 

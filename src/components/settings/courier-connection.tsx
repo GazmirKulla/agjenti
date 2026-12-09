@@ -57,7 +57,7 @@ export function CourierConnection({ slug, provider, initial }: { slug: string; p
       placeholder={initial?.hasWebhookSecret ? "I ruajtur. Lëre bosh për ta mbajtur" : "Sekreti që vendosni te Elite Post për webhook-un"} onChange={e => setWebhookSecret(e.target.value)}/></label>
     </div>}
     {!express && initial?.webhookUrl && <p className={f.hint}>Adresa e njoftimeve për Elite Post: <code>{initial.webhookUrl}</code>. Pa njoftime, gjurmimi rifreskohet nga porosia.</p>}
-    {express && <p className={f.hint}>Kredenciali krijohet te paneli i Express 24 me lejet cities:read, shipments:create, shipments:read, shipments:cancel dhe labels:read. Gjurmimi rifreskohet nga porosia. Kontrolli i llogarisë vetëm lexon, nuk krijon asnjë pako.</p>}
+    {express && <p className={f.hint}>Kredenciali krijohet te paneli i Express 24 me lejet cities:read, shipments:create, shipments:read, shipments:cancel dhe labels:read, pa kufizim IP-sh. Gjurmimi rifreskohet nga porosia. Kontrolli i llogarisë vetëm lexon, nuk krijon asnjë pako.</p>}
     <div className={f.actions}>
       <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>{pending ? "Duke kontrolluar…" : initial ? "Ruaj" : `Lidh ${name}`}</button>
       {initial && <button type="button" className="btn btn-ghost" disabled={pending} onClick={disconnect}>Shkëput</button>}

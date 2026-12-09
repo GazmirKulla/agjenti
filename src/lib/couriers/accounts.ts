@@ -3,7 +3,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { isOwner } from "@/lib/team/service";
 import { readOrdersWebsite } from "@/lib/fulfillment/config";
 import { checkElitePostAccount, ElitePostError, type ElitePostAuth } from "./elite-post";
-import { checkExpress24Account, Express24Error, type Express24Auth, type Express24KeyEncoding } from "./express24";
+import { checkExpress24Account, EXPRESS24_SECRET, Express24Error, type Express24Auth } from "./express24";
 
 /**
  * A business's own courier accounts (Elite Post, Express 24; at most one of each): the credentials stay encrypted on
@@ -46,14 +46,14 @@ export type CourierAuth =
   | { accountId: string; provider: "express24"; auth: Express24Auth; settings: CourierSettings };
 
 /**
- * Express 24 (API v2): the Key ID is kept as the account's username (it is not secret) and the HMAC secret, encrypted,
- * with how it is used as the key. An account connected with the old API (auth_mode credentials: password and token)
+ * Express 24 (API v2): the Key ID is kept as the account's username (it is not secret) and the HMAC secret, encrypted.
+ * An account connected with the old API (auth_mode credentials: password and token)
  * has no v2 secret: its calls refuse until the owner adds one.
  */
-function express24Secret(row: Row): { secret: string; keyEncoding: Express24KeyEncoding } {
-  if (row.auth_mode !== "token") return { secret: "", keyEncoding: "text" };
-  const value = JSON.parse(decryptSecret(row.secret_ciphertext)) as { secret?: unknown; keyEncoding?: unknown };
-  return { secret: typeof value.secret === "string" ? value.secret : "", keyEncoding: value.keyEncoding === "base64url" ? "base64url" : "text" };
+function express24Secret(row: Row): { secret: string } {
+  if (row.auth_mode !== "token") return { secret: "" };
+  const value = JSON.parse(decryptSecret(row.secret_ciphertext)) as { secret?: unknown };
+  return { secret: typeof value.secret === "string" ? value.secret : "" };
 }
 
 function authOf(row: Row): CourierAuth {
@@ -166,7 +166,7 @@ async function elitePostAccount(input: CourierAccountInput, kept: Row | null): P
 
 /**
  * Express 24 (API v2): the Key ID and HMAC secret the owner created in Express 24's panel. A new or changed credential
- * is checked with a read-only call before it is kept, and with it how the secret is used as the key. Leaving the
+ * is checked with a read-only call before it is kept. Leaving the
  * secret empty keeps the stored one for the same Key ID; an account still on the old API must give both.
  */
 async function express24Account(input: CourierAccountInput, kept: Row | null): Promise<Prepared> {
@@ -175,13 +175,13 @@ async function express24Account(input: CourierAccountInput, kept: Row | null): P
   const stored = kept?.auth_mode === "token" && kept.username === keyId ? (() => { try { return express24Secret(kept); } catch { return null; } })() : null;
   const given = text(input.keySecret, 500);
   if (!given && !stored?.secret) return { error: "Vendos secret-in HMAC të kredencialit të Express 24." };
-  let keyEncoding = stored?.keyEncoding ?? "text";
+  if (given && !EXPRESS24_SECRET.test(given)) return { error: "Secret-i HMAC i Express 24 ka 43 shenja (shkronja, shifra, - dhe _), siç e tregon paneli kur krijohet kredenciali." };
   if (given) {
-    try { keyEncoding = await checkExpress24Account({ accountId: kept?.id ?? "new", keyId, secret: given }); }
+    try { await checkExpress24Account({ accountId: kept?.id ?? "new", keyId, secret: given }); }
     catch (cause) { return { error: cause instanceof Express24Error ? cause.message : "Express 24 nuk u kontrollua. Provo përsëri." }; }
   }
   return { checked: Boolean(given), columns: {
-    auth_mode: "token", username: keyId, secret_ciphertext: given ? encryptSecret(JSON.stringify({ secret: given, keyEncoding })) : kept!.secret_ciphertext,
+    auth_mode: "token", username: keyId, secret_ciphertext: given ? encryptSecret(JSON.stringify({ secret: given })) : kept!.secret_ciphertext,
     webhook_secret_ciphertext: null,
   } };
 }

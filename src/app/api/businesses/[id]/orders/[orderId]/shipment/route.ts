@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { COURIER_NAMES, loadCourierAuth, readCourierAccounts } from "@/lib/couriers/accounts";
-import { express24Countries } from "@/lib/couriers/express24";
+import { EXPRESS24_COUNTRIES } from "@/lib/couriers/express24";
 import { attemptOutcome, cancelShipment, CITY_REQUIRED, createShipment, express24Cities, prepareShipment, readShipment, refreshShipment, resolveShipment, ShipmentError, shipmentReady } from "@/lib/couriers/shipments";
 
 type Context = { params: Promise<{ id: string; orderId: string }> };
@@ -43,7 +43,7 @@ export async function GET(request: Request, context: Context) {
       return NextResponse.json({ connected: true, couriers, shipment, preview: {
         provider: prepared.provider, lines: prepared.lines, cod: prepared.cod, weight: prepared.weight, updatedAt: prepared.updatedAt,
         ready: shipmentReady(prepared), city: prepared.provider === "express24" ? prepared.city : null, cities,
-        country: prepared.provider === "express24" ? prepared.country : null, countries: prepared.provider === "express24" ? express24Countries().map(c => c.name) : null,
+        country: prepared.provider === "express24" ? prepared.country : null, countries: prepared.provider === "express24" ? EXPRESS24_COUNTRIES.map(c => c.name) : null,
       } }, { headers: noStore });
     }
     return NextResponse.json({ connected: true, couriers, shipment }, { headers: noStore });

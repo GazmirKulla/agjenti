@@ -6,7 +6,7 @@ import {
   readElitePostTracking, setElitePostStatus, type ElitePostPackage, type ElitePostTrackingEntry,
 } from "./elite-post";
 import {
-  cancelExpress24Package, createExpress24Package, EXPRESS24_CURRENCIES, EXPRESS24_DEFAULT_COUNTRY, express24Countries, Express24Error,
+  cancelExpress24Package, createExpress24Package, EXPRESS24_COUNTRIES, EXPRESS24_CURRENCIES, EXPRESS24_DEFAULT_COUNTRY, Express24Error,
   readExpress24Cities, readExpress24Label, readExpress24Status, type Express24Auth, type Express24City, type Express24Shipment,
 } from "./express24";
 import { express24LabelHtml } from "./express24-label";
@@ -199,8 +199,8 @@ export async function prepareShipment(businessId: string, input: Input): Promise
 
   if (courier.provider === "express24") {
     // The country: the one chosen, else the order's when Express 24 names it the same, else Albania for an order
-    // without one. An order whose country is not one Express 24 is set up for waits for a choice.
-    const countries = express24Countries();
+    // without one. An order whose country Express 24 does not name the same waits for a choice.
+    const countries = EXPRESS24_COUNTRIES;
     const orderCountry = textOf(delivery.country);
     const chosenCountry = textOf(input.country);
     const byName = (value: string) => { const name = matchCity(value, countries.map(c => c.name)); return countries.find(c => c.name === name) ?? null; };

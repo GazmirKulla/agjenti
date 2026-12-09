@@ -13,32 +13,20 @@ const TIMEOUT_MS = 20_000;
 const SIGNATURE_WINDOW_S = 300;
 const COMPONENTS = ["@method", "@target-uri", "content-digest", "x-express24-timestamp", "x-express24-nonce"] as const;
 
-/** The countries Express 24 delivers to, as its API names them (GET /cities?country=…). */
-export const EXPRESS24_COUNTRY_NAMES = ["Shqipëri", "Kosovë", "Maqedoni"] as const;
-export type Express24Country = { name: string; id: number };
 /**
- * The countries a parcel can be addressed to: each needs Express 24's country_id, which its API does not list. Albania's
- * (1) is in the specification's examples; the others come from EXPRESS24_COUNTRY_IDS ({"Kosovë": n, "Maqedoni": n}),
- * read from GET /shipments/{code} (destination.country_id) of a parcel created there, until then they are not offered.
+ * The countries Express 24 delivers to: the name its API uses (GET /cities?country=…) and the destination.country_id
+ * a parcel is addressed with (Express 24's own panel: Shqipëri 1, Kosovë 2, Maqedoni 3; the API does not list them).
  */
-export function express24Countries(env = process.env.EXPRESS24_COUNTRY_IDS): Express24Country[] {
-  const ids: Record<string, number> = { "Shqipëri": 1 };
-  try {
-    const extra = env?.trim() ? JSON.parse(env) as Record<string, unknown> : {};
-    for (const [name, id] of Object.entries(extra)) if ((EXPRESS24_COUNTRY_NAMES as readonly string[]).includes(name) && Number.isSafeInteger(id) && Number(id) > 0) ids[name] = Number(id);
-  } catch { /* an unreadable setting offers Albania only */ }
-  return EXPRESS24_COUNTRY_NAMES.filter(name => ids[name]).map(name => ({ name, id: ids[name] }));
-}
+export type Express24Country = { name: string; id: number };
+export const EXPRESS24_COUNTRIES: readonly Express24Country[] = [{ name: "Shqipëri", id: 1 }, { name: "Kosovë", id: 2 }, { name: "Maqedoni", id: 3 }];
 export const EXPRESS24_DEFAULT_COUNTRY = "Shqipëri";
 /** The currencies Express 24 collects in, as its API names them. */
 export const EXPRESS24_CURRENCIES: Record<string, "L" | "EUR"> = { ALL: "L", EUR: "EUR" };
 
-/**
- * keyEncoding: how the secret becomes the HMAC key: its base64url bytes (the 43-character form Express 24 shows for
- * 32-byte secrets) or its text. The account check finds which one Express 24 accepts and keeps it.
- */
-export type Express24KeyEncoding = "base64url" | "text";
-export type Express24Auth = { accountId: string; keyId: string; secret: string; keyEncoding: Express24KeyEncoding };
+/** secret: the HMAC secret as Express 24's panel shows it, 43 base64url characters (32 bytes, which are the key). */
+export type Express24Auth = { accountId: string; keyId: string; secret: string };
+/** The form of an Express 24 HMAC secret. */
+export const EXPRESS24_SECRET = /^[A-Za-z0-9_-]{43}$/;
 
 /** Body of POST /shipments without external_id, which is the attempt's and is added when sent. */
 export type Express24Shipment = {
@@ -57,13 +45,13 @@ export class Express24Error extends Error {
 
 const digestOf = (body: string) => `sha-256=:${createHash("sha256").update(body, "utf8").digest("base64")}:`;
 const utcSeconds = (epoch: number) => new Date(epoch * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
-const hmacKey = (auth: Pick<Express24Auth, "secret" | "keyEncoding">) => auth.keyEncoding === "base64url" ? Buffer.from(auth.secret, "base64url") : Buffer.from(auth.secret, "utf8");
+const hmacKey = (auth: Pick<Express24Auth, "secret">) => Buffer.from(auth.secret, "base64url");
 
 /**
  * The signed headers of one request (RFC 9421 with RFC 9530 Content-Digest). `now` (epoch seconds) and `nonce` are
  * given by tests; otherwise the clock and 24 random bytes.
  */
-export function signExpress24Request(input: { method: string; url: string; body: string; auth: Pick<Express24Auth, "keyId" | "secret" | "keyEncoding">; now?: number; nonce?: string }) {
+export function signExpress24Request(input: { method: string; url: string; body: string; auth: Pick<Express24Auth, "keyId" | "secret">; now?: number; nonce?: string }) {
   const created = input.now ?? Math.floor(Date.now() / 1000);
   const nonce = input.nonce ?? randomBytes(24).toString("base64url");
   const digest = digestOf(input.body);
@@ -125,24 +113,15 @@ const nextCursor = (answer: Answer) => {
 };
 const MAX_PAGES = 10;
 
-/** A secret that is the base64url form of at least 32 bytes (what Express 24 shows for its HMAC secrets). */
-const looksBase64url = (secret: string) => /^[A-Za-z0-9_-]{43,}$/.test(secret) && Buffer.from(secret, "base64url").length >= 32;
-
-/**
- * Checks the credential without creating anything, by reading Albania's cities, and returns how its secret is used as
- * the HMAC key: its base64url bytes when it has that form and Express 24 accepts them, otherwise its text.
- */
-export async function checkExpress24Account(credential: { accountId: string; keyId: string; secret: string }): Promise<Express24KeyEncoding> {
-  const encodings: Express24KeyEncoding[] = looksBase64url(credential.secret) ? ["base64url", "text"] : ["text"];
-  for (const keyEncoding of encodings) {
-    const answer = await call({ ...credential, keyEncoding }, "GET", "/cities", { query: { country: EXPRESS24_DEFAULT_COUNTRY, page_size: "50" } });
-    if (answer.status < 300) return keyEncoding;
-    const problem = readProblem(answer.json);
-    if (answer.status === 401 && problem.code !== "PUBLIC_API_REPLAY_DETECTED") continue;
-    if (answer.status === 403) throw new Express24Error("Kredenciali i Express 24 nuk ka lejen të lexojë qytetet. Jepi lejet cities:read, shipments:create, shipments:read, shipments:cancel dhe labels:read.", 403, false, problem.code);
-    throw refusal(answer, "Express 24 nuk e kontrolloi kredencialin");
-  }
-  throw new Express24Error("Express 24 nuk e pranoi Key ID ose secret-in e API v2.", 401, false, "PUBLIC_API_AUTHENTICATION_FAILED");
+/** Checks the credential without creating anything, by reading Albania's cities. */
+export async function checkExpress24Account(auth: Express24Auth): Promise<void> {
+  const answer = await call(auth, "GET", "/cities", { query: { country: EXPRESS24_DEFAULT_COUNTRY, page_size: "50" } });
+  if (answer.status < 300) return;
+  const problem = readProblem(answer.json);
+  if (answer.status === 401 && problem.code === "PUBLIC_API_AUTHENTICATION_FAILED")
+    throw new Express24Error("Express 24 nuk e pranoi Key ID ose secret-in e API v2.", 401, false, problem.code);
+  if (answer.status === 403) throw new Express24Error("Kredenciali i Express 24 nuk ka lejet e nevojshme. Jepi cities:read, shipments:create, shipments:read, shipments:cancel dhe labels:read; lëre bosh listën e IP-ve.", 403, false, problem.code);
+  throw refusal(answer, "Express 24 nuk e kontrolloi kredencialin");
 }
 
 /** The cities Express 24 delivers to in this country, with the ids a parcel is addressed with, by name. */

@@ -28,7 +28,7 @@ import { Express24Error } from "./express24";
 import { cancelShipment, createShipment, matchCity, prepareShipment, refreshOpenShipments, refreshShipment, shipmentReady } from "./shipments";
 
 const elitePost = () => ({ accountId: "acc", provider: "elite_post", auth: { accountId: "acc", mode: "token", token: "t" }, settings: { weight: 1.5, canOpen: true, fragile: false } });
-const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, keyId: "e24_example_01", secret: "s", keyEncoding: "text" }, settings: { weight: 2, canOpen: false, fragile: true } });
+const express24 = (id = "x24") => ({ accountId: id, provider: "express24", auth: { accountId: id, keyId: "e24_example_01", secret: "s" }, settings: { weight: 2, canOpen: false, fragile: true } });
 
 const order = (extra: Record<string, unknown> = {}) => ({ id: "order-1", order_number: 1003, status: "confirmed", external_system: null, currency: "ALL", total_amount: 2700,
   payment: { kind: "cash_on_delivery" }, delivery: { city: "Tiranë", address: "Rr. 1", note: "Pas orës 5" }, fulfillment: { kind: "courier" },
@@ -93,19 +93,18 @@ describe("an Express 24 parcel", () => {
     expect(shipmentReady(prepared)).toBe(true);
   });
 
-  it("sends to Kosovo in euro once its country id is set, and waits for a choice when the order's country is not offered", async () => {
+  it("sends to Kosovo in euro, and waits for a choice when the order's country is not named as Express 24 names it", async () => {
     m.courier = express24("x24-k");
-    m.order = order({ currency: "EUR", total_amount: 25, delivery: { city: "Prishtinë", country: "Kosovë", address: "Rr. 1" } });
+    m.order = order({ currency: "EUR", total_amount: 25, delivery: { city: "Prishtinë", country: "kosove", address: "Rr. 1" } });
+    const prepared = await prepareShipment("b", { orderNumber: 1003 });
+    expect(prepared).toMatchObject({ country: "Kosovë", city: "Prishtinë" });
+    expect(prepared.package).toMatchObject({ destination: { country_id: 2, city_id: 71 }, package: { value: { amount: "25", currency: "EUR" } } });
+    m.order = order({ currency: "EUR", total_amount: 25, delivery: { city: "Prishtinë", country: "XK", address: "Rr. 1" } });
     const waiting = await prepareShipment("b", { orderNumber: 1003 });
-    expect(waiting).toMatchObject({ country: null, city: null, orderCountry: "Kosovë" });
+    expect(waiting).toMatchObject({ country: null, city: null, orderCountry: "XK" });
     expect(shipmentReady(waiting)).toBe(false);
-    await expect(prepareShipment("b", { orderNumber: 1003, country: "Kosovë" })).rejects.toThrow("vetëm në: Shqipëri");
-    vi.stubEnv("EXPRESS24_COUNTRY_IDS", '{"Kosovë": 4}');
-    try {
-      const prepared = await prepareShipment("b", { orderNumber: 1003 });
-      expect(prepared).toMatchObject({ country: "Kosovë", city: "Prishtinë" });
-      expect(prepared.package).toMatchObject({ destination: { country_id: 4, city_id: 71 }, package: { value: { amount: "25", currency: "EUR" } } });
-    } finally { vi.unstubAllEnvs(); }
+    expect((await prepareShipment("b", { orderNumber: 1003, country: "Kosovë" })).package).toMatchObject({ destination: { country_id: 2, city_id: 71 } });
+    await expect(prepareShipment("b", { orderNumber: 1003, country: "Greqi" })).rejects.toThrow("vetëm në: Shqipëri, Kosovë, Maqedoni");
   });
 
   it("waits for a city when the order's is not on Express 24's list, and refuses one that is not", async () => {
