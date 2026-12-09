@@ -258,6 +258,11 @@ export async function findElitePostShipment(businessId: string, trackingCode: st
 export async function recordTracking(shipmentId: string, entries: ElitePostTrackingEntry[], source: "webhook" | "refresh" | "create") {
   if (!entries.length) return;
   const db = createServiceSupabase();
+  // Express 24's old API gave no status ids: the same entry read again with its id replaces the copy without one.
+  for (const e of entries.filter(entry => entry.statusId !== null && entry.label)) {
+    const replaced = await db.from("order_shipment_events").delete().eq("shipment_id", shipmentId).is("status_id", null).eq("occurred_at", e.occurredAt).eq("label", e.label!);
+    if (replaced.error) throw new ShipmentError("Gjurmimi nuk u ruajt.");
+  }
   const kept = await db.from("order_shipment_events").upsert(entries.map(e => ({ shipment_id: shipmentId, status_id: e.statusId, label: e.label, notes: e.notes, occurred_at: e.occurredAt, source })),
     { onConflict: "shipment_id,occurred_at,status_id,label", ignoreDuplicates: true });
   if (kept.error) throw new ShipmentError("Gjurmimi nuk u ruajt.");
