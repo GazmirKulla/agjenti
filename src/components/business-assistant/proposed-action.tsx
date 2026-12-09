@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
 import { ActionOutcome } from "./action-outcome";
+import { PreviewChanges } from "./preview-changes";
 import type { ActionsView, DecideResult, OwnerAction, OwnerContinuation, ProposeResult } from "@/lib/business-assistant/proactive-actions-service";
 import type { ActionStage } from "@/lib/business-assistant/proactive-actions";
 
@@ -102,9 +103,7 @@ export function ProposedAction({ slug, source }: { slug: string; source: { kind:
     {action && !open && <>
       <strong>{action.title}</strong>
       <p>{action.rationale}</p>
-      {preview?.fields?.length ? <dl className="attention-facts">
-        {preview.fields.map((field, i) => <div key={i}><dt>{field.label}</dt><dd>{field.before && field.before !== "—" ? <><s>{field.before}</s> → </> : null}{field.after}</dd></div>)}
-      </dl> : null}
+      {preview?.fields?.length ? <PreviewChanges fields={preview.fields} /> : null}
       {preview?.notice && <small>{preview.notice}</small>}
       {action.state === "proposed" && <div className="proposed-action-buttons">
         <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => send({ op: "approve", id: action.id, previewHash: action.previewHash })}>
