@@ -181,8 +181,8 @@ function wire(call: { request: string; status: number; response: unknown }): Wir
   const requestText = JSON.stringify(data ?? {});
   return { status: call.status, model: response?.model ?? null, input, cached, output, costUsd: ((input - cached) * PRICE.input + cached * PRICE.cached + output * PRICE.output) / 1e6,
     action: proposal?.action ?? null, search: proposal?.action === "search" ? Object.fromEntries((proposal.changes ?? []).map(c => [c.field, c.value])) : null,
-    rawMessage: proposal?.message ?? null, rawMarkers: [...(proposal?.message ?? "").matchAll(/\[(c\d{1,3})\]/g)].map(m => m[1]),
-    markersIssued: [...requestText.matchAll(/"cite":"(c\d{1,3})"/g)].map(m => m[1]),
+    rawMessage: proposal?.message ?? null, rawMarkers: [...(proposal?.message ?? "").matchAll(/\[([cq]\d{1,3})\]/g)].map(m => m[1]),
+    markersIssued: [...requestText.matchAll(/"(?:cite|quoteMarker)":"([cq]\d{1,3})"/g)].map(m => m[1]),
     // What the model had read when it made this call: the latest search result and the earlier ones of this request.
     request: data ? { searchResult: data.searchResult ?? null, earlierSearchResults: data.earlierSearchResults ?? null, searchLimit: data.searchLimit ?? null } : null };
 }
