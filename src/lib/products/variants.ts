@@ -109,11 +109,24 @@ export function matchVariant(variants: ProductVariant[], chosen: Record<string, 
 function withUnit(field: BusinessField | undefined, value: string) {
   return field?.unit && !value.toLowerCase().includes(field.unit.toLowerCase()) ? `${value} ${field.unit}` : value;
 }
+function variantName(variant: ProductVariant, byKey: Map<string, BusinessField>) {
+  return Object.entries(variant.options).map(([key, value]) => `${byKey.get(key)?.label ?? key} ${withUnit(byKey.get(key), value)}`).join(", ");
+}
+/** Each active variant's own price by its chosen values ("A3 - 48 copëza" → 2700; "80 cm, Ahu" for two choices),
+ * for the server to write where the reply placed that variant's price slot. A variant without a price takes base. */
+export function variantPrices(variants: ProductVariant[], fields: BusinessField[], base: number | null): Record<string, number> {
+  const byKey = new Map(fields.map(f => [f.key, f]));
+  return Object.fromEntries(variants.filter(v => v.is_active).flatMap(v => {
+    const price = v.price_amount ?? base;
+    const name = Object.entries(v.options).map(([key, value]) => withUnit(byKey.get(key), value)).join(", ");
+    return typeof price === "number" && Number.isFinite(price) ? [[name, price]] : [];
+  }));
+}
 /** stock: the stock fact of each choice when the business counts it ("ka mbaruar"…), already limited to what customers may know. */
 export function variantDetails(variants: ProductVariant[], fields: BusinessField[], base: { price: number | null; currency: string }, stock?: (variant: ProductVariant) => string | null) {
   const byKey = new Map(fields.map(f => [f.key, f]));
   return variants.filter(v => v.is_active).map(v => {
-    const name = Object.entries(v.options).map(([key, value]) => `${byKey.get(key)?.label ?? key} ${withUnit(byKey.get(key), value)}`).join(", ");
+    const name = variantName(v, byKey);
     const price = v.price_amount ?? base.price;
     const fact = stock?.(v);
     return `${price === null ? name : `${name}: ${price} ${base.currency}`}${fact ? ` (${fact})` : ""}`;

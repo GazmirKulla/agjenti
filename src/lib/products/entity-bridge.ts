@@ -39,6 +39,12 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
   const products: ReferenceProduct[] = [];
   let repeated = false;
   const slots = new RegExp(`\\[\\[?\\s*${kind}\\s*:\\s*([^\\]\\[\\s,;.!?()]+)\\s*\\]?\\]?`, "g");
+  // The name the model also wrote right next to its slot is said once (Zana Store, 2026-12-10: "Puzzle me
+  // Personazhe Puzzle me Personazhe"): the server writes the name, so the copy beside the slot goes.
+  const escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  text = catalog.reduce((current, product) => product.name.trim().length < 2 ? current : current
+    .replace(new RegExp(`(\\[\\[\\s*${kind}\\s*:\\s*${escaped(product.id)}\\s*\\]\\])[ \\t]+${escaped(product.name.trim())}(?![\\p{L}\\p{N}])`, "giu"), "$1")
+    .replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped(product.name.trim())}[ \\t]+(\\[\\[\\s*${kind}\\s*:\\s*${escaped(product.id)}\\s*\\]\\])`, "giu"), "$1"), text);
   const prose = foldText(text.replace(slots, ""));
   const untrackedName = catalog.some(p => p.name.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${foldText(p.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`).test(prose));
   const reply = text.replace(slots, (_slot, id: string) => {
@@ -58,8 +64,18 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
 /** The catalog price where the reply placed a [[price:id]] slot: the server writes every price, the model only
  * places it, and only where the customer needs it (a name slot alone is just the name). An unknown id, or a
  * malformed slot, never reaches the customer as an identifier. */
-export function renderPriceSlots(text: string, catalog: readonly ReferenceProduct[]) {
-  return text.replace(/\[\[?\s*price\s*:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, id: string) => {
+export function renderPriceSlots(text: string, catalog: readonly (ReferenceProduct & { variantPrices?: Record<string, number> })[]) {
+  // A variant's price: [[price:id:name]] with the variant's name exactly as the product's variantPrices give it.
+  // A name that is not one of them is not guessed at (Zana Store, 2026-12-10: every format got the product's price).
+  const spaced = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+  const variantText = text.replace(/\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g, (_slot, id: string, name: string) => {
+    const item = catalog.find(p => p.id === id);
+    const prices = item?.variantPrices ?? {};
+    const key = Object.keys(prices).find(candidate => spaced(candidate) === spaced(name));
+    if (!item || key === undefined || !item.currency?.trim()) return "[çmim i paverifikuar]";
+    return `${prices[key]} ${item.currency.trim()}`;
+  });
+  return variantText.replace(/\[\[?\s*price\s*:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, id: string) => {
     const item = catalog.find(p => p.id === id);
     if (!item) return "[çmim i paverifikuar]";
     return customerPriceText({ ...item, price_amount: item.price_amount ?? null, currency: item.currency ?? null }) ?? "sipas kërkesës";

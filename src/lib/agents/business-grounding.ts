@@ -5,7 +5,7 @@ import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
-import { choiceDetails, choiceLists, variantDetails, type ProductVariant } from "@/lib/products/variants";
+import { choiceDetails, choiceLists, variantDetails, variantPrices, type ProductVariant } from "@/lib/products/variants";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 import { productPhotos } from "@/lib/products/photos";
@@ -27,6 +27,8 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   details?: string;
   /** The choices the customer must make, with their prices, e.g. "Gjatësia 80 cm: 500 ALL; Gjatësia 120 cm: 800 ALL". */
   variants?: string;
+  /** Each variant's price by its name in variants, for a variant price slot [[price:id:name]]. */
+  variantPrices?: Record<string, number>;
   /** Without variant rows: the values listed on the product that the customer chooses from, e.g. "Gjatësia: 2, 3, 4 m". */
   choices?: string;
   /** A website product's paid extras with their price, e.g. "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza)". Part of the order only when the customer chooses one. */
@@ -96,6 +98,8 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   // takes the product's price only when that is one fixed number.
   const variants = own.length ? variantDetails(own, extras.fields, { price: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), currency: row.currency ?? "ALL" },
     variant => stockFact(effectiveQuantity(counted, variant), extras.stock, row.price_unit)) : "";
+  // The names the reply uses in a variant's price slot ([[price:id:name]]); the server writes the price.
+  const pricesByVariant = own.length ? variantPrices(own, extras.fields, orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode })) : {};
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
@@ -107,7 +111,7 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const shown = prices.length && Math.min(...prices) !== Math.max(...prices) && listed.price_mode !== "request"
     ? { ...listed, price_mode: "range" as const, price_amount: Math.min(...prices), price_max: Math.max(...prices) } : listed;
   const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, extras.fields);
-  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
+  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(agent_orders === false ? { ordering: "information_only" as const } : {}), ...(photos ? { photos } : {}) };
 }
 /**
