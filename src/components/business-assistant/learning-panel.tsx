@@ -5,7 +5,7 @@ import { Icon } from "@/components/dashboard/icon";
 import { ProposedAction } from "./proposed-action";
 import { albanianDate } from "@/lib/dates/albanian-date";
 import type { LearningNote, LearningView, NoteDecision } from "@/lib/business-assistant/learning-service";
-import type { ExperienceFact } from "@/lib/business-assistant/experience";
+import { countsText, LABEL_TEXT, subjectText } from "@/lib/business-assistant/experience-labels";
 import type { ConsolidationItem } from "@/lib/knowledge/consolidation";
 import "./attention.css";
 
@@ -19,39 +19,6 @@ import "./attention.css";
 const KIND_TEXT: Record<LearningNote["kind"], string> = {
   fact: "Fakt", observation: "Vëzhgim", hypothesis: "Hipotezë", lesson: "Mësim", proposed_change: "Ndryshim i propozuar",
 };
-const LABEL_TEXT: Record<ExperienceFact["label"], string> = {
-  worked: "Pas këtij veprimi situata u përmirësua shumicën e herëve. Kjo është lidhje në kohë, jo provë se e shkaktoi veprimi.",
-  did_not_help: "Shumicën e herëve, pas këtij veprimi situata nuk ndryshoi.",
-  failed: "Shpesh nuk u krye, ose nuk dihet nëse u krye.",
-  mixed: "Rezultatet e matura janë të përziera.",
-  uncertain: "Ende është matur shumë pak për të thënë nëse ndihmon.",
-  observed: "",
-};
-const COUNT_TEXT: Record<string, string> = {
-  proposed: "propozuar", approved: "miratuar", executing: "në kryerje", executed: "kryer", failed: "dështuar", uncertain: "pa u ditur nëse u krye",
-  rejected: "refuzuar", expired: "skaduar", improved: "u përmirësua", no_change: "pa ndryshim", pending: "në pritje të matjes", inconclusive: "pa përfundim",
-  execution_uncertain: "kryerja e pasigurt", not_measurable: "e pamatshme", followed: "u ndoq", useful: "i dobishëm", not_useful: "jo i dobishëm",
-  incorrect: "i pasaktë", acknowledged: "parë", dismissed: "hequr", snoozed: "shtyrë", resolved: "zgjidhur", recurring: "të përsëritura",
-  customers: "klientë", level_pattern: "të përsëritura te disa klientë", level_association: "lidhje mes dy gjërave", level_hypothesis: "hipoteza",
-  waiting: "presin përgjigje", ready: "gati", resuming: "po përgatiten", resumed: "u përgatitën", concluded: "pa veprim", superseded: "vetëm për klientët",
-  cancelled: "mbyllur pa përgjigje",
-};
-const ORIGIN_TEXT: Record<string, string> = { finding: "Nga zbulimet", reading: "Nga leximi i rasteve", continuation: "Pas përgjigjes sate", learning: "Nga mësimet" };
-
-function subjectText(fact: ExperienceFact, operations: Record<string, string>) {
-  const [kind, ...rest] = fact.subject.split(":");
-  const value = rest.join(":");
-  if (kind === "operation") return operations[value] ?? value;
-  if (kind === "origin") return ORIGIN_TEXT[value] ?? value;
-  if (fact.subject === "feedback:readings") return "Vlerësimet e tua për leximet";
-  if (kind === "feedback") return "Vendimet e tua për njoftimet";
-  if (kind === "findings") return "Zbulimet nga bisedat";
-  if (kind === "continuations") return "Pyetjet për veprimet";
-  return fact.subject;
-}
-const countsText = (counts: Record<string, number>) => Object.entries(counts)
-  .filter(([key, n]) => n > 0 && COUNT_TEXT[key]).map(([key, n]) => `${n} ${COUNT_TEXT[key]}`).join(" · ");
-
 function itemText(item: ConsolidationItem) {
   if (item.kind === "duplicate") {
     if (item.target === "question") return `${item.refs.length} pyetje të hapura për pronarin kanë të njëjtin tekst; mjafton t’i përgjigjesh së parës.`;

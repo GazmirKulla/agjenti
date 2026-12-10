@@ -502,7 +502,7 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   const reply = result.message === proposal.message && !result.saved;
   // A reply's cite markers become references to records this turn's readers returned; any other marker is removed.
   const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers) : null;
-  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated });
+  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
   return {
     ...result,
     ...(reply
@@ -799,7 +799,7 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
     tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
-    cited: readers.cited, fabricated: readers.fabricated }));
+    cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted }));
 }
 
 async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {

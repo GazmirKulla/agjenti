@@ -1,4 +1,5 @@
 import { assistantActions } from "@/lib/registry/business-capabilities";
+import { readerArgumentFields } from "./reader-contracts";
 import { parseService } from "@/lib/services/model";
 import { instructionGuidanceNotice } from "@/lib/agents/configuration-contract";
 import { AssistantError } from "./assistant-error";
@@ -117,6 +118,13 @@ function stage(schema: z.ZodType, value: unknown, message: string) {
   if (!schema.safeParse(value).success) throw new AssistantError(message);
 }
 
+/** A reader search carries exactly its contract's arguments (reader-contracts.ts); any other search the operational fields. */
+function searchFields(changes: unknown): string[] {
+  const kind = Array.isArray(changes) ? (changes as { field?: unknown; value?: unknown }[]).find(c => c?.field === "kind")?.value : undefined;
+  const reader = readerArgumentFields(kind);
+  return reader ? ["kind", ...reader] : fields.search;
+}
+
 export function readProposal(input: unknown): Proposal {
   if (!input || typeof input !== "object")
     throw new AssistantError(
@@ -129,7 +137,8 @@ export function readProposal(input: unknown): Proposal {
   stage(choicesStage, read, "Zgjedhje të pavlefshme.");
   const p = input as Proposal;
   if (p.action === "product_import" && (p.id !== null || p.changes.length > 1)) throw new AssistantError("Importi përdor vetëm CSV-në ngarkuar.");
-  const allowed = ["operation_plan", "configuration_apply"].includes(p.action) ? ["steps"] : ["operation_resume", "configuration_resume"].includes(p.action) ? ["plan_id"] : p.action === "product_import" ? ["fields"] : fields[p.action.split("_")[0]] ?? [];
+  const allowed = ["operation_plan", "configuration_apply"].includes(p.action) ? ["steps"] : ["operation_resume", "configuration_resume"].includes(p.action) ? ["plan_id"] : p.action === "product_import" ? ["fields"]
+    : p.action === "search" ? searchFields(p.changes) : fields[p.action.split("_")[0]] ?? [];
   stage(changesStage(allowed, ["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft"].includes(p.action) ? 24000 : 8000),
     p.changes, "Asistenti propozoi një fushë të pavlefshme.");
   if (p.action.endsWith("_update") && p.action !== "profile_update" && !p.id)
