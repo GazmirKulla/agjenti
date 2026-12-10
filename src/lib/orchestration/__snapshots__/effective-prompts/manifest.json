@@ -356,8 +356,8 @@
    "input": "string"
   },
   "instructions": {
-   "sha256": "e06171b9e0a092f0b39213796ca79be73ee4e63907630bced1e09b6c770a2ac8",
-   "chars": 23802
+   "sha256": "e6d994001f3fc800b861894374f940cdae8867643fc0ef28a56d39f2fc657a2b",
+   "chars": 24139
   },
   "input": {
    "sha256": "ee01abaa980b2b0e61d8ef926d8f1e2a2fc55259691764ee59760f9fdec95f87",
@@ -396,8 +396,8 @@
    "input": "string"
   },
   "instructions": {
-   "sha256": "bebd7d986bc276563376d82429595d0437adeae5d3b193065b3dcdcee093c5e5",
-   "chars": 23818
+   "sha256": "337126c43ae8938bb5015e969ddc29222249f3c02976160210602849b677ad07",
+   "chars": 24155
   },
   "input": {
    "sha256": "ee01abaa980b2b0e61d8ef926d8f1e2a2fc55259691764ee59760f9fdec95f87",
@@ -436,8 +436,8 @@
    "input": "string"
   },
   "instructions": {
-   "sha256": "94da2d46640b25d1924ec1ae8160eb926dc22b8700aaf092b26f194f3842db65",
-   "chars": 22807
+   "sha256": "862a0385050e4867b0c455da26865b71086be12f25a1b5612a13850aad81bd99",
+   "chars": 23144
   },
   "input": {
    "sha256": "ee01abaa980b2b0e61d8ef926d8f1e2a2fc55259691764ee59760f9fdec95f87",
@@ -945,8 +945,8 @@
    "input": "string"
   },
   "instructions": {
-   "sha256": "0107cba3df05ac0fde982f4a328b25a80cc99b3b11ef816384d714b90b7c802b",
-   "chars": 28638
+   "sha256": "3071409032ae165331346905931d88c9348d59649679d38d766c3656cc6c3cdd",
+   "chars": 28975
   },
   "input": {
    "sha256": "e826e592bfaa3f9398b96aa20925dfb1b026a4429e88c00902fec6124af903ef",
