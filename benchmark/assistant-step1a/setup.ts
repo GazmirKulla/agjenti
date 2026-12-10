@@ -48,10 +48,11 @@ function refusedBuilder(label: string): unknown {
 }
 /** Answers every read of a table with the synthetic rows (filters are the fixture's own: its rows are this business's). */
 function syntheticBuilder(rows: Record<string, unknown>[]): unknown {
-  const builder: Record<string, unknown> = {};
-  return new Proxy(builder, { get: (_t, key) => key === "then" ? (resolve: (v: unknown) => unknown) => resolve({ data: rows, error: null })
+  // Every chained call returns the proxy itself (returning its bare target broke the second call: harness defect found 2026-12-11).
+  const proxy: unknown = new Proxy({}, { get: (_t, key) => key === "then" ? (resolve: (v: unknown) => unknown) => resolve({ data: rows, error: null })
     : key === "maybeSingle" || key === "single" ? () => Promise.resolve({ data: rows[0] ?? null, error: null })
-    : ["insert", "update", "upsert", "delete"].includes(String(key)) ? () => refusedBuilder(`synthetic.${String(key)}`) : () => builder });
+    : ["insert", "update", "upsert", "delete"].includes(String(key)) ? () => refusedBuilder(`synthetic.${String(key)}`) : () => proxy });
+  return proxy;
 }
 function guard<T extends object>(client: T): T {
   return new Proxy(client, { get(target, key, receiver) {
