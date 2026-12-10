@@ -3,14 +3,39 @@ import { operationActor } from "./access";
 import { uuid } from "@/lib/calendar/model";
 import { readChannelHealth } from "./channel-health";
 const sources = {
-  plan: { table: "business_operation_plans", columns: "id,title,state,created_at,updated_at", name: "title", module: "settings" },
-  order: { table: "orders", columns: "id,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders" },
-  customer: { table: "customers", columns: "id,display_name,phone,username,created_at", name: "display_name", module: "customers" },
-  conversation: { table: "conversations", columns: "id,customer_id,participant_display_name,participant_username,status,channel,auto_reply,updated_at", name: "participant_display_name", module: "inbox" },
-  training: { table: "agent_training_memories", columns: "id,kind,instruction,is_active,revision,updated_at", name: "instruction", module: "agents" },
+  plan: { table: "business_operation_plans", columns: "id,title,state,created_at,updated_at", name: "title", module: "settings", date: "updated_at" },
+  order: { table: "orders", columns: "id,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders", date: "created_at" },
+  customer: { table: "customers", columns: "id,display_name,phone,username,created_at", name: "display_name", module: "customers", date: "created_at" },
+  conversation: { table: "conversations", columns: "id,customer_id,participant_display_name,participant_username,status,channel,auto_reply,updated_at", name: "participant_display_name", module: "inbox", date: "updated_at" },
+  training: { table: "agent_training_memories", columns: "id,kind,instruction,is_active,revision,updated_at", name: "instruction", module: "agents", date: "updated_at" },
   /** Questions customers asked that the agent's knowledge did not answer; status open waits for the owner. */
-  question: { table: "knowledge_requests", columns: "id,question,status,scope,created_at,resolved_at", name: "question", module: "knowledge" },
+  question: { table: "knowledge_requests", columns: "id,question,status,scope,created_at,resolved_at", name: "question", module: "knowledge", date: "created_at" },
 } as const;
+const PAGE = 30;
+/** Orders read for the summary at most; past it the summary says it is partial instead of undercounting silently. */
+const SUMMARY_LIMIT = 5000;
+type OrderLine = { status: unknown; currency: unknown; total_amount: unknown; created_at: unknown };
+
+/** What every matching order adds up to, counted by the server, so a count or a date span never comes from a page of rows. */
+export function orderSummary(lines: OrderLine[], complete: boolean) {
+  const byStatus: Record<string, number> = {};
+  const byCurrency: Record<string, { count: number; amount: number }> = {};
+  let firstAt: string | null = null, lastAt: string | null = null;
+  for (const line of lines) {
+    const status = typeof line.status === "string" ? line.status : "unknown";
+    byStatus[status] = (byStatus[status] ?? 0) + 1;
+    const currency = typeof line.currency === "string" && line.currency ? line.currency : "unknown";
+    const amount = Number(line.total_amount);
+    const entry = byCurrency[currency] ??= { count: 0, amount: 0 };
+    entry.count++;
+    if (Number.isFinite(amount)) entry.amount = Math.round((entry.amount + amount) * 100) / 100;
+    if (typeof line.created_at === "string") {
+      if (!firstAt || line.created_at < firstAt) firstAt = line.created_at;
+      if (!lastAt || line.created_at > lastAt) lastAt = line.created_at;
+    }
+  }
+  return { counted: lines.length, complete, byStatus, byCurrency, firstAt, lastAt };
+}
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
 export async function searchOperations(businessId: string, userId: string, input: { kind: string; query: string; offset?: string; customer_id?: string; status?: string }, accessToken?: string) {
   await operationActor(businessId, userId, accessToken);
@@ -22,21 +47,28 @@ export async function searchOperations(businessId: string, userId: string, input
   if (!Object.hasOwn(sources, input.kind)) throw Error("Kërkim i pambështetur.");
   const source = sources[input.kind as keyof typeof sources]; const offset = Number(input.offset ?? 0);
   if (!Number.isInteger(offset) || offset < 0 || offset > 10000 || typeof input.query !== "string" || input.query.length > 120) throw Error("Filtra të pavlefshëm.");
-  let query = createServiceSupabase().from(source.table as string).select(source.columns as string);
-  query = query.eq("business_id", businessId);
-  if (input.kind === "plan") query = query.eq("user_id", userId);
-  if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(input.query)) query = query.eq("id", input.query);
-  else if (input.query.trim() && input.query !== "*") query = query.ilike(source.name, `%${input.query.trim().replace(/[\\%_]/g, "\\$&")}%`);
-  if (input.customer_id) {
-    if (!uuid(input.customer_id) || !["order", "conversation"].includes(input.kind)) throw Error("Filtri i klientit nuk është i vlefshëm.");
-    query = query.eq("customer_id", input.customer_id);
-  }
-  if (input.status) {
-    if (!["order", "conversation", "question"].includes(input.kind) || !/^[a-z_]{1,50}$/.test(input.status)) throw Error("Status i pavlefshëm.");
-    query = query.eq("status", input.status);
-  }
-  const result = await query.order("id").range(offset, offset + 30).returns<Record<string, unknown>[]>();
+  if (input.customer_id && (!uuid(input.customer_id) || !["order", "conversation"].includes(input.kind))) throw Error("Filtri i klientit nuk është i vlefshëm.");
+  if (input.status && (!["order", "conversation", "question"].includes(input.kind) || !/^[a-z_]{1,50}$/.test(input.status))) throw Error("Status i pavlefshëm.");
+  // The same filters for the page and for the summary.
+  const filtered = (columns: string, count?: "exact") => {
+    let query = createServiceSupabase().from(source.table as string).select(columns, count ? { count } : undefined).eq("business_id", businessId);
+    if (input.kind === "plan") query = query.eq("user_id", userId);
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(input.query)) query = query.eq("id", input.query);
+    else if (input.query.trim() && input.query !== "*") query = query.ilike(source.name, `%${input.query.trim().replace(/[\\%_]/g, "\\$&")}%`);
+    if (input.customer_id) query = query.eq("customer_id", input.customer_id);
+    if (input.status) query = query.eq("status", input.status);
+    return query;
+  };
+  // Newest first, so a page is the latest records rather than an arbitrary sample; total counts every match.
+  const result = await filtered(source.columns as string, "exact").order(source.date, { ascending: false }).order("id")
+    .range(offset, offset + PAGE).returns<Record<string, unknown>[]>();
   if (result.error) throw Error("Kërkimi nuk u përfundua.");
   const rows = result.data ?? [];
-  return { kind: input.kind, query: input.query, rows: rows.slice(0, 30), partial: rows.length > 30, nextOffset: rows.length > 30 ? offset + 30 : null };
+  const page = { kind: input.kind, query: input.query, total: result.count ?? null, offset, rows: rows.slice(0, PAGE), partial: rows.length > PAGE, nextOffset: rows.length > PAGE ? offset + PAGE : null };
+  if (input.kind !== "order") return page;
+  const lines = await filtered("status,currency,total_amount,created_at").order("created_at", { ascending: false }).limit(SUMMARY_LIMIT).returns<OrderLine[]>();
+  if (lines.error) return { ...page, summary: null };
+  // Complete only when it counted every match (the server may cap a read below the limit asked for).
+  const counted = lines.data ?? [];
+  return { ...page, summary: orderSummary(counted, page.total !== null && counted.length === page.total) };
 }
