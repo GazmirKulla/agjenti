@@ -42,6 +42,7 @@ import { PublicationReceiptView } from "@/components/workflows/publication-readi
 import type { WorkflowCard as WorkflowCardData } from "@/lib/business-assistant/workflow";
 
 import { assistantContextKey, pinnedWorkflowContext, continuesWorkflowRequest, workflowRequestHistory, type WorkflowRequestPin } from "./request-context";
+import { sendAttemptFor, type SendAttempt } from "./send-attempt";
 
 function MessageCopy({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -192,7 +193,7 @@ export function BusinessAssistant({
   const [result, setResult] = useState<Result | null>(null);
   useEffect(() => { setModuleShown(null); }, [result]);
   const [recovered, setRecovered] = useState(false);
-  const sendAttempt = useRef<{ key: string; id: string } | null>(null);
+  const sendAttempt = useRef<SendAttempt | null>(null);
   const [error, setError] = useState("");
   const [outgoing, setOutgoing] = useState<string | null>(null);
   // One conversation: a full page at /assistant, a contextual panel elsewhere.
@@ -347,7 +348,7 @@ export function BusinessAssistant({
     setBusy(null);
     setError("U ndal pritja këtu. Nëse kërkesa përfundon, përgjigjja shfaqet te historiku.");
   }
-  async function analyze(event?: React.FormEvent, requestText?: string, onboarding?: OnboardingQuickReply, bookingSelection?: BookingSelection) {
+  async function analyze(event?: React.FormEvent, requestText?: string, onboarding?: OnboardingQuickReply, bookingSelection?: BookingSelection, fresh = false) {
     event?.preventDefault();
     if (locked.current || (!(requestText ?? text).trim() && !materials.length)) return;
     locked.current = true;
@@ -372,7 +373,7 @@ export function BusinessAssistant({
     try {
       const conversation = await archive.ensureConversation();
       const attemptKey = JSON.stringify([conversation.id, input, bookingSelection ?? null, effectiveContext, materials.map(m => m.name)]);
-      if (sendAttempt.current?.key !== attemptKey) sendAttempt.current = { key: attemptKey, id: crypto.randomUUID() };
+      sendAttempt.current = sendAttemptFor(sendAttempt.current, attemptKey, fresh);
       const tokens: string[] = [];
       for (const item of materials) {
         if (!item.file) continue;
@@ -717,7 +718,7 @@ export function BusinessAssistant({
                 {message.kind === "backend_outcome" && <small>Njoftim historik i backend-it · jo miratim për veprim të ri</small>}
                 {message.kind === "interrupted" && (message.outcome?.status === "read_failed"
                   ? i === history.length - 1 && retryText(message) && <div className="assistant-retry"><button type="button" className="btn btn-ghost" disabled={Boolean(busy)}
-                      onClick={() => void analyze(undefined, retryText(message))}>Pyet përsëri</button></div>
+                      onClick={() => void analyze(undefined, retryText(message), undefined, undefined, true)}>Pyet përsëri</button></div>
                   : <small>Rezultat i pakonfirmuar. Kontrollo gjendjen para se ta përsëritësh.</small>)}
                 {message.kind === "notice" && <Link className="btn btn-ghost assistant-notice-link" href={`/b/${slug}/billing`}>Shiko paketat</Link>}
                 {message.materials?.length ? <div className="unified-attachments">{message.materials.map((item, index) => <FileCard key={index} item={item}/>)}</div> : null}

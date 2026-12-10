@@ -32,7 +32,11 @@ function stub(original: typeof fetch): typeof fetch {
       return json({ conversations: messages.length ? [conversation] : [], next: null });
     }
     if (url.startsWith("/api/business-assistant?")) {
-      const requestId = body.requestId as string; const step = ++plans;
+      const requestId = body.requestId as string;
+      // Same rule as the server (persistence.ts): an id whose stored reply is an interruption is refused.
+      if (messages.some(m => m.request_id === requestId && m.kind === "interrupted"))
+        return json({ error: "Kërkesa është ruajtur, por përgjigjja ende nuk është konfirmuar. Mos e dërgo sërish si veprim të ri." }, 409);
+      const step = ++plans;
       messages.push({ request_id: requestId, role: "user", kind: "user", content: body.text });
       conversation.revision++;
       if (step === 1) {

@@ -47,7 +47,7 @@ export function planStepLabel(step: ActionPlanStep, decision?: "approved" | "rej
 export function businessGoals(context: AssistantUIContext, modules: string[], external: boolean) {
   if (context.page !== "home") return assistantSuggestions(context, modules, external);
   return [
-    { module: "orders", label: "Si shkoi java", text: "Si shkoi biznesi këtë javë?" },
+    { module: "orders", label: "Java në numra", text: "Sa porosi dhe mesazhe pata këtë javë?" },
     { module: "orders", label: "Porositë sipas ditëve", text: "Më trego grafikun e porosive të 30 ditëve të fundit." },
     { module: "products", label: "Përgatit ofertën time", text: "Dua të shtoj një produkt të ri.", blocked: external },
     { module: "services", label: "Përditëso shërbimet", text: "Dua të përditësoj shërbimet e biznesit." },
