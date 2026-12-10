@@ -53,8 +53,12 @@ export function settleKnowledgeGap({ composed, missing, quoted, resume, othersTo
   if (acknowledgement) composed.reply = composed.targetIds.length ? `${acknowledgement}\n\n${composed.reply.trim()}` : [composed.reply.trim(), acknowledgement].filter(Boolean).join("\n\n");
   // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait
   // (or the customer was already told): no process question, approval, offer, handoff or other notice is left unsaid.
-  const suspended = Boolean(unanswered) && (missing?.mode === "wait" || missing?.mode === "acknowledge") && !composed.reply.trim()
-    && !composed.targetIds.length && !othersToSay;
+  const quiet = (missing?.mode === "wait" || missing?.mode === "acknowledge") && !composed.reply.trim() && !composed.targetIds.length && !othersToSay;
+  // While a question of this customer already waits for the owner, a message that adds nothing to say (an “ok”, a
+  // thanks) keeps waiting with them: the owner's answer is the reply. Without that, every composition was refused
+  // and the conversation paused after the last attempt (barriera, 2026-12-10).
+  const stillWaiting = !resume && !unanswered && Boolean(missing?.requests.some(request => request.waitingHere));
+  const suspended = quiet && (Boolean(unanswered) || stillWaiting);
   // A resume whose question the customer no longer needs answered writes nothing; the server closes the wait.
   const resumeAnswered = Boolean(resume) && composed.resumeRelevant === true && Boolean(composed.reply.trim());
   if (resume) trace?.({ stage: "ai", label: "Knowledge resume", data: { linkId: resume.linkId, relevant: composed.resumeRelevant ?? null } });
@@ -69,6 +73,7 @@ export function settleKnowledgeGap({ composed, missing, quoted, resume, othersTo
     events.push({ capability: "customer.knowledge_gap", conversationId, ref: eventId,
       point: suspended ? "suspended" : gapHandoff ? "handed_off" : knowledgeGap.acknowledged ? "acknowledged" : "partial" });
   }
+  if (stillWaiting && suspended) events.push({ capability: "customer.knowledge_gap", conversationId, ref: eventId, point: "still_waiting" });
   trace?.({ stage: "ai", label: "Missing knowledge", data: { mode: missing?.mode ?? null, offered: missing?.requests.map(request => request.id) ?? [],
     reading: composed.unanswered ? { requestId: composed.unanswered.requestId, accepted: Boolean(unanswered) } : null, acknowledged: Boolean(acknowledgement), toldBefore, suspended } });
   return { knowledgeGap, suspended, resumeAnswered, gapHandoff, events };

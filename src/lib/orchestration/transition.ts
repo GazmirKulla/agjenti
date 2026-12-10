@@ -643,11 +643,25 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (closed.has(instance.status) || instance.status === "waiting_effect") fail("instance_not_editable");
     touched.add(instance.id);
     if (command.kind === "facts") {
+      if (!command.values.length || command.values.length > 64) fail("facts_not_expected");
+      // The customer giving the details of a paused process is continuing it: it resumes where it was.
+      if (instance.status === "suspended") {
+        instance.status = instance.suspendedStatus ?? "running";
+        delete instance.suspendedStatus;
+        state.focusId = instance.id;
+      }
       // A ready item can still be corrected; it goes through its questions again and back into the basket.
-      if (instance.status === "suspended" || instance.status === "waiting_event" && !readyItem(instance) || !command.values.length || command.values.length > 64) fail("facts_not_expected");
+      if (instance.status === "waiting_event" && !readyItem(instance)) fail("facts_not_expected");
+      // A value only the server sets (a price, an item's quantity) is left out on its own, with a notice for the
+      // reply, instead of refusing the customer's other details given in the same message.
+      const fields = definitionFor(state, instance, env).fields;
+      const serverSet = (value: FactInput) => fields.some(field => field.id === value.fieldId && field.source === "server");
+      for (const value of command.values.filter(serverSet))
+        notices.push({ kind: "clarify", instanceId: instance.id, reason: "server_value", field: fields.find(field => field.id === value.fieldId) });
+      const accepted = command.values.filter(value => !serverSet(value));
       // A candidate product does not replace the instance's product; its other facts are kept.
-      const candidate = unconfirmedProduct(instance.definitionId, command.values, instance, event, env);
-      const values = candidate ? command.values.filter(value => value.fieldId !== orderFields(instance.definitionId).key("productId")) : command.values;
+      const candidate = unconfirmedProduct(instance.definitionId, accepted, instance, event, env);
+      const values = candidate ? accepted.filter(value => value.fieldId !== orderFields(instance.definitionId).key("productId")) : accepted;
       if (candidate) notices.push({ kind: "clarify", instanceId: instance.id, reason: "candidate_product", productId: candidate });
       if (values.length) applyFacts(state, instance, values, event, env);
       continue;

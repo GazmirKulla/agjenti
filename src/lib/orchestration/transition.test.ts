@@ -125,6 +125,21 @@ describe("generic process transitions", () => {
     expect(result.state.instances[id].wait).toEqual(state.instances[id].wait);
   });
 
+  it("resumes a paused process when the customer gives its details", () => {
+    // Production 2026-12-10 (barriera): the order was paused, and the phone, city and quantity the customer then
+    // gave were refused whole (facts_not_expected), so the agent kept asking for them.
+    const h = harness();
+    const state = h.reviewed();
+    const id = state.focusId!;
+    const paused = h.turn(state, "Pause this", [{ kind: "suspend", instanceId: id, evidence: "Pause this" }]).state;
+    expect(paused.instances[id].status).toBe("suspended");
+    const result = h.turn(paused, "Use new@example.test", [{ kind: "facts", instanceId: id, values: [{ fieldId: "registration_email", value: "new@example.test", evidence: "new@example.test" }] }]);
+    expect(result.state.instances[id].status).not.toBe("suspended");
+    expect(result.state.instances[id].suspendedStatus).toBeUndefined();
+    expect(result.state.instances[id].facts.registration_email.value).toBe("new@example.test");
+    expect(result.state.focusId).toBe(id);
+  });
+
   it("invalidates the old approval after a correction and presents a new target", () => {
     const h = harness();
     const state = h.reviewed();

@@ -231,6 +231,20 @@ describe("a question the business's sources do not answer", () => {
     compose.mockResolvedValue({ reply: "", targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     await expect(turn()).rejects.toThrow("empty_process_reply");
   });
+  it("keeps waiting without a message when the customer adds nothing while their question waits for the owner", async () => {
+    // Production 2026-12-10 (barriera): after “ok” the reply had nothing to say, every composition was refused and
+    // the conversation paused after the last attempt.
+    requests.mockResolvedValue({ offers: [{ id: "request-1", question: "A bëjmë dërgesa jashtë?", waitingHere: true }], waitingHere: true });
+    compose.mockResolvedValue({ reply: "", targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
+    const result = await turn();
+    expect(result).toMatchObject({ suspended: true, reply: "" });
+    expect(result.knowledgeGap).toBeUndefined();
+    expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.knowledge_gap", point: "still_waiting" }));
+    expect(compose).toHaveBeenCalledOnce();
+    // With nothing waiting for the owner, an empty reply is still refused.
+    requests.mockResolvedValue({ offers: [{ id: "request-1", question: "A bëjmë dërgesa jashtë?", waitingHere: false }], waitingHere: false });
+    await expect(turn()).rejects.toThrow("empty_process_reply");
+  });
   it("sends the part it can answer and keeps the question for the owner", async () => {
     compose.mockResolvedValue({ reply: "Kushton 20 €.", unanswered: gap(), targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 });
     const result = await turn();

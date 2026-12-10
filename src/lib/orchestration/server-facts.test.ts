@@ -23,11 +23,15 @@ it("replaces a delivered review when current server terms change and requires an
   expect(result.state.instances[h.id].wait!.presentedAt).toBeUndefined();
   expect(result.actions).toEqual([]);
 });
-it("refuses customer-supplied values for server fields", () => {
+it("never takes a customer-supplied value for a server field, and tells the reply it was left out", () => {
   const h = setup();
+  const result = transitionCustomer(h.state, { ...event, message: "free" }, { revision: h.state.revision, needsClarification: false,
+    commands: [{ kind: "facts", instanceId: h.id, values: [{ fieldId: "terms", value: "free", evidence: "free" }] }] }, h.env);
+  expect(result.state.instances[h.id].facts.terms.value).toBe("30 minutes");
+  expect(result.notices).toContainEqual(expect.objectContaining({ kind: "clarify", instanceId: h.id, reason: "server_value", field: expect.objectContaining({ id: "terms" }) }));
+  // An unknown field is still a reading the server refuses whole.
   expect(() => transitionCustomer(h.state, { ...event, message: "free" }, { revision: h.state.revision, needsClarification: false,
-    commands: [{ kind: "facts", instanceId: h.id, values: [{ fieldId: "terms", value: "free", evidence: "free" }] }] }, h.env)).toThrow("invalid_fact");
-  expect(h.state.instances[h.id].facts.terms.value).toBe("30 minutes");
+    commands: [{ kind: "facts", instanceId: h.id, values: [{ fieldId: "invented", value: "free", evidence: "free" }] }] }, h.env)).toThrow("invalid_fact");
 });
 it("validates the approval target before refreshing changed terms", () => {
   const h = setup(); h.change(); h.env.now = 12;

@@ -37,7 +37,7 @@ export const customerCapabilities = {
   "customer.escalation": { agent: "customer", module: "inbox", label: "Kupton kur klientit i duhet një person", entry: null,
     exits: { handed_off: "handoff", notified: "handoff", notify_failed: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts", "src/lib/conversations/workflow-queue.ts"] },
   "customer.knowledge_gap": { agent: "customer", module: "knowledge", label: "Pyetja që njohuritë nuk e përgjigjen, te pronari", entry: null,
-    exits: { suspended: "handoff", acknowledged: "handoff", handed_off: "handoff", partial: "neutral", refused: "failure", notify_failed: "failure" },
+    exits: { suspended: "handoff", still_waiting: "neutral", acknowledged: "handoff", handed_off: "handoff", partial: "neutral", refused: "failure", notify_failed: "failure" },
     emittedBy: ["src/lib/orchestration/knowledge-gap.ts", "src/lib/conversations/handle-inbound.ts", "src/lib/agents/panel-chat/execute.ts"] },
   "customer.knowledge_resume": { agent: "customer", module: "knowledge", label: "I shkruan klientit pasi pronari përgjigjet", entry: null,
     exits: { answered: "success", superseded: "neutral", answered_by_staff: "neutral", cancelled: "neutral", already_settled: "neutral",
