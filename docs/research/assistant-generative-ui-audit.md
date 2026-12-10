@@ -5,7 +5,8 @@ production data was changed.** Production was only read (SQL `select` through th
 Assistant was used live in Zana Store with read questions; no proposal was accepted. Model probes ran locally
 against production data, read-only, with tracking writes mocked out.
 
-**Revision 2026-12-10 (after Phase 0):** Phase 0 is implemented on branch `fix/assistant-phase0` (§19.1).
+**Revision 2026-12-10 (after Phase 0):** Phase 0 is in `main` (926ddf24) and deployed; the live acceptance in
+§19.11 gives it a **conditional pass**, and §19.12 proposes Step 1a (not started).
 Section 19 revises the plan: the typed analytics query becomes one capability among ten evidence sources, and it
 **supersedes §8 and the Phase 1–5 rows of §15 where they disagree**. Phases 1–5 are not started.
 
@@ -613,7 +614,7 @@ No new model call is introduced in any phase.
 
 | Phase | Delivers | New capability for the owner | Size | Acceptance |
 |---|---|---|---|---|
-| **0. Reliability** (done locally, §19.1) | (a) `search.ts`: optional `query`, all validation as `OperationError` codes that the planner repairs once; (b) `Provenance.generatedAt` accepts offsets; (c) chips send at once; (d) the failure message for reads; "seen" removed; question-first empty state; (e) deploy the uncommitted stage codes; (f) lower the honest rating in `agent-report/capabilities.ts` | Questions stop crashing; the composed order report appears where switched on | days | interruption rate < 2 % over a week; 0 `unexpected` from search; surface shown for Zana |
+| **0. Reliability** (deployed 926ddf24; conditional pass, §19.11) | (a) `search.ts`: optional `query`, all validation as `OperationError` codes that the planner repairs once; (b) `Provenance.generatedAt` accepts offsets; (c) chips send at once; (d) the failure message for reads; "seen" removed; question-first empty state; (e) deploy the uncommitted stage codes; (f) lower the honest rating in `agent-report/capabilities.ts` | Questions stop crashing; the composed order report appears where switched on | days | interruption rate < 2 % over a week; 0 `unexpected` from search; surface shown for Zana |
 | **1. Typed analytics query** | catalog v1 (orders count, items by product, customers new, inbound, questions open, bookings; revenue behind its switch), executor RPC, `query` action, deterministic presenter by shape, remove the chart router | "this month", "per day this week", "in November", "best-selling products", "top customers", "compare with last month" answered with the right metric, chart or table | 1–2 weeks | the eval set (§16) ≥ 90 % data accuracy; no new call per turn; characterization tests unchanged for non-analytic paths |
 | **2. Model composition** | `compositionContract` offered on the answer attempt when datasets exist; prose slots; briefing becomes standard queries | Composed answers like screenshot 1–6, chosen by the model, falling back to the presenter | 1 week | presentation-appropriateness ≥ the deterministic presenter on the eval; 100 % grounding; 0 tenant mismatches |
 | **3. Interaction** | local controls; re-query endpoint; registered calculators | Period/compare/filter switches inside the answer without asking again; "what if" estimates | 1–2 weeks | re-query never calls a model; tampered option ids rejected; history shows what was seen |
@@ -711,8 +712,9 @@ Generative UI comes after evidence and reasoning (§19.9).
 
 ### 19.1 Phase 0: what was done [V]
 
-Branch `fix/assistant-phase0`, from `main` 1445f899. It is not committed, deployed or migrated, and no switch
-was changed.
+Branch `fix/assistant-phase0`, from `main` 1445f899. Committed as 926ddf24, fast-forwarded into `main` and
+deployed on 2026-12-10; no migration and no switch was changed. Two defects found in the live acceptance were
+fixed afterwards (§19.11).
 
 | Item | Change | Evidence |
 |---|---|---|
@@ -862,3 +864,173 @@ only after steps 1a–1c (§19.10) are measured.
 | 2+ | Composition, controls, entities and actions, streaming (§15 rows 2–5) | Per phase | Unchanged, after 1a–1c are measured in production |
 
 Phase 1 needs separate approval before it starts.
+
+### 19.11 Phase 0 in production: integration and live acceptance (2026-12-10) [V]
+
+**Integration.** Phase 0 was committed as 926ddf24 and fast-forwarded into `main` (from 1445f899). The other
+uncommitted work in the main checkout (stage codes, `MAX_SEARCHES`, earlier results, prompt change) was **not**
+committed; it stays uncommitted there, merged with Phase 0 by the §19.1 rules and checked line by line.
+
+- Validation on a clean `main`: 541 test files pass, AIB smoke passes and `deps:check` reports no new violations. `tsc` is clean and ESLint on `src` has 0 errors.
+- The earlier `transcription.ts` dependency violation does not exist in the normal checkout. It came from the worktree's `node_modules` symlink. The baseline was not changed.
+- `next build` first failed with a WasmHash error. The cause was a stale `.next` cache mixed by a dev run. With a fresh `.next` it passes.
+- Production evidence: the Coolify deploy has no version endpoint. After the deploy, a production chunk (`5120-…js`) contains `read_failed`, which exists only from 926ddf24 on. The live panel shows the new empty state ("Pyet për biznesin ose kërko një ndryshim…"), and no "seen" receipt appears.
+
+**Account.** The test ran on 2026-12-10, 22:31–22:37 UTC, in Claude in Chrome. The account was added as a Zana Store
+owner at 22:27 UTC (`business_users.role = owner`), but **it is still a platform admin**.
+`listMemberships` (`src/lib/tenant/access.ts`) returns every business for an admin before it reads
+`business_users`, and the RLS helpers accept `is_platform_admin()`. So this was **not** an owner-level test.
+Owner authorization stays **unverified** until a non-admin owner account repeats the check.
+
+**Scenarios.** These used real data and the real model, read-only, and no proposal was opened or accepted. The
+reference numbers come from SQL in Europe/Tirane time. Zana's orders have the status `submitted`, and their
+currencies are ALL and EUR.
+
+| # | Question | Before | After (latency, presentation) | Correct per SQL? | Class |
+|---|---|---|---|---|---|
+| 1 | Si po shkon biznesi këtë muaj? | 30 days shown as the month (wrong period) | 11.5 s, text: "cannot compute 1–10 Dec, the order search does not filter by date" | No number given. Reference: 30 orders (19 ALL 54,750; 11 EUR 363) | Honest decline |
+| 2 | Sa porosi kam marrë sot? | Briefing, 7 cards | 1.9 s, briefing (2 metric blocks), "Porosi të krijuara: 3" | Yes, 3 | Correct, over-presented (U5 unchanged) |
+| 3 | Grafiku i porosive, 30 ditë | v1 chart | 2.4 s, **composed surface** (3 KPIs + chart): 47 | Yes. All 30 daily points match SQL | Correct |
+| 4 | Krahasoje me muajin e kaluar | Clarification, 3 chips | 11.7 s, clarification with 2 chips; "47 in 30 days" | Yes | Clarification. Chip 2 offers a report that does not exist. |
+| 5 | Chip "30 ditët e fundit kundrejt 30 ditëve para tyre" | **Interrupted** | 15.4 s, text: 47 correct; "the previous 30 days are not available", then **another** clarification with 3 chips | 47 yes. The previous period is 0 orders (first order 15 Nov), which it did not know | Honest unsupported, no crash |
+| 6 | Produktet më të shitura këtë muaj (same conversation) | **Interrupted** | 12.2 s, text decline | Reference: Puzzle me Personazhe 32 units / 23 orders; Foto në Puzzle 7 / 7 | Honest decline |
+| 7 | Same, new conversation | Decline | 9.4 s, decline | (as 6) | Honest decline |
+| 8 | 5 klientët me më shumë porosi | Decline | 8.9 s, decline | Reference: the most is 2 orders (3 customers tied) | Honest decline |
+| 9 | Të ardhurat këtë javë vs javën e kaluar | Clarification, 2 chips | 12.2 s decline. A second try in a new conversation took 10.3 s and also declined, with no clarification | Order value only: this week ALL 36,050 + EUR 238; last week ALL 23,300 + EUR 125. "Revenue" (payment) is not recorded (§19.4) | Honest decline |
+| 10 | Chip "Java kalendarike" | **Interrupted** | **Not reproducible.** The model did not offer the chip in two tries. The chip path was exercised in #5. | — | Not run |
+
+Before and after, over the 9 scenarios that ran each time (#10 did not run after):
+
+| Measure | Before (10) | After (9) |
+|---|---|---|
+| Useful answer (the owner gets the number asked for) | 2 | 2 (#2, #3) |
+| Every number given matches SQL | yes for #2 and #3; #1 had the wrong period | yes, 0 wrong and 0 invented numbers |
+| Honest "cannot" | 3 | 6 (#1, #5, #6, #7, #8, #9) |
+| Interrupted | 3 | **0** |
+| Unexpected search errors | 3 crashes (F2) | 0: no `assistant.turn` failure event and no 5xx |
+| Composed surface shown | no (F4) | yes (#3). It reloads intact, and Grafik/Tabelë and Zgjero work. |
+| Latency | not recorded | median 11.5 s, max 15.4 s; routers 1.9–2.4 s, planner 8.9–15.4 s |
+| Search attempts and model calls per turn | — | Not observable: nothing records them per request. The 9–15 s declines suggest several planner attempts [A]. |
+
+So **reliability improved** (0 crashes against 3 before), and **intelligence did not**: still 2 useful
+answers. Period, ranking, product and comparison questions remain unanswerable until Phase 1. Nine turns
+cannot support the §15 target of less than 2% interruptions in a week; it needs a week of production data.
+
+**Phase 0 behaviour checked live.**
+
+- Question-first empty state: yes.
+- No "seen" receipt: yes.
+- A chip sends at once: yes. A double-click plus one more click sent **one** request (#5), and the owner's unsent draft stayed in the composer.
+- Old interrupted messages (from the first audit) render with "Rezultat i pakonfirmuar…" and no retry button.
+- No console errors.
+- At 375 px (a same-origin frame, because Chrome does not go below 500 px) there is no horizontal overflow, and the chart, KPIs and segment control render. Desktop and 375 px in dark mode read well.
+- A read-only failure with "Pyet përsëri" did **not** occur live, and it was not caused on purpose. It is covered by tests and the lab only.
+
+**Defects found and fixed after 926ddf24** (local and tested; deployed only after the follow-up commit):
+
+1. **The first starter, "Si shkoi biznesi këtë javë?", was declined live.** The briefing router takes only counts for today, yesterday or this week, and the model reads "how did it go" as an open performance question. The starter is now "Sa porosi dhe mesazhe pata këtë javë?". Live, that wording went to the briefing in 1.9 s with 20 orders, which matches SQL, and 18 new customers, also matching.
+2. **"Pyet përsëri" would have re-sent the old request id.** The panel keeps a send's id for an identical resend (protection when an outcome is unknown) and does not clear it after a failure. A retry with the same text and context then reused the failed id. The server finds an `interrupted` reply for that id and answers 409. The lab stub had not modelled this. Now the retry passes `fresh` to `sendAttemptFor` (`send-attempt.ts`, 3 tests) and always gets a new id. Other resends keep the old id. The lab stub now applies the server's 409 rule. In the lab, the retry went out as a new id and was answered.
+
+Validation of the fix:
+
+- Clean worktree: 542 test files and 4195 tests pass, AIB smoke 94 tests, ESLint clean, `tsc` clean, and `next build` passes.
+- `deps:check` in the normal checkout: no new violations.
+
+**Remaining defects and limits, outside Phase 0, kept as notes:**
+
+- #5 answers a clarification with another clarification, and #4 offers a chip for a report that does not exist.
+- The chart's inbound KPI shows "+7963,3%" against a period before the business started.
+- "Vazhdo bisedën e fundit" pointed to a 49-minute-old conversation, not the latest one.
+- At 375 px, the composer's send and mic buttons are 34 px, "Bisedë e re" is 32 px and "Kopjo" is 26 px, all under 44 px.
+- A starter fills the composer instead of sending.
+- U5 (a count question gets 7 cards) and U6 (values through a dropdown) are unchanged.
+
+**Verdict: CONDITIONAL PASS.**
+
+- **Met:** the crash class (F2) is gone in the sample; numbers are correct; there are no invented or unfiltered-as-filtered results; the surface renders and persists; chips send once; the history is intact; mobile and dark mode work.
+- **Conditions:**
+  - (a) deploy the two fixes and re-check the starter live;
+  - (b) repeat the check with a non-admin owner account;
+  - (c) measure the interruption rate and `search:unexpected` over a week of production;
+  - (d) see a real `read_failed` and its retry when one happens naturally.
+
+Capability ratings were not raised.
+
+### 19.12 Step 1a: implementation proposal (not started) [P, facts V by code read]
+
+**Goal.** The planner can read the stored intelligence that already exists and combine it with what it reads
+today, inside the same loop, with citations. Step 1a adds no analytics (that is 1b), no new storage, no new
+reasoning stage and no new model call per turn.
+
+**Sources still not readable by the planner, and what to reuse:**
+
+| Reader kind | Existing service / table (reused, not copied) | Gate: the switch that produces the data [A: only `learning_reflection` was checked in code] |
+|---|---|---|
+| `understanding` (one conversation understood, with message citations) | `business_attention_understandings` read through `attention-understanding-service.ts` (`fromRow`, `caseState`) | module `inbox`; P2A/2B on |
+| `follow_up` (open items with their reading) | `loadAttention(slug, request)` in `attention.ts` | attention on |
+| `discovery` (P3, support counts and citations) | `loadFindings(slug, request)` in `attention-findings-service.ts` | P3 on |
+| `outcome` (P5, measured result of an action) | `business_action_outcomes` with `ownerAction` / `evaluateActions` in `proactive-actions-service.ts` and `action-outcomes-service.ts` | P5 on |
+| `experience` (counts of proposed, approved, done, measured) | `readExperienceInput` + `summarizeExperience` (`learning-service.ts`, `experience.ts`) | `learning_reflection` |
+| `lesson` (lessons with their evidence) | `business_learning_notes` as the Learning panel reads it | `learning_reflection` |
+| `order_detail` (items and timeline of one order) | `order_items`, `order_changes`, `order_shipments`; status meaning from `ORDER_STATUSES`, `fulfillment-view.ts`, `external-status.ts` (§19.4) | module `orders` |
+
+**Registry.** `src/lib/business-assistant/readers.ts` holds one entry per kind: `{ kind, module, enabled(access),
+args: Zod, read(access, args) → ReaderResult }`.
+
+- `ReaderResult = { kind, asOf, complete, facts: [{ id, text, values }], citations: [{ type, id, at }] }`.
+- The current operational kinds (`order`, `customer`, `conversation`, `plan`, `training`, `question`, `channel`) become entries that wrap `searchOperations` unchanged, so their behaviour and characterization stay the same.
+- `runSearch` dispatches through the registry, keeping `MAX_SEARCHES`, `searchKeys`, `earlierSearchResults`, the `unsupported_search` repair and the `effect` mark (a reader never marks an effect).
+
+**Discovery by the model.** The `search` action's `kind` becomes an enum built per turn from the entries enabled
+for this business and owner, with the same technique as `compositionContract`. A one-line description per
+entry is generated from the registry into the planner input, not hand-written into the prompt, so a disabled
+reader is never offered. An unknown kind still goes through the existing repair.
+
+**Combining evidence.** The loop is unchanged: up to 3 reads per turn, each result kept, with up to 5 attempts.
+A "why did orders fall" turn reads `follow_up` + `discovery` + `outcome`. Each fact goes into context with its kind,
+time and citation. The model answers from those facts only and says when a link is only one in time (the P5
+rule). Recommending stays an answer, and acting stays the existing `prepare → preview → confirm` path.
+
+**Budgets.**
+
+- Each reader returns at most 10 facts, citations of at most 200 characters each, and no raw rows. This is about 1,500 tokens per read and at most about 4,500 per turn.
+- The registry description adds about 300 tokens per turn. It is placed after the cached prefix, and the cached share is checked before and after (memory: cached tokens).
+- A turn that needs more says what it did not read (`search_limit`).
+
+**Tenant isolation and owner authorization.**
+
+- Readers take `access` from `operationActor` (business resolved on the server from slug and user, plus the module check). They never take a business id from the model. Every query filters by `access.businessId`.
+- Readers that wrap route loaders (`loadAttention`, `loadFindings`) pass the owner's request, so they keep their own owner checks.
+- Tests run per reader with an owner JWT: owner of A reads A; A asking for B's id gets `not_found`; no module is refused; a revoked membership is refused.
+- The live check uses a **non-admin** owner account, because admin access bypasses membership (§19.11).
+
+**Citations and provenance.**
+
+- Facts keep the ids of the stored rows (understanding id, message ids, finding id, outcome id).
+- The answer carries them as the existing `Provenance` of the presentation protocol, so a cited fact can be opened.
+- A number in the answer must come from a fact of the turn.
+
+**Expected impact.**
+
+- These questions become answerable from stored evidence: "what are customers asking about", "what needs my attention and why", "did my change to X help", "what have you learned about my business", "what is in order N / where is it".
+- These stay declined until 1b: "this month", "top products", "top customers", "revenue this week" and the other questions of §19.11.
+
+**Acceptance tests.**
+
+- Reader unit tests on fixtures: exact facts, an empty state, and a disabled gate.
+- The owner-auth suite above.
+- `plan-request` characterization unchanged for the existing kinds.
+- The existing `search-repair` tests still pass.
+- An AIB synthetic scenario per reader ("why", "what changed", "what should I do") with grounded citations. The run is local; a paid model run needs approval.
+- Live and read-only in Zana with a non-admin owner: the same 5 questions, each answer citing stored rows, and 0 numbers that are not in the facts.
+
+**Scope.** About 7 readers, the registry, the per-turn enum, generated descriptions and tests: about one week.
+There is no migration if each reader is gated by the switch of the feature that produces its data.
+
+**Dependencies and open decisions:**
+
+1. The uncommitted search-loop work (`MAX_SEARCHES`, `earlierSearchResults`, stage codes) should land first, since Step 1a builds on it.
+2. Gating: reuse the existing feature switches (no migration, proposed) or add an `assistant_readers` column (§19.7, needs a migration).
+3. `order_detail` must import the lifecycle definitions; coordinate with `origin/claude/order-change-requests-wip` before it lands.
+4. A non-admin owner test account for Zana.
+5. Budget for the paid selection eval (§19.6).
