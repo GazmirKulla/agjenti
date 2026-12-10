@@ -487,7 +487,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       return RETRY;
     }
     if (rawProposal && typeof rawProposal === "object" && e instanceof AssistantError) {
-      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" ? "invalid_search" : `invalid_proposal: ${e.message}`, rawProposal);
+      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" ? searchDiagnostic(rawProposal) : `invalid_proposal: ${e.message}`, rawProposal);
       return RETRY;
     }
     if (e instanceof AssistantError) throw e;
@@ -495,6 +495,19 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       "Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.",
     );
   }
+}
+
+/**
+ * Why a search proposal was refused. A reader search outside its contract gets the reader's own contract and the
+ * schema's issues (readerArgs), so the model can correct the argument; any other search keeps invalid_search.
+ */
+function searchDiagnostic(raw: unknown): string {
+  const changes = (raw as { changes?: unknown }).changes;
+  if (!Array.isArray(changes)) return "invalid_search";
+  const search = Object.fromEntries(changes.filter((c): c is { field: string; value: string } => typeof c?.field === "string" && typeof c?.value === "string").map(c => [c.field, c.value]));
+  if (!isReaderKind(search.kind)) return "invalid_search";
+  const checked = readerArgs(search.kind, search);
+  return checked.ok ? "invalid_search" : `unsupported_search: ${checked.reason}`;
 }
 
 // Only the model-authored caption uses Markdown. Server outcomes and operation fields stay literal.

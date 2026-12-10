@@ -213,3 +213,13 @@ it("puts a customer's exact words in the reply only through the server's quote, 
   expect(message).not.toContain("[q");
   expect(blocks).toContainEqual(expect.objectContaining({ type: "metrics", title: "Burimet" }));
 });
+
+it("tells the model the reader's own contract when an argument is outside it, so the next proposal can read", async () => {
+  m.model.mockReset();
+  m.model.mockResolvedValueOnce(search("lesson", { status: "accepted" })).mockResolvedValueOnce(search("lesson", { state: "accepted" })).mockResolvedValueOnce(answer("ok"));
+  await planRequest(access(), "pyetje", []);
+  const repair = inputOf(1).data.proposalRepair;
+  expect(repair.diagnostic).toMatch(/^unsupported_search: A lesson search takes .*"state"/);
+  expect(repair.diagnostic).toContain("status");
+  expect(inputOf(2).data.searchResult).toMatchObject({ kind: "lesson", status: "read" });
+});
