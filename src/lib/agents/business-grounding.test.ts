@@ -137,6 +137,23 @@ it("gives the agent an item's own fields in words and hides sold items", async (
   expect(r.products.records[0]).not.toHaveProperty("attributes");
 });
 
+it("gives a product whose variants differ in price their real range, not one from-price per piece", async () => {
+  // Zana Store, 2026-12-10: "from 2200 ALL per piece" was quoted for every format, A3 at 2700 included.
+  const tables: Record<string, unknown> = {
+    products: { data: [{ id: "p1", name: "Puzzle", price_amount: 2200, price_mode: "from", price_unit: "copë", currency: "ALL", item_kind: "product" }], count: 1, error: null },
+    businesses: { data: { product_fields: [{ key: "format", label: "Formati", type: "select", variant: true }] }, error: null },
+    product_variants: { data: [{ product_id: "p1", options: { format: "A4 - 24 copëza" }, price_amount: 2200, is_active: true }, { product_id: "p1", options: { format: "A3 - 48 copëza" }, price_amount: 2700, is_active: true }], error: null },
+  };
+  const from = (table: string) => {
+    const query: Record<string, unknown> = {};
+    Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query,
+      limit: async () => tables[table], maybeSingle: async () => tables[table] });
+    return query;
+  };
+  const r = await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"]);
+  expect(r.products.records[0]).toMatchObject({ price_mode: "range", price_amount: 2200, price_max: 2700, variants: "Formati A4 - 24 copëza: 2200 ALL; Formati A3 - 48 copëza: 2700 ALL" });
+});
+
 it("gives the agent the business's own fields and each variant with its price", async () => {
   const tables: Record<string, unknown> = {
     products: { data: [{ id: "p1", name: "Libri", price_amount: 500, currency: "ALL", item_kind: "product", attributes: { druri: "Ah" } }], count: 1, error: null },

@@ -99,7 +99,13 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
-  const { other_prices, ...shown } = rest;
+  const { other_prices, ...listed } = rest;
+  // Variants with different prices: the product's one price ("from 2200 per piece") is only the cheapest, and the
+  // agent quoted it for every variant (Zana Store, 2026-12-10: A3 at 2700 offered as "from 2200"). The product
+  // then carries the variants' real range; each variant's own price stays in variants.
+  const prices = own.filter(v => v.is_active && typeof v.price_amount === "number" && Number.isFinite(v.price_amount)).map(v => v.price_amount as number);
+  const shown = prices.length && Math.min(...prices) !== Math.max(...prices) && listed.price_mode !== "request"
+    ? { ...listed, price_mode: "range" as const, price_amount: Math.min(...prices), price_max: Math.max(...prices) } : listed;
   const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, extras.fields);
   return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(agent_orders === false ? { ordering: "information_only" as const } : {}), ...(photos ? { photos } : {}) };

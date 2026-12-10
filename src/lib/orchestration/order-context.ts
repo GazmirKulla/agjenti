@@ -233,7 +233,7 @@ export function composeOrderQuantity(definition: ProcessDefinition, unit: string
   composed.fields.push({ ...quantityField, label });
   insertAfterProduct(definition, composed, (selectorId, destination) => {
     const id = `quantity_${digest([selectorId, orderQuantityField]).slice(0, 16)}`;
-    composed.steps.push({ id, kind: "collect", fieldId: orderQuantityField, prompt: `How much, in ${unit}? Parts of a ${unit} are allowed only when it is a measure that can be divided (a length, weight, area or volume); a unit counted in whole pieces takes a whole number.`, next: destination });
+    composed.steps.push({ id, kind: "collect", fieldId: orderQuantityField, prompt: `How much of this product, in ${unit}? Parts of a ${unit} are allowed only when it is a measure that can be divided (a length, weight, area or volume); a unit counted in whole pieces takes a whole number. Ask it as how many of the product by its name (how many puzzles, how many shirts), never with the unit word alone: the customer must not mistake it for one of the product's own choices (a number of pieces in it, a size).`, next: destination });
     return id;
   });
   addToReview(definition, composed, [orderQuantityField]);
