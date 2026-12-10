@@ -134,6 +134,21 @@ export async function evaluateActions(businessId: string, actions: OutcomeAction
   return result;
 }
 
+/**
+ * The latest stored outcome of each of these actions, as the daily job and the owner's reads recorded it; nothing is
+ * evaluated or written here, so a reader can show what was measured without changing it. Missing table: none stored.
+ */
+export async function readStoredOutcomes(businessId: string, actionIds: string[], db: SupabaseClient = createServiceSupabase()): Promise<Map<string, OutcomeEntry>> {
+  const latest = new Map<string, OutcomeEntry>();
+  if (!actionIds.length) return latest;
+  const stored = await db.from("business_action_outcomes").select("action_id,execution,effect,situation,verdict,sufficient,coverage,reasons,evaluated_at")
+    .eq("business_id", businessId).in("action_id", actionIds).order("evaluated_at", { ascending: false }).limit(actionIds.length * HISTORY);
+  if (stored.error && missingRelation(stored.error.code)) return latest;
+  if (stored.error) throw new Error("outcome_history_unavailable");
+  for (const row of (stored.data ?? []) as Record<string, unknown>[]) if (!latest.has(String(row.action_id))) latest.set(String(row.action_id), entryOf(row));
+  return latest;
+}
+
 const ACTION_COLUMNS = "id,state,operation,input,source_kind,source_id,receipt_id,executed_at,decided_at";
 
 /** The daily job: every business with proactive actions on, its actions still observed. */

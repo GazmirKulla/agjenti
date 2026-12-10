@@ -1034,3 +1034,41 @@ There is no migration if each reader is gated by the switch of the feature that 
 3. `order_detail` must import the lifecycle definitions; coordinate with `origin/claude/order-change-requests-wip` before it lands.
 4. A non-admin owner test account for Zana.
 5. Budget for the paid selection eval (§19.6).
+
+### 19.13 Step 1a: local implementation and deterministic validation (2026-12-11) [V locally; model eval not run]
+
+Branch `feat/assistant-step1a` (worktree), not merged, not deployed. Phase 0 stays a conditional pass (§19.11): owner-level live acceptance and a week of production interruption data are still open.
+
+**Foundation.** The uncommitted search-loop work (`MAX_SEARCHES` = 3, `earlierSearchResults`, `failure-stage.ts`, search repair) was reviewed and committed alone as `f47f0a8a`. Step 1a is uncommitted on top of it.
+
+**What was built.**
+
+- `src/lib/business-assistant/readers.ts`: one typed registry of 7 read-only readers: `follow_up` (`loadAttention`), `discovery` (`loadFindings`), `understanding` (`business_attention_understandings` + `fromRow`), `action_outcome` (`business_proposed_actions` + new read-only `readStoredOutcomes`), `experience` and `lesson` (`loadLearning`), `order_detail` (`orderFacts`, `orderItemSummary`, `order_changes`, `readShipment`). Arguments are Zod contracts; the catalog the model reads is generated from them (about 2.1k characters per request).
+- Every fact carries `class` (verified, customer_declared, ai_interpretation, recurring_observation, hypothesis, measured_outcome, lesson), `standing` (current, stale, superseded, incomplete), time and a server-built citation. Evidence per turn is capped at 4,500 estimated tokens; what is left out is reported (`evidence_budget`).
+- `citations.ts`: `[cN]` markers in the reply become numbered references with a "Burimet" list (existing metrics block, in-panel links); a marker no reader gave is removed and counted as fabricated.
+- Authorization: scope comes from the route (`Access.session`: slug + request), never from model arguments. Home sources go through `ownerAccess` (membership + `inbox` module) and must resolve to the same business and person; `order_detail` goes through `operationActor`. A foreign id reads as `not_found`.
+- Telemetry: capability events `assistant.reader` (status, ms, reason) and `assistant.planning` (answered/gave_up, ms, reads); a `[assistant.planning]` log line with model calls, tokens (input/output/cached), searches, evidence tokens, repeated/limit counts, cited/fabricated. Codes and numbers only. Durable per-turn tokens would need a migration (not done).
+- Prompt: one generic paragraph appended after the cached prefix (readers, evidence classes, cite markers, untrusted content, correlation ≠ causation, no totals from partial results).
+
+**Deviations from §19.12.**
+
+1. Operational kinds were not moved into the registry; `searchContext` runs them unchanged. One behaviour change: an operational search of a module the business turned off (`orders`, `customers`, `knowledge`) now returns `module_off` instead of reading.
+2. `search.kind` is not a per-turn enum in the response schema; readers are offered through the generated `input.readers` catalog (keeps the schema and cached prefix stable). An unknown or off reader goes through the existing repair.
+3. Gates reuse the producer switches (`attention_findings`, `attention_understanding`, `proactive_actions`, `learning_reflection`) plus the module; no migration.
+4. Reads stay sequential (one search per model step); concurrent reads would need the model to request several at once, which the loop does not support. Not changed.
+5. The 3-read limit was kept; no evidence yet that multi-source questions need more.
+
+**Verified (local).**
+
+- Full suite: 543 files, 4,216 tests pass. TypeScript, ESLint clean. AIB smoke 94 pass. `next build` passes. `deps:check` reports only `transcription.ts → openai`, the same worktree artifact as §19.11 (`node_modules` is a symlink to the main checkout); the file is unchanged.
+- Characterization: all 32 `plan-request` scenarios identical once the readers catalog key is excluded (only input hashes changed).
+- `readers.test.ts` (16 tests, Supabase stub that throws on any write): authorization through the route, revoked membership, foreign slug, module off, producer switch off, cross-tenant order, evidence classes, injected text kept as data, per-person readings, outcomes read without evaluating, budget, search identity, contracts, citations.
+- Deterministic eval on real data (`benchmark/assistant-step1a`, write-blocking guard, non-admin owner fixture): 27/27 checks. Items, totals, website status and history of Zana's 4 latest orders equal SQL; cross-tenant order and conversation ids not found; findings, readings, actions and lessons match stored rows; learning off for "Dyqani Test" reads `switched_off`; Dyqani's owner with Zana's slug is `denied`; zero writes.
+
+**Not verified.**
+
+- Reader selection, factual accuracy, citations and uncertainty with the real model (36 questions in `questions.ts`, sq/en/it, empty/stale/contradictory/injected/off/unauthorized). Needs the paid run.
+- Live acceptance with a real non-admin owner session (the eval uses a controlled fixture).
+- Staff role: production has only `owner` rows; readers rely on membership + module checks, as the panel does.
+
+**Production data note.** Zana has 1 discovery run, no lessons and no executed actions, so learning/outcome questions test the empty case only.

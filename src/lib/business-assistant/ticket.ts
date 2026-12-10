@@ -12,6 +12,9 @@ export type Access = {
   businessId: string;
   modules: string[];
   catalogSource: string;
+  /** The owner's own request and the business slug it named, set by the route: the readers authorize through them with
+   * the panel's own checks (readers.ts). Request-scoped; never persisted or included in model input. */
+  session?: { slug: string; request: Request };
 };
 /** The confirmation the Assistant encrypts into a token for the owner; it opens only for the same user and business before it expires. */
 export type Ticket = {

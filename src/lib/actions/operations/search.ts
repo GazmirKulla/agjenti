@@ -38,6 +38,10 @@ export function orderSummary(lines: OrderLine[], complete: boolean) {
   return { counted: lines.length, complete, byStatus, byCurrency, firstAt, lastAt };
 }
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
+/** The workspace module an operational kind reads (null: the business's own channels, read for every module); undefined when it is not one. */
+export function operationalSearchModule(kind: string): string | null | undefined {
+  return kind === "channel" ? null : Object.hasOwn(sources, kind) ? sources[kind as keyof typeof sources].module : undefined;
+}
 /** Fields an operational search reads; filters, grouping and sorting exist for products only (product-query.ts). */
 export const OPERATIONAL_SEARCH_FIELDS = ["kind", "query", "offset", "customer_id", "status"] as const;
 /**

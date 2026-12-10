@@ -71,6 +71,7 @@ async function handlePOST(request: Request) {
       businessId: membership.business.id,
       modules: profile.enabledModules,
       catalogSource: membership.business.catalog_source,
+      session: { slug, request },
     };
     if (request.headers.get("content-type")?.startsWith("multipart/form-data;")) {
       const { file } = await readAudioForm(request);

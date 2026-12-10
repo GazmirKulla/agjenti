@@ -56,6 +56,8 @@ import {
 import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
+import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
+import { applyCitations } from "./citations";
 import {
   actions,
   fields,
@@ -162,6 +164,9 @@ export async function searchContext(access: Access, p: Proposal, productSetup?: 
     const unsupported = Object.entries(search).filter(([field, value]) => !(OPERATIONAL_SEARCH_FIELDS as readonly string[]).includes(field)
       && !["", "[]", "{}", "null"].includes(String(value ?? "").replace(/\s+/g, ""))).map(([field]) => field);
     if (unsupported.length) throw new OperationError(`A ${kind} search reads only ${OPERATIONAL_SEARCH_FIELDS.join(", ")}; ${unsupported.join(", ")} is not available for it (no date range, grouping or sorting).`, "invalid_input");
+    // A section turned off for this business is not read for the Assistant either (it was read before Step 1a).
+    const section = operationalSearchModule(kind);
+    if (section && !access.modules.includes(section)) return { kind, status: "module_off", module: section, rows: [], note: "This section is turned off for the business: nothing was read." };
     return searchOperations(access.businessId, access.userId, search as { kind: string; query?: string }, access.accessToken);
   }
   if (kind === "product" && (search.filters || search.group_by || search.sort)) {
@@ -233,6 +238,8 @@ type Planning = {
   repairs: { workflow: number; proposal: number };
   /** Every search this request ran, by its normalized changes: none runs twice, and their number is bounded. */
   searchKeys: string[]; resultBlocks: DataBlock[];
+  /** Step 1a: the evidence this turn's readers returned and what the turn cost (codes and numbers only, for tracking). */
+  readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
 };
 /** Searches one request may run; then the model answers from what they returned. */
 export const MAX_SEARCHES = 3;
@@ -438,6 +445,8 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         now: new Date().toISOString(),
         timezone: planning.timezone,
         data: context,
+        // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
+        readers: readerCatalog(access),
         uiContext: ui ? {...ui, selectedEntity: planning.selectedForModel} : undefined,
         history: planning.history,
         request: text,
@@ -463,6 +472,10 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         },
       },
     });
+    planning.usage.calls++;
+    planning.usage.input += response.usage?.input_tokens ?? 0;
+    planning.usage.output += response.usage?.output_tokens ?? 0;
+    planning.usage.cached += response.usage?.input_tokens_details?.cached_tokens ?? 0;
     if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
     rawProposal = JSON.parse(response.output_text);
     const proposal = readProposal(rawProposal);
@@ -486,10 +499,14 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
 
 // Only the model-authored caption uses Markdown. Server outcomes and operation fields stay literal.
 function finish(planning: Planning, proposal: Proposal, result: PlanResult): PlanResult {
+  const reply = result.message === proposal.message && !result.saved;
+  // A reply's cite markers become references to records this turn's readers returned; any other marker is removed.
+  const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers) : null;
+  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated });
   return {
     ...result,
-    ...(result.message === proposal.message && !result.saved
-      ? formatOwnerReply(result.message, proposal.action === "clarify" ? planning.resultBlocks : []) : {}),
+    ...(reply
+      ? formatOwnerReply(cited?.message ?? result.message, proposal.action === "clarify" ? [...planning.resultBlocks, ...(cited?.block ? [cited.block] : [])] : []) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
   };
 }
@@ -615,14 +632,31 @@ async function planWorkflow(planning: Planning, proposal: Proposal): Promise<Ste
 /** A search runs on the server and its result joins the context for the next attempt; the same search twice is a repair. */
 async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> {
   // The same search twice in one request returns the same server facts: point the model at the result it already has.
-  const searchKey = JSON.stringify([...proposal.changes].sort((x, y) => x.field.localeCompare(y.field)));
+  // Identity by the checked arguments: the same reader asked the same thing in other words is the same search.
+  const searchKey = searchIdentity(proposal.changes);
   if (planning.searchKeys.includes(searchKey) || planning.searchKeys.length >= MAX_SEARCHES) {
-    repairProposal(planning, planning.searchKeys.includes(searchKey) ? "repeated_search" : "search_limit", proposal);
+    const repeated = planning.searchKeys.includes(searchKey);
+    planning.readers[repeated ? "repeated" : "limited"]++;
+    void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.reader", point: repeated ? "repeated" : "limit", mode: "live",
+      ref: String(proposal.changes.find(c => c.field === "kind")?.value ?? "unknown").slice(0, 40) }]);
+    repairProposal(planning, repeated ? "repeated_search" : "search_limit", proposal);
+    return RETRY;
+  }
+  const search = Object.fromEntries(proposal.changes.map(c => [c.field, c.value]));
+  // A reader whose arguments do not fit its contract goes back to the model with the contract, like any invalid search.
+  const checked = isReaderKind(search.kind) ? readerArgs(search.kind, search) : null;
+  if (checked && !checked.ok) {
+    repairProposal(planning, `unsupported_search: ${checked.reason}`, proposal);
     return RETRY;
   }
   planning.searchKeys.push(searchKey);
-  let searched: Awaited<ReturnType<typeof searchContext>>;
-  try { searched = await atStage("search", () => searchContext(planning.access, proposal, planning.productSetup)); }
+  planning.readers.kinds.push(String(search.kind ?? "unknown").slice(0, 40));
+  let searched: Awaited<ReturnType<typeof searchContext>> | Awaited<ReturnType<typeof runReader>>;
+  try {
+    searched = checked?.ok
+      ? await atStage("search", () => runReader(planning.access, search.kind, checked.args, planning.readers))
+      : await atStage("search", () => searchContext(planning.access, proposal, planning.productSetup));
+  }
   catch (error) {
     // A search the server cannot run as asked goes back to the model with the reason, like any invalid proposal.
     if (!(error instanceof OperationError) || error.code !== "invalid_input") throw error;
@@ -734,13 +768,41 @@ export async function planRequest(
   if (!process.env.OPENAI_API_KEY)
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences));
-  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [] };
+  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 } };
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 45_000,
     maxRetries: 0,
   });
   const registeredOperations = new Set(assistantOperationCatalog().map(operation => operation.key));
+  const started = Date.now();
+  // Null while it runs: an interruption is tracked as assistant.turn, not here.
+  let answered: boolean | null = null;
+  try {
+    const step = await planAttempts(planning, client, ui, registeredOperations);
+    answered = step !== null;
+    return step ?? {
+      message:
+        "Nuk arrita ta përcaktoj veprimin. Më trego emrin e rrjedhës ose elementit dhe ndryshimin që dëshiron.",
+    };
+  } finally {
+    trackPlanning(planning, answered, Date.now() - started);
+  }
+}
+
+/** Codes and numbers only: never the request, a reply or anything a reader returned. */
+function trackPlanning(planning: Planning, answered: boolean | null, ms: number) {
+  const { readers, usage } = planning;
+  if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
+    durationMs: ms, ref: `reads:${readers.reads.length}` }]);
+  console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
+    tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
+    reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
+    cited: readers.cited, fabricated: readers.fabricated }));
+}
+
+async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const flowId = ui?.workflowSelection?.flowId;
     const loadedGraph = (planning.context.workflow as WorkflowCard | undefined)?.workspace.graph;
@@ -751,10 +813,7 @@ export async function planRequest(
     const step = await atStage("proposal", () => handleProposal(planning, proposal, attempt, registeredOperations));
     if (step !== RETRY) return step;
   }
-  return {
-    message:
-      "Nuk arrita ta përcaktoj veprimin. Më trego emrin e rrjedhës ose elementit dhe ndryshimin që dëshiron.",
-  };
+  return null;
 }
 /** The same immutable configuration plan, now requiring review of authored content. */
 function configurationContentPreview(access: Access, plan: ConfigurationPlan): Promise<PlanResult> {

@@ -369,6 +369,14 @@ it("searches beyond the initial context using tenant-scoped escaped names", asyn
     }),
   ).rejects.toThrow();
 });
+it("does not read an operational section the business turned off", async () => {
+  const before = m.queries.length;
+  const off = await searchContext({ ...access, modules: ["products"] }, { action: "search", id: null, message: "", changes: [{ field: "kind", value: "order" }, { field: "query", value: "*" }] });
+  expect(off).toMatchObject({ kind: "order", status: "module_off", module: "orders", rows: [] });
+  const customers = await searchContext({ ...access, modules: ["products"] }, { action: "search", id: null, message: "", changes: [{ field: "kind", value: "customer" }, { field: "query", value: "Ana" }] });
+  expect(customers).toMatchObject({ status: "module_off", module: "customers" });
+  expect(m.queries.length).toBe(before);
+});
 it("allows read-only external catalog search for bindings while still blocking product mutations", async () => {
   const external = { ...access, catalogSource: "external" };
   m.responses.push({ data: [{ id, name: "Produkt i importuar" }], error: null });
