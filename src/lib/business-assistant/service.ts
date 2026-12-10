@@ -55,6 +55,7 @@ import {
 } from "@/lib/calendar/service";
 import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
+import { atStage } from "./failure-stage";
 import {
   actions,
   fields,
@@ -229,8 +230,12 @@ type Planning = {
   /** The business data the model plans from; repairs and search results are added to it between attempts. */
   context: Record<string, unknown>;
   selected?: Row; selectedForModel?: Row; selectedProducts: Row[]; productSetup?: ProductSetup; timezone: string;
-  repairs: { workflow: number; proposal: number }; lastSearchKey?: string; resultBlocks: DataBlock[];
+  repairs: { workflow: number; proposal: number };
+  /** Every search this request ran, by its normalized changes: none runs twice, and their number is bounded. */
+  searchKeys: string[]; resultBlocks: DataBlock[];
 };
+/** Searches one request may run; then the model answers from what they returned. */
+export const MAX_SEARCHES = 3;
 /** The attempt ends without a result: the model is asked again with what the server added to the context. */
 const RETRY = Symbol("retry");
 type Step = PlanResult | typeof RETRY;
@@ -406,12 +411,13 @@ function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknow
 // operation key) goes back to the model with the server's diagnostic, at most twice.
 function repairProposal(planning: Planning, diagnostic: string, rejected: unknown) {
   if (planning.repairs.proposal >= 2) throw new AssistantError(diagnostic.startsWith("invalid_proposal: ") ? diagnostic.slice("invalid_proposal: ".length)
-    : diagnostic === "invalid_search" || diagnostic === "repeated_search" ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe."
+    : ["invalid_search", "repeated_search", "search_limit"].includes(diagnostic) ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe."
     : diagnostic.startsWith("unsupported_search: ") ? "Këtë nuk mund ta llogaris me të dhënat që lexoj tani (p.sh. sipas periudhës ose renditjes). Provo një pyetje më të thjeshtë."
     : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.");
   planning.repairs.proposal++;
   planning.context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
-    ? "This exact search already ran; its result is data.searchResult. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
+    ? "This exact search already ran for this request; its result is in data.searchResult or data.earlierSearchResults. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
+    : diagnostic === "search_limit" ? "This request has used all its searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what they do not contain."
     : diagnostic.startsWith("unsupported_search: ")
     ? "The server cannot run this search as asked (see diagnostic). Run a search the diagnostic allows only if it can answer the request; otherwise answer now with action clarify from data you already have, saying plainly what cannot be computed. Never present an unfiltered result as filtered."
     : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations." };
@@ -450,7 +456,8 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
               (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
               !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
               !(action === "workflow_load" && context.workflow) &&
-              !(attempt >= 4 && ["search","workflow_load"].includes(action))),
+              !(attempt >= 4 && ["search","workflow_load"].includes(action)) &&
+              !(planning.searchKeys.length >= MAX_SEARCHES && action === "search")),
             Boolean(context.workflowRepair),
           ),
         },
@@ -607,15 +614,15 @@ async function planWorkflow(planning: Planning, proposal: Proposal): Promise<Ste
 
 /** A search runs on the server and its result joins the context for the next attempt; the same search twice is a repair. */
 async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> {
-  // The same search twice returns the same server facts: point the model at the result it already has.
+  // The same search twice in one request returns the same server facts: point the model at the result it already has.
   const searchKey = JSON.stringify([...proposal.changes].sort((x, y) => x.field.localeCompare(y.field)));
-  if (searchKey === planning.lastSearchKey) {
-    repairProposal(planning, "repeated_search", proposal);
+  if (planning.searchKeys.includes(searchKey) || planning.searchKeys.length >= MAX_SEARCHES) {
+    repairProposal(planning, planning.searchKeys.includes(searchKey) ? "repeated_search" : "search_limit", proposal);
     return RETRY;
   }
-  planning.lastSearchKey = searchKey;
+  planning.searchKeys.push(searchKey);
   let searched: Awaited<ReturnType<typeof searchContext>>;
-  try { searched = await searchContext(planning.access, proposal, planning.productSetup); }
+  try { searched = await atStage("search", () => searchContext(planning.access, proposal, planning.productSetup)); }
   catch (error) {
     // A search the server cannot run as asked goes back to the model with the reason, like any invalid proposal.
     if (!(error instanceof OperationError) || error.code !== "invalid_input") throw error;
@@ -624,6 +631,15 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
   }
   planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
   const shownAsTable = planning.resultBlocks.length > 0;
+  // Earlier results of this request stay facts the model can combine (a customer's id, then that customer's orders).
+  const earlier = planning.context.searchResult as Record<string, unknown> | undefined;
+  if (earlier) {
+    const { note: _note, display: _display, ...result } = earlier;
+    void _note; void _display;
+    planning.context.earlierSearchResults = [...(planning.context.earlierSearchResults as unknown[] | undefined ?? []), result];
+  }
+  if (planning.searchKeys.length >= MAX_SEARCHES)
+    planning.context.searchLimit = `This request has run its ${MAX_SEARCHES} searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what those results do not contain.`;
   planning.context.searchResult = { ...searched,
     ...(shownAsTable ? { display: "table" } : {}),
     note: `Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.${shownAsTable
@@ -631,15 +647,14 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
   return RETRY;
 }
 
-/** The row an update acts on, from the last search or the loaded records; the profile is the business itself. */
+/** The row an update acts on, from this request's searches or the loaded records; the profile is the business itself. */
 function expectedRow(planning: Planning, proposal: Proposal): Row {
   const kind = proposal.action.split("_")[0];
   const initial = planning.context[kind] as { rows: Row[] } | undefined;
-  const searched = planning.context.searchResult as
-    | { kind: string; rows: Row[] }
-    | undefined;
+  const searches = [planning.context.searchResult, ...(planning.context.earlierSearchResults as unknown[] | undefined ?? [])] as
+    ({ kind?: string; rows?: Row[] } | undefined)[];
   const expected = [
-    ...(searched?.kind === kind ? searched.rows : []),
+    ...searches.flatMap(searched => searched?.kind === kind ? searched.rows ?? [] : []),
     ...(initial?.rows ?? []),
   ].find(
     (row) =>
@@ -718,8 +733,8 @@ export async function planRequest(
   const ui = parseUIContext(uiContext);
   if (!process.env.OPENAI_API_KEY)
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
-  const read = await readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences);
-  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, resultBlocks: [] };
+  const read = await atStage("context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences));
+  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [] };
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 45_000,
@@ -731,9 +746,9 @@ export async function planRequest(
     const loadedGraph = (planning.context.workflow as WorkflowCard | undefined)?.workspace.graph;
     if (flowId && loadedGraph && (loadedGraph.version !== 2 || !loadedGraph.flows.some(flow => flow.id === flowId)))
       throw new AssistantError("Rrjedha e zgjedhur nuk ekziston më. Zgjidhe përsëri në editor.");
-    const proposal = await askModel(planning, client, attempt);
+    const proposal = await atStage("model", () => askModel(planning, client, attempt));
     if (proposal === RETRY) continue;
-    const step = await handleProposal(planning, proposal, attempt, registeredOperations);
+    const step = await atStage("proposal", () => handleProposal(planning, proposal, attempt, registeredOperations));
     if (step !== RETRY) return step;
   }
   return {

@@ -6,6 +6,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { executeTicket, openTicket, prepareBookingSelection, planRequest, type Access } from "./service";
 import { persistedTurn, PersistenceError, reassessPlan } from "./persistence";
 import { AssistantError } from "./model";
+import { atStage } from "./failure-stage";
 import { readPersonalAssistantName } from "./identity";
 import { loadBriefing } from "./briefing";
 import { briefingQuestion } from "./briefing-intent";
@@ -167,7 +168,7 @@ async function answerBriefing({ slug, request, access }: AssistantRequest, body:
   };
   if (!body.conversationId) return answer();
   return remindOnboarding(access, body.conversationId, await persistedTurn(access, body, { content: body.text.trim(), context, mode: "plan", readsUntilMarked: true },
-    async (_history, prior) => ({ ...await answer(), recoveryContext: prior?.context ?? context })));
+    async (_history, prior) => ({ ...await atStage("briefing", answer), recoveryContext: prior?.context ?? context })));
 }
 
 async function planMessage(req: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined) {
@@ -190,14 +191,14 @@ async function planInConversation({ slug, request, access }: AssistantRequest, b
     fingerprintData: [body.attachments ?? [], links],
   }, async (history, prior, preferences) => {
     if (!materials.length && !body.pendingToken) {
-      const chart = await reportChartQuestion(body.text.trim(), history);
-      if (chart) return { ...await orderChartReply(slug, chart, request), recoveryContext: prior?.context ?? context };
+      const chart = await atStage("chart", () => reportChartQuestion(body.text.trim(), history));
+      if (chart) return { ...await atStage("chart", () => orderChartReply(slug, chart, request)), recoveryContext: prior?.context ?? context };
     }
     // A complete current command starts its own review; an unrelated stale draft
     // must not prevent preparing it or silently substitute its old selection.
-    if (prior && !materials.length && await isIndependentRequest(body.text.trim(), prior.request, context)) { prior = undefined; preferences = {}; }
-    const continued = prior ? await continuePriorPlan(access, prior, context) : { prior, context };
-    const result = await planRequest(access, body.text.trim(), history, continued.context, body.pendingToken, materials, assistantName, continued.prior, preferences as Preferences);
+    if (prior && !materials.length && await atStage("relation", () => isIndependentRequest(body.text.trim(), prior!.request, context))) { prior = undefined; preferences = {}; }
+    const continued = prior ? await atStage("prior_plan", () => continuePriorPlan(access, prior!, context)) : { prior, context };
+    const result = await atStage("planner", () => planRequest(access, body.text.trim(), history, continued.context, body.pendingToken, materials, assistantName, continued.prior, preferences as Preferences));
     // The acknowledged write remains successful if refresh fails.
     if (result.saved) refreshDashboard(slug);
     return { ...result, recoveryContext: continued.context };

@@ -86,3 +86,34 @@ it("formats the owner's answer alongside verified search rows without changing t
   expect(result.choices).toEqual(["Shiko produktin", "Mbyll"]);
   expect(m.prepare).not.toHaveBeenCalled();
 });
+
+const searchOver = (pages: number) => ({ action: "search", changes: [{ field: "kind", value: "product" }, { field: "filters", value: JSON.stringify([{ field: "faqe", op: "gt", value: pages }]) }] });
+const actionsOf = (call: number) => m.model.mock.calls[call][0].text.format.schema.properties.action.enum as string[];
+
+it("keeps every search of the request for the model, so a later search does not erase what an earlier one found", async () => {
+  m.model.mockResolvedValueOnce(reply(searchOver(60))).mockResolvedValueOnce(reply(searchOver(100)))
+    .mockResolvedValueOnce(reply({ action: "clarify", changes: [], message: "A ka 120 faqe." }));
+  await planRequest(access, "cilat produkte kanë më shumë se 60 faqe, dhe më shumë se 100?", [], context);
+  const third = inputOf(2).data;
+  expect(third.searchResult).toMatchObject({ matchedCount: 1, note: expect.any(String) });
+  expect(third.earlierSearchResults).toEqual([expect.objectContaining({ matchedCount: 1, rows: [expect.objectContaining({ name: "A" })] })]);
+  expect(third.earlierSearchResults[0]).not.toHaveProperty("note");
+});
+
+it("does not run a search again later in the same request, even after a different one", async () => {
+  m.model.mockResolvedValueOnce(reply(searchOver(60))).mockResolvedValueOnce(reply(searchOver(100))).mockResolvedValueOnce(reply(searchOver(60)))
+    .mockResolvedValueOnce(reply({ action: "clarify", changes: [], message: "ok" }));
+  await planRequest(access, "sa produkte kanë më shumë se 60 faqe?", [], context);
+  expect(inputOf(3).data.proposalRepair).toMatchObject({ diagnostic: "repeated_search" });
+});
+
+it("runs at most three searches, then asks the model to answer from them", async () => {
+  m.model.mockResolvedValueOnce(reply(searchOver(10))).mockResolvedValueOnce(reply(searchOver(60))).mockResolvedValueOnce(reply(searchOver(100)))
+    .mockResolvedValueOnce(reply({ action: "clarify", changes: [], message: "ok" }));
+  const result = await planRequest(access, "sa produkte kanë më shumë se 10, 60 dhe 100 faqe?", [], context);
+  expect(actionsOf(2)).toContain("search");
+  expect(actionsOf(3)).not.toContain("search");
+  expect(inputOf(3).data.searchLimit).toEqual(expect.any(String));
+  expect(inputOf(3).data.earlierSearchResults).toHaveLength(2);
+  expect(blockCaption(result.message, result.blocks!)).toBe("ok");
+});

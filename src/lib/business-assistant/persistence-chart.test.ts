@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-const m=vi.hoisted(()=>({revision:1,titleGenerated:undefined as boolean | undefined,title:vi.fn(),write:vi.fn(),events:vi.fn()}));
+const m=vi.hoisted(()=>({revision:1,titleGenerated:undefined as boolean | undefined,failFinish:false,title:vi.fn(),write:vi.fn(),events:vi.fn()}));
 vi.mock("@/lib/conversations/semantic-title",()=>({semanticConversationTitle:m.title}));
 vi.mock("@/lib/business-assistant/service",()=>({openTicket:vi.fn(),loadSelectedContext:vi.fn()}));
 vi.mock("@/lib/tracking/events",()=>({recordCapabilityEvents:m.events}));
 vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
- m.write(args);if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
+ m.write(args);if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
 }})}));
 vi.mock("@/lib/supabase/server",()=>({createServerSupabase:async()=>({from:(table:string)=>{
  const result=()=>({error:null,data:table==="assistant_conversations"?{revision:m.revision,plan_revision:4,title_generated:m.titleGenerated}:table==="assistant_messages"?[]:{revision:4,snapshot:{version:1,request:"Change product",preview:{title:"Pending review",fields:[]}},preferences:{}}});
@@ -49,7 +49,7 @@ it("records why a request was interrupted, as a code from the kind of error, and
  const { AssistantError } = await import("./model");
  const { PersistenceError } = await import("./persistence");
  const cases: [Error, string][] = [[new AssistantError("Kërkesë e pavlefshme."), "assistant_refusal"], [new PersistenceError("Biseda ndryshoi.", 409), "stale"],
-  [Object.assign(Error("rate limited"), { status: 429 }), "provider_429"], [new TypeError("x is undefined"), "unexpected"]];
+  [Object.assign(Error("rate limited"), { status: 429 }), "request:provider_429"], [new TypeError("x is undefined"), "request:unexpected"]];
  vi.spyOn(console, "error").mockImplementation(() => undefined);
  for (const [error, reason] of cases) {
   m.write.mockClear(); m.events.mockClear(); m.revision = 1;
@@ -78,4 +78,19 @@ it("tells a failed turn that only read (safe to ask again) from one that may hav
  expect(await fail({ readsUntilMarked: true }, async () => { markPossibleEffect(); return broken(); })).toEqual({ outcome: undefined, point: "interrupted" });
  // A turn that does not declare itself read-only (confirming, booking, onboarding) is always uncertain.
  expect(await fail({}, broken)).toEqual({ outcome: undefined, point: "interrupted" });
+});
+
+it("names the step of an interruption the code did not expect: the step that threw, or storing the reply", async () => {
+ const { atStage } = await import("./failure-stage");
+ vi.spyOn(console, "error").mockImplementation(() => undefined);
+ const turn = (run: () => Promise<{ message: string }>) => persistedTurn({ businessId: "b", userId: "u", modules: [], catalogSource: "internal" },
+  { conversationId: "00000000-0000-4000-8000-000000000001", requestId: "00000000-0000-4000-8000-000000000005", revision: 1 }, { mode: "plan", content: "Kërkesë" }, run);
+ m.events.mockClear(); m.revision = 1;
+ // The innermost step names it, even when outer steps wrap it.
+ await expect(turn(() => atStage("planner", () => atStage("search", async () => { throw new TypeError("rows is undefined"); })))).rejects.toThrow("rows is undefined");
+ expect(m.events).toHaveBeenCalledWith([expect.objectContaining({ capability: "assistant.turn", point: "interrupted", reason: "search:unexpected" })]);
+ m.events.mockClear(); m.revision = 1; m.failFinish = true;
+ await expect(turn(async () => ({ message: "Përgjigje" }))).rejects.toThrow("network dropped");
+ m.failFinish = false;
+ expect(m.events).toHaveBeenCalledWith([expect.objectContaining({ capability: "assistant.turn", point: "interrupted", reason: "storage:unexpected" })]);
 });

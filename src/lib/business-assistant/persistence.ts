@@ -1,6 +1,8 @@
 import { semanticConversationTitle } from "@/lib/conversations/semantic-title";
 import { recordSystem } from "@/lib/tracking/system-events";
 import { failureCode, logUnexpected } from "@/lib/tracking/failure";
+import { controlledReasons } from "@/lib/tracking/labels";
+import { stageOf } from "./failure-stage";
 import { storableBlocks } from "./blocks";
 import { trackBlockStorage } from "@/lib/tracking/assistant-events";
 import { readConfigurationProgress } from "@/lib/actions/operations/plans";
@@ -142,10 +144,13 @@ export async function persistedTurn(
     return { message: "Kjo kërkesë është trajtuar. U rikthye historia, pa përsëritur veprimin.",
       saved: previous.data.kind === "backend_outcome", recovered: true, persistence: view };
   }
+  // Past the request's own work, what remains is storing its reply.
+  let stored = false;
   const turn = { effect: !input.readsUntilMarked };
   try {
     const history = modelHistory(view.messages.filter(m => m.request_id !== requestId));
     const data = await withAssistantRequest(requestId, () => run(history, view.plan?.snapshot, view.plan?.preferences ?? {}), turn);
+    stored = true;
     const ticket = data.token ? openTicket(data.token, access) : undefined;
     const targetKind = ticket?.action.split("_")[0];
     const retained = retainedPlanForReply(view.plan?.snapshot, data);
@@ -195,7 +200,10 @@ export async function persistedTurn(
       : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
-    await recordSystem("assistant.turn", readOnly ? "read_failed" : "interrupted", { businessId: access.businessId, reason: failureCode(error), ref: requestId });
+    // A failure the code did not expect also names its step (search, planner, storage…), since its cause is otherwise only in the server log.
+    const code = failureCode(error);
+    const reason = controlledReasons.has(code) ? code : `${stageOf(error) ?? (stored ? "storage" : "request")}:${code}`;
+    await recordSystem("assistant.turn", readOnly ? "read_failed" : "interrupted", { businessId: access.businessId, reason, ref: requestId });
     throw error;
   }
 }

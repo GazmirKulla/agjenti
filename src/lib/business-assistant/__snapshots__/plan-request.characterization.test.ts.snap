@@ -1264,11 +1264,12 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 2,
-      "hash": "b4abf63e19f6c303",
+      "hash": "fa51931d91521d18",
       "keys": [
         "businessSettings",
         "capabilities",
         "capabilityDefinitions",
+        "earlierSearchResults",
         "knowledge",
         "ownerOperations",
         "product",
@@ -1307,15 +1308,17 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 1,
-      "hash": "78966d2812484d18",
+      "hash": "d619794f5600044e",
       "keys": [
         "businessSettings",
         "capabilities",
         "capabilityDefinitions",
+        "earlierSearchResults",
         "knowledge",
         "ownerOperations",
         "product",
         "productFields",
+        "searchLimit",
         "searchResult",
         "workflowAuthoring",
       ],
@@ -1350,15 +1353,18 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 0,
-      "hash": "5f8e488213b23a2f",
+      "hash": "48dc9b5f42caa32a",
       "keys": [
         "businessSettings",
         "capabilities",
         "capabilityDefinitions",
+        "earlierSearchResults",
         "knowledge",
         "ownerOperations",
         "product",
         "productFields",
+        "proposalRepair",
+        "searchLimit",
         "searchResult",
         "workflowAuthoring",
       ],
@@ -1368,14 +1374,35 @@ exports[`five searches use every attempt 1`] = `
       ],
       "repairs": {
         "configuration": undefined,
-        "proposal": undefined,
+        "proposal": {
+          "diagnostic": "search_limit",
+          "instruction": "This request has used all its searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what they do not contain.",
+          "rejected": {
+            "action": "search",
+            "changes": [
+              {
+                "field": "kind",
+                "value": "knowledge",
+              },
+              {
+                "field": "query",
+                "value": "d",
+              },
+            ],
+            "choices": [],
+            "id": null,
+            "message": "Në rregull.",
+            "planRelation": null,
+            "requestedText": "Kërkesa e pronarit",
+          },
+        },
         "workflow": undefined,
       },
       "search": {
         "kind": "knowledge",
         "note": "Server result of the search you proposed for the current request. If it answers the request, reply now with action clarify and the answer in message; never repeat the same search.",
         "partial": false,
-        "query": "d",
+        "query": "c",
         "rows": [
           {
             "body": "9–17",
