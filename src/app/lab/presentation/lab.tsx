@@ -36,7 +36,7 @@ export function PresentationLab({ only, assistant, scenarios, composed, compatib
     {!only && <h1>Presentation lab</h1>}
     {!only && <nav aria-label="Rastet">{[...scenarios, composed].map(s => <a key={s.key} href={`#${s.key}`}>{s.title}</a>)}<a href="#assistant">Në Asistent</a><a href="#compat">Përputhshmëria v1</a><a href="#checks">Kontrollet</a></nav>}
     {show("assistant") && <article className="presentation-lab-case" id="assistant">
-      <header><h2>Në Asistent: raporti i porosive</h2><p>Përgjigjja e grafikut të porosive kur biznesi është te ASSISTANT_SURFACES: e ndërtuar nga orderReportSurface, ruajtur me blockReply dhe shfaqur nga AssistantMessageBody, si në panel.</p></header>
+      <header><h2>Në Asistent: raporti i porosive</h2><p>Përgjigjja e grafikut të porosive kur çelësi “Raporti i përbërë” është ndezur për biznesin: e ndërtuar nga orderReportSurface, ruajtur me blockReply dhe shfaqur nga AssistantMessageBody, si në panel.</p></header>
       <div className="presentation-lab-message assistant-message assistant-message-assistant">
         {assistant ? <AssistantMessageBody content={assistant.message} blocks={assistant.blocks} slug="lab" /> : <p role="alert">Sipërfaqja u refuzua.</p>}
       </div>

@@ -6,14 +6,14 @@
 
 /** The on/off switches saved through /features (one SQL function each). */
 export const featureSwitchIds = ["attention_findings", "proactive_actions", "action_continuations", "learning_reflection",
-  "reference_context", "reference_vision", "message_corrections"] as const;
+  "reference_context", "reference_vision", "message_corrections", "assistant_surfaces"] as const;
 export type FeatureSwitch = typeof featureSwitchIds[number];
 export const isFeatureSwitch = (value: unknown): value is FeatureSwitch => featureSwitchIds.includes(value as FeatureSwitch);
 
 /** Every feature shown, including the three attention controls that keep their own routes. */
 export type AgentFeature = FeatureSwitch | "attention_detectors" | "attention_understanding" | "attention_auto_reading";
 
-export type FeatureGroup = "notices" | "understands" | "acts" | "instagram";
+export type FeatureGroup = "notices" | "understands" | "acts" | "instagram" | "assistant";
 export type FeatureInfo = {
   group: FeatureGroup;
   /** `kinds`: chosen per kind of case (the three detectors) instead of on/off. */
@@ -37,6 +37,7 @@ export const featureGroups: Record<FeatureGroup, { title: string; description: s
   notices: { title: "Vëren", description: "Gjen çfarë kërkon vëmendjen e pronarit." },
   understands: { title: "Kupton", description: "Shpjegon rastin me AI, duke cituar bisedat dhe porositë." },
   acts: { title: "Propozon dhe mëson", description: "Përgatit veprime për pronarin dhe mëson nga rezultatet. Asgjë nuk ekzekutohet pa miratim." },
+  assistant: { title: "Asistenti i biznesit", description: "Si i tregon Asistenti pronarit të dhënat e biznesit në panel. Nuk ndryshon asgjë për klientët." },
   instagram: { title: "Instagram te agjenti i klientëve", description: "Bisedat i tregojnë gjithmonë postimin, reklamën dhe story-n; këta çelësa ndryshojnë vetëm përgjigjet e agjentit." },
 };
 
@@ -140,6 +141,16 @@ export const features: Record<AgentFeature, FeatureInfo> = {
     schedule: null, job: null,
     requires: null,
     when: "Kur agjenti u përgjigjet vetë klientëve dhe merr porosi.",
+  },
+  assistant_surfaces: {
+    group: "assistant", control: "switch", title: "Raporti i përbërë",
+    summary: "Grafiku i porosive te Asistenti tregon edhe totalet me ndryshimin nga periudha e mëparshme.",
+    does: "Kur pronari kërkon grafikun e porosive, Asistenti tregon porositë, mesazhet hyrëse dhe klientët e rinj të periudhës, secilin me ndryshimin nga periudha e mëparshme, pastaj grafikun. Të gjitha vlerat vijnë nga i njëjti raport; faqosjen e zgjedh serveri.",
+    shows: "Te Asistenti, në përgjigjen e grafikut të porosive. Me çelësin të fikur mbetet vetëm grafiku.",
+    price: "Pa AI shtesë", paid: false, cost: "Pa thirrje shtesë me AI; lexon të njëjtin raport.",
+    schedule: null, job: null,
+    requires: null,
+    when: "Kur pronari i kërkon raportet te Asistenti dhe do ta shohë periudhën krahasuar me atë të mëparshme.",
   },
 };
 export const featureIds = Object.keys(features) as AgentFeature[];

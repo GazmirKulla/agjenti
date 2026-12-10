@@ -3,20 +3,21 @@
  * against the period before it, and the daily orders as a chart. Every number comes from the one report the reply
  * already reads (business_report returns both periods); the layout is chosen here, by code, not by a model.
  *
- * Off unless the business is listed in ASSISTANT_SURFACES (business ids, comma-separated): a server setting, no
- * migration. Without it, or if the surface does not pass validation, the reply keeps its version 1 chart.
+ * Off unless a platform admin switches it on for the business (Bizneset → Lejet → "Raporti i përbërë",
+ * businesses.assistant_surfaces). Off, or if the surface does not pass validation, the reply keeps its version 1 chart.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReportDay, ReportRange } from "@/lib/reports/model";
 import { metricChart, summarize } from "@/lib/reports/model";
 import { SURFACE_VERSION, type Surface } from "@/lib/presentation/protocol";
 import { readSurface } from "@/lib/presentation/validate";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Whether this business sees report surfaces. Format check only: an entry that is not a business id is ignored. */
-export function surfacesEnabled(businessId: string, setting = process.env.ASSISTANT_SURFACES): boolean {
-  if (!setting) return false;
-  return setting.split(",").map(v => v.trim().toLowerCase()).filter(v => UUID.test(v)).includes(businessId.toLowerCase());
+/** Whether this business sees report surfaces. A failed read, or a database without the migration (no column),
+ * reads as off: the reply keeps the plain chart. */
+export async function surfacesEnabled(db: SupabaseClient, businessId: string): Promise<boolean> {
+  const read = await Promise.resolve().then(() => db.from("businesses").select("assistant_surfaces").eq("id", businessId).maybeSingle())
+    .catch(() => null);
+  return !!read && !read.error && (read.data as { assistant_surfaces?: unknown } | null)?.assistant_surfaces === true;
 }
 
 type Report = { days: ReportDay[]; timezone: string; generatedAt: string };

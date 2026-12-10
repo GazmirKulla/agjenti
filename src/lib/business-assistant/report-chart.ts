@@ -71,9 +71,9 @@ export async function orderChartReply(slug: string, query: ReportChartRequest, r
     const summary = summarize(report.days, query.range, "orders");
     const chart = metricChart(summary, "Porosi të krijuara", report.timezone, query.kind);
     const text = `${summary.total} porosi të krijuara në ${query.range} ditët e fundit. Kontrolluar: ${shortDateTime(report.generatedAt, report.timezone)}.`;
-    // Listed businesses get the composed report (totals against the period before, then the chart); others, and
-    // any surface that does not validate, keep the version 1 chart.
-    const surface = surfacesEnabled(businessId) ? orderReportSurface(businessId, { ...report, generatedAt: report.generatedAt }, query.range, query.kind) : null;
+    // With the business's switch on, the composed report (totals against the period before, then the chart); off,
+    // and for any surface that does not validate, the version 1 chart.
+    const surface = await surfacesEnabled(identity.db, businessId) ? orderReportSurface(businessId, { ...report, generatedAt: report.generatedAt }, query.range, query.kind) : null;
     if (surface) {
       const reply = blockReply(text, [surface], businessId);
       if (reply.blocks.length) return { reportChart: true, ...reply };

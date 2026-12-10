@@ -230,7 +230,7 @@ export const businessCapabilities: CapabilityModule[] = [
       ["po", "Konfigurim në grup"],
       ["po", "Ndrysho një fushë"],
       ["po", "Publiko ose kthe në draft"],
-      ["pjes", "Grafikë të porosive të krijuara për 7, 30 ose 90 ditët e fundit, me tabelë dhe ruajtje në historik; i njëjti komponent si Raportet. Kërkon migrimin shared_report_chart_data; ende pa provë live me AI. Çelësi i tabelës është lart djathtas (Grafik / Tabelë). Me ASSISTANT_SURFACES (10 dhjetor, lokal, i fikur për çdo biznes) përgjigjja shton porositë, mesazhet hyrëse dhe klientët e rinj me ndryshimin nga periudha e mëparshme, nga i njëjti raport; faqosjen e zgjedh kodi, jo modeli. Pa provë në panel me të dhëna reale."],
+      ["pjes", "Grafikë të porosive të krijuara për 7, 30 ose 90 ditët e fundit, me tabelë dhe ruajtje në historik; i njëjti komponent si Raportet. Kërkon migrimin shared_report_chart_data; ende pa provë live me AI. Çelësi i tabelës është lart djathtas (Grafik / Tabelë). Me çelësin “Raporti i përbërë” te Bizneset → Lejet (10 dhjetor, i fikur për çdo biznes) përgjigjja shton porositë, mesazhet hyrëse dhe klientët e rinj me ndryshimin nga periudha e mëparshme, nga i njëjti raport; faqosjen e zgjedh kodi, jo modeli. Pa provë në panel me të dhëna reale."],
       ["pjes", "Numëron dhe krahason produktet në server. Kërkimet e reja shfaqin tabela të strukturuara. Tabelat Markdown shfaqen edhe në historik (deri në 60 rreshta, 12 kolona dhe buxhetin e tekstit); formati që zgjedh modeli nuk garantohet."],
       ["pjes", "Importi"],
       ["pjes", "Foto: vetëm me URL, pa ngarkim"],

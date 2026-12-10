@@ -12,12 +12,14 @@ const days = Array.from({ length: 14 }, (_, i) => ({ day: `2026-11-${String(i + 
   orders: i < 7 ? 1 : 2, inbound: i < 7 ? 10 : 5, aiReplies: 0, bookings: 0, customers: 2 }));
 const report = { days, timezone: "Europe/Tirane", generatedAt: "2026-11-25T08:30:00Z" };
 
-it("is on only for the businesses listed in the server setting", () => {
-  expect(surfacesEnabled(business, undefined)).toBe(false);
-  expect(surfacesEnabled(business, "")).toBe(false);
-  expect(surfacesEnabled(business, ` ${other} , ${business.toUpperCase()} `)).toBe(true);
-  expect(surfacesEnabled(business, "all")).toBe(false);
-  expect(surfacesEnabled(business, `${business}x`)).toBe(false);
+it("is on only when the business's switch reads true; a failed read or a missing column reads as off", async () => {
+  const db = (result: unknown) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => result }) }) }) }) as never;
+  expect(await surfacesEnabled(db({ data: { assistant_surfaces: true }, error: null }), business)).toBe(true);
+  expect(await surfacesEnabled(db({ data: { assistant_surfaces: false }, error: null }), business)).toBe(false);
+  expect(await surfacesEnabled(db({ data: null, error: null }), business)).toBe(false);
+  expect(await surfacesEnabled(db({ data: null, error: { message: "column businesses.assistant_surfaces does not exist" } }), business)).toBe(false);
+  const failing = { from: () => { throw new Error("offline"); } } as never;
+  expect(await surfacesEnabled(failing, business)).toBe(false);
 });
 
 it("composes the order report from the one report it read: totals against the period before, then the chart", () => {

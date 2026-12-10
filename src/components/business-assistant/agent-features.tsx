@@ -123,6 +123,10 @@ export function AgentFeatures({ businessId, initial }: { businessId: string; ini
           {inGroup(group).map(node)}
         </div>)}
       </div>
+      {inGroup("assistant").length > 0 && <div className={s.lane}>
+        <span className={s.stageTitle}>{featureGroups.assistant.title}</span>
+        {inGroup("assistant").map(node)}
+      </div>}
       {inGroup("instagram").length > 0 && <div className={s.lane}>
         <span className={s.stageTitle}>{featureGroups.instagram.title}</span>
         {inGroup("instagram").map(node)}

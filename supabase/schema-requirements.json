@@ -123,6 +123,14 @@
         { "revoked": "anon:conversation_referrals:select" }
       ],
       "without": "The three switches read as off (missing columns), so the agent and the reply suggestion read only shared posts, as before; referrals are not stored (they stay in the queue payload) and the Inbox shows no ad; image readings are not cached; message edits and deletions stay in the Inbox only."
+    },
+    {
+      "name": "20261217120000_assistant_surfaces",
+      "objects": [
+        { "column": "businesses.assistant_surfaces" },
+        { "function": "set_assistant_feature" }
+      ],
+      "without": "The switch reads as off (missing column) and is not shown at Bizneset → Lejet; the Assistant's order report keeps the plain chart, as before."
     }
   ]
 }

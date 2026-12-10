@@ -169,6 +169,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { read: "success", not_readable: "neutral", unavailable: "failure" }, emittedBy: ["src/lib/conversations/turn-references.ts", "src/lib/conversations/shared-posts.ts"] },
   "system.reference_features": { agent: "system", module: "jobs", label: "Ndryshim i referencave, figurave ose korrigjimeve të mesazheve", entry: null,
     exits: { configured: "success" }, emittedBy: ["supabase/migrations/20261216120000_instagram_references.sql"] },
+  "system.assistant_features": { agent: "system", module: "jobs", label: "Ndryshim i pamjeve të Asistentit (raporti i përbërë)", entry: null,
+    exits: { configured: "success" }, emittedBy: ["supabase/migrations/20261217120000_assistant_surfaces.sql"] },
   "system.instagram_connect": { agent: "system", module: "integrations", label: "Lidhja me Instagram", entry: null,
     exits: { connected: "success", webhook_failed: "failure", profile_incomplete: "failure", failed: "failure" }, emittedBy: ["src/app/api/instagram/oauth/callback/route.ts"] },
   "system.instagram_token": { agent: "system", module: "integrations", label: "Token-i i Instagram (rifreskimi dhe vlefshmëria)", entry: null,
