@@ -31,8 +31,11 @@ export function fulfillmentFields(prefix: string, config: FulfillmentConfig) {
     required: config.methods.some(m => m.customerFields.some(f => f.key === name && f.required)), max: 500 }));
   const fields: Field[] = [
     ...(config.methods.length > 1 ? [{ id: ids.method, subject: "customer", label: "Delivery method", type: "choice", required: true, options: config.methods.map(m => m.label) } as Field] : []),
-    ...config.methods.filter(m => m.feeMode === "zone").map(m => ({ id: ids.zone(m), subject: "customer", label: `Delivery zone (${m.label})`, type: "choice", required: true,
-      options: m.zones.map(z => z.label) }) as Field),
+    ...config.methods.filter(m => m.feeMode === "zone").map(m => {
+      const other = m.zones.find(z => z.isFallback)?.label;
+      return { id: ids.zone(m), subject: "customer", label: `Delivery zone (${m.label})`, type: "choice", required: true,
+        options: m.zones.map(z => z.label), ...(other ? { otherOption: other } : {}) } as Field;
+    }),
     ...config.methods.filter(m => payments(m).length > 1).map(m => ({ id: ids.payment(m), subject: "customer", label: `Payment (${m.label})`, type: "choice", required: true,
       options: payments(m).map(p => p.label) }) as Field),
     ...delivery,

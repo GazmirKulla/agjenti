@@ -61,10 +61,11 @@ export function validateDefinition(definition: unknown): ProcessDefinition {
     || !text(definition.id, 200) || !text(definition.versionId, 200) || !text(definition.businessId, 200) || !text(definition.name, 200)
     || !text(definition.purpose) || !text(definition.entry, 120) || !Array.isArray(definition.fields) || definition.fields.length > 64
     || !Array.isArray(definition.steps) || definition.steps.length > 128 || !definition.steps.every(stepShape)
-    || !definition.fields.every(f => record(f) && shape(f, ["id", "subject", "label", "type", "required"], ["options", "min", "max", "step", "source"])
+    || !definition.fields.every(f => record(f) && shape(f, ["id", "subject", "label", "type", "required"], ["options", "otherOption", "min", "max", "step", "source"])
       && (f.source === undefined || f.source === "customer" || f.source === "server")
       && text(f.id, 120) && text(f.subject, 120) && text(f.label, 200) && text(f.type, 30) && typeof f.required === "boolean"
       && (f.options === undefined || Array.isArray(f.options) && f.options.length <= 100 && f.options.every(o => text(o, 200)))
+      && (f.otherOption === undefined || f.type === "choice" && typeof f.otherOption === "string" && Array.isArray(f.options) && f.options.includes(f.otherOption))
       && (f.min === undefined || typeof f.min === "number") && (f.max === undefined || typeof f.max === "number")
       && (f.step === undefined || typeof f.step === "number" && Number.isFinite(f.step) && f.step > 0 && f.type === "number"))) throw new TransitionError("invalid_definition");
   const d = definition as unknown as ProcessDefinition;

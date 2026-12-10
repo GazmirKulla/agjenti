@@ -44,7 +44,7 @@ export async function interpretCustomer(input: {
   const handles = observationHandles(input.state, input.env);
   const offered = input.visualRequestable?.length ? input.visualRequestable : null;
   try {
-    const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(15000, remaining), maxRetries: 0 }).responses.create({
+    const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(30000, Math.max(1000, remaining - 12000)), maxRetries: 0 }).responses.create({
       model, store: false, max_output_tokens: 3000,
       instructions: offered ? observationInstructions() + VISUAL_INSTRUCTION : observationInstructions(),
       input: JSON.stringify({ message: input.message, requestMessages: requestMessages(input.state, input.env.now),

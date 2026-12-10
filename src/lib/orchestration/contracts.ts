@@ -8,6 +8,9 @@ export type Field = {
   type: "text" | "email" | "phone" | "number" | "boolean" | "date" | "time" | "choice" | "choices" | "reference" | "photo";
   required: boolean;
   options?: string[];
+  /** Choice fields: the option that covers every answer none of the other options names (a delivery zone for every
+   * other place). The reading picks it from the customer's answer instead of asking them to choose a label. */
+  otherOption?: string;
   min?: number;
   max?: number;
   /** Number fields: the value is a whole multiple of this (0.001 allows three decimals). */

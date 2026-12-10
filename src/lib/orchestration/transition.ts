@@ -131,6 +131,16 @@ export function carryRequestBoundary(recent: readonly HistoryEntry[], stored: re
  * the same request (a service named when asking for times, then the time picked, then "yes"; an order asked for, then
  * the details given after a failed turn or a staff message: MF-62). Every other command and approvals still quote the
  * current message. */
+/**
+ * The customer's own details (name, phone, email, city, address) hold for the whole conversation: “I'm from Berat”
+ * said before the order started still answers the order's city. Every other fact keeps to the current request.
+ */
+const customerDetail = (fieldId: string) => fieldId.startsWith("customer_") && orderContactKeys.has(fieldId.slice(9));
+function evidenceMessages(state: Snapshot, now: number, fieldId: string) {
+  const request = requestMessages(state, now);
+  if (!customerDetail(fieldId)) return request;
+  return [...new Set([...request, ...(state.history ?? []).filter(entry => entry.role === "user" && typeof entry.content === "string").map(entry => entry.content)])];
+}
 function factEvidence(text: string, event: CustomerEvent, earlier: readonly string[]) {
   if (typeof text !== "string" || !text.trim() || !(quotes(event.message, text) || earlier.some(message => quotes(message, text)))) fail("invalid_evidence");
 }
@@ -170,9 +180,8 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
   assertPolicy(instance, definition);
   const keys = new Set<string>();
   if (values.length > 64) fail("fact_budget_exceeded");
-  const earlier = requestMessages(state, env.now);
   for (const item of values) {
-    factEvidence(item.evidence, event, earlier);
+    factEvidence(item.evidence, event, evidenceMessages(state, env.now, item.fieldId));
     const field = definition.fields.find(f => f.id === item.fieldId);
     if (!field || field.source === "server" || field.type === "photo" || keys.has(item.fieldId) || !validFieldValue(field, item.value)) fail("invalid_fact");
     // The basket's checkout takes only the customer's details; each item is its own instance.
@@ -598,7 +607,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     }
   }
   for (const command of observation.commands) {
-    if (command.kind === "facts") command.values.forEach(v => factEvidence(v.evidence, event, requestMessages(snapshot, env.now)));
+    if (command.kind === "facts") command.values.forEach(v => factEvidence(v.evidence, event, evidenceMessages(snapshot, env.now, v.fieldId)));
     else if (command.kind === "start") factEvidence(command.evidence, event, requestMessages(snapshot, env.now));
     else evidence(command.evidence, event);
     if (command.kind === "start") {

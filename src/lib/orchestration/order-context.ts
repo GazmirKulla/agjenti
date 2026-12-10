@@ -233,7 +233,7 @@ export function composeOrderQuantity(definition: ProcessDefinition, unit: string
   composed.fields.push({ ...quantityField, label });
   insertAfterProduct(definition, composed, (selectorId, destination) => {
     const id = `quantity_${digest([selectorId, orderQuantityField]).slice(0, 16)}`;
-    composed.steps.push({ id, kind: "collect", fieldId: orderQuantityField, prompt: `How much, in ${unit}? Parts of a ${unit} are allowed.`, next: destination });
+    composed.steps.push({ id, kind: "collect", fieldId: orderQuantityField, prompt: `How much, in ${unit}? Parts of a ${unit} are allowed only when it is a measure that can be divided (a length, weight, area or volume); a unit counted in whole pieces takes a whole number.`, next: destination });
     return id;
   });
   addToReview(definition, composed, [orderQuantityField]);
@@ -419,7 +419,12 @@ export function orderContext(versions: ProcessVersion[]) {
       // Priced per unit: the quantity is the customer's answer; until it is given, there is none to review.
       if (units.get(productId)) {
         const ordered = instance.facts[orderQuantityField]?.value;
-        if (validOrderQuantity(ordered)) priced.quantity = ordered; else delete priced.quantity;
+        // An item that was already ready before the product got a unit keeps the quantity it was taken with, instead
+        // of leaving the order without one (every later detail of the order was refused: barriera, 2026-12-10).
+        const kept = instance.facts[key("quantity")]?.value;
+        if (validOrderQuantity(ordered)) priced.quantity = ordered;
+        else if (instance.status === "waiting_event" && validOrderQuantity(kept)) priced.quantity = kept;
+        else delete priced.quantity;
       } else priced.quantity = 1;
       return { ...Object.fromEntries(Object.entries(priced).map(([name, value]) => [key(name), value as Value])), [key("options")]: JSON.stringify(options) };
     },

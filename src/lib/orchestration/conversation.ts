@@ -88,7 +88,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     customerIdentity: params.customerIdentity, ownIdentity }, [...versions.values()].flatMap(compileProcessVersion));
   const editorStep = (version: ProcessVersion, stepId: string) => visualNodeForStep(version, stepId);
   if (!existing && leftoverSession(params.state)) throw new TransitionError("process_session_restart_required");
-  const started = Date.now(), deadline = started + 38000;
+  // The reading of several messages at once (a customer writing while the agent was paused) takes about 20 s: production
+  // 2026-12-10 (Zana Store), eight messages timed out three times at 15 s and the conversation went unanswered.
+  const started = Date.now(), deadline = started + 50000;
   // The model that actually answered, as reported by OpenAI (not the placeholder).
   let modelUsed: string | null = null;
   const trace = params.onTrace;
