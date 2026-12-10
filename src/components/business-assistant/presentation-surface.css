@@ -1,0 +1,74 @@
+/* Presentation surface (prototype). Sizes come from the --ui-* tokens and colours from the semantic variables,
+   so light and dark follow the rest of the dashboard. Every layout collapses to one column on a phone. */
+.presentation-surface { display: grid; gap: var(--ui-gap); min-width: 0; margin-top: 14px; color: var(--ink); }
+.presentation-stack { display: flex; flex-direction: column; gap: var(--ui-gap); min-width: 0; }
+.presentation-stack[data-direction="horizontal"] { flex-direction: row; flex-wrap: wrap; }
+.presentation-stack[data-direction="horizontal"] > * { flex: 1 1 220px; }
+.presentation-grid { display: grid; gap: var(--ui-gap); min-width: 0; grid-template-columns: repeat(var(--presentation-columns, 2), minmax(0, 1fr)); }
+.presentation-grid[data-columns="3"] { --presentation-columns: 3; }
+.presentation-grid[data-columns="4"] { --presentation-columns: 4; }
+.presentation-grid > * { min-width: 0; margin-top: 0; }
+.presentation-section { display: grid; gap: 10px; min-width: 0; }
+.presentation-section > h3 { margin: 0; font-size: var(--ui-section-title); font-weight: 650; }
+.presentation-prose { margin: 0; font-size: var(--ui-text); line-height: 1.6; max-inline-size: 68ch; overflow-wrap: anywhere; }
+.presentation-source { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+
+.presentation-card { display: grid; align-content: start; gap: 8px; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.presentation-card.assistant-block { margin-top: 0; }
+.presentation-label { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-figure { font-size: 23px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+.presentation-metric { margin-top: 0; grid-template-columns: 1fr; height: 100%; }
+.presentation-metric > div { height: 100%; align-content: start; }
+.presentation-delta { font-variant-numeric: tabular-nums; }
+.presentation-delta[data-direction="up"] { color: var(--success); }
+.presentation-delta[data-direction="down"] { color: var(--danger); }
+.presentation-delta span { color: var(--ink-muted); }
+
+.presentation-bar { display: flex; height: 10px; overflow: hidden; border-radius: 5px; background: var(--line); }
+.presentation-legend { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--ui-text-sm); }
+.presentation-legend li { display: flex; align-items: center; gap: 8px; }
+.presentation-legend b { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.presentation-legend span { margin-inline-start: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.presentation-compare { display: grid; gap: var(--ui-gap); grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+.presentation-compare dl { display: grid; margin: 0; font-size: var(--ui-text-sm); }
+.presentation-compare dl div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.presentation-compare dt { color: var(--ink-muted); }
+.presentation-compare dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
+
+.presentation-plot figcaption small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-plot ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: var(--ui-text-sm); }
+.presentation-plot li { display: grid; grid-template-columns: minmax(0, 9em) 1fr auto; align-items: center; gap: 10px; }
+.presentation-plot li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentation-plot strong { font-variant-numeric: tabular-nums; }
+.presentation-track { position: relative; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--line) 60%, transparent); }
+.presentation-stem { position: absolute; top: 6px; height: 2px; background: var(--accent); }
+li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 5px; }
+.presentation-dot { position: absolute; top: 2px; width: 10px; height: 10px; margin-inline-start: -5px; border-radius: 50%; background: var(--accent); }
+
+.presentation-steps { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.presentation-steps li { display: grid; gap: 2px; flex: 1 1 110px; padding: 8px 10px; border-top: 3px solid var(--line); font-size: var(--ui-text-sm); }
+.presentation-steps li small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-steps li[data-state="done"] { border-top-color: var(--success); }
+.presentation-steps li[data-state="current"] { border-top-color: var(--accent); font-weight: 650; }
+.presentation-steps li[data-state="failed"] { border-top-color: var(--danger); }
+
+.presentation-diagram svg, .presentation-figure-block svg { width: 100%; height: auto; display: block; }
+/* A figure keeps a readable scale: at most 720px wide, and on a narrow screen it scrolls instead of shrinking. */
+.presentation-figure-scroll { overflow-x: auto; }
+.presentation-figure-block svg { max-width: 720px; min-width: 520px; margin-inline: auto; }
+.presentation-diagram svg { max-height: 420px; }
+.presentation-node-label { font-size: 12.5px; fill: var(--ink); }
+.presentation-edge-label { font-size: 11px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.presentation-figure-text { font-size: 2px; fill: var(--ink); }
+.presentation-figure-caption { font-size: 1.8px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--paper); stroke-width: .7px; stroke-linejoin: round; }
+.presentation-diagram details { font-size: var(--ui-text-sm); }
+.presentation-diagram details ul { margin: 6px 0 0; padding-inline-start: 1.2em; }
+
+@media (max-width: 900px) {
+  .presentation-grid[data-columns="4"] { --presentation-columns: 2; }
+}
+@media (max-width: 760px) {
+  .presentation-grid, .presentation-grid[data-columns="3"], .presentation-grid[data-columns="4"] { --presentation-columns: 1; }
+}

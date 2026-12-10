@@ -61,7 +61,9 @@ export async function updateSession(request: NextRequest) {
     path === "/privacy" ||
     path === "/support" ||
     path === "/terms" ||
-    path === "/data-deletion"
+    path === "/data-deletion" ||
+    // Isolated prototypes on synthetic data (src/app/lab): development only; the pages are a 404 in production.
+    (process.env.NODE_ENV !== "production" && path.startsWith("/lab/"))
   ) {
     return NextResponse.next({ request });
   }

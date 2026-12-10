@@ -9,6 +9,9 @@ import { readChart, chartText, type ChartData } from "@/lib/charts/model";
  * is left out and the message text remains. Display only: a block never authorizes an action.
  */
 import { readRichText, richTextPlain, type RichTextBlock } from "./rich-text";
+import type { Surface } from "@/lib/presentation/protocol";
+import { surfaceText } from "@/lib/presentation/text";
+import { readStoredSurface, readSurface } from "@/lib/presentation/validate";
 
 export type MetricItem = { label: string; value: number | null; note?: string; href?: string };
 export type MetricsBlock = { type: "metrics"; version: 1; title: string; items: MetricItem[]; note?: string };
@@ -24,7 +27,9 @@ export type TableBlock = {
   note?: string;
 };
 export type ChartBlock = { type: "chart"; version: 1; chart: ChartData };
-export type DataBlock = MetricsBlock | TableBlock | ChartBlock;
+/** A composed presentation (version 2): components bound to datasets the server read, with their provenance. */
+export type SurfaceBlock = Surface;
+export type DataBlock = MetricsBlock | TableBlock | ChartBlock | SurfaceBlock;
 export type MessageBlock = DataBlock | RichTextBlock;
 export type BlockType = MessageBlock["type"];
 
@@ -84,7 +89,13 @@ function chart(raw: Raw): ChartBlock | null {
   const value = raw.version === 1 ? readChart(raw.chart) : null;
   return value ? { type: "chart", version: 1, chart: value } : null;
 }
-const readers: { [K in BlockType]: (raw: Raw) => Extract<MessageBlock, { type: K }> | null } = { metrics, table, chart, rich_text: readRichText };
+/** Read back without the business at hand (the browser): whole, valid, and read for one business only. Which
+ * business is checked when the message is stored (storableBlocks). */
+function surface(raw: Raw): SurfaceBlock | null {
+  const read = readStoredSurface(raw);
+  return read.ok ? read.surface : null;
+}
+const readers: { [K in BlockType]: (raw: Raw) => Extract<MessageBlock, { type: K }> | null } = { metrics, table, chart, rich_text: readRichText, surface };
 
 /** The valid blocks of a stored or received value, in order. Anything else is left out. */
 export function parseBlocks(raw: unknown): MessageBlock[] {
@@ -96,15 +107,17 @@ export function parseBlocks(raw: unknown): MessageBlock[] {
   });
 }
 
-/** Blocks to store with a message: only valid ones, and none at all past the size bound. */
-export function storableBlocks(raw: unknown): MessageBlock[] {
-  const blocks = parseBlocks(raw);
+/** Blocks to store with a message: only valid ones, and none at all past the size bound. A surface is kept only
+ * when every dataset in it was read for `businessId` (the business the message belongs to); without one, none is. */
+export function storableBlocks(raw: unknown, businessId?: string): MessageBlock[] {
+  const blocks = parseBlocks(raw).filter(block => block.type !== "surface" || !!businessId && readSurface(block, businessId).ok);
   return blocks.length && new TextEncoder().encode(JSON.stringify(blocks)).length <= MAX_BLOCKS_BYTES ? blocks : [];
 }
 
 /** The block as plain lines: what a client without the component shows, and what the model reads in history. */
 export function blockText(block: MessageBlock): string {
   if (block.type === "chart") return chartText(block.chart);
+  if (block.type === "surface") return surfaceText(block);
   if (block.type === "rich_text") return richTextPlain(block.parts);
   if (block.type === "metrics")
     return [block.title, ...block.items.map(item => `${item.label}: ${item.value ?? item.note ?? "—"}`), block.note].filter(Boolean).join("\n");
@@ -121,8 +134,8 @@ function textAppendix(blocks: DataBlock[]) {
   return "\n\n" + (text.length <= 8000 ? text : text.slice(0, 7999) + "…");
 }
 
-export function blockReply(summary: string, raw: unknown) {
-  const blocks = storableBlocks(raw).filter(block => block.type !== "rich_text");
+export function blockReply(summary: string, raw: unknown, businessId?: string) {
+  const blocks = storableBlocks(raw, businessId).filter(block => block.type !== "rich_text");
   const appendix = textAppendix(blocks);
   return { message: summary.slice(0, 12000 - appendix.length) + appendix, blocks };
 }

@@ -1,0 +1,92 @@
+/**
+ * Constrained composition: the contract a model would fill to lay out a surface over the datasets the server read
+ * for this turn. Every binding is an enum of what was offered (dataset ids by shape, row handles, field keys, graph
+ * and step keys), so strict structured output cannot carry a literal value, a dataset that was not offered or a
+ * component bound to the wrong kind of data. The layout itself is free: any nesting of the registered primitives.
+ *
+ * Prototype only: no model is called with it yet. The contract is exercised by tests and by the isolated lab.
+ * Text the model writes (headings, captions, prose) is still checked by readSurface like any other surface.
+ */
+import { z } from "zod";
+import { ACCEPTS, LIMITS, SURFACE_VERSION, TONES, type Component, type Dataset, type DatasetShape, type Surface } from "./protocol";
+
+type Offer = Record<string, Dataset>;
+const nonEmpty = (values: string[]) => values.length ? values as [string, ...string[]] : null;
+
+function enums(offer: Offer) {
+  const byShape = (shape: DatasetShape) => nonEmpty(Object.entries(offer).filter(([, d]) => d.shape === shape).map(([k]) => k));
+  const records = Object.values(offer).filter(d => d.shape === "records");
+  const labels = Object.entries(offer).flatMap(([k, d]) => d.shape === "graph" ? d.nodes.map(n => `${k}:${n.key}`)
+    : d.shape === "steps" ? d.steps.map(s => `${k}:${s.key}`) : []);
+  return {
+    byShape,
+    handles: nonEmpty([...new Set(records.flatMap(d => d.rows.map(r => r.handle)))]),
+    fields: nonEmpty([...new Set(records.flatMap(d => d.fields.map(f => f.key)))]),
+    labels: nonEmpty(labels),
+  };
+}
+
+/** The strict contract for one turn's offer. Optional parts are nullable, as strict mode requires. */
+export function compositionContract(offer: Offer) {
+  const e = enums(offer);
+  const id = z.string();
+  const children = z.array(id);
+  const variants: z.ZodType[] = [
+    z.strictObject({ id, type: z.literal("stack"), direction: z.enum(["vertical", "horizontal"]), children }),
+    z.strictObject({ id, type: z.literal("grid"), columns: z.union([z.literal(2), z.literal(3), z.literal(4)]), children }),
+    z.strictObject({ id, type: z.literal("section"), heading: z.string().nullable(), children }),
+    z.strictObject({ id, type: z.literal("prose"), text: z.string() }),
+  ];
+  const ref = (component: keyof typeof ACCEPTS) => nonEmpty(ACCEPTS[component]!.flatMap(shape => e.byShape(shape) ?? []));
+  const add = (component: keyof typeof ACCEPTS, shape: (data: z.ZodEnum) => z.ZodType) => {
+    const ids = ref(component);
+    if (ids) variants.push(shape(z.enum(ids)));
+  };
+  add("metric", data => z.strictObject({ id, type: z.literal("metric"), data, delta: z.boolean() }));
+  add("chart", data => z.strictObject({ id, type: z.literal("chart"), data, kind: z.enum(["line", "bar"]) }));
+  add("status", data => z.strictObject({ id, type: z.literal("status"), data }));
+  add("timeline", data => z.strictObject({ id, type: z.literal("timeline"), data }));
+  add("diagram", data => z.strictObject({ id, type: z.literal("diagram"), data }));
+  if (e.handles && e.fields) {
+    const rows = z.array(z.enum(e.handles)), fields = z.array(z.enum(e.fields)), field = z.enum(e.fields);
+    add("table", data => z.strictObject({ id, type: z.literal("table"), data, fields, rows: rows.nullable() }));
+    add("comparison", data => z.strictObject({ id, type: z.literal("comparison"), data, rows, fields }));
+    add("plot", data => z.strictObject({ id, type: z.literal("plot"), data, mark: z.enum(["bar", "dot", "lollipop"]), category: field, value: field, rows: rows.nullable() }));
+  }
+  const label = z.union([
+    ...(e.labels ? [z.strictObject({ ref: z.enum(e.labels) })] : []),
+    z.strictObject({ caption: z.string() }),
+  ]).nullable();
+  const box = { id, x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int(), tone: z.enum(TONES), label };
+  variants.push(z.strictObject({ id, type: z.literal("figure"), title: z.string(), shapes: z.array(z.union([
+    z.strictObject({ kind: z.literal("box"), ...box, round: z.boolean() }),
+    z.strictObject({ kind: z.literal("ellipse"), ...box }),
+    z.strictObject({ kind: z.literal("connector"), id, from: id, to: id, dashed: z.boolean(), label }),
+    z.strictObject({ kind: z.literal("text"), id, x: z.number().int(), y: z.number().int(), label }),
+  ])) }));
+  return z.strictObject({ root: id, components: z.array(z.union(variants as [z.ZodType, z.ZodType, ...z.ZodType[]])) });
+}
+
+type RawLabel = { ref: string } | { caption: string } | null;
+const label = (raw: RawLabel) => raw === null ? undefined : "caption" in raw ? { caption: raw.caption }
+  : { data: raw.ref.slice(0, raw.ref.indexOf(":")), key: raw.ref.slice(raw.ref.indexOf(":") + 1) };
+
+/**
+ * The surface a composition describes, with the server's offer as its data. Nullable parts become absent. The result
+ * is a candidate only: it must still pass readSurface (graph, bounds, digits, tenant) before it is stored or shown.
+ */
+export function surfaceFromComposition(composition: { root: string; components: Record<string, unknown>[] }, offer: Offer): Surface {
+  const components = composition.components.slice(0, LIMITS.components + 1).map(raw => {
+    const c: Record<string, unknown> = { ...raw };
+    if (c.heading === null) delete c.heading;
+    if (c.rows === null) delete c.rows;
+    if (c.type === "figure" && Array.isArray(c.shapes)) c.shapes = c.shapes.map((s: Record<string, unknown>) => {
+      const shape = { ...s };
+      const read = label(shape.label as RawLabel);
+      if (read) shape.label = read; else delete shape.label;
+      return shape;
+    });
+    return c as Component;
+  });
+  return { type: "surface", version: SURFACE_VERSION, root: composition.root, components, data: offer };
+}

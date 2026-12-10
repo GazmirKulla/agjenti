@@ -30,3 +30,11 @@ it("distinguishes no observations, zeros and unavailable readings", () => {
  expect(render({...chart,series:[{...chart.series[0],values:[null,null,null]}]})).toContain("Të dhënat nuk disponohen");
  expect(renderToStaticMarkup(createElement(DataChart,{data:chart,compact:true}))).not.toContain('<button');
 });
+
+it("gives counts whole-number ticks and writes numbers the same on the server and in the browser", () => {
+ const html = renderToStaticMarkup(createElement(DataChart,{data:{ ...chart, series:[{key:"orders",label:"Porosi",values:[0,7,3]}] }}));
+ const ticks = [...html.matchAll(/text-anchor="end">([^<]*)</g)].map(m => m[1]);
+ expect(ticks).toEqual(["0","2","4","6","8"]);
+ const fractions = renderToStaticMarkup(createElement(DataChart,{data:{ ...chart, series:[{key:"orders",label:"Porosi",values:[0.5,1.5,3]}] }}));
+ expect(fractions).toContain(">0,75<");
+});

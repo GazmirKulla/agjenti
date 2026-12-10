@@ -157,7 +157,7 @@ export async function persistedTurn(
       ...(data.configuration ? {configuration:data.configuration} : {}),
       ...(data.workflow?.proposed ? { visualDraft: { graph: data.workflow.proposed, revision: data.workflow.workspace.revision } } : {}),
     });
-    const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks);
+    const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks, access.businessId);
     const title = view.conversation.title_generated === false
       ? await semanticConversationTitle(access.businessId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }]) : null;
     const write = writeConversation(access, id, "finish", null, requestId, {
@@ -172,7 +172,7 @@ export async function persistedTurn(
       if (title) await recordSystem("assistant.conversation_title", "failed", { businessId: access.businessId, reason: "storage:failed", ref: id });
       throw error;
     });
-    const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, trackedWrite, blocks.some(b => b.type === "chart")) : await trackedWrite;
+    const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, trackedWrite, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await trackedWrite;
     if (title) await recordSystem("assistant.conversation_title", finished.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id, ...(finished.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
     const persistence = await readConversation(access, id);
     if (persistence.conversation.revision !== finished.revision)

@@ -35,6 +35,7 @@ it("uses the same aggregate and adapter as Reports, returning a read-only saved 
  expect(m.report).toHaveBeenCalledWith("business",7);
  const report=await m.report.mock.results[0].value;
  expect(result.reportChart).toBe(true);
+ expect(result.message).toContain("Kontrolluar: 25.11.2026, 01:00.");
  expect(result.blocks).toEqual([{type:"chart",version:1,chart:metricChart(summarize(report.days,7,"orders"),"Porosi të krijuara",report.timezone,"bar")}]);
 });
 it("rejects foreign business and disabled modules before the privileged aggregate",async()=>{

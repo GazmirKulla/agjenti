@@ -1,3 +1,4 @@
+import { shortDateTime } from "@/lib/dates/albanian-date";
 import { randomUUID } from "node:crypto";
 import { assistantRequestId } from "@/lib/tracking/assistant-request";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
@@ -8,6 +9,7 @@ import { requireBusinessAccess } from "@/lib/tenant/access";
 import { loadBusinessReport } from "@/lib/reports/service";
 import { metricChart, summarize, type ReportRange } from "@/lib/reports/model";
 import { blockReply } from "./blocks";
+import { orderReportSurface, surfacesEnabled } from "./report-surface";
 import { AssistantError } from "./model";
 import type { HistoryMessage } from "./history";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
@@ -68,7 +70,15 @@ export async function orderChartReply(slug: string, query: ReportChartRequest, r
       throw new AssistantError("Raporti nuk mund të verifikohet për zonën kohore të biznesit. Rifresko dhe provo përsëri.");
     const summary = summarize(report.days, query.range, "orders");
     const chart = metricChart(summary, "Porosi të krijuara", report.timezone, query.kind);
-    return { reportChart: true, ...blockReply(`${summary.total} porosi të krijuara në ${query.range} ditët e fundit. Kontrolluar: ${report.generatedAt}.`, [{ type: "chart", version: 1, chart }]) };
+    const text = `${summary.total} porosi të krijuara në ${query.range} ditët e fundit. Kontrolluar: ${shortDateTime(report.generatedAt, report.timezone)}.`;
+    // Listed businesses get the composed report (totals against the period before, then the chart); others, and
+    // any surface that does not validate, keep the version 1 chart.
+    const surface = surfacesEnabled(businessId) ? orderReportSurface(businessId, { ...report, generatedAt: report.generatedAt }, query.range, query.kind) : null;
+    if (surface) {
+      const reply = blockReply(text, [surface], businessId);
+      if (reply.blocks.length) return { reportChart: true, ...reply };
+    }
+    return { reportChart: true, ...blockReply(text, [{ type: "chart", version: 1, chart }]) };
   } catch (error) {
     const event = { businessId, capability: "assistant.report_chart", ref: assistantRequestId() ?? randomUUID(), mode: "live" as const };
     await recordCapabilityEvents([{ ...event, point: "requested" }, { ...event, point: "read_failed", reason: failureCode(error) }]);

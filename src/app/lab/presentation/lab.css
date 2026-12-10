@@ -1,0 +1,19 @@
+/* Isolated presentation lab (development only). */
+.presentation-lab { display: grid; gap: 28px; max-width: 1100px; }
+.presentation-lab h1 { margin: 0; }
+.presentation-lab-banner { margin: 0; padding: 10px 14px; border: 1px solid var(--warning); border-radius: var(--ui-control-radius); background: var(--warning-soft); color: var(--ink); font-size: var(--ui-text-sm); }
+.presentation-lab nav { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--ui-text-sm); }
+.presentation-lab nav a { color: var(--ink-muted); }
+.presentation-lab-case { display: grid; gap: 10px; min-width: 0; }
+.presentation-lab-case header h2 { margin: 0; font-size: var(--ui-section-title); }
+.presentation-lab-case header p { margin: 4px 0; color: var(--ink-muted); font-size: var(--ui-text-sm); }
+.presentation-lab-case header small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-lab-message { min-width: 0; padding: var(--ui-card-pad); border: 1px solid var(--line); border-radius: var(--ui-card-radius); background: var(--surface); }
+.presentation-lab-case details { font-size: var(--ui-text-sm); }
+.presentation-lab-case pre { margin: 8px 0 0; padding: 12px; overflow-x: auto; white-space: pre-wrap; border-radius: var(--ui-control-radius); background: var(--surface); border: 1px solid var(--line); font-size: var(--ui-text-xs); }
+.presentation-lab-fact { margin: 0; font-size: var(--ui-text-sm); color: var(--ink-muted); }
+.presentation-lab-table { width: 100%; border-collapse: collapse; font-size: var(--ui-text-sm); }
+.presentation-lab-table :is(th, td) { padding: var(--ui-cell-pad-y) 10px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.presentation-lab-table td[data-ok="true"] { color: var(--success); font-weight: 600; }
+.presentation-lab-table td[data-ok="false"] { color: var(--danger); font-weight: 700; }
+@media (max-width: 760px) { .presentation-lab-message { padding: 14px; } .presentation-lab-table thead { display: none; } .presentation-lab-table td { display: block; border: 0; padding: 2px 0; } .presentation-lab-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } }

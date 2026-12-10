@@ -1,13 +1,11 @@
-/** A timezone as the owner reads it: the runtime's Albanian name where it has one ("Ora: Shqipëri" in Node), else
- * the city the timezone is named after ("Ora: Tirane"), since some browsers have no Albanian names and answer in
- * English ("CET"). The identifier itself only when it names no city. */
+/** A timezone as the owner reads it: the city the timezone is named after ("Ora: Tirane"). It does not use the
+ * runtime's names: Node has Albanian ones ("Shqipëri") and some browsers answer in English ("CET"), so a page drawn on
+ * the server and again in the browser would differ (a hydration error that also dropped the dark theme). The
+ * identifier itself when it names no city or is not a timezone. */
 export function timezoneLabel(timezone: string | null | undefined): string {
   if (!timezone) return "";
-  const named = (locale: string) => new Intl.DateTimeFormat(locale, { timeZone: timezone, timeZoneName: "shortGeneric" }).formatToParts(new Date())
-    .find((part) => part.type === "timeZoneName")?.value ?? "";
   try {
-    const albanian = named("sq");
-    if (albanian && albanian !== named("en") && !/^GMT/.test(albanian)) return albanian;
+    new Intl.DateTimeFormat("en", { timeZone: timezone });
   } catch {
     return timezone;
   }

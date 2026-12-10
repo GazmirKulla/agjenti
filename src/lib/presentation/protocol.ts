@@ -1,0 +1,129 @@
+/**
+ * Presentation surface, version 2 (prototype). A surface is a flat list of components laid out by id, and a set of
+ * datasets that only server readers create. Data-bearing components never hold values: they bind to a dataset by id
+ * and to its rows and fields by handle, so a composition (by code today, by a model later) cannot invent a number,
+ * a name or a price. Headings and figure captions are the only free text besides prose, and they may not carry
+ * digits: numbers reach the owner only through bindings.
+ *
+ * Display only: nothing here authorizes an action. Isolated prototype: no production path produces or stores a
+ * surface yet (docs/research/generative-ui-architecture.md, §19–§21).
+ */
+import { z } from "zod";
+
+export const SURFACE_VERSION = 2;
+export const LIMITS = {
+  components: 48, depth: 6, children: 12, datasets: 8,
+  rows: 60, fields: 8, series: 6, categories: 366, parts: 8, steps: 12,
+  graphNodes: 24, graphEdges: 40, shapes: 40, compared: 4,
+  heading: 120, caption: 40, prose: 2000, bytes: 65536,
+} as const;
+/** The figure's coordinate space: integers, so a shape cannot be placed outside it or with absurd precision. */
+export const FIGURE = { width: 100, height: 60 } as const;
+
+const key = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
+const handle = z.string().regex(/^r[1-9][0-9]{0,2}$/);
+const label = z.string().trim().min(1).max(200);
+/** Free text that must not carry numbers: those come only from bindings. */
+const noDigits = (max: number) => z.string().trim().min(1).max(max).refine(v => !/\p{Nd}/u.test(v), "digits");
+const amount = z.number().finite();
+const currency = z.string().regex(/^[A-Z]{3}$/);
+export const UNITS = ["count", "money", "percent"] as const;
+export const TONES = ["accent", "muted", "success", "warning", "danger"] as const;
+
+export const Provenance = z.strictObject({
+  reader: z.string().min(1).max(80),
+  businessId: z.uuid(),
+  /** Null only for blocks stored before version 2, which did not record when they were read. */
+  generatedAt: z.iso.datetime().nullable(),
+  timezone: z.string().max(100).optional(),
+  partial: z.boolean(),
+  /** Invented data for the isolated lab; never set by a production reader. */
+  synthetic: z.literal(true).optional(),
+});
+
+const unitOf = { unit: z.enum(UNITS), currency: currency.optional() };
+const Scalar = z.strictObject({ shape: z.literal("scalar"), provenance: Provenance, label, ...unitOf,
+  value: amount.nullable(), previous: amount.nullable().optional(),
+  /** Why the value is missing (a module is off), written by the reader; shown in place of a null value. */
+  note: z.string().trim().min(1).max(160).optional() });
+const Series = z.strictObject({ shape: z.literal("series"), provenance: Provenance, label, ...unitOf,
+  categories: z.array(z.strictObject({ key, label })).min(1).max(LIMITS.categories),
+  series: z.array(z.strictObject({ key, label, tone: z.enum(TONES).optional(),
+    values: z.array(z.number().finite().nonnegative().nullable()) })).min(1).max(LIMITS.series) });
+const Distribution = z.strictObject({ shape: z.literal("distribution"), provenance: Provenance, label,
+  parts: z.array(z.strictObject({ key, label, tone: z.enum(TONES), value: z.number().int().nonnegative() })).min(1).max(LIMITS.parts) });
+export const FIELD_TYPES = ["text", "count", "money", "percent"] as const;
+const Records = z.strictObject({ shape: z.literal("records"), provenance: Provenance, label,
+  entity: z.enum(["product", "service", "order", "booking", "customer", "knowledge"]),
+  fields: z.array(z.strictObject({ key, label, type: z.enum(FIELD_TYPES), currency: currency.optional(),
+    /** Text that holds a figure already written by the server (version 1 tables): aligned as a number. */
+    align: z.literal("end").optional() })).min(1).max(LIMITS.fields),
+  rows: z.array(z.strictObject({ handle, id: z.uuid(), values: z.record(z.string(), z.union([z.string().max(300), amount, z.null()])) })).max(LIMITS.rows),
+  total: z.number().int().nonnegative().nullable() });
+const Graph = z.strictObject({ shape: z.literal("graph"), provenance: Provenance, label,
+  nodes: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), kind: z.enum(["start", "step", "condition", "confirm", "handoff", "end"]) })).min(1).max(LIMITS.graphNodes),
+  edges: z.array(z.strictObject({ from: key, to: key, label: z.string().trim().min(1).max(40).optional() })).max(LIMITS.graphEdges) });
+const Steps = z.strictObject({ shape: z.literal("steps"), provenance: Provenance, label,
+  steps: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), state: z.enum(["done", "current", "pending", "failed"]) })).min(1).max(LIMITS.steps) });
+
+export const Dataset = z.discriminatedUnion("shape", [Scalar, Series, Distribution, Records, Graph, Steps]);
+export type Dataset = z.infer<typeof Dataset>;
+export type DatasetShape = Dataset["shape"];
+export type DatasetOf<S extends DatasetShape> = Extract<Dataset, { shape: S }>;
+
+const id = key;
+const children = z.array(id).min(1).max(LIMITS.children);
+const coord = (max: number) => z.number().int().min(0).max(max);
+const FigureLabel = z.union([
+  /** A label read from a graph node or a step: the figure arranges them, the server wrote them. */
+  z.strictObject({ data: key, key }),
+  z.strictObject({ caption: noDigits(LIMITS.caption) }),
+]);
+const Shape = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("box"), id: key, x: coord(FIGURE.width), y: coord(FIGURE.height), w: coord(FIGURE.width), h: coord(FIGURE.height),
+    tone: z.enum(TONES), round: z.boolean(), label: FigureLabel.optional() }),
+  z.strictObject({ kind: z.literal("ellipse"), id: key, x: coord(FIGURE.width), y: coord(FIGURE.height), w: coord(FIGURE.width), h: coord(FIGURE.height),
+    tone: z.enum(TONES), label: FigureLabel.optional() }),
+  /** Connects two shapes by id: the renderer computes the endpoints, so a connector always touches what it joins. */
+  z.strictObject({ kind: z.literal("connector"), id: key, from: key, to: key, dashed: z.boolean(), label: FigureLabel.optional() }),
+  z.strictObject({ kind: z.literal("text"), id: key, x: coord(FIGURE.width), y: coord(FIGURE.height), label: FigureLabel }),
+]);
+export type Shape = z.infer<typeof Shape>;
+
+export const Component = z.discriminatedUnion("type", [
+  z.strictObject({ id, type: z.literal("stack"), direction: z.enum(["vertical", "horizontal"]), children }),
+  z.strictObject({ id, type: z.literal("grid"), columns: z.union([z.literal(2), z.literal(3), z.literal(4)]), children }),
+  z.strictObject({ id, type: z.literal("section"), heading: noDigits(LIMITS.heading).optional(), children }),
+  /** Model or server prose: rendered as text, never placed in a data slot. */
+  z.strictObject({ id, type: z.literal("prose"), text: z.string().trim().min(1).max(LIMITS.prose) }),
+  z.strictObject({ id, type: z.literal("metric"), data: key, delta: z.boolean() }),
+  z.strictObject({ id, type: z.literal("chart"), data: key, kind: z.enum(["line", "bar"]) }),
+  z.strictObject({ id, type: z.literal("status"), data: key }),
+  z.strictObject({ id, type: z.literal("table"), data: key, fields: z.array(key).min(1).max(LIMITS.fields), rows: z.array(handle).max(LIMITS.rows).optional() }),
+  z.strictObject({ id, type: z.literal("comparison"), data: key, rows: z.array(handle).min(2).max(LIMITS.compared), fields: z.array(key).min(1).max(LIMITS.fields) }),
+  /** A bounded plot grammar: marks encode a numeric field of bound rows; the renderer computes every scale. */
+  z.strictObject({ id, type: z.literal("plot"), data: key, mark: z.enum(["bar", "dot", "lollipop"]), category: key, value: key, rows: z.array(handle).max(LIMITS.rows).optional() }),
+  z.strictObject({ id, type: z.literal("timeline"), data: key }),
+  /** A graph laid out by the renderer (layers from the start node). */
+  z.strictObject({ id, type: z.literal("diagram"), data: key }),
+  /** Free geometry for structure only: positions are layout, never data; labels are bound or digit-free captions. */
+  z.strictObject({ id, type: z.literal("figure"), title: noDigits(LIMITS.heading), shapes: z.array(Shape).min(1).max(LIMITS.shapes) }),
+]);
+export type Component = z.infer<typeof Component>;
+export type ComponentType = Component["type"];
+
+export const Surface = z.strictObject({
+  type: z.literal("surface"),
+  version: z.literal(SURFACE_VERSION),
+  root: id,
+  components: z.array(Component).min(1).max(LIMITS.components),
+  data: z.record(key, Dataset),
+});
+export type Surface = z.infer<typeof Surface>;
+
+/** Which dataset shapes each data component accepts. Layout, prose and figures bind none. */
+export const ACCEPTS: Partial<Record<ComponentType, readonly DatasetShape[]>> = {
+  metric: ["scalar"], chart: ["series"], status: ["distribution"], table: ["records"], comparison: ["records"],
+  plot: ["records"], timeline: ["steps"], diagram: ["graph"],
+};
+export const LAYOUT_TYPES = ["stack", "grid", "section"] as const satisfies readonly ComponentType[];

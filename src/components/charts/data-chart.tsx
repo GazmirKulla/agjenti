@@ -3,15 +3,17 @@ import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { Modal } from "@/components/modal/modal";
 import { useId, useState } from "react";
 import { readChart, type ChartData } from "@/lib/charts/model";
+import { formatNumber } from "@/lib/numbers/format";
 import "./data-chart.css";
 
 const colors = ["var(--accent)", "var(--ink-muted)", "var(--danger)", "var(--warning)", "var(--success)", "var(--line-strong)"];
-const shown = (value: number | null) => value === null ? "E padisponueshme" : value.toLocaleString("sq-AL");
+const shown = (value: number | null) => value === null ? "E padisponueshme" : formatNumber(value, 2);
 /** One renderer for pages and saved Assistant blocks. No fetching, authorization or business logic. */
 export function DataChart({ data, compact = false, expandable = true }: { data: ChartData; compact?: boolean; expandable?: boolean }) {
   const id = useId();
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useState<"chart" | "table">("chart");
   const chart = readChart(data);
   if (!chart) return <p role="status">Grafiku nuk disponohet.</p>;
   const { categories, series } = chart;
@@ -19,7 +21,10 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const n = categories.length;
   const values = series.flatMap(s => s.values).filter((v): v is number => v !== null);
   const totals = categories.map((_, i) => series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0));
-  const max = Math.max(1, ...(chart.kind === "stacked" ? totals : values));
+  const highest = Math.max(1, ...(chart.kind === "stacked" ? totals : values));
+  // Counts get whole-number ticks (0, 2, 4, 6, 8), not 1.75 or 5.25: the top is rounded up to four whole steps.
+  const whole = values.every(Number.isInteger);
+  const max = whole ? Math.ceil(highest / 4) * 4 : highest;
   const left = 52, right = 712, top = 20, base = 200, step = (right - left) / Math.max(n, 1);
   const x = (i: number) => left + step * (i + .5);
   const y = (v: number) => base - (v / max) * (base - top);
@@ -27,13 +32,19 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const detail = selectedIndex < 0 ? null : `${categories[selectedIndex].label}: ${series.map(s => `${s.label} ${shown(s.values[selectedIndex])}`).join(" · ")}`;
   const summary = !n ? "Asnjë e dhënë në këtë periudhë." : !values.length ? "Të dhënat nuk disponohen për këtë periudhë." : values.every(v => v === 0) ? "Asnjë aktivitet i regjistruar në këtë periudhë." : null;
   return <section className={`data-chart${compact ? " data-chart-compact" : ""}`} aria-label={chart.title}>
-    {!compact && <header><strong>{chart.title}</strong>{expandable && <button type="button" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Zgjero</button>}</header>}
+    {!compact && <header><strong>{chart.title}</strong><div className="data-chart-actions">
+      {n > 0 && <div className="data-chart-views" role="group" aria-label="Pamja e të dhënave">
+        <button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")}>Grafik</button>
+        <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>Tabelë</button>
+      </div>}
+      {expandable && <button type="button" className="data-chart-expand" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Zgjero</button>}
+    </div></header>}
     {chart.timezone && !compact && <small>{timezoneLabel(chart.timezone)}</small>}
-    <div className="data-chart-legend">{series.map((s, i) => <span key={s.key}><i style={{ background: palette[i] }} aria-hidden="true" />{s.label}</span>)}</div>
+    {view === "chart" && <div className="data-chart-legend">{series.map((s, i) => <span key={s.key}><i style={{ background: palette[i] }} aria-hidden="true" />{s.label}</span>)}</div>}
     {summary && <p role="status">{summary}</p>}
-    {n > 0 && values.length > 0 && <svg viewBox="0 0 740 240" role="img" aria-labelledby={`${id}-title`}>
+    {view === "chart" && n > 0 && values.length > 0 && <svg viewBox="0 0 740 240" role="img" aria-labelledby={`${id}-title`}>
       <title id={`${id}-title`}>{chart.title}</title>
-      {[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={right} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="var(--line)" /><text x={left - 8} y={y(max * t / 4) + 4} textAnchor="end">{Number((max * t / 4).toFixed(2))}</text></g>)}
+      {[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={right} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="var(--line)" /><text x={left - 8} y={y(max * t / 4) + 4} textAnchor="end">{formatNumber(max * t / 4, 2)}</text></g>)}
       {chart.kind === "line" && series.map((s, si) => {
         // Missing values break the path rather than implying zero or continuity.
         let previous = false;
@@ -60,8 +71,9 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
         </g>;
       })}
     </svg>}
-    {!compact && n > 0 && <><label className="data-chart-picker">Shiko vlerat <select value={selectedIndex < 0 ? "" : selected ?? ""} onChange={e => setSelected(e.target.value)}><option value="">Zgjidh një pikë</option>{categories.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label><p className="data-chart-detail" aria-live="polite">{detail ?? "Zgjidh një pikë për të parë vlerat."}</p>
-      <details><summary>Shiko si tabelë</summary><div className="data-chart-table" tabIndex={0} role="region" aria-label={`${chart.title}: të dhënat`}><table><caption>{chart.title}</caption><thead><tr><th scope="col">Periudha / kategoria</th>{series.map(s => <th key={s.key} scope="col">{s.label}</th>)}</tr></thead><tbody>{categories.map((c, i) => <tr key={c.key}><th scope="row">{c.label}</th>{series.map(s => <td key={s.key}>{shown(s.values[i])}</td>)}</tr>)}</tbody></table></div></details></>}
+    {!compact && n > 0 && view === "chart" && <><label className="data-chart-picker">Shiko vlerat <select value={selectedIndex < 0 ? "" : selected ?? ""} onChange={e => setSelected(e.target.value)}><option value="">Zgjidh një pikë</option>{categories.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label><p className="data-chart-detail" aria-live="polite">{detail ?? "Zgjidh një pikë për të parë vlerat."}</p></>}
+    {/* Always in the markup (the values without the chart), shown when the table view is chosen. */}
+    {!compact && n > 0 && <div className="data-chart-table" hidden={view !== "table"} tabIndex={0} role="region" aria-label={`${chart.title}: të dhënat`}><table><caption>{chart.title}</caption><thead><tr><th scope="col">Periudha / kategoria</th>{series.map(s => <th key={s.key} scope="col">{s.label}</th>)}</tr></thead><tbody>{categories.map((c, i) => <tr key={c.key}><th scope="row">{c.label}</th>{series.map(s => <td key={s.key}>{shown(s.values[i])}</td>)}</tr>)}</tbody></table></div>}
     {chart.note && <small>{chart.note}</small>}
     {expanded && <Modal title={chart.title} size="lg" onClose={() => setExpanded(false)}><DataChart data={chart} expandable={false} /></Modal>}
   </section>;

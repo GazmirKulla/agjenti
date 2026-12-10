@@ -1,3 +1,4 @@
+import { shortDateTime } from "@/lib/dates/albanian-date";
 import { zonedParts } from "@/lib/calendar/model";
 import { translator, type DashboardLanguage } from "@/lib/dashboard/language/core";
 import { blockReply, type MetricItem, type MetricsBlock } from "./blocks";
@@ -100,7 +101,7 @@ export function briefingReply(data: Briefing, language: DashboardLanguage) {
   const t = translator(language);
   const disabled = (Object.keys(data.metrics) as MetricId[]).filter(id => data.metrics[id].status === "disabled")
     .map(id => `${t(metricLabels[id])}: ${t("Moduli nuk është aktiv ose i autorizuar.")}`);
-  const reply = blockReply([briefingSummary(data, language), ...disabled, `${t("Kontrolluar në")}: ${data.generatedAt}`].join("\n"), blocks);
+  const reply = blockReply([briefingSummary(data, language), ...disabled, `${t("Kontrolluar në")}: ${shortDateTime(data.generatedAt, data.timezone) || data.generatedAt}`].join("\n"), blocks);
   return reply.blocks.length === blocks.length ? reply : { message: briefingAnswer(data, language), blocks: [] };
 }
 /** Numeric statements are rendered from verified counts, never model-authored text. */
@@ -119,6 +120,6 @@ export function briefingAnswer(data: Briefing, language: DashboardLanguage) {
   return [t(periodLabels[data.period]), range, briefingSummary(data, language), ...metrics,
     ...attention.filter(([, m]) => m.status !== "disabled").map(([label, m]) => `${t(label)}: ${m.status === "available" ? m.count : t("Nuk disponohet për momentin")}`),
     t("Numërohen regjistrimet e ruajtura, jo të ardhurat apo personat unikë."),
-    `${t("Kontrolluar në")}: ${data.generatedAt}`,
+    `${t("Kontrolluar në")}: ${shortDateTime(data.generatedAt, data.timezone) || data.generatedAt}`,
   ].filter(Boolean).join("\n");
 }

@@ -1,0 +1,68 @@
+"use client";
+
+import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
+import type { DataBlock } from "@/lib/business-assistant/blocks";
+import type { Surface } from "@/lib/presentation/protocol";
+import type { SurfaceIssue } from "@/lib/presentation/validate";
+import { formatNumber } from "@/lib/presentation/format";
+import { PresentationSurface } from "@/components/business-assistant/presentation-surface";
+import "@/components/dashboard/workspace-standard.css";
+import "./lab.css";
+
+export type LabCase = { key: string; title: string; note: string; bytes: number } & ({ surface: Surface; text: string } | { surface?: undefined; issues: SurfaceIssue[] });
+type Attack = { key: string; tries: string; refused: boolean; codes: string[] };
+
+function Case({ item }: { item: LabCase }) {
+  return <article className="presentation-lab-case" id={item.key}>
+    <header><h2>{item.title}</h2><p>{item.note}</p><small>{item.key} · {formatNumber(item.bytes)} bajt JSON</small></header>
+    <div className="presentation-lab-message">
+      {item.surface ? <PresentationSurface surface={item.surface} />
+        : <p role="alert">Sipërfaqja u refuzua: {item.issues.map(i => i.code).join(", ")}</p>}
+    </div>
+    {item.surface && <details><summary>Forma tekst (historiku, kopjimi, modeli)</summary><pre>{item.text}</pre></details>}
+  </article>;
+}
+
+/** The isolated lab: synthetic surfaces through the Assistant's renderer, with the checks that guard them. */
+export function PresentationLab({ only, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
+  /** Show one case alone (?case=key), for screenshots. */
+  only: string | null; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
+  compatibility: { v1: DataBlock[]; upcast: LabCase | null; readsSurfaces: boolean };
+  contract: { schemaBytes: number; literalRejected: boolean };
+}) {
+  const show = (key: string) => !only || only === key;
+  return <div className="dashboard-shell"><main className="dashboard-content presentation-lab">
+    <p className="presentation-lab-banner" role="note"><strong>SINTETIKE.</strong> Prototip i izoluar i prezantimit (vetëm në zhvillim). Të dhënat janë të shpikura; asnjë biznes, model apo shkrim në databazë.</p>
+    {!only && <h1>Presentation lab</h1>}
+    {!only && <nav aria-label="Rastet">{[...scenarios, composed].map(s => <a key={s.key} href={`#${s.key}`}>{s.title}</a>)}<a href="#assistant">Në Asistent</a><a href="#compat">Përputhshmëria v1</a><a href="#checks">Kontrollet</a></nav>}
+    {show("assistant") && <article className="presentation-lab-case" id="assistant">
+      <header><h2>Në Asistent: raporti i porosive</h2><p>Përgjigjja e grafikut të porosive kur biznesi është te ASSISTANT_SURFACES: e ndërtuar nga orderReportSurface, ruajtur me blockReply dhe shfaqur nga AssistantMessageBody, si në panel.</p></header>
+      <div className="presentation-lab-message assistant-message assistant-message-assistant">
+        {assistant ? <AssistantMessageBody content={assistant.message} blocks={assistant.blocks} slug="lab" /> : <p role="alert">Sipërfaqja u refuzua.</p>}
+      </div>
+    </article>}
+    {scenarios.filter(s => show(s.key)).map(s => <Case key={s.key} item={s} />)}
+    {show("contract") && <Case item={composed} />}
+    {show("contract") && <p className="presentation-lab-fact">Kontrata strikte për këtë ofertë: {formatNumber(contract.schemaBytes)} bajt skemë JSON. Një numër i shkruar në vend të lidhjes: {contract.literalRejected ? "refuzohet nga kontrata" : "PRANOHET (defekt)"}.</p>}
+
+    {show("compat") && <article className="presentation-lab-case" id="compat">
+      <header><h2>Përputhshmëria me blloqet ekzistuese</h2>
+        <p>Sipër: blloqet v1 me renderuesin e sotëm (AssistantMessageBody). Poshtë: të njëjtat blloqe të lexuara si sipërfaqe v2.</p>
+        <small>Lexuesi i blloqeve pranon një sipërfaqe të vlefshme dhe lë jashtë një të refuzuar (mesazhi mban tekstin): {compatibility.readsSurfaces ? "po" : "JO (defekt)"}</small></header>
+      <div className="presentation-lab-message assistant-message assistant-message-assistant">
+        <AssistantMessageBody content="Ja përmbledhja e sotme." blocks={compatibility.v1} slug="lab" />
+      </div>
+    </article>}
+    {compatibility.upcast && show("compat") && <Case item={compatibility.upcast} />}
+
+    {show("checks") && <article className="presentation-lab-case" id="checks">
+      <header><h2>Kontrollet e sigurisë</h2><p>Çdo rast duhet të refuzohet i tëri; mesazhi mban tekstin e vet.</p></header>
+      <table className="presentation-lab-table">
+        <thead><tr><th scope="col">Rasti</th><th scope="col">Çfarë provon</th><th scope="col">Rezultati</th><th scope="col">Kodet</th></tr></thead>
+        <tbody>{attacks.map(a => <tr key={a.key}><td>{a.key}</td><td>{a.tries}</td>
+          <td data-ok={a.refused}>{a.refused ? "Refuzuar" : "PRANUAR (defekt)"}</td><td><code>{a.codes.join("; ")}</code></td></tr>)}</tbody>
+      </table>
+    </article>}
+    {show("checks") && <Case item={escape} />}
+  </main></div>;
+}
