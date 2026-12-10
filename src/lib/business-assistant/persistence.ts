@@ -120,7 +120,10 @@ export async function reassessPlan(access: Access, plan: StoredPlan | null) {
 
 export type DurableRequest = { conversationId?: unknown; requestId?: unknown; revision?: unknown };
 export async function persistedTurn(
-  access: Access, body: DurableRequest, input: { content: string; context?: unknown; mode: string; fingerprintData?: unknown },
+  access: Access, body: DurableRequest,
+  /** readsUntilMarked: the turn only reads unless a step marks a possible change (markPossibleEffect). Without it,
+   * every failure is treated as an uncertain outcome. */
+  input: { content: string; context?: unknown; mode: string; fingerprintData?: unknown; readsUntilMarked?: boolean },
   run: (history: ReturnType<typeof modelHistory>, prior: RecoverablePlan | undefined, preferences: PlanningPreferences) => Promise<PlanResult & { saved?: boolean; outcome?: unknown; recoveryContext?: AssistantUIContext; onboarding?: { question?: unknown } }>,
 ) {
   if (!isUuid(body.conversationId) || !isUuid(body.requestId) || !Number.isInteger(body.revision) || Number(body.revision) < 0)
@@ -139,9 +142,10 @@ export async function persistedTurn(
     return { message: "Kjo kërkesë është trajtuar. U rikthye historia, pa përsëritur veprimin.",
       saved: previous.data.kind === "backend_outcome", recovered: true, persistence: view };
   }
+  const turn = { effect: !input.readsUntilMarked };
   try {
     const history = modelHistory(view.messages.filter(m => m.request_id !== requestId));
-    const data = await withAssistantRequest(requestId, () => run(history, view.plan?.snapshot, view.plan?.preferences ?? {}));
+    const data = await withAssistantRequest(requestId, () => run(history, view.plan?.snapshot, view.plan?.preferences ?? {}), turn);
     const ticket = data.token ? openTicket(data.token, access) : undefined;
     const targetKind = ticket?.action.split("_")[0];
     const retained = retainedPlanForReply(view.plan?.snapshot, data);
@@ -184,10 +188,14 @@ export async function persistedTurn(
     void _context;
     return { ...result, persistence };
   } catch (error) {
-    try { await writeConversation(access, id, "fail", null, requestId, { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+    // A turn that only read changed nothing and can be asked again; after a possible change the outcome is unknown.
+    const readOnly = !turn.effect;
+    try { await writeConversation(access, id, "fail", null, requestId, readOnly
+      ? { content: "Përgjigjja nuk u përfundua. Asgjë nuk u ndryshua; mund ta pyesësh përsëri.", outcome: { status: "read_failed" } }
+      : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
-    await recordSystem("assistant.turn", "interrupted", { businessId: access.businessId, reason: failureCode(error), ref: requestId });
+    await recordSystem("assistant.turn", readOnly ? "read_failed" : "interrupted", { businessId: access.businessId, reason: failureCode(error), ref: requestId });
     throw error;
   }
 }

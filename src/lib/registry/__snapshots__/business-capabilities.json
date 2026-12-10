@@ -1872,7 +1872,8 @@
       "label": "Kërkesa e pronarit te Asistenti që u ndërpre",
       "entry": null,
       "exits": {
-        "interrupted": "failure"
+        "interrupted": "failure",
+        "read_failed": "failure"
       },
       "emittedBy": [
         "src/lib/business-assistant/persistence.ts"

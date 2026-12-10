@@ -60,3 +60,22 @@ it("records why a request was interrupted, as a code from the kind of error, and
   expect(m.events).toHaveBeenCalledWith([expect.objectContaining({ businessId: "b", capability: "assistant.turn", point: "interrupted", reason, ref: "00000000-0000-4000-8000-000000000004" })]);
  }
 });
+
+it("tells a failed turn that only read (safe to ask again) from one that may have changed something", async () => {
+ const { markPossibleEffect } = await import("@/lib/tracking/assistant-request");
+ vi.spyOn(console, "error").mockImplementation(() => undefined);
+ const fail = async (input: { readsUntilMarked?: boolean }, run: () => Promise<never>) => {
+  m.write.mockClear(); m.events.mockClear(); m.revision = 1;
+  await expect(persistedTurn({ businessId: "b", userId: "u", modules: [], catalogSource: "internal" },
+   { conversationId: "00000000-0000-4000-8000-000000000001", requestId: "00000000-0000-4000-8000-000000000005", revision: 1 },
+   { mode: "plan", content: "Sa porosi kam?", ...input }, run)).rejects.toThrow();
+  const failed = m.write.mock.calls.find(([args]) => args.p_operation === "fail")![0].p_payload;
+  return { outcome: failed.outcome, point: m.events.mock.calls.at(-1)![0][0].point };
+ };
+ const broken = async () => { throw new TypeError("x is undefined"); };
+ expect(await fail({ readsUntilMarked: true }, broken)).toEqual({ outcome: { status: "read_failed" }, point: "read_failed" });
+ // A step that could change data was reached: the outcome is uncertain.
+ expect(await fail({ readsUntilMarked: true }, async () => { markPossibleEffect(); return broken(); })).toEqual({ outcome: undefined, point: "interrupted" });
+ // A turn that does not declare itself read-only (confirming, booking, onboarding) is always uncertain.
+ expect(await fail({}, broken)).toEqual({ outcome: undefined, point: "interrupted" });
+});

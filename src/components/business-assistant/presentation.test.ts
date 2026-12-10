@@ -11,6 +11,9 @@ describe("one Migo presentation", () => {
   it("offers plain business goals without technical publication suggestions", () => {
     const goals = businessGoals(home, ["products", "services", "knowledge", "agents", "workflows"], false);
     expect(goals.map(goal => goal.module)).toEqual(["products", "services", "knowledge", "agents"]);
+    // Questions first when the business has orders; at most four examples.
+    const withOrders = businessGoals(home, ["orders", "products", "services", "knowledge", "agents"], false);
+    expect(withOrders.map(goal => goal.module)).toEqual(["orders", "orders", "products", "services"]);
     expect(goals.some(goal => /publik|workflow/i.test(goal.text))).toBe(false);
     expect(businessGoals(home, ["workflows"], false)).toEqual([]);
     expect(businessGoals(home, ["products", "knowledge"], true).map(goal => goal.module)).toEqual(["knowledge"]);

@@ -34,6 +34,15 @@ it("composes the order report from the one report it read: totals against the pe
   expect(reply.message).toContain("25.11: 2");
 });
 
+it("accepts the report time as PostgreSQL writes it, with an offset (it hid every surface in production)", () => {
+  const read = { ...report, generatedAt: "2026-12-10T21:43:27.652713+00:00" };
+  const surface = orderReportSurface(business, read, 7, "line");
+  expect(surface).not.toBeNull();
+  expect(blockReply("14 porosi.", [surface], business).blocks).toMatchObject([{ type: "surface" }]);
+  expect(parseBlocks(storableBlocks([surface], business))).toMatchObject([{ type: "surface" }]);
+  expect(orderReportSurface(business, { ...read, generatedAt: "10.12.2026 21:43" }, 7, "line")).toBeNull();
+});
+
 it("stores a surface only for the business it was read for, and reads it back from storage", () => {
   const surface = orderReportSurface(business, report, 7, "line")!;
   expect(storableBlocks([surface], business)).toHaveLength(1);

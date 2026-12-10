@@ -65,7 +65,7 @@ html[data-resolved="dark"] .dashboard-shell :is(.assistant-home-workspace,.assis
   .assistant-presence { width: 78px; height: 78px; margin-top: 24px; }
   .assistant-home-workspace > .unified-composer { display: none; }
   .assistant-home-workspace .assistant-quick-actions { gap: 7px; margin-top: 22px; }
-  .assistant-quick-actions button { font-size: 11px; padding-inline: 12px; }
+  .assistant-quick-actions button { min-height: 44px; font-size: 11px; padding-inline: 12px; }
   .assistant-mobile-dock { border-top: 0; background: linear-gradient(transparent, var(--paper) 24%); padding-top: 18px; }
   .assistant-mobile-dock .assistant-prompt { padding: 6px 7px 6px 18px; gap: 6px; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(20px); }
   .assistant-mobile-dock .assistant-prompt-actions { gap: 4px; }

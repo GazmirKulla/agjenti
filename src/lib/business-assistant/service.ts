@@ -2,6 +2,7 @@ import { containsAuthoredContent } from "./context-content";
 import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
+import { markPossibleEffect } from "@/lib/tracking/assistant-request";
 import { applyRequestedWorkflow } from "./workflow-apply";
 import { assertEnabled, openTicket, type Access, type Ticket } from "./ticket";
 import { configurationInstructions, workflowPlanningContract, automationInstructions, actionPlanInstructions, workflowEditorInstructions as baseWorkflowInstructions } from "./prompts";
@@ -9,7 +10,7 @@ import { ConfigurationClarification, reviewConfigurationRequest } from "./config
 import { parseConfigurationSteps } from "@/lib/actions/operations/configuration-policy";
 import { prepareConfigurationPlan, executeConfigurationPlan, loadConfigurationPlan, renewConfigurationPlan, type ConfigurationPlan } from "@/lib/actions/operations/plans";
 import { prepareOperationPlan, resumeOperationPlan, executeOperationPlan, type PreparedPlan } from "@/lib/actions/operations/plans";
-import { isOperationalSearch, searchOperations } from "@/lib/actions/operations/search";
+import { isOperationalSearch, OPERATIONAL_SEARCH_FIELDS, searchOperations } from "@/lib/actions/operations/search";
 import { operationCatalog, type OperationKey, assistantOperationCatalog } from "@/lib/actions/operations/catalog";
 import { prepareOperation, executeOperation, type PreparedOperation } from "@/lib/actions/operations/service";
 import { requireActionAccess } from "@/lib/actions/access";
@@ -153,7 +154,15 @@ const PRODUCT_SEARCH_BUDGET = 30_000;
 export async function searchContext(access: Access, p: Proposal, productSetup?: ProductSetup) {
   const search = Object.fromEntries(p.changes.map((c) => [c.field, c.value]));
   const kind = search.kind;
-  if (isOperationalSearch(kind)) return searchOperations(access.businessId, access.userId, search as { kind: string; query: string }, access.accessToken);
+  if (isOperationalSearch(kind)) {
+    // Filters, grouping and sorting exist for products only: refused here, so the model is told instead of reading an
+    // unfiltered page as if it were filtered (a period, a ranking).
+    // An empty value ("", "[]", "{}", "null") asks for nothing and is not a refused filter.
+    const unsupported = Object.entries(search).filter(([field, value]) => !(OPERATIONAL_SEARCH_FIELDS as readonly string[]).includes(field)
+      && !["", "[]", "{}", "null"].includes(String(value ?? "").replace(/\s+/g, ""))).map(([field]) => field);
+    if (unsupported.length) throw new OperationError(`A ${kind} search reads only ${OPERATIONAL_SEARCH_FIELDS.join(", ")}; ${unsupported.join(", ")} is not available for it (no date range, grouping or sorting).`, "invalid_input");
+    return searchOperations(access.businessId, access.userId, search as { kind: string; query?: string }, access.accessToken);
+  }
   if (kind === "product" && (search.filters || search.group_by || search.sort)) {
     if (!access.modules.includes(moduleFor("product_update"))) throw new AssistantError("Ky funksion nuk është aktiv në hapësirën e biznesit.");
     return productQuery(access, search, productSetup ?? unknownProductSetup());
@@ -397,10 +406,14 @@ function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknow
 // operation key) goes back to the model with the server's diagnostic, at most twice.
 function repairProposal(planning: Planning, diagnostic: string, rejected: unknown) {
   if (planning.repairs.proposal >= 2) throw new AssistantError(diagnostic.startsWith("invalid_proposal: ") ? diagnostic.slice("invalid_proposal: ".length)
-    : diagnostic === "invalid_search" || diagnostic === "repeated_search" ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe." : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.");
+    : diagnostic === "invalid_search" || diagnostic === "repeated_search" ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe."
+    : diagnostic.startsWith("unsupported_search: ") ? "Këtë nuk mund ta llogaris me të dhënat që lexoj tani (p.sh. sipas periudhës ose renditjes). Provo një pyetje më të thjeshtë."
+    : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.");
   planning.repairs.proposal++;
   planning.context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
     ? "This exact search already ran; its result is data.searchResult. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
+    : diagnostic.startsWith("unsupported_search: ")
+    ? "The server cannot run this search as asked (see diagnostic). Run a search the diagnostic allows only if it can answer the request; otherwise answer now with action clarify from data you already have, saying plainly what cannot be computed. Never present an unfiltered result as filtered."
     : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations." };
 }
 
@@ -601,7 +614,14 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     return RETRY;
   }
   planning.lastSearchKey = searchKey;
-  const searched = await searchContext(planning.access, proposal, planning.productSetup);
+  let searched: Awaited<ReturnType<typeof searchContext>>;
+  try { searched = await searchContext(planning.access, proposal, planning.productSetup); }
+  catch (error) {
+    // A search the server cannot run as asked goes back to the model with the reason, like any invalid proposal.
+    if (!(error instanceof OperationError) || error.code !== "invalid_input") throw error;
+    repairProposal(planning, `unsupported_search: ${error.message}`, proposal);
+    return RETRY;
+  }
   planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
   const shownAsTable = planning.resultBlocks.length > 0;
   planning.context.searchResult = { ...searched,
@@ -672,6 +692,8 @@ async function prepareChange(planning: Planning, proposal: Proposal, registeredO
 
 /** What the server does with the model's proposal on this attempt. */
 function handleProposal(planning: Planning, proposal: Proposal, attempt: number, registeredOperations: Set<string>): Promise<Step> {
+  // A search and a plain answer only read; anything else may prepare, save or execute, so a failure after it is uncertain.
+  if (proposal.action !== "search" && !(proposal.action === "clarify" && !proposal.automation)) markPossibleEffect();
   if (proposal.action === "configuration_resume") return resumeConfiguration(planning, proposal);
   if (proposal.action === "configuration_apply") return applyConfigurationSteps(planning, proposal, attempt);
   if (proposal.action === "automation_plan") return planAutomation(planning, proposal);

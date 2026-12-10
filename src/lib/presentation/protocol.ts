@@ -33,8 +33,9 @@ export const TONES = ["accent", "muted", "success", "warning", "danger"] as cons
 export const Provenance = z.strictObject({
   reader: z.string().min(1).max(80),
   businessId: z.uuid(),
-  /** Null only for blocks stored before version 2, which did not record when they were read. */
-  generatedAt: z.iso.datetime().nullable(),
+  /** Null only for blocks stored before version 2, which did not record when they were read. PostgreSQL writes the
+   * offset ("…+00:00"), so an ISO time with an offset is as valid as one ending in Z. */
+  generatedAt: z.iso.datetime({ offset: true }).nullable(),
   timezone: z.string().max(100).optional(),
   partial: z.boolean(),
   /** Invented data for the isolated lab; never set by a production reader. */

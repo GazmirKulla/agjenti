@@ -1,0 +1,864 @@
+# Business Assistant: live audit and the path to Generative UI
+
+Status: research and architecture (2026-12-10). **No application code, migration, production setting or
+production data was changed.** Production was only read (SQL `select` through the service key) and the
+Assistant was used live in Zana Store with read questions; no proposal was accepted. Model probes ran locally
+against production data, read-only, with tracking writes mocked out.
+
+**Revision 2026-12-10 (after Phase 0):** Phase 0 is implemented on branch `fix/assistant-phase0` (§19.1).
+Section 19 revises the plan: the typed analytics query becomes one capability among ten evidence sources, and it
+**supersedes §8 and the Phase 1–5 rows of §15 where they disagree**. Phases 1–5 are not started.
+
+This document builds on `docs/research/generative-ui-architecture.md` (Parts I–II, the protocol design) and
+does not repeat it. Where the two disagree, this one is newer and is based on live evidence. The main
+correction is one of priority: **the renderer is not what stops the Assistant from looking intelligent. Readers,
+reliability and routing are.**
+
+Every finding is labelled:
+
+- **[V]** verified (live test, SQL on production, code read, or a reproduced probe);
+- **[A]** assumption or inference that was not proven;
+- **[P]** proposal.
+
+Contents
+
+1. Summary
+2. Live test in Zana Store (UI notes)
+3. Production evidence (logs and database)
+4. Root causes found
+5. Current-state architecture (with code references)
+6. Assessment of what exists: reusable, incomplete, blocking
+7. Gaps between today and the target experience
+8. Target architecture
+9. Contracts: typed queries, datasets, surfaces, controls
+10. Examples of composed responses
+11. Data grounding and security
+12. Streaming, persistence and conversational continuity
+13. Framework comparison (updated)
+14. Performance and token cost
+15. Phased roadmap
+16. Evaluation framework
+17. Migration and rollback
+18. Risks, trade-offs and open decisions
+19. Revision after Phase 0: the business-awareness plan
+
+---
+
+## 1. Summary
+
+The ChatGPT screenshots show a model that picks the right *form* for an answer. The Agjenti Assistant does not
+fail there first. It fails earlier: it cannot read the data the question needs, it crashes on one common
+path, and each kind of question is handled by a separate router with its own fixed layout.
+
+What the live test and production data show:
+
+| # | Finding | Kind | Evidence |
+|---|---|---|---|
+| F1 | About **1 in 10 Assistant replies is an interruption** ("Kërkesa u ndërpre…"), steady for five weeks. | [V] | 53 of 515 replies in 30 days (§3) |
+| F2 | **Root cause of the current "unexpected" crashes:** the model sends an order search with a date filter and no `query`. `searchOperations` throws a plain `Error("Filtra të pavlefshëm.")`, which is not caught and becomes `unexpected`. | [V] | reproduced 4 of 7 times on the deployed commit (§4.1) |
+| F3 | **Order search ignores date filters, grouping and sorting.** Questions about "this month", "per day this week", "top customers" or "best-selling products" cannot be answered. The model says so politely, or loops. | [V] | `search.ts`, probe logs, 14+ declined replies in production (§4.2) |
+| F4 | **The composed report surface has never been shown in production**, although Zana's switch is on. The database timestamp `…+00:00` fails `z.iso.datetime()` in `Provenance`, so the code falls back to the plain chart. | [V] | Zod probe plus the stored message (§4.3) |
+| F5 | Three separate routers (briefing, order chart, planner) each own one fixed layout. A simple question can get a 7-card dashboard and a complex one plain text. | [V] | live test (§2), `request.ts` |
+| F6 | Only **product** searches become tables. Orders, customers, conversations and questions return prose only. | [V] | `search-blocks.ts:92` |
+| F7 | 21 % of replies carry any block. Most of those blocks are the model's own Markdown (`rich_text` 87), then metrics 18, tables 14, charts 6, surfaces 0. | [V] | SQL (§3) |
+| F8 | The data for richer answers already exists: `order_items` (68 rows), `total_amount` / `currency`, `order_changes`, `order_shipment_events`. Only the readers are missing. | [V] | schema (§3.4) |
+
+Recommendation **[P]**:
+
+1. **Phase 0 (reliability, days):** fix F2 and F4, and fix four UI defects. Without this, any generative layer
+   sits on a 10 % failure rate.
+2. **Phase 1 (the generality lever):** a **typed analytics query** that the model fills from a server-owned
+   catalog of metrics and dimensions (count/amount of orders, items by product, customers, inbound, questions;
+   by day/week/month/status/currency/customer/product; a period with an optional comparison period). The
+   server compiles it to tenant-scoped SQL. This, not more components, is what lets the Assistant answer *any*
+   supported business question without a new hardcoded dashboard.
+3. **Phase 2:** model composition of the reply (mode C of the earlier design) over the datasets that query
+   returned. This happens on the call that already runs, with a deterministic presenter as the fallback.
+4. **Phase 3:** interactive controls that **re-run the stored query** with a changed parameter (period,
+   comparison, status filter, chart/table) through a server endpoint, with no model call.
+5. **Phase 4:** entity surfaces (product collections with images, customer profile, order timeline) and
+   forms built from the existing operation catalog, through the existing `prepare → preview → confirm` path.
+6. **Phase 5:** progress streaming and progressive rendering.
+
+Do not adopt a framework runtime (§13). The existing model port, Zod contracts, `blocks` column and
+`DataChart`/`Results`/`PresentationSurface` renderers are enough. The protocol design in the earlier document
+still holds.
+
+---
+
+## 2. Live test in Zana Store (UI notes)
+
+Run 2026-12-10, 21:39–21:46 UTC, in Claude in Chrome, signed in as platform admin, in two new conversations
+(`42bdcbb6-…`, `01ac5eda-…`). Zana Store has `assistant_surfaces = true`.
+
+| # | Owner question | What came back | Verdict |
+|---|---|---|---|
+| 1 | "Si po shkon biznesi këtë muaj?" | Prose only: 47 orders "15 Nov–10 Dec", totals in ALL and EUR, and "I cannot give a total for this month without a date-filtered search". | **Under-presented and wrong period.** It answered 30 days, not this month. No KPI, no comparison. |
+| 2 | "Sa porosi kam marrë sot?" | A full briefing: 7 metric cards (inbound 167, orders 3, CRM customers 3, bookings 0, staff 0, integration failures 0, leads 10). | **Over-presented.** The answer ("3") is one card among seven, under a generic title. |
+| 3 | "Më trego grafikun e porosive për 30 ditët e fundit" | A line chart, 47 orders, "Grafik / Tabelë / Zgjero". | Good. But it was the **v1 chart**, not the composed surface the switch promises (F4). |
+| 4 | "Krahasoje me muajin e kaluar" | A clarification with 3 option chips. | Reasonable. The third option ("all of December vs all of November") makes little sense on 10 Dec. |
+| 5 | Chip "Krahasim 1–10 dhjetor me 1–10 nëntor" | **Interrupted** after 9 s. | Crash (F2). |
+| 6 | "Cilat janë produktet më të shitura këtë muaj?" (same conversation) | **Interrupted** after 7 s. | Crash (F2). |
+| 7 | Same question, new conversation | "I can't determine it, the report doesn't group orders by product." | Honest, but the data exists (`order_items`). |
+| 8 | "Cilët janë 5 klientët që kanë bërë më shumë porosi?" | "I can't determine the top 5; the server didn't return counts per customer." | Honest. Reader missing (F3). |
+| 9 | "Sa të ardhura kam pasur këtë javë krahasuar me javën e kaluar?" | A clarification with 2 chips (calendar week or last 7 days). | Reasonable. |
+| 10 | Chip "Java kalendarike: 7–10 dhjetor…" | **Interrupted** after ~10 s. | Crash (F2). 3 of 3 chip answers to an analytic clarification failed. |
+
+Score: **2 useful answers out of 10** (the briefing and the chart), 3 interruptions, 3 honest "cannot", and 2
+clarifications that led to an interruption.
+
+### 2.1 UI defects (to keep as notes)
+
+| ID | Defect | Where | Kind |
+|---|---|---|---|
+| U1 | The empty state says "Çfarë dëshiron të ndryshosh?" ("what do you want to change?"), and both starters are about changing knowledge or instructions. Owners are not invited to *ask* anything. In the inline page the title is "Si mund të të ndihmoj?". | `panel.tsx:672` | [V] |
+| U2 | Every owner bubble shows **"seen"**: English, and always the same. It is not a real read receipt. | `panel.tsx:715` | [V] |
+| U3 | A clarification chip only **fills the composer** (`setText(choice)`). The owner must press send as well, and the chips disappear. A choice should send at once. | `panel.tsx:753` | [V] |
+| U4 | A failed **read** question shows three messages: the stored "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit.", a "Rezultati i pakonfirmuar" label and a red "Veprimi nuk përfundoi. Provo përsëri pas pak." They speak of an *action* and of *checking state*, but nothing was being changed. The question stays in the composer, and there is no retry button. | `persistence.ts:192`, `panel.tsx:440` | [V] |
+| U5 | Presentation size is inverted. A one-number question gets the 7-card briefing, and a "how is the business doing" question gets prose (rows 1–2). | routers in `request.ts` | [V] |
+| U6 | Chart values are read through a "Shiko vlerat: Zgjidh një pikë" dropdown under the chart, not by hovering or tapping a point. | `DataChart` | [V] |
+| U7 | Mixed currencies are written in prose ("101,550 ALL dhe 363 EUR") with no formatted totals per currency and no note that they are not summable. | model prose | [V] |
+| U8 | The composed surface is invisible (F4), so the platform admin's "Raporti i përbërë" switch appears to do nothing. | `report-surface.ts` | [V] |
+| U9 | Labels expose internals: "Klientë të rinj CRM", "Dështime integrimi të regjistruara", "submitted" as a raw status in prose. | briefing, prose | [V] |
+| U10 | Mobile width (375 px) and dark mode were **not** checked in this pass. | — | not verified |
+
+---
+
+## 3. Production evidence (logs and database)
+
+All figures come from production SQL on 2026-12-10, covering the 30 days to 21:50 UTC, read-only.
+
+### 3.1 Volume and interruptions
+
+| Week (Mon) | Assistant replies | Interrupted | Rate | Businesses |
+|---|---|---|---|---|
+| 2026-11-09 | 141 | 23 | 16 % | 8 |
+| 2026-11-16 | 67 | 7 | 10 % | 3 |
+| 2026-11-23 | 113 | 7 | 6 % | 4 |
+| 2026-11-30 | 123 | 8 | 7 % | 5 |
+| 2026-12-07 | 71 | 8 | 11 % | 3 |
+| **30 days** | **515** (539 owner messages) | **53** | **10.3 %** | |
+
+`capability_events` (`assistant.turn / interrupted`, recorded only since 2026-12-03): 13 events, of which 7 are
+`unexpected` (all in Zana; 3 of them are this test), 2 `assistant_refusal`, 2 `check_failed` and
+2 `invalid_input`. **There is no server-log access from here.** The 40 interruptions before 2026-12-03 have no
+cause code.
+
+### 3.2 What the replies contain
+
+| Block type | Replies (30 d) |
+|---|---|
+| `rich_text` (the model's Markdown, parsed) | 87 |
+| `metrics` (briefing) | 18 |
+| `table` (product search) | 14 |
+| `chart` (order chart) | 6 |
+| `surface` (v2) | **0** |
+| Replies with any block | 109 of 515 (21 %) |
+
+`assistant.clarify / clarified` appears 207 times. The planner returns *answers* with `action: "clarify"`
+(`service.ts:788`), so this counter mixes real clarifications with ordinary answers. It cannot be used as a
+clarification rate. **[V]**
+
+### 3.3 Questions owners actually asked that the Assistant declined
+
+From replies that decline for missing data (analysis only, a lower bound of 14 in 30 days). Examples:
+"sa shitje kemi pasur këtë javë, në bazë të ditëve?", "sa porosi … janë bërë në nëntor?", "cili produkt shitet
+më shumë?", "më trego grafikun e klientëve të rinj", "sa porosi janë bërë në total". **Every one of these can be
+computed from tables that exist.** None needs a new data source.
+
+### 3.4 Data that exists but has no reader
+
+| Table / column | Rows (all businesses) | Would answer |
+|---|---|---|
+| `orders.total_amount`, `currency`, `items_amount`, `discount_amount`, `fulfillment_fee` | 55 | revenue per currency, average order value |
+| `order_items` | 68 | best-selling products, units per product |
+| `orders.customer_id` | 55 | top customers, repeat customers |
+| `orders.status`, `external_status` | 55 | status distribution, pipeline |
+| `order_changes` | 50 | order timeline |
+| `order_shipments`, `order_shipment_events` | 3 / 25 | delivery timeline |
+| `business_report()` RPC | daily inbound, aiReplies, orders, bookings, customers | the only time-series reader |
+
+Owner decision 2026-12-10 ("revenue later") still stands. In this design, revenue is one more metric in the
+catalog (§9.1), switched off until the owner approves it. Mixed currencies are never summed.
+
+---
+
+## 4. Root causes found
+
+### 4.1 F2: the crash after an analytic clarification [V]
+
+Reproduction: an isolated Vitest probe in the scratchpad (not in the repository). It used the real model
+(`AGENT_MODEL`), Zana's real modules, history and plan snapshot, and mocked `operationActor` and the tracking
+writes. It replayed turn 10 ("Java kalendarike: 7–10 dhjetor 2026 kundrejt 30 nëntor–6 dhjetor 2026"):
+
+| Code | Runs | Crashed | Crash |
+|---|---|---|---|
+| deployed commit `1445f899` (temporary worktree, removed after) | 7 | **4** | `Error: Filtra të pavlefshëm.` at `searchOperations` (`src/lib/actions/operations/search.ts:49`) after 5–13 s |
+| working tree with the uncommitted changes | 2 | 0 | — (too small a sample; those changes do not touch this check) |
+
+The search the model sent when it crashed:
+
+```json
+{ "kind": "order",
+  "filters": "[{\"field\":\"created_at\",\"op\":\"gte\",\"value\":\"2026-12-07\"},{\"field\":\"created_at\",\"op\":\"lt\",\"value\":\"2026-12-11\"}]" }
+```
+
+There is no `query`, so `typeof input.query !== "string"` raises a plain `Error`. `runSearch` does not catch
+it, `failureCode` classifies it as `unexpected`, and the turn is interrupted. The pre-planner steps (chart
+router, request relation, plan reassessment) were probed separately and pass every time.
+
+This explains turns 5 and 10. Turn 6 failed in the same conversation for the same kind of question, so the
+same cause is likely **[A]**. The earlier audit (memory, same day) ruled out invalid filters because its probes
+never sent one. The difference is the request: **a period question makes the model reach for a date filter.**
+
+### 4.2 F3: the order reader cannot answer period, ranking or product questions [V]
+
+`searchOperations` (`search.ts`) accepts `kind, query, offset, customer_id, status`. Its `query` is matched
+with `ilike` against **the status column** for orders (`name: "status"`). The model contract offers `filters`,
+`group_by` and `sort` for every search (`model.ts:37`), but only product searches use them
+(`service.ts:158`). For orders they are **silently ignored**. In the successful probe runs the model sent
+correct date filters with `query: "*"` and received the same 30 most recent rows and the all-time summary each
+time. It then searched again up to 4 times and finally declined.
+
+Effects:
+
+- "this month", "this week", "in November", "per day": not answerable;
+- "top customers", "best-selling products": not answerable;
+- search loops cost 2–4 extra planner calls (39 s in one probe run).
+
+### 4.3 F4: the composed surface never validates in production [V]
+
+`business_report()` returns `generatedAt` as `2026-12-10T21:43:27.652713+00:00`. `Provenance.generatedAt` is
+`z.iso.datetime()`, which accepts only a `Z` suffix:
+
+```
+2026-12-10T21:43:27.652713+00:00  → false
+2026-12-10T21:43:27.652Z          → true
+```
+
+`orderReportSurface` → `readSurface` fails → `null` → the v1 chart (`report-chart.ts`). The unit test uses
+`"2026-11-25T08:30:00Z"` (`report-surface.test.ts:13`), so it passes. The fix is either
+`z.iso.datetime({ offset: true })` in `protocol.ts` or normalising the time to UTC `Z` in the reader. The first
+is safer for every future reader. The proof is the 21:40 chart message: switch on, `blocks` = `["chart"]`.
+
+### 4.4 F5: presentation is decided by routing, not by the answer [V]
+
+`answerMessage` (`request.ts`) sends each typed message through:
+
+1. `briefingQuestion` (`structured`, 150 tokens): if it is a briefing, reply with the **fixed 7-metric
+   briefing**;
+2. `reportChartQuestion` (`structured`, 200 tokens, 5 s timeout, up to 96 000 characters of history): if it
+   is an order chart for 7/30/90 days, reply with the **fixed order chart** (or surface);
+3. otherwise `planRequest`: prose, plus a product table if a product search ran.
+
+Each router owns one layout. "Sa porosi sot?" is classified as a briefing and gets all seven metrics. "Si po
+shkon biznesi këtë muaj?" is not a briefing in the router's sense, so it reaches the planner, which can only
+search orders without dates. Adding a component cannot fix this. The presentation decision has to move to
+the point where the data is known.
+
+---
+
+## 5. Current-state architecture
+
+```mermaid
+flowchart TD
+  P[panel.tsx analyze] -->|POST /api/business-assistant| R[route.ts: auth, membership, Access]
+  R --> AM[request.ts answerMessage]
+  AM --> B{briefing_intent<br/>utility call}
+  B -- yes --> BR[loadBriefing → fixed metrics blocks]
+  B -- no --> PT[persistedTurn: begin]
+  PT --> C{order_chart_request<br/>utility call, 5 s}
+  C -- 7/30/90 d --> OC[orderChartReply → chart v1 or surface v2]
+  C -- no --> REL[request_relation call if prior plan]
+  REL --> PR[planRequest: up to 5 main-model calls]
+  PR --> S{action}
+  S -- search --> SO[searchContext / searchOperations<br/>products: filters/group/sort<br/>orders etc.: status ilike only]
+  SO -->|RETRY with searchResult| PR
+  S -- clarify = answer --> FR[formatOwnerReply: rich_text + product table]
+  S -- proposal --> TK[Preview + Ticket → confirm path]
+  FR --> ST[persistedTurn: finish → assistant_messages.blocks]
+  OC --> ST
+  ST --> UI[AssistantMessageBody: Metrics / Results / DataChart / PresentationSurface]
+```
+
+Code references **[V]**:
+
+| Concern | Where | Notes |
+|---|---|---|
+| Model port | `src/lib/ai/model.ts` (`structured`) and the OpenAI SDK directly in `planRequest` (`service.ts:716`) | Non-streaming, 45 s timeout, no retries |
+| Planner contract | `model.ts` `Proposal {action, id, message, changes[{field,value}], choices, planRelation, automation}` | Search parameters are **strings**; filters are JSON inside a string |
+| Search | `service.ts:154 searchContext`, `actions/operations/search.ts` | Plain `Error` throws (`:45–49`); orders keyed on `status` |
+| Product query | `product-query.ts` | The only reader with filters, grouping and sorting |
+| Report reader | `reports/service.ts loadBusinessReport` → `business_report()` RPC | Daily counts only |
+| Blocks v1 | `blocks.ts` (`metrics`, `table`, `chart`, `rich_text`, `surface`), ≤4 blocks, ≤64 KiB | Validated on store and on read |
+| Surface v2 | `presentation/protocol.ts`, `validate.ts`, `composition.ts` (strict, bind-only contract; **no model calls it**), `text.ts`, `format.ts` | Prototype; F4 blocks its only production use |
+| Renderers | `message-blocks.tsx`, `presentation-surface.tsx`, `charts/data-chart.tsx`, `results-table.tsx` | One renderer set for pages and chat |
+| Actions | `ticket.ts`, `actions/operations/service.ts`, `proposed-action.tsx`, `confirmation-dialog.tsx` | Prepare → preview → confirm, idempotent |
+| Persistence | `persistence.ts persistedTurn`, `assistant_messages.blocks`, `assistant_plan_snapshots` | Revision fencing |
+| Tracking | `tracking/capabilities.ts`, `system-events.ts`, `failure.ts` | Stage codes (`failure-stage.ts`) exist only in the uncommitted working tree |
+
+---
+
+## 6. Assessment of what exists
+
+| Piece | State | Verdict |
+|---|---|---|
+| Server-built data, model never writes values | in production for briefing, charts, product tables | **Keep.** This is the right foundation. |
+| Bind-only surface protocol + validator + text form | built, tested, lab only | **Reuse as is.** Fix the timestamp. |
+| Strict composition contract (`compositionContract`) | built, never called by a model | **Reuse in Phase 2.** |
+| `DataChart`, `Results`, `PresentationSurface` | in production | **Reuse.** Add tooltip-on-point (U6). |
+| Briefing router + fixed briefing | in production | **Fold into the query catalog** (Phase 1–2). It becomes "standard queries for today". |
+| Order chart router | in production, 1 call per non-briefing turn | **Remove after Phase 1**: the typed query covers it (saves a call, §14). |
+| Planner search as `field/value` strings | in production | **Replace for analytics** with a typed query; keep the entity search for lookups. |
+| Operational search (`search.ts`) | in production | **Fix errors now (Phase 0)**; it stays the lookup reader for single records. |
+| Ticket / operations path | in production | **Keep.** Every interactive mutation ends here. |
+| Persistence in `blocks` | in production | **Enough** for Phases 0–3 (no migration). |
+| Streaming | none | Phase 5. |
+
+---
+
+## 7. Gaps between today and the target experience
+
+Mapped to the screenshots the owner shared:
+
+| Screenshot capability | Needs | Today | Gap type |
+|---|---|---|---|
+| 1. KPI + line chart with a comparison series | a series per period + scalar with previous | daily counts only, one series | **reader** + composition |
+| 2. KPI grid with deltas | scalars with previous | the surface supports it; F4 hides it | **bug** |
+| 3. Bar chart by category | grouped aggregate | products only, no orders by product | **reader** |
+| 4. Status donut | distribution | `distribution` dataset exists; no reader feeds it | **reader** |
+| 5. Comparison table (Nov vs Dec) | two-period query | none | **reader** + composition |
+| 6. Ranked horizontal bars (by channel) | grouped aggregate | `plot` component exists; no reader | **reader** |
+| 7. Calculator with sliders | registered formula + local inputs | none | **interaction** (Phase 3, constrained) |
+| 8. Chart with a period filter (7 d / month / 6 m) | stored query + re-query control | none | **interaction** |
+| 9. Products with images and change | product records + images + per-product sales | product table has no image and no sales | **reader** + component |
+| 10. Carousel | collection component | none | component |
+| 11. Order timeline | `steps` dataset from `order_changes` / shipments | `timeline` component exists; no reader | **reader** |
+| 12. Generated form | form from an operation input schema | booking `ElicitationForm` only | component + action path |
+| 13. Checklist / progress | progress dataset | onboarding progress exists elsewhere | reader |
+| 14. Diagram | graph | `diagram` component exists | composition |
+
+**Most gaps are readers (9 of 14), not components.** The components mostly exist or are small.
+
+---
+
+## 8. Target architecture [P]
+
+Six layers. Each has one owner, and the model writes only in layers 2 and 4:
+
+```mermaid
+flowchart LR
+  subgraph Model["Model (existing planner call)"]
+    I[1. Intent + reasoning]
+    Q[2. Typed queries<br/>from the offered catalog]
+    CMP[4. Composition<br/>bind-only, optional]
+  end
+  subgraph Server
+    CAT[Metric & dimension catalog<br/>per business, modules, owner switches]
+    EX[3. Query executor<br/>tenant-scoped RPC, deterministic math]
+    DS[(Datasets with provenance<br/>+ the query that made them)]
+    VAL[Validator: schema, graph, tenant, bytes]
+    DEF[Deterministic presenter<br/>by data shape]
+    ACT[Operations / Ticket path]
+  end
+  subgraph Web
+    RND[5. Renderer: registered components]
+    CTL[6. Controls: local · re-query · action]
+  end
+  CAT -->|enums for this turn| Q
+  I --> Q --> EX --> DS
+  DS -->|offer| CMP --> VAL
+  DS --> DEF --> VAL
+  VAL --> RND
+  CTL -- local --> RND
+  CTL -- re-query: changed param --> EX
+  CTL -- action: prepare --> ACT
+```
+
+1. **Intent and reasoning**: unchanged. It is the planner call that already runs.
+2. **Typed query (new):** instead of `search` with string parameters, the planner returns `query` objects
+   whose metric, dimensions, period, comparison and filters are **enums built from a server catalog** for this
+   business and turn (the same strict-enum technique as `compositionContract`). The model cannot ask for a
+   metric that does not exist or a module that is off. Free values (dates) are typed and checked.
+3. **Executor (new):** a server function compiles each query to one tenant-scoped, read-only RPC (`security
+   definer`, executable by `service_role` only, as `business_report` is). The caller's access and modules are
+   checked with the caller's JWT before and after the read, as `orderChartReply` does. Counts, sums per
+   currency, deltas and ranks are computed here, never by the model. The result is a `Dataset` (existing
+   protocol) that also stores **the query that produced it**.
+4. **Composition (Phase 2):** on the answer attempt, the model may lay out a surface over the returned
+   datasets (mode C, `compositionContract`). It writes headings and prose; numbers in prose are slots
+   (`[[value:h3]]`). If it composes nothing, or the composition fails validation, the deterministic presenter
+   chooses by **data shape**: one scalar → a sentence; scalar + previous → a metric with delta; a series →
+   a chart; a distribution → a status bar; records → a table or collection; several → a stack. This is a
+   rule about data, not about the wording of the request.
+5. **Renderer:** the existing components, plus small additions (collection, timeline from steps, form).
+6. **Controls:** three classes, never mixed (§9.4).
+
+Why the query layer is the right place for generality: a new question ("orders by status this month versus
+last month") needs **no new code** if its metric and dimensions are in the catalog. A new metric is one
+catalog entry plus one SQL expression, reviewed once. The component catalog stays small and stable.
+
+Where presentation planning happens: **inside the existing planner call**, not in a new stage. The planner
+already sees the data on its answer attempt (`RETRY` with results). A separate presentation call would add
+1–3 s and tokens for little gain, because the deterministic presenter already covers the common shapes
+(§14).
+
+---
+
+## 9. Contracts [P]
+
+### 9.1 Catalog (server-owned, per business)
+
+```ts
+type MetricDef = {
+  key: "orders.count" | "orders.amount" | "order_items.quantity" | "customers.new" | "messages.inbound"
+     | "conversations.waiting" | "questions.open" | "bookings.count";   // grows by review, not by request
+  module: ModuleKey;                 // offered only if the module is enabled for this business
+  unit: "count" | "money";           // money is always split by currency, never summed across currencies
+  dimensions: DimensionKey[];        // e.g. day, week, month, status, currency, customer, product, channel
+  ownerSwitch?: "revenue";           // off until the owner enables revenue (decision 2026-12-10)
+};
+```
+
+### 9.2 Typed query (model output, strict schema, enums per turn)
+
+```ts
+const AnalyticsQuery = z.strictObject({
+  id: z.enum(["q1", "q2", "q3"]),                       // turn-scoped handle; max 3 queries per answer
+  metric: z.enum(offeredMetrics),
+  groupBy: z.enum(offeredDimensions).nullable(),
+  period: z.strictObject({
+    kind: z.enum(["today", "this_week", "this_month", "last_n_days", "calendar_range"]),
+    days: z.number().int().min(1).max(366).nullable(),
+    from: z.iso.date().nullable(), to: z.iso.date().nullable(),   // in the business timezone
+  }),
+  compare: z.enum(["none", "previous_period", "same_period_last_month", "same_period_last_year"]),
+  filters: z.array(z.strictObject({ dimension: z.enum(offeredDimensions), values: z.array(z.string()).max(10) })).max(3),
+  sort: z.enum(["value_desc", "value_asc", "time"]).nullable(),
+  limit: z.number().int().min(1).max(60).nullable(),
+  evidence: z.string(),                                  // exact span of the owner's words, checked as today
+});
+```
+
+Server checks after parsing: the period is resolved in the business timezone (the week starts on Monday),
+`from ≤ to`, the range is ≤ 366 days, filter values exist (statuses from the status model, product ids from
+this business), and the module and owner switch are on. A failure is a **controlled** error code that the model
+can repair once. It is never a plain `Error`.
+
+### 9.3 Dataset (existing protocol, one addition)
+
+The `Dataset` union in `protocol.ts` already has `scalar`, `series`, `distribution`, `records`, `graph` and
+`steps` with `Provenance`. Add one optional field to `Provenance`:
+
+```ts
+query?: AnalyticsQuery & { resolved: { from: string; to: string; timezone: string } };
+```
+
+This makes a surface re-queryable (controls) and lets a follow-up refer to it (continuity, §12).
+
+### 9.4 Controls (Phase 3)
+
+```ts
+type Control =
+  | { type: "toggle_view"; target: ComponentId; views: ("chart" | "table")[] }                  // local
+  | { type: "sort" | "expand"; target: ComponentId }                                            // local
+  | { type: "period"; target: DatasetKey; options: PeriodOption[] }                             // re-query
+  | { type: "compare"; target: DatasetKey; options: ("none" | "previous_period")[] }            // re-query
+  | { type: "filter"; target: DatasetKey; dimension: DimensionKey; options: { value: string; label: string }[] } // re-query
+  | { type: "scenario"; calculator: CalculatorKey; inputs: { key: string; bound: DatasetKey | null; min: number; max: number; step: number }[] } // local, registered formula only
+  | { type: "action"; operation: OperationKey; subject: { kind: EntityKind; handle: RowHandle } }; // prepare → preview → confirm
+```
+
+- **Local** controls change only the view. No request is made.
+- **Re-query** controls send `{messageId, datasetKey, change}` to a new read endpoint. The server loads the
+  stored query, applies the change *only within the options it offered*, re-checks access, executes, and
+  returns new datasets. No model call. The new result is stored as a revision of the message's blocks, so
+  history shows what the owner saw.
+- **Scenario** controls (the calculator in screenshot 7) use only server-registered formulas
+  (e.g. `projection = orders × average order value`) whose inputs may start from bound data. The model can
+  choose to offer a calculator. It cannot write the formula. The output is labelled as an estimate.
+- **Action** controls never carry operation input. They ask the server to *prepare* an operation for a row
+  handle, which opens the existing preview and confirmation.
+
+---
+
+## 10. Examples of composed responses [P]
+
+**"Sa porosi kam marrë sot?"**: query `orders.count, period today, compare previous_period`. The presenter
+produces one sentence, for example "Sot ke **[[value:q1.total]] porosi** (dje [[value:q1.previous]])." There
+is no card and no chart. The briefing stays one tap
+away ("Shiko përmbledhjen e ditës").
+
+**"Si po shkon biznesi këtë muaj?"**: queries `q1 orders.count by day, this_month, compare
+same_period_last_month`; `q2 order_items.quantity by product, this_month, limit 5`; `q3 messages.inbound,
+this_month, compare same_period_last_month`. Composition:
+
+```
+stack
+├─ prose  "Dhjetori po ecën më mirë se nëntori deri në këtë datë: [[value:q1.total]] porosi kundrejt [[value:q1.previous]]."
+├─ grid(3) metric q1 (delta) · metric q3 (delta) · metric customers.new (delta)
+├─ chart  q1 line (two series: this month, same days last month)
+├─ section "Produktet më të kërkuara"
+│   └─ plot q2 bar (ranked)
+└─ controls: period [this month · last 30 days · 90 days] on q1, chart/table toggle
+```
+
+**"Krahasoje me muajin e kaluar"** (after the report above): the model sees the previous surface's stored
+queries in history (§12). It returns the same queries with `compare: "same_period_last_month"`, or asks
+**one** clarification when two comparisons are equally plausible. Choosing a chip sends at once (U3).
+
+**"Cilët janë 5 klientët më të mirë?"**: query `orders.count by customer, last_n_days 90, sort value_desc,
+limit 5`, giving a records table with an action control "Hap profilin" per row (local navigation) and
+optionally "Përgatit mesazh" (an action, through the ticket path).
+
+**"Ku është porosia #1048?"**: an entity lookup (existing search by order number) plus a `steps` dataset from
+`order_changes` and `order_shipment_events`, shown as a timeline with a status badge. No query is needed.
+
+**"Shto një produkt të ri"**: a form built from the `product.create` operation input schema, prefilled from the
+owner's words. Submit calls `prepare` and shows the existing preview, then confirm.
+
+---
+
+## 11. Data grounding and security [V design from the earlier doc, P additions]
+
+What already holds and must stay: the model never writes values, bindings are enums of what was offered, there
+is a tenant check at store time (`storableBlocks(raw, businessId)`), every value is escaped as text, and
+links stay on the dashboard only.
+
+Additions for the query layer:
+
+| Threat | Control |
+|---|---|
+| A query for another business | The executor takes `businessId` from `Access`, never from model output. The RPC is `service_role`-only, and the app re-checks access with the caller's JWT before and after the read (as `orderChartReply` does). |
+| A metric from a disabled module or switch | The catalog is filtered before the schema is built, and filtered again at execution. |
+| Heavy queries | One RPC per query, ≤ 366 days, `limit ≤ 60`, ≤ 3 queries per turn, statement timeout. |
+| Summing across currencies | `money` metrics always group by currency; the presenter never adds them. |
+| Model numbers in prose | Slots; unslotted digits in prose are flagged in tracking (policy open, §18). |
+| Re-query tampering | The endpoint accepts only an option id the server stored with the control. It re-loads the stored query from the message, so the client never sends a query. |
+| Partial data | `Provenance.partial` is shown as a note. Counts come from aggregates, never from a page of rows (as `orderSummary` already does). |
+
+The AI result is never authorization. Mutations keep `Ticket` (purpose, user, business, expiry, versions)
+and idempotency.
+
+---
+
+## 12. Streaming, persistence and conversational continuity [P]
+
+**Streaming.** Today there is none (`structured` and `responses.create` are non-streaming). Most of the
+waiting is the planner loop (5–40 s in the probes). The first gain is **progress events** over SSE from the
+existing route: `reading` ("Po lexoj porositë e dhjetorit…"), `composing`, `done`. This needs no protocol
+change, and the event names can follow AG-UI's lifecycle names so they stay compatible later. Progressive
+rendering of surface components (server sends datasets as soon as the executor finishes, then the layout)
+is Phase 5. Component ids are stable from the start (`id` in the protocol), so later updates replace
+components in place without layout shift. Each data component reserves its height from its dataset shape.
+
+**Persistence.** The surface goes in `assistant_messages.blocks` as one `surface` block (no migration, ≤ 64 KiB;
+a dataset is bounded at 60 rows). The stored text appendix (`blockReply`) keeps history, copying and old
+clients working. Re-query results are stored as a new blocks revision of the same message (the column already
+holds JSON; an `updated_at`-style revision lives inside the block).
+
+**Continuity.** Today the model reads earlier surfaces only as their text form. Add to the history the model
+sees, for the last surface, its **query specs** (compact JSON, no values beyond what the text form already
+shows). "Compare that with last month" then becomes an edit of a known query, not a new guess. The plan
+snapshot is not needed for read-only reports, so a report turn does not have to create a plan (this also
+avoids treating a read as a "plan" to continue).
+
+---
+
+## 13. Framework comparison (updated 2026-12-10)
+
+| Option | What it is | Fit for Agjenti | Verdict |
+|---|---|---|---|
+| **Google A2UI 1.0** | Declarative UI protocol: flat component list with ids, data model apart from components, custom catalogs, function calls; stable 1.0 | Same concepts as our protocol. Basic catalog allows literal values, so we would ship our own bind-only catalog anyway. Official renderers matter only for a native app (undecided). | **Adapt the shape, not the runtime** (as decided in the earlier doc). Re-evaluate if a native renderer is decided. |
+| **AG-UI** | Event protocol between an agent backend and a UI (lifecycle, text, tool-call, state events over SSE); generative-UI specs like A2UI or MCP Apps ride on it | We own both ends and have one client. It solves transport and streaming, which we lack. | **Borrow event names for Phase 5 progress streaming.** No dependency. |
+| **MCP Apps** | MCP extension (stable 2026-01-26): tools reference `ui://` HTML resources rendered in sandboxed iframes, talking JSON-RPC | Its trust model is third-party HTML in an iframe. Our data is first-party, and the rule is "no model-written markup". | **Not for the owner panel.** Relevant only if Agjenti one day exposes its Assistant inside ChatGPT or Claude as an app. |
+| **Vercel AI SDK UI** | `streamText` + `useChat` with typed tool parts rendered to components; RSC `streamUI` is experimental | The "tool result → component" pattern is what we already do server-side. Adopting it means replacing our model port, metering and failure reasons, and moving to client-driven tool loops. | **Do not adopt.** Copy the pattern of rendering per tool result id. |
+| **json-render / Open-JSON-UI** | JSON spec of components with state bindings | Not strict-schema compatible as documented (see earlier doc §17) | Do not adopt. |
+| **In-house (current)** | Zod protocol + validator + our renderers | Already built and tested. Strict structured outputs. | **Continue.** |
+
+Sources: [MCP Apps announcement](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/),
+[SEP-1865](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp),
+[AG-UI docs](https://docs.ag-ui.com/), [CopilotKit generative UI](https://github.com/CopilotKit/generative-ui),
+[AI SDK: migrating from RSC to UI](https://ai-sdk.dev/docs/ai-sdk-rsc/migrating-to-ui),
+[A2UI v1.0 spec](https://a2ui.org/specification/v1.0-a2ui/), [A2UI on GitHub](https://github.com/google/A2UI).
+
+---
+
+## 14. Performance and token cost
+
+Measured in the probes (local, real model, production data) **[V]**:
+
+| Path | Planner time | Searches |
+|---|---|---|
+| Analytic answer, ends in "cannot" | 13–28 s | 1–4 order searches, all returning the same rows |
+| Analytic answer, crash | 5–13 s | 1 |
+| Pre-planner (chart router + relation) | 3.3–5.5 s | — |
+
+Expected effect of the typed query **[A, to be measured in Phase 1]**:
+
+- one planner attempt to choose queries, the server executes them, and one attempt to answer and compose. That
+  is 2 main calls instead of 2–5 today, plus the removed chart router (−1 utility call and up to 96 000
+  characters of history per non-briefing turn);
+- the query schema adds roughly 600–1 000 input tokens (enums for ~8 metrics × ~8 dimensions). The composition
+  schema adds ~1 000 on the answer attempt only (measured in the earlier doc §17: ≈ 1 000–1 220 tokens of schema,
+  120–200 output tokens per dashboard);
+- the per-turn enums come after the stable prompt prefix, so the cached share is preserved. Check it with
+  the existing cached-token metric before and after.
+
+No new model call is introduced in any phase.
+
+---
+
+## 15. Phased roadmap [P]
+
+| Phase | Delivers | New capability for the owner | Size | Acceptance |
+|---|---|---|---|---|
+| **0. Reliability** (done locally, §19.1) | (a) `search.ts`: optional `query`, all validation as `OperationError` codes that the planner repairs once; (b) `Provenance.generatedAt` accepts offsets; (c) chips send at once; (d) the failure message for reads; "seen" removed; question-first empty state; (e) deploy the uncommitted stage codes; (f) lower the honest rating in `agent-report/capabilities.ts` | Questions stop crashing; the composed order report appears where switched on | days | interruption rate < 2 % over a week; 0 `unexpected` from search; surface shown for Zana |
+| **1. Typed analytics query** | catalog v1 (orders count, items by product, customers new, inbound, questions open, bookings; revenue behind its switch), executor RPC, `query` action, deterministic presenter by shape, remove the chart router | "this month", "per day this week", "in November", "best-selling products", "top customers", "compare with last month" answered with the right metric, chart or table | 1–2 weeks | the eval set (§16) ≥ 90 % data accuracy; no new call per turn; characterization tests unchanged for non-analytic paths |
+| **2. Model composition** | `compositionContract` offered on the answer attempt when datasets exist; prose slots; briefing becomes standard queries | Composed answers like screenshot 1–6, chosen by the model, falling back to the presenter | 1 week | presentation-appropriateness ≥ the deterministic presenter on the eval; 100 % grounding; 0 tenant mismatches |
+| **3. Interaction** | local controls; re-query endpoint; registered calculators | Period/compare/filter switches inside the answer without asking again; "what if" estimates | 1–2 weeks | re-query never calls a model; tampered option ids rejected; history shows what was seen |
+| **4. Entities and actions** | collection (with catalog images), customer profile, order timeline, forms from operation schemas, action controls | Screenshots 9–12: products with images and sales, order timeline, create/update through forms | 2 weeks | every mutation through `prepare → preview → confirm`; no raw operation input from the client |
+| **5. Streaming** | SSE progress events, then progressive datasets | The answer starts appearing in < 2 s | 1 week | no layout shift (CLS test), old messages unchanged |
+
+Phases 0 and 1 are worth doing even if Generative UI stopped there: they turn "cannot" and crashes into
+answers.
+
+---
+
+## 16. Evaluation framework [P]
+
+**Dataset.** 60 owner questions in Albanian, plus 15 in English and Italian (paraphrases, typos, negations,
+follow-ups, ambiguous references, expired references), across orders, products, customers, revenue (switch on
+and off), knowledge, workflows, inbox and operations. Each case stores:
+
+- the expected **presentation class**: `text`, `single_metric`, `metric_with_delta`, `chart`, `ranking`,
+  `table`, `timeline`, `composed`, `clarify`, `action_preview`;
+- the expected **queries** (metric, dimensions, period, compare), or `none`;
+- **ground truth** values computed by SQL on a frozen snapshot (synthetic business plus a copy of Zana's
+  aggregates; no customer text);
+- follow-up chains (report → "compare with last month" → "only completed ones").
+
+Examples use test data only and are never used at runtime (AGENTS.md).
+
+**Measures.**
+
+| Dimension | Measure | Gate |
+|---|---|---|
+| Presentation appropriateness | class matches the expected class, or an accepted alternative | ≥ 85 % |
+| Unnecessary components | surfaces with more components than the class needs | ≤ 5 % |
+| Data accuracy | every shown value equals ground truth (via provenance) | 100 % |
+| Query correctness | metric, dimension and period match | ≥ 90 % |
+| Conversational continuity | follow-up modifies the right prior query | ≥ 90 % |
+| Rendering reliability | surfaces pass `readSurface` and render without error | 100 % |
+| Interaction reliability | re-query results equal ground truth; tampered ids rejected | 100 % |
+| Security | cross-tenant attempts rejected; disabled modules never offered | 100 % |
+| Latency | p50 / p95 end-to-end | p95 ≤ today's |
+| Tokens | input/output per turn, cached share | ≤ today + 15 % |
+| Backward compatibility | v1 messages render unchanged; characterization tests | unchanged |
+| Reliability | `assistant.turn interrupted` rate in production | < 2 % |
+
+**Where it runs.** Extend the existing AIB benchmark harness (memory: built locally 2026-12-04, uncommitted).
+Production tracking: new capability `assistant.analytics_query` (`requested`, `executed`, `repaired`,
+`rejected` with reason codes) and `assistant.presentation` (`composed`, `defaulted`, `rejected`), registered in
+`tracking/capabilities.ts`, with honest entries in `agent-report/capabilities.ts`.
+
+---
+
+## 17. Migration and rollback [P]
+
+- **No database migration for Phases 0–3.** Surfaces live in `assistant_messages.blocks`. The executor is one new
+  RPC per metric family; adding an RPC is additive.
+- Per-business switch: reuse `businesses.assistant_surfaces` for composition, and add a second key to
+  `set_assistant_feature` for the typed query. Off → today's path exactly (characterization tests).
+- The old `search` action stays for entity lookups. The chart router is removed only after the typed query
+  passes the eval, behind the same switch.
+- Rollback: switch off per business. Stored surfaces keep rendering (the readers stay), and clients without
+  the component show the text appendix.
+- No two sources of truth: the briefing's numbers move to the same executor in Phase 2, and the
+  `business_report` RPC is reused by the executor, not duplicated.
+
+---
+
+## 18. Risks, trade-offs and open decisions
+
+| Risk / decision | Notes |
+|---|---|
+| **Revenue** | The owner deferred revenue on 2026-12-10. The catalog makes it one switch. Decide when to turn it on and how to show mixed currencies (separate per currency; no conversion). |
+| Unslotted digits in model prose | Block, mark or allow? Today search answers allow them. Recommend marking in tracking first, then deciding from data. |
+| Catalog growth | Each metric is reviewed code. This is deliberate. The model never gets free SQL. |
+| Category 2 businesses (website-owned status) | Zana's statuses come partly from its website; status dimensions must say which source they use. |
+| Model quality on query choice | Not measured yet. Phase 1 needs paid eval runs (estimate under $5, approval needed as before). |
+| Calculator scope | Only registered formulas. Owner to approve the first set (projection, margin with owner-entered margin). |
+| Native app | Still undecided. It affects only whether the A2UI shape is worth +22 % schema bytes. |
+| Mobile and dark mode | Not checked in this pass (U10). Must be part of Phase 0 visual checks. |
+| Capability report | Per AGENTS.md, the live failures in §2–§4 should lower the Assistant's analytics rating in `src/lib/agent-report/capabilities.ts`. Not changed here (research only; the file also has uncommitted edits from other work). |
+
+### Not verified in this audit
+
+- The cause of the 40 interruptions before 2026-12-03 (no cause codes then) and of the 2 `unexpected` earlier
+  today in Zana (likely the same search path, not proven).
+- Visual layout at 375 px and in dark mode.
+- Real token counts with a tokenizer for the query schema.
+
+---
+
+## 19. Revision after Phase 0: the business-awareness plan
+
+The objective is an Assistant that understands the whole business. It should answer simple questions
+reliably, combine evidence, explain what happened, recommend improvements and prepare authorized actions.
+The typed analytics query (§8–9) is **one capability** inside that objective, not its architecture.
+Generative UI comes after evidence and reasoning (§19.9).
+
+### 19.1 Phase 0: what was done [V]
+
+Branch `fix/assistant-phase0`, from `main` 1445f899. It is not committed, deployed or migrated, and no switch
+was changed.
+
+| Item | Change | Evidence |
+|---|---|---|
+| Search validation | `searchOperations` raises `OperationError("…", "invalid_input")` for every refusal and `"unavailable"` for a failed read. `query` is optional and a missing one means all records. An operational search that asks for filters, grouping or sorting (only products support them) is refused with the reason and returned to the model as the repair `unsupported_search`. The instruction says never to present an unfiltered result as filtered. | `search-repair.test.ts` (5): the live crash input `{kind:"order", filters:[created_at…]}` now repairs; a search with no query reads every order; repeated impossible searches end in a controlled refusal (not `unexpected`); every validation path has a code. |
+| Timestamp offsets | `Provenance.generatedAt` uses `z.iso.datetime({ offset: true })`. | `report-surface.test.ts`: the production value `2026-12-10T21:43:27.652713+00:00` composes, stores and reads back a surface. A non-ISO value is still refused. |
+| Option chips | A chip sends at once. The existing lock (`locked.current`, set before the first `await`) and the button's `disabled` stop a second send. A chip or retry no longer clears or overwrites the owner's draft. | Lab: a double-click sent one request (the scripted stub would have skipped the interruption on a second). |
+| Read failure vs uncertain outcome | Each turn carries `effect` state (`AsyncLocalStorage`). Briefing and planning turns start read-only. The planner marks a possible effect before any proposal that is not a search or a plain answer. Confirm, booking and onboarding turns are always uncertain. A read-only failure is stored with `outcome: {status:"read_failed"}` and the text "nothing changed", and recorded as `assistant.turn` `read_failed`. Anything else stays "interrupted / unconfirmed". Storage was not changed: `write_assistant_conversation` already stored `outcome` on `fail`. | `persistence-chart.test.ts`: read-only, then marked, then undeclared → `read_failed` / `interrupted` / `interrupted`. `search-repair.test.ts`: search + answer leaves `effect=false`, an operation proposal sets it. |
+| Safe retry | Only on the latest read-only failure: "Pyet përsëri" re-sends the owner's message from the history as a **new** request id, which is safe because nothing changed. Uncertain outcomes get no retry button. | Lab: retry produced the answer; the button is hidden once it is no longer the latest message. |
+| Read receipts | "seen" removed; nothing on the server records a message as seen. "Po dërgohet…" (true while sending) stays. | Lab screenshot. |
+| Empty state | "Pyet për biznesin ose kërko një ndryshim. Çdo ndryshim e konfirmon ti." Questions come first, and only those answered from server data today (week briefing, order chart), at most 4 examples. The panel heading changed from "what do you want to change" to "what do you want to know or change". | `presentation.test.ts`. |
+| Mobile and dark | Answer chips are 44 px on mobile (they were 38); retry is 44 px. | Lab at 375×812 light and dark, plus desktop dark; no console errors. |
+| Ratings | `agent-report/capabilities.ts`: "Kërko porositë" po→pjes, "Kërko klientë" po→pjes, new item on interrupted turns (53/515, 10.3% in 30 days), new main problem "does not know the business well enough". | Lines placed apart from the other work's edits to the same file. |
+
+Regression results:
+
+- Full suite: 541 files and 4196 tests passed, after one expected snapshot update (the new `read_failed` exit).
+- AIB smoke: passed.
+- Type check: clean. ESLint on the changed files: clean.
+- `deps:check`: one violation, which is a worktree artifact. `node_modules` is a symlink here, so `openai` resolves to a path the baseline does not list; `transcription.ts` was not changed.
+- Compatibility with the uncommitted work in the main checkout (stage codes, `MAX_SEARCHES`, earlier results, prompt change): applied together in a throwaway worktree, 4 files had textual conflicts. They were mechanical, the same lines changed for different reasons. Merged, all 541 files and 4196 tests pass.
+- Merge rule: `runSearch` keeps `searchKeys.push` and wraps `atStage("search", …)` in the `invalid_input` catch. `repairProposal` keeps both `search_limit` and `unsupported_search`. `persistedTurn` keeps `stored` and `turn`, and records `readOnly ? "read_failed" : "interrupted"` with their stage-coded reason.
+
+The visual check used a **dev-only synthetic lab**, `/lab/assistant` (a 404 in production). It mounts the real
+panel and answers its requests with a labelled in-browser stub. It does not prove behaviour with production data
+or a real model.
+
+Remaining limitations of Phase 0:
+
+- Questions about a period, ranking or product sales now get an honest "cannot compute" instead of a crash or a wrong number. They are still not answered; that is Phase 1.
+- The read-only judgement is by design conservative. A turn is read-only only if no proposal other than search or answer was reached. Routers before the planner (briefing, chart, relation, reassessment) are treated as reads. `reassessPlan` reads; this was verified only by reading the code.
+- Older interrupted messages (before this change) keep the old wording and have no retry button.
+- The acceptance targets in §15 (under 2% interruptions over a week, 0 `unexpected` from search, the surface shown in Zana) can only be measured after deployment. None is measured yet.
+
+### 19.2 Ten evidence sources and what the planner can read today [V by code read]
+
+"Planner" means `planRequest` with the routers before it. "Yes" means the planner can put it into its context
+during a turn today.
+
+| # | Source | Existing reader / contract | Planner today | Gap |
+|---|---|---|---|---|
+| 1 | **Analytics** (aggregates over time) | `business_report()` RPC (daily orders, inbound, AI replies, bookings, new customers) through the briefing and the chart router; `orderSummary` (count, status, currency sum) inside order search | Partly: fixed periods (7/30/90 days or the briefing period), no product or customer dimension | Typed query over a metric catalog (§19.10 step 1b) |
+| 2 | **Entity retrieval** | `searchOperations`: `order`, `customer`, `conversation` (metadata only), `plan`, `training`, `question`, `channel`; `productQuery` (product filters, grouping, sorting); selected record context; `readRecords` | Yes | Not readable: order items, order timeline (`order_changes`, shipments), conversation message text |
+| 3 | **Business knowledge** | `readRecords`: profile, products, services, knowledge (with live-source values), agent instructions, bookings and calendar; `businessSettings` | Yes | None for reading. Relevance is cut by page and budget. |
+| 4 | **Conversation intelligence** (one conversation understood) | `attention-understanding-service` (“Kupto rastin”, contract 4, citations per message); `recent-inbox.ts` | **No.** Used only by Activity routes and the UI. | Read stored understandings by conversation or customer |
+| 5 | **Operational processes** | `ORDER_STATUSES` (one meaning per status), `external-status.ts`, `fulfillment-view.ts`, shipments; workflows (`readWorkflowContext`); operation plans | Workflows and plans yes; order status as a raw code with no meaning; fulfilment and shipments no | Order lifecycle reader reusing these definitions (§19.4) |
+| 6 | **Proactive findings** (follow-ups, auto readings: 2A/2B) | `attention.ts`, `attention-monitor.ts`, `/api/business-assistant/attention*` | **No** | Read open items with their reading |
+| 7 | **Semantic discoveries** (P3) | `attention-findings-service.ts`, weekly cron | **No** | Read active discoveries with support counts and citations |
+| 8 | **Action outcomes** (P5) | `action-outcomes-service.ts`, cron; `backend_outcome` messages in history | Only as conversation history text | Read measured outcomes per action |
+| 9 | **Experience** | `experience.ts` (counts of proposed, approved, rejected, done, measured) | **No** (Learning panel only) | Read |
+| 10 | **Reflection** | `reflection.ts` (lessons with their evidence) | **No** (Learning panel only) | Read |
+
+Sources 4 and 6–10 already exist as **stored, validated, tenant-scoped rows with citations and provenance**.
+They were built for the proactive phases, which are live for Zana and Filiz. Exposing them to the planner needs
+readers, not new intelligence and not new migrations. This is the biggest gain for the least work, and it is
+what "knows the business" means beyond counting orders.
+
+### 19.3 How evidence combines inside the existing loop [P]
+
+There is no new stage and no new model call. The loop already works this way:
+
+1. The planner proposes `search`.
+2. The server reads and adds the result to `context`.
+3. The next attempt reasons over it.
+
+This allows up to 5 attempts and, with the pending work, 3 searches with every earlier result kept
+(`earlierSearchResults`).
+
+The revision generalizes `search` into **readers**:
+
+- **One registry.** `kind` becomes an enum built per business and turn from the readers whose module and switch are on, using the same technique as `compositionContract`. Each reader is a server function that takes typed arguments and returns `{ source, kind, asOf, complete, facts, provenance }`.
+- **Existing readers first.** The current kinds stay. New kinds wrap services that already exist: understandings, open follow-ups, discoveries, outcomes, experience, lessons, order timeline. Typed analytics (§9) is the `analytics` reader.
+- **Combining.** Facts from different readers sit side by side in `context` with their source and time. For example, "why did orders fall last week" combines:
+  - the `analytics` reader: order count per day, this week against last;
+  - the `discoveries` reader: three customers asked about delivery cost;
+  - the `outcomes` reader: a knowledge change on delivery was made on Tuesday.
+
+  The model explains with citations to those facts and says when a link is only one in time (P5 already enforces "after, never because of").
+- **Recommending and acting.** A recommendation is an answer grounded in facts. Acting goes through the existing paths: the operation ticket (`prepare → preview → confirm`) or the P4 prepared actions. Readers never write. The `effect` mark from Phase 0 keeps a reader-only turn retryable.
+- **Budget.** Readers return compact facts (counts, ids, short citations), never raw tables. A turn that needs more than 3 reads says what it could not read (`search_limit`).
+
+### 19.4 Orders: four different concepts [V data, P rule]
+
+These are separate catalog entries. One is never used as a proxy for another.
+
+| Concept | Source today | Can be computed? |
+|---|---|---|
+| Orders placed: count and **order value** | `orders.created_at`, `total_amount`, `currency`; `status` with its `ORDER_STATUSES` meaning | Yes, per currency. Currencies are never summed. `draft` and `failed` are excluded, and `pending_reconciliation` is counted separately. |
+| **Payment collection** | None: orders have no payment record (`paid_at` exists only in plan billing) | **No.** The reader says it is not recorded. |
+| **Fulfilment** | `external_status`, courier status, shipment events, through `fulfillment-view.ts` and `external-status.ts` | As status facts per order. "Submitted" is never read as delivered. |
+| **Realized revenue** | Needs confirmed delivery and collected payment | **No.** Deferred until the order lifecycle records payment. |
+
+Coordination with the ongoing order lifecycle work (`origin/claude/order-change-requests-wip`,
+`docs/handoff-order-change-requests.md`): the analytics and timeline readers **import** `ORDER_STATUSES`,
+`fulfillment-view` and `external-status` and never redefine a status. A new lifecycle state (for example
+payment) becomes measurable when that work stores it. The catalog entry is then added with its own test,
+without changing the reader contract.
+
+### 19.5 Product sales vs product interest [P]
+
+- **Sales:** units and order value per product, from `order_items` of counted orders (§19.4). This is a deterministic SQL result.
+- **Interest:** what customers asked about or wanted, from conversations. Sources are P3 discoveries (support counts, citations), `knowledge_requests` and attention understandings. These are counts of **customers**, never of units, and they always carry their citations.
+
+The two never share a metric name, label or chart axis. A combined answer ("asked about by 7 customers, sold 2")
+shows them as two facts from two sources.
+
+### 19.6 Accuracy: 100% deterministic arithmetic, model selection measured apart [P]
+
+- **Calculation.** Every number comes from SQL or server code. Each metric has golden tests on fixtures with exact equality, plus invariants: groups sum to the total, currencies are never mixed, and periods are half-open in the business time zone (the "2/6 hours wrong" UTC issue in the ratings). One check compares each catalog metric with an independent hand-written SQL on fixtures. The target is 100%, and any miss is a bug that blocks the change.
+- **Model selection.** A separate eval of questions maps each one to its expected reader, arguments and abstention. It reports selection accuracy, correct abstention ("not recorded" for payment or realized revenue) and fabricated numbers (target 0). It is reported **apart** from calculation accuracy and never blended into one score. Running it with the paid model needs approval (the $5 cap in memory).
+- **Prose.** Numbers in the final answer come from slots (`[[value:…]]`) or are checked against the facts of the turn. An unsupported number is a failed answer.
+
+### 19.7 Migrations and feature switches [P]
+
+- **Readers over existing services** (sources 4–10, the order timeline): no migration. They use the service client inside the existing `operationActor` and module checks.
+- **The analytics executor:** one migration with a `security definer` RPC per metric family. It is revoked from `public`, `anon` and `authenticated` and granted to `service_role`, like `business_report`.
+- **Grants after applying.** Production grants have drifted from migrations before, so they are verified **in production** after applying (`has_function_privilege` for `anon` and `authenticated` = false).
+- **Switches:** one per business column per capability (`assistant_analytics`, `assistant_readers`), default off, set at Bizneset → Lejet. A failed read or a missing column means off, as `surfacesEnabled` does, so code can deploy before the migration.
+- **Order:** deploy with the switch off → apply the migration (approval) → verify grants → switch on per business (approval) → measure.
+- **Rollback:** switch off. An unused RPC is harmless.
+- **Existing activations stay untouched:** `assistant_surfaces`, proactive 2A, 2B, P3, P4, P5 and the scheduled jobs.
+
+### 19.8 Owner-level authorization, not only platform admin [P]
+
+- **Tests.** Every reader and the executor are tested as a **business owner**, with the owner's JWT (`bearerClient`) and module set. The cases are: owner of A reading A (allowed); owner of A asking for B's id (refused, as `not_found`, without saying whether it exists); an owner without the module (refused); a revoked membership (refused).
+- **Executor checks.** The executor checks access with the caller's JWT before and after the read, as `orderChartReply` does.
+- **Live checks** use an owner account, for example Zana Store's owner session, never the platform admin. Admin access is not evidence that owners can use a capability.
+
+### 19.9 Generative UI stays downstream [P]
+
+Presentation receives **datasets that readers already produced**. It never calls a reader, computes a number or
+decides what is true.
+
+- The deterministic presenter picks a layout by data shape.
+- Model composition (Phase 2) only binds dataset ids that the server offered.
+- A presentation failure falls back to text and never changes the answer.
+
+So Generative UI cannot become a second intelligence engine. Its phases (composition, controls, streaming) start
+only after steps 1a–1c (§19.10) are measured.
+
+### 19.10 Revised minimal roadmap (not started) [P]
+
+| Step | Delivers | Migration | Acceptance |
+|---|---|---|---|
+| 1a. Readers over existing evidence | Registry with typed kinds; readers for understandings, follow-ups, discoveries, outcomes, experience, lessons, order timeline (with `ORDER_STATUSES` meanings) and order items per order; owner-auth tests | No | Owner-auth suite green; "why", "what changed", "what should I do" questions answered with citations on the synthetic AIB; no extra model call per turn |
+| 1b. Analytics capability | Catalog v1: orders placed and order value per currency, units and value per product, new and returning customers, inbound messages, open questions, bookings, each with period, comparison and day/week grouping; executor RPC; `analytics` reader | Yes (approval) | Calculation suite 100%; selection eval reported separately (paid run on approval); payment and realized revenue answered "not recorded" |
+| 1c. Interest vs sales | Interest readers (discoveries, `knowledge_requests`) labelled apart from sales | No | No answer mixes the two units |
+| 2+ | Composition, controls, entities and actions, streaming (§15 rows 2–5) | Per phase | Unchanged, after 1a–1c are measured in production |
+
+Phase 1 needs separate approval before it starts.

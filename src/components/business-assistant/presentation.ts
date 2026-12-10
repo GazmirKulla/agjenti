@@ -40,13 +40,18 @@ export function planStepLabel(step: ActionPlanStep, decision?: "approved" | "rej
   return "Kërkon konfigurim";
 }
 
-/** Presentation only: server capability and authorization checks remain authoritative. */
+/**
+ * Presentation only: server capability and authorization checks remain authoritative. Questions come first, and only
+ * ones the Assistant answers from server data today (the period briefing and the order chart); then changes.
+ */
 export function businessGoals(context: AssistantUIContext, modules: string[], external: boolean) {
   if (context.page !== "home") return assistantSuggestions(context, modules, external);
   return [
+    { module: "orders", label: "Si shkoi java", text: "Si shkoi biznesi këtë javë?" },
+    { module: "orders", label: "Porositë sipas ditëve", text: "Më trego grafikun e porosive të 30 ditëve të fundit." },
     { module: "products", label: "Përgatit ofertën time", text: "Dua të shtoj një produkt të ri.", blocked: external },
     { module: "services", label: "Përditëso shërbimet", text: "Dua të përditësoj shërbimet e biznesit." },
     { module: "knowledge", label: "Përgjigju pyetjeve të klientëve", text: "Dua të përditësoj njohuritë e biznesit për pyetjet e klientëve." },
     { module: "agents", label: "Përmirëso komunikimin me klientët", text: "Dua të përditësoj udhëzimet e agjentit të klientëve." },
-  ].filter(goal => modules.includes(goal.module) && !goal.blocked);
+  ].filter(goal => modules.includes(goal.module) && !goal.blocked).slice(0, 4);
 }

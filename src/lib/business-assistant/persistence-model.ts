@@ -30,7 +30,9 @@ export type StoredMessage = {
   /** Structured choices of an onboarding question (kind "onboarding" only). */
   meta?: import("@/lib/onboarding/assistant-chat-model").OnboardingQuestionMeta | null;
   outcome?: { action: string; reference: { table: string; id?: string; request_key?: string }; status: string;
-    configurationEffect?: import("@/lib/agents/configuration-contract").AgentConfigurationEffect } | null;
+    configurationEffect?: import("@/lib/agents/configuration-contract").AgentConfigurationEffect }
+    /** An interrupted turn that only read: nothing changed, so asking again is safe. */
+    | { status: "read_failed" } | null;
 };
 export type StoredPlan = { revision: number; snapshot: RecoverablePlan; preferences: PlanningPreferences };
 export type ConversationView = {

@@ -10,7 +10,7 @@ import { AgentEffectObservation, AgentInstructionNotice } from "./agent-configur
 import { AssistantFollowUps } from "./attention";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useDashboardLanguage } from "@/components/dashboard/language";
-import { AssistantHistory, useAssistantHistory } from "./history";
+import { AssistantHistory, type ChatMessage, useAssistantHistory } from "./history";
 import { hasRecoverableWork, type ConversationView } from "@/lib/business-assistant/persistence-model";
 import { PersonalAssistantAvatar, PersonalAssistantWidget } from "./personal-assistant";
 import { createPortal } from "react-dom";
@@ -331,6 +331,11 @@ export function BusinessAssistant({
     if (data.persistence) archive.accept(data.persistence, Boolean(data.recovered));
     return data;
   }
+  /** The owner's message of a request that only read and was interrupted: asking it again is safe. */
+  function retryText(message: ChatMessage) {
+    if (message.kind !== "interrupted" || message.outcome?.status !== "read_failed" || !message.request_id) return undefined;
+    return history.find(item => item.role === "user" && item.request_id === message.request_id)?.content;
+  }
   /** Stops waiting here only; the server may still finish, and its answer appears in the history. */
   function stopWaiting() {
     requestGeneration.current++;
@@ -354,7 +359,7 @@ export function BusinessAssistant({
     setError("");
     if (!bookingSelection) setResult(null);
     const input = (requestText ?? text).trim();
-    setText("");
+    if (requestText === undefined) setText("");
     setOutgoing(input || null);
     const contextKey = assistantContextKey(slug, context);
     const generation = requestGeneration.current;
@@ -415,7 +420,7 @@ export function BusinessAssistant({
       if (data.briefing) { setRequestContext(requestContext); setRequestLabel(requestLabel); }
       if (!data.briefing) setRecovered(Boolean(data.recovered));
       sendAttempt.current = null;
-      setText("");
+      if (requestText === undefined) setText("");
       setMaterials([]);
       setMaterialError("");
     } catch (e) {
@@ -431,7 +436,8 @@ export function BusinessAssistant({
       }
       setResult(null);
       setError(e instanceof Error ? e.message : "Kërkesa nuk përfundoi.");
-      setText((current) => (current.trim() ? current : input));
+      // Typed text goes back to the composer; a chip or a retry stays in the history and the owner's draft is kept.
+      if (requestText === undefined) setText((current) => (current.trim() ? current : input));
       if (archive.view) void archive.selectThread(archive.view.conversation);
     } finally {
       // A request the owner stopped has already unlocked the composer.
@@ -669,9 +675,9 @@ export function BusinessAssistant({
                 <span>Vazhdo bisedën e fundit<small>{archive.previous.title || "Bisedë"} · {lastActive(archive.previous.updated_at)}</small></span>
               </button>}
               {inline && <div className="assistant-welcome-mark" aria-hidden="true"><Icon name="spark" size={36} /></div>}
-              <WelcomeHeading>{inline ? `Si mund të të ndihmoj${userName ? `, ${userName.trim().split(/\s+/)[0]}` : ""}?` : "Çfarë dëshiron të ndryshosh?"}</WelcomeHeading>
+              <WelcomeHeading>{inline ? `Si mund të të ndihmoj${userName ? `, ${userName.trim().split(/\s+/)[0]}` : ""}?` : "Çfarë dëshiron të dish ose të ndryshosh?"}</WelcomeHeading>
               <p>
-                Menaxho produktet, shërbimet, njohuritë dhe takimet me një kërkesë.
+                Pyet për biznesin ose kërko një ndryshim. Çdo ndryshim e konfirmon ti.
               </p>
               <div className="assistant-examples">
                 {businessGoals(context, modules, external).map(
@@ -709,10 +715,12 @@ export function BusinessAssistant({
                   ? <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug} />
                   : <p>{message.content}</p>}
                 {message.kind === "backend_outcome" && <small>Njoftim historik i backend-it · jo miratim për veprim të ri</small>}
-                {message.kind === "interrupted" && <small>Rezultat i pakonfirmuar</small>}
+                {message.kind === "interrupted" && (message.outcome?.status === "read_failed"
+                  ? i === history.length - 1 && retryText(message) && <div className="assistant-retry"><button type="button" className="btn btn-ghost" disabled={Boolean(busy)}
+                      onClick={() => void analyze(undefined, retryText(message))}>Pyet përsëri</button></div>
+                  : <small>Rezultat i pakonfirmuar. Kontrollo gjendjen para se ta përsëritësh.</small>)}
                 {message.kind === "notice" && <Link className="btn btn-ghost assistant-notice-link" href={`/b/${slug}/billing`}>Shiko paketat</Link>}
                 {message.materials?.length ? <div className="unified-attachments">{message.materials.map((item, index) => <FileCard key={index} item={item}/>)}</div> : null}
-                {message.role === "user" && <small className="chat-receipt">seen</small>}
                 {message.role === "assistant" && (
                   <div className="assistant-message-actions">
                     <MessageCopy text={message.content} />
@@ -750,7 +758,7 @@ export function BusinessAssistant({
             key={JSON.stringify([archive.view?.conversation.id, result.bookingOffer, result.slots])}
             offer={result.bookingOffer} times={result.slots!} busy={Boolean(busy) || Boolean(materials.length)}
             onReview={(selection, description) => void analyze(undefined, description, undefined, selection)} />}
-          {result?.choices?.length ? <div className="assistant-quick-actions">{result.choices.map(choice=><button type="button" key={choice} disabled={Boolean(busy)} onClick={()=>{setMode("text");setText(choice);}}>{choice}</button>)}</div> : null}
+          {result?.choices?.length ? <div className="assistant-quick-actions">{result.choices.map(choice=><button type="button" key={choice} disabled={Boolean(busy)} onClick={()=>{setMode("text");void analyze(undefined,choice);}}>{choice}</button>)}</div> : null}
           {result?.productImport && <ProductCsvImport key={result.productImport.token} slug={slug} initialSource={result.productImport} />}
           {result?.actionPlan && <ActionPlanReview key={`${result.actionPlan.id}:${archive.restoration}`} plan={result.actionPlan} slug={slug} businessName={businessName} busy={Boolean(busy)}
             onExecute={value=>void analyze(undefined,value)} initialPreferences={archive.view?.plan?.preferences} onSavePreferences={archive.view?.plan ? archive.savePreferences : undefined}

@@ -166,7 +166,7 @@ async function answerBriefing({ slug, request, access }: AssistantRequest, body:
     return { briefing, ...briefingReply(briefing, dashboardLanguage(body.language)) };
   };
   if (!body.conversationId) return answer();
-  return remindOnboarding(access, body.conversationId, await persistedTurn(access, body, { content: body.text.trim(), context, mode: "plan" },
+  return remindOnboarding(access, body.conversationId, await persistedTurn(access, body, { content: body.text.trim(), context, mode: "plan", readsUntilMarked: true },
     async (_history, prior) => ({ ...await answer(), recoveryContext: prior?.context ?? context })));
 }
 
@@ -186,7 +186,7 @@ type Preferences = Parameters<Parameters<typeof persistedTurn>[3]>[2];
 
 async function planInConversation({ slug, request, access }: AssistantRequest, body: Body, context: AssistantUIContext | undefined, links: string[], materials: AssistantMaterial[], assistantName: string | undefined) {
   return remindOnboarding(access, body.conversationId, await persistedTurn(access, body, {
-    content: body.text.trim(), context, mode: "plan",
+    content: body.text.trim(), context, mode: "plan", readsUntilMarked: true,
     fingerprintData: [body.attachments ?? [], links],
   }, async (history, prior, preferences) => {
     if (!materials.length && !body.pendingToken) {

@@ -2,6 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { operationActor } from "./access";
 import { uuid } from "@/lib/calendar/model";
 import { readChannelHealth } from "./channel-health";
+import { OperationError } from "./error";
 const sources = {
   plan: { table: "business_operation_plans", columns: "id,title,state,created_at,updated_at", name: "title", module: "settings", date: "updated_at" },
   order: { table: "orders", columns: "id,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders", date: "created_at" },
@@ -37,24 +38,32 @@ export function orderSummary(lines: OrderLine[], complete: boolean) {
   return { counted: lines.length, complete, byStatus, byCurrency, firstAt, lastAt };
 }
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
-export async function searchOperations(businessId: string, userId: string, input: { kind: string; query: string; offset?: string; customer_id?: string; status?: string }, accessToken?: string) {
+/** Fields an operational search reads; filters, grouping and sorting exist for products only (product-query.ts). */
+export const OPERATIONAL_SEARCH_FIELDS = ["kind", "query", "offset", "customer_id", "status"] as const;
+/**
+ * Every refusal here is a controlled OperationError with the code invalid_input, so the Assistant can repair its search
+ * instead of the turn ending as an unexpected failure. A missing query means every record of the kind, as "*" does.
+ */
+export async function searchOperations(businessId: string, userId: string, input: { kind: string; query?: string; offset?: string; customer_id?: string; status?: string }, accessToken?: string) {
   await operationActor(businessId, userId, accessToken);
   // The business's own Instagram and WhatsApp: connection, token expiry and recent sends, never a credential.
   if (input.kind === "channel") {
     const rows = await readChannelHealth(businessId);
-    return { kind: input.kind, query: input.query, rows, partial: false, nextOffset: null };
+    return { kind: input.kind, query: input.query ?? "*", rows, partial: false, nextOffset: null };
   }
-  if (!Object.hasOwn(sources, input.kind)) throw Error("Kërkim i pambështetur.");
+  if (!Object.hasOwn(sources, input.kind)) throw new OperationError("Kërkim i pambështetur.", "invalid_input");
   const source = sources[input.kind as keyof typeof sources]; const offset = Number(input.offset ?? 0);
-  if (!Number.isInteger(offset) || offset < 0 || offset > 10000 || typeof input.query !== "string" || input.query.length > 120) throw Error("Filtra të pavlefshëm.");
-  if (input.customer_id && (!uuid(input.customer_id) || !["order", "conversation"].includes(input.kind))) throw Error("Filtri i klientit nuk është i vlefshëm.");
-  if (input.status && (!["order", "conversation", "question"].includes(input.kind) || !/^[a-z_]{1,50}$/.test(input.status))) throw Error("Status i pavlefshëm.");
+  const text = input.query ?? "*";
+  if (!Number.isInteger(offset) || offset < 0 || offset > 10000) throw new OperationError("Faqja e kërkimit nuk është e vlefshme.", "invalid_input");
+  if (typeof text !== "string" || text.length > 120) throw new OperationError("Teksti i kërkimit nuk është i vlefshëm.", "invalid_input");
+  if (input.customer_id && (!uuid(input.customer_id) || !["order", "conversation"].includes(input.kind))) throw new OperationError("Filtri i klientit nuk është i vlefshëm.", "invalid_input");
+  if (input.status && (!["order", "conversation", "question"].includes(input.kind) || !/^[a-z_]{1,50}$/.test(input.status))) throw new OperationError("Status i pavlefshëm.", "invalid_input");
   // The same filters for the page and for the summary.
   const filtered = (columns: string, count?: "exact") => {
     let query = createServiceSupabase().from(source.table as string).select(columns, count ? { count } : undefined).eq("business_id", businessId);
     if (input.kind === "plan") query = query.eq("user_id", userId);
-    if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(input.query)) query = query.eq("id", input.query);
-    else if (input.query.trim() && input.query !== "*") query = query.ilike(source.name, `%${input.query.trim().replace(/[\\%_]/g, "\\$&")}%`);
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(text)) query = query.eq("id", text);
+    else if (text.trim() && text !== "*") query = query.ilike(source.name, `%${text.trim().replace(/[\\%_]/g, "\\$&")}%`);
     if (input.customer_id) query = query.eq("customer_id", input.customer_id);
     if (input.status) query = query.eq("status", input.status);
     return query;
@@ -62,9 +71,9 @@ export async function searchOperations(businessId: string, userId: string, input
   // Newest first, so a page is the latest records rather than an arbitrary sample; total counts every match.
   const result = await filtered(source.columns as string, "exact").order(source.date, { ascending: false }).order("id")
     .range(offset, offset + PAGE).returns<Record<string, unknown>[]>();
-  if (result.error) throw Error("Kërkimi nuk u përfundua.");
+  if (result.error) throw new OperationError("Kërkimi nuk u përfundua.", "unavailable");
   const rows = result.data ?? [];
-  const page = { kind: input.kind, query: input.query, total: result.count ?? null, offset, rows: rows.slice(0, PAGE), partial: rows.length > PAGE, nextOffset: rows.length > PAGE ? offset + PAGE : null };
+  const page = { kind: input.kind, query: text, total: result.count ?? null, offset, rows: rows.slice(0, PAGE), partial: rows.length > PAGE, nextOffset: rows.length > PAGE ? offset + PAGE : null };
   if (input.kind !== "order") return page;
   const lines = await filtered("status,currency,total_amount,created_at").order("created_at", { ascending: false }).limit(SUMMARY_LIMIT).returns<OrderLine[]>();
   if (lines.error) return { ...page, summary: null };
