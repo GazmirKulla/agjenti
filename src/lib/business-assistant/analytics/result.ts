@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Temporal } from "temporal-polyfill";
 import { albanianMonths } from "@/lib/dates/albanian-date";
 import { ORDER_STATUSES } from "@/lib/orders/status";
+import { statusLabels as LEAD_LABELS } from "@/lib/leads/model";
 import { Dataset, LIMITS, type Dataset as DatasetType } from "@/lib/presentation/protocol";
 import type { AnalyticsArgs } from "../reader-contracts";
 import { DEFAULT_LIMIT, isTimeDimension, type AvailableMetric, type MetricKey } from "./catalog";
@@ -21,6 +22,8 @@ const row = z.object({ key: z.string().nullable().optional(), label: z.string().
   value: z.number().nullable(), partial: z.boolean().optional() });
 export const RpcResult = z.object({
   timezone: z.string(), businessSince: z.string(), countedUntil: z.string(), generatedAt: z.string(),
+  // Since when the metric's records exist (20261219130000); before that function, the business's creation.
+  coveredFrom: z.string().optional(),
   totals: z.array(row), pending: z.array(z.object({ currency: z.string().nullable(), n: z.number(), total: z.number().nullable() })).nullable(),
   excluded: z.object({ draft: z.number(), failed: z.number() }).nullable(), gaps: z.record(z.string(), z.number()),
   groups: z.array(row).nullable(), groupCounts: z.record(z.string(), z.number()).nullable(),
@@ -39,8 +42,20 @@ const KEY_LABELS: Record<string, Record<string, string>> = {
   customer_kind: { first_time: "Porosia e parë", returning: "Klientë që kthehen" },
   question_status: { open: "Në pritje", answered: "Përgjigjur", dismissed: "Hequr" },
   booking_status: { pending: "Në pritje", confirmed: "E konfirmuar", cancelled: "Anuluar" },
+  lead_status: LEAD_LABELS,
 };
-const UNLINKED: Record<string, string> = { product: "Produkt pa lidhje në katalog", customer: "Pa klient" };
+/** Groups labelled by their record's own text (product and customer names, a question as the customer asked it). */
+const UNLINKED: Record<string, string> = { product: "Produkt pa lidhje në katalog", customer: "Pa klient", question: "Pyetje" };
+const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status", "lead_status"];
+
+/**
+ * How much of a period the records cover: complete (they existed for all of it), partial (they began inside it) or
+ * none (they began after it). Missing coverage is unknown, never zero, and only complete periods are compared.
+ */
+export type Coverage = "complete" | "partial" | "none";
+export const coverageOf = (coveredFrom: string, from: string, to: string): Coverage =>
+  Date.parse(coveredFrom) <= Date.parse(from) ? "complete" : Date.parse(coveredFrom) >= Date.parse(to) ? "none" : "partial";
+const dayIn = (instant: string, timezone: string) => Temporal.Instant.from(instant).toZonedDateTimeISO(timezone).toPlainDate().toString();
 const dayLabel = (day: string) => { const [y, m, d] = day.split("-"); return `${Number(d)} ${albanianMonths[Number(m) - 1]} ${y}`; };
 const monthLabel = (day: string) => { const [y, m] = day.split("-"); return `${albanianMonths[Number(m) - 1]} ${y}`; };
 export const periodLabel = (first: string, last: string) => first === last ? dayLabel(first) : `${dayLabel(first)} – ${dayLabel(last)}`;
@@ -66,7 +81,7 @@ function rank(rows: Row[], limit: number, group: string, total: number | null, a
     const key = r.key ?? "";
     const linked = !(key === "unlinked" || key === "none") || !(group in UNLINKED);
     return { rank: i === 0 ? 1 : shown[i - 1].value === r.value ? -1 : ahead + 1, key, n: r.n, value: r.value, currency: r.currency,
-      label: (group in UNLINKED ? (linked ? r.label ?? (group === "customer" ? "Klient pa emër" : "Produkt") : UNLINKED[group]) : KEY_LABELS[group]?.[key] ?? key),
+      label: (group in UNLINKED ? (linked ? r.label ?? (group === "customer" ? "Klient pa emër" : UNLINKED[group]) : UNLINKED[group]) : KEY_LABELS[group]?.[key] ?? key),
       linked, ...(additive && total !== null && r.value !== null ? { share: share(r.value, total) } : {}) };
   });
   // A tie keeps the rank of the first group with that value.
@@ -90,14 +105,20 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
   const reasons: string[] = [];
   const gaps = Object.fromEntries(Object.entries(current.gaps).filter(([, n]) => n > 0));
   if (Object.keys(gaps).length) reasons.push(...Object.keys(gaps).map(k => `gap:${k}`));
-  const startedAfter = (from: string) => Date.parse(current.businessSince) > Date.parse(from);
-  if (startedAfter(period.current.from)) reasons.push("business_started_in_period");
-  if (period.previous && startedAfter(period.previous.from)) reasons.push("previous_before_business_start");
+  // Coverage: since when the records exist (the business's creation, or the later start of what this metric reads).
+  const coveredFrom = current.coveredFrom ?? current.businessSince;
+  const currentCoverage = coverageOf(coveredFrom, period.current.from,
+    Date.parse(current.countedUntil) < Date.parse(period.current.to) ? current.countedUntil : period.current.to);
+  const previousCoverage = period.previous ? coverageOf(coveredFrom, period.previous.from, period.previous.to) : undefined;
+  if (currentCoverage !== "complete") reasons.push(`coverage_${currentCoverage}`);
+  if (previousCoverage && previousCoverage !== "complete") reasons.push(`previous_coverage_${previousCoverage}`);
+  const comparable = currentCoverage === "complete" && previousCoverage === "complete";
 
-  // Totals: a count is one number (0 when nothing matched); money and averages one line per currency.
-  const totalOf = (r: RpcResult | undefined) => r ? (money ? r.totals.map(t => ({ currency: t.currency, value: t.value, records: t.n }))
-    : r.totals[0]?.value ?? 0) : undefined;
-  const total = totalOf(current), prevTotal = totalOf(previous);
+  // Totals: a count is one number (0 when nothing matched in a covered period, null when nothing of it is covered);
+  // money and averages one line per currency.
+  const totalOf = (r: RpcResult | undefined, coverage: Coverage | undefined) => !r ? undefined : coverage === "none" ? (money ? [] : null)
+    : money ? r.totals.map(t => ({ currency: t.currency, value: t.value, records: t.n })) : r.totals[0]?.value ?? 0;
+  const total = totalOf(current, currentCoverage), prevTotal = totalOf(previous, previousCoverage);
   const change = (cur: number | null | undefined, prev: number | null | undefined) => cur === null || cur === undefined || prev === null || prev === undefined
     ? { absolute: null, percent: null, why: "no_value" }
     : { absolute: subtract(cur, prev), percent: percentChange(cur, prev), ...(prev === 0 ? { why: "previous_zero" } : {}) };
@@ -105,8 +126,12 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
     from: period.previous.firstDay, to: period.previous.lastDay, comparison: period.previous.applied,
     ...(period.previous.asked !== period.previous.applied ? { asked: period.previous.asked, why: "period_finished_same_span" } : {}),
     ...(period.previous.cutAtElapsed ? { cutAt: period.previous.to } : {}),
+    coverage: previousCoverage,
+    // Not comparable: the records do not cover the period before (unknown, not zero) or only part of it (its total
+    // counts only the observed days); no change is computed from it.
+    ...(previousCoverage === "partial" ? { observedFrom: dayIn(coveredFrom, current.timezone) } : {}),
     total: prevTotal,
-    change: money
+    change: !comparable ? { absolute: null, percent: null, why: previousCoverage !== "complete" ? `previous_coverage_${previousCoverage}` : `current_coverage_${currentCoverage}` } : money
       ? [...new Set([...(total as { currency: string | null }[]).map(t => t.currency), ...(prevTotal as { currency: string | null }[]).map(t => t.currency)])].sort().map(c => ({ currency: c,
         ...change((total as { currency: string | null; value: number | null }[]).find(t => t.currency === c)?.value ?? (def.unit === "money_average" ? null : 0),
           (prevTotal as { currency: string | null; value: number | null }[]).find(t => t.currency === c)?.value ?? (def.unit === "money_average" ? null : 0)) }))
@@ -146,33 +171,34 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
   const excluded = current.excluded && (current.excluded.draft || current.excluded.failed) ? current.excluded : undefined;
   const fact = {
     metric, means: def.label, unit: def.unit, ...(money ? { currencies: "separate, never added together" } : {}),
+    ...(def.aggregation === "distinct" ? { counts: "distinct customers: one customer once, however many messages or conversations" } : {}),
+    ...(def.evidence === "ai_reading" ? { evidence: "ai_reading: the customer agent's interpretation of messages, not a verified fact or a sale" } : {}),
     period: { kind: period.current.kind, from: period.current.firstDay, to: period.current.lastDay, timezone: current.timezone,
       ...(period.current.inProgress ? { inProgress: true, countedUntil: current.countedUntil } : {}) },
-    ...(Object.entries(args).some(([k, v]) => v !== undefined && ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"].includes(k))
-      ? { filters: Object.fromEntries(Object.entries(args).filter(([k, v]) => v !== undefined && ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"].includes(k))) } : {}),
+    ...(Object.entries(args).some(([k, v]) => v !== undefined && FILTER_KEYS.includes(k))
+      ? { filters: Object.fromEntries(Object.entries(args).filter(([k, v]) => v !== undefined && FILTER_KEYS.includes(k))) } : {}),
     total, ...(comparison ? { previous: comparison } : {}), ...(groups ? { groups } : {}),
     ...(pending ? { awaitingReconciliation: { ...pending, meaning: "sent without a clear answer; not in the total" } } : {}),
     ...(excluded ? { excluded: { ...excluded, meaning: "draft and failed are not orders placed" } } : {}),
     ...(Object.keys(gaps).length ? { gaps } : {}),
-    ...(reasons.some(r => r.startsWith("business_") || r.startsWith("previous_before")) ? { history: reasons.filter(r => r.startsWith("business_") || r.startsWith("previous_before")) } : {}),
+    ...(currentCoverage !== "complete" || (previousCoverage && previousCoverage !== "complete") ? { coverage: { recordsFrom: dayIn(coveredFrom, current.timezone), current: currentCoverage,
+      ...(previousCoverage ? { previous: previousCoverage } : {}),
+      meaning: "before recordsFrom nothing is recorded: unknown, not zero; a partly covered period counts only its covered days" } } : {}),
   };
 
-  // A previous period that began before the business existed is not a comparison a metric may show as a change.
-  const datasets = buildDatasets({ metric, def, args, period, current, previous, previousCaveat: reasons.includes("previous_before_business_start"), businessId, ranked,
-    complete: !reasons.some(r => r.startsWith("gap:")) });
+  // Only a comparable period before reaches the datasets: a change shown from an uncovered or partly covered period would mislead.
+  const datasets = buildDatasets({ metric, def, args, period, current, previous: comparable ? previous : undefined, currentCoverage, businessId, ranked,
+    complete: !reasons.some(r => r.startsWith("gap:")) && currentCoverage === "complete" });
   return { fact, complete: !reasons.length, reasons, datasets, mainId: datasets[0]?.id ?? datasetId([businessId, args, period.current.from]) };
 }
 
-function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: AnalyticsArgs; period: ResolvedPeriod; current: RpcResult; previous?: RpcResult; previousCaveat?: boolean; businessId: string;
+function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: AnalyticsArgs; period: ResolvedPeriod; current: RpcResult; previous?: RpcResult; currentCoverage: Coverage; businessId: string;
   ranked: Map<string | null, { shown: Ranked[]; tieAtCut: boolean; of: number }>; complete: boolean }): AnalyticsDataset[] {
-  const { def, args, period, current, businessId, ranked } = input;
-  // A period before that began before the business existed: a total keeps it with a note saying so; a series, whose
-  // buckets before the start would read as zeros, leaves it out (the fact says why in both cases).
-  const previous = input.previousCaveat && args.group_by ? undefined : input.previous;
-  const previousNote = input.previousCaveat ? "Periudha e krahasimit nis para se biznesi të kishte porosi." : undefined;
+  const { def, args, period, current, businessId, ranked, previous } = input;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
   const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
-  const title = `${def.label}, ${countedPeriodLabel(period)}`.slice(0, 200);
+  // A metric read by the model from conversations says so wherever it is shown, not only in the fact.
+  const title = `${def.label}${def.evidence === "ai_reading" ? " (interpretim i AI)" : ""}, ${countedPeriodLabel(period)}`.slice(0, 200);
   const out: AnalyticsDataset[] = [];
   const push = (currency: string | null, dataset: unknown) => {
     const parsed = Dataset.safeParse(dataset);
@@ -181,11 +207,16 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   };
   const currencies = money ? [...new Set([...current.totals.map(t => t.currency), ...(previous?.totals.map(t => t.currency) ?? [])])].sort() : [null];
   if (!group) {
+    if (input.currentCoverage === "none") {
+      push(null, { shape: "scalar", provenance, label: title, unit, value: null, note: "Nuk ka të dhëna të regjistruara për këtë periudhë." });
+      return out;
+    }
     if (!currencies.length) push(null, { shape: "scalar", provenance, label: title, unit, value: null, note: "Asnjë vlerë në këtë periudhë." });
     for (const currency of currencies) {
       const value = money ? current.totals.find(t => t.currency === currency)?.value ?? null : current.totals[0]?.value ?? 0;
       const prev = previous ? (money ? previous.totals.find(t => t.currency === currency)?.value ?? null : previous.totals[0]?.value ?? 0) : undefined;
-      push(currency, { shape: "scalar", provenance, label: title, unit, ...(currency ? { currency } : {}), value, ...(prev !== undefined ? { previous: prev, ...(previousNote ? { previousNote } : {}) } : {}) });
+      push(currency, { shape: "scalar", provenance, label: title, unit, ...(currency ? { currency } : {}), value, ...(prev !== undefined ? { previous: prev } : {}),
+        ...(input.currentCoverage === "partial" ? { note: "Të dhënat nisin brenda periudhës." } : {}) });
     }
     return out;
   }
@@ -204,13 +235,13 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   }
   for (const [currency, line] of ranked) {
     const rows = line.shown;
-    if (group === "product" || group === "customer") {
+    if (group === "product" || group === "customer" || group === "question") {
       const linked = rows.filter(r => r.linked).slice(0, LIMITS.rows);
-      push(currency, { shape: "records", provenance, label: title, entity: group, total: line.of,
-        fields: [{ key: "rank", label: "#", type: "count" }, { key: "name", label: group === "product" ? "Produkti" : "Klienti", type: "text" },
+      push(currency, { shape: "records", provenance, label: title, entity: group === "question" ? "knowledge" : group, total: line.of,
+        fields: [{ key: "rank", label: "#", type: "count" }, { key: "name", label: group === "product" ? "Produkti" : group === "customer" ? "Klienti" : "Pyetja", type: "text" },
           { key: "value", label: def.label, type: unit, ...(currency ? { currency } : {}) }, ...(rows.some(r => r.share !== undefined) ? [{ key: "share", label: "Pjesa", type: "percent" }] : [])],
         rows: linked.map((r, i) => ({ handle: `r${i + 1}`, id: r.key, values: { rank: r.rank, name: r.label.slice(0, 300), value: r.value, ...(r.share !== undefined ? { share: r.share } : {}) } })) });
-    } else if (unit === "count" && !isTimeDimension(group) && rows.length <= LIMITS.parts && rows.every(r => Number.isInteger(r.value))) {
+    } else if (unit === "count" && def.additive && !isTimeDimension(group) && rows.length <= LIMITS.parts && rows.every(r => Number.isInteger(r.value))) {
       push(currency, { shape: "distribution", provenance, label: title,
         parts: rows.map(r => ({ key: r.key.toLowerCase(), label: r.label.slice(0, 200), tone: "accent", value: r.value })) });
     } else if (rows.every(r => r.value === null || r.value >= 0)) {

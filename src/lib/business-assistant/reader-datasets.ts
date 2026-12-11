@@ -99,17 +99,23 @@ const BUILDERS: Record<string, (out: Output, businessId: string) => Record<strin
 };
 
 /** Adds what a read reader returned to the turn's presentation offer, at most LIMITS.datasets in all. Never throws. */
-export function collectDatasets(kind: string, out: Output, businessId: string, offer: Record<string, Dataset>) {
+export function collectDatasets(kind: string, out: Output, businessId: string, offer: Record<string, Dataset>,
+  /** Phase 3: the reader's checked arguments by dataset id, for a reader whose query can be read again (analytics). */
+  queries?: { args: unknown; into: Record<string, { kind: string; args: Record<string, unknown> }> }) {
   if (out.status !== "read" || !(out.datasets || BUILDERS[kind])) return;
   try {
     for (const [key, dataset] of Object.entries(out.datasets ?? BUILDERS[kind](out, businessId)))
-      if (Object.keys(offer).length < LIMITS.datasets && !(key in offer)) offer[key] = dataset;
+      if (Object.keys(offer).length < LIMITS.datasets && !(key in offer)) {
+        offer[key] = dataset;
+        if (queries && out.datasets && kind === "analytics" && queries.args && typeof queries.args === "object")
+          queries.into[key] = { kind, args: queries.args as Record<string, unknown> };
+      }
   } catch { /* a dataset that cannot be built is left out; the evidence stays */ }
 }
 
 /** What the model reads about the offer: ids, shapes, labels and the keys it may bind; values are in the evidence. */
-export function describeOffer(offer: Record<string, Dataset>) {
-  return Object.entries(offer).map(([id, d]) => ({ id, shape: d.shape, label: d.label,
+export function describeOffer(offer: Record<string, Dataset>, adjustable: ReadonlySet<string> = new Set()) {
+  return Object.entries(offer).map(([id, d]) => ({ id, shape: d.shape, label: d.label, ...(adjustable.has(id) ? { adjustable: true } : {}),
     ...(d.shape === "records" ? { fields: d.fields.map(f => f.key), rows: d.rows.map(r => r.handle) } : {}),
     ...(d.shape === "scalar" ? { hasPrevious: d.previous !== undefined && d.previous !== null } : {}),
     ...(d.shape === "series" ? { categories: d.categories.length } : {}),

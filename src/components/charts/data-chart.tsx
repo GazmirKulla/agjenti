@@ -1,7 +1,7 @@
 "use client";
 import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { Modal } from "@/components/modal/modal";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { readChart, type ChartData } from "@/lib/charts/model";
 import { formatNumber } from "@/lib/numbers/format";
 import "./data-chart.css";
@@ -14,6 +14,7 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<"chart" | "table">("chart");
+  const narrow = useNarrow();
   const chart = readChart(data);
   if (!chart) return <p role="status">Grafiku nuk disponohet.</p>;
   const { categories, series } = chart;
@@ -29,6 +30,14 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const x = (i: number) => left + step * (i + .5);
   const y = (v: number) => base - (v / max) * (base - top);
   const selectedIndex = categories.findIndex(c => c.key === selected);
+  // As many labels as fit their width: about 6.3 units a character at 11px (13.4 at the phone size), plus a gap.
+  const longest = Math.max(1, ...categories.map(c => c.label.length));
+  const charWidth = narrow ? 13.4 : 6.3;
+  // On a phone a label at the edge is anchored inwards and takes about one and a half widths: give each that room.
+  const fit = Math.max(2, Math.floor((right - left) / (longest * charWidth * (narrow ? 1.5 : 1) + 16)));
+  // Centred under its point, unless that would cut it at the edge of the drawing (0–740).
+  const anchor = (at: number, width: number) => at - width / 2 < 0 ? "start" : at + width / 2 > 740 ? "end" : "middle";
+  const ticks = axisTicks(n, Math.min(narrow ? 4 : 7, fit));
   const detail = selectedIndex < 0 ? null : `${categories[selectedIndex].label}: ${series.map(s => `${s.label} ${shown(s.values[selectedIndex])}`).join(" · ")}`;
   const summary = !n ? "Asnjë e dhënë në këtë periudhë." : !values.length ? "Të dhënat nuk disponohen për këtë periudhë." : values.every(v => v === 0) ? "Asnjë aktivitet i regjistruar në këtë periudhë." : null;
   return <section className={`data-chart${compact ? " data-chart-compact" : ""}`} aria-label={chart.title}>
@@ -67,7 +76,7 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
             return value === null || value === 0 ? null : <rect key={s.key} x={x(i) - step * .35 + (chart.kind === "bar" ? si * width : 0)} y={y(chart.kind === "stacked" ? stacked : value)} width={Math.max(.5, width - 1)} height={y(chart.kind === "stacked" ? bottom : 0) - y(chart.kind === "stacked" ? stacked : value)} fill={palette[si]} />;
           })}
           <rect x={left + i * step} y={top} width={step} height={base - top} fill="transparent" />
-          {(i === 0 || i === n - 1 || i % Math.max(1, Math.ceil(n / 7)) === 0) && <text x={x(i)} y={224} textAnchor="middle">{c.label}</text>}
+          {ticks.has(i) && <text x={x(i)} y={224} textAnchor={anchor(x(i), c.label.length * charWidth)}>{c.label}</text>}
         </g>;
       })}
     </svg>}
@@ -77,4 +86,33 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
     {chart.note && <small>{chart.note}</small>}
     {expanded && <Modal title={chart.title} size="lg" onClose={() => setExpanded(false)}><DataChart data={chart} expandable={false} /></Modal>}
   </section>;
+}
+
+/**
+ * Which category labels the axis shows: about `count` of them evenly, always the first and the last; a regular label
+ * too close to the last one gives way to it, so two labels never overlap at the end of the axis.
+ */
+export function axisTicks(n: number, count: number): Set<number> {
+  if (n <= 0) return new Set();
+  const stride = Math.max(1, Math.ceil(n / count));
+  const ticks = new Set<number>();
+  for (let i = 0; i < n; i += stride) ticks.add(i);
+  const last = n - 1;
+  const before = [...ticks].filter(i => i < last).pop();
+  if (before !== undefined && before > 0 && last - before < stride) ticks.delete(before);
+  ticks.add(last);
+  return ticks;
+}
+
+/** Whether the chart is shown on a narrow screen (phones), where fewer, larger labels stay readable. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 760px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
 }

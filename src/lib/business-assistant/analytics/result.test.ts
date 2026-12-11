@@ -124,17 +124,64 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(r.datasets[0].dataset).toMatchObject({ shape: "distribution", parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", label: "E përcjellë", value: 2 }] });
   });
 
-  it("says what is incomplete: gaps, orders awaiting reconciliation, exclusions, history before the business existed", () => {
+  it("says what is incomplete: gaps, orders awaiting reconciliation, exclusions, a period before partly covered", () => {
     const r = build({ metric: "orders.value", period: "this_month", compare: "previous_period" },
       { totals: [{ currency: "ALL", n: 3, total: 4000, value: 4000 }], gaps: { ordersWithoutValue: 1 }, pending: [{ currency: "ALL", n: 1, total: 700 }], excluded: { draft: 1, failed: 1 } },
-      { totals: [] }, "2026-11-20T00:00:00Z");
+      { totals: [{ currency: "ALL", n: 1, total: 500, value: 500 }] }, "2026-11-20T00:00:00Z");
     expect(r.complete).toBe(false);
-    expect(r.reasons).toEqual(["gap:ordersWithoutValue", "previous_before_business_start"]);
+    expect(r.reasons).toEqual(["gap:ordersWithoutValue", "previous_coverage_partial"]);
     expect(r.fact).toMatchObject({ gaps: { ordersWithoutValue: 1 }, awaitingReconciliation: { orders: 1, value: [{ currency: "ALL", value: 700 }] }, excluded: { draft: 1, failed: 1 },
-      history: ["previous_before_business_start"], period: { inProgress: true } });
-    // The fact says the comparison reaches before the business existed; a total keeps the period before with that note.
-    expect(r.datasets[0].dataset).toMatchObject({ shape: "scalar", previous: null, previousNote: expect.stringContaining("para se biznesi") });
+      coverage: { recordsFrom: "2026-11-20", current: "complete", previous: "partial" }, period: { inProgress: true } });
+    // November is observed from the 20th only: its total is what was recorded, and no change is computed from it.
+    expect((r.fact as { previous: unknown }).previous).toMatchObject({ coverage: "partial", observedFrom: "2026-11-20", total: [{ currency: "ALL", value: 500 }],
+      change: { absolute: null, percent: null, why: "previous_coverage_partial" } });
+    // The dataset carries no period before, so nothing can render a change; the gap makes it partial.
+    expect(r.datasets[0].dataset).not.toHaveProperty("previous");
     expect(r.datasets[0].dataset.provenance.partial).toBe(true);
+  });
+
+  it("missing history is unknown, not zero; a covered empty period is a known zero", () => {
+    // The records begin after the whole period: nothing is known about it.
+    const none = build({ metric: "orders.count", period: "last_month" }, { totals: [] }, undefined, "2026-12-05T10:00:00Z");
+    expect(none.reasons).toEqual(["coverage_none"]);
+    expect(none.fact).toMatchObject({ total: null, coverage: { recordsFrom: "2026-12-05", current: "none" } });
+    expect(none.datasets[0].dataset).toMatchObject({ shape: "scalar", value: null, note: expect.stringContaining("Nuk ka të dhëna") });
+    expect(none.datasets[0].dataset.provenance.partial).toBe(true);
+    // A previous period wholly before the records: unknown total, no change.
+    const before = build({ metric: "orders.count", period: "this_month", compare: "previous_period" }, { totals: [{ currency: null, n: 3, total: 3, value: 3 }] }, { totals: [] }, "2026-11-30T23:00:00Z");
+    expect((before.fact as { previous: unknown }).previous).toMatchObject({ coverage: "none", total: null, change: { percent: null, why: "previous_coverage_none" } });
+    expect(before.datasets[0].dataset).not.toHaveProperty("previous");
+    // The records begin inside the current period: counted, labelled partial, not compared.
+    const started = build({ metric: "orders.count", period: "this_month", compare: "previous_period" }, { totals: [{ currency: null, n: 2, total: 2, value: 2 }] }, { totals: [] }, "2026-12-05T10:00:00Z");
+    expect(started.reasons).toEqual(["coverage_partial", "previous_coverage_none"]);
+    expect(started.datasets[0].dataset).toMatchObject({ value: 2, note: expect.stringContaining("nisin brenda") });
+    expect(started.datasets[0].dataset.provenance.partial).toBe(true);
+    // Fully covered and empty: zero is a fact, and the change from it has no percentage.
+    const zero = build({ metric: "orders.count", period: "this_month", compare: "previous_period" }, { totals: [{ currency: null, n: 4, total: 4, value: 4 }] }, { totals: [] });
+    expect(zero.complete).toBe(true);
+    expect((zero.fact as { previous: unknown }).previous).toMatchObject({ coverage: "complete", total: 0, change: { absolute: 4, percent: null, why: "previous_zero" } });
+    expect(zero.datasets[0].dataset).toMatchObject({ value: 4, previous: 0 });
+  });
+
+  it("customer questions and buying interest: distinct customers, records of questions, interest marked as the agent's reading", () => {
+    const q = build({ metric: "questions.customers", period: "this_month", group_by: "question", sort: "value_desc" }, { coveredFrom: "2026-11-30T23:00:00Z",
+      totals: [{ currency: null, n: 4, total: 2, value: 2 }], groupCounts: { "": 2 },
+      groups: [{ key: P1, label: "A e keni në të kuqe?", currency: null, n: 3, total: 2, value: 2 }, { key: P2, label: "Sa kushton dërgesa?", currency: null, n: 1, total: 1, value: 1 }] });
+    expect(q.complete).toBe(true);
+    expect(q.fact).toMatchObject({ total: 2, counts: expect.stringContaining("distinct customers"),
+      groups: { lines: [{ rows: [{ rank: 1, label: "A e keni në të kuqe?", value: 2 }, { rank: 2, label: "Sa kushton dërgesa?", value: 1 }] }] } });
+    // Not additive (one customer can ask both): no shares, no "others", no distribution.
+    expect(JSON.stringify(q.fact)).not.toContain("share");
+    expect(q.datasets[0].dataset).toMatchObject({ shape: "records", entity: "knowledge", rows: [{ id: P1, values: { name: "A e keni në të kuqe?", value: 2 } }, { id: P2 }] });
+    const i = build({ metric: "interest.customers", period: "this_month", group_by: "lead_status", sort: "value_desc" }, { coveredFrom: "2026-11-21T23:00:00Z",
+      totals: [{ currency: null, n: 4, total: 3, value: 3 }], groupCounts: { "": 3 },
+      groups: [{ key: "contacted", currency: null, n: 2, total: 2, value: 2 }, { key: "new", currency: null, n: 1, total: 1, value: 1 }, { key: "won", currency: null, n: 1, total: 1, value: 1 }] });
+    expect(i.fact).toMatchObject({ total: 3, evidence: expect.stringContaining("ai_reading") });
+    expect(i.datasets[0].dataset).toMatchObject({ shape: "series", categories: [{ key: "contacted", label: "Në kontakt" }, { key: "new", label: "I ri" }, { key: "won", label: "U bë klient" }] });
+    expect(i.datasets.every(d => Dataset.safeParse(d.dataset).success)).toBe(true);
+    // Interest read before the model began reading it is not covered.
+    const old = build({ metric: "interest.customers", period: "range", from: "2026-11-01", to: "2026-11-15" }, { coveredFrom: "2026-11-21T23:00:00Z", totals: [] });
+    expect(old.fact).toMatchObject({ total: null, coverage: { current: "none", recordsFrom: "2026-11-22" } });
   });
 
   it("labels a period in progress up to today, and a finished period by its whole span", () => {

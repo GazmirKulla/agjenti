@@ -11,6 +11,7 @@ import type { ReportDay, ReportRange } from "@/lib/reports/model";
 import { metricChart, summarize } from "@/lib/reports/model";
 import { SURFACE_VERSION, type Surface } from "@/lib/presentation/protocol";
 import { readSurface } from "@/lib/presentation/validate";
+import { createServiceSupabase } from "@/lib/supabase/service";
 
 /** Whether this business sees report surfaces. A failed read, or a database without the migration (no column),
  * reads as off: the reply keeps the plain chart. */
@@ -19,6 +20,9 @@ export async function surfacesEnabled(db: SupabaseClient, businessId: string): P
     .catch(() => null);
   return !!read && !read.error && (read.data as { assistant_surfaces?: unknown } | null)?.assistant_surfaces === true;
 }
+
+/** Whether a business sees composed surfaces, read with the service client (for routes, which may not hold it). */
+export const surfacesOn = (businessId: string) => surfacesEnabled(createServiceSupabase(), businessId);
 
 type Report = { days: ReportDay[]; timezone: string; generatedAt: string };
 

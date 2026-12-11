@@ -1909,6 +1909,27 @@
         "src/lib/business-assistant/readers.ts"
       ]
     },
+    "assistant.interaction": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Ndryshimi i periudhës, krahasimit ose kufirit në një përgjigje të kompozuar (vetëm lexim)",
+      "entry": null,
+      "exits": {
+        "read": "success",
+        "empty": "success",
+        "invalid": "neutral",
+        "off": "neutral",
+        "denied": "failure",
+        "switched_off": "neutral",
+        "module_off": "neutral",
+        "not_found": "neutral",
+        "unavailable": "failure",
+        "not_recorded": "neutral"
+      },
+      "emittedBy": [
+        "src/app/api/business-assistant/interaction/route.ts"
+      ]
+    },
     "assistant.presentation": {
       "agent": "assistant",
       "module": "assistant",

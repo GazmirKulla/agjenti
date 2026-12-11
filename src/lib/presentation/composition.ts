@@ -8,7 +8,7 @@
  * Text the model writes (headings, captions, prose) is still checked by readSurface like any other surface.
  */
 import { z } from "zod";
-import { ACCEPTS, LIMITS, SURFACE_VERSION, TONES, type Component, type Dataset, type DatasetShape, type Surface } from "./protocol";
+import { ACCEPTS, ADJUST, LIMITS, SURFACE_VERSION, TONES, type Component, type Dataset, type DatasetShape, type QueryDescriptor, type Surface } from "./protocol";
 import { readSurface, type SurfaceIssue } from "./validate";
 
 type Offer = Record<string, Dataset>;
@@ -35,7 +35,7 @@ export function compositionContract(offer: Offer, options: { figure?: boolean } 
   const variants: z.ZodType[] = [
     z.strictObject({ id, type: z.literal("stack"), direction: z.enum(["vertical", "horizontal"]), children }),
     z.strictObject({ id, type: z.literal("grid"), columns: z.union([z.literal(2), z.literal(3), z.literal(4)]), children }),
-    z.strictObject({ id, type: z.literal("section"), heading: z.string().nullable(), children }),
+    z.strictObject({ id, type: z.literal("section"), heading: z.string().nullable(), collapsed: z.boolean().nullable(), children }),
     z.strictObject({ id, type: z.literal("prose"), text: z.string() }),
   ];
   const ref = (component: keyof typeof ACCEPTS) => nonEmpty(ACCEPTS[component]!.flatMap(shape => e.byShape(shape) ?? []));
@@ -43,16 +43,19 @@ export function compositionContract(offer: Offer, options: { figure?: boolean } 
     const ids = ref(component);
     if (ids) variants.push(shape(z.enum(ids)));
   };
-  add("metric", data => z.strictObject({ id, type: z.literal("metric"), data, delta: z.boolean() }));
-  add("chart", data => z.strictObject({ id, type: z.literal("chart"), data, kind: z.enum(["line", "bar"]) }));
+  // adjust: controls that read the same query again with another period, comparison or limit (kept only where the
+  // server holds that dataset's query).
+  const adjust = z.array(z.enum(ADJUST)).nullable();
+  add("metric", data => z.strictObject({ id, type: z.literal("metric"), data, delta: z.boolean(), adjust }));
+  add("chart", data => z.strictObject({ id, type: z.literal("chart"), data, kind: z.enum(["line", "bar"]), adjust }));
   add("status", data => z.strictObject({ id, type: z.literal("status"), data }));
   add("timeline", data => z.strictObject({ id, type: z.literal("timeline"), data }));
   add("diagram", data => z.strictObject({ id, type: z.literal("diagram"), data }));
   if (e.handles && e.fields) {
     const rows = z.array(z.enum(e.handles)), fields = z.array(z.enum(e.fields)), field = z.enum(e.fields);
-    add("table", data => z.strictObject({ id, type: z.literal("table"), data, fields, rows: rows.nullable() }));
+    add("table", data => z.strictObject({ id, type: z.literal("table"), data, fields, rows: rows.nullable(), sort: z.boolean().nullable(), filter: z.boolean().nullable(), adjust }));
     add("comparison", data => z.strictObject({ id, type: z.literal("comparison"), data, rows, fields }));
-    add("plot", data => z.strictObject({ id, type: z.literal("plot"), data, mark: z.enum(["bar", "dot", "lollipop"]), category: field, value: field, rows: rows.nullable() }));
+    add("plot", data => z.strictObject({ id, type: z.literal("plot"), data, mark: z.enum(["bar", "dot", "lollipop"]), category: field, value: field, rows: rows.nullable(), adjust }));
   }
   const label = z.union([
     ...(e.labels ? [z.strictObject({ ref: z.enum(e.labels) })] : []),
@@ -80,8 +83,9 @@ const label = (raw: RawLabel) => raw === null ? undefined : "caption" in raw ? {
 export function surfaceFromComposition(composition: { root: string; components: Record<string, unknown>[] }, offer: Offer): Surface {
   const components = composition.components.slice(0, LIMITS.components + 1).map(raw => {
     const c: Record<string, unknown> = { ...raw };
-    if (c.heading === null) delete c.heading;
-    if (c.rows === null) delete c.rows;
+    for (const optional of ["heading", "rows", "collapsed", "sort", "filter", "adjust"]) if (c[optional] === null || c[optional] === false && optional !== "delta") delete c[optional];
+    if (Array.isArray(c.adjust)) c.adjust = [...new Set(c.adjust as string[])];
+    if (Array.isArray(c.adjust) && !(c.adjust as string[]).length) delete c.adjust;
     if (c.type === "figure" && Array.isArray(c.shapes)) c.shapes = c.shapes.map((s: Record<string, unknown>) => {
       const shape = { ...s };
       const read = label(shape.label as RawLabel);
@@ -145,6 +149,18 @@ function normalizeLayout(raw: { root: string; components: Record<string, unknown
   return { root, components };
 }
 
+/** Optional fields (nullable in the strict contract), filled as absent for compositions written without them. */
+const LATER_FIELDS: Record<string, string[]> = { section: ["heading", "collapsed"], metric: ["adjust"], chart: ["adjust"], table: ["rows", "sort", "filter", "adjust"], plot: ["rows", "adjust"] };
+function withOptionalFields(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !Array.isArray((raw as { components?: unknown }).components)) return raw;
+  const r = raw as { components: Record<string, unknown>[] };
+  return { ...r, components: r.components.map(c => {
+    if (!c || typeof c !== "object") return c;
+    const fill = LATER_FIELDS[String(c.type)] ?? [];
+    return { ...Object.fromEntries(fill.map(k => [k, null])), ...c };
+  }) };
+}
+
 /** The answer call's contract: the primitives that bind data and lay out prose, without free figures. */
 export const answerContract = (offer: Offer) => compositionContract(offer, { figure: false });
 
@@ -153,9 +169,9 @@ export const answerContract = (offer: Offer) => compositionContract(offer, { fig
  * is checked against this turn's contract, given only the datasets it binds, marked narrative when it carries prose,
  * and passes readSurface whole or not at all. `prose` lets the caller turn cite markers into references first.
  */
-export function composedSurface(raw: unknown, offer: Offer, businessId: string, prose: (texts: string[]) => string[] = t => t):
+export function composedSurface(raw: unknown, offer: Offer, businessId: string, prose: (texts: string[]) => string[] = t => t, queries: Record<string, QueryDescriptor> = {}):
   { ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] } {
-  const parsed = answerContract(offer).safeParse(raw);
+  const parsed = answerContract(offer).safeParse(withOptionalFields(raw));
   if (!parsed.success) return { ok: false, issues: [{ code: "contract" }] };
   const candidate = surfaceFromComposition(normalizeLayout(parsed.data as { root: string; components: Record<string, unknown>[] }), offer);
   const proseAt = candidate.components.flatMap((c, i) => c.type === "prose" ? [i] : []);
@@ -163,7 +179,12 @@ export function composedSurface(raw: unknown, offer: Offer, businessId: string, 
   proseAt.forEach((at, n) => { (candidate.components[at] as { text: string }).text = texts[n]; });
   // A prose component left empty by the references (only unknown markers) is refused by the schema, as any empty text.
   const bound = new Set(candidate.components.flatMap(c => "data" in c ? [c.data] : []));
-  const surface: Surface = { ...candidate, data: Object.fromEntries(Object.entries(offer).filter(([k]) => bound.has(k))), ...(proseAt.length ? { narrative: true as const } : {}) };
+  // A control that reads again stays only where the server holds the dataset's query; its descriptor goes with it.
+  for (const c of candidate.components) if ("adjust" in c && c.adjust && !queries[c.data]) delete (c as { adjust?: unknown }).adjust;
+  const adjusted = new Set(candidate.components.flatMap(c => "adjust" in c && c.adjust ? [c.data] : []));
+  const kept = Object.fromEntries(Object.entries(queries).filter(([k]) => adjusted.has(k)));
+  const surface: Surface = { ...candidate, data: Object.fromEntries(Object.entries(offer).filter(([k]) => bound.has(k))), ...(proseAt.length ? { narrative: true as const } : {}),
+    ...(Object.keys(kept).length ? { queries: kept } : {}) };
   if (!Object.keys(surface.data).length) return { ok: false, issues: [{ code: "no_data_bound" }] };
   return readSurface(surface, businessId);
 }

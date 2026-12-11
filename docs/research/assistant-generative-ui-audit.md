@@ -1420,3 +1420,193 @@ The check ran in the Assistant panel, with real model calls on real data. Each n
 - **The period before is left out of time series** when it starts before the business existed.
 - **Axis labels overlap** at the end of the shared chart.
 - **Not done:** an owner-level check, and a full real-model evaluation.
+
+### 19.19 P0 monetary integrity: order-line amounts and the website's currency switch (2026-12-11) [V locally, not in production]
+
+**Root cause.**
+1. An order made in Agjenti is priced from the catalog in the line's currency (ALL). The creation functions take the
+   order's currency from its lines and refuse mixed currencies.
+2. The order is then sent to the business website, which may price it again in EUR.
+3. Keeping the website's order (`apply_website_order`, `websiteOrderChanges`) switched `orders.currency` and
+   `total_amount`. It also kept each line's `unit_amount`, since "a unit price the website does not give is kept",
+   and kept `items_amount`, discount and fee, all still in ALL.
+4. Product rankings multiplied ALL prices as EUR. Zana Store showed 26,925 EUR for one product, where the real value
+   was 25 EUR (one line). The 12 other lines were ALL prices under EUR orders.
+
+Order totals were right. In production, 10 orders hold 13 lines in another currency than their order. `items_amount`
+is in ALL on 2 EUR orders. No exchange rate is recorded anywhere, and none is used.
+
+**Authoritative values.**
+- **Order totals:** `orders.total_amount`, in `orders.currency`. This is what the order states.
+- **Line amount:** the price written on the line when it was written, in the order's currency at that moment. It is
+  never today's catalog price and never a share of the order total.
+- **Discount and delivery:** amounts on the order. They are never spread over its products.
+
+**Fix** (`20261219120000_order_line_currency.sql`, not applied):
+- **`order_items.unit_currency`:** set by a trigger to the order's currency when an amount is written. All four
+  writers write the order first. Legacy lines stay null; readers derive their currency from the recorded website
+  switch.
+- **Website currency switch:** clears every amount the website does not give in the new currency: line prices and
+  the payload snapshot, `items_amount`, discount, fee, and the total when no new one is given. The values before
+  stay in `order_changes.before`.
+- **`items.value`:** counts a line only when its amount is in its order's currency. Other lines are counted as
+  `linesInAnotherCurrency`, and the value is a lower bound. `items.units` is unchanged.
+- **Order page and order editor:** a line price in another currency is no longer shown as the order's.
+
+**Future orders.** Without the migration and code, every website re-pricing in another currency keeps writing
+ambiguous lines. With them, that is fixed at the source.
+
+**Historical data.** Nothing is rewritten by the migration. A separate correction,
+`supabase/backfills/20261219_order_line_currency.sql`, needs its own approval:
+- It records `unit_currency` for legacy lines: 55 + 1 in their order's currency, 11 in ALL before the switch.
+- It leaves order 1053 unknown: its lines were rewritten in the switch itself.
+- It clears 2 stale `items_amount` values.
+- Each value is copied first. The rollback was tested in a container, restores the exact state, and the correction
+  is idempotent.
+
+**Validation (production-equivalent schema, container without network):**
+
+| Check | Result |
+|---|---|
+| `order_line_currency.sql` | 28/28 |
+| Golden test | 79/79 |
+| Switch test | 25/25 |
+| Consistency test | 15/15 |
+| `website-sync.test.ts` | pass |
+| Rollback | returns the schema fingerprint to production's |
+
+`order_line_currency.sql` covers ALL catalog with an ALL order, ALL catalog with an EUR order, mixed currencies,
+missing line currency, historical prices, discount and delivery, multiple products, no exchange rate, units without
+values, order changes and tenant isolation.
+
+Read-only check on Zana's data with the new rule: "Puzzle me Personazhe" in EUR goes from 26,925 to 25, with 12 lines
+counted apart, and units stay 13.
+
+**Deployment order:** migration, then code. The order page and the order editor select the new column.
+
+### 19.20 Step 1b closure and Step 1c: coverage, customer questions and buying interest (2026-12-11) [V locally, not in production]
+
+**Step 1b closure.**
+- **Canonical order definition (§19.16):** it was proposed but never approved, so it is not integrated. Raportet,
+  briefing and Home still count differently. There is no difference in production today, because all 56 orders are
+  confirmed or submitted. The consistency test still reconciles the definitions.
+- **Coverage** (`20261219130000`). The function returns `coveredFrom`: the business's creation, or the later start
+  of what a metric reads (customer questions from 2026-12-01, the model's interest reading from 2026-11-22, both at
+  local midnight). The reader classifies each period:
+  - **Complete:** covered, and an empty result is a known zero.
+  - **Partial:** counted from `recordsFrom` and labelled as such.
+  - **None:** the total is null, meaning unknown.
+- **Time buckets:** a bucket wholly before coverage is null, and the bucket that coverage cuts is partial.
+- **Comparisons:** a change is computed only when both periods are fully covered. Otherwise `change` is null, with
+  the reason.
+- **Datasets:** they carry `previous` only when the periods are comparable. This replaces the live fix of 57eeebb7,
+  which kept the period before with a note. For Zana (since 2026-11-15), "this month vs last month" no longer shows a
+  change.
+
+**Step 1c: two metrics on the same reader, RPC and datasets; no new planner, memory or job.**
+
+| Metric | Meaning | Source | Evidence |
+|---|---|---|---|
+| `questions.customers` | distinct customers per unanswered question | `knowledge_request_conversations` (one row per question and conversation) | records; joining wordings is the agent's reading |
+| `interest.customers` | distinct customers by their conversation's latest buying interest, with `lead_status` for what followed | `conversations.lead_at`, `lead_status` | `ai_reading` |
+| `interest.products` | unavailable: not recorded | — | — |
+
+- **Who counts as a customer:** the conversation's customer, else the channel participant, else the conversation.
+  Repeated messages or conversations count once.
+- **What is not computed:** no conversion rate, lost revenue or cause.
+- **Why `interest.products` is unavailable:** the agent keeps one interest summary per conversation, without a
+  product. Product interest, unmet product demand and per-product inquiry-to-order conversion cannot be counted.
+- **Proposed bounded source (not implemented):** record `(conversation, customer, product_id, kind, message_id,
+  at)` when the customer agent notes interest on a turn whose product is resolved by id, through
+  `note_conversation_interest`. Then add a metric.
+- **What `capability_events` is not:** it is telemetry pruned after 90 days, and is not used as evidence.
+
+**Datasets.**
+- **Records:** questions become `records` with `entity: "knowledge"`.
+- **No distribution for non-additive groups:** a customer can be in two groups, so these get no distribution, share
+  or "others".
+- **Protocol:** unchanged.
+
+**Validation:**
+- **`assistant_interest_analytics.sql`:** 27/27 on the production-equivalent schema.
+- **What it checks:** distinct counts against an independent reference, a participant with two conversations, coverage
+  before the records, the partial first day of a new business, a known zero, interest kept apart from orders, tenant
+  isolation, and refused arguments.
+- **TypeScript:** 56 analytics tests, the full suite (550 files, 4,329 tests), AIB smoke and `next build`.
+
+**Read-only reference on real data:**
+- Zana this month: 245 customers with buying interest, of whom 222 are contacted, 22 won and 1 new.
+- In the same period, 31 orders from 28 customers.
+- There are no unanswered questions yet this month. Questions so far are on test businesses only.
+
+**Not done:**
+- A real-model evaluation (paid runs were not allowed).
+- Production migrations.
+- An owner-level check.
+
+### 19.21 Consolidation of Step 1c and Phase 3 into main; migrations and backfill in production (2026-12-11) [V in production for data and deploy; interactions OFF]
+
+**Sources:** `feat/assistant-intelligence-step1c` (6ee80a8b) and `feat/assistant-interactive-ui` (0f945505), merged on
+`integration/step1c-phase3` from main 45160c10. No git conflicts. Fast-forward to main: `eed22fb8`. Both source
+branches are kept.
+
+**Semantic integration (commits 7605195e, c174cf14, 09924270, eed22fb8):**
+- An interactive read never moves a money component to another currency (`matching`): an EUR metric with no EUR
+  result shows "Asnjë vlerë në EUR…", never the ALL value.
+- A changed view says the answer's text belongs to the original choice; the stored reply never changes.
+- A metric read by the model (`evidence: ai_reading`) carries "(interpretim i AI)" in its dataset title.
+- A value shows the reader's own note (coverage beginning inside the period) instead of the generic incomplete label.
+- One pipeline: the route reads through `readerArgs` + `runReader` with the same checked arguments the reader
+  records in `ReaderTurn.queries`; no second analytics definition.
+- Tests: `combined.test.ts` (currencies, incomplete money with complete units, unknown coverage not zero, partial
+  coverage with no %, interest not as parts), a test that signed queries never reach history/copy/model text.
+
+**Interaction security (code review + tests):** no secret → `interactionsOn()` false: route 404 before any work,
+nothing signed, no controls drawn. HMAC-SHA256 over business, dataset and canonical args (timing-safe compare);
+same-origin; session; membership by slug; signature for that business; `assistant_surfaces` switch; changes only from
+fixed choices; reader contract; analytics switch and modules rechecked in the reader. No model call, no SQL text, no
+business write (only the capability event). Descriptors are absent from `surfaceText`. **Limitation:** a later
+Assistant turn does not know a locally changed view.
+
+**Production (db.agjenti.app), in order:**
+1. `20261219120000_order_line_currency.sql`: column, trigger and function present; 0 rows changed; anon/authenticated
+   without execute.
+2. `20261219130000_assistant_analytics_coverage_interest.sql`: `coveredFrom` returned; no client grants.
+3. Code deployed (eed22fb8, ~220 s); the old code in between reads new gaps as incomplete (no wrong totals).
+4. Backfill `20261219_order_line_currency.sql`, run twice (second run changed nothing).
+
+Pre-checks: the real-schema container (production DDL, no network) passed `order_line_currency` 28/28, interest
+27/27, golden 79/79, switch 25/25; a rollback built from production's own function bodies restored the schema
+fingerprint and both functions exactly. Dry run in production before the run: 56 + 11 lines, 2 orders (1041, 1043).
+
+| | Before | After |
+|---|---|---|
+| Orders ALL: n / total / items / discount / fee | 45 / 130,200 / 101,100 / 4,550 / 300 | unchanged |
+| Orders EUR: n / total / items | 11 / 363 / 6,600 | 11 / 363 / null (4,400 + 2,200 copied) |
+| Lines: rows / quantity / Σ unit_amount | 69 / 71 / 156,575 | unchanged |
+| `unit_currency` | all null | ALL 66, EUR 1, null 2 |
+| Zana `items.value` this month | EUR 26,925 (ALL prices summed as EUR) | ALL 60,700 and EUR 25 apart; 13 lines in another currency |
+
+The copy table has RLS on and no client access. Rollback: bottom of the backfill file.
+
+**Switches:** unchanged (`assistant_surfaces`, `assistant_analytics` on for Zana only). `ASSISTANT_INTERACTIONS` is
+not set in production. No paid AI call was made.
+
+### 19.22 Interactions at Zana Store; a period in progress has no zeros ahead (2026-12-11) [V in production]
+
+**Activation.** The owner chose a test at Zana: `ASSISTANT_INTERACTIONS=on` in Coolify. The variable is global, but
+controls are composed, signed and served only for a business with `assistant_surfaces`, which only Zana has. All nine
+business switches are on at Zana; no other switch shows UI.
+
+**Live check** (platform-admin session, not owner-level): "porositë këto 14 ditë, ditë pas dite, krahasuar me 14 ditët
+para tyre" composed a chart with period and comparison controls; coverage from 15 November correctly left the change
+uncomputed. Choosing "Këtë muaj" re-read through the signed query (no model call) and relabelled the chart.
+
+**Defect found (from Step 1b, 20261218120000):** a period in progress returned every bucket to its end, and buckets not
+yet begun read 0: "this month" by day showed 12–31 December as 0 orders, and today was not partial.
+**Fix** `20261219140000_assistant_analytics_future_buckets.sql`: a bucket beginning at or after `countedUntil` is null,
+the bucket `countedUntil` falls in is partial; appointments ahead (`bookings.scheduled`) unchanged. Golden test: the
+week check now computes the begun weeks from now(), plus two checks (days ahead null and today partial; appointments
+ahead counted); both new checks fail on the old function. Real-schema container: golden 81/81, interest 27/27, switch
+25/25, monetary 28/28; rollback (re-apply 20261219130000) equals production's function exactly. Applied in production:
+Zana this month by day: 10 Dec 3, 11 Dec 1 (partial), 12–31 Dec null; total 31 unchanged; no client grants.
