@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Dataset } from "@/lib/presentation/protocol";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /**
  * Step 1b through the whole planner path: a scripted model output goes through readProposal, the analytics argument
@@ -8,8 +7,7 @@ import { Dataset } from "@/lib/presentation/protocol";
  * SQL is proven by supabase/tests/assistant_analytics.sql); readProposal, runSearch, readers.ts, the period resolver,
  * the executor and the result builder are the real code.
  */
-const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
-const P1 = "44444444-4444-4444-8444-444444444444", P2 = "55555555-5555-4555-8555-555555555555", P3 = "66666666-6666-4666-8666-666666666666";
+const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222";
 const m = vi.hoisted(() => ({
   model: vi.fn(),
   role: "owner" as "owner" | "staff" | null,
@@ -52,7 +50,6 @@ vi.mock("@/lib/actions/operations/access", () => ({
 }));
 
 import { planRequest } from "../service";
-import { newReaderTurn, runReader } from "../readers";
 import type { Access } from "../ticket";
 
 const request = new Request("https://agjenti.app/api/business-assistant?slug=zana");
@@ -61,15 +58,6 @@ const access = (over: Partial<Access> = {}): Access => ({ userId: ME, businessId
 const reply = (proposal: Record<string, unknown>) => ({ status: "completed", output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null, message: "", ...proposal }),
   usage: { input_tokens: 10, output_tokens: 5 } });
 const search = (args: Record<string, string>, kind = "analytics") => reply({ action: "search", changes: [{ field: "kind", value: kind }, ...Object.entries(args).map(([field, value]) => ({ field, value }))] });
-const answer = (message: string) => reply({ action: "clarify", changes: [], message });
-const inputOf = (call: number) => JSON.parse(m.model.mock.calls[call][0].input);
-async function turn(args: Record<string, string>, message = "ok", who = access()) {
-  m.model.mockReset();
-  m.model.mockResolvedValueOnce(search(args)).mockResolvedValueOnce(answer(message)).mockResolvedValueOnce(answer(message));
-  const result = await planRequest(who, "pyetje", []);
-  return { result, data: inputOf(1).data as Record<string, unknown> };
-}
-const factOf = (data: Record<string, unknown>) => (data.searchResult as { facts?: { values: Record<string, unknown>; cite?: string }[] }).facts?.[0];
 
 /** The function's result shape (as supabase/tests/assistant_analytics.sql proves it), for one period. */
 const rpc = (over: Record<string, unknown> = {}) => ({ data: { timezone: "Europe/Tirane", businessSince: "2025-06-01T00:00:00+00:00", countedUntil: "2026-12-07T00:00:00+01:00",
