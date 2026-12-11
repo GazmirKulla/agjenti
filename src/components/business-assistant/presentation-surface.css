@@ -47,12 +47,17 @@
 li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 5px; }
 .presentation-dot { position: absolute; top: 2px; width: 10px; height: 10px; margin-inline-start: -5px; border-radius: 50%; background: var(--accent); }
 
-.presentation-steps { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
-.presentation-steps li { display: grid; gap: 2px; flex: 1 1 110px; padding: 8px 10px; border-top: 3px solid var(--line); font-size: var(--ui-text-sm); }
-.presentation-steps li small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
-.presentation-steps li[data-state="done"] { border-top-color: var(--success); }
-.presentation-steps li[data-state="current"] { border-top-color: var(--accent); font-weight: 650; }
-.presentation-steps li[data-state="failed"] { border-top-color: var(--danger); }
+/* A vertical path: a dot per step on one line, the current step emphasized. */
+.presentation-steps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.presentation-steps li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 0 0 12px 22px; font-size: var(--ui-text-sm); }
+.presentation-steps li::before { content: ""; position: absolute; inset-inline-start: 4px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.presentation-steps li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 8px; top: 16px; bottom: 0; width: 1px; background: var(--line); }
+.presentation-steps li:last-child { padding-bottom: 0; }
+.presentation-steps li small { color: var(--ink-muted); font-size: var(--ui-text-xs); white-space: nowrap; }
+.presentation-steps li[data-state="done"]::before { background: var(--success); }
+.presentation-steps li[data-state="current"]::before { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.presentation-steps li[data-state="current"] { font-weight: 650; }
+.presentation-steps li[data-state="failed"]::before { background: var(--danger); }
 
 .presentation-diagram svg, .presentation-figure-block svg { width: 100%; height: auto; display: block; }
 /* A figure keeps a readable scale: at most 720px wide, and on a narrow screen it scrolls instead of shrinking. */
@@ -70,5 +75,18 @@ li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 
   .presentation-grid[data-columns="4"] { --presentation-columns: 2; }
 }
 @media (max-width: 760px) {
+  .presentation-grid[data-columns="3"], .presentation-grid[data-columns="4"] { --presentation-columns: 2; }
+}
+@media (max-width: 380px) {
   .presentation-grid, .presentation-grid[data-columns="3"], .presentation-grid[data-columns="4"] { --presentation-columns: 1; }
 }
+
+/* Composed replies read as one answer: no gap above, prose at the reply's own size, data between paragraphs. */
+.presentation-surface[data-narrative] { margin-top: 0; gap: 12px; }
+.presentation-surface[data-narrative] .presentation-prose { max-inline-size: none; }
+.presentation-chart { display: grid; gap: 6px; min-width: 0; }
+.presentation-switch { display: inline-flex; justify-self: end; gap: 2px; padding: 2px; border-radius: var(--ui-control-radius); background: color-mix(in srgb, var(--line) 55%, transparent); }
+.presentation-switch button { min-height: var(--ui-control-h-sm); padding: 0 var(--ui-control-pad-x); border: 0; border-radius: var(--ui-control-radius); background: transparent; color: var(--ink-muted); font: inherit; font-size: var(--ui-text-xs); cursor: pointer; }
+.presentation-switch button[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 600; }
+.presentation-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .presentation-switch button { min-height: 44px; } }

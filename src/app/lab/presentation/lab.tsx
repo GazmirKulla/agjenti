@@ -10,6 +10,7 @@ import "@/components/dashboard/workspace-standard.css";
 import "./lab.css";
 
 export type LabCase = { key: string; title: string; note: string; bytes: number } & ({ surface: Surface; text: string } | { surface?: undefined; issues: SurfaceIssue[] });
+export type LabReplyCase = { key: string; title: string; question: string; note: string; message: string; blocks: unknown[]; outcome: string };
 type Attack = { key: string; tries: string; refused: boolean; codes: string[] };
 
 function Case({ item }: { item: LabCase }) {
@@ -24,9 +25,9 @@ function Case({ item }: { item: LabCase }) {
 }
 
 /** The isolated lab: synthetic surfaces through the Assistant's renderer, with the checks that guard them. */
-export function PresentationLab({ only, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
+export function PresentationLab({ only, replies, answerSchemaBytes, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
   /** Show one case alone (?case=key), for screenshots. */
-  only: string | null; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
+  only: string | null; replies: LabReplyCase[]; answerSchemaBytes: number; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
   compatibility: { v1: DataBlock[]; upcast: LabCase | null; readsSurfaces: boolean };
   contract: { schemaBytes: number; literalRejected: boolean };
 }) {
@@ -35,6 +36,17 @@ export function PresentationLab({ only, assistant, scenarios, composed, compatib
     <p className="presentation-lab-banner" role="note"><strong>SINTETIKE.</strong> Prototip i izoluar i prezantimit (vetëm në zhvillim). Të dhënat janë të shpikura; asnjë biznes, model apo shkrim në databazë.</p>
     {!only && <h1>Presentation lab</h1>}
     {!only && <nav aria-label="Rastet">{[...scenarios, composed].map(s => <a key={s.key} href={`#${s.key}`}>{s.title}</a>)}<a href="#assistant">Në Asistent</a><a href="#compat">Përputhshmëria v1</a><a href="#checks">Kontrollet</a></nav>}
+    {!only && <h2 className="presentation-lab-part">Përgjigje të kompozuara (Phase 2)</h2>}
+    {!only && <p className="presentation-lab-fact">Të njëjtat të dhëna sintetike, të paraqitura në mënyra të ndryshme. Çdo rast është dalje në formën e kontratës së përgjigjes (e shkruar me dorë, asnjë model), e kontrolluar nga composedSurface dhe e shfaqur nga AssistantMessageBody. Skema e kontratës për këtë ofertë: {formatNumber(answerSchemaBytes)} bajt.</p>}
+    {replies.filter(r => show(r.key)).map(r => <article key={r.key} className="presentation-lab-case" id={r.key}>
+      <header><h2>{r.title}</h2><p>{r.note}</p><small>{r.key} · {r.outcome}</small></header>
+      <div className="presentation-lab-conversation">
+        <p className="presentation-lab-question">{r.question}</p>
+        <div className="presentation-lab-message assistant-message assistant-message-assistant">
+          <AssistantMessageBody content={r.message} blocks={r.blocks} slug="lab" />
+        </div>
+      </div>
+    </article>)}
     {show("assistant") && <article className="presentation-lab-case" id="assistant">
       <header><h2>Në Asistent: raporti i porosive</h2><p>Përgjigjja e grafikut të porosive kur çelësi “Raporti i përbërë” është ndezur për biznesin: e ndërtuar nga orderReportSurface, ruajtur me blockReply dhe shfaqur nga AssistantMessageBody, si në panel.</p></header>
       <div className="presentation-lab-message assistant-message assistant-message-assistant">

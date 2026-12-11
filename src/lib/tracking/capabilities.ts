@@ -226,6 +226,8 @@ export const capabilities: Record<string, CapabilitySpec> = {
   "assistant.reader": { agent: "assistant", module: "assistant", label: "Leximi i një burimi nga Asistenti (ndjekje, zbulime, mësime, porosi)", entry: null,
     exits: { read: "success", empty: "success", switched_off: "neutral", module_off: "neutral", not_found: "neutral", repeated: "neutral", limit: "neutral",
       denied: "failure", unavailable: "failure" }, emittedBy: ["src/lib/business-assistant/readers.ts", "src/lib/business-assistant/service.ts"] },
+  "assistant.presentation": { agent: "assistant", module: "assistant", label: "Kompozimi i përgjigjes së Asistentit me metrika, grafikë ose tabela nga të dhënat e lexuara", entry: null,
+    exits: { composed: "success", declined: "neutral", rejected: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,
     exits: { answered: "success", gave_up: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.turn": { agent: "assistant", module: "assistant", label: "Kërkesa e pronarit te Asistenti që u ndërpre", entry: null,

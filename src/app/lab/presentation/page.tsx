@@ -9,7 +9,11 @@ import { orderReportSurface } from "@/lib/business-assistant/report-surface";
 import { surfaceText } from "@/lib/presentation/text";
 import { upcastBlocks } from "@/lib/presentation/upcast";
 import { readSurface } from "@/lib/presentation/validate";
-import { PresentationLab, type LabCase } from "./lab";
+import { PresentationLab, type LabCase, type LabReplyCase } from "./lab";
+import { answerContract, composedSurface } from "@/lib/presentation/composition";
+import { LAB_OFFER, LAB_REPLIES } from "@/lib/presentation/lab-compositions";
+import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
+import type { DataBlock } from "@/lib/business-assistant/blocks";
 
 export const metadata: Metadata = { title: "Presentation lab (sintetike)", robots: { index: false, follow: false } };
 
@@ -51,7 +55,17 @@ export default async function PresentationLabPage({ searchParams }: { searchPara
     const result = readSurface(a.surface, LAB_BUSINESS);
     return { key: a.key, tries: a.tries, refused: !result.ok, codes: result.ok ? [] : result.issues.slice(0, 3).map(i => i.at ? `${i.code} @ ${i.at}` : i.code) };
   });
-  return <PresentationLab only={only} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
+  // Phase 2: replies as the answer call returns them, through the production composition check, reply format and renderer.
+  const replies: LabReplyCase[] = LAB_REPLIES.map(r => {
+    const offer = r.offer ?? LAB_OFFER;
+    const made = r.composition ? composedSurface(r.composition, offer, LAB_BUSINESS) : null;
+    const sources: DataBlock[] = r.offer ? [{ type: "metrics", version: 1, title: "Burimet", items: [{ label: "1. Porosia #1060", value: null, note: "Fakt i verifikuar", href: "/b/lab/orders" }] }] : [];
+    const reply = formatOwnerReply(r.message, [...(made?.ok ? [made.surface] : []), ...sources], LAB_BUSINESS);
+    return { key: r.key, title: r.title, question: r.question, note: r.note, message: reply.message, blocks: reply.blocks ?? [],
+      outcome: !r.composition ? "declined" : made!.ok ? "composed" : `rejected: ${made!.issues.map(i => i.code).join(", ")}` };
+  });
+  const answerSchemaBytes = bytes(modelJsonSchema(answerContract(LAB_OFFER)));
+  return <PresentationLab only={only} replies={replies} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
     escape={read("escape", "Prozë me markup", "Skripti dhe imazhi shfaqen si tekst.", LAB_ESCAPE)}
     contract={{ schemaBytes: bytes(modelJsonSchema(contract)), literalRejected: !literal }} />;
 }

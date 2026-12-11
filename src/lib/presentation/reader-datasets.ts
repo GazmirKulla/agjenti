@@ -1,0 +1,111 @@
+/**
+ * Presentation datasets from what a Step 1a reader returned: the same server facts the planner reads as evidence,
+ * shaped as protocol datasets so a composition can bind them. Nothing is computed beyond grouping and counting the
+ * facts themselves; every label is written here from server fields (order numbers, dates, registry labels), never
+ * from customer or AI text, as the readers' source labels are.
+ *
+ * Presentation only: a dataset authorizes nothing, and the readers stay the one source of the facts.
+ */
+import { albanianDate } from "@/lib/dates/albanian-date";
+import { detectorLabels, isDetector } from "@/lib/business-assistant/attention-model";
+import type { Dataset } from "./protocol";
+import { LIMITS, TONES } from "./protocol";
+
+/** The parts of a reader's output this needs (readers.ts ReaderOutput), kept structural so readers.ts imports nothing back. */
+type Fact = { class: string; at: string | null; values?: Record<string, unknown>; cite?: { type: string; id: string; label: string } };
+type Output = { status: string; complete: boolean; facts: Fact[] };
+
+const provenance = (kind: string, businessId: string, partial: boolean) =>
+  ({ reader: `assistant.reader.${kind}`, businessId, generatedAt: new Date().toISOString(), partial });
+const str = (v: unknown) => typeof v === "string" && v.trim() ? v.trim() : null;
+const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
+const PART_TONES = ["accent", "warning", "success", "muted", "danger"] as const satisfies readonly (typeof TONES)[number][];
+
+function orderDatasets(out: Output, businessId: string): Record<string, Dataset> {
+  const main = out.facts[0];
+  const v = main?.values ?? {};
+  const number = num(v.number), id = main?.cite?.type === "order" ? main.cite.id : null;
+  if (number === null || !id) return {};
+  const key = `order${number}`, name = `Porosia #${number}`, p = provenance("order_detail", businessId, !out.complete);
+  const data: Record<string, Dataset> = {};
+  const items = Array.isArray(v.items) ? (v.items as { name?: unknown; quantity?: unknown }[]).slice(0, LIMITS.rows) : [];
+  if (items.length) data[`${key}_items`] = { shape: "records", provenance: p, label: `${name} · artikujt`, entity: "order", total: items.length,
+    fields: [{ key: "product", label: "Produkti", type: "text" }, { key: "quantity", label: "Sasia", type: "count" }],
+    // Each row is a line of this order: the order is the record it links to.
+    rows: items.map((item, i) => ({ handle: `r${i + 1}`, id, values: { product: str(item.name) ?? "Produkt", quantity: num(item.quantity) ?? 1 } })) };
+  const total = num(v.total), currency = str(v.currency);
+  if (total !== null && currency && /^[A-Z]{3}$/.test(currency))
+    data[`${key}_total`] = { shape: "scalar", provenance: p, label: `${name} · totali`, unit: "money", currency, value: total };
+  // The order's path so far, oldest first: created, each recorded change, the website's status, the parcel's events.
+  type Step = { at: string; label: string };
+  const steps: Step[] = [];
+  const created = str(v.createdAt);
+  if (created) steps.push({ at: created, label: `Krijuar · ${albanianDate(created)}` });
+  for (const f of out.facts.slice(1)) {
+    const at = f.at ?? "";
+    if (f.values?.change !== undefined) steps.push({ at, label: `Ndryshim i regjistruar · ${albanianDate(at)}` });
+    const event = str(f.values?.courierEvent);
+    if (event) steps.push({ at, label: `Korrieri: ${event.slice(0, 50)} · ${albanianDate(at)}` });
+  }
+  const website = v.websiteStatus as { label?: unknown; at?: unknown } | null | undefined;
+  const websiteLabel = str(website?.label);
+  if (websiteLabel) steps.push({ at: str(website?.at) ?? "", label: `Në faqen e biznesit: ${websiteLabel.slice(0, 40)}` });
+  const ordered = steps.filter(s => s.at || s.label).sort((a, b) => a.at.localeCompare(b.at)).slice(-LIMITS.steps);
+  if (ordered.length > 1) data[`${key}_timeline`] = { shape: "steps", provenance: p, label: `${name} · rruga deri tani`,
+    steps: ordered.map((s, i) => ({ key: `s${i + 1}`, label: s.label.slice(0, 80), state: i === ordered.length - 1 ? "current" : "done" })) };
+  return data;
+}
+
+function followUpDatasets(out: Output, businessId: string): Record<string, Dataset> {
+  // Grouped by the item's kind; a detector is named by its registry label, any other kind by its source label (both server text).
+  const counts = new Map<string, number>();
+  for (const f of out.facts) {
+    if (f.cite?.type !== "follow_up") continue;
+    const kind = String(f.values?.kind ?? "");
+    const label = isDetector(kind) ? detectorLabels[kind] : f.cite.label;
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  if (!counts.size) return {};
+  const parts = [...counts].sort((a, b) => b[1] - a[1]).slice(0, LIMITS.parts)
+    .map(([label, value], i) => ({ key: `k${i + 1}`, label: label.slice(0, 60), tone: PART_TONES[i % PART_TONES.length], value }));
+  return { follow_ups: { shape: "distribution", provenance: provenance("follow_up", businessId, !out.complete), label: "Punët për t’u ndjekur sipas llojit", parts } };
+}
+
+function discoveryDatasets(out: Output, businessId: string): Record<string, Dataset> {
+  const data: Record<string, Dataset> = {};
+  const findings = out.facts.filter(f => f.cite?.type === "finding" && f.values?.support).slice(0, 2);
+  findings.forEach((f, i) => {
+    const s = f.values!.support as { customers?: unknown; ofCustomers?: unknown; contradicting?: unknown };
+    const supports = num(s.customers) ?? 0, contradicting = num(s.contradicting) ?? 0, of = num(s.ofCustomers) ?? 0;
+    const rest = Math.max(0, of - supports - contradicting);
+    if (!of) return;
+    data[`finding${i + 1}_support`] = { shape: "distribution", provenance: provenance("discovery", businessId, !out.complete),
+      label: `${f.cite!.label} · klientët e lexuar`,
+      parts: ([{ key: "supports", label: "E mbështesin", tone: "success", value: supports }, { key: "contradicts", label: "E kundërshtojnë", tone: "danger", value: contradicting },
+        { key: "other", label: "Të tjerë", tone: "muted", value: rest }] as const).map(part => ({ ...part })).filter(part => part.value > 0) };
+  });
+  return data;
+}
+
+const BUILDERS: Record<string, (out: Output, businessId: string) => Record<string, Dataset>> = {
+  order_detail: orderDatasets, follow_up: followUpDatasets, discovery: discoveryDatasets,
+};
+
+/** Adds what a read reader returned to the turn's presentation offer, at most LIMITS.datasets in all. Never throws. */
+export function collectDatasets(kind: string, out: Output, businessId: string, offer: Record<string, Dataset>) {
+  if (out.status !== "read" || !BUILDERS[kind]) return;
+  try {
+    for (const [key, dataset] of Object.entries(BUILDERS[kind](out, businessId)))
+      if (Object.keys(offer).length < LIMITS.datasets && !(key in offer)) offer[key] = dataset;
+  } catch { /* a dataset that cannot be built is left out; the evidence stays */ }
+}
+
+/** What the model reads about the offer: ids, shapes, labels and the keys it may bind; values are in the evidence. */
+export function describeOffer(offer: Record<string, Dataset>) {
+  return Object.entries(offer).map(([id, d]) => ({ id, shape: d.shape, label: d.label,
+    ...(d.shape === "records" ? { fields: d.fields.map(f => f.key), rows: d.rows.map(r => r.handle) } : {}),
+    ...(d.shape === "scalar" ? { hasPrevious: d.previous !== undefined && d.previous !== null } : {}),
+    ...(d.shape === "series" ? { categories: d.categories.length } : {}),
+    ...(d.shape === "steps" ? { steps: d.steps.length } : {}),
+    ...(d.provenance.partial ? { partial: true } : {}) }));
+}

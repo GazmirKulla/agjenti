@@ -1887,6 +1887,20 @@
         "src/lib/business-assistant/service.ts"
       ]
     },
+    "assistant.presentation": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Kompozimi i përgjigjes së Asistentit me metrika, grafikë ose tabela nga të dhënat e lexuara",
+      "entry": null,
+      "exits": {
+        "composed": "success",
+        "declined": "neutral",
+        "rejected": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/service.ts"
+      ]
+    },
     "assistant.planning": {
       "agent": "assistant",
       "module": "assistant",

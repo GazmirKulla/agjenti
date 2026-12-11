@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { formattedCaption } from "@/lib/business-assistant/parse-reply";
+import { paragraphs } from "./rich-prose";
 import { DataChart } from "@/components/charts/data-chart";
 import { Results } from "./results-table";
 import type { TableBlock } from "@/lib/business-assistant/blocks";
@@ -29,11 +31,28 @@ function Metric({ c, s }: Props<"metric">) {
   </div></div>;
 }
 
+/** Prose the model wrote (formatted like any reply), or the server's notes: always text nodes. */
+function Prose({ text }: { text: string }) {
+  const rich = useMemo(() => formattedCaption(text), [text]);
+  return rich ? <div className="assistant-rich-text presentation-prose">{paragraphs(rich.parts)}</div> : <p className="presentation-prose">{text}</p>;
+}
+
+/** A series as a chart, or as the same values in a table: a local switch, nothing is read again. */
 function Chart({ c, s }: Props<"chart">) {
   const d = s.data[c.data] as DatasetOf<"series">;
-  return <div className="assistant-block presentation-card"><DataChart data={{ title: d.label, kind: c.kind, categories: d.categories,
-    series: d.series.map(x => ({ key: x.key, label: x.label, ...(x.tone ? { tone: x.tone } : {}), values: x.values })),
-    ...(d.provenance.timezone ? { timezone: d.provenance.timezone } : {}) }} /></div>;
+  const [asTable, setAsTable] = useState(false);
+  const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: d.categories.length,
+    columns: [{ key: "category", label: "" }, ...d.series.map(x => ({ key: x.key, label: x.label, numeric: true }))],
+    rows: d.categories.map((cat, i) => ({ cells: { category: cat.label, ...Object.fromEntries(d.series.map(x => [x.key, formatValue(x.values[i], d.unit, d.currency)])) } })) };
+  return <div className="presentation-chart">
+    <div className="presentation-switch" role="group" aria-label={d.label}>
+      <button type="button" aria-pressed={!asTable} onClick={() => setAsTable(false)}>Grafik</button>
+      <button type="button" aria-pressed={asTable} onClick={() => setAsTable(true)}>Tabelë</button>
+    </div>
+    {asTable ? <Results block={block} /> : <div className="assistant-block presentation-card"><DataChart data={{ title: d.label, kind: c.kind, categories: d.categories,
+      series: d.series.map(x => ({ key: x.key, label: x.label, ...(x.tone ? { tone: x.tone } : {}), values: x.values })),
+      ...(d.provenance.timezone ? { timezone: d.provenance.timezone } : {}) }} /></div>}
+  </div>;
 }
 
 function Status({ c, s }: Props<"status">) {
@@ -206,7 +225,7 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
     case "stack": return <div className="presentation-stack" data-direction={c.direction}>{kids()}</div>;
     case "grid": return <div className="presentation-grid" data-columns={c.columns}>{kids()}</div>;
     case "section": return <section className="presentation-section">{c.heading && <h3>{c.heading}</h3>}<div className="presentation-stack" data-direction="vertical">{kids()}</div></section>;
-    case "prose": return <p className="presentation-prose">{c.text}</p>;
+    case "prose": return <Prose text={c.text} />;
     case "metric": return <Metric c={c} s={s} />;
     case "chart": return <Chart c={c} s={s} />;
     case "status": return <Status c={c} s={s} />;
@@ -224,9 +243,9 @@ export function PresentationSurface({ surface }: { surface: Surface }) {
   const sources = Object.values(surface.data).map(d => d.provenance);
   const synthetic = sources.some(p => p.synthetic);
   const read = sources.map(p => p.generatedAt).filter((t): t is string => !!t).sort()[0];
-  return <div className="presentation-surface">
+  return <div className="presentation-surface" data-narrative={surface.narrative ? "" : undefined}>
     <Node id={surface.root} s={surface} byId={byId} />
-    <small className="presentation-source">{synthetic && <b>Të dhëna sintetike · </b>}
+    <small className="presentation-source">{synthetic && <b>Të dhëna sintetike · </b>}{sources.some(p => p.partial) && "Të dhëna të paplota · "}
       {read ? `Lexuar: ${formatMoment(read, sources[0].timezone)}` : "Koha e leximit nuk u ruajt"}</small>
   </div>;
 }

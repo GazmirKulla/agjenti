@@ -17,3 +17,8 @@
 .presentation-lab-table td[data-ok="true"] { color: var(--success); font-weight: 600; }
 .presentation-lab-table td[data-ok="false"] { color: var(--danger); font-weight: 700; }
 @media (max-width: 760px) { .presentation-lab-message { padding: 14px; } .presentation-lab-table thead { display: none; } .presentation-lab-table td { display: block; border: 0; padding: 2px 0; } .presentation-lab-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } }
+.presentation-lab-part { margin: 8px 0 0; font-size: var(--ui-title); }
+/* A composed reply as the panel shows it: the owner's question, then the answer without a frame of its own. */
+.presentation-lab-conversation { display: grid; gap: 14px; max-width: 760px; }
+.presentation-lab-question { justify-self: end; max-width: 80%; margin: 0; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 22%, var(--surface)); font-size: var(--ui-text-sm); }
+.presentation-lab-conversation .presentation-lab-message { padding: 0; border: 0; background: transparent; }
