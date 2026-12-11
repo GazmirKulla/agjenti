@@ -1,4 +1,5 @@
 "use client";
+import { allPlaces, placeById, placeLabel, placesNamed } from "@/lib/places";
 import { timezoneLabel } from "@/lib/dates/timezone-label";
 import { useState } from "react";
 import { ActionForm, type ActionResult } from "@/components/dashboard/action-form";
@@ -116,15 +117,16 @@ export function ProfileEditor({ initial, updatedAt, requestId, timezone, suggest
 
     <section className="panel section-pad profile-group" id="profile-location" aria-labelledby="profile-location-title">
       {head("location", "pin", "Vendndodhja", "Ku ju gjejnë klientët dhe si arrijnë.",
-        [profile.location?.address, profile.location?.maps_url, profile.location?.lat !== undefined, profile.location?.directions].filter(Boolean).length, 4)}
+        [profile.location?.address, profile.location?.placeId, profile.location?.maps_url, profile.location?.lat !== undefined, profile.location?.directions].filter(Boolean).length, 5)}
       {field("location", "address", "Adresa", "Shto adresën", profile.location?.address, props => text(props, "text", "Rruga, numri, qyteti"))}
+      {profile.location?.placeId || shown.has("placeId") ? <PlaceField value={profile.location?.placeId} onChange={placeId => set("location", { placeId })} /> : null}
       {field("location", "maps_url", "Lidhja Google Maps", "Shto lidhjen Google Maps", profile.location?.maps_url, props => text(props, "url", "https://maps.google.com/…"))}
       {profile.location?.lat !== undefined || shown.has("point") ? <div className="profile-row">
         <label className="form-label">Gjerësia<input className="field" inputMode="decimal" value={profile.location?.lat ?? ""} onChange={event => set("location", { lat: event.target.value === "" ? undefined : event.target.value as unknown as number })} /></label>
         <label className="form-label">Gjatësia<input className="field" inputMode="decimal" value={profile.location?.lng ?? ""} onChange={event => set("location", { lng: event.target.value === "" ? undefined : event.target.value as unknown as number })} /></label>
       </div> : null}
       {field("location", "directions", "Udhëzimet për mbërritjen", "Shto udhëzimet për mbërritjen", profile.location?.directions, props => area(props, 2), "p.sh. Hyrja nga rruga e pasme; parkim falas.")}
-      {adds([{ key: "address", add: "Adresa", value: profile.location?.address }, { key: "maps_url", add: "Google Maps", value: profile.location?.maps_url },
+      {adds([{ key: "address", add: "Adresa", value: profile.location?.address }, { key: "placeId", add: "Qyteti", value: profile.location?.placeId }, { key: "maps_url", add: "Google Maps", value: profile.location?.maps_url },
         { key: "point", add: "Pika në hartë", value: profile.location?.lat !== undefined, onAdd: () => setShown(current => new Set(current).add("point")) },
         { key: "directions", add: "Udhëzimet për mbërritjen", value: profile.location?.directions }])}
     </section>
@@ -171,4 +173,24 @@ export function ProfileEditor({ initial, updatedAt, requestId, timezone, suggest
       <p className="muted-copy">{dirty ? "Ke ndryshime të paruajtura. Ruaj i zbaton menjëherë dhe krijon një version që mund ta rikthesh." : "Agjenti përdor këtë profil në përgjigjet e reja."}</p>
     </div>
   </ActionForm>;
+}
+
+/** Every place of the list, for the city field's suggestions. */
+const placeOptions = allPlaces().map(placeLabel);
+/**
+ * The business's city, chosen from the place list (a municipality's administrative unit, or a komuna of Kosovo or
+ * North Macedonia): the delivery fees by destination count from it. What is typed counts only once it names one place.
+ */
+function PlaceField({ value, onChange }: { value: string | undefined; onChange: (placeId: string | undefined) => void }) {
+  const known = placeById(value);
+  const [typed, setTyped] = useState(known ? placeLabel(known) : "");
+  const matches = typed.trim() ? placesNamed(typed) : [];
+  return <label className="form-label profile-field" htmlFor="profile-placeId"><span className="profile-field-label"><Icon name="pin" size={15} />Qyteti</span>
+    <input id="profile-placeId" className="field" list="profile-place-options" value={typed} placeholder="p.sh. Tiranë, Kashar, Prishtinë"
+      onChange={event => { const next = event.target.value; setTyped(next); const found = next.trim() ? placesNamed(next) : [];
+        onChange(found.length === 1 ? found[0].id : undefined); }} />
+    <datalist id="profile-place-options">{placeOptions.map(label => <option key={label} value={label} />)}</datalist>
+    <small className="muted-copy">{typed.trim() && matches.length !== 1 ? matches.length > 1 ? "Ky emër gjendet në disa bashki: zgjidh njërin nga lista." : "Zgjidh qytetin nga lista."
+      : "Dërgesat nisen nga ky qytet: tarifat sipas vendit të klientit llogariten prej tij."}</small>
+  </label>;
 }

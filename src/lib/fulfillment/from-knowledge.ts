@@ -21,7 +21,8 @@ type Entry = { id: string; title: string; body: string; updated_at: string };
 const evidence = z.string();
 const schema = z.object({
   methods: z.array(z.object({
-    kind: z.enum(METHOD_KINDS), label: z.string(), feeMode: z.enum(FEE_MODES),
+    // A fee by destination needs the business's city and is set by the owner; the knowledge proposes named zones.
+    kind: z.enum(METHOD_KINDS), label: z.string(), feeMode: z.enum(["none", "flat", "zone"]),
     flatFee: z.number().nullable(), freeAbove: z.number().nullable(), eta: z.string().nullable(),
     zones: z.array(z.object({ label: z.string(), fee: z.number(), isFallback: z.boolean() })),
     asks: z.array(z.enum(DELIVERY_FIELDS)),

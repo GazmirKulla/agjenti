@@ -5,7 +5,8 @@ export type Field = {
   id: string;
   subject: string;
   label: string;
-  type: "text" | "email" | "phone" | "number" | "boolean" | "date" | "time" | "choice" | "choices" | "reference" | "photo";
+  /** place: a place id of src/lib/places (the customer's city or village, placed by the reading; checked by the server). */
+  type: "text" | "email" | "phone" | "number" | "boolean" | "date" | "time" | "choice" | "choices" | "reference" | "photo" | "place";
   required: boolean;
   options?: string[];
   /** Choice fields: the option that covers every answer none of the other options names (a delivery zone for every

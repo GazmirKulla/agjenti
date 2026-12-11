@@ -95,3 +95,33 @@ describe("a delivery choice in an order change", () => {
     expect(readDeliveryChoice({ methodId: courier, fields: { vat: "1" } })).toBeNull();
   });
 });
+
+describe("changing the delivery of an order priced by destination", () => {
+  const local = "dddddddd-0000-4000-8000-000000000001", domestic = "dddddddd-0000-4000-8000-000000000002";
+  const located: FulfillmentConfig = { origin: "AL/tirane/tirane", payments: config.payments, methods: [{ ...config.methods[0], feeMode: "location",
+    zones: [{ id: local, label: "Brenda qytetit", fee: 200, eta: null, isFallback: false, area: "local" },
+      { id: domestic, label: "Qytete të tjera", fee: 300, eta: null, isFallback: false, area: "domestic" }] }] };
+  beforeEach(() => {
+    m.config = located;
+    m.order = order({ fulfillment: { method_id: courier, zone_id: local, label: "Postë Elite", zone: "Brenda qytetit", area: "local" },
+      delivery: { city: "Kashar, Tiranë", address: "Rr. 1", place: { id: "AL/tirane/kashar", name: "Kashar", municipality: "Tiranë", country: "AL" } } });
+  });
+
+  it("finds the zone from the place the change names, and keeps the place with the choice", async () => {
+    const prepared = await prepareDeliveryChange("b", { orderNumber: 1003, fields: { city: "ishem" } });
+    expect(prepared.choice).toEqual({ methodId: courier, zoneId: domestic, paymentId: cash, fields: { city: "Ishëm, Durrës", address: "Rr. 1" },
+      place: { id: "AL/durres/ishem", name: "Ishëm", municipality: "Durrës", country: "AL" } });
+    expect(prepared.lines[1]).toEqual({ label: "Tarifa e dërgesës", before: "200 ALL", after: "300 ALL" });
+  });
+
+  it("keeps the order's own place when the change does not name one", async () => {
+    const prepared = await prepareDeliveryChange("b", { orderNumber: 1003, payment: "Transfertë" });
+    expect(prepared.choice).toMatchObject({ zoneId: local, paymentId: bank, place: { id: "AL/tirane/kashar" } });
+  });
+
+  it("asks which place when a name is in several municipalities, and refuses a place without a fee", async () => {
+    await expect(prepareDeliveryChange("b", { orderNumber: 1003, fields: { city: "Fierzë" } })).rejects.toThrow("disa vende");
+    await expect(prepareDeliveryChange("b", { orderNumber: 1003, fields: { city: "Paris" } })).rejects.toThrow("sipas qytetit");
+    await expect(prepareDeliveryChange("b", { orderNumber: 1003, fields: { city: "Prishtinë" } })).rejects.toThrow("nuk ka tarifë për Prishtinë, Kosovë");
+  });
+});

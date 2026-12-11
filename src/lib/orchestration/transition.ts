@@ -3,8 +3,8 @@ import {
   TransitionError, type Action, type CustomerEvent, type Instance, type Observation,
   type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field, type HistoryEntry,
 } from "./contracts";
-import { digest, validFieldValue, validateDefinition } from "./definition";
-import { BASKET_EVENT, FULFILLMENT_METHOD_FIELD, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields, restrictCheckout } from "./order-definition";
+import { digest, factValue, validFieldValue, validateDefinition } from "./definition";
+import { BASKET_EVENT, FULFILLMENT_METHOD_FIELD, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields, placeServed, restrictCheckout } from "./order-definition";
 import { methodsForProducts } from "@/lib/fulfillment/model";
 
 /** These capabilities and clocks come from the server, never from a model response. */
@@ -216,9 +216,17 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
     }
   }
 }
-function applyFacts(state: Snapshot, instance: Instance, values: FactInput[], event: CustomerEvent, env: Environment) {
+function applyFacts(state: Snapshot, instance: Instance, given: FactInput[], event: CustomerEvent, env: Environment, notices: RuntimeNotice[]) {
   const productFieldId = orderFields(instance.definitionId).key("productId");
-  const split = definitionFor(state, instance, env).fields.some(field => field.id === productFieldId);
+  const definition = definitionFor(state, instance, env);
+  // A place the business does not deliver to is left out on its own, with a notice for the reply; the customer's
+  // other details in the message are kept.
+  const unserved = (item: FactInput) => definition.fields.find(f => f.id === item.fieldId)?.type === "place" && typeof item.value === "string"
+    && validFieldValue(definition.fields.find(f => f.id === item.fieldId)!, item.value) && !placeServed(definition, instance.facts, item.value);
+  for (const item of given.filter(unserved))
+    notices.push({ kind: "clarify", instanceId: instance.id, reason: "delivery_place_not_served", text: factValue(definition.fields.find(f => f.id === item.fieldId), item.value) as string });
+  const values = given.filter(item => !unserved(item));
+  const split = definition.fields.some(field => field.id === productFieldId);
   const productValues = split ? values.filter(item => item.fieldId === productFieldId) : [];
   const rest = split ? values.filter(item => item.fieldId !== productFieldId) : values;
   if (productValues.length) {
@@ -503,9 +511,10 @@ function advance(state: Snapshot, instance: Instance, env: Environment, notices:
           notices.push({ kind: "blocked", instanceId: instance.id, reason: instance.lastError });
           return;
         }
+        // A place goes to the tool by its name (the order keeps "Kashar, Tiranë"); the delivery snapshot keeps its id.
         const input = Object.fromEntries(Object.entries(step.inputs).flatMap(([key, fieldId]) => {
           const fact = instance.facts[fieldId];
-          return fact ? [[key, fact.value]] : [];
+          return fact ? [[key, factValue(definition.fields.find(f => f.id === fieldId), fact.value)]] : [];
         }));
         if (Object.keys(input).some(key => !policy.inputs.some(p => p.key === key)) || policy.inputs.some(p => {
           const value = input[p.key];
@@ -614,7 +623,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       const candidate = unconfirmedProduct(command.definitionId, command.initialFacts, undefined, event, env);
       if (candidate) { notices.push({ kind: "clarify", reason: "candidate_product", productId: candidate }); continue; }
       const instance = start(state, command.definitionId, command.versionId, env);
-      applyFacts(state, instance, command.initialFacts, event, env);
+      applyFacts(state, instance, command.initialFacts, event, env, notices);
       applyProfileMemory(state, instance, env);
       touched.add(instance.id);
       continue;
@@ -639,7 +648,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       }
       if (command.kind === "accept_offer") {
         const instance = start(state, offer.definitionId, offer.versionId, env);
-        applyFacts(state, instance, command.initialFacts, event, env);
+        applyFacts(state, instance, command.initialFacts, event, env, notices);
         applyProfileMemory(state, instance, env);
         touched.add(instance.id);
       }
@@ -672,7 +681,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       const candidate = unconfirmedProduct(instance.definitionId, accepted, instance, event, env);
       const values = candidate ? accepted.filter(value => value.fieldId !== orderFields(instance.definitionId).key("productId")) : accepted;
       if (candidate) notices.push({ kind: "clarify", instanceId: instance.id, reason: "candidate_product", productId: candidate });
-      if (values.length) applyFacts(state, instance, values, event, env);
+      if (values.length) applyFacts(state, instance, values, event, env, notices);
       continue;
     }
     if (controls.has(instance.id)) fail("conflicting_instance_commands");

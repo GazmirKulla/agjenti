@@ -1,6 +1,7 @@
-import { FulfillmentQuoteRequired, type Field, type FulfillmentQuoteRequest, type ProcessDefinition, type Step, type ToolPolicy } from "./contracts";
+import { FulfillmentQuoteRequired, TransitionError, type Field, type FulfillmentQuoteRequest, type ProcessDefinition, type Step, type ToolPolicy } from "./contracts";
 import { digest } from "./definition";
-import { methodsForProducts, quoteFulfillment, WEBSITE_FEE, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
+import { locationZone, methodsForProducts, quoteFulfillment, WEBSITE_FEE, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
+import { placeById, placeLabel } from "@/lib/places";
 /** Bounds of an order quantity; the database checks the same (order_unit_quantity_ok). A product
  * without a price unit is always one item; one priced per unit (m³, m…) takes up to three decimals. */
 export const orderQuantityBounds = { min: 0.001, max: 100000, step: 0.001 } as const;
@@ -25,8 +26,12 @@ export function fulfillmentFields(prefix: string, config: FulfillmentConfig) {
     fee: `${prefix}_fulfillmentFee`, snapshot: `${prefix}_fulfillment`,
   };
   const payments = (method: FulfillmentMethod) => method.paymentIds.map(id => config.payments.find(p => p.id === id)!).filter(Boolean);
+  // A fee by destination needs the customer's place from the list: the city is then a place (the reading finds it in
+  // what the customer wrote, a village or neighbourhood included), never a zone the customer picks.
+  const located = config.methods.some(m => m.feeMode === "location");
   const delivery = [...new Set(config.methods.flatMap(m => m.customerFields.map(f => f.key)))].map((name): Field => ({
-    id: `customer_${name}`, subject: "customer", label: deliveryLabels[name], type: name === "email" ? "email" : "text",
+    id: `customer_${name}`, subject: "customer", label: name === "city" && located ? "City or village (the place the parcel goes to)" : deliveryLabels[name],
+    type: name === "email" ? "email" : name === "city" && located ? "place" : "text",
     // Required when a method that asks it requires it; the database checks each method's own rule.
     required: config.methods.some(m => m.customerFields.some(f => f.key === name && f.required)), max: 500 }));
   const fields: Field[] = [
@@ -194,7 +199,12 @@ export function checkoutFulfillment(definition: ProcessDefinition, facts: Record
   const { ids, payments } = fulfillmentFields(orderPrefix(definition.id), config);
   const method = config.methods.length === 1 ? config.methods[0] : config.methods.find(m => m.label === facts[ids.method]?.value);
   if (!method) return;
-  const zone = method.feeMode === "zone" ? method.zones.find(z => z.label === facts[ids.zone(method)]?.value) : undefined;
+  // A fee by destination: the zone of the customer's place, counted from the business's city (no zone: not delivered there).
+  const place = method.feeMode === "location" ? placeById(facts.customer_city?.value) : null;
+  if (method.feeMode === "location" && !place) return;
+  const zone = method.feeMode === "zone" ? method.zones.find(z => z.label === facts[ids.zone(method)]?.value)
+    : method.feeMode === "location" ? locationZone(method, config.origin, place!.id) ?? undefined : undefined;
+  if (method.feeMode === "location" && !zone) throw new TransitionError("delivery_place_not_served");
   if (method.feeMode === "zone" && !zone) return;
   const allowed = payments(method);
   const payment = allowed.length === 1 ? allowed[0] : allowed.find(p => p.label === facts[ids.payment(method)]?.value);
@@ -207,6 +217,8 @@ export function checkoutFulfillment(definition: ProcessDefinition, facts: Record
   } catch { return; }
   const fields = Object.fromEntries(method.customerFields.flatMap(f => {
     const value = facts[`customer_${f.key}`]?.value;
+    // The place reads by its name in the order ("Kashar, Tiranë"); the snapshot keeps the place itself below.
+    if (f.key === "city" && place) return [[f.key, placeLabel(place)]];
     return typeof value === "string" && value.trim() ? [[f.key, value.trim()]] : [];
   })) as Record<string, string>;
   let fee: number | null;
@@ -226,7 +238,20 @@ export function checkoutFulfillment(definition: ProcessDefinition, facts: Record
     fee = quoteFulfillment(method, zone?.id ?? null, Math.round(items * 100) / 100, currency);
   }
   if (fee === null) return;
-  return { fee, snapshot: JSON.stringify({ methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fee, fields }) };
+  return { fee, snapshot: JSON.stringify({ methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fee, fields,
+    ...(place ? { place: { id: place.id, name: place.name, municipality: place.municipality, country: place.country } } : {}) }) };
+}
+
+/**
+ * Whether the business delivers to this place with a method the customer can still use: false only when each such
+ * method (the chosen one, or every one before the choice) charges by destination and has no fee for the place's area.
+ */
+export function placeServed(definition: ProcessDefinition, facts: Record<string, { value: unknown } | undefined>, placeId: string): boolean {
+  const config = definition.fulfillment;
+  if (!config) return true;
+  const { ids } = fulfillmentFields(orderPrefix(definition.id), config);
+  const chosen = config.methods.length === 1 ? config.methods[0] : config.methods.find(m => m.label === facts[ids.method]?.value);
+  return (chosen ? [chosen] : config.methods).some(m => m.feeMode !== "location" || locationZone(m, config.origin, placeId) !== null);
 }
 
 /** The field that holds the customer's delivery method, when the business has more than one. */

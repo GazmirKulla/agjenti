@@ -1,4 +1,5 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
+import { placeById, type CountryCode } from "@/lib/places";
 import { recordSystem } from "@/lib/tracking/system-events";
 import { COURIER_NAMES, isCourierProvider, loadCourierAuth, readCourierAccounts, type CourierAuth, type CourierProvider } from "./accounts";
 import {
@@ -96,6 +97,8 @@ export async function express24Cities(auth: Express24Auth, country = EXPRESS24_D
   if (cities.length) cityLists.set(key, { at: Date.now(), cities });
   return cities;
 }
+/** Express 24's own name for each country of the place list. */
+const EXPRESS24_COUNTRY_OF: Record<CountryCode, string> = { AL: "Shqipëri", XK: "Kosovë", MK: "Maqedoni" };
 /** A place name compared without case, accents or extra spaces (Tiranë = tirane). A format rule, not a reading of meaning. */
 const placeKey = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("sq").replace(/\s+/g, " ").trim();
 /** The courier's spelling of this city, when it names the same place exactly; otherwise null. */
@@ -162,6 +165,8 @@ export async function prepareShipment(businessId: string, input: Input): Promise
   const phone = textOf(delivery.phone) ?? textOf(customer?.phone);
   const address = textOf(delivery.address);
   const city = textOf(delivery.city);
+  // The customer's place from the list, when the order was priced by destination: its own name goes to the courier.
+  const known = placeById((delivery.place as { id?: unknown } | undefined)?.id);
   const missing = [!recipient && "emri", !phone && "telefoni", !address && "adresa"].filter(Boolean);
   if (missing.length) throw new ShipmentError(`Porosisë i mungon ${missing.join(", ")} i marrësit. Plotësoje te porosia para dërgesës.`);
 
@@ -201,7 +206,7 @@ export async function prepareShipment(businessId: string, input: Input): Promise
     // The country: the one chosen, else the order's when Express 24 names it the same, else Albania for an order
     // without one. An order whose country Express 24 does not name the same waits for a choice.
     const countries = EXPRESS24_COUNTRIES;
-    const orderCountry = textOf(delivery.country);
+    const orderCountry = known ? EXPRESS24_COUNTRY_OF[known.country] : textOf(delivery.country);
     const chosenCountry = textOf(input.country);
     const byName = (value: string) => { const name = matchCity(value, countries.map(c => c.name)); return countries.find(c => c.name === name) ?? null; };
     const country = byName(chosenCountry ?? orderCountry ?? EXPRESS24_DEFAULT_COUNTRY);
@@ -213,7 +218,8 @@ export async function prepareShipment(businessId: string, input: Input): Promise
     }
     const chosen = textOf(input.city);
     const names = cities.map(c => c.name);
-    const placeName = chosen ? matchCity(chosen, names) : matchCity(city, names);
+    // Its unit's name first (Kashar), then its municipality's (Tiranë), when Express 24 names one the same.
+    const placeName = chosen ? matchCity(chosen, names) : known ? matchCity(known.name, names) ?? matchCity(known.municipality, names) : matchCity(city, names);
     if (chosen && country && !placeName) throw new ShipmentError("Qyteti nuk është në listën e Express 24.");
     const place = placeName ? cities.find(c => c.name === placeName)! : null;
     const info = [notes, productNames.length ? productNames.join(", ") : null].filter(Boolean).join(" · ").slice(0, 2000);
@@ -231,7 +237,8 @@ export async function prepareShipment(businessId: string, input: Input): Promise
 
   const pkg: ElitePostPackage = {
     consignee_full_name: recipient!.slice(0, 120), consignee_cell_phone: phone!.slice(0, 40), consignee_address: address!.slice(0, 300),
-    ...(city ? { consignee_zone_name: city.slice(0, 120) } : {}), ...(email ? { consignee_email: email.slice(0, 200) } : {}),
+    // Elite Post's zone: the place's own name (Kashar, Ishëm), not the label with its municipality.
+    ...(known ? { consignee_zone_name: known.name.slice(0, 120) } : city ? { consignee_zone_name: city.slice(0, 120) } : {}), ...(email ? { consignee_email: email.slice(0, 200) } : {}),
     package_type_id: ELITE_POST_PARCEL, weight: roundedWeight, quantity,
     consignee_has_payment: cod > 0, ...(cod > 0 ? { consignee_payment_amount: cod, consignee_payment_currency_id: ELITE_POST_CURRENCIES[currency!] } : {}),
     invoice_number: String(order.order_number), ...(productNames.length ? { description: productNames.join(", ").slice(0, 200) } : {}),

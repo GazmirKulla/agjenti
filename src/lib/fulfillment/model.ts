@@ -3,11 +3,19 @@
  * (save_fulfillment_config, order_fulfillment) checks the same rules; this module computes
  * the fee the customer reviews and validates what the settings page and the Assistant save.
  */
+import { deliveryArea, deliveryAreas, isDeliveryArea, placeById, placeLabel, COUNTRY_NAMES, type DeliveryArea, type Place } from "@/lib/places";
+
 export const DELIVERY_FIELDS = ["city", "address", "zip", "floor", "landmark", "email", "note", "country"] as const;
 export type DeliveryFieldKey = typeof DELIVERY_FIELDS[number];
 export const METHOD_KINDS = ["courier", "pickup", "digital", "onsite"] as const;
-/** The fee modes an owner configures; a website's own method has the fee mode "external" (see WEBSITE_FEE). */
-export const FEE_MODES = ["none", "flat", "zone"] as const;
+/**
+ * The fee modes an owner configures; a website's own method has the fee mode "external" (see WEBSITE_FEE).
+ * "location": the fee follows where the parcel goes from the business's city (`FulfillmentConfig.origin`): within its
+ * bashkia/komuna, to another one in its country, or to another country (one fee per country). Its zones are those
+ * areas (`FulfillmentZone.area`), and the server finds the zone from the customer's place; the customer never picks it.
+ * "zone": zones the owner named, from before "location"; kept for the methods that still have them.
+ */
+export const FEE_MODES = ["none", "flat", "zone", "location"] as const;
 /** The fee of a method the business website declared: the website computes it before the customer's review. */
 export const WEBSITE_FEE = "external" as const;
 export const PAYMENT_KINDS = ["cash_on_delivery", "bank_transfer", "pok", "pay_on_pickup"] as const;
@@ -18,7 +26,8 @@ export const BASE_FEE_CURRENCY = "ALL";
 /** A method's fees for orders in another currency (the owner's own amounts: no conversion). */
 export type OtherMethodFees = Record<string, { flatFee?: number | null; freeAbove?: number | null }>;
 /** otherFees: the zone's fee for orders in another currency, by currency code. */
-export type FulfillmentZone = { id: string; label: string; fee: number; eta: string | null; isFallback: boolean; otherFees?: Record<string, number> };
+/** area: for a "location" method, the area this zone's fee is for (its label is then the area's name, areaLabel). */
+export type FulfillmentZone = { id: string; label: string; fee: number; eta: string | null; isFallback: boolean; otherFees?: Record<string, number>; area?: DeliveryArea };
 export type FulfillmentMethod = {
   id: string; kind: typeof METHOD_KINDS[number]; label: string; isActive: boolean;
   feeMode: typeof FEE_MODES[number] | typeof WEBSITE_FEE; flatFee: number | null; freeAbove: number | null; eta: string | null; notes: string | null;
@@ -33,6 +42,9 @@ export type FulfillmentMethod = {
 };
 export type PaymentMethod = { id: string; kind: typeof PAYMENT_KINDS[number]; label: string; instructions: string | null; isActive: boolean; externalId?: string | null };
 export type FulfillmentConfig = { methods: FulfillmentMethod[]; payments: PaymentMethod[];
+  /** The place the business's parcels leave from (its profile's city, a place id); "location" fees are counted from it.
+   * Read with the configuration, never saved with it (it belongs to the business profile). */
+  origin?: string | null;
   /** For the checkout only: the methods each limited product allows (products.fulfillment_method_ids); a product not
    * listed allows every method. The database checks the same rule (fulfillment_not_allowed). */
   productMethods?: Record<string, string[]>;
@@ -50,14 +62,14 @@ export function activeFulfillment(config: FulfillmentConfig | null | undefined):
   if (!config) return null;
   const payments = config.payments.filter(p => p.isActive);
   const methods = config.methods.filter(m => m.isActive).map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => payments.some(p => p.id === id)) }));
-  return methods.length ? { methods, payments } : null;
+  return methods.length ? { methods, payments, ...(config.origin ? { origin: config.origin } : {}) } : null;
 }
 
 /** A business whose orders go to its website (orders_url) offers only the website's own methods and payments: the
  * website delivers those orders, so the Agent's own methods (kept from before the link) are not offered. */
 export function forWebsiteOrders(config: FulfillmentConfig): FulfillmentConfig {
   const payments = config.payments.filter(p => p.externalId);
-  return { methods: config.methods.filter(m => m.externalId).map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => payments.some(p => p.id === id)) })), payments };
+  return { ...(config.origin ? { origin: config.origin } : {}), methods: config.methods.filter(m => m.externalId).map(m => ({ ...m, paymentIds: m.paymentIds.filter(id => payments.some(p => p.id === id)) })), payments };
 }
 
 /** The methods every one of these products allows (the configuration's own order); all of them when none is limited. */
@@ -89,7 +101,7 @@ export function quoteFulfillment(method: FulfillmentMethod, zoneId: string | nul
   const own = !currency || currency === (method.feeCurrency ?? BASE_FEE_CURRENCY);
   const other = own ? undefined : method.otherFees?.[currency!];
   let fee: number | null;
-  if (method.feeMode === "zone") {
+  if (method.feeMode === "zone" || method.feeMode === "location") {
     const zone = method.zones.find(z => z.id === zoneId);
     if (!zone) return null;
     fee = own ? zone.fee : zone.otherFees?.[currency!] ?? null;
@@ -97,6 +109,35 @@ export function quoteFulfillment(method: FulfillmentMethod, zoneId: string | nul
   if (fee === null) return null;
   const free = own ? method.freeAbove : other?.freeAbove ?? null;
   return free !== null && free !== undefined && itemsTotal >= free ? 0 : fee;
+}
+
+/** The name an owner and a customer read for a "location" zone's area. */
+export function areaLabel(area: DeliveryArea): string {
+  return area === "local" ? "Brenda qytetit" : area === "domestic" ? "Qytete të tjera" : COUNTRY_NAMES[area];
+}
+/** The business's city, when its profile has one from the list. */
+export const originPlace = (config: Pick<FulfillmentConfig, "origin"> | null | undefined): Place | null => placeById(config?.origin);
+/**
+ * The zone of a "location" method for a parcel to this place (a place id), counted from the business's city: null
+ * when either place is unknown or the method has no fee for that area (it does not deliver there).
+ */
+export function locationZone(method: FulfillmentMethod, origin: string | null | undefined, destination: unknown): FulfillmentZone | null {
+  const from = placeById(origin), to = placeById(destination);
+  if (method.feeMode !== "location" || !from || !to) return null;
+  const area = deliveryArea(from, to);
+  return method.zones.find(z => z.area === area) ?? null;
+}
+/**
+ * What a "location" method needs from the business profile: its city (`origin_place_required`), and areas that exist
+ * for a business in that country (a fee "to Albania" is no area for a business in Albania: that is its own country).
+ */
+export function originError(config: FulfillmentConfig, origin: string | null | undefined): string | null {
+  const located = config.methods.filter(m => m.feeMode === "location");
+  if (!located.length) return null;
+  const from = placeById(origin);
+  if (!from) return "origin_place_required";
+  const areas = deliveryAreas(from.country);
+  return located.some(m => m.zones.some(z => !areas.includes(z.area!))) ? "invalid_zone" : null;
 }
 
 /** Validates a configuration from the settings page or the Assistant; returns the error code or null. */
@@ -116,9 +157,13 @@ export function fulfillmentConfigError(value: unknown): string | null {
     if (m.freeAbove !== null && m.freeAbove !== undefined && !(money(m.freeAbove) && m.freeAbove > 0)) return "invalid_fee";
     if (!Array.isArray(m.customerFields) || m.customerFields.some(f => !DELIVERY_FIELDS.includes(f?.key) || typeof f.required !== "boolean")
       || new Set(m.customerFields.map(f => f.key)).size !== m.customerFields.length) return "invalid_fulfillment_field";
-    if (!Array.isArray(m.zones) || m.zones.length > MAX_ZONES || m.feeMode === "zone" && !m.zones.length) return "fulfillment_zones_required";
+    if (!Array.isArray(m.zones) || m.zones.length > MAX_ZONES || (m.feeMode === "zone" || m.feeMode === "location") && !m.zones.length) return "fulfillment_zones_required";
     if (m.zones.some(z => !z || !uuidPattern.test(z.id) || !label(z.label) || !money(z.fee) || !short(z.eta, 120)) || !unique(m.zones.map(z => z.label))
       || m.zones.filter(z => z.isFallback).length > 1) return "invalid_zone";
+    // A "location" method's zones are its areas, each once; the customer's place decides which, so it needs their city.
+    if (m.feeMode === "location" && (m.zones.some(z => !isDeliveryArea(z.area) || z.isFallback) || new Set(m.zones.map(z => z.area)).size !== m.zones.length)) return "invalid_zone";
+    if (m.feeMode !== "location" && m.zones.some(z => z.area !== undefined)) return "invalid_zone";
+    if (m.feeMode === "location" && !m.customerFields.some(f => f.key === "city" && f.required)) return "location_city_required";
     if (!Array.isArray(m.paymentIds) || m.paymentIds.some(id => !payments.some(p => p.id === id))) return "invalid_payment_method";
     if (otherFeesError(m)) return "invalid_fee";
   }
@@ -163,10 +208,14 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds
       // The website computes this method's fee for the order: it is known at the review, never before.
       ...(m.feeMode === WEBSITE_FEE ? { feeComputedByWebsite: true } : {}),
       zones: m.feeMode === "zone" ? m.zones.map(z => ({ label: z.label, fee: z.fee, eta: z.eta, otherPlaces: z.isFallback })) : undefined,
+      // The fee by where the parcel goes from the business's city; the server finds it from the customer's place.
+      ...(m.feeMode === "location" ? { feeByDestination: { from: originPlace(active) ? placeLabel(originPlace(active)!) : null,
+        areas: m.zones.map(z => ({ area: agentArea(z.area!), fee: z.fee, eta: z.eta })) } } : {}),
       freeAbove: m.freeAbove, asks: m.customerFields.map(f => f.key),
       ...(m.feeMode !== WEBSITE_FEE && m.feeMode !== "none" ? { feesInOtherCurrencies: Object.fromEntries(otherCurrencies(m).map(code => [code, {
         fee: m.feeMode === "flat" ? m.otherFees?.[code]?.flatFee ?? null : null,
         ...(m.feeMode === "zone" ? { zones: m.zones.map(z => ({ label: z.label, fee: z.otherFees?.[code] ?? null })) } : {}),
+        ...(m.feeMode === "location" ? { areas: m.zones.map(z => ({ area: agentArea(z.area!), fee: z.otherFees?.[code] ?? null })) } : {}),
         freeAbove: m.otherFees?.[code]?.freeAbove ?? null,
       }])) } : {}),
       payments: m.paymentIds.map(id => active.payments.find(p => p.id === id)!.label),
@@ -175,17 +224,23 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds
   };
 }
 
+/** A "location" area as the agent reads it: within_city (the same bashkia/komuna as the business, its villages
+ * included), other_cities (any other one in the business's country), or the name of another country. */
+const agentArea = (area: DeliveryArea) => area === "local" ? "within_city" : area === "domestic" ? "other_cities" : COUNTRY_NAMES[area];
+
 export const kindNames: Record<FulfillmentMethod["kind"], string> = { courier: "korrier", pickup: "marrje në dyqan", digital: "dixhitale", onsite: "në vend" };
 const fieldNames: Record<DeliveryFieldKey, string> = { city: "qyteti", address: "adresa", zip: "kodi postar", floor: "kati", landmark: "pika referuese", email: "email-i", note: "shënimi", country: "shteti" };
 /** One line per method, in Albanian, for the owner's review of a change. */
 export function describeFulfillment(config: FulfillmentConfig): string {
   if (!config.methods.length) return "Asnjë mënyrë (porositë kërkojnë emrin, telefonin, qytetin dhe adresën si më parë)";
   return config.methods.map(m => {
-    const fee = m.feeMode === "zone" ? `zona: ${m.zones.map(z => `${z.label} ${z.fee}${z.isFallback ? " (të tjera)" : ""}`).join(", ")}`
+    const from = originPlace(config);
+    const fee = m.feeMode === "location" ? `sipas vendit${from ? ` nga ${placeLabel(from)}` : ""}: ${m.zones.map(z => `${areaLabel(z.area!)} ${z.fee}`).join(", ")}`
+      : m.feeMode === "zone" ? `zona: ${m.zones.map(z => `${z.label} ${z.fee}${z.isFallback ? " (të tjera)" : ""}`).join(", ")}`
       : m.feeMode === "flat" ? `tarifa ${m.flatFee}` : m.feeMode === WEBSITE_FEE ? "tarifa nga webi" : "pa tarifë";
     const payments = m.paymentIds.map(id => config.payments.find(p => p.id === id)?.label).filter(Boolean).join(", ");
-    const others = m.feeMode === "none" || m.feeMode === WEBSITE_FEE ? [] : otherCurrencies(m).map(code => `${code}: ${m.feeMode === "zone"
-      ? m.zones.map(z => `${z.label} ${z.otherFees?.[code] ?? "—"}`).join(", ") : m.otherFees?.[code]?.flatFee ?? "—"}${m.otherFees?.[code]?.freeAbove ? `, falas mbi ${m.otherFees[code].freeAbove}` : ""}`);
+    const others = m.feeMode === "none" || m.feeMode === WEBSITE_FEE ? [] : otherCurrencies(m).map(code => `${code}: ${m.feeMode === "zone" || m.feeMode === "location"
+      ? m.zones.map(z => `${z.area ? areaLabel(z.area) : z.label} ${z.otherFees?.[code] ?? "—"}`).join(", ") : m.otherFees?.[code]?.flatFee ?? "—"}${m.otherFees?.[code]?.freeAbove ? `, falas mbi ${m.otherFees[code].freeAbove}` : ""}`);
     return `${m.label}${m.isActive ? "" : " (joaktive)"} — ${kindNames[m.kind]}, ${fee}${m.freeAbove ? `, falas mbi ${m.freeAbove}` : ""}${others.length ? ` (${others.join("; ")})` : ""}`
       + `; kërkon: ${m.customerFields.map(f => fieldNames[f.key] + (f.required ? "" : " (opsionale)")).join(", ") || "asgjë"}; pagesa: ${payments || "—"}`;
   }).join(" | ");

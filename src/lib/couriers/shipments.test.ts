@@ -54,6 +54,11 @@ describe("preparing a parcel", () => {
       consignee_has_payment: true, consignee_payment_amount: 2700, consignee_payment_currency_id: 1, weight: 1.5, quantity: 3, invoice_number: "1003", description: "Puzzle, Libër", r_notes: "Pas orës 5" });
   });
 
+  it("gives Elite Post the place's own name as its zone when the order was priced by destination", async () => {
+    m.order = order({ delivery: { city: "Kashar, Tiranë", address: "Rr. 1", place: { id: "AL/tirane/kashar", name: "Kashar", municipality: "Tiranë", country: "AL" } } });
+    expect((await prepareShipment("b", { orderNumber: 1003 })).package).toMatchObject({ consignee_zone_name: "Kashar" });
+  });
+
   it("collects nothing when paid otherwise, and asks for the amount when the order has no payment", async () => {
     m.order = order({ payment: { kind: "bank_transfer" } });
     expect((await prepareShipment("b", { orderNumber: 1003 })).package).toMatchObject({ consignee_has_payment: false });
@@ -109,6 +114,14 @@ describe("an Express 24 parcel", () => {
     expect(shipmentReady(waiting)).toBe(false);
     expect((await prepareShipment("b", { orderNumber: 1003, country: "Kosovë" })).package).toMatchObject({ destination: { country_id: 2, city_id: 71 } });
     await expect(prepareShipment("b", { orderNumber: 1003, country: "Greqi" })).rejects.toThrow("vetëm në: Shqipëri, Kosovë, Maqedoni");
+  });
+
+  it("takes the country and city from the order's place: its unit, else its municipality, as Express 24 names it", async () => {
+    m.courier = express24("x24-p");
+    m.order = order({ delivery: { city: "Dajt, Tiranë", address: "Rr. 1", place: { id: "AL/tirane/dajt", name: "Dajt", municipality: "Tiranë", country: "AL" } } });
+    expect(await prepareShipment("b", { orderNumber: 1003 })).toMatchObject({ country: "Shqipëri", city: "Tirane" });
+    m.order = order({ currency: "EUR", total_amount: 25, delivery: { city: "Prishtinë, Kosovë", address: "Rr. 1", place: { id: "XK/prishtine", name: "Prishtinë", municipality: "Prishtinë", country: "XK" } } });
+    expect(await prepareShipment("b", { orderNumber: 1003 })).toMatchObject({ country: "Kosovë", city: "Prishtinë" });
   });
 
   it("waits for a city when the order's is not on Express 24's list, and refuses one that is not", async () => {

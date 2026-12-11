@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { TransitionError, type Field, type ProcessDefinition, type Step, type Value } from "./contracts";
+import { isPlaceId, placeById, placeLabel } from "@/lib/places";
 
 const forbidden = new Set(["__proto__", "constructor", "prototype"]);
 export function validKey(value: string): boolean { return /^[A-Za-z][A-Za-z0-9_-]{0,119}$/.test(value) && !forbidden.has(value); }
@@ -42,9 +43,15 @@ export function validFieldValue(field: Field, value: Value): boolean {
     case "date": return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
     case "time": return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
     case "choice": case "reference": return Boolean(field.options?.includes(value));
+    case "place": return isPlaceId(value);
     case "text": return true;
     default: return false;
   }
+}
+/** A fact as a person reads it, and as a tool receives it: a place by its name ("Kashar, Tiranë"), anything else as it is. */
+export function factValue(field: Pick<Field, "type"> | undefined, value: Value): Value {
+  const place = field?.type === "place" ? placeById(value) : null;
+  return place ? placeLabel(place) : value;
 }
 export function destinations(step: Step): string[] {
   switch (step.kind) {
@@ -82,7 +89,7 @@ export function validateDefinition(definition: unknown): ProcessDefinition {
   if (fields.size !== d.fields.length || steps.size !== d.steps.length || !steps.has(d.entry)) throw new TransitionError("duplicate_or_missing_definition_id");
   for (const f of d.fields) {
     if (!validKey(f.id) || !validKey(f.subject) || !f.label.trim() || typeof f.required !== "boolean"
-      || !["text", "email", "phone", "number", "boolean", "date", "time", "choice", "choices", "reference", "photo"].includes(f.type)
+      || !["text", "email", "phone", "number", "boolean", "date", "time", "choice", "choices", "reference", "photo", "place"].includes(f.type)
       || f.min !== undefined && !Number.isFinite(f.min) || f.max !== undefined && !Number.isFinite(f.max)
       || f.min !== undefined && f.max !== undefined && f.min > f.max
       || ["choice", "choices", "reference"].includes(f.type) && (!f.options?.length || f.options.length > 100 || new Set(f.options).size !== f.options.length)

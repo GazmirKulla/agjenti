@@ -28,6 +28,8 @@
 .zones { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--paper); }
 .zoneRow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) var(--zone-currencies,) minmax(0, 1.4fr) 104px var(--ui-control-h); gap: 8px; align-items: center; }
 .zoneHead { font-size: var(--ui-text-xs); color: var(--ink-muted); }
+.area { font-size: var(--ui-text-sm); font-weight: 600; }
+.addArea { display: grid; gap: 4px; max-width: 280px; font-size: var(--ui-text-sm); color: var(--ink-muted); }
 .zoneHead span:nth-child(4) { text-align: center; }
 .fallback { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: var(--ui-control-h); font-size: var(--ui-text-sm); cursor: pointer; }
 .mobileOnly { display: none; }

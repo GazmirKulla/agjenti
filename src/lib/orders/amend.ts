@@ -19,7 +19,9 @@ export type OrderChangeValues = {
   /** A new delivery from the business's configuration; the database checks it and computes its fee. */
   fulfillment?: DeliveryChoice;
 };
-export type DeliveryChoice = { methodId: string; zoneId?: string | null; paymentId?: string | null; fields?: Record<string, string> };
+/** place: for a fee by destination, the customer's place the server identified and chose the zone from (never from a request body). */
+export type DeliveryChoice = { methodId: string; zoneId?: string | null; paymentId?: string | null; fields?: Record<string, string>;
+  place?: { id: string; name: string; municipality: string; country: string } };
 /** A delivery as an order or a stored change holds it (order_fulfillment's snapshot). */
 export type DeliverySnapshot = { fulfillment: Record<string, unknown> | null; delivery: Record<string, string> | null; payment: Record<string, unknown> | null; fee: number | null };
 /** A change as stored: the items priced, with the new total. */

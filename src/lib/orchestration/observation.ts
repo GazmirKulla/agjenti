@@ -1,5 +1,6 @@
 import { zonedParts } from "@/lib/calendar/model";
 import { prompt } from "@/lib/ai/prompts/files";
+import { placesForModel } from "@/lib/places";
 import type { CustomerCommand, Observation, Snapshot } from "./contracts";
 import { definitionFor, type Environment } from "./transition";
 import { observationModelSchema, observationWithVisualModelSchema, parseObservationZod } from "./observation-contract";
@@ -74,6 +75,10 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
   businessTime?: ReturnType<typeof businessTime>;
 }, handles: ObservationHandles = sameHandles) {
   const instanceName = (id: string) => handles.short("instance", id), versionName = (id: string) => handles.short("version", id);
+  const processes = env.definitions.filter(d => d.businessId === state.businessId && (env.startableVersionIds.has(d.versionId)
+    || Object.values(state.instances).some(i => i.versionId === d.versionId && i.definitionId === d.id)));
+  // The places a place field takes its id from: only for a business whose order asks one (a fee by destination).
+  const placed = processes.some(d => d.fields.some(f => f.type === "place"));
   return {
     photoReceived: env.photoReceived === true,
     currentTime: new Date(env.now).toISOString(),
@@ -84,9 +89,8 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     catalogPresentation: extras?.catalog ?? null,
     catalog: { products: extras?.products ?? [], services: extras?.services ?? [] },
     ...(extras?.customerBookings ? { customerBookings: extras.customerBookings } : {}),
-    processes: env.definitions.filter(d => d.businessId === state.businessId && (env.startableVersionIds.has(d.versionId)
-      || Object.values(state.instances).some(i => i.versionId === d.versionId && i.definitionId === d.id)))
-      .map(d => ({ id: d.id, versionId: versionName(d.versionId), name: d.name, purpose: d.purpose, offerPolicy: d.offerPolicy,
+    ...(placed ? { places: placesForModel() } : {}),
+    processes: processes.map(d => ({ id: d.id, versionId: versionName(d.versionId), name: d.name, purpose: d.purpose, offerPolicy: d.offerPolicy,
         canStart: env.startableVersionIds.has(d.versionId), fields: d.fields,
         semanticConditions: d.steps.filter(s => s.kind === "semantic_condition") })),
     instances: Object.values(state.instances).map(i => {

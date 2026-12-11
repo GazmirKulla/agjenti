@@ -50,6 +50,8 @@ const fulfillmentErrors: Record<string, string> = {
   invalid_fee: "Tarifa duhet të jetë një shumë jo negative.", invalid_fulfillment_field: "Një fushë e dorëzimit është e panjohur ose e përsëritur.",
   fulfillment_from_website: "Dorëzimi dhe pagesat vijnë nga webi i biznesit: ndryshohen atje dhe përditësohen këtu me sinkronizimin e katalogut.",
   fulfillment_zones_required: "Një mënyrë me zona ka nevojë për të paktën një zonë.", invalid_zone: "Kontrollo zonat: emri, tarifa dhe vetëm një «të tjera».",
+  location_city_required: "Tarifa sipas vendit të klientit kërkon qytetin e klientit si fushë të detyrueshme.",
+  origin_place_required: "Shto qytetin e biznesit te Agjenti → Biznesi → Vendndodhja: tarifat sipas vendit të klientit llogariten prej tij.",
 };
 
 /** Order settings for a business the caller has already authorized. */

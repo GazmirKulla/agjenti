@@ -4,6 +4,8 @@
  * field is unknown: it is never shown or told as closed or unavailable. Opening hours are not booking availability
  * (that stays in the calendar), and public contacts are not the account's, billing's or notifications' contacts.
  */
+import { isPlaceId, placeById, placeLabel } from "@/lib/places";
+
 export type Social = { network: "instagram" | "facebook" | "tiktok" | "whatsapp" | "other"; url: string };
 export type Interval = { day: number; open: string; close: string };
 export type HoursException = { date: string; closed: boolean; open?: string; close?: string; note?: string };
@@ -11,7 +13,8 @@ export type BusinessProfile = {
   version: 1;
   identity?: { description?: string; activity?: string };
   contacts?: { phone?: string; email?: string; website?: string; socials?: Social[] };
-  location?: { address?: string; lat?: number; lng?: number; maps_url?: string; directions?: string };
+  /** placeId: the business's city from the place list (src/lib/places); delivery fees by destination count from it. */
+  location?: { address?: string; placeId?: string; lat?: number; lng?: number; maps_url?: string; directions?: string };
   hours?: { weekly?: Interval[]; closed_days?: number[]; exceptions?: HoursException[]; note?: string };
 };
 export const emptyProfile: BusinessProfile = { version: 1 };
@@ -51,6 +54,13 @@ const prune = <T extends Record<string, unknown>>(value: T): T | undefined => {
   return Object.keys(kept).length ? kept as T : undefined;
 };
 
+/** The business's city: a place of the list, or nothing. */
+function place(value: unknown) {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (!isPlaceId(value)) throw new ProfileError("Qyteti nuk është në listë: zgjidh një qytet ose njësi administrative.");
+  return value;
+}
+
 /** Checks and normalizes a whole profile; empty fields are dropped, never stored as "closed". */
 export function parseProfile(raw: unknown): BusinessProfile {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, Record<string, unknown> | undefined> : {};
@@ -86,7 +96,7 @@ export function parseProfile(raw: unknown): BusinessProfile {
       if (!socialNetworks.includes(item?.network as Social["network"])) throw new ProfileError("Rrjeti social nuk është i njohur.");
       return { network: item.network as Social["network"], url: url(item.url, "Lidhja e rrjetit social") };
     }).filter((item): item is Social => Boolean(item.url)) }),
-    location: prune({ address: text(location.address, 500, "Adresa"), lat, lng, maps_url: url(location.maps_url, "Lidhja Google Maps"),
+    location: prune({ address: text(location.address, 500, "Adresa"), placeId: place(location.placeId), lat, lng, maps_url: url(location.maps_url, "Lidhja Google Maps"),
       directions: text(location.directions, 1000, "Udhëzimet për mbërritjen") }),
     hours: prune({ weekly: intervals, closed_days: closed, exceptions, note: text(hours.note, 300, "Shënimi për orarin") }),
   };
@@ -136,7 +146,11 @@ export const sectionLabels = { identity: "Identiteti", contacts: "Kontaktet", lo
 export function agentProfileContext(profile: BusinessProfile, name: string, timezone: string | null) {
   const sections = statedSections(profile);
   if (!sections.length) return undefined;
-  return { name, ...(timezone ? { timezone } : {}), ...Object.fromEntries(sections.map(section => [section, profile[section]])),
+  // The city reads by its name, never its id.
+  const { placeId, ...location } = profile.location ?? {};
+  const city = placeById(placeId);
+  const shown = { ...profile, ...(profile.location ? { location: { ...location, ...(city ? { city: placeLabel(city) } : {}) } } : {}) };
+  return { name, ...(timezone ? { timezone } : {}), ...Object.fromEntries(sections.map(section => [section, shown[section]])),
     ...(profile.hours ? { hoursMeaning: "weekly: open intervals (day 0 = Sunday); closed_days: days closed; a day in neither is not stated, so say it is unknown and suggest contacting the business, never that it is closed. exceptions override the weekly hours on their date." } : {}) };
 }
 
@@ -163,6 +177,8 @@ export function profileChanges(before: BusinessProfile, after: BusinessProfile) 
   add("Profili · Website-i", before.contacts?.website, after.contacts?.website);
   add("Profili · Rrjetet sociale", before.contacts?.socials?.map(item => item.url).join(", "), after.contacts?.socials?.map(item => item.url).join(", "));
   add("Profili · Adresa", before.location?.address, after.location?.address);
+  const city = (id: string | undefined) => { const p = placeById(id); return p ? placeLabel(p) : undefined; };
+  add("Profili · Qyteti", city(before.location?.placeId), city(after.location?.placeId));
   add("Profili · Pika në hartë", before.location?.lat !== undefined ? `${before.location.lat}, ${before.location.lng}` : undefined, after.location?.lat !== undefined ? `${after.location.lat}, ${after.location.lng}` : undefined);
   add("Profili · Google Maps", before.location?.maps_url, after.location?.maps_url);
   add("Profili · Udhëzimet për mbërritjen", before.location?.directions, after.location?.directions);

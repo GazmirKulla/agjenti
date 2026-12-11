@@ -1,5 +1,6 @@
 import type { Fact, Field, Instance, Value } from "./contracts";
 import { orderFields } from "./order-definition";
+import { factValue } from "./definition";
 import { orderQuantityField } from "./order-context";
 
 /**
@@ -55,7 +56,7 @@ export function reviewLines(fieldIds: string[], fields: Field[], facts: Record<s
     // Yes/no answers and a received photo read the same in every language.
     if (field.type === "photo") return [{ id, field: field.label, value: "📷 ✓" }];
     if (typeof fact.value === "boolean") return [{ id, field: field.label, value: fact.value ? "✓" : "✗" }];
-    return [{ id, field: field.label, value: text(fact.value) }];
+    return [{ id, field: field.label, value: text(factValue(field, fact.value)) }];
   }); }
 }
 

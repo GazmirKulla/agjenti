@@ -14,6 +14,18 @@ import { LiveSlotError, renderLiveSlots } from "@/lib/knowledge/live-facts";
 import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summary";
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
 import { ReplyUnavailable } from "./reading-failure";
+import { factValue } from "./definition";
+import type { Instance } from "./contracts";
+
+/** An instance's facts as the reply reads them: a place by its name ("Kashar, Tiranë"), never its id. */
+function readableFacts(state: Snapshot, instance: Instance, env: Environment) {
+  let fields: { id: string; type: string }[] = [];
+  try { fields = definitionFor(state, instance, env).fields; } catch { return instance.facts; }
+  return Object.fromEntries(Object.entries(instance.facts).map(([id, fact]) => {
+    const field = fields.find(f => f.id === id);
+    return [id, field?.type === "place" ? { ...fact, value: factValue(field as { type: "place" }, fact.value) } : fact];
+  }));
+}
 
 /** The parts of the reply prompt, each in its place in pergjigja-ndaj-klientit.md. pjeset/biseda.md (what the
  * conversation settled is not presented again) and pjeset/paraqitja.md (the layout on a phone) are shared with the
@@ -150,7 +162,7 @@ export async function composeProcessReply(input: {
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
     instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12).map(m => forModel(m)), business, notices,
-      processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: i.facts, pending: i.wait, receipts: i.results ?? {} })),
+      processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: readableFacts(input.state, i, input.env), pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: replyModelSchema(spec) } },

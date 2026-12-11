@@ -4,13 +4,16 @@ import { useState, useTransition } from "react";
 import { proposeFulfillment, saveFulfillment } from "@/lib/settings/fulfillment-actions";
 import type { KnowledgeSource } from "@/lib/fulfillment/from-knowledge";
 import { productCurrencyName } from "@/lib/products/currencies";
-import { DELIVERY_FIELDS, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
+import { areaLabel, DELIVERY_FIELDS, originPlace, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod, type PaymentMethod } from "@/lib/fulfillment/model";
+import { deliveryAreas, placeLabel, type DeliveryArea } from "@/lib/places";
 import { Icon } from "@/components/dashboard/icon";
 import { SettingsCard } from "./card";
 import f from "./fulfillment-editor.module.css";
 
 const methodKinds: Record<FulfillmentMethod["kind"], string> = { courier: "Me korrier", pickup: "Marrje në dyqan", digital: "Dixhitale", onsite: "Në vend" };
-const feeModes: Record<Exclude<FulfillmentMethod["feeMode"], "external">, string> = { none: "Pa tarifë", flat: "Tarifë fikse", zone: "Sipas zonës" };
+const feeModes: Record<Exclude<FulfillmentMethod["feeMode"], "external">, string> = { none: "Pa tarifë", flat: "Tarifë fikse", location: "Sipas vendit të klientit", zone: "Sipas zonave me emër" };
+/** A new "location" zone: one area's fee, named by the area. */
+const areaZone = (area: DeliveryArea): FulfillmentMethod["zones"][number] => ({ id: crypto.randomUUID(), label: areaLabel(area), fee: 0, eta: null, isFallback: false, area });
 const paymentKinds: Record<PaymentMethod["kind"], string> = { cash_on_delivery: "Cash në dorëzim", bank_transfer: "Transfertë bankare", pok: "POK", pay_on_pickup: "Paguan kur e merr" };
 /** What the customer is told for each kind: only a transfer needs the account; the others take an optional note. */
 const paymentNotes: Record<PaymentMethod["kind"], { label: string; placeholder: string }> = {
@@ -33,6 +36,8 @@ function newMethod(payments: PaymentMethod[]): FulfillmentMethod {
  */
 export function FulfillmentEditor({ slug, initial, card, currencies = [] }: { slug: string; initial: FulfillmentConfig; card: { id: string; icon: string; title: string; description: string }; currencies?: string[] }) {
   const [config, setConfig] = useState<FulfillmentConfig>(initial);
+  // Fees by destination count from the business's city, set in its profile.
+  const origin = originPlace(initial);
   const [status, setStatus] = useState<{ error?: string; success?: string }>({});
   const [pending, start] = useTransition();
   const setMethod = (id: string, patch: Partial<FulfillmentMethod>) => setConfig(c => ({ ...c, methods: c.methods.map(m => m.id === id ? { ...m, ...patch } : m) }));
@@ -51,7 +56,7 @@ export function FulfillmentEditor({ slug, initial, card, currencies = [] }: { sl
     setStatus({});
     const result = await proposeFulfillment(slug);
     if ("error" in result) return setStatus({ error: result.error });
-    setConfig(result.proposal.config);
+    setConfig({ ...result.proposal.config, ...(initial.origin ? { origin: initial.origin } : {}) });
     setSources(result.proposal.sources.map(x => ({ ...x, retire: true })));
     setDraft(n => n + 1);
     setStatus({ success: "U plotësua nga njohuritë. Kontrolloje dhe shtyp Ruaj." });
@@ -110,9 +115,14 @@ export function FulfillmentEditor({ slug, initial, card, currencies = [] }: { sl
           <label>Emri që sheh klienti<input className="field" value={m.label} maxLength={80} placeholder="p.sh. Postë Elite" onChange={e => setMethod(m.id, { label: e.target.value })}/></label>
           <label>Tarifa<select className="field" value={m.feeMode} onChange={e => {
             const feeMode = e.target.value as FulfillmentMethod["feeMode"];
-            setMethod(m.id, { feeMode, flatFee: feeMode === "flat" ? m.flatFee ?? 0 : null,
-              zones: feeMode === "zone" && !m.zones.length ? [{ id: crypto.randomUUID(), label: "", fee: 0, eta: null, isFallback: false }] : m.zones });
-          }}>{Object.entries(feeModes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            // Zones belong to their mode: named zones and the areas of a fee by destination are not the same thing.
+            const zones = feeMode === "location" ? m.zones.filter(z => z.area).length ? m.zones.filter(z => z.area) : [areaZone("local"), areaZone("domestic")]
+              : feeMode === "zone" ? m.zones.filter(z => !z.area).length ? m.zones.filter(z => !z.area) : [{ id: crypto.randomUUID(), label: "", fee: 0, eta: null, isFallback: false }]
+              : m.zones.filter(z => !z.area);
+            // The fee follows the customer's city: it is asked, and required.
+            const customerFields = feeMode === "location" ? [...m.customerFields.filter(x => x.key !== "city"), { key: "city" as const, required: true }] : m.customerFields;
+            setMethod(m.id, { feeMode, flatFee: feeMode === "flat" ? m.flatFee ?? 0 : null, zones, customerFields });
+          }}>{Object.entries(feeModes).filter(([k]) => k !== "zone" || m.feeMode === "zone").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           {m.feeMode === "flat" && <label>Shuma{inLek}<input className="field" inputMode="decimal" defaultValue={m.flatFee ?? ""} onChange={e => setMethod(m.id, { flatFee: amount(e.target.value) })}/></label>}
           <label>Falas mbi ({others.length ? `${productCurrencyName("ALL")}, ` : ""}opsionale)<input className="field" inputMode="decimal" defaultValue={m.freeAbove ?? ""} onChange={e => setMethod(m.id, { freeAbove: amount(e.target.value) })}/></label>
           {m.feeMode !== "none" && others.map(code => <div key={code} className={f.currencyFees}>
@@ -123,6 +133,26 @@ export function FulfillmentEditor({ slug, initial, card, currencies = [] }: { sl
           </div>)}
           <label>Afati<input className="field" value={m.eta ?? ""} maxLength={120} placeholder="p.sh. 1–4 ditë pune" onChange={e => setMethod(m.id, { eta: e.target.value || null })}/></label>
         </div>
+        {m.feeMode === "location" && <div className={f.zones}>
+          <p className={f.hint}>{origin ? <>Dërgesat nisen nga <strong>{placeLabel(origin)}</strong>. Brenda qytetit përfshin fshatrat e bashkisë; një shtet tjetër ka një tarifë për të gjithë shtetin. Agjenti e gjen tarifën nga qyteti ose fshati i klientit.</>
+            : <>Shto qytetin e biznesit te <a href={`/b/${slug}/agents/business`}>Profili → Vendndodhja</a>: tarifat llogariten prej tij.</>}{others.length ? " Një porosi në monedhë tjetër pa tarifë të vendosur nuk merr tarifë nga Agjenti: e vendos stafi." : ""}</p>
+          <div className={`${f.zoneRow} ${f.zoneHead}`} style={zoneColumns} aria-hidden="true"><span>Ku shkon porosia</span><span>Tarifa{inLek}</span>
+            {others.map(code => <span key={code}>{productCurrencyName(code)}</span>)}<span>Afati</span><span /><span /></div>
+          {m.zones.map(z => <div key={z.id} className={f.zoneRow} style={zoneColumns}>
+            <strong className={f.area}>{areaLabel(z.area!)}</strong>
+            <input className="field" aria-label={`Tarifa${inLek}`} placeholder="Tarifa" inputMode="decimal" defaultValue={z.fee} onChange={e => zoneSet(m, z.id, { fee: amount(e.target.value) ?? 0 })}/>
+            {others.map(code => <input key={code} className="field" aria-label={`Tarifa (${productCurrencyName(code)})`} placeholder={productCurrencyName(code)} inputMode="decimal"
+              defaultValue={z.otherFees?.[code] ?? ""} onChange={e => setZoneOther(m, z, code, amount(e.target.value))}/>)}
+            <input className="field" aria-label="Afati" value={z.eta ?? ""} maxLength={120} placeholder="Afati (opsional)" onChange={e => zoneSet(m, z.id, { eta: e.target.value || null })}/>
+            <span />
+            {z.area === "local" ? <span /> : <button type="button" className="btn btn-ghost btn-small" aria-label={`Hiq ${areaLabel(z.area!)}`} onClick={() => setMethod(m.id, { zones: m.zones.filter(x => x.id !== z.id) })}>×</button>}
+          </div>)}
+          {(() => {
+            const missing = deliveryAreas(origin?.country ?? "AL").filter(a => !m.zones.some(z => z.area === a));
+            return missing.length ? <label className={f.addArea}>Shto ku dërgon<select className="field" value="" onChange={e => e.target.value && setMethod(m.id, { zones: [...m.zones, areaZone(e.target.value as DeliveryArea)] })}>
+              <option value="">Zgjidh…</option>{missing.map(a => <option key={a} value={a}>{areaLabel(a)}</option>)}</select></label> : null;
+          })()}
+        </div>}
         {m.feeMode === "zone" && <div className={f.zones}>
           <p className={f.hint}>Agjenti e lidh vendin që thotë klienti me një nga zonat. Shëno një zonë për «vendet e tjera».{others.length ? " Një porosi në monedhë tjetër pa tarifë të vendosur nuk merr tarifë nga Agjenti: e vendos stafi." : ""}</p>
           <div className={`${f.zoneRow} ${f.zoneHead}`} style={zoneColumns} aria-hidden="true"><span>Zona</span><span>Tarifa{inLek}</span>

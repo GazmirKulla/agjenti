@@ -1,5 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { activeFulfillment, fromWebsite, quoteFulfillment, readOfferedFulfillment, DELIVERY_FIELDS, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/config";
+import { activeFulfillment, areaLabel, fromWebsite, locationZone, quoteFulfillment, readOfferedFulfillment, DELIVERY_FIELDS, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/config";
+import { placeById, placeLabel, placesNamed, type Place } from "@/lib/places";
 import { amendOrder, type DeliveryChoice } from "./amend";
 
 /**
@@ -52,7 +53,7 @@ export async function prepareDeliveryChange(businessId: string, input: Input): P
   const currentPayment = (order.payment ?? null) as { method_id?: string; label?: string } | null;
   const method = input.method === undefined && current?.method_id ? config.methods.find(m => m.id === current.method_id) : pick(config.methods, input.method);
   if (!method) throw new DeliveryChangeError(`Zgjidh një nga mënyrat e dorëzimit: ${config.methods.map(m => m.label).join(", ")}.`);
-  const zone = method.feeMode === "zone"
+  let zone = method.feeMode === "zone"
     ? input.zone === undefined && current?.method_id === method.id ? method.zones.find(z => z.id === current.zone_id) : pick(method.zones, input.zone)
     : undefined;
   if (method.feeMode === "zone" && !zone) throw new DeliveryChangeError(`Zgjidh zonën për ${method.label}: ${method.zones.map(z => z.label).join(", ")}.`);
@@ -70,17 +71,30 @@ export async function prepareDeliveryChange(businessId: string, input: Input): P
     if (value) fields[f.key] = value.trim().slice(0, 500);
     else if (f.required) throw new DeliveryChangeError(`${method.label} kërkon edhe: ${f.key}.`);
   }
+  // A fee by destination: the place is the one the change names (an exact name from the list), else the order's own.
+  let place: Place | null = null;
+  if (method.feeMode === "location") {
+    const heldPlace = placeById((held.place as { id?: unknown } | undefined)?.id);
+    const named = typeof given.city === "string" && given.city.trim() ? placesNamed(given.city) : heldPlace ? [heldPlace] : placesNamed(String(held.city ?? ""));
+    if (named.length > 1) throw new DeliveryChangeError(`“${String(given.city ?? held.city)}” gjendet në disa vende: ${named.slice(0, 6).map(placeLabel).join("; ")}. Shkruaj njërin prej tyre.`);
+    if (!named.length) throw new DeliveryChangeError(`${method.label} e llogarit tarifën sipas qytetit: shkruaj qytetin ose fshatin e dërgesës si te lista (p.sh. “Kashar” ose “Ishëm”).`);
+    place = named[0];
+    fields.city = placeLabel(place);
+    zone = locationZone(method, config.origin, place.id) ?? undefined;
+    if (!zone) throw new DeliveryChangeError(`${method.label} nuk ka tarifë për ${placeLabel(place)}. Shtoje te Porositë → Cilësimet → Dorëzimi dhe pagesa.`);
+  }
   const items = Number(order.items_amount ?? order.total_amount ?? 0);
   const currency = typeof order.currency === "string" ? order.currency : null;
   const fee = quoteFulfillment(method, zone?.id ?? null, items, currency);
   if (fee === null) throw new DeliveryChangeError(`${method.label} nuk ka tarifë në ${currency ?? "monedhën e porosisë"}. Shtoje te Porositë → Cilësimet → Dorëzimi dhe pagesa.`);
   const before = describe(current?.label ?? null, current?.zone ?? null, currentPayment?.label ?? null, (order.delivery ?? order.customer) as Record<string, unknown> | null);
-  const after = describe(method, zone?.label ?? null, payment?.label ?? null, fields);
+  const after = describe(method, zone?.area ? areaLabel(zone.area) : zone?.label ?? null, payment?.label ?? null, fields);
   const oldFee = order.fulfillment_fee === null ? null : Number(order.fulfillment_fee);
   if (before === after && oldFee === fee) throw new DeliveryChangeError("Porosia e ka tashmë këtë dorëzim.");
   return {
     orderId: order.id, orderNumber: order.order_number ?? null, updatedAt: String(order.updated_at),
-    choice: { methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fields },
+    choice: { methodId: method.id, zoneId: zone?.id ?? null, paymentId: payment?.id ?? null, fields,
+      ...(place ? { place: { id: place.id, name: place.name, municipality: place.municipality, country: place.country } } : {}) },
     lines: [
       { label: "Dorëzimi", before, after },
       { label: "Tarifa e dërgesës", before: money(oldFee, currency), after: money(fee, currency) },
