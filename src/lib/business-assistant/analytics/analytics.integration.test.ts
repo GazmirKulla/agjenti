@@ -228,6 +228,16 @@ describe("the analytics reader in the planner loop", () => {
     expect(slow.searchResult).toMatchObject({ status: "unavailable", reason: "timeout" });
   });
 
+  it("repairs a clarification that offers more choices than the contract allows, telling the model the limit", async () => {
+    m.model.mockReset();
+    const clarify = (choices: string[]) => ({ status: "completed", usage: { input_tokens: 10, output_tokens: 5 },
+      output_text: JSON.stringify({ planRelation: null, automation: null, choices, id: null, action: "clarify", changes: [], message: "Çfarë të krahasoj?" }) });
+    m.model.mockResolvedValueOnce(clarify(["Porositë", "Vlera", "Klientët e rinj", "Mesazhet", "Pyetjet"])).mockResolvedValueOnce(clarify(["Porositë", "Vlera"]));
+    const result = await planRequest(access(), "pyetje", []);
+    expect(inputOf(1).data.proposalRepair.instruction).toContain("at most 4");
+    expect(result.message).toContain("Çfarë të krahasoj?");
+  });
+
   it("treats the same query in another order or spelling as the same search", async () => {
     m.model.mockReset();
     m.model.mockResolvedValueOnce(search({ metric: "orders.count", period: "last_n_days", days: "7" }))

@@ -368,7 +368,7 @@ exports[`an unregistered operation is repaired 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "c86807aacc2c8c4f",
+      "hash": "aeaf2352379083ab",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -388,7 +388,7 @@ exports[`an unregistered operation is repaired 1`] = `
         "configuration": undefined,
         "proposal": {
           "diagnostic": "unregistered_operation",
-          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations.",
+          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or []).",
           "rejected": {
             "action": "operation",
             "changes": [
@@ -933,7 +933,7 @@ exports[`configuration_apply without steps 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "19559f887e71e493",
+      "hash": "4e87f17c04317380",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -953,7 +953,7 @@ exports[`configuration_apply without steps 1`] = `
         "configuration": undefined,
         "proposal": {
           "diagnostic": "invalid_proposal: Nuk ka ndryshime për të ruajtur.",
-          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations.",
+          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or []).",
           "rejected": {
             "action": "configuration_apply",
             "automation": null,
@@ -1146,7 +1146,7 @@ exports[`configuration_resume without a plan 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "a13d8d113b845ab3",
+      "hash": "1c657ece79aba79b",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1166,7 +1166,7 @@ exports[`configuration_resume without a plan 1`] = `
         "configuration": undefined,
         "proposal": {
           "diagnostic": "invalid_proposal: Nuk ka ndryshime për të ruajtur.",
-          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations.",
+          "instruction": "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or []).",
           "rejected": {
             "action": "configuration_resume",
             "automation": null,

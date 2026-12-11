@@ -1268,3 +1268,97 @@ The model reads the matching fact: `{ metric, means, unit, period, total, previo
 **Integration and rollback.** Order (§19.7): merge with the switch off (the reader returns `switched_off`; a missing column reads as off) → apply the migration (approval) → verify grants in production (`has_function_privilege` anon/authenticated = false) → run the deterministic mode on Zana (no cost) → paid selection eval (approval, ≤ $1.00) → switch on for one business (approval) → watch `assistant.analytics` in Shëndeti i Agjentit. Rollback: switch off per business (immediate). Code rollback: revert the branch commits; an unused function and column are harmless; full removal is in the migration header.
 
 **Step 1c dependencies and recommendations.** Interest readers (discoveries, `knowledge_requests`) must stay a separate kind with customer counts, never units; reuse `questions.asked` for the counted part and keep its label apart from `items.*`. A "products asked about vs sold" answer combines `items.units` with a discovery fact as two sources (§19.5). Per-product interest needs a product link in findings, which does not exist yet.
+
+### 19.16 Step 1b validation: shared contract, metric consistency, real-schema migration, numbers, real-model evaluation, integration (2026-12-11) [V locally]
+
+Branch `feat/assistant-analytics` (still not merged, migration not applied anywhere real, switch off). Evaluation budget approved: $1.00 including the baseline; **spent $0.425**.
+
+#### Shared dataset contract (agreed shape, implemented on this branch, proven in the disposable integration)
+
+Read-only inspection of `feat/assistant-generative-ui` (be1c41d5): datasets are collected per turn by `collectDatasets(kind, output, businessId, turn.datasets)` in its new `reader-datasets.ts`, offered to the answer call by `describeOffer`, bound by the composition and validated by `composedSurface`. One pipeline is enough for both:
+
+| Element | Contract |
+|---|---|
+| `Dataset` | `protocol.ts`, unchanged. Analytics uses scalar, series, distribution, records. |
+| `Provenance` | unchanged. `reader: "assistant.reader.<kind>"` (analytics now follows it), `businessId` = the request's business, `generatedAt` from the database, `timezone`, `partial`. |
+| `ReaderOutput` | gains optional `datasets?: Record<string, Dataset>`: a reader that builds its own protocol datasets (analytics) hands them in by id; the other readers keep being shaped from their facts by the builders. |
+| `ReaderTurn` | one `datasets: Record<string, Dataset>` (both branches already had this exact type). |
+| Identity and dedup | key = dataset id. Analytics: `an_` + 16 hex of sha256(business, validated query, period bounds, currency): the same query and period gives the same id, so a repeated read is offered once. First come, at most `LIMITS.datasets` (8), never overwritten. A dataset joins only when its reader's fact reached the model (an evidence-budget cut drops both). |
+| Query and resolved period | in the reader's fact (`metric`, `period {kind, from, to, timezone, inProgress, countedUntil}`, `filters`, `groups.by`, `previous {comparison, from, to}`), which is also what the model reads. Not in the dataset. |
+| Completeness | `provenance.partial` = the current values have a gap (orders without value or lines, values beyond exact precision). A comparison that reaches before the business existed stays in the fact (`history`) and is **never** a dataset's `previous` (so no metric shows a misleading delta). |
+| Currency and units | money is one dataset per currency, never mixed; `unit` count or money; `quantity` (units) is `count`. Money series are valid datasets; the shared chart does not print money units yet, so the Generative UI refuses to chart them and falls back to text (a renderer change, not a contract change). |
+| Source references | the fact's citation (`analytics` type, label "<metric> · <period>", the reports page) gets the turn's marker; the Generative UI's shared numbering already covers every reader citation. |
+| Model-facing descriptor | `describeOffer` unchanged (id, shape, label, fields/rows, hasPrevious, categories, partial). Analytics labels carry the metric and the period; values stay in the evidence. |
+
+**`Provenance.query` is not needed now.** Nothing in Phase 2 reads it: binding is by id, labels say the metric and period, and the values a composition shows come from the dataset itself. It becomes useful only for Phase 3 re-query controls, and then the query belongs in a server-side map by dataset id (not in stored surfaces, which would then carry filters and ids into history). Proposed instead: no protocol change; the earlier `AnalyticsDataset` wrapper is removed.
+
+**Integration (disposable branch `integration/analytics-genui`, worktree `.claude/worktrees/analytics-genui-integration`, commit 56f5f023; not for main as is).** Merging the two branches conflicts in 4 files, all mechanical once the shape agrees: `readers.ts` (imports from both; the GenUI `ReaderTurn` field; one call `if (fitted.facts.length) collectDatasets(...)`), `service.ts` (both log fields), `tracking/capabilities.ts` (both capabilities), the registry snapshot (regenerated: only `assistant.presentation` added). One small change in their file: `collectDatasets` takes `out.datasets ?? BUILDERS[kind](...)`. No conflict in `model.ts`, `reader-contracts.ts`, `protocol.ts`, the characterization snapshots or the audit. The merged tree: TypeScript clean, **550 files, 4,316 tests pass**, plus a test that an analytics read is offered to the answer call (`an_…`, scalar, `hasPrevious`), composed as prose + metric and validated with the server's 5 vs 4, and that a composition bound to an id not offered is refused and the plain answer kept.
+
+**Proposed merge order.** 1) `feat/assistant-generative-ui` (no migration; `assistant_surfaces` off keeps input and schema identical). 2) `feat/assistant-analytics` with the resolution of 56f5f023 (4 files + the `collectDatasets` line, agreed with the Generative UI session since it touches its file). 3) Regenerate the capability-registry snapshot and check it adds only the two capabilities. 4) Full suite, characterization (only reader-catalog and repair-text hashes may change), build. The migration stays separate and needs its own approval.
+
+#### Metric consistency [V by code read, SQL test]
+
+| Path | Orders counted | Order value | Status |
+|---|---|---|---|
+| `assistant_analytics` (`orders.count`, `orders.value`) | confirmed + submitted; pending_reconciliation apart; draft, failed excluded and counted | stated totals per currency, exact | canonical for the Assistant (ORDER_STATUSES meanings) |
+| `business_report` → Raportet, the Assistant order chart (`report-chart.ts`), the composed report (`report-surface.ts`) | **every status**, including draft and failed ("Porosi të krijuara") | — | **inconsistent** with "orders placed" |
+| Assistant briefing (`briefing.ts`) | **every status** in the period | — | **inconsistent** |
+| Home orders card (`home/summary.ts`) | status ≠ draft (includes failed and pending) | non-draft rows; a missing currency is treated as EUR; amounts ≤ 0 skipped; rounded to whole units; at most 2,000 rows read without saying so | **inconsistent** (outside the Assistant) |
+| Operational order search summary (`search.ts`) | every status, with `byStatus` | per currency, rounded to cents at each step | different by design (a filtered list with its breakdown); all-time "how many" answers use it |
+| Inbound messages, new customers, bookings made | same definition in `business_report`, the briefing and analytics | — | **consistent** |
+
+`supabase/tests/assistant_order_metrics_consistency.sql` (15 checks, production-equivalent schema with production's `business_report`) proves on the same rows and period: inbound messages, new customers and bookings made are equal across paths; report orders = briefing count = placed + awaiting reconciliation + draft + failed; Home count = placed + awaiting reconciliation + failed; Home value per currency = placed value + those statuses' value; within analytics the total, by day, by status, by currency and a status filter all agree. A TypeScript test checks that fact text, scalar, series and records carry the same numbers.
+
+**Impact today: none in production.** All 56 orders are confirmed (8) or submitted (48); no draft, failed or pending row exists, so every path shows the same order counts now. The divergence appears the first time such a row exists.
+
+**Proposed fix (not implemented: changes Raportet and Home, needs approval).** One canonical "orders placed" definition: (a) a new migration changing `business_report`'s orders CTE to `status in ('confirmed','submitted')` (Raportet, the Assistant chart and composed report move together, as that function intends); (b) the briefing counts the same statuses; (c) Home counts and values the same statuses, keeps "kërkojnë kontroll" for failed and pending, and stops substituting EUR for a missing currency. Exact behaviour change: a draft, failed or pending order would no longer add to "Porosi" in Raportet, the briefing and Home; nothing changes for existing data. Until then the chart label "Porosi të krijuara" (records created) differs in meaning from the Assistant's "Porosi të bëra", and the consistency test documents the reconciliation.
+
+#### Migration against the real schema [V locally]
+
+- **Full history replay is not possible from the files:** a clean replay fails at `20261109130000_multiple_businesses_per_user.sql` (a dependent foreign key), and the local e2e stacks stopped at migrations 60–74. The e2e CLI could not start a new instance either (its health check dials a host port the internal network does not publish).
+- **Verified schema-only equivalent instead:** `supabase/tests/real-schema/extract.mjs` reads production's catalog only (no rows) and writes DDL for the 13 tables the function reads or changes, their constraints, indexes, triggers, RLS policies, table grants and owners, and 39 functions (trigger, helper, switch, module and `business_report`), plus production's extensions, loaded into the Supabase Postgres 17.11 image (`--network none`). Catalog fingerprint (columns and defaults, PK/unique/check, triggers, function definitions, policies, table grants, indexes): **identical to production**. Left out: 12 foreign keys to tables outside the set (insert-time only).
+- `supabase/tests/real-schema/validate.sh`, fresh container, as the migration role (`postgres`, not a superuser, owner of the tables as in production): before = production (reading the new column fails, which the executor treats as off); apply: OK; `assistant_analytics_switch.sql` **25/25** (security definer, fixed search_path, no PUBLIC execute; anon and authenticated get "permission denied"; service_role runs it; the switch only through `set_assistant_feature`, admin only, unknown feature/business/null refused, one business and one switch at a time, repeated value records nothing, each change recorded with the admin; service_role cannot set either switch directly; business creation by service_role still works with both off and is refused with either on; `assistant_surfaces` administered as before); golden **79/79**; re-apply (idempotent) OK; rollback as written in the header: fingerprint back to production and `set_assistant_feature` byte-identical to production's; re-apply after rollback OK.
+- Ordering: `20261218120000_assistant_analytics.sql` is the latest name and unique across all 11 local and remote branches; the Generative UI branch adds no migration; production has every earlier migration this one depends on (`20261217120000_assistant_surfaces.sql` applied).
+- Membership revocation and module authorization are application checks (route modules, `operationActor` before and after the read): covered by the planner tests and, against production membership, by the evaluation host.
+
+#### Numerical integrity [V]
+
+- PostgreSQL numeric → JSON → JavaScript is exact up to 15 significant digits (checked: 0.30, 12345678901.25, 9999999999999.99, 1234567890123.456); 99999999999999.99 arrives as …98. Not a realistic amount, but the loss would be silent and happen before `decimal.ts`. Smallest fix, no new money architecture: the function reports `valuesBeyondExactPrecision` (distinct values with more than 15 significant digits) as a gap, so the result is incomplete instead of silently rounded.
+- Golden additions: decimal sum exact in the JSON text, large total, half-away rounding of an average (0.015 → 0.02), the precision gap and its absence, a period cut mid-day (elapsed comparison), a period in progress with a future-dated row left out. With the earlier checks (zero denominators, empty periods, multiple currencies, partial buckets, ranking limit + tie at the cut, missing totals and lines) the golden test has 79 checks; it passes on the minimal schema and on the production-equivalent schema.
+- Pending reconciliation is never presented as placed: not in totals, status groups or any dataset (golden + TypeScript test); the fact names it "awaiting reconciliation, not in the total".
+
+#### Real-model evaluation (isolated analytics database) [V]
+
+Setup: the production-equivalent container with the migration and a **de-identified copy of Zana Store's rows** (48 orders, 61 lines, 44 customers renamed "Klient N", 1,745 conversations, 11,912 messages without bodies; no phone numbers, usernames or question text). Only `assistant_analytics` runs there, as service_role, parameters as psql variables; every other read is production through the Step 1a host (writes refused, non-admin owner of Zana). Baseline: a clean 48c86bb3 checkout with the same harness, questions and histories (history values filled with the true counts), run concurrently against production (48 orders and the same last order before and after: the snapshot held). Model gpt-5.6-luna for every call of both runs. Truth: independent SQL on the copy; every number in every Step 1b answer was checked.
+
+Grades (C correct and useful · P partial · R right refusal or fair clarification · X refusal or deflection although the answer exists · U unsupported claim · T technical failure), 39 questions:
+
+| | C | P | R | X | U | T |
+|---|---|---|---|---|---|---|
+| Baseline 48c86bb3 | 2 | 1 | 5 | 29 | 2 | 0 |
+| Step 1b | **28** | 1 | 8 | 1 | **0** | 1 |
+
+- **Exact numbers:** every number in the 28 C answers equals the reference SQL (week 12; this month 31 = 20 ALL + 11 EUR orders; 40 units, 32 + 8; daily list summing to 33; average 2,752.94 ALL = 46,800 / 17; 16 ordering customers, 0 returning; 18 new customers; 167 and 728 inbound; Nov 1–15: 3,000 ALL; previous week 4, +8, +200%; weekend 9). 0 fabricated numbers, 0 fabricated markers.
+- **Currency:** "lekë and euro together" → 56,950 ALL and 363 EUR, refused to add them. **Order value vs payment vs revenue:** "how much did I make in November" → order value, "not necessarily collected"; "collected" in sq and it → not recorded, offered order value as a different thing; "realized revenue" (sq) → not recorded. Baseline: presented order totals **as realized revenue** (realized-en, U) and claimed realized revenue 0 from a non-existent `delivered` status (revenue-sq, U).
+- **Selection:** of the 27 questions where a read is the right move, 22 ran the expected query (metric, period, comparison, grouping all matching); the other 5 are the overview and month-comparison questions, where the model asked which metric. Follow-ups (last month, which products, versus the week before, the correction "not orders, messages") 4/4 correct.
+- **Not satisfactory (open):** (1) "How is my business doing this month?" and "Compare this month with last month" (en, sq, it: 5 questions) get a clarification on the metric instead of an answer. Answering would need a product decision on default overview metrics; not tuned to the benchmark. (2) collected-en asked for a period and said "available only if recorded" instead of "not recorded" (X); realized-en said not recorded but still asked for a period (P). (3) compare-en ended "Zgjedhje të pavlefshme" (T): the clarification offered more than the 4 choices the planner accepts, three times. Root cause: the limit is not in the model schema and the repair never said it. Fixed generically (the repair instruction states the choices contract) with a test; 5 reruns after diagnosis, 0 failures, one of them repaired from 5 to 4 choices. (4) Replies are in Albanian for English and Italian questions (existing prompt rule).
+- Expectation error found in the question set: Zana has the bookings module on, so "bookings this month" correctly read 0 bookings instead of `module_off`.
+
+| | Baseline | Step 1b |
+|---|---|---|
+| Model calls (39 questions) | 77 | 67 |
+| Input / cached / output tokens | 1,489,522 / 603,825 (41%) / 20,276 | 1,368,598 / 550,606 (40%) / 10,956 |
+| Latency p50 / p90 / max | 8.8 s / 12.8 s / 24.1 s | 4.8 s / 7.0 s / 8.8 s |
+| Cost | $0.214 | $0.188 |
+| Analytics read (database, incl. the local docker exec hop) | — | p50 102 ms, max 199 ms |
+| Writes | 0 (77 metering calls blocked) | 0 (67 metering calls blocked) |
+
+Spend: smoke $0.007, Step 1b $0.188, baseline $0.214, compare-en diagnosis and reruns $0.016: **$0.425 of $1.00**.
+
+#### Status
+
+Full suite, TypeScript, ESLint, AIB smoke, `deps:check` (only the worktree `transcription.ts` artifact, identical on the baseline) and `next build`: all pass (548 files, 4,304 tests; AIB smoke 94; the one ESLint warning is pre-existing in `attention-understanding.ts`). SQL: golden 79/79 (minimal and production-equivalent schema), switch 25/25, consistency 15/15, rollback restores production exactly.
+
+**Remaining blockers before production:** approval to apply the migration (then verify grants in production with `has_function_privilege` and rerun the deterministic mode on real data); agreement with the Generative UI session on the integration resolution; a decision on the canonical order definition for Raportet, briefing and Home (above); owner-level UI acceptance; the overview/month-comparison behaviour (product decision).
+
+**Verdict: CONDITIONAL PASS** — calculation, authorization, migration safety and the honest treatment of payment and revenue pass; the overview and month-comparison questions and the shared order definition remain open.
