@@ -59,7 +59,6 @@ describe("composed replies (Generative UI, synthetic lab offer)", () => {
     expect(first < metric && metric < second && second < chart).toBe(true);
     // The message text is the history's plain form; it is not shown twice.
     expect(html.split("klientët e rinj u ulën pak").length).toBe(2);
-    expect(html).toContain("aria-pressed");
   });
 
   it("keeps a report surface built by code below its caption, as before", () => {

@@ -148,7 +148,9 @@ it("stores the model's composition as a narrative surface, prose resolved to the
   expect(surface.narrative).toBe(true);
   expect(surface.components.find(c => c.type === "prose")!.text).toBe("Porosia është në rregull [1].");
   expect(Object.keys(surface.data).sort()).toEqual(["order1060_items", "order1060_timeline"]);
-  expect(result.message).toContain("Porosia është në rregull [1].");
+  // The stored text is the prose shown, in order, then the data's text form: nothing the screen does not say.
+  expect(result.message.startsWith("Porosia është në rregull [1].\n\nRruga e saj deri tani:")).toBe(true);
+  expect(result.message).toContain("Foto në Puzzle");
   expect(result.blocks).toContainEqual(expect.objectContaining({ type: "metrics", title: "Burimet" }));
   expect(m.writes).toEqual([]);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { formattedCaption } from "@/lib/business-assistant/parse-reply";
 import { paragraphs } from "./rich-prose";
 import { DataChart } from "@/components/charts/data-chart";
@@ -37,22 +37,12 @@ function Prose({ text }: { text: string }) {
   return rich ? <div className="assistant-rich-text presentation-prose">{paragraphs(rich.parts)}</div> : <p className="presentation-prose">{text}</p>;
 }
 
-/** A series as a chart, or as the same values in a table: a local switch, nothing is read again. */
+/** A series through the shared chart, which has its own chart/table switch and expanded view. */
 function Chart({ c, s }: Props<"chart">) {
   const d = s.data[c.data] as DatasetOf<"series">;
-  const [asTable, setAsTable] = useState(false);
-  const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: d.categories.length,
-    columns: [{ key: "category", label: "" }, ...d.series.map(x => ({ key: x.key, label: x.label, numeric: true }))],
-    rows: d.categories.map((cat, i) => ({ cells: { category: cat.label, ...Object.fromEntries(d.series.map(x => [x.key, formatValue(x.values[i], d.unit, d.currency)])) } })) };
-  return <div className="presentation-chart">
-    <div className="presentation-switch" role="group" aria-label={d.label}>
-      <button type="button" aria-pressed={!asTable} onClick={() => setAsTable(false)}>Grafik</button>
-      <button type="button" aria-pressed={asTable} onClick={() => setAsTable(true)}>Tabelë</button>
-    </div>
-    {asTable ? <Results block={block} /> : <div className="assistant-block presentation-card"><DataChart data={{ title: d.label, kind: c.kind, categories: d.categories,
-      series: d.series.map(x => ({ key: x.key, label: x.label, ...(x.tone ? { tone: x.tone } : {}), values: x.values })),
-      ...(d.provenance.timezone ? { timezone: d.provenance.timezone } : {}) }} /></div>}
-  </div>;
+  return <div className="assistant-block presentation-card presentation-chart"><DataChart data={{ title: d.label, kind: c.kind, categories: d.categories,
+    series: d.series.map(x => ({ key: x.key, label: x.label, ...(x.tone ? { tone: x.tone } : {}), values: x.values })),
+    ...(d.provenance.timezone ? { timezone: d.provenance.timezone } : {}) }} /></div>;
 }
 
 function Status({ c, s }: Props<"status">) {

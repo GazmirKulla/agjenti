@@ -253,7 +253,7 @@ type Planning = {
  */
 const PRESENTATION_GUIDE = "Optional. Leave presentation null when a sentence answers the request; compose only when a metric, chart, table, comparison or timeline shows something the reader needs. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
-  + "A composed surface replaces your message on screen: write the answer as prose components in reading order, placed before or after the data they explain, with the same cite markers; keep message as the same answer in plain text. "
+  + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows.";
 
 /** Searches one request may run; then the model answers from what they returned. */
@@ -540,10 +540,14 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, prose) : null;
   if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
   if (surface && cited) { let n = 0; for (const c of surface.components) if (c.type === "prose") c.text = cited.shown[n++]; } // left empty, the stored check drops the surface and the text remains
+  // What is stored as the reply's text is exactly the prose the owner sees (the data follows as its text form), so the
+  // history, copying and other channels cannot say more or less than the screen. The model's separate message is
+  // only the answer when there is no surface.
+  const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
   return {
     ...result,
     ...(reply
-      ? formatOwnerReply(cited?.message ?? result.message, proposal.action === "clarify"
+      ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
         ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
   };

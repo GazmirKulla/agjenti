@@ -39,7 +39,7 @@
 
 .presentation-plot figcaption small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
 .presentation-plot ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: var(--ui-text-sm); }
-.presentation-plot li { display: grid; grid-template-columns: minmax(0, 9em) 1fr auto; align-items: center; gap: 10px; }
+.presentation-plot li { display: grid; grid-template-columns: minmax(0, 14em) 1fr auto; align-items: center; gap: 10px; }
 .presentation-plot li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .presentation-plot strong { font-variant-numeric: tabular-nums; }
 .presentation-track { position: relative; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--line) 60%, transparent); }
@@ -77,6 +77,9 @@ li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 
 @media (max-width: 760px) {
   .presentation-grid[data-columns="3"], .presentation-grid[data-columns="4"] { --presentation-columns: 2; }
 }
+@media (max-width: 760px) {
+  .presentation-plot li { grid-template-columns: minmax(0, 9em) 1fr auto; gap: 8px; }
+}
 @media (max-width: 380px) {
   .presentation-grid, .presentation-grid[data-columns="3"], .presentation-grid[data-columns="4"] { --presentation-columns: 1; }
 }
@@ -84,9 +87,5 @@ li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 
 /* Composed replies read as one answer: no gap above, prose at the reply's own size, data between paragraphs. */
 .presentation-surface[data-narrative] { margin-top: 0; gap: 12px; }
 .presentation-surface[data-narrative] .presentation-prose { max-inline-size: none; }
-.presentation-chart { display: grid; gap: 6px; min-width: 0; }
-.presentation-switch { display: inline-flex; justify-self: end; gap: 2px; padding: 2px; border-radius: var(--ui-control-radius); background: color-mix(in srgb, var(--line) 55%, transparent); }
-.presentation-switch button { min-height: var(--ui-control-h-sm); padding: 0 var(--ui-control-pad-x); border: 0; border-radius: var(--ui-control-radius); background: transparent; color: var(--ink-muted); font: inherit; font-size: var(--ui-text-xs); cursor: pointer; }
-.presentation-switch button[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 600; }
-.presentation-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .presentation-switch button { min-height: 44px; } }
+/* In a reply a chart stays a figure in the text, not a page: bounded height, the shared chart's own controls. */
+.presentation-surface[data-narrative] .presentation-chart svg { max-height: 240px; }
