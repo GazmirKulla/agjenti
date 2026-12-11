@@ -1543,3 +1543,51 @@ counted apart, and units stay 13.
 - A real-model evaluation (paid runs were not allowed).
 - Production migrations.
 - An owner-level check.
+
+### 19.21 Consolidation of Step 1c and Phase 3 into main; migrations and backfill in production (2026-12-11) [V in production for data and deploy; interactions OFF]
+
+**Sources:** `feat/assistant-intelligence-step1c` (6ee80a8b) and `feat/assistant-interactive-ui` (0f945505), merged on
+`integration/step1c-phase3` from main 45160c10. No git conflicts. Fast-forward to main: `eed22fb8`. Both source
+branches are kept.
+
+**Semantic integration (commits 7605195e, c174cf14, 09924270, eed22fb8):**
+- An interactive read never moves a money component to another currency (`matching`): an EUR metric with no EUR
+  result shows "Asnjë vlerë në EUR…", never the ALL value.
+- A changed view says the answer's text belongs to the original choice; the stored reply never changes.
+- A metric read by the model (`evidence: ai_reading`) carries "(interpretim i AI)" in its dataset title.
+- A value shows the reader's own note (coverage beginning inside the period) instead of the generic incomplete label.
+- One pipeline: the route reads through `readerArgs` + `runReader` with the same checked arguments the reader
+  records in `ReaderTurn.queries`; no second analytics definition.
+- Tests: `combined.test.ts` (currencies, incomplete money with complete units, unknown coverage not zero, partial
+  coverage with no %, interest not as parts), a test that signed queries never reach history/copy/model text.
+
+**Interaction security (code review + tests):** no secret → `interactionsOn()` false: route 404 before any work,
+nothing signed, no controls drawn. HMAC-SHA256 over business, dataset and canonical args (timing-safe compare);
+same-origin; session; membership by slug; signature for that business; `assistant_surfaces` switch; changes only from
+fixed choices; reader contract; analytics switch and modules rechecked in the reader. No model call, no SQL text, no
+business write (only the capability event). Descriptors are absent from `surfaceText`. **Limitation:** a later
+Assistant turn does not know a locally changed view.
+
+**Production (db.agjenti.app), in order:**
+1. `20261219120000_order_line_currency.sql`: column, trigger and function present; 0 rows changed; anon/authenticated
+   without execute.
+2. `20261219130000_assistant_analytics_coverage_interest.sql`: `coveredFrom` returned; no client grants.
+3. Code deployed (eed22fb8, ~220 s); the old code in between reads new gaps as incomplete (no wrong totals).
+4. Backfill `20261219_order_line_currency.sql`, run twice (second run changed nothing).
+
+Pre-checks: the real-schema container (production DDL, no network) passed `order_line_currency` 28/28, interest
+27/27, golden 79/79, switch 25/25; a rollback built from production's own function bodies restored the schema
+fingerprint and both functions exactly. Dry run in production before the run: 56 + 11 lines, 2 orders (1041, 1043).
+
+| | Before | After |
+|---|---|---|
+| Orders ALL: n / total / items / discount / fee | 45 / 130,200 / 101,100 / 4,550 / 300 | unchanged |
+| Orders EUR: n / total / items | 11 / 363 / 6,600 | 11 / 363 / null (4,400 + 2,200 copied) |
+| Lines: rows / quantity / Σ unit_amount | 69 / 71 / 156,575 | unchanged |
+| `unit_currency` | all null | ALL 66, EUR 1, null 2 |
+| Zana `items.value` this month | EUR 26,925 (ALL prices summed as EUR) | ALL 60,700 and EUR 25 apart; 13 lines in another currency |
+
+The copy table has RLS on and no client access. Rollback: bottom of the backfill file.
+
+**Switches:** unchanged (`assistant_surfaces`, `assistant_analytics` on for Zana only). `ASSISTANT_INTERACTIONS` is
+not set in production. No paid AI call was made.
