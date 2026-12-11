@@ -59,7 +59,7 @@ import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
 import { applyCitations } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
-import { describeOffer } from "@/lib/presentation/reader-datasets";
+import { describeOffer } from "./reader-datasets";
 import type { Surface } from "@/lib/presentation/protocol";
 import { surfacesEnabled } from "./report-surface";
 import {

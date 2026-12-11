@@ -11,7 +11,7 @@ import { upcastBlocks } from "@/lib/presentation/upcast";
 import { readSurface } from "@/lib/presentation/validate";
 import { PresentationLab, type LabCase, type LabReplyCase } from "./lab";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
-import { LAB_OFFER, LAB_REPLIES } from "@/lib/presentation/lab-compositions";
+import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
 

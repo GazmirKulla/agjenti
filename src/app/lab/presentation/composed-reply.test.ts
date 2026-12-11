@@ -5,11 +5,11 @@ import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import { parseBlocks } from "@/lib/business-assistant/blocks";
-import { answerContract, composedSurface } from "./composition";
-import { LAB_BUSINESS, OTHER_BUSINESS } from "./lab";
+import { answerContract, composedSurface } from "@/lib/presentation/composition";
+import { LAB_BUSINESS, OTHER_BUSINESS } from "@/lib/presentation/lab";
 import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
-import type { Dataset, Surface } from "./protocol";
-import { collectDatasets, describeOffer } from "./reader-datasets";
+import type { Dataset, Surface } from "@/lib/presentation/protocol";
+import { collectDatasets, describeOffer } from "@/lib/business-assistant/reader-datasets";
 
 const reply = (key: string) => LAB_REPLIES.find(r => r.key === key)!;
 const compose = (key: string) => { const r = reply(key); return composedSurface(r.composition, r.offer ?? LAB_OFFER, LAB_BUSINESS); };

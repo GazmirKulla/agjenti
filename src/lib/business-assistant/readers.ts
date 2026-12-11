@@ -18,7 +18,7 @@ import { loadLearning } from "./learning-service";
 import { actionsEnabled, ownerAccess, type Access as OwnerAccess } from "./proactive-actions-service";
 import type { Access } from "./ticket";
 import { READER_CONTRACTS, isReaderKind } from "./reader-contracts";
-import { collectDatasets } from "@/lib/presentation/reader-datasets";
+import { collectDatasets } from "./reader-datasets";
 import type { Dataset } from "@/lib/presentation/protocol";
 
 /**

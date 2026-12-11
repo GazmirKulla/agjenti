@@ -7,9 +7,9 @@
  * Presentation only: a dataset authorizes nothing, and the readers stay the one source of the facts.
  */
 import { albanianDate } from "@/lib/dates/albanian-date";
-import { detectorLabels, isDetector } from "@/lib/business-assistant/attention-model";
-import type { Dataset } from "./protocol";
-import { LIMITS, TONES } from "./protocol";
+import { detectorLabels, isDetector } from "./attention-model";
+import type { Dataset } from "@/lib/presentation/protocol";
+import { LIMITS, TONES } from "@/lib/presentation/protocol";
 
 /** The parts of a reader's output this needs (readers.ts ReaderOutput), kept structural so readers.ts imports nothing back. */
 type Fact = { class: string; at: string | null; values?: Record<string, unknown>; cite?: { type: string; id: string; label: string } };

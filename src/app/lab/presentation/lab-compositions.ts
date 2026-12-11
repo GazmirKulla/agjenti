@@ -6,9 +6,9 @@
  * The analytical datasets (monthly totals, product ranking) are invented and stand in for Step 1b readers; the
  * order case goes through the real Step 1a dataset builder (reader-datasets.ts) from a synthetic reader output.
  */
-import type { Dataset } from "./protocol";
-import { collectDatasets } from "./reader-datasets";
-import { LAB_BUSINESS } from "./lab";
+import type { Dataset } from "@/lib/presentation/protocol";
+import { collectDatasets } from "@/lib/business-assistant/reader-datasets";
+import { LAB_BUSINESS } from "@/lib/presentation/lab";
 
 const at = (reader: string, partial = false) => ({ reader, businessId: LAB_BUSINESS, generatedAt: "2026-12-11T09:30:00Z", timezone: "Europe/Tirane", partial, synthetic: true as const });
 const P = (n: number) => `5e7e7e7e-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
