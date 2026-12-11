@@ -60,6 +60,7 @@ import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, rea
 import { applyCitations } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer } from "./reader-datasets";
+import { interactionsOn, signQuery } from "./interaction-descriptor";
 import type { Surface } from "@/lib/presentation/protocol";
 import { surfacesEnabled } from "./report-surface";
 import {
@@ -251,10 +252,15 @@ type Planning = {
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
  * sent only on attempts that offer datasets.
  */
-const PRESENTATION_GUIDE = "Optional. Leave presentation null when a sentence answers the request; compose only when a metric, chart, table, comparison or timeline shows something the reader needs. "
+const PRESENTATION_GUIDE = "Decide from the shape of the data you read, not from the wording: a value over time (series) reads best as a chart, a ranking or list of records as a table or ranked bars, parts of a whole as a status, several related totals as metrics side by side, an order's path as a timeline; show those with the matching component and short prose around it. "
+  + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows.";
+
+/** Phase 3 controls, offered only while interactions are on. The model chooses them; none is added by default. */
+const CONTROLS_GUIDE = "Controls are optional and few: adjust (period, compare, limit) only on a component bound to an adjustable dataset when the owner may want another period or comparison of it; "
+  + "sort and filter only on a table with many rows; collapsed only for a section of secondary detail. Leave them null otherwise.";
 
 /** Searches one request may run; then the model answers from what they returned. */
 export const MAX_SEARCHES = 3;
@@ -469,7 +475,8 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         uiContext: ui ? {...ui, selectedEntity: planning.selectedForModel} : undefined,
         history: planning.history,
         request: text,
-        ...(offered ? { presentation: { datasets: describeOffer(offered), guide: PRESENTATION_GUIDE } } : {}),
+        ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : [])),
+          guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
         materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
         attemptsRemaining: 4 - attempt,
         // Searches still possible: a repaired attempt costs no search, and the last attempt is kept for the answer.
@@ -569,7 +576,12 @@ function composeReply(planning: Planning, proposal: Proposal): Surface | null {
   const track = (point: "composed" | "declined" | "rejected", reason?: string) => (planning.presentation = point, void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
     ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
   if (raw === null || raw === undefined) { track("declined"); return null; }
-  const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId);
+  // Phase 3: the signed query of each analytics dataset, so a control the model chose can read it again (off unless enabled).
+  const queries = Object.fromEntries(Object.entries(planning.readers.queries).flatMap(([id, q]) => {
+    const signed = signQuery(planning.access.businessId, id, q.args);
+    return signed ? [[id, signed]] : [];
+  }));
+  const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId, t => t, queries);
   if (!made.ok) { // The first issue and where it is (a component path, never text), in the event's code alphabet.
     track("rejected", [made.issues[0].code, made.issues[0].at].filter(Boolean).join(":").replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80)); return null; }
   track("composed");

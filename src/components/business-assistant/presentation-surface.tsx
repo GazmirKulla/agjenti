@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { COMPARE_CHOICES, LIMIT_CHOICES, PERIOD_CHOICES, type QueryChange } from "@/lib/business-assistant/interaction-change";
+import { useInteraction } from "./interaction-adapter";
 import { formattedCaption } from "@/lib/business-assistant/parse-reply";
 import { paragraphs } from "./rich-prose";
 import { DataChart } from "@/components/charts/data-chart";
 import { Results } from "./results-table";
 import type { TableBlock } from "@/lib/business-assistant/blocks";
 import { change, formatChange, formatMoment, formatValue } from "@/lib/presentation/format";
-import { FIGURE, type Component, type DatasetOf, type Shape, type Surface } from "@/lib/presentation/protocol";
+import { FIGURE, type Component, type Dataset, type DatasetOf, type QueryDescriptor, type Shape, type Surface } from "@/lib/presentation/protocol";
 import "./presentation-surface.css";
 
 /**
@@ -49,26 +51,56 @@ function Chart({ c, s }: Props<"chart">) {
     ...(d.provenance.timezone ? { timezone: d.provenance.timezone } : {}) }} /></div>;
 }
 
+/** A distribution; choosing a part (a local control) shows its share and dims the others. */
 function Status({ c, s }: Props<"status">) {
   const d = s.data[c.data] as DatasetOf<"distribution">;
+  const [picked, setPicked] = useState<string | null>(null);
   const total = d.parts.reduce((sum, p) => sum + p.value, 0);
+  const chosen = d.parts.find(p => p.key === picked);
   return <section className="presentation-card" aria-label={d.label}>
     <span className="presentation-label">{d.label}</span>
     {/* A total over a partial read is a lower bound, whatever the label says. */}
     <strong className="presentation-figure">{d.provenance.partial && <small className="presentation-partial">të paktën </small>}{formatValue(total, "count")}</strong>
-    <div className="presentation-bar" aria-hidden="true">{d.parts.map(p => <i key={p.key} style={{ flexGrow: p.value, background: PART_TONE[p.tone] }} />)}</div>
-    <ul className="presentation-legend">{d.parts.map(p => <li key={p.key}><b style={{ background: PART_TONE[p.tone] }} aria-hidden="true" />{p.label}<span>{formatValue(p.value, "count")}</span></li>)}</ul>
+    <div className="presentation-bar" aria-hidden="true">{d.parts.map(p => <i key={p.key} data-dim={chosen && chosen.key !== p.key ? "" : undefined} style={{ flexGrow: p.value, background: PART_TONE[p.tone] }} />)}</div>
+    <ul className="presentation-legend">{d.parts.map(p => <li key={p.key}>
+      <button type="button" aria-pressed={picked === p.key} onClick={() => setPicked(picked === p.key ? null : p.key)}>
+        <b style={{ background: PART_TONE[p.tone] }} aria-hidden="true" />{p.label}<span>{formatValue(p.value, "count")}</span></button></li>)}</ul>
+    <p className="presentation-detail" aria-live="polite">{chosen && total > 0 ? `${chosen.label}: ${formatValue(chosen.value, "count")} nga ${formatValue(total, "count")} (${formatValue(Math.round(chosen.value / total * 1000) / 10, "percent")})` : ""}</p>
   </section>;
 }
 
+/** Records as a table; sort and filter (local controls the model chose) work on the rows already read, nothing more. */
 function Table({ c, s }: Props<"table">) {
   const d = records(s, c.data);
   const fields = c.fields.map(k => d.fields.find(f => f.key === k)!);
-  const rows = pickRows(d, c.rows);
-  const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: d.total,
+  const [sortBy, setSortBy] = useState<string>("");
+  const [descending, setDescending] = useState(true);
+  const [query, setQuery] = useState("");
+  const read = pickRows(d, c.rows);
+  const needle = query.trim().toLocaleLowerCase("sq");
+  const filtered = needle ? read.filter(r => fields.some(f => formatValue(r.values[f.key], f.type, f.currency).toLocaleLowerCase("sq").includes(needle))) : read;
+  const by = fields.find(f => f.key === sortBy);
+  const rows = by ? [...filtered].sort((x, y) => {
+    const a = x.values[by.key], b = y.values[by.key];
+    const order = typeof a === "number" && typeof b === "number" ? a - b : String(a ?? "").localeCompare(String(b ?? ""), "sq");
+    return descending ? -order : order;
+  }) : filtered;
+  const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: needle ? rows.length : d.total,
     columns: fields.map(f => ({ key: f.key, label: f.label, ...(f.type !== "text" || f.align ? { numeric: true } : {}) })),
     rows: rows.map(r => ({ cells: Object.fromEntries(fields.map(f => [f.key, formatValue(r.values[f.key], f.type, f.currency)])) })) };
-  return <Results block={block} />;
+  return <div className="presentation-table">
+    {(c.sort || c.filter) && <div className="presentation-controls">
+      {c.filter && <label className="presentation-filter">
+        <span className="visually-hidden">Filtro rreshtat</span>
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Filtro…" aria-describedby={`${c.id}-filter-note`} />
+      </label>}
+      {c.sort && <label>Rendit sipas <select value={sortBy} onChange={e => setSortBy(e.target.value)}>
+        <option value="">Renditja e leximit</option>{fields.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select></label>}
+      {c.sort && sortBy && <button type="button" onClick={() => setDescending(!descending)} aria-label={descending ? "Rendit në rritje" : "Rendit në zbritje"}>{descending ? "↓" : "↑"}</button>}
+    </div>}
+    {c.filter && <small id={`${c.id}-filter-note`} className="presentation-note">Filtron vetëm {formatValue(read.length, "count")} rreshtat që u lexuan{d.total !== null && d.total > read.length ? `, jo të gjitha ${formatValue(d.total, "count")}` : ""}.</small>}
+    {needle && !rows.length ? <p role="status" className="presentation-note">Asnjë rresht i lexuar nuk përputhet.</p> : <Results block={block} />}
+  </div>;
 }
 
 function Comparison({ c, s }: Props<"comparison">) {
@@ -213,6 +245,76 @@ function Figure({ c, s }: Props<"figure">) {
   </figure>;
 }
 
+type Adjustable = Extract<Component, { type: "metric" | "chart" | "table" | "plot" }>;
+/** A component whose dataset the server can read again: wrapped with its controls; any other renders as it is. */
+function withQuery<C extends Adjustable>(c: C, s: Surface, render: (c: C, s: Surface) => ReactNode): ReactNode {
+  const query = s.queries?.[c.data];
+  return c.adjust && query ? <AdjustableView c={c} s={s} query={query} render={render} /> : render(c, s);
+}
+
+/** The read dataset that stands for the original: the same shape, and for money the same currency. */
+function matching(original: Dataset, read: Dataset[]): Dataset | null {
+  const currency = (d: Dataset) => "currency" in d ? d.currency : undefined;
+  return read.find(d => d.shape === original.shape && currency(d) === currency(original)) ?? read.find(d => d.shape === original.shape) ?? null;
+}
+
+/**
+ * Period, comparison and limit for an analytics dataset (Phase 3, read only). A change is read by the server with the
+ * reply's own signed query; the result replaces the component's data here only. The stored reply, its text and what
+ * the copy button copies stay the original answer; a reload shows the original again. A newer change always wins over
+ * an older answer arriving late.
+ */
+function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s: Surface; query: QueryDescriptor; render: (c: C, s: Surface) => ReactNode }) {
+  const { slug, adapter } = useInteraction();
+  const [change, setChange] = useState<QueryChange>({});
+  const [state, setState] = useState<{ status: "idle" | "loading" | "error" | "empty" | "shown"; dataset?: Dataset; message?: string }>({ status: "idle" });
+  const latest = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const original = s.data[c.data];
+  const read = (next: QueryChange) => {
+    setChange(next);
+    if (!Object.keys(next).length) { controller.current?.abort(); setState({ status: "idle" }); return; }
+    const mine = ++latest.current;
+    controller.current?.abort();
+    controller.current = new AbortController();
+    setState(current => ({ ...current, status: "loading" }));
+    adapter(slug, { dataset: c.data, query, change: next }, controller.current.signal).then(result => {
+      if (mine !== latest.current) return; // a newer change is on its way: this answer is stale
+      const found = result.status === "read" ? matching(original, result.datasets) : null;
+      setState(found ? { status: "shown", dataset: found }
+        : { status: "empty", message: result.status === "read" || result.status === "empty" ? "Asnjë e dhënë për këtë zgjedhje." : "Kjo e dhënë nuk lexohet dot tani." });
+    }).catch((error: unknown) => {
+      if (mine !== latest.current || (error as { name?: string })?.name === "AbortError") return;
+      setState({ status: "error", message: error instanceof Error ? error.message : "Nuk u lexua. Provo përsëri." });
+    });
+  };
+  const args = query.args;
+  const periodValue = (choice: QueryChange) => `${choice.period}${choice.days ? `:${choice.days}` : ""}`;
+  const currentPeriod = change.period ? periodValue(change) : periodValue({ period: String(args.period), days: typeof args.days === "number" ? args.days : Number(args.days) || undefined });
+  const shown = state.status === "shown" && state.dataset ? { ...s, data: { ...s.data, [c.data]: state.dataset } } : s;
+  // Rows picked for the original answer may not exist in another read: show every row of the new one.
+  const component = state.status === "shown" && "rows" in c ? { ...c, rows: undefined } : c;
+  return <div className="presentation-adjustable" aria-busy={state.status === "loading"}>
+    <div className="presentation-controls" role="group" aria-label="Ndrysho të dhënat">
+      {c.adjust!.includes("period") && <label><span className="visually-hidden">Periudha</span>
+        <select value={currentPeriod} onChange={e => { const choice = PERIOD_CHOICES.find(p => periodValue(p.change) === e.target.value); if (choice) read({ ...change, ...choice.change }); }}>
+          {!PERIOD_CHOICES.some(p => periodValue(p.change) === currentPeriod) && <option value={currentPeriod}>Periudha e përgjigjes</option>}
+          {PERIOD_CHOICES.map(p => <option key={periodValue(p.change)} value={periodValue(p.change)}>{p.label}</option>)}</select></label>}
+      {c.adjust!.includes("compare") && <label><span className="visually-hidden">Krahasimi</span>
+        <select value={change.compare ?? String(args.compare ?? "none")} onChange={e => read({ ...change, compare: e.target.value as QueryChange["compare"] })}>
+          {COMPARE_CHOICES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
+      {c.adjust!.includes("limit") && args.group_by && <label>Shfaq <select value={String(change.limit ?? args.limit ?? 10)} onChange={e => read({ ...change, limit: Number(e.target.value) })}>
+        {LIMIT_CHOICES.map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
+      {state.status === "loading" && <span className="presentation-note" role="status">Duke lexuar…</span>}
+    </div>
+    {state.status === "error" && <p role="alert" className="presentation-note">{state.message} <button type="button" onClick={() => read(change)}>Provo përsëri</button></p>}
+    {state.status === "empty" && <p role="status" className="presentation-note">{state.message}</p>}
+    {state.status === "shown" && <p className="presentation-note presentation-changed">Pamje e ndryshuar këtu; përgjigjja e ruajtur nuk ndryshon. <button type="button" onClick={() => read({})}>Kthe origjinalin</button></p>}
+    {state.status === "empty" ? null : render(component as C, shown)}
+  </div>;
+}
+
 function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Component> }): ReactNode {
   const c = byId.get(id);
   if (!c) return null;
@@ -220,14 +322,17 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
   switch (c.type) {
     case "stack": return <div className="presentation-stack" data-direction={c.direction}>{kids()}</div>;
     case "grid": return <div className="presentation-grid" data-columns={c.columns}>{kids()}</div>;
-    case "section": return <section className="presentation-section">{c.heading && <h3>{c.heading}</h3>}<div className="presentation-stack" data-direction="vertical">{kids()}</div></section>;
+    case "section": return c.collapsed && c.heading
+      // A section of secondary detail, closed under its heading and opened in place.
+      ? <details className="presentation-section presentation-collapsible"><summary><h3>{c.heading}</h3></summary><div className="presentation-stack" data-direction="vertical">{kids()}</div></details>
+      : <section className="presentation-section">{c.heading && <h3>{c.heading}</h3>}<div className="presentation-stack" data-direction="vertical">{kids()}</div></section>;
     case "prose": return <Prose text={c.text} />;
-    case "metric": return <Metric c={c} s={s} />;
-    case "chart": return <Chart c={c} s={s} />;
+    case "metric": return withQuery(c, s, (cc, ss) => <Metric c={cc} s={ss} />);
+    case "chart": return withQuery(c, s, (cc, ss) => <Chart c={cc} s={ss} />);
     case "status": return <Status c={c} s={s} />;
-    case "table": return <Table c={c} s={s} />;
+    case "table": return withQuery(c, s, (cc, ss) => <Table c={cc} s={ss} />);
     case "comparison": return <Comparison c={c} s={s} />;
-    case "plot": return <Plot c={c} s={s} />;
+    case "plot": return withQuery(c, s, (cc, ss) => <Plot c={cc} s={ss} />);
     case "timeline": return <Timeline c={c} s={s} />;
     case "diagram": return <Diagram c={c} s={s} />;
     case "figure": return <Figure c={c} s={s} />;

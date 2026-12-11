@@ -1,0 +1,28 @@
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
+import type { QueryChange } from "@/lib/business-assistant/interaction-change";
+import type { Dataset, QueryDescriptor } from "@/lib/presentation/protocol";
+
+/**
+ * How a control reads its dataset again (Phase 3). In the Assistant it is the read-only interaction route; the
+ * presentation lab swaps in a synthetic adapter (clearly labelled there). The answer is data to show, never stored.
+ */
+export type InteractionRead = { dataset: string; query: QueryDescriptor; change: QueryChange };
+export type InteractionResult = { status: string; complete?: boolean; reason?: string; datasets: Dataset[] };
+export type InteractionAdapter = (slug: string, read: InteractionRead, signal: AbortSignal) => Promise<InteractionResult>;
+
+export const routeAdapter: InteractionAdapter = async (slug, read, signal) => {
+  const response = await fetch(`/api/business-assistant/interaction?slug=${encodeURIComponent(slug)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(read), signal, cache: "no-store",
+  });
+  const body = await response.json().catch(() => null) as (InteractionResult & { error?: string }) | null;
+  if (!response.ok || !body) throw new Error(body?.error ?? "Nuk u lexua. Provo përsëri.");
+  return body;
+};
+
+const Context = createContext<{ slug: string; adapter: InteractionAdapter }>({ slug: "", adapter: routeAdapter });
+export function InteractionProvider({ slug, adapter = routeAdapter, children }: { slug: string; adapter?: InteractionAdapter; children: ReactNode }) {
+  return <Context.Provider value={{ slug, adapter }}>{children}</Context.Provider>;
+}
+export const useInteraction = () => useContext(Context);
