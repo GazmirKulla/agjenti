@@ -9,7 +9,7 @@ import { beforeEach, expect, it, vi } from "vitest";
  * Authorization stand-ins follow the real contracts proven in readers.authorization.test.ts: ownerAccess and
  * operationActor resolve for any member (owner or staff) of the business the route authorized, and refuse otherwise.
  */
-const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
+const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222";
 const ORDER = "44444444-4444-4444-8444-444444444444", CONVERSATION = "55555555-5555-4555-8555-555555555555", ACTION = "66666666-6666-4666-8666-666666666666";
 const m = vi.hoisted(() => ({
   model: vi.fn(),
@@ -74,13 +74,6 @@ const reply = (proposal: Record<string, unknown>) => ({ status: "completed", out
 const search = (kind: string, args: Record<string, string> = {}) => reply({ action: "search", changes: [{ field: "kind", value: kind }, ...Object.entries(args).map(([field, value]) => ({ field, value }))] });
 const answer = (message: string) => reply({ action: "clarify", changes: [], message });
 const inputOf = (call: number) => JSON.parse(m.model.mock.calls[call][0].input);
-/** The scripted turn: one search, then an answer; returns the result and what the second model call read. */
-async function turn(kind: string, args: Record<string, string>, message = "ok", who = access()) {
-  m.model.mockReset();
-  m.model.mockResolvedValueOnce(search(kind, args)).mockResolvedValueOnce(answer(message)).mockResolvedValueOnce(answer(message));
-  const result = await planRequest(who, "pyetje", []);
-  return { result, data: inputOf(1).data as Record<string, unknown> };
-}
 
 const finding = { id: "f1", level: "pattern", statement: "Klientët pyesin për kohën e dorëzimit.", safety: false, hypothesis: null, recommendation: null, records: null,
   evidence: [{ conversationId: CONVERSATION, at: "2026-12-09T10:00:00Z", quote: "Kur vjen porosia?" }],
@@ -95,7 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.model.mockReset();
   m.role = "owner"; m.calls = []; m.writes = [];
-  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
+  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.ASSISTANT_COMPOSITION = "on"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
   m.tables = {
     businesses: { product_fields: [], attention_understanding: true, proactive_actions: true, assistant_surfaces: true },
     orders: [{ business_id: BUSINESS, id: ORDER, order_number: 1060, status: "submitted", total_amount: 2200, currency: "ALL", created_at: "2026-12-10T09:00:00Z", updated_at: null,
@@ -165,4 +158,12 @@ it("keeps the reply as text when the model declines, binds an offer it was not g
   const off = await composed(composition("c1"));
   expect(schemaOf(1)).not.toContain("presentation");
   expect(off.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
+});
+
+it("offers no composition while it is not activated in the environment, even with the business switch on", async () => {
+  delete process.env.ASSISTANT_COMPOSITION;
+  const result = await composed(composition("c1"));
+  expect(schemaOf(1)).not.toContain("presentation");
+  expect(inputOf(1).presentation).toBeUndefined();
+  expect(result.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
 });

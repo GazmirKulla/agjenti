@@ -1370,3 +1370,19 @@ Full suite, TypeScript, ESLint, AIB smoke, `deps:check` (only the worktree `tran
 - Verified in production: `businesses.assistant_analytics` not null default false, 0 of 27 businesses on; `assistant_analytics(...)` security definer with `search_path=pg_catalog, pg_temp`, executable by service_role only (anon and authenticated false); `set_assistant_feature` knows the switch and stays closed to anon and authenticated; the guard trigger covers both switches; `privilege_drift()` reports no function open to anon or users.
 - Deterministic mode on Zana Store's real data (switch on in memory only, writes refused): **8/8** (this and last month's orders, last month's value per currency, product ranking, inbound messages against independent SQL; a foreign product id not found; payment not recorded; no writes).
 - The switch is shown to platform admins at Bizneset → <business> → Lejet, group "Asistenti i biznesit", "Analitika e Asistentit" (`set_assistant_feature`, each change recorded). It is off for every business; turning it on is the owner's decision.
+
+### 19.17 Consolidation of Step 1b and Generative UI Phase 2 into main (2026-12-11) [V locally]
+
+The analytics track (Step 1b, already in main up to 355e554c) and Generative UI Phase 2 (feat/assistant-generative-ui,
+be1c41d5) were combined on integration/analytics-genui. Details: docs/research/assistant-generative-ui-phase2.md §7.
+
+- **Implemented and deterministically validated:**
+  - The analytics reader, its metric catalog, fixed SQL, periods, rankings and currency separation.
+  - The composition pipeline. It has one dataset path: `ReaderTurn.datasets`, filled by `collectDatasets`. The analytics
+    reader hands in its own datasets, and the other readers have theirs built from their facts.
+  - Narrative surfaces and citations.
+- **Golden and switch SQL checks:** 79/79 golden and 25/25 switch checks passed, in a throwaway local container.
+- **Browser-validated:** the synthetic lab only. It includes a reply composed from the analytics builder.
+- **Real-model evaluation:** Step 1b's earlier evaluation is in §19.16. The real-model evaluation of Generative UI is
+  deferred, so composition stays off in production: `ASSISTANT_COMPOSITION` is unset, and `assistant_surfaces` on Zana
+  Store keeps driving only the deterministic order report.

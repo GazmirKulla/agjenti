@@ -81,7 +81,7 @@ beforeEach(() => {
   m.role = "owner"; m.revokeAfterRead = false; m.actorCalls = 0; m.rpcCalls = []; m.writes = [];
   m.business = { timezone: "Europe/Tirane", assistant_analytics: true, product_fields: [] };
   m.rpcResult.mockImplementation(() => rpc());
-  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
+  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.ASSISTANT_COMPOSITION = "on"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
   // Friday 11 December 2026, 14:30 in Tirane: every relative period below resolves the same on any day the test runs.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T13:30:00Z"));

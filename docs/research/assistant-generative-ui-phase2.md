@@ -1,7 +1,7 @@
 # Assistant Generative UI, Phase 2: first milestone (2026-12-11, local)
 
 Branch `feat/assistant-generative-ui`, worktree `.claude/worktrees/assistant-generative-ui`, base `48c86bb3`.
-Not merged, not deployed, no migration, no production flag changed, no paid model run.
+Consolidated into main with Step 1b on 2026-12-11 (§7). No production flag changed; no paid model run for Generative UI.
 
 ## 1. What runs
 
@@ -112,3 +112,18 @@ and latency deltas. Proposed hard cap: **$0.40**.
 `[assistant.planning]` per turn: model calls, input/output/cached tokens, latency, reads, citations, and
 `presentation: { offered, outcome }`; `assistant.presentation` events: composed / declined / rejected with reason codes.
 Text fallback frequency = declined + rejected over offered.
+
+## 7. Consolidation into main (2026-12-11)
+
+| | Status |
+|---|---|
+| Implemented | analytics reader (Step 1b) and model composition (Phase 2) on one dataset path |
+| Deterministically validated | full suite, planner integration (offer, compose, decline, refuse, switch off, environment off), analytics composition, golden SQL 79/79 and switch 25/25 (throwaway container), TypeScript, ESLint, dependency rules, AIB smoke, production build |
+| Browser-validated | lab with synthetic data through the production renderer (desktop and 390 px, light and dark), including a reply composed from the analytics builder's ranking and period series |
+| Real-model evaluations done before | Step 1a (§19.13–19.14 of the audit), Step 1b (§19.16) |
+| Deferred | the real-model evaluation of composition (§5 here) |
+| Production | both migrations (assistant_surfaces, assistant_analytics) were applied before this consolidation; no migration is pending |
+| Activation pending | composition needs `ASSISTANT_COMPOSITION=on` on the server **and** `assistant_surfaces` for the business; analytics needs its switch (Platform Admin → Bizneset → Lejet), off everywhere |
+
+The environment flag exists because `assistant_surfaces` was already on for Zana Store for the deterministic order
+report: without it, deploying would have turned on model composition for a real business before its evaluation.
