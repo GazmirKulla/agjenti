@@ -130,3 +130,22 @@ describe("Step 1b analytics datasets in the same composition pipeline", () => {
     expect(s.narrative).toBe(true);
   });
 });
+
+describe("layout ids and placement as a model writes them (live check at Zana Store, 2026-12-11)", () => {
+  it("accepts ids outside the protocol's form and a child placed twice, and keeps every binding", () => {
+    const raw = { root: "Root", components: [
+      { id: "Root", type: "stack", direction: "vertical", children: ["intro-text", "kpi-row", "m-orders"] },
+      { id: "intro-text", type: "prose", text: "Porositë u rritën." },
+      { id: "kpi-row", type: "grid", columns: 2, children: ["m-orders", "m 2"] },
+      { id: "m-orders", type: "metric", data: "month_orders", delta: true },
+      { id: "m 2", type: "metric", data: "month_customers", delta: true }] };
+    const made = composedSurface(raw, LAB_OFFER, LAB_BUSINESS);
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    expect(made.surface.components.every(c => /^[a-z][a-z0-9_]{0,47}$/.test(c.id))).toBe(true);
+    // The metric placed under both the root and the row stays where it was placed first (the row), once.
+    const parents = made.surface.components.filter(c => "children" in c && c.children.some(id => id === made.surface.components.find(x => x.type === "metric" && x.data === "month_orders")!.id));
+    expect(parents).toHaveLength(1);
+    expect(Object.keys(made.surface.data).sort()).toEqual(["month_customers", "month_orders"]);
+  });
+});

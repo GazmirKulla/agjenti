@@ -565,7 +565,7 @@ function composeReply(planning: Planning, proposal: Proposal): Surface | null {
     ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
   if (raw === null || raw === undefined) { track("declined"); return null; }
   const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId);
-  if (!made.ok) { track("rejected", made.issues.slice(0, 3).map(i => i.code).join(",")); return null; }
+  if (!made.ok) { track("rejected", made.issues.slice(0, 3).map(i => i.at ? `${i.code}@${i.at}` : i.code).join(",").slice(0, 160)); return null; }
   track("composed");
   return made.surface;
 }

@@ -93,6 +93,44 @@ export function surfaceFromComposition(composition: { root: string; components: 
   return { type: "surface", version: SURFACE_VERSION, root: composition.root, components, data: offer };
 }
 
+/**
+ * Layout as the model writes it, made into the protocol's form without touching any binding: ids become keys
+ * ([a-z][a-z0-9_], unique), and a component placed under more than one parent stays where it is first reached from
+ * the root (depth first, in order), so a repeated reference cannot fail the whole surface. Data, text and the order of
+ * everything else are unchanged; anything else readSurface still refuses.
+ */
+function normalizeLayout(raw: { root: string; components: Record<string, unknown>[] }) {
+  const ids = new Map<string, string>(), used = new Set<string>();
+  const key = (id: string) => {
+    if (ids.has(id)) return ids.get(id)!;
+    let k = id.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!/^[a-z]/.test(k)) k = `c_${k}`;
+    k = k.slice(0, 44);
+    let unique = k, n = 2;
+    while (used.has(unique)) unique = `${k}_${n++}`;
+    used.add(unique); ids.set(id, unique);
+    return unique;
+  };
+  const components = raw.components.map(c => {
+    const out: Record<string, unknown> = { ...c, id: key(String(c.id)) };
+    if (Array.isArray(c.children)) out.children = (c.children as unknown[]).map(x => key(String(x)));
+    if (c.type === "figure" && Array.isArray(c.shapes)) out.shapes = (c.shapes as Record<string, unknown>[]).map(shape =>
+      shape.kind === "connector" ? { ...shape, from: String(shape.from), to: String(shape.to) } : shape);
+    return out;
+  });
+  const root = key(raw.root);
+  const byId = new Map(components.map(c => [c.id as string, c]));
+  const placed = new Set<string>([root]);
+  const visit = (id: string) => {
+    const c = byId.get(id);
+    if (!c || !Array.isArray(c.children)) return;
+    c.children = (c.children as string[]).filter(child => !placed.has(child) && byId.has(child) && (placed.add(child), true));
+    for (const child of c.children as string[]) visit(child);
+  };
+  visit(root);
+  return { root, components };
+}
+
 /** The answer call's contract: the primitives that bind data and lay out prose, without free figures. */
 export const answerContract = (offer: Offer) => compositionContract(offer, { figure: false });
 
@@ -105,7 +143,7 @@ export function composedSurface(raw: unknown, offer: Offer, businessId: string, 
   { ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] } {
   const parsed = answerContract(offer).safeParse(raw);
   if (!parsed.success) return { ok: false, issues: [{ code: "contract" }] };
-  const candidate = surfaceFromComposition(parsed.data as { root: string; components: Record<string, unknown>[] }, offer);
+  const candidate = surfaceFromComposition(normalizeLayout(parsed.data as { root: string; components: Record<string, unknown>[] }), offer);
   const proseAt = candidate.components.flatMap((c, i) => c.type === "prose" ? [i] : []);
   const texts = prose(proseAt.map(i => (candidate.components[i] as { text: string }).text));
   proseAt.forEach((at, n) => { (candidate.components[at] as { text: string }).text = texts[n]; });
