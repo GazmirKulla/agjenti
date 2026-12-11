@@ -87,3 +87,18 @@ describe("interest (AI interpretation)", () => {
     }
   });
 });
+
+describe("a period in progress (analytics 20261219140000)", () => {
+  // The function's rows for "this month" by day on 11 December: the days ahead are null, today is partial.
+  const groups = Array.from({ length: 31 }, (_, i) => {
+    const key = `2026-12-${String(i + 1).padStart(2, "0")}`;
+    return i < 10 ? { key, currency: null, n: 1, total: 1, value: 1, partial: false } : i === 10 ? { key, currency: null, n: 2, total: 2, value: 2, partial: true }
+      : { key, currency: null, n: 0, total: 0, value: null, partial: false };
+  });
+  const result = build({ metric: "orders.count", period: "this_month", group_by: "day" }, { totals: [{ currency: null, n: 12, total: 12, value: 12 }], groups } as Partial<RpcResult>);
+  const series = result.datasets.map(d => d.dataset).find(d => d.shape === "series")!;
+  it("keeps the days ahead unknown, never zero, in the chart's data", () => {
+    expect(series.shape === "series" && series.series[0].values.slice(11).every(v => v === null)).toBe(true);
+    expect(render(series, { type: "chart", kind: "line" })).toContain("Porosi");
+  });
+});

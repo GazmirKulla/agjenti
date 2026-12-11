@@ -6,7 +6,8 @@
 -- the reference counts by local calendar date ((created_at at time zone tz)::date between first and last day), not by
 -- the half-open instants the function receives, so a time-zone or boundary mistake in either shows as a mismatch.
 -- Hand-computed values are asserted as well where the arithmetic is the point (ties, averages, exclusions).
--- All fixture rows lie before 2026-12-11, so now() never changes a result.
+-- All fixture rows lie before 2026-12-11, so now() never changes a count; it decides only which buckets of a period in
+-- progress have begun (a bucket not yet begun is null, the one now falls in is partial), and those checks compute it.
 begin;
 set local timezone = 'UTC';
 -- Fixture rows go in with the tables' own triggers off (order numbering, stock, ownership guards are not under test),
@@ -133,9 +134,21 @@ select pg_temp.check('december by day: 31 buckets', (select to_jsonb(count(*)) f
 select pg_temp.check('december by day: values (reference)', (select jsonb_object_agg(g->>'key', (g->>'value')::int) filter (where (g->>'value')::int > 0) from jsonb_array_elements(pg_temp.q(a, 'orders.count', dec_from, dec_to, 'day')->'groups') g),
   (select jsonb_object_agg(d, n) from (select to_char((created_at at time zone 'Europe/Tirane')::date, 'YYYY-MM-DD') d, count(*) n from pg_temp.ref_orders('2026-12-01', '2026-12-31') group by 1) r)) from ids, per;
 select pg_temp.check('december by day: groups sum to total', (select to_jsonb(sum((g->>'value')::int)) from jsonb_array_elements(pg_temp.q(a, 'orders.count', dec_from, dec_to, 'day')->'groups') g), '5') from ids, per;
-select pg_temp.check('december by week: ISO weeks from Monday 30 Nov, first and last partial',
+select pg_temp.check('december by week: ISO weeks from Monday 30 Nov, first and last partial; a week not yet begun is null, the current one partial',
   (select jsonb_agg(jsonb_build_array(g->>'key', (g->>'value')::int, (g->>'partial')::boolean)) from jsonb_array_elements(pg_temp.q(a, 'orders.count', dec_from, dec_to, 'week')->'groups') g),
-  '[["2026-11-30", 3, true], ["2026-12-07", 2, false], ["2026-12-14", 0, false], ["2026-12-21", 0, false], ["2026-12-28", 0, true]]') from ids, per;
+  (select jsonb_agg(jsonb_build_array(k, case when k::timestamp >= (now() at time zone 'Europe/Tirane') then null else v end,
+     p or (k::timestamp <= (now() at time zone 'Europe/Tirane') and k::timestamp + interval '7 days' > (now() at time zone 'Europe/Tirane'))) order by k)
+   from (values ('2026-11-30', 3, true), ('2026-12-07', 2, false), ('2026-12-14', 0, false), ('2026-12-21', 0, false), ('2026-12-28', 0, true)) w(k, v, p))) from ids, per;
+-- A period in progress: yesterday and today are known (today partial), the days ahead are null, never zero.
+select pg_temp.check('period in progress by day: days ahead null, today partial',
+  (select jsonb_agg(jsonb_build_array(g->'value' = 'null'::jsonb, (g->>'partial')::boolean) order by g->>'key') from jsonb_array_elements(pg_temp.q(a, 'orders.count',
+    (date_trunc('day', now() at time zone 'Europe/Tirane') - interval '1 day') at time zone 'Europe/Tirane',
+    (date_trunc('day', now() at time zone 'Europe/Tirane') + interval '4 days') at time zone 'Europe/Tirane', 'day')->'groups') g),
+  '[[false, false], [false, true], [true, false], [true, false], [true, false]]') from ids;
+select pg_temp.check('appointments ahead stay counted: no day of bookings.scheduled is null',
+  (select to_jsonb(count(*) filter (where g->'value' = 'null'::jsonb)) from jsonb_array_elements(pg_temp.q(a, 'bookings.scheduled',
+    (date_trunc('day', now() at time zone 'Europe/Tirane') - interval '1 day') at time zone 'Europe/Tirane',
+    (date_trunc('day', now() at time zone 'Europe/Tirane') + interval '4 days') at time zone 'Europe/Tirane', 'day')->'groups') g), '0') from ids;
 select pg_temp.check('order value by month: per currency, zeros filled', (select jsonb_agg(jsonb_build_array(g->>'key', g->>'currency', (g->>'value')::numeric)) from jsonb_array_elements(pg_temp.q(a, 'orders.value', nov_from, dec_to, 'month')->'groups') g),
   '[["2026-11-01", "ALL", 1800], ["2026-12-01", "ALL", 4000], ["2026-11-01", "EUR", 20], ["2026-12-01", "EUR", 50]]') from ids, per;
 select pg_temp.check('average by day: an empty day has no average (null), not zero',

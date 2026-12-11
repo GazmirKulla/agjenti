@@ -1591,3 +1591,22 @@ The copy table has RLS on and no client access. Rollback: bottom of the backfill
 
 **Switches:** unchanged (`assistant_surfaces`, `assistant_analytics` on for Zana only). `ASSISTANT_INTERACTIONS` is
 not set in production. No paid AI call was made.
+
+### 19.22 Interactions at Zana Store; a period in progress has no zeros ahead (2026-12-11) [V in production]
+
+**Activation.** The owner chose a test at Zana: `ASSISTANT_INTERACTIONS=on` in Coolify. The variable is global, but
+controls are composed, signed and served only for a business with `assistant_surfaces`, which only Zana has. All nine
+business switches are on at Zana; no other switch shows UI.
+
+**Live check** (platform-admin session, not owner-level): "porositë këto 14 ditë, ditë pas dite, krahasuar me 14 ditët
+para tyre" composed a chart with period and comparison controls; coverage from 15 November correctly left the change
+uncomputed. Choosing "Këtë muaj" re-read through the signed query (no model call) and relabelled the chart.
+
+**Defect found (from Step 1b, 20261218120000):** a period in progress returned every bucket to its end, and buckets not
+yet begun read 0: "this month" by day showed 12–31 December as 0 orders, and today was not partial.
+**Fix** `20261219140000_assistant_analytics_future_buckets.sql`: a bucket beginning at or after `countedUntil` is null,
+the bucket `countedUntil` falls in is partial; appointments ahead (`bookings.scheduled`) unchanged. Golden test: the
+week check now computes the begun weeks from now(), plus two checks (days ahead null and today partial; appointments
+ahead counted); both new checks fail on the old function. Real-schema container: golden 81/81, interest 27/27, switch
+25/25, monetary 28/28; rollback (re-apply 20261219130000) equals production's function exactly. Applied in production:
+Zana this month by day: 10 Dec 3, 11 Dec 1 (partial), 12–31 Dec null; total 31 unchanged; no client grants.
