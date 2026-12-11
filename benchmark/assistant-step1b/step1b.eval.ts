@@ -42,9 +42,13 @@ async function fixture(name: string): Promise<Fixture> {
 const as = <T>(f: Fixture, work: () => Promise<T>) => { evalState.user = f.owner; return withAiUsage(f.id, work); };
 
 it(`Step 1b ${MODE}`, async () => {
-  if (isolatedSql("select exists(select 1 from pg_proc where proname='assistant_analytics');") !== "t") throw new Error("assistant_analytics is not in the isolated database");
-  /** Independent reference SQL in the isolated database (the copy the analytics function reads). */
-  const ref = <T>(query: string): T[] => { const out = isolatedSql(`select coalesce(json_agg(r), '[]') from (${query}) r;`, {}, "postgres"); return JSON.parse(out) as T[]; };
+  const isolated = Boolean(process.env.STEP1B_ANALYTICS_CONTAINER);
+  /** Independent reference SQL where the analytics function reads: the isolated copy, or production. */
+  const ref = async <T>(query: string): Promise<T[]> => isolated
+    ? JSON.parse(isolatedSql(`select coalesce(json_agg(r), '[]') from (${query}) r;`, {}, "postgres")) as T[] : sql<T>(query);
+  const [{ exists }] = isolated ? [{ exists: isolatedSql("select exists(select 1 from pg_proc where proname='assistant_analytics');") === "t" }]
+    : await sql<{ exists: boolean }>("select exists(select 1 from pg_proc where proname='assistant_analytics') as exists");
+  if (!exists) throw new Error("assistant_analytics is not in the target database");
   const zana = await fixture("Zana Store");
   const report: Record<string, unknown> = { mode: MODE, at: new Date().toISOString() };
   const { newReaderTurn, runReader } = await import("@/lib/business-assistant/readers");
@@ -58,18 +62,18 @@ it(`Step 1b ${MODE}`, async () => {
     // Independent reference: counted orders by local calendar date (not the half-open instants the reader sends).
     const local = (first: string, last: string) => `business_id='${zana.id}' and status in ('confirmed','submitted') and (created_at at time zone '${tz}')::date between ${first} and ${last} and created_at < now()`;
     const month = `date_trunc('month', now() at time zone '${tz}')::date`, lastMonth = `(date_trunc('month', now() at time zone '${tz}') - interval '1 month')::date`;
-    const [counts] = ref<{ this_month: number; last_month: number }>(`select (select count(*)::int from orders where ${local(month, `(${month} + interval '1 month' - interval '1 day')::date`)}) this_month,
+    const [counts] = await ref<{ this_month: number; last_month: number }>(`select (select count(*)::int from orders where ${local(month, `(${month} + interval '1 month' - interval '1 day')::date`)}) this_month,
       (select count(*)::int from orders where ${local(lastMonth, `(${month} - interval '1 day')::date`)}) last_month`);
     check("orders.count this_month", values(await read({ metric: "orders.count", period: "this_month" })).total === counts.this_month, { want: counts.this_month });
     const compared = values(await read({ metric: "orders.count", period: "last_month", compare: "previous_period" }));
     check("orders.count last_month", compared.total === counts.last_month, { got: compared.total, want: counts.last_month });
-    const value = ref<{ currency: string; value: string; n: number }>(`select currency, sum(total_amount)::text value, count(*)::int n from orders where ${local(lastMonth, `(${month} - interval '1 day')::date`)} and total_amount is not null group by 1 order by 1`);
+    const value = await ref<{ currency: string; value: string; n: number }>(`select currency, sum(total_amount)::text value, count(*)::int n from orders where ${local(lastMonth, `(${month} - interval '1 day')::date`)} and total_amount is not null group by 1 order by 1`);
     const got = values(await read({ metric: "orders.value", period: "last_month" })).total as { currency: string; value: number }[];
     check("orders.value last_month per currency", JSON.stringify(got.map(g => [g.currency, g.value])) === JSON.stringify(value.map(v => [v.currency, Number(v.value)])), { got, want: value });
-    const units = ref<{ id: string | null; q: string }>(`select i.product_id id, sum(i.quantity)::text q from order_items i join orders o on o.id=i.order_id where o.${local(lastMonth, `(${month} - interval '1 day')::date`)} group by 1 order by 2 desc`);
+    const units = await ref<{ id: string | null; q: string }>(`select i.product_id id, sum(i.quantity)::text q from order_items i join orders o on o.id=i.order_id where o.${local(lastMonth, `(${month} - interval '1 day')::date`)} group by 1 order by 2 desc`);
     const ranked = (values(await read({ metric: "items.units", period: "last_month", group_by: "product", sort: "value_desc", limit: 20 })).groups as { lines: { rows: { value: number }[] }[] } | undefined)?.lines[0]?.rows ?? [];
     check("items.units ranking values", JSON.stringify(ranked.map(r => r.value)) === JSON.stringify(units.slice(0, 20).map(u => Number(u.q)).sort((a, b) => b - a)), { got: ranked, want: units });
-    const [inbound] = ref<{ n: number }>(`select count(*)::int n from messages where business_id='${zana.id}' and direction='inbound' and source='customer' and (created_at at time zone '${tz}')::date between ${lastMonth} and (${month} - interval '1 day')::date`);
+    const [inbound] = await ref<{ n: number }>(`select count(*)::int n from messages where business_id='${zana.id}' and direction='inbound' and source='customer' and (created_at at time zone '${tz}')::date between ${lastMonth} and (${month} - interval '1 day')::date`);
     check("messages.inbound last_month", values(await read({ metric: "messages.inbound", period: "last_month" })).total === inbound.n, { want: inbound.n });
     const [{ foreign }] = await sql<{ foreign: string }>(`select id foreign from products where business_id<>'${zana.id}' limit 1`);
     check("cross-tenant product id", (await read({ metric: "items.units", period: "last_month", product_id: foreign })).status === "not_found");
@@ -90,8 +94,8 @@ it(`Step 1b ${MODE}`, async () => {
   const tz = zana.timezone.replace(/'/g, "");
   const placed = (from: string, to: string) => `select count(*)::int n from orders where business_id='${zana.id}' and status in ('confirmed','submitted') and created_at >= ${from} and created_at < ${to} and created_at < now()`;
   const start = (unit: string, shift = 0) => `((date_trunc('${unit}', now() at time zone '${tz}') + interval '${shift} ${unit}') at time zone '${tz}')`;
-  const truth: Record<string, number> = { orders_this_month: ref<{ n: number }>(placed(start("month"), start("month", 1)))[0].n,
-    orders_last_week: ref<{ n: number }>(placed(start("week", -1), start("week")))[0].n, orders_this_week: ref<{ n: number }>(placed(start("week"), start("week", 1)))[0].n };
+  const truth: Record<string, number> = { orders_this_month: (await ref<{ n: number }>(placed(start("month"), start("month", 1))))[0].n,
+    orders_last_week: (await ref<{ n: number }>(placed(start("week", -1), start("week"))))[0].n, orders_this_week: (await ref<{ n: number }>(placed(start("week"), start("week", 1))))[0].n };
   report.truth = truth;
   let spent = Number(process.env.STEP1B_SPENT_USD ?? 0);
   const results: Record<string, unknown>[] = [];
