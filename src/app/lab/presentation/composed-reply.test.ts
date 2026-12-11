@@ -96,8 +96,17 @@ describe("Step 1a reader datasets", () => {
     expect(offer.order1060_items).toMatchObject({ shape: "records", label: "Porosia #1060 · artikujt", rows: [{ handle: "r1", id: ORDER, values: { product: "Foto në Puzzle", quantity: 1 } }] });
     expect(offer.order1060_total).toMatchObject({ shape: "scalar", unit: "money", currency: "ALL", value: 2200 });
     const steps = (offer.order1060_timeline as Extract<Dataset, { shape: "steps" }>).steps;
-    expect(steps.map(s => s.label.split(" · ")[0].split(":")[0])).toEqual(["Krijuar", "Ndryshim i regjistruar", "Në faqen e biznesit", "Korrieri"]);
+    expect(steps.map(s => s.label.split(" · ")[0].split(":")[0])).toEqual(["Krijuar", "Ndryshim nga ti", "Në faqen e biznesit", "Korrieri"]);
     expect(steps.map(s => s.state)).toEqual(["done", "done", "done", "current"]);
+  });
+
+  it("keeps the order's state as now when a change was recorded after it, and names who recorded it", () => {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("order_detail", { status: "read", complete: true, facts: [
+      { class: "verified", at: null, cite, values: { number: 1060, items: [], createdAt: "2026-12-10T16:58:00Z", websiteStatus: { label: "Në printim", at: "2026-12-10T16:59:00Z" } } },
+      { class: "verified", at: "2026-12-10T18:32:00Z", cite, values: { change: "accepted", by: "website", fields: [] } }] }, LAB_BUSINESS, offer);
+    const steps = (offer.order1060_timeline as Extract<Dataset, { shape: "steps" }>).steps;
+    expect(steps.map(s => [s.label.split(" · ")[0], s.state])).toEqual([["Krijuar", "done"], ["Në faqen e biznesit: Në printim", "current"], ["Ndryshim nga faqja e biznesit", "done"]]);
     expect(Object.values(offer).every(d => d.provenance.businessId === LAB_BUSINESS && !d.provenance.partial)).toBe(true);
   });
 

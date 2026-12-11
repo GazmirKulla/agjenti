@@ -20,6 +20,8 @@ const provenance = (kind: string, businessId: string, partial: boolean) =>
   ({ reader: `assistant.reader.${kind}`, businessId, generatedAt: new Date().toISOString(), partial });
 const str = (v: unknown) => typeof v === "string" && v.trim() ? v.trim() : null;
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
+/** Who recorded an order change (order_changes.source), as the owner reads it. */
+const CHANGE_BY: Record<string, string> = { owner: "Ndryshim nga ti", agent: "Ndryshim nga Agjenti", website: "Ndryshim nga faqja e biznesit" };
 const PART_TONES = ["accent", "warning", "success", "muted", "danger"] as const satisfies readonly (typeof TONES)[number][];
 
 function orderDatasets(out: Output, businessId: string): Record<string, Dataset> {
@@ -38,22 +40,26 @@ function orderDatasets(out: Output, businessId: string): Record<string, Dataset>
   if (total !== null && currency && /^[A-Z]{3}$/.test(currency))
     data[`${key}_total`] = { shape: "scalar", provenance: p, label: `${name} · totali`, unit: "money", currency, value: total };
   // The order's path so far, oldest first: created, each recorded change, the website's status, the parcel's events.
-  type Step = { at: string; label: string };
+  // state: a step that says where the order is (created, the website's status, the parcel); a recorded change does not.
+  type Step = { at: string; label: string; state: boolean };
   const steps: Step[] = [];
+  const dated = (label: string, at: string) => at ? `${label} · ${albanianDate(at)}` : label;
   const created = str(v.createdAt);
-  if (created) steps.push({ at: created, label: `Krijuar · ${albanianDate(created)}` });
+  if (created) steps.push({ at: created, label: dated("Krijuar", created), state: true });
   for (const f of out.facts.slice(1)) {
     const at = f.at ?? "";
-    if (f.values?.change !== undefined) steps.push({ at, label: `Ndryshim i regjistruar · ${albanianDate(at)}` });
+    if (f.values?.change !== undefined) steps.push({ at, label: dated(CHANGE_BY[String(f.values.by)] ?? "Ndryshim i regjistruar", at), state: false });
     const event = str(f.values?.courierEvent);
-    if (event) steps.push({ at, label: `Korrieri: ${event.slice(0, 50)} · ${albanianDate(at)}` });
+    if (event) steps.push({ at, label: dated(`Korrieri: ${event.slice(0, 50)}`, at), state: true });
   }
   const website = v.websiteStatus as { label?: unknown; at?: unknown } | null | undefined;
   const websiteLabel = str(website?.label);
-  if (websiteLabel) steps.push({ at: str(website?.at) ?? "", label: `Në faqen e biznesit: ${websiteLabel.slice(0, 40)}` });
-  const ordered = steps.filter(s => s.at || s.label).sort((a, b) => a.at.localeCompare(b.at)).slice(-LIMITS.steps);
+  if (websiteLabel) steps.push({ at: str(website?.at) ?? "", label: dated(`Në faqen e biznesit: ${websiteLabel.slice(0, 40)}`, str(website?.at) ?? ""), state: true });
+  const ordered = steps.sort((a, b) => a.at.localeCompare(b.at)).slice(-LIMITS.steps);
+  // "Now" is the latest step that says where the order is; changes recorded after it are done, not the current state.
+  const now = ordered.map(s => s.state).lastIndexOf(true);
   if (ordered.length > 1) data[`${key}_timeline`] = { shape: "steps", provenance: p, label: `${name} · rruga deri tani`,
-    steps: ordered.map((s, i) => ({ key: `s${i + 1}`, label: s.label.slice(0, 80), state: i === ordered.length - 1 ? "current" : "done" })) };
+    steps: ordered.map((s, i) => ({ key: `s${i + 1}`, label: s.label.slice(0, 80), state: i === (now < 0 ? ordered.length - 1 : now) ? "current" : "done" })) };
   return data;
 }
 
