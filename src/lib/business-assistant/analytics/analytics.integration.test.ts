@@ -252,3 +252,34 @@ describe("the analytics reader in the planner loop", () => {
       dataset: { shape: "distribution", provenance: { reader: "assistant.reader.analytics", businessId: BUSINESS }, parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", value: 2 }] } });
   });
 });
+
+// Integration of Step 1b with the Generative UI (integration/analytics-genui only): one dataset pipeline.
+describe("analytics datasets in the presentation offer", () => {
+  const compose = (presentation: unknown) => ({ status: "completed", usage: { input_tokens: 10, output_tokens: 5 },
+    output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null, action: "clarify", changes: [], message: "Këtë muaj pate 5 porosi [c1].", presentation }) });
+  it("offers the analytics dataset to the answer call and renders a composition bound to it with the server's numbers", async () => {
+    m.business = { timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, product_fields: [] };
+    m.rpcResult.mockImplementation((p: Record<string, unknown>) => rpc({ totals: [{ currency: null, n: 0, total: 0, value: Date.parse(p.p_from as string) > Date.parse("2026-11-15T00:00:00Z") ? 5 : 4 }] }));
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.count", period: "this_month", compare: "previous_elapsed" }));
+    // The id is only known after the read: answer on the second call with a composition bound to whatever was offered.
+    m.model.mockImplementationOnce(async (request: { input: string }) => {
+      const offer = JSON.parse(request.input).presentation.datasets as { id: string; shape: string; hasPrevious?: boolean }[];
+      expect(offer).toEqual([expect.objectContaining({ id: expect.stringMatching(/^an_[0-9a-f]{16}$/), shape: "scalar", hasPrevious: true })]);
+      return compose({ root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["p", "m"] },
+        { id: "p", type: "prose", text: "Këtë muaj pate 5 porosi [c1]." }, { id: "m", type: "metric", data: offer[0].id, delta: true }] });
+    });
+    const result = await planRequest(access(), "si po shkon ky muaj?", []);
+    const surface = result.blocks!.find(b => b.type === "surface") as { data: Record<string, { shape: string; value: number; previous: number; provenance: { reader: string } }> };
+    expect(Object.values(surface.data)).toEqual([expect.objectContaining({ shape: "scalar", value: 5, previous: 4, provenance: expect.objectContaining({ reader: "assistant.reader.analytics" }) })]);
+  });
+  it("refuses a composition bound to an id that was not offered, and keeps the plain answer", async () => {
+    m.business = { timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, product_fields: [] };
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.count", period: "this_month" }))
+      .mockResolvedValueOnce(compose({ root: "root", components: [{ id: "root", type: "metric", data: "an_0000000000000000", delta: false }] }));
+    const result = await planRequest(access(), "sa porosi?", []);
+    expect(result.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
+    expect(result.message).toContain("5 porosi");
+  });
+});

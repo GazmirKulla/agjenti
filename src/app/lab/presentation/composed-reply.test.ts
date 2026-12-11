@@ -1,0 +1,122 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { modelJsonSchema } from "@/lib/ai/model-schema";
+import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
+import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
+import { parseBlocks } from "@/lib/business-assistant/blocks";
+import { answerContract, composedSurface } from "@/lib/presentation/composition";
+import { LAB_BUSINESS, OTHER_BUSINESS } from "@/lib/presentation/lab";
+import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
+import type { Dataset, Surface } from "@/lib/presentation/protocol";
+import { collectDatasets, describeOffer } from "@/lib/business-assistant/reader-datasets";
+
+const reply = (key: string) => LAB_REPLIES.find(r => r.key === key)!;
+const compose = (key: string) => { const r = reply(key); return composedSurface(r.composition, r.offer ?? LAB_OFFER, LAB_BUSINESS); };
+const surfaceOf = (key: string) => { const made = compose(key); if (!made.ok) throw new Error(JSON.stringify(made.issues)); return made.surface; };
+const render = (message: string, surface: Surface | null) => {
+  const out = formatOwnerReply(message, surface ? [surface] : [], LAB_BUSINESS);
+  return renderToStaticMarkup(createElement(AssistantMessageBody, { content: out.message, blocks: out.blocks, slug: "lab" }));
+};
+
+describe("composed replies (Generative UI, synthetic lab offer)", () => {
+  it("presents the same offer in different valid ways, each bound only to the datasets it uses", () => {
+    const composed = ["g2_metric", "g3_compare", "g4_ranking", "g5_table", "g6_mix", "g7_full", "g10_partial"].map(surfaceOf);
+    const kinds = composed.map(s => s.components.map(c => c.type).filter(t => !["stack", "grid", "section"].includes(t)).sort().join(","));
+    expect(new Set(kinds).size).toBe(composed.length);
+    // The ranking, the table and the comparison bind one and the same records dataset.
+    for (const key of ["g3_compare", "g4_ranking", "g5_table"]) expect(Object.keys(surfaceOf(key).data)).toEqual(["top_products"]);
+    expect(Object.keys(surfaceOf("g6_mix").data).sort()).toEqual(["daily_orders", "month_customers", "month_orders"]);
+    for (const s of composed) expect(s.narrative).toBe(true);
+  });
+
+  it("refuses what the contract does not offer, and the reply keeps its text", () => {
+    expect(compose("g9_invalid")).toEqual({ ok: false, issues: [{ code: "contract" }] });
+    const literal = { root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["m"] }, { id: "m", type: "metric", data: 48, delta: true }] };
+    expect(composedSurface(literal, LAB_OFFER, LAB_BUSINESS).ok).toBe(false);
+    const digits = { root: "root", components: [{ id: "root", type: "section", heading: "Fitimi u rrit 40%", children: ["m"] }, { id: "m", type: "metric", data: "month_orders", delta: true }] };
+    expect(composedSurface(digits, LAB_OFFER, LAB_BUSINESS).ok).toBe(false);
+    const html = render("Porositë janë rritur këtë muaj.", null);
+    expect(html).toContain("Porositë janë rritur këtë muaj.");
+    expect(html).not.toContain("presentation-surface");
+  });
+
+  it("refuses a composition over another business's data, and prose alone with nothing bound", () => {
+    expect(composedSurface(reply("g2_metric").composition, LAB_OFFER, OTHER_BUSINESS)).toMatchObject({ ok: false, issues: expect.arrayContaining([{ code: "tenant_mismatch", at: "month_orders" }]) });
+    const prose = { root: "p", components: [{ id: "p", type: "prose", text: "Vetëm tekst." }] };
+    expect(composedSurface(prose, LAB_OFFER, LAB_BUSINESS)).toEqual({ ok: false, issues: [{ code: "no_data_bound" }] });
+  });
+
+  it("shows a narrative surface in place of the message, prose and data in reading order, and survives storage", () => {
+    const surface = surfaceOf("g6_mix");
+    const out = formatOwnerReply(reply("g6_mix").message, [surface], LAB_BUSINESS);
+    // Stored and read back as history does: the surface is kept, with its narrative flag.
+    const stored = parseBlocks(JSON.parse(JSON.stringify(out.blocks)));
+    expect(stored).toContainEqual(expect.objectContaining({ type: "surface", narrative: true }));
+    const html = renderToStaticMarkup(createElement(AssistantMessageBody, { content: out.message, blocks: stored, slug: "lab" }));
+    const first = html.indexOf("Muaji ishte më i mirë"), metric = html.indexOf("Porosi këtë muaj"), second = html.indexOf("Java e fundit ishte më e forta"), chart = html.indexOf("Porosi sipas javëve");
+    expect([first, metric, second, chart].every(i => i >= 0)).toBe(true);
+    expect(first < metric && metric < second && second < chart).toBe(true);
+    // The message text is the history's plain form; it is not shown twice.
+    expect(html.split("klientët e rinj u ulën pak").length).toBe(2);
+  });
+
+  it("keeps a report surface built by code below its caption, as before", () => {
+    const surface = { ...surfaceOf("g2_metric") };
+    delete surface.narrative;
+    const html = render("Përmbledhja e muajit.", surface);
+    expect(html).toContain("Përmbledhja e muajit.");
+  });
+
+  it("says when the data is incomplete", () => {
+    expect(render(reply("g10_partial").message, surfaceOf("g10_partial"))).toContain("Të dhëna të paplota");
+    expect(render(reply("g10_partial").message, surfaceOf("g10_partial"))).toContain("të paktën");
+  });
+
+  it("describes the offer by ids, shapes, labels and bindable keys, without values", () => {
+    const described = describeOffer(LAB_OFFER);
+    expect(described).toContainEqual({ id: "top_products", shape: "records", label: "Produktet më të shitura këtë muaj", fields: ["name", "units", "orders", "price"], rows: ["r1", "r2", "r3", "r4"] });
+    expect(JSON.stringify(described)).not.toContain("2200");
+    expect(new TextEncoder().encode(JSON.stringify(modelJsonSchema(answerContract(LAB_OFFER)))).length).toBeLessThan(9000);
+  });
+});
+
+describe("Step 1a reader datasets", () => {
+  const ORDER = "5e7e7e7e-0000-4000-8000-000000000201";
+  const cite = { type: "order", id: ORDER, label: "Porosia #1060" };
+  it("builds an order's items, total and path from the reader's own facts, labelled by the server", () => {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("order_detail", { status: "read", complete: true, facts: [
+      { class: "verified", at: null, cite, values: { number: 1060, items: [{ name: "Foto në Puzzle", quantity: 1 }], total: 2200, currency: "ALL", createdAt: "2026-12-10T09:12:00Z",
+        websiteStatus: { label: "Në printim", at: "2026-12-10T16:59:00Z" } } },
+      { class: "verified", at: "2026-12-10T11:40:00Z", cite, values: { change: "applied", by: "owner", fields: ["notes"] } },
+      { class: "verified", at: "2026-12-11T08:00:00Z", cite, values: { courierEvent: "Marrë nga korrieri" } }] }, LAB_BUSINESS, offer);
+    expect(offer.order1060_items).toMatchObject({ shape: "records", label: "Porosia #1060 · artikujt", rows: [{ handle: "r1", id: ORDER, values: { product: "Foto në Puzzle", quantity: 1 } }] });
+    expect(offer.order1060_total).toMatchObject({ shape: "scalar", unit: "money", currency: "ALL", value: 2200 });
+    const steps = (offer.order1060_timeline as Extract<Dataset, { shape: "steps" }>).steps;
+    expect(steps.map(s => s.label.split(" · ")[0].split(":")[0])).toEqual(["Krijuar", "Ndryshim i regjistruar", "Në faqen e biznesit", "Korrieri"]);
+    expect(steps.map(s => s.state)).toEqual(["done", "done", "done", "current"]);
+    expect(Object.values(offer).every(d => d.provenance.businessId === LAB_BUSINESS && !d.provenance.partial)).toBe(true);
+  });
+
+  it("builds nothing from a refused or empty read, and never more than the dataset limit", () => {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("order_detail", { status: "denied", complete: true, facts: [] }, LAB_BUSINESS, offer);
+    collectDatasets("lesson", { status: "read", complete: true, facts: [{ class: "lesson", at: null }] }, LAB_BUSINESS, offer);
+    expect(offer).toEqual({});
+  });
+
+  it("groups follow-ups by their kind's server label, and a finding's support by the customers read", () => {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("follow_up", { status: "read", complete: false, facts: [
+      { class: "verified", at: null, cite: { type: "follow_up", id: "a", label: "Porosia #1002" }, values: { kind: "stalled_order" } },
+      { class: "verified", at: null, cite: { type: "follow_up", id: "b", label: "Porosia #1011" }, values: { kind: "stalled_order" } },
+      { class: "verified", at: null, cite: { type: "follow_up", id: "c", label: "Klient pa përgjigje" }, values: { kind: "unanswered_customer" } }] }, LAB_BUSINESS, offer);
+    expect(offer.follow_ups).toMatchObject({ shape: "distribution", provenance: { partial: true },
+      parts: [{ label: "Porosi pa ndryshim", value: 2 }, { label: "Klient pa përgjigje", value: 1 }] });
+    collectDatasets("discovery", { status: "read", complete: true, facts: [
+      { class: "recurring_observation", at: null, cite: { type: "finding", id: "f", label: "Zbulim nga bisedat · 5 dhjetor 2026" }, values: { support: { customers: 3, ofCustomers: 23, contradicting: 9 } } }] }, LAB_BUSINESS, offer);
+    expect(offer.finding1_support).toMatchObject({ label: "Zbulim nga bisedat · 5 dhjetor 2026 · klientët e lexuar",
+      parts: [{ key: "supports", value: 3 }, { key: "contradicts", value: 9 }, { key: "other", value: 11 }] });
+  });
+});

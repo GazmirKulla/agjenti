@@ -96,7 +96,8 @@ const proposalChoices = z.array(z.string().refine(value => value.trim().length >
 const change = z.object({ field: z.string(), value: z.string() });
 
 /** The schema the model fills on one attempt: the actions it may choose now, and whether an automation is required. */
-export function proposalModelSchema(choices: readonly Action[], automationRequired: boolean) {
+/** `presentation`: this turn's composition contract (presentation/composition.ts), offered only when datasets exist. */
+export function proposalModelSchema(choices: readonly Action[], automationRequired: boolean, presentation?: z.ZodType) {
   return modelJsonSchema(z.object({
     planRelation,
     automation: automationRequired ? automationIntentContract : automationIntentContract.meta({ type: ["object", "null"] }),
@@ -105,6 +106,7 @@ export function proposalModelSchema(choices: readonly Action[], automationRequir
     id: proposalId,
     message: proposalMessage,
     changes: z.array(change).refine(list => list.length <= MAX_CHANGES),
+    ...(presentation ? { presentation: presentation.nullable() } : {}),
   }));
 }
 

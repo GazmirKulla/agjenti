@@ -58,6 +58,10 @@ import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
 import { applyCitations } from "./citations";
+import { answerContract, composedSurface } from "@/lib/presentation/composition";
+import { describeOffer } from "./reader-datasets";
+import type { Surface } from "@/lib/presentation/protocol";
+import { surfacesEnabled } from "./report-surface";
 import {
   actions,
   fields,
@@ -240,7 +244,18 @@ type Planning = {
   searchKeys: string[]; resultBlocks: DataBlock[];
   /** Step 1a: the evidence this turn's readers returned and what the turn cost (codes and numbers only, for tracking). */
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
+  /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
+  surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
 };
+/**
+ * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
+ * sent only on attempts that offer datasets.
+ */
+const PRESENTATION_GUIDE = "Optional. Leave presentation null when a sentence answers the request; compose only when a metric, chart, table, comparison or timeline shows something the reader needs. "
+  + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
+  + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
+  + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows.";
+
 /** Searches one request may run; then the model answers from what they returned. */
 export const MAX_SEARCHES = 3;
 /** The attempt ends without a result: the model is asked again with what the server added to the context. */
@@ -434,6 +449,10 @@ function repairProposal(planning: Planning, diagnostic: string, rejected: unknow
 async function askModel(planning: Planning, client: OpenAI, attempt: number): Promise<Proposal | typeof RETRY> {
   const { access, context, ui, text } = planning;
   let rawProposal: unknown;
+  // Generative UI: once readers returned datasets, the answer may compose them (one schema field, no other call).
+  const offer = planning.surfaces ? planning.readers.datasets : {};
+  const offered = Object.keys(offer).length ? offer : null;
+  planning.offered = offered ? Object.keys(offered) : undefined;
   try {
     const response = await client.responses.create({
       model: modelFor("assistant"),
@@ -450,6 +469,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         uiContext: ui ? {...ui, selectedEntity: planning.selectedForModel} : undefined,
         history: planning.history,
         request: text,
+        ...(offered ? { presentation: { datasets: describeOffer(offered), guide: PRESENTATION_GUIDE } } : {}),
         materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
         attemptsRemaining: 4 - attempt,
       }),
@@ -468,6 +488,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
               !(attempt >= 4 && ["search","workflow_load"].includes(action)) &&
               !(planning.searchKeys.length >= MAX_SEARCHES && action === "search")),
             Boolean(context.workflowRepair),
+            offered ? answerContract(offered) : undefined,
           ),
         },
       },
@@ -514,14 +535,39 @@ function searchDiagnostic(raw: unknown): string {
 function finish(planning: Planning, proposal: Proposal, result: PlanResult): PlanResult {
   const reply = result.message === proposal.message && !result.saved;
   // A reply's cite markers become references to records this turn's readers returned; any other marker is removed.
-  const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers) : null;
+  const surface = reply && proposal.action === "clarify" ? composeReply(planning, proposal) : null;
+  const prose = surface?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? [];
+  const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, prose) : null;
   if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
+  if (surface && cited) { let n = 0; for (const c of surface.components) if (c.type === "prose") c.text = cited.shown[n++]; } // left empty, the stored check drops the surface and the text remains
+  // What is stored as the reply's text is exactly the prose the owner sees (the data follows as its text form), so the
+  // history, copying and other channels cannot say more or less than the screen. The model's separate message is
+  // only the answer when there is no surface.
+  const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
   return {
     ...result,
     ...(reply
-      ? formatOwnerReply(cited?.message ?? result.message, proposal.action === "clarify" ? [...planning.resultBlocks, ...(cited?.block ? [cited.block] : [])] : []) : {}),
+      ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
   };
+}
+
+/**
+ * The composed surface of an answer, or null: none offered, the model chose none, or it did not validate (the reply
+ * then keeps its text and sources). Cite markers are resolved later with the message, so the check here runs on the
+ * prose as written; any marker left unresolved is dropped by applyCitations, never shown.
+ */
+function composeReply(planning: Planning, proposal: Proposal): Surface | null {
+  const raw = (proposal as { presentation?: unknown }).presentation;
+  if (!planning.offered?.length) return null;
+  const track = (point: "composed" | "declined" | "rejected", reason?: string) => (planning.presentation = point, void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
+    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
+  if (raw === null || raw === undefined) { track("declined"); return null; }
+  const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId);
+  if (!made.ok) { track("rejected", made.issues.slice(0, 3).map(i => i.code).join(",")); return null; }
+  track("composed");
+  return made.surface;
 }
 
 // The configuration review asked a question: the owner gets it as a reply, nothing is prepared or changed.
@@ -782,7 +828,7 @@ export async function planRequest(
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 } };
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 }, surfaces: await surfacesEnabled(createServiceSupabase(), access.businessId) };
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 45_000,
@@ -813,8 +859,10 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
     tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
-    // Analytics datasets produced (Step 1b): shapes and sizes only, never values.
-    datasets: Object.values(readers.datasets).map(d => [d.shape, JSON.stringify(d).length]) }));
+    // Analytics and other datasets on the turn: shapes and sizes only, never values.
+    datasets: Object.values(readers.datasets).map(d => [d.shape, JSON.stringify(d).length]),
+    // Generative UI: datasets offered on the last answer call and what became of the composition (codes only).
+    presentation: planning.offered ? { offered: planning.offered.length, outcome: planning.presentation ?? null } : null }));
 }
 
 async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {

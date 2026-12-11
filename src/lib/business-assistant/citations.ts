@@ -20,7 +20,8 @@ const MARKER = /\s?\[([cq]\d{1,3})\]/g;
  * This checks that a marker names a record read in this turn; it cannot check that the record says what the sentence
  * around it says.
  */
-export function applyCitations(message: string, turn: ReaderTurn): { message: string; block: MetricsBlock | null; cited: number; fabricated: number; quoted: number } {
+export function applyCitations(message: string, turn: ReaderTurn, shown: string[] = []):
+  { message: string; shown: string[]; block: MetricsBlock | null; cited: number; fabricated: number; quoted: number } {
   const known = new Map([...turn.citations.values()].map(c => [c.marker, c]));
   const order: string[] = [];
   let fabricated = 0, quoted = 0;
@@ -29,24 +30,28 @@ export function applyCitations(message: string, turn: ReaderTurn): { message: st
     const n = order.indexOf(marker) + 1;
     return n <= MAX_METRICS ? ` [${n}]` : "";
   };
-  const text = message.replace(MARKER, (match, marker: string) => {
+  // `counted` is the text the owner sees: the composed prose when there is one, otherwise the message.
+  const resolve = (input: string, counted: boolean) => input.replace(MARKER, (match, marker: string) => {
     if (marker.startsWith("q")) {
       const quote = turn.quotes.get(marker);
-      if (!quote) { fabricated++; return ""; }
-      quoted++;
+      if (!quote) { if (counted) fabricated++; return ""; }
+      if (counted) quoted++;
       const lead = match.startsWith(" ") ? " " : "";
       return `${lead}“${quote.text}”${quote.cite && known.has(quote.cite) ? reference(quote.cite) : ""}`;
     }
-    if (!known.has(marker)) { fabricated++; return ""; }
+    if (!known.has(marker)) { if (counted) fabricated++; return ""; }
     return reference(marker);
   }).replace(/( \[(\d+)\])(?: \[\2\])+/g, "$1"); // a quote's reference followed by the same reference again shows once
+  // Shown texts first, so their references are numbered in reading order; the message reuses the same numbers.
+  const resolvedShown = shown.map(t => resolve(t, true));
+  const text = resolve(message, !shown.length);
 
   const item = (c: { citation: { label: string; href: string }; cls: EvidenceClass }, i: number) => ({ label: `${i + 1}. ${c.citation.label}`.slice(0, 200), value: null, note: CLASS_LABEL[c.cls], href: c.citation.href });
   if (order.length) {
-    const shown = order.slice(0, MAX_METRICS).map(marker => known.get(marker)!);
-    return { message: text, block: { type: "metrics", version: 1, title: "Burimet", items: shown.map(item) }, cited: shown.length, fabricated, quoted };
+    const listed = order.slice(0, MAX_METRICS).map(marker => known.get(marker)!);
+    return { message: text, shown: resolvedShown, block: { type: "metrics", version: 1, title: "Burimet", items: listed.map(item) }, cited: listed.length, fabricated, quoted };
   }
   const read = [...turn.citations.values()].slice(0, MAX_METRICS);
-  return { message: text, block: read.length ? { type: "metrics", version: 1, title: "Burimet e lexuara", note: "Të lexuara për këtë përgjigje, jo të lidhura me fjali të veçanta.", items: read.map(item) } : null,
+  return { message: text, shown: resolvedShown, block: read.length ? { type: "metrics", version: 1, title: "Burimet e lexuara", note: "Të lexuara për këtë përgjigje, jo të lidhura me fjali të veçanta.", items: read.map(item) } : null,
     cited: 0, fabricated, quoted };
 }

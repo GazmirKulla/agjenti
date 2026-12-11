@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { ACCEPTS, LIMITS, SURFACE_VERSION, TONES, type Component, type Dataset, type DatasetShape, type Surface } from "./protocol";
+import { readSurface, type SurfaceIssue } from "./validate";
 
 type Offer = Record<string, Dataset>;
 const nonEmpty = (values: string[]) => values.length ? values as [string, ...string[]] : null;
@@ -27,7 +28,7 @@ function enums(offer: Offer) {
 }
 
 /** The strict contract for one turn's offer. Optional parts are nullable, as strict mode requires. */
-export function compositionContract(offer: Offer) {
+export function compositionContract(offer: Offer, options: { figure?: boolean } = {}) {
   const e = enums(offer);
   const id = z.string();
   const children = z.array(id);
@@ -57,6 +58,7 @@ export function compositionContract(offer: Offer) {
     ...(e.labels ? [z.strictObject({ ref: z.enum(e.labels) })] : []),
     z.strictObject({ caption: z.string() }),
   ]).nullable();
+  if (options.figure === false) return z.strictObject({ root: id, components: z.array(z.union(variants as [z.ZodType, z.ZodType, ...z.ZodType[]])) });
   const box = { id, x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int(), tone: z.enum(TONES), label };
   variants.push(z.strictObject({ id, type: z.literal("figure"), title: z.string(), shapes: z.array(z.union([
     z.strictObject({ kind: z.literal("box"), ...box, round: z.boolean() }),
@@ -89,4 +91,27 @@ export function surfaceFromComposition(composition: { root: string; components: 
     return c as Component;
   });
   return { type: "surface", version: SURFACE_VERSION, root: composition.root, components, data: offer };
+}
+
+/** The answer call's contract: the primitives that bind data and lay out prose, without free figures. */
+export const answerContract = (offer: Offer) => compositionContract(offer, { figure: false });
+
+/**
+ * A model's composition on the answer call, made into a surface for this business. The raw output is untrusted: it
+ * is checked against this turn's contract, given only the datasets it binds, marked narrative when it carries prose,
+ * and passes readSurface whole or not at all. `prose` lets the caller turn cite markers into references first.
+ */
+export function composedSurface(raw: unknown, offer: Offer, businessId: string, prose: (texts: string[]) => string[] = t => t):
+  { ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] } {
+  const parsed = answerContract(offer).safeParse(raw);
+  if (!parsed.success) return { ok: false, issues: [{ code: "contract" }] };
+  const candidate = surfaceFromComposition(parsed.data as { root: string; components: Record<string, unknown>[] }, offer);
+  const proseAt = candidate.components.flatMap((c, i) => c.type === "prose" ? [i] : []);
+  const texts = prose(proseAt.map(i => (candidate.components[i] as { text: string }).text));
+  proseAt.forEach((at, n) => { (candidate.components[at] as { text: string }).text = texts[n]; });
+  // A prose component left empty by the references (only unknown markers) is refused by the schema, as any empty text.
+  const bound = new Set(candidate.components.flatMap(c => "data" in c ? [c.data] : []));
+  const surface: Surface = { ...candidate, data: Object.fromEntries(Object.entries(offer).filter(([k]) => bound.has(k))), ...(proseAt.length ? { narrative: true as const } : {}) };
+  if (!Object.keys(surface.data).length) return { ok: false, issues: [{ code: "no_data_bound" }] };
+  return readSurface(surface, businessId);
 }

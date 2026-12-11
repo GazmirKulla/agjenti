@@ -230,6 +230,8 @@ export const capabilities: Record<string, CapabilitySpec> = {
   "assistant.analytics": { agent: "assistant", module: "assistant", label: "Një llogaritje analitike e Asistentit (metrika, periudha, krahasimi)", entry: null,
     exits: { read: "success", not_recorded: "neutral", module_off: "neutral", switched_off: "neutral", not_found: "neutral", invalid: "neutral",
       denied: "failure", unavailable: "failure" }, emittedBy: ["src/lib/business-assistant/analytics/executor.ts", "src/lib/business-assistant/readers.ts"] },
+  "assistant.presentation": { agent: "assistant", module: "assistant", label: "Kompozimi i përgjigjes së Asistentit me metrika, grafikë ose tabela nga të dhënat e lexuara", entry: null,
+    exits: { composed: "success", declined: "neutral", rejected: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,
     exits: { answered: "success", gave_up: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.turn": { agent: "assistant", module: "assistant", label: "Kërkesa e pronarit te Asistenti që u ndërpre", entry: null,

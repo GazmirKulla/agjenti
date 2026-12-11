@@ -119,6 +119,9 @@ export const Surface = z.strictObject({
   root: id,
   components: z.array(Component).min(1).max(LIMITS.components),
   data: z.record(key, Dataset),
+  /** The model composed it from the reply: its prose components carry the answer in reading order, so the panel
+   * shows the surface in place of the message text (which stays as the plain form for history and other channels). */
+  narrative: z.literal(true).optional(),
 });
 export type Surface = z.infer<typeof Surface>;
 
