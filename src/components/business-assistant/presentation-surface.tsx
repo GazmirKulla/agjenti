@@ -252,10 +252,12 @@ function withQuery<C extends Adjustable>(c: C, s: Surface, render: (c: C, s: Sur
   return c.adjust && query ? <AdjustableView c={c} s={s} query={query} render={render} /> : render(c, s);
 }
 
-/** The read dataset that stands for the original: the same shape, and for money the same currency. */
-function matching(original: Dataset, read: Dataset[]): Dataset | null {
+/** The read dataset that stands for the original: the same shape and, for money, the same currency. A money component
+ * never switches currency: when the new read has none in its currency it shows nothing rather than another currency. */
+export function matching(original: Dataset, read: Dataset[]): Dataset | null {
   const currency = (d: Dataset) => "currency" in d ? d.currency : undefined;
-  return read.find(d => d.shape === original.shape && currency(d) === currency(original)) ?? read.find(d => d.shape === original.shape) ?? null;
+  const same = read.filter(d => d.shape === original.shape);
+  return currency(original) ? same.find(d => currency(d) === currency(original)) ?? null : same.find(d => !currency(d)) ?? same[0] ?? null;
 }
 
 /**
@@ -283,7 +285,9 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
       if (!current()) return; // a newer change is on its way: this answer is stale
       const found = result.status === "read" ? matching(original, result.datasets) : null;
       setState(found ? { status: "shown", dataset: found }
-        : { status: "empty", message: result.status === "read" || result.status === "empty" ? "Asnjë e dhënë për këtë zgjedhje." : "Kjo e dhënë nuk lexohet dot tani." });
+        : { status: "empty", message: result.status === "read" || result.status === "empty"
+          ? ("currency" in original && original.currency ? `Asnjë vlerë në ${original.currency} për këtë zgjedhje.` : "Asnjë e dhënë për këtë zgjedhje.")
+          : "Kjo e dhënë nuk lexohet dot tani." });
     }).catch((error: unknown) => {
       if (!current() || (error as { name?: string })?.name === "AbortError") return;
       setState({ status: "error", message: error instanceof Error ? error.message : "Nuk u lexua. Provo përsëri." });
@@ -310,7 +314,7 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
     </div>
     {state.status === "error" && <p role="alert" className="presentation-note">{state.message} <button type="button" onClick={() => read(change)}>Provo përsëri</button></p>}
     {state.status === "empty" && <p role="status" className="presentation-note">{state.message}</p>}
-    {state.status === "shown" && <p className="presentation-note presentation-changed">Pamje e ndryshuar këtu; përgjigjja e ruajtur nuk ndryshon. <button type="button" onClick={() => read({})}>Kthe origjinalin</button></p>}
+    {state.status === "shown" && <p className="presentation-note presentation-changed">Pamje e ndryshuar këtu: teksti i përgjigjes i përket zgjedhjes origjinale, dhe përgjigjja e ruajtur nuk ndryshon. <button type="button" onClick={() => read({})}>Kthe origjinalin</button></p>}
     {state.status === "empty" ? null : render(component as C, shown)}
   </div>;
 }

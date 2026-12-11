@@ -197,7 +197,8 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   const { def, args, period, current, businessId, ranked, previous } = input;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
   const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
-  const title = `${def.label}, ${countedPeriodLabel(period)}`.slice(0, 200);
+  // A metric read by the model from conversations says so wherever it is shown, not only in the fact.
+  const title = `${def.label}${def.evidence === "ai_reading" ? " (interpretim i AI)" : ""}, ${countedPeriodLabel(period)}`.slice(0, 200);
   const out: AnalyticsDataset[] = [];
   const push = (currency: string | null, dataset: unknown) => {
     const parsed = Dataset.safeParse(dataset);
