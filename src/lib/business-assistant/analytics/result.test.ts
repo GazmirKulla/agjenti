@@ -143,4 +143,48 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(one.mainId).not.toBe(other.mainId);
     expect(one.mainId).toMatch(/^an_[0-9a-f]{16}$/);
   });
+
+  it("keeps database decimals exact from the JSON text through the arithmetic", () => {
+    // The function's JSON as the client parses it: 15 significant digits survive JSON.parse exactly.
+    const current = JSON.parse('{"totals":[{"currency":"USD","n":2,"total":12345678901.25,"value":12345678901.25}]}') as Pick<RpcResult, "totals">;
+    const previous = JSON.parse('{"totals":[{"currency":"USD","n":1,"total":12345678901.23,"value":12345678901.23}]}') as Pick<RpcResult, "totals">;
+    const r = build({ metric: "orders.value", period: "this_month", compare: "previous_period" }, current, previous);
+    expect((r.fact.previous as { change: unknown[] }).change).toEqual([{ currency: "USD", absolute: 0.02, percent: 0 }]);
+    expect(build({ metric: "orders.value", period: "this_month", compare: "previous_period" }, { totals: [{ currency: "ALL", n: 2, total: 0.3, value: 0.3 }] },
+      { totals: [{ currency: "ALL", n: 1, total: 0.1, value: 0.1 }] }).fact.previous).toMatchObject({ change: [{ absolute: 0.2, percent: 200 }] });
+  });
+
+  it("a value beyond JavaScript's exact precision makes the result incomplete, never silently exact", () => {
+    const r = build({ metric: "orders.value", period: "this_month" }, { totals: [{ currency: "GBP", n: 1, total: 99999999999999.98, value: 99999999999999.98 }], gaps: { valuesBeyondExactPrecision: 1, ordersWithoutValue: 0 } });
+    expect(r.complete).toBe(false);
+    expect(r.reasons).toEqual(["gap:valuesBeyondExactPrecision"]);
+    expect(r.fact.gaps).toEqual({ valuesBeyondExactPrecision: 1 });
+    expect(r.datasets[0].dataset.provenance.partial).toBe(true);
+  });
+
+  it("never presents orders awaiting reconciliation as placed: not in the total, the status groups or the datasets", () => {
+    const r = build({ metric: "orders.count", period: "this_month", group_by: "status" }, { totals: [{ currency: null, n: 5, total: 5, value: 5 }],
+      groups: [{ key: "confirmed", currency: null, n: 3, total: 3, value: 3 }, { key: "submitted", currency: null, n: 2, total: 2, value: 2 }], groupCounts: { "": 2 },
+      pending: [{ currency: "ALL", n: 1, total: 700 }] });
+    expect(r.fact).toMatchObject({ total: 5, awaitingReconciliation: { orders: 1, meaning: expect.stringContaining("not in the total") } });
+    expect(JSON.stringify(r.datasets)).not.toContain("pending_reconciliation");
+    expect((r.datasets[0].dataset as { parts: { value: number }[] }).parts.reduce((a, p) => a + p.value, 0)).toBe(5);
+  });
+
+  it("gives text, metric, chart and table the same numbers for the same query", () => {
+    const day = (key: string, value: number) => ({ key, currency: null, n: value, total: value, value, partial: false });
+    const series = build({ metric: "orders.count", period: "last_n_days", days: 3, group_by: "day" }, { totals: [{ currency: null, n: 6, total: 6, value: 6 }], groups: [day("2026-12-09", 1), day("2026-12-10", 3), day("2026-12-11", 2)] });
+    const scalar = build({ metric: "orders.count", period: "last_n_days", days: 3 }, { totals: [{ currency: null, n: 6, total: 6, value: 6 }] });
+    const chart = series.datasets[0].dataset as { series: { values: number[] }[] };
+    expect(chart.series[0].values.reduce((a, b) => a + b, 0)).toBe(scalar.fact.total);
+    expect((series.fact.groups as { series: { values: number[] }[] }).series[0].values).toEqual(chart.series[0].values);
+    expect((scalar.datasets[0].dataset as { value: number }).value).toBe(scalar.fact.total);
+    const groups = [{ key: P1, label: "Puzzle", currency: "ALL", n: 2, total: 1500.5, value: 1500.5 }, { key: P2, label: "Filxhan", currency: "ALL", n: 1, total: 500.25, value: 500.25 }];
+    const table = build({ metric: "items.value", period: "this_month", group_by: "product" }, { totals: [{ currency: "ALL", n: 3, total: 2000.75, value: 2000.75 }], groups, groupCounts: { ALL: 2 } });
+    const rows = (table.fact.groups as { lines: { rows: { value: number; share: number }[] }[] }).lines[0].rows;
+    const records = table.datasets[0].dataset as unknown as { rows: { values: { value: number; share: number } }[] };
+    expect(records.rows.map(r => r.values.value)).toEqual(rows.map(r => r.value));
+    expect(records.rows.map(r => r.values.share)).toEqual(rows.map(r => r.share));
+    expect(rows.reduce((a, r) => a + r.value, 0)).toBeCloseTo((table.fact.total as { value: number }[])[0].value, 10);
+  });
 });

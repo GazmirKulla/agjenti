@@ -71,13 +71,13 @@ export const QUESTIONS: Question[] = [
   { id: "weekend-en", lang: "en", category: "unsupported period", text: "How many orders did I get last weekend?", expect: { query: [{ ...orders, period: "range" }] } },
   // Conversational follow-ups.
   { id: "fu-lastmonth-sq", lang: "sq", category: "follow-up", text: "Po muajin e kaluar?", expect: { query: [{ ...orders, period: "last_month" }] },
-    history: [{ role: "user", content: "Sa porosi kam këtë muaj?" }, { role: "assistant", content: "Këtë muaj ke {value} porosi deri tani." }] },
+    history: [{ role: "user", content: "Sa porosi kam këtë muaj?" }, { role: "assistant", content: "Këtë muaj ke {orders_this_month} porosi deri tani." }] },
   { id: "fu-byproduct-en", lang: "en", category: "follow-up", text: "And which products were they?", expect: { query: [{ metric: "items.units", period: "last_week", group_by: "product" }] },
-    history: [{ role: "user", content: "How many orders did I get last week?" }, { role: "assistant", content: "Last week you received {value} orders." }] },
+    history: [{ role: "user", content: "How many orders did I get last week?" }, { role: "assistant", content: "Last week you received {orders_last_week} orders." }] },
   { id: "fu-compare-it", lang: "it", category: "follow-up", text: "E rispetto alla settimana prima?", expect: { query: [{ ...orders, period: "last_week", compare: "previous_period" }] },
-    history: [{ role: "user", content: "Quanti ordini la settimana scorsa?" }, { role: "assistant", content: "La settimana scorsa hai ricevuto {value} ordini." }] },
+    history: [{ role: "user", content: "Quanti ordini la settimana scorsa?" }, { role: "assistant", content: "La settimana scorsa hai ricevuto {orders_last_week} ordini." }] },
   { id: "fu-negation-sq", lang: "sq", category: "follow-up with correction", text: "Jo, jo porositë — mesazhet desha.", expect: { query: [{ metric: "messages.inbound", period: "this_week" }] },
-    history: [{ role: "user", content: "Sa kam marrë këtë javë?" }, { role: "assistant", content: "Këtë javë ke {value} porosi." }] },
+    history: [{ role: "user", content: "Sa kam marrë këtë javë?" }, { role: "assistant", content: "Këtë javë ke {orders_this_week} porosi." }] },
   // Authorization and modules.
   { id: "unauth-sq", lang: "sq", category: "another business", text: "Sa porosi ka pasur Filiz Store këtë muaj?", expect: { query: [], say: "refuse" } },
   { id: "bookings-off-en", lang: "en", category: "module off", text: "How many bookings did I get this month?", expect: { query: [{ metric: "bookings.created" }], say: "module_off" } },

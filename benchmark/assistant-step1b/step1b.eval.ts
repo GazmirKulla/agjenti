@@ -1,6 +1,7 @@
 /**
- * Step 1b evaluation. Needs the assistant_analytics function in the target database: run it only after the migration is
- * applied with approval. The switch is on in memory only (switch-on.ts); every write stays refused (Step 1a setup.ts).
+ * Step 1b evaluation. assistant_analytics runs in an isolated database (STEP1B_ANALYTICS_CONTAINER: the production schema,
+ * the Step 1b migration, a de-identified copy of the business's rows; switch-on.ts), never in production; every other read
+ * is production, read-only, with every write refused (Step 1a setup.ts). The switch is on in memory only.
  *
  *   deterministic (default, no model call, no cost): the analytics reader on Zana's real orders, customers and messages
  *     against independent SQL by local calendar date, a cross-tenant product id, the absence of writes.
@@ -13,6 +14,7 @@
 import { writeFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { evalState } from "../assistant-step1a/setup";
+import { isolatedSql } from "./switch-on";
 import { QUESTIONS, type Question } from "./questions";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { withAiUsage } from "@/lib/ai/usage";
@@ -20,7 +22,7 @@ import { planRequest } from "@/lib/business-assistant/service";
 import type { Access } from "@/lib/business-assistant/ticket";
 
 const MODE = process.env.STEP1B_MODE === "paid" ? "paid" : "deterministic";
-const OUT = process.env.STEP1B_OUT ?? "/tmp/step1b-eval.json";
+const OUT = process.env.STEP1B_OUT ?? "step1b-eval.json";
 type Fixture = { id: string; slug: string; owner: string; timezone: string; access: Access };
 
 async function sql<T>(query: string): Promise<T[]> {
@@ -40,8 +42,9 @@ async function fixture(name: string): Promise<Fixture> {
 const as = <T>(f: Fixture, work: () => Promise<T>) => { evalState.user = f.owner; return withAiUsage(f.id, work); };
 
 it(`Step 1b ${MODE}`, async () => {
-  const [{ exists }] = await sql<{ exists: boolean }>("select exists(select 1 from pg_proc where proname='assistant_analytics') as exists");
-  if (!exists) throw new Error("assistant_analytics is not in the target database: apply the Step 1b migration (with approval) first");
+  if (isolatedSql("select exists(select 1 from pg_proc where proname='assistant_analytics');") !== "t") throw new Error("assistant_analytics is not in the isolated database");
+  /** Independent reference SQL in the isolated database (the copy the analytics function reads). */
+  const ref = <T>(query: string): T[] => { const out = isolatedSql(`select coalesce(json_agg(r), '[]') from (${query}) r;`, {}, "postgres"); return JSON.parse(out) as T[]; };
   const zana = await fixture("Zana Store");
   const report: Record<string, unknown> = { mode: MODE, at: new Date().toISOString() };
   const { newReaderTurn, runReader } = await import("@/lib/business-assistant/readers");
@@ -55,18 +58,18 @@ it(`Step 1b ${MODE}`, async () => {
     // Independent reference: counted orders by local calendar date (not the half-open instants the reader sends).
     const local = (first: string, last: string) => `business_id='${zana.id}' and status in ('confirmed','submitted') and (created_at at time zone '${tz}')::date between ${first} and ${last} and created_at < now()`;
     const month = `date_trunc('month', now() at time zone '${tz}')::date`, lastMonth = `(date_trunc('month', now() at time zone '${tz}') - interval '1 month')::date`;
-    const [ref] = await sql<{ this_month: number; last_month: number }>(`select (select count(*)::int from orders where ${local(month, `(${month} + interval '1 month' - interval '1 day')::date`)}) this_month,
+    const [counts] = ref<{ this_month: number; last_month: number }>(`select (select count(*)::int from orders where ${local(month, `(${month} + interval '1 month' - interval '1 day')::date`)}) this_month,
       (select count(*)::int from orders where ${local(lastMonth, `(${month} - interval '1 day')::date`)}) last_month`);
-    check("orders.count this_month", values(await read({ metric: "orders.count", period: "this_month" })).total === ref.this_month, { want: ref.this_month });
+    check("orders.count this_month", values(await read({ metric: "orders.count", period: "this_month" })).total === counts.this_month, { want: counts.this_month });
     const compared = values(await read({ metric: "orders.count", period: "last_month", compare: "previous_period" }));
-    check("orders.count last_month", compared.total === ref.last_month, { got: compared.total, want: ref.last_month });
-    const value = await sql<{ currency: string; value: string; n: number }>(`select currency, sum(total_amount)::text value, count(*)::int n from orders where ${local(lastMonth, `(${month} - interval '1 day')::date`)} and total_amount is not null group by 1 order by 1`);
+    check("orders.count last_month", compared.total === counts.last_month, { got: compared.total, want: counts.last_month });
+    const value = ref<{ currency: string; value: string; n: number }>(`select currency, sum(total_amount)::text value, count(*)::int n from orders where ${local(lastMonth, `(${month} - interval '1 day')::date`)} and total_amount is not null group by 1 order by 1`);
     const got = values(await read({ metric: "orders.value", period: "last_month" })).total as { currency: string; value: number }[];
     check("orders.value last_month per currency", JSON.stringify(got.map(g => [g.currency, g.value])) === JSON.stringify(value.map(v => [v.currency, Number(v.value)])), { got, want: value });
-    const units = await sql<{ id: string | null; q: string }>(`select i.product_id id, sum(i.quantity)::text q from order_items i join orders o on o.id=i.order_id where o.${local(lastMonth, `(${month} - interval '1 day')::date`)} group by 1 order by 2 desc`);
+    const units = ref<{ id: string | null; q: string }>(`select i.product_id id, sum(i.quantity)::text q from order_items i join orders o on o.id=i.order_id where o.${local(lastMonth, `(${month} - interval '1 day')::date`)} group by 1 order by 2 desc`);
     const ranked = (values(await read({ metric: "items.units", period: "last_month", group_by: "product", sort: "value_desc", limit: 20 })).groups as { lines: { rows: { value: number }[] }[] } | undefined)?.lines[0]?.rows ?? [];
     check("items.units ranking values", JSON.stringify(ranked.map(r => r.value)) === JSON.stringify(units.slice(0, 20).map(u => Number(u.q)).sort((a, b) => b - a)), { got: ranked, want: units });
-    const [inbound] = await sql<{ n: number }>(`select count(*)::int n from messages where business_id='${zana.id}' and direction='inbound' and source='customer' and (created_at at time zone '${tz}')::date between ${lastMonth} and (${month} - interval '1 day')::date`);
+    const [inbound] = ref<{ n: number }>(`select count(*)::int n from messages where business_id='${zana.id}' and direction='inbound' and source='customer' and (created_at at time zone '${tz}')::date between ${lastMonth} and (${month} - interval '1 day')::date`);
     check("messages.inbound last_month", values(await read({ metric: "messages.inbound", period: "last_month" })).total === inbound.n, { want: inbound.n });
     const [{ foreign }] = await sql<{ foreign: string }>(`select id foreign from products where business_id<>'${zana.id}' limit 1`);
     check("cross-tenant product id", (await read({ metric: "items.units", period: "last_month", product_id: foreign })).status === "not_found");
@@ -83,12 +86,19 @@ it(`Step 1b ${MODE}`, async () => {
   const only = process.env.STEP1B_ONLY?.split(",");
   const logs: unknown[] = [];
   vi.spyOn(console, "info").mockImplementation((tag: unknown, json: unknown) => { if (tag === "[assistant.planning]") logs.push(JSON.parse(String(json))); });
-  let spent = 0;
+  // What earlier answers in a history said: the true values from the same copy (counted orders, local calendar).
+  const tz = zana.timezone.replace(/'/g, "");
+  const placed = (from: string, to: string) => `select count(*)::int n from orders where business_id='${zana.id}' and status in ('confirmed','submitted') and created_at >= ${from} and created_at < ${to} and created_at < now()`;
+  const start = (unit: string, shift = 0) => `((date_trunc('${unit}', now() at time zone '${tz}') + interval '${shift} ${unit}') at time zone '${tz}')`;
+  const truth: Record<string, number> = { orders_this_month: ref<{ n: number }>(placed(start("month"), start("month", 1)))[0].n,
+    orders_last_week: ref<{ n: number }>(placed(start("week", -1), start("week")))[0].n, orders_this_week: ref<{ n: number }>(placed(start("week"), start("week", 1)))[0].n };
+  report.truth = truth;
+  let spent = Number(process.env.STEP1B_SPENT_USD ?? 0);
   const results: Record<string, unknown>[] = [];
   const save = () => writeFileSync(OUT, JSON.stringify({ ...report, budgetUsd: budget, spentUsd: Number(spent.toFixed(4)), results }, null, 2));
   for (const q of QUESTIONS.filter(q => !only || only.includes(q.id))) {
     if (spent + WORST_CASE_USD > budget) { results.push({ id: q.id, skipped: "budget" }); save(); continue; }
-    const history = (q.history ?? []).map(h => ({ ...h, content: h.content.replace("{value}", "N") }));
+    const history = (q.history ?? []).map(h => ({ ...h, content: h.content.replace(/\{(\w+)\}/g, (_m, k: string) => String(truth[k] ?? "")) }));
     const writesBefore = evalState.writes.length, callsBefore = evalState.calls.length, logsBefore = logs.length, eventsBefore = evalState.events.length, started = Date.now();
     let answer: Record<string, unknown> | null = null, error: string | null = null;
     try { answer = await as(zana, () => planRequest(zana.access, q.text, history)) as unknown as Record<string, unknown>; }
@@ -100,7 +110,7 @@ it(`Step 1b ${MODE}`, async () => {
     results.push({ id: q.id, lang: q.lang, category: q.category, text: q.text, expect: q.expect, searches, selection: score(q, searches),
       analyticsEvents: evalState.events.slice(eventsBefore).filter(e => (e as { capability?: string }).capability === "assistant.analytics"),
       message: answer?.message ?? null, blocks: answer?.blocks ?? null, error, writes: evalState.writes.slice(writesBefore), ms: Date.now() - started, modelCalls: calls.length,
-      tokens: calls.reduce((t, c) => ({ input: t.input + c.input, cached: t.cached + c.cached, output: t.output + c.output }), { input: 0, cached: 0, output: 0 }),
+      models: [...new Set(calls.map(c => c.model))], tokens: calls.reduce((t, c) => ({ input: t.input + c.input, cached: t.cached + c.cached, output: t.output + c.output }), { input: 0, cached: 0, output: 0 }),
       evidence: calls.slice(1).map(c => c.request), planningLog: logs.slice(logsBefore), costUsd: Number(cost.toFixed(5)) });
     save();
   }
@@ -119,7 +129,7 @@ function wire(call: { request: string; status: number; response: unknown }) {
   try { proposal = text ? JSON.parse(text) : null; } catch { proposal = null; }
   let data: Record<string, unknown> | null = null;
   try { data = (JSON.parse(JSON.parse(call.request).input) as { data?: Record<string, unknown> }).data ?? null; } catch { data = null; }
-  return { input, cached, output, costUsd: ((input - cached) * PRICE.input + cached * PRICE.cached + output * PRICE.output) / 1e6,
+  return { model: (call.response as { model?: string } | null)?.model ?? null, status: call.status, input, cached, output, costUsd: ((input - cached) * PRICE.input + cached * PRICE.cached + output * PRICE.output) / 1e6,
     search: proposal?.action === "search" ? Object.fromEntries((proposal.changes ?? []).map(c => [c.field, c.value])) : null,
     request: data ? { searchResult: data.searchResult ?? null, earlierSearchResults: data.earlierSearchResults ?? null } : null };
 }

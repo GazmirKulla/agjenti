@@ -9,6 +9,9 @@
 -- All fixture rows lie before 2026-12-11, so now() never changes a result.
 begin;
 set local timezone = 'UTC';
+-- Fixture rows go in with the tables' own triggers off (order numbering, stock, ownership guards are not under test),
+-- as agent_order_lines.sql does; the switch checks in section 12 run with triggers on.
+set local session_replication_role = replica;
 create temp table ids as select
   gen_random_uuid() a, gen_random_uuid() b, gen_random_uuid() admin,
   gen_random_uuid() p1, gen_random_uuid() p2, gen_random_uuid() p3, gen_random_uuid() pb,
@@ -46,11 +49,11 @@ insert into o values
   (20, 'b', 'vb', 'cb', 'confirmed', 'ALL', 5000, '2026-12-05T01:00:00Z'),          -- business B: never in A's results
   (21, 'b', null, 'cb', 'confirmed', 'ALL', 7000, '2026-11-30T16:00:00Z');          -- 1 Dec 01:00 in Tokyo
 create temp table oid as select n, gen_random_uuid() id from o;
-insert into public.orders(id, business_id, conversation_id, customer_id, status, currency, total_amount, created_at)
+insert into public.orders(id, business_id, conversation_id, customer_id, status, currency, total_amount, created_at, order_number)
 select oid.id, case o.business when 'a' then ids.a else ids.b end,
   case o.conv when 'v1' then ids.v1 when 'v2' then ids.v2 when 'vb' then ids.vb end,
   case o.cust when 'c1' then ids.c1 when 'c2' then ids.c2 when 'c3' then ids.c3 when 'cb' then ids.cb end,
-  o.status, o.currency, o.total, o.at from o join oid using (n), ids;
+  o.status, o.currency, o.total, o.at, 1000 + o.n from o join oid using (n), ids;
 -- Lines: order 1: P1 x2 @400; 2: P2 x1 @50 EUR; 3: P1 x1 @1500, P3 x1 @500; 4 (pending): P1 x5 @100; 5 (draft): P1 x9;
 -- 8: unlinked x3 @100, P3 x1 @null; 9: P2 x3 @500; 20 (B): P1 of A x4 (cross-tenant product id on B's own order).
 insert into public.order_items(order_id, product_id, quantity, unit_amount)
@@ -61,11 +64,12 @@ insert into public.messages(business_id, conversation_id, direction, source, cre
 select ids.a, case m.c when 'v1' then ids.v1 when 'v2' then ids.v2 end, m.d, m.s, m.at::timestamptz from ids,
  (values ('v1', 'inbound', 'customer', '2026-12-01T08:00:00Z'), ('v1', 'inbound', 'customer', '2026-12-01T09:00:00Z'),
   ('v2', 'inbound', 'customer', '2026-12-02T09:00:00Z'), ('v1', 'outbound', 'agent', '2026-12-01T08:01:00Z'),
-  ('v2', 'outbound', 'staff', '2026-12-02T09:05:00Z'), (null, 'inbound', 'customer', '2026-12-09T23:30:00Z')) m(c, d, s, at)
+  ('v2', 'outbound', 'staff', '2026-12-02T09:05:00Z'), ('v2', 'inbound', 'customer', '2026-12-09T23:30:00Z')) m(c, d, s, at)
 union all select ids.b, ids.vb, 'inbound', 'customer', '2026-12-02T09:00:00Z' from ids;
-insert into public.knowledge_requests(business_id, status, created_at) select ids.a, s, at::timestamptz from ids,
+insert into public.knowledge_requests(business_id, question, status, created_at) select ids.a, 'Pyetje sintetike', s, at::timestamptz from ids,
  (values ('open', '2026-12-02T10:00:00Z'), ('open', '2026-12-04T10:00:00Z'), ('answered', '2026-12-03T10:00:00Z'), ('dismissed', '2026-11-20T10:00:00Z')) k(s, at);
-insert into public.bookings(business_id, status, starts_at, created_at) select ids.a, s, st::timestamptz, cr::timestamptz from ids,
+insert into public.bookings(business_id, status, starts_at, ends_at, blocked_until, service_id, service_name, customer_name, created_at)
+ select ids.a, s, st::timestamptz, st::timestamptz + interval '1 hour', st::timestamptz + interval '1 hour', gen_random_uuid(), 'Shërbim', 'Klient', cr::timestamptz from ids,
  (values ('confirmed', '2026-12-20T10:00:00Z', '2026-12-02T10:00:00Z'), ('cancelled', '2026-12-04T10:00:00Z', '2026-12-01T10:00:00Z'),
   ('pending', '2027-01-05T10:00:00Z', '2026-12-09T10:00:00Z')) bk(s, st, cr);
 
@@ -153,7 +157,7 @@ select pg_temp.check('units ranking: P1 3, then a tie at 3 broken by name, then 
 select pg_temp.check('units: limit 1 returns one more to show the tie at the cut', (select to_jsonb(count(*)) from jsonb_array_elements(pg_temp.q(a, 'items.units', dec_from, dec_to, 'product', '{}', 'value_desc', 1)->'groups')), '2') from ids, per;
 select pg_temp.check('units gaps', pg_temp.q(a, 'items.units', dec_from, dec_to, 'product')->'gaps', '{"ordersWithoutLines": 1, "unlinkedLines": 1}') from ids, per;
 select pg_temp.check('line value per product per currency (reference)', (select jsonb_agg(jsonb_build_array(coalesce(g->>'label', g->>'key'), g->>'currency', (g->>'value')::numeric)) from jsonb_array_elements(pg_temp.q(a, 'items.value', dec_from, dec_to, 'product', '{}', 'value_desc')->'groups') g),
-  (select jsonb_agg(jsonb_build_array(coalesce(p.name, 'unlinked'), currency, v) order by currency, v desc, p.name nulls last) from (select i.product_id, r.currency, sum(i.quantity * i.unit_amount) v from public.order_items i join pg_temp.ref_orders('2026-12-01', '2026-12-31') r on r.id = i.order_id where i.unit_amount is not null group by 1, 2) x
+  (select jsonb_agg(jsonb_build_array(coalesce(p.name, 'unlinked'), x.currency, x.v) order by x.currency, x.v desc, p.name nulls last) from (select i.product_id, r.currency, sum(i.quantity * i.unit_amount) v from public.order_items i join pg_temp.ref_orders('2026-12-01', '2026-12-31') r on r.id = i.order_id where i.unit_amount is not null group by 1, 2) x
    left join public.products p on p.id = x.product_id)) from ids, per;
 select pg_temp.check('line value gaps: a line without price', pg_temp.q(a, 'items.value', dec_from, dec_to)->'gaps', '{"ordersWithoutLines": 1, "linesWithoutPrice": 1, "unlinkedLines": 1}') from ids, per;
 select pg_temp.check('product filter: P1 units only', pg_temp.q(a, 'items.units', dec_from, dec_to, null, jsonb_build_object('product_id', p1))->'totals'->0->'value', '3') from ids, per;
@@ -175,7 +179,7 @@ select pg_temp.check('ordering customers total = groups', pg_temp.q(a, 'customer
 
 -- 8. Messages, questions, bookings.
 select pg_temp.check('inbound messages by channel', (select jsonb_object_agg(g->>'key', (g->>'value')::int) from jsonb_array_elements(pg_temp.q(a, 'messages.inbound', dec_from, dec_to, 'channel')->'groups') g),
-  '{"instagram": 2, "none": 1, "whatsapp": 1}') from ids, per;
+  '{"instagram": 2, "whatsapp": 2}') from ids, per;
 select pg_temp.check('questions by status', (select jsonb_object_agg(g->>'key', (g->>'value')::int) from jsonb_array_elements(pg_temp.q(a, 'questions.asked', dec_from, dec_to, 'question_status')->'groups') g), '{"answered": 1, "open": 2}') from ids, per;
 select pg_temp.check('open questions filter', pg_temp.q(a, 'questions.asked', nov_from, dec_to, null, '{"question_status":"open"}')->'totals'->0->'n', '2') from ids, per;
 select pg_temp.check('bookings made in december', pg_temp.q(a, 'bookings.created', dec_from, dec_to)->'totals'->0->'n', '3') from ids, per;
@@ -192,6 +196,26 @@ select pg_temp.check('B december in Tokyo includes 1 Dec 01:00 local', pg_temp.q
 select pg_temp.check('B units ignore A''s product id on B''s line? no: counted on B only', pg_temp.q(b, 'items.units', '2026-12-01T00:00:00+09', '2027-01-01T00:00:00+09', null, '{}', null, 10, 'Asia/Tokyo')->'totals'->0->'value', '4') from ids;
 select pg_temp.check('B product label never shows A''s product name', (select jsonb_agg(coalesce(g->>'label', g->>'key')) from jsonb_array_elements(pg_temp.q(b, 'items.units', '2026-12-01T00:00:00+09', '2027-01-01T00:00:00+09', 'product', '{}', null, 10, 'Asia/Tokyo')->'groups') g), '["unlinked"]') from ids;
 
+-- 10b. Numbers as they leave the database: decimal sums exact in the JSON text, half-away rounding of averages, large
+-- totals, the 15-significant-digit limit of JavaScript numbers reported, rows after now and after a cut not counted.
+create temp table c as select gen_random_uuid() id;
+insert into public.businesses(id, name, slug, timezone, created_at) select id, 'C', 'analytics-c', 'Europe/Tirane', '2025-06-01T00:00:00Z' from c;
+insert into public.orders(business_id, status, currency, total_amount, created_at, order_number) select c.id, 'confirmed', v.cur, v.amount, v.at::timestamptz, 2000 + v.n from c,
+ (values (1, 'ALL', 0.10, '2026-10-05T10:00:00Z'), (2, 'ALL', 0.20, '2026-10-05T11:00:00Z'), (3, 'EUR', 0.01, '2026-10-06T10:00:00Z'), (4, 'EUR', 0.02, '2026-10-06T11:00:00Z'),
+  (5, 'USD', 12345678901.23, '2026-10-07T10:00:00Z'), (6, 'USD', 0.02, '2026-10-07T11:00:00Z'), (7, 'GBP', 99999999999999.99, '2026-10-08T10:00:00Z'),
+  (8, 'ALL', 1.00, '2026-10-10T13:00:00Z'), (9, 'ALL', 2.00, '2026-10-10T14:00:00Z')) v(n, cur, amount, at);
+-- A future row (clock skew, a bad import) is never counted in a period in progress.
+insert into public.orders(business_id, status, currency, total_amount, created_at, order_number) select c.id, 'confirmed', 'ALL', 5, now() + interval '1 hour', 2099 from c;
+create function pg_temp.num(p_metric text, p_from timestamptz, p_to timestamptz) returns jsonb language sql as $$
+  select public.assistant_analytics((select id from c), p_metric, p_from, p_to, 'Europe/Tirane', null, '{}', null, 10) $$;
+select pg_temp.check('decimal sum exact in JSON text (0.10 + 0.20)', to_jsonb((select t->>'value' from jsonb_array_elements(pg_temp.num('orders.value', '2026-10-05T00:00:00+02', '2026-10-06T00:00:00+02')->'totals') t)), '"0.30"');
+select pg_temp.check('large total exact in JSON text', to_jsonb((select t->>'value' from jsonb_array_elements(pg_temp.num('orders.value', '2026-10-07T00:00:00+02', '2026-10-08T00:00:00+02')->'totals') t)), '"12345678901.25"');
+select pg_temp.check('average rounds half away from zero (0.015 -> 0.02)', to_jsonb((select t->>'value' from jsonb_array_elements(pg_temp.num('orders.average', '2026-10-06T00:00:00+02', '2026-10-07T00:00:00+02')->'totals') t)), '"0.02"');
+select pg_temp.check('a value beyond 15 significant digits is reported', pg_temp.num('orders.value', '2026-10-08T00:00:00+02', '2026-10-09T00:00:00+02')->'gaps', '{"ordersWithoutValue": 0, "valuesBeyondExactPrecision": 1}');
+select pg_temp.check('values within 15 digits report no precision gap', pg_temp.num('orders.value', '2026-10-07T00:00:00+02', '2026-10-08T00:00:00+02')->'gaps', '{"ordersWithoutValue": 0}');
+select pg_temp.check('a period cut mid-day (elapsed comparison) counts only before the cut', pg_temp.num('orders.count', '2026-10-10T00:00:00+02', '2026-10-10T15:30:00+02')->'totals'->0->'n', '1');
+select pg_temp.check('in progress: counted until now, a future row left out', to_jsonb((select r->'totals' = '[]'::jsonb and (r->>'countedUntil')::timestamptz <= now() from (select pg_temp.num('orders.count', now() - interval '1 minute', now() + interval '1 day') r) x)), 'true');
+
 -- 11. Refusals: controlled codes, nothing computed.
 select pg_temp.fails('unknown metric', format('select pg_temp.q(%L, %L, now() - interval ''1 day'', now())', a, 'payments.collected'), 'analytics_unknown_metric') from ids;
 select pg_temp.fails('injected metric', format('select pg_temp.q(%L, %L, now() - interval ''1 day'', now())', a, 'orders.count; drop table public.orders'), 'analytics_unknown_metric') from ids;
@@ -207,6 +231,7 @@ select pg_temp.fails('another business''s customer', format('select pg_temp.q(%L
 select pg_temp.fails('changed time zone', format('select pg_temp.q(%L, ''orders.count'', now() - interval ''1 day'', now(), null, ''{}'', null, 10, ''UTC'')', a), 'analytics_timezone_changed') from ids;
 select pg_temp.fails('unknown business', format('select pg_temp.q(%L, ''orders.count'', now() - interval ''1 day'', now())', gen_random_uuid()), 'analytics_unknown_business');
 
+set local session_replication_role = origin;
 -- 12. Grants and the switch: only service_role may run it; the switch changes only through the admin function.
 select pg_temp.check('anon cannot execute', to_jsonb(has_function_privilege('anon', 'public.assistant_analytics(uuid,text,timestamptz,timestamptz,text,text,jsonb,text,integer)', 'execute')), 'false');
 select pg_temp.check('authenticated cannot execute', to_jsonb(has_function_privilege('authenticated', 'public.assistant_analytics(uuid,text,timestamptz,timestamptz,text,text,jsonb,text,integer)', 'execute')), 'false');

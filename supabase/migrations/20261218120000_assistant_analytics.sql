@@ -214,7 +214,10 @@ begin
         (select count(*) from ord where counted and not exists (select 1 from public.order_items i where i.order_id = ord.id)) end,
       'linesWithoutPrice', case when p_metric = 'items.value' then (select count(*) from lines where counted and unit_amount is null) end,
       'unlinkedLines', case when p_metric in ('items.units', 'items.value') then (select count(*) from lines where counted and product_name is null) end,
-      'ordersWithoutCustomer', case when p_metric = 'customers.ordering' then (select count(*) from ord where counted and customer_id is null) end)),
+      'ordersWithoutCustomer', case when p_metric = 'customers.ordering' then (select count(*) from ord where counted and customer_id is null) end,
+      -- A JSON number with more than 15 significant digits may not reach JavaScript exactly: reported, never shown as exact.
+      'valuesBeyondExactPrecision', nullif((select count(distinct x.v) from (select value as v from totals union all select total from totals union all select value from agg union all select total from agg) x
+        where x.v is not null and length(ltrim(translate(trim_scale(abs(x.v))::text, '.', ''), '0')) > 15), 0))),
     'groups', case when p_group is null then null when v_time then
         coalesce((select jsonb_agg(jsonb_build_object('key', k, 'currency', currency, 'n', n, 'total', total, 'value', value, 'partial', partial)
           order by currency nulls first, rn) from timed where p_sort is null or rn <= p_limit + 1), '[]')

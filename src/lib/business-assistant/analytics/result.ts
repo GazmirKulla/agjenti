@@ -163,7 +163,7 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   ranked: Map<string | null, { shown: Ranked[]; tieAtCut: boolean; of: number }>; complete: boolean }): AnalyticsDataset[] {
   const { def, args, period, current, previous, businessId, ranked } = input;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
-  const provenance = { reader: "analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
+  const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
   const resolved: AnalyticsDataset["resolved"] = { timezone: current.timezone, from: period.current.from, to: period.current.to, firstDay: period.current.firstDay,
     lastDay: period.current.lastDay, countedUntil: current.countedUntil,
     ...(period.previous && previous ? { previous: { from: period.previous.from, to: period.previous.to, firstDay: period.previous.firstDay, lastDay: period.previous.lastDay, comparison: period.previous.applied } } : {}) };

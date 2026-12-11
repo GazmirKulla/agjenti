@@ -246,6 +246,6 @@ describe("the analytics reader in the planner loop", () => {
     expect(out.datasets).toHaveLength(1);
     expect(Dataset.safeParse(out.datasets[0].dataset).success).toBe(true);
     expect(out.datasets[0]).toMatchObject({ query: { metric: "orders.count", group_by: "status" }, resolved: { timezone: "Europe/Tirane", firstDay: expect.stringMatching(/-01$/) },
-      dataset: { shape: "distribution", provenance: { reader: "analytics", businessId: BUSINESS }, parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", value: 2 }] } });
+      dataset: { shape: "distribution", provenance: { reader: "assistant.reader.analytics", businessId: BUSINESS }, parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", value: 2 }] } });
   });
 });
