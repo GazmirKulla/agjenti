@@ -19,6 +19,8 @@ export const runtime = "nodejs";
  * is written, and the stored reply is not changed.
  */
 const Body = z.strictObject({ dataset: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/), query: QueryDescriptor, change: QueryChange });
+/** The reader's outcomes this route records as its own exits (tracking/capabilities.ts). */
+const READ_POINTS: readonly string[] = ["read", "empty", "switched_off", "module_off", "not_found", "unavailable", "not_recorded"];
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request) {
@@ -48,6 +50,6 @@ export async function POST(request: Request) {
     catalogSource: membership.business.catalog_source, session: { slug, request } };
   const turn = newReaderTurn();
   const read = await runReader(access, "analytics", checked.args, turn);
-  track(read.status, read.reason?.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80));
+  track(READ_POINTS.includes(read.status) ? read.status : "unavailable", read.reason?.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80));
   return json({ status: read.status, complete: read.complete, ...(read.reason ? { reason: read.reason } : {}), datasets: Object.values(turn.datasets) });
 }

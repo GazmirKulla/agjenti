@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COMPARE_CHOICES, LIMIT_CHOICES, PERIOD_CHOICES, type QueryChange } from "@/lib/business-assistant/interaction-change";
-import { useInteraction } from "./interaction-adapter";
+import { latestOnly, useInteraction } from "./interaction-adapter";
 import { formattedCaption } from "@/lib/business-assistant/parse-reply";
 import { paragraphs } from "./rich-prose";
 import { DataChart } from "@/components/charts/data-chart";
@@ -268,24 +268,24 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
   const { slug, adapter } = useInteraction();
   const [change, setChange] = useState<QueryChange>({});
   const [state, setState] = useState<{ status: "idle" | "loading" | "error" | "empty" | "shown"; dataset?: Dataset; message?: string }>({ status: "idle" });
-  const latest = useRef(0);
+  const gate = useRef(latestOnly());
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const original = s.data[c.data];
   const read = (next: QueryChange) => {
     setChange(next);
-    if (!Object.keys(next).length) { controller.current?.abort(); setState({ status: "idle" }); return; }
-    const mine = ++latest.current;
+    if (!Object.keys(next).length) { gate.current.cancel(); controller.current?.abort(); setState({ status: "idle" }); return; }
+    const current = gate.current.start();
     controller.current?.abort();
     controller.current = new AbortController();
     setState(current => ({ ...current, status: "loading" }));
     adapter(slug, { dataset: c.data, query, change: next }, controller.current.signal).then(result => {
-      if (mine !== latest.current) return; // a newer change is on its way: this answer is stale
+      if (!current()) return; // a newer change is on its way: this answer is stale
       const found = result.status === "read" ? matching(original, result.datasets) : null;
       setState(found ? { status: "shown", dataset: found }
         : { status: "empty", message: result.status === "read" || result.status === "empty" ? "Asnjë e dhënë për këtë zgjedhje." : "Kjo e dhënë nuk lexohet dot tani." });
     }).catch((error: unknown) => {
-      if (mine !== latest.current || (error as { name?: string })?.name === "AbortError") return;
+      if (!current() || (error as { name?: string })?.name === "AbortError") return;
       setState({ status: "error", message: error instanceof Error ? error.message : "Nuk u lexua. Provo përsëri." });
     });
   };

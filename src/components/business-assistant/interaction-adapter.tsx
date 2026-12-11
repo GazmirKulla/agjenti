@@ -28,3 +28,9 @@ export function InteractionProvider({ slug, adapter, children }: { slug: string;
   return <Context.Provider value={{ slug, adapter: adapter ?? parent.adapter }}>{children}</Context.Provider>;
 }
 export const useInteraction = () => useContext(Context);
+
+/** Only the newest request counts: each call returns a check that stays true until a newer request starts. */
+export function latestOnly() {
+  let newest = 0;
+  return { start: () => { const mine = ++newest; return () => mine === newest; }, cancel: () => { newest++; } };
+}
