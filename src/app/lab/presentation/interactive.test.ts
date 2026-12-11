@@ -7,6 +7,7 @@ import { parseBlocks } from "@/lib/business-assistant/blocks";
 import { composedSurface } from "@/lib/presentation/composition";
 import { LAB_BUSINESS } from "@/lib/presentation/lab";
 import { readSurface } from "@/lib/presentation/validate";
+import { surfaceText } from "@/lib/presentation/text";
 import { INTERACTIVE_REPLIES, interactiveOffer } from "./lab-interactive";
 
 const { offer, queries } = interactiveOffer();
@@ -47,6 +48,18 @@ describe("Phase 3 controls in the composition", () => {
     const forged = { ...raw, queries: { daily: { reader: "analytics", args: { metric: "orders.value" }, signature: "0".repeat(64) } } };
     const out = composedSurface(forged, offer, LAB_BUSINESS, t => t, {});
     expect(out.ok && out.surface.queries).toBeFalsy();
+  });
+});
+
+describe("Phase 3 query descriptors stay on the server's side of the text", () => {
+  it("never puts a signed query or its arguments in the text that history, copying and the model read", () => {
+    const s = made("i5_period");
+    const signature = s.queries!.daily.signature;
+    const text = surfaceText(s as Parameters<typeof surfaceText>[0]);
+    expect(text.length).toBeGreaterThan(0);
+    expect(text).not.toContain(signature);
+    expect(text).not.toContain("orders.count");
+    expect(text).not.toContain("analytics");
   });
 });
 
