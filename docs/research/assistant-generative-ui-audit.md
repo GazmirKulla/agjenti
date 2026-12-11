@@ -1181,3 +1181,90 @@ Spent in total: $0.557 of $1.50 (smoke $0.009; runs $0.294 + $0.227; outcome rer
 - **Layout.** Checked on mobile (390 px, no horizontal scroll), on desktop, and in the light and dark themes. The Phase 0 chart still renders.
 - **Defect found.** A quote's reference was shown twice ("[2] [2]") when the model also wrote the conversation's cite marker. It is fixed locally by collapsing a repeated adjacent reference; the fix is not yet in main.
 - **Minor.** When more than 8 records are cited, a sentence listing 5 orders links only the first one that fits in the source list.
+
+### 19.15 Step 1b: analytics capability, local implementation and deterministic validation (2026-12-11) [V locally]
+
+Branch `feat/assistant-analytics` (worktree `.claude/worktrees/assistant-analytics`) from `origin/main` 48c86bb3 (Step 1a + the citation fix). Not merged, not deployed; the migration is **not applied** anywhere but a throwaway local cluster; the switch is off. The Generative UI worktree did not exist when this started; the baseline 48c86bb3 is the one to share.
+
+**Shape.** One more reader, `analytics`, in the Step 1a registry and loop: no new pipeline, no new stage, no extra model call. The model chooses a metric, a period and optional comparison, grouping, sort, limit and filters (flat typed fields, the same `readProposal` → contract → `searchIdentity` → `runReader` path as the other readers). The server resolves the period, runs fixed SQL, computes every derived number and returns one fact to the model plus protocol datasets kept on the turn (never sent to the model).
+
+| File | Role |
+|---|---|
+| `analytics/catalog.ts` | Server-owned metric catalog (pure; the client-importable contract uses its keys) |
+| `analytics/periods.ts` | Period resolution in the business time zone (`temporal-polyfill`, already a dependency) |
+| `reader-contracts.ts` | The `analytics` argument contract: enums from the catalog, typed numbers/dates, the metric's allowed dimensions and filters, the arguments its period needs |
+| `analytics/executor.ts` | Switch, time zone, period, RPC (current and previous in parallel, 8 s abort), controlled codes, membership re-check after the read |
+| `analytics/result.ts`, `analytics/decimal.ts` | Fact and datasets from the RPC result; exact differences, percentages and shares on scaled integers |
+| `supabase/migrations/20261218120000_assistant_analytics.sql` | `assistant_analytics(...)` (security definer, `service_role` only) and the `assistant_analytics` switch through `set_assistant_feature` |
+
+**Metric catalog v1.** Each entry carries meaning, source, module, dimensions, filters, unit, aggregation, additivity, completeness and exclusions (the file is the reference).
+
+| Key | Meaning | Module | Group by | Notes |
+|---|---|---|---|---|
+| `orders.count` | Orders placed (created): confirmed + submitted | orders | day, week, month, status, customer, channel, currency | draft/failed excluded and counted; pending_reconciliation apart |
+| `orders.value` | Sum of stated totals, per currency | orders | day, week, month, status, customer, channel | not collected, not realized; orders without a total reported |
+| `orders.average` | Sum ÷ orders with a total, per currency, rounded to cents | orders | day, week, month, status, channel | no orders → no average (null), never 0 |
+| `items.units` | Units on order lines per product | orders | day, week, month, product | orders without lines and unlinked lines reported |
+| `items.value` | Line value (qty × unit price) per product, per currency | orders | day, week, month, product | before discount, without delivery: does not add up to order value |
+| `customers.new` | Customers first recorded in the period | customers | day, week, month | first contact, not first order |
+| `customers.ordering` | Distinct customers with an order; first_time / returning | orders | customer_kind | returning = a counted order before the period |
+| `messages.inbound` | Messages customers sent | inbox | day, week, month, channel | |
+| `questions.asked` | Questions the knowledge could not answer, by current status | knowledge | day, week, month, question_status | "open customer questions" = filter status open |
+| `bookings.created` / `bookings.scheduled` | Bookings made / appointments starting in the period | bookings | day, week, month, booking_status | scheduled may lie ahead |
+| `payments.collected`, `revenue.realized` | **Unavailable: not_recorded** | — | — | orders carry no payment record (§19.4); answered honestly, no proxy |
+
+Product ids, customer ids, statuses (only `confirmed`, `submitted`, `pending_reconciliation`), channels, currencies and booking/question statuses are the only filters; an id must belong to the business (`analytics_filter_not_found` otherwise, the same as non-existent).
+
+**Periods.** today, yesterday, this_week / last_week (ISO, Monday), this_month / last_month, last_n_days (N days including today), range (both dates included, ≤ 366 days). Half-open `[from, to)` at local midnights; a daylight-saving day is 23 or 25 hours. A period that ends after now is `inProgress` and counted up to now (`countedUntil`). `previous_period`: the whole unit before (or the same number of days before); `previous_elapsed`: the same elapsed wall-clock span from the previous unit's start, cut at its end (31 March → all of February). For a finished period the result says `asked: previous_elapsed, comparison: previous_period` instead of changing it silently. Future periods are refused except for `bookings.scheduled`. The business time zone is `businesses.timezone`, the report's own; the function refuses a zone that changed between resolution and read.
+
+**Executor and SQL.**
+- Fixed SQL per metric in one function (branches gated by the metric key; no dynamic SQL, no model text in SQL). Inputs validated again in SQL (metric, group, sort, limit 1–20, period ≤ 366 days + 1 h, filter keys and values, UUIDs).
+- Rankings: value (desc or asc), then name, then key; competition ranks (1, 1, 3); one extra row per currency to show a tie at the cut (`tieAtCut`); `others` = total − shown for additive metrics.
+- Time series: every bucket generated (zeros filled for counts and sums, null for averages), partial first/last buckets marked.
+- Authorization: `operationActor` (fresh membership, the user's JWT) before the read, module from the route's workspace list, the switch, then the RPC with the route's business id only, then `operationActor` again; a membership removed during the read discards the result (`denied: membership_changed`).
+- Statement timeout: a `SET` on the function would not bound its own statement, so the bound is the client abort (8 s) plus bounded queries (business + period ≤ 366 days, existing indexes). Stated, not claimed as a server timeout.
+
+**Datasets for Generative UI (existing `protocol.ts`, unchanged).** No query count → `scalar` (with `previous`); money → one `scalar`/`series`/`records` per currency (never mixed); time grouping → `series` (current and, when compared, previous aligned by position); status-like counts → `distribution`; product/customer rankings → `records` (rows only for catalog ids; unlinked lines stay in the fact); money by a non-entity group → `series`. Each dataset is wrapped as `{ id: "an_<16 hex>", query, resolved: { timezone, from, to, firstDay, lastDay, countedUntil, previous? }, dataset }`; the id is stable for the same query and period. Every dataset is validated with `Dataset.safeParse`; one the protocol cannot hold stays text-only. Example (from `result.ts`, synthetic):
+
+```json
+{ "id": "an_2d683d6ebd544a69",
+  "query": { "metric": "items.units", "period": "this_month", "group_by": "product", "sort": "value_desc", "limit": 2 },
+  "resolved": { "timezone": "Europe/Tirane", "from": "2026-11-30T23:00:00Z", "to": "2026-12-31T23:00:00Z", "firstDay": "2026-12-01", "lastDay": "2026-12-31", "countedUntil": "2026-12-11T13:30:00Z" },
+  "dataset": { "shape": "records", "entity": "product", "total": 4, "label": "Njësi të porositura, 1 dhjetor 2026 – 31 dhjetor 2026",
+    "provenance": { "reader": "analytics", "businessId": "…", "generatedAt": "2026-12-11T13:30:00Z", "timezone": "Europe/Tirane", "partial": false },
+    "fields": [{ "key": "rank", "label": "#", "type": "count" }, { "key": "name", "label": "Produkti", "type": "text" }, { "key": "value", "label": "Njësi të porositura", "type": "count" }, { "key": "share", "label": "Pjesa", "type": "percent" }],
+    "rows": [{ "handle": "r1", "id": "4444…", "values": { "rank": 1, "name": "Puzzle", "value": 3, "share": 33.3 } }, { "handle": "r2", "id": "6666…", "values": { "rank": 2, "name": "Kuti", "value": 2, "share": 22.2 } }] } }
+```
+
+The model reads the matching fact: `{ metric, means, unit, period, total, previous: { comparison, total, change: { absolute, percent | null, why? } }, groups: { lines: [{ shown, of, rows: [{ rank, label, value, share }], tieAtCut?, others? }] }, awaitingReconciliation?, excluded?, gaps?, history? }`, cited as "Njësi të porositura · <period>" (reports page when that module is on).
+
+**Shared-contract change proposed, not made (coordinate with the Generative UI session).** `protocol.ts` has no place for the query and period of a dataset. Proposal, as §9.3: `Provenance.query?: { metric: string; period: string; compare?: string; group_by?: string; sort?: string; limit?: number; filters?: Record<string, string>; resolved: { timezone: string; from: string; to: string; firstDay: string; lastDay: string; countedUntil: string; previous?: { from: string; to: string; firstDay: string; lastDay: string; comparison: "previous_period" | "previous_elapsed" } } }` (optional, additive, no change to stored surfaces). Until then the envelope above carries it beside the dataset. Two further limits of the protocol, noted for that session: `series` values must be non-negative (a negative sum would make the dataset text-only), and `records` rows need a UUID (unlinked lines cannot be rows).
+
+**Deterministic validation (local).**
+- Golden SQL (`supabase/tests/assistant_analytics.sql`, throwaway PostgreSQL 17 with `fixtures/assistant_analytics_schema.sql` = production columns read 2026-12-11): **72/72** checks. Each metric against independent SQL counting by local calendar date, plus hand values: 1 Dec 00:30 local in December (30 Nov UTC), 30 Nov 23:30 local in November, the 2025→2026 year boundary, the DST day, ISO week buckets with partial ends, month buckets per currency, empty periods (no totals, no average, zero buckets), draft/failed excluded, pending apart, status filter, product and customer rankings with ties and the extra row, unlinked lines, line without price, first-time vs returning, messages by channel, questions, bookings (future appointments), cross-tenant isolation (B never in A, B's product label never shown), 13 refusals (unknown/injected metric, group, period, limit, filter key, draft filter, malformed id, foreign product, foreign customer, changed time zone, unknown business), grants (anon/authenticated false, service_role true) and the switch (off by default, admin only, change recorded, direct update refused). Two of my hand expectations were wrong at first (week 1 has 3 orders; Ana is returning); the function was right and the reference SQL agreed.
+- Unit and integration (`analytics/*.test.ts`): 46 tests. Periods (13): local midnights, weeks, month/year transitions, DST 23/25 h, elapsed comparison and its cut, explicit refusals, another zone. Result/decimal (15). Planner path (18): catalog offered with metrics and unavailable ones marked, route business and time zone used, cited reply, comparison with exact change, currencies apart, ranking with ties, not_recorded without a read, switch off, module off, contract repairs (grouping, filter, missing days), malicious output (business id, unknown/injected metric, SQL in an id, free-text period, draft filter: all refused before any read), future period, foreign product, membership removed before and during the read, staff, failed and slow reads (unavailable, never zero), repeated query in another order, protocol-valid datasets.
+- Full suite: 548 files, 4,299 tests pass (72 skipped as before). Two snapshot updates, both checked line by line: the capability registry (the new `assistant.analytics` capability and two reader exits, nothing else) and the 27 `plan-request` characterization hashes. For the latter, all 42 input hashes were recomputed on this branch and on a clean 48c86bb3 checkout with the `readers` key removed: identical, so the only input change is the new catalog entry.
+- AIB smoke 94 pass; TypeScript clean; ESLint clean on the touched areas (one pre-existing warning in `attention-understanding.ts`); `deps:check` reports only the `transcription.ts → openai` worktree artifact, identical on the baseline checkout; `next build` passes.
+
+**Performance (throwaway cluster, synthetic volume ~1,000× Zana: 24k orders, 96k lines, 500k messages for one business; production indexes; 366-day period; median of 5).** questions 2 ms; bookings, new customers, orders total/by channel/by day/by month/by week, ordering customers 11–19 ms; top customers 37 ms; top products by units 37 ms and by value 40 ms (535 ms before replacing a correlated label lookup with an aggregate); inbound messages by day 267 ms (the aggregation of ~250k rows; a partial `(business_id, created_at)` index only reached 235 ms, so no index is proposed). Comparisons run the two periods in parallel. Production today: 56 orders, 69 lines, 13k messages in total.
+
+**Tokens.** The analytics catalog adds ~5.1k characters (~1.3k tokens) to each planner request and the prompt ~0.8k characters; Step 1a requests averaged ~19k input tokens, so about +8% input per call. Facts are compact (a 366-day series is one array of numbers).
+
+**Observability.** `assistant.analytics` capability event per query (point = outcome, ref = metric key, durationMs = database read, reason = refusal code); `assistant.reader` gains `not_recorded` and `invalid`; the `[assistant.planning]` log adds dataset shapes and sizes. Codes and sizes only, never values or customer names.
+
+**Linguistic heuristics.** None added: meaning is the model's choice of a typed query; the server validates formats (currency code, UUID, ISO date, protocol keys). Pre-existing, in the touched flow and not language interpretation: `blank()` in `readers.ts` (empty-value forms), the server's own diagnostic-code prefixes in `service.ts`, the `.csv` file-name check for materials.
+
+**Model evaluation (prepared, not run: needs approval and the migration).** `benchmark/assistant-step1b/` reuses the Step 1a host (writes refused, non-admin owner fixture) with the switch on in memory only. 40 questions (sq 21 with typos and paraphrases, en 13, it 6): the nine previously failed ones, ambiguous periods and metrics, an unsupported "weekend", four conversational follow-ups (including a correction), another business, a module off, three "collected"/"realized" questions. Selection is graded automatically (an analytics search matching every field of an expected query); answers are graded by reading (C/P/R/X/U/T as §19.13), apart from calculation accuracy. Deterministic mode (no cost) checks the reader on Zana's real data against independent SQL. Estimated cost: ~$0.007 per question (Step 1a $0.0063, +8% input) → ~$0.30 per run; with a baseline run on 48c86bb3 and one targeted rerun, **≤ $0.75; proposed cap $1.00**. Spent so far: $0.
+
+**Known limitations.**
+- Payment collected and realized revenue are not recorded; they stay unavailable until the order lifecycle stores payment (coordination with `origin/claude/order-change-requests-wip`).
+- One grouping per query; previous values per group are not computed for categorical groups (only the previous total), because the previous period's top groups differ; per-group comparison would need a second, unbounded read.
+- `questions.asked` and bookings use the status as it is now. `customers.new` counts first contact, not first order. `items.value` excludes discounts and delivery fees.
+- No year periods or named weekdays; "last weekend" needs `range`.
+- The planner's own `timezone` input comes from the calendar settings (Europe/Tirane by default), not `businesses.timezone`; the analytics fact states its own zone. All production businesses use Europe/Tirane today (pre-existing, unrelated).
+- `business_report` (briefing, order chart) counts orders of every status, including draft and failed, so its order counts can differ from `orders.count` (pre-existing, unrelated; documented, not changed).
+- Not verified: the function on production data, the real model's query selection, owner-level UI acceptance.
+
+**Integration and rollback.** Order (§19.7): merge with the switch off (the reader returns `switched_off`; a missing column reads as off) → apply the migration (approval) → verify grants in production (`has_function_privilege` anon/authenticated = false) → run the deterministic mode on Zana (no cost) → paid selection eval (approval, ≤ $1.00) → switch on for one business (approval) → watch `assistant.analytics` in Shëndeti i Agjentit. Rollback: switch off per business (immediate). Code rollback: revert the branch commits; an unused function and column are harmless; full removal is in the migration header.
+
+**Step 1c dependencies and recommendations.** Interest readers (discoveries, `knowledge_requests`) must stay a separate kind with customer counts, never units; reuse `questions.asked` for the counted part and keep its label apart from `items.*`. A "products asked about vs sold" answer combines `items.units` with a discovery fact as two sources (§19.5). Per-product interest needs a product link in findings, which does not exist yet.
