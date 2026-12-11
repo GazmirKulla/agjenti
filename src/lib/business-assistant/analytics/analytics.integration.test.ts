@@ -237,15 +237,18 @@ describe("the analytics reader in the planner loop", () => {
     expect(inputOf(2).data.proposalRepair).toMatchObject({ diagnostic: "repeated_search" });
   });
 
-  it("produces datasets the presentation protocol accepts, each with its query and resolved period", async () => {
+  it("puts datasets the presentation protocol accepts on the turn, by a stable id, once per query", async () => {
     m.rpcResult.mockImplementation(() => rpc({ totals: [{ currency: null, n: 5, total: 5, value: 5 }], groupCounts: { "": 2 },
       groups: [{ key: "confirmed", currency: null, n: 3, total: 3, value: 3 }, { key: "submitted", currency: null, n: 2, total: 2, value: 2 }] }));
     const turnState = newReaderTurn();
     await runReader(access(), "analytics", { metric: "orders.count", period: "this_month", group_by: "status" }, turnState);
-    const out = { datasets: turnState.datasets };
-    expect(out.datasets).toHaveLength(1);
+    await runReader(access(), "analytics", { metric: "orders.count", period: "this_month", group_by: "status" }, turnState);
+    const ids = Object.keys(turnState.datasets);
+    expect(ids).toHaveLength(1);
+    expect(ids[0]).toMatch(/^an_[0-9a-f]{16}$/);
+    const out = { datasets: Object.values(turnState.datasets).map(dataset => ({ dataset })) };
     expect(Dataset.safeParse(out.datasets[0].dataset).success).toBe(true);
-    expect(out.datasets[0]).toMatchObject({ query: { metric: "orders.count", group_by: "status" }, resolved: { timezone: "Europe/Tirane", firstDay: expect.stringMatching(/-01$/) },
+    expect(out.datasets[0]).toMatchObject({
       dataset: { shape: "distribution", provenance: { reader: "assistant.reader.analytics", businessId: BUSINESS }, parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", value: 2 }] } });
   });
 });

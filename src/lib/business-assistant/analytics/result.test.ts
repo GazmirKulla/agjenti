@@ -132,6 +132,8 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(r.reasons).toEqual(["gap:ordersWithoutValue", "previous_before_business_start"]);
     expect(r.fact).toMatchObject({ gaps: { ordersWithoutValue: 1 }, awaitingReconciliation: { orders: 1, value: [{ currency: "ALL", value: 700 }] }, excluded: { draft: 1, failed: 1 },
       history: ["previous_before_business_start"], period: { inProgress: true } });
+    // The fact says the comparison reaches before the business existed; no dataset shows it as a change.
+    expect(r.datasets.every(d => !("previous" in d.dataset))).toBe(true);
     expect(r.datasets[0].dataset.provenance.partial).toBe(true);
   });
 

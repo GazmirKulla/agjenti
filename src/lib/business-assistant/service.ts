@@ -814,7 +814,7 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
     // Analytics datasets produced (Step 1b): shapes and sizes only, never values.
-    datasets: readers.datasets.map(d => [d.dataset.shape, JSON.stringify(d.dataset).length]) }));
+    datasets: Object.values(readers.datasets).map(d => [d.shape, JSON.stringify(d).length]) }));
 }
 
 async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {

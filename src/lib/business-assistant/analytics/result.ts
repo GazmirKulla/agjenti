@@ -27,14 +27,9 @@ export const RpcResult = z.object({
 export type RpcResult = z.infer<typeof RpcResult>;
 type Row = z.infer<typeof row>;
 
-/** A dataset with the query that produced it and the period it covers: what a presentation binds to and a control re-runs. */
-export type AnalyticsDataset = {
-  id: string;
-  query: AnalyticsArgs;
-  resolved: { timezone: string; from: string; to: string; firstDay: string; lastDay: string; countedUntil: string;
-    previous?: { from: string; to: string; firstDay: string; lastDay: string; comparison: "previous_period" | "previous_elapsed" } };
-  dataset: DatasetType;
-};
+/** A dataset and its id, stable for the same query and period (the turn's dataset key, so the same read is offered once).
+ * The query and the resolved period are in the reader's fact; the protocol needs neither to bind or render (§19.16). */
+export type AnalyticsDataset = { id: string; dataset: DatasetType };
 
 /** Labels of the keys a group can have: server constants, never stored text (except product and customer names). */
 const KEY_LABELS: Record<string, Record<string, string>> = {
@@ -155,7 +150,9 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
     ...(reasons.some(r => r.startsWith("business_") || r.startsWith("previous_before")) ? { history: reasons.filter(r => r.startsWith("business_") || r.startsWith("previous_before")) } : {}),
   };
 
-  const datasets = buildDatasets({ metric, def, args, period, current, previous, businessId, ranked, complete: !reasons.some(r => r.startsWith("gap:")) });
+  // A previous period that began before the business existed is not a comparison a metric may show as a change.
+  const datasets = buildDatasets({ metric, def, args, period, current, previous: reasons.includes("previous_before_business_start") ? undefined : previous, businessId, ranked,
+    complete: !reasons.some(r => r.startsWith("gap:")) });
   return { fact, complete: !reasons.length, reasons, datasets, mainId: datasets[0]?.id ?? datasetId([businessId, args, period.current.from]) };
 }
 
@@ -164,15 +161,12 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   const { def, args, period, current, previous, businessId, ranked } = input;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
   const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
-  const resolved: AnalyticsDataset["resolved"] = { timezone: current.timezone, from: period.current.from, to: period.current.to, firstDay: period.current.firstDay,
-    lastDay: period.current.lastDay, countedUntil: current.countedUntil,
-    ...(period.previous && previous ? { previous: { from: period.previous.from, to: period.previous.to, firstDay: period.previous.firstDay, lastDay: period.previous.lastDay, comparison: period.previous.applied } } : {}) };
   const title = `${def.label}, ${periodLabel(period.current.firstDay, period.current.lastDay)}`.slice(0, 200);
   const out: AnalyticsDataset[] = [];
   const push = (currency: string | null, dataset: unknown) => {
     const parsed = Dataset.safeParse(dataset);
     // A result the protocol cannot hold (more rows than it allows) stays text-only; the fact still carries it.
-    if (parsed.success) out.push({ id: datasetId([businessId, args, period.current.from, period.current.to, currency]), query: args, resolved, dataset: parsed.data });
+    if (parsed.success) out.push({ id: datasetId([businessId, args, period.current.from, period.current.to, currency]), dataset: parsed.data });
   };
   const currencies = money ? [...new Set([...current.totals.map(t => t.currency), ...(previous?.totals.map(t => t.currency) ?? [])])].sort() : [null];
   if (!group) {

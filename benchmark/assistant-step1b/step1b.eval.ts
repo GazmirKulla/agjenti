@@ -109,7 +109,7 @@ it(`Step 1b ${MODE}`, async () => {
     const searches = calls.flatMap(c => c.search ? [c.search] : []);
     results.push({ id: q.id, lang: q.lang, category: q.category, text: q.text, expect: q.expect, searches, selection: score(q, searches),
       analyticsEvents: evalState.events.slice(eventsBefore).filter(e => (e as { capability?: string }).capability === "assistant.analytics"),
-      message: answer?.message ?? null, blocks: answer?.blocks ?? null, error, writes: evalState.writes.slice(writesBefore), ms: Date.now() - started, modelCalls: calls.length,
+      message: answer?.message ?? null, blocks: answer?.blocks ?? null, error, raw: calls.map(c => c.raw), writes: evalState.writes.slice(writesBefore), ms: Date.now() - started, modelCalls: calls.length,
       models: [...new Set(calls.map(c => c.model))], tokens: calls.reduce((t, c) => ({ input: t.input + c.input, cached: t.cached + c.cached, output: t.output + c.output }), { input: 0, cached: 0, output: 0 }),
       evidence: calls.slice(1).map(c => c.request), planningLog: logs.slice(logsBefore), costUsd: Number(cost.toFixed(5)) });
     save();
@@ -130,6 +130,8 @@ function wire(call: { request: string; status: number; response: unknown }) {
   let data: Record<string, unknown> | null = null;
   try { data = (JSON.parse(JSON.parse(call.request).input) as { data?: Record<string, unknown> }).data ?? null; } catch { data = null; }
   return { model: (call.response as { model?: string } | null)?.model ?? null, status: call.status, input, cached, output, costUsd: ((input - cached) * PRICE.input + cached * PRICE.cached + output * PRICE.output) / 1e6,
+    // The proposal as the model wrote it (action, message, choices, changes): for diagnosing a refused proposal.
+    raw: proposal ? { action: proposal.action, choices: (proposal as { choices?: unknown }).choices, message: (proposal as { message?: unknown }).message } : text,
     search: proposal?.action === "search" ? Object.fromEntries((proposal.changes ?? []).map(c => [c.field, c.value])) : null,
     request: data ? { searchResult: data.searchResult ?? null, earlierSearchResults: data.earlierSearchResults ?? null } : null };
 }
