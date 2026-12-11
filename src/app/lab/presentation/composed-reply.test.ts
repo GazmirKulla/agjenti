@@ -70,6 +70,7 @@ describe("composed replies (Generative UI, synthetic lab offer)", () => {
 
   it("says when the data is incomplete", () => {
     expect(render(reply("g10_partial").message, surfaceOf("g10_partial"))).toContain("Të dhëna të paplota");
+    expect(render(reply("g10_partial").message, surfaceOf("g10_partial"))).toContain("të paktën");
   });
 
   it("describes the offer by ids, shapes, labels and bindable keys, without values", () => {

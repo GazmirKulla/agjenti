@@ -89,3 +89,4 @@ li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 
 .presentation-surface[data-narrative] .presentation-prose { max-inline-size: none; }
 /* In a reply a chart stays a figure in the text, not a page: bounded height, the shared chart's own controls. */
 .presentation-surface[data-narrative] .presentation-chart svg { max-height: 240px; }
+.presentation-partial { color: var(--warning); font-size: var(--ui-text-xs); font-weight: 600; }

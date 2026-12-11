@@ -15,6 +15,8 @@ import "./presentation-surface.css";
  * markup. Tables and charts are the Assistant's own components (Results, DataChart), so a version 2 surface looks
  * like the version 1 blocks around it.
  */
+/** In a distribution every part must be told apart: the brand accent is green like success, so parts use info for it. */
+const PART_TONE: Record<string, string> = { accent: "var(--info)", muted: "var(--ink-muted)", success: "var(--success)", warning: "var(--warning)", danger: "var(--danger)" };
 const TONE: Record<string, string> = { accent: "var(--accent)", muted: "var(--ink-muted)", success: "var(--success)", warning: "var(--warning)", danger: "var(--danger)" };
 type Props<T extends Component["type"]> = { c: Extract<Component, { type: T }>; s: Surface };
 const records = (s: Surface, key: string) => s.data[key] as DatasetOf<"records">;
@@ -26,6 +28,7 @@ function Metric({ c, s }: Props<"metric">) {
   return <div className="assistant-block-metrics presentation-metric"><div>
     <span>{d.label}</span>
     {d.value === null && d.note ? <small>{d.note}</small> : <strong>{formatValue(d.value, d.unit, d.currency)}</strong>}
+    {d.provenance.partial && d.value !== null && <small className="presentation-partial">Nga të dhëna të paplota</small>}
     {delta !== null && <small className="presentation-delta" data-direction={delta > 0 ? "up" : delta < 0 ? "down" : "flat"}>
       {formatChange(delta)} <span>nga periudha e mëparshme</span></small>}
   </div></div>;
@@ -50,9 +53,10 @@ function Status({ c, s }: Props<"status">) {
   const total = d.parts.reduce((sum, p) => sum + p.value, 0);
   return <section className="presentation-card" aria-label={d.label}>
     <span className="presentation-label">{d.label}</span>
-    <strong className="presentation-figure">{formatValue(total, "count")}</strong>
-    <div className="presentation-bar" aria-hidden="true">{d.parts.map(p => <i key={p.key} style={{ flexGrow: p.value, background: TONE[p.tone] }} />)}</div>
-    <ul className="presentation-legend">{d.parts.map(p => <li key={p.key}><b style={{ background: TONE[p.tone] }} aria-hidden="true" />{p.label}<span>{formatValue(p.value, "count")}</span></li>)}</ul>
+    {/* A total over a partial read is a lower bound, whatever the label says. */}
+    <strong className="presentation-figure">{d.provenance.partial && <small className="presentation-partial">të paktën </small>}{formatValue(total, "count")}</strong>
+    <div className="presentation-bar" aria-hidden="true">{d.parts.map(p => <i key={p.key} style={{ flexGrow: p.value, background: PART_TONE[p.tone] }} />)}</div>
+    <ul className="presentation-legend">{d.parts.map(p => <li key={p.key}><b style={{ background: PART_TONE[p.tone] }} aria-hidden="true" />{p.label}<span>{formatValue(p.value, "count")}</span></li>)}</ul>
   </section>;
 }
 

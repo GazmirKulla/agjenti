@@ -245,7 +245,7 @@ type Planning = {
   /** Step 1a: the evidence this turn's readers returned and what the turn cost (codes and numbers only, for tracking). */
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
-  surfaces: boolean; offered?: string[];
+  surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
 };
 /**
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
@@ -561,8 +561,8 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
 function composeReply(planning: Planning, proposal: Proposal): Surface | null {
   const raw = (proposal as { presentation?: unknown }).presentation;
   if (!planning.offered?.length) return null;
-  const track = (point: string, reason?: string) => void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
-    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]);
+  const track = (point: "composed" | "declined" | "rejected", reason?: string) => (planning.presentation = point, void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
+    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
   if (raw === null || raw === undefined) { track("declined"); return null; }
   const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId);
   if (!made.ok) { track("rejected", made.issues.slice(0, 3).map(i => i.code).join(",")); return null; }
@@ -858,7 +858,9 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
     tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
-    cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted }));
+    cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
+    // Generative UI: datasets offered on the last answer call and what became of the composition (codes only).
+    presentation: planning.offered ? { offered: planning.offered.length, outcome: planning.presentation ?? null } : null }));
 }
 
 async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {
