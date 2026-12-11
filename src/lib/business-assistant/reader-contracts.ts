@@ -38,7 +38,11 @@ const analyticsArgs = z.strictObject(analyticsFields).superRefine((a, ctx) => {
   if (a.period === "range" ? !a.from || !a.to : a.from !== undefined || a.to !== undefined) issue("from", a.period === "range" ? "range needs from and to (YYYY-MM-DD, both included)" : "from and to are only for range");
   const def = METRICS[a.metric];
   if (def.status !== "available") return;
-  if (a.group_by && !(def.dimensions as readonly string[]).includes(a.group_by)) issue("group_by", `${a.metric} groups by ${def.dimensions.join("|") || "nothing"}`);
+  if (a.group_by && !(def.dimensions as readonly string[]).includes(a.group_by)) {
+    // Which metrics do group so, from the catalog: the planner can choose one of them instead of giving up.
+    const others = METRIC_KEYS.filter(k => { const m = METRICS[k]; return m.status === "available" && (m.dimensions as readonly string[]).includes(a.group_by!); });
+    issue("group_by", `${a.metric} groups by ${def.dimensions.join("|") || "nothing"}; metrics that group by ${a.group_by}: ${others.join("|") || "none"}`);
+  }
   if ((a.sort || a.limit) && !a.group_by) issue("sort", "sort and limit rank groups: give group_by");
   for (const filter of FILTERS) if (a[filter] !== undefined && !(def.filters as readonly string[]).includes(filter)) issue(filter, `${a.metric} filters by ${def.filters.join("|") || "nothing"}`);
 });

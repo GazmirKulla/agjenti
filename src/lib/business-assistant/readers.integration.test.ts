@@ -223,3 +223,10 @@ it("tells the model the reader's own contract when an argument is outside it, so
   expect(repair.diagnostic).toContain("status");
   expect(inputOf(2).data.searchResult).toMatchObject({ kind: "lesson", status: "read" });
 });
+
+it("names the metrics that support a grouping when the chosen metric does not", async () => {
+  const { readerArgs } = await import("./readers");
+  const refused = readerArgs("analytics", { kind: "analytics", metric: "customers.ordering", period: "this_month", group_by: "customer" });
+  expect(refused.ok).toBe(false);
+  if (!refused.ok) expect(refused.reason).toMatch(/metrics that group by customer: orders\.count\|orders\.value/);
+});
