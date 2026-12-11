@@ -120,3 +120,13 @@ describe("Step 1a reader datasets", () => {
       parts: [{ key: "supports", value: 3 }, { key: "contradicts", value: 9 }, { key: "other", value: 11 }] });
   });
 });
+
+describe("Step 1b analytics datasets in the same composition pipeline", () => {
+  it("composes the analytics builder's ranking and period series, bound by their ids, with their provenance", () => {
+    const s = surfaceOf("g11_analytics");
+    const shapes = Object.values(s.data).map(d => d.shape).sort();
+    expect(shapes).toEqual(["records", "series"]);
+    expect(Object.values(s.data).every(d => d.provenance.businessId === LAB_BUSINESS && d.provenance.reader.length > 0)).toBe(true);
+    expect(s.narrative).toBe(true);
+  });
+});

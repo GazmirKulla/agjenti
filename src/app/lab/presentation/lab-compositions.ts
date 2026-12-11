@@ -9,6 +9,11 @@
 import type { Dataset } from "@/lib/presentation/protocol";
 import { collectDatasets } from "@/lib/business-assistant/reader-datasets";
 import { LAB_BUSINESS } from "@/lib/presentation/lab";
+import { Temporal } from "temporal-polyfill";
+import { METRICS, type AvailableMetric, type MetricKey } from "@/lib/business-assistant/analytics/catalog";
+import { resolvePeriod } from "@/lib/business-assistant/analytics/periods";
+import { buildResult, type RpcResult } from "@/lib/business-assistant/analytics/result";
+import type { AnalyticsArgs } from "@/lib/business-assistant/reader-contracts";
 
 const at = (reader: string, partial = false) => ({ reader, businessId: LAB_BUSINESS, generatedAt: "2026-12-11T09:30:00Z", timezone: "Europe/Tirane", partial, synthetic: true as const });
 const P = (n: number) => `5e7e7e7e-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
@@ -32,6 +37,34 @@ export const LAB_OFFER: Record<string, Dataset> = {
     { key: "submitted", label: "E përcjellë", tone: "accent", value: 30 }, { key: "printing", label: "Në printim", tone: "warning", value: 12 },
     { key: "delivered", label: "Dorëzuar", tone: "success", value: 6 }] },
 };
+
+/** Step 1b datasets from the production builder (analytics/result.ts) over invented RPC rows, marked synthetic. */
+function analyticsOffer(): Record<string, Dataset> {
+  const now = Temporal.Instant.from("2026-12-11T13:30:00Z");
+  const base: RpcResult = { timezone: "Europe/Tirane", businessSince: "2025-06-01T00:00:00Z", countedUntil: "2026-12-11T13:30:00Z", generatedAt: "2026-12-11T13:30:00Z",
+    totals: [], pending: null, excluded: null, gaps: {}, groups: null, groupCounts: null };
+  const build = (args: AnalyticsArgs, current: Partial<RpcResult>, previous?: Partial<RpcResult>) => {
+    const r = resolvePeriod({ period: args.period, days: args.days, from: args.from, to: args.to }, args.compare ?? "none", "Europe/Tirane", now);
+    if (!r.ok) return [];
+    return buildResult({ metric: args.metric as MetricKey, def: METRICS[args.metric as MetricKey] as AvailableMetric, args, period: r.period, businessId: LAB_BUSINESS,
+      current: { ...base, ...current }, ...(previous ? { previous: { ...base, ...previous } } : {}) }).datasets;
+  };
+  const P = (n: number) => `5e7e7e7e-0000-4000-8000-0000000003${String(n).padStart(2, "0")}`;
+  const g = (key: string, label: string, value: number) => ({ key, label, currency: null, n: value, total: value, value });
+  const day = (key: string, value: number) => ({ key, currency: null, n: value, total: value, value });
+  const datasets = [
+    ...build({ metric: "items.units", period: "this_month", group_by: "product", sort: "value_desc", limit: 4 },
+      { totals: [{ currency: null, n: 46, total: 46, value: 46 }], groups: [g(P(1), "Puzzle me Personazhe", 32), g(P(2), "Foto në Puzzle", 7), g(P(3), "Kornizë druri", 5), g(P(4), "Puzzle A3", 2)], groupCounts: { "": 4 } }),
+    ...build({ metric: "orders.count", period: "last_n_days", days: 7, group_by: "day", compare: "previous_period" },
+      { totals: [{ currency: null, n: 21, total: 21, value: 21 }], groups: ["05", "06", "07", "08", "09", "10", "11"].map((d, i) => day(`2026-12-${d}`, [2, 3, 1, 4, 3, 5, 3][i])) },
+      { totals: [{ currency: null, n: 15, total: 15, value: 15 }], groups: ["11-28", "11-29", "11-30", "12-01", "12-02", "12-03", "12-04"].map((d, i) => day(`2026-${d}`, [1, 2, 3, 2, 2, 3, 2][i])) }),
+  ];
+  const offer: Record<string, Dataset> = {};
+  for (const { id, dataset } of datasets) offer[id] = { ...dataset, provenance: { ...dataset.provenance, synthetic: true } } as Dataset;
+  return offer;
+}
+export const ANALYTICS_OFFER = analyticsOffer();
+const [RANKING, DAILY] = Object.keys(ANALYTICS_OFFER);
 
 type Composition = { root: string; components: Record<string, unknown>[] } | null;
 export type LabReply = { key: string; title: string; question: string; message: string; composition: Composition; offer?: Record<string, Dataset>; note: string };
@@ -91,6 +124,14 @@ export const LAB_REPLIES: LabReply[] = [
       { id: "items", type: "table", data: "order1060_items", fields: ["product", "quantity"], rows: null },
       { id: "total", type: "metric", data: "order1060_total", delta: false },
       { id: "tl", type: "timeline", data: "order1060_timeline" }]) },
+  { key: "g11_analytics", title: "11 · Analitika (Step 1b) e kompozuar", question: "Çfarë shitet më shumë dhe si shkuan porositë këtë javë?",
+    note: "Dataset-et i ndërton buildResult i Step 1b (renditja dhe seria me periudhën e mëparshme) nga rreshta sintetikë; kompozimi i lidh si çdo dataset tjetër.",
+    message: "Një produkt kryeson shitjet e muajit, dhe porositë e kësaj jave janë mbi javën e kaluar.", offer: ANALYTICS_OFFER, composition: c("root", [
+      { id: "root", type: "stack", direction: "vertical", children: ["p1", "rank", "p2", "trend"] },
+      { id: "p1", type: "prose", text: "**Puzzle me Personazhe** kryeson qartë shitjet e muajit." },
+      { id: "rank", type: "plot", data: RANKING, mark: "bar", category: "name", value: "value", rows: null },
+      { id: "p2", type: "prose", text: "Porositë e shtatë ditëve të fundit, krahasuar me shtatë ditët para tyre:" },
+      { id: "trend", type: "chart", data: DAILY, kind: "line" }]) },
   { key: "g9_invalid", title: "9 · Kompozim i pavlefshëm → tekst", question: "Si shkon muaji?", note: "Lidhje me një dataset që nuk u ofrua: kontrata e refuzon, përgjigjja mbetet tekst pa ndërprerje.",
     message: "Porositë janë rritur këtë muaj.", composition: c("root", [
       { id: "root", type: "stack", direction: "vertical", children: ["m"] },
@@ -101,6 +142,7 @@ export const LAB_REPLIES: LabReply[] = [
       { id: "p1", type: "prose", text: "Shumica e porosive të lexuara janë përcjellë. Lista që u lexua nuk është e plotë, ndaj numrat mund të jenë më të mëdhenj." },
       { id: "st", type: "status", data: "order_status" }]) },
 ];
+
 
 /** A synthetic order_detail output, shaped as readers.ts returns it, through the production dataset builder. */
 function orderOffer(): Record<string, Dataset> {
