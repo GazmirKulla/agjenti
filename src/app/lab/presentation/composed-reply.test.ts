@@ -151,3 +151,10 @@ describe("layout ids and placement as a model writes them (live check at Zana St
     expect(Object.keys(made.surface.data).sort()).toEqual(["month_customers", "month_orders"]);
   });
 });
+
+it("takes the one uncontained component as the root when the named root is missing, or stacks several", () => {
+  const one = composedSurface({ root: "missing", components: [{ id: "m", type: "metric", data: "month_orders", delta: true }] }, LAB_OFFER, LAB_BUSINESS);
+  expect(one.ok && one.surface.root).toBe("m");
+  const two = composedSurface({ root: "missing", components: [{ id: "p", type: "prose", text: "Muaji." }, { id: "m", type: "metric", data: "month_orders", delta: true }] }, LAB_OFFER, LAB_BUSINESS);
+  expect(two.ok && two.surface.components[0]).toEqual({ id: "root_stack", type: "stack", direction: "vertical", children: ["p", "m"] });
+});

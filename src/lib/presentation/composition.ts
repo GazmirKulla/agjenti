@@ -120,8 +120,20 @@ function normalizeLayout(raw: { root: string; components: Record<string, unknown
       shape.kind === "connector" ? { ...shape, from: String(shape.from), to: String(shape.to) } : shape);
     return out;
   });
-  const root = key(raw.root);
-  const byId = new Map(components.map(c => [c.id as string, c]));
+  let root = key(raw.root);
+  let byId = new Map(components.map(c => [c.id as string, c]));
+  // A root that names no component: the one component nothing contains becomes the root, or those top components
+  // are stacked vertically in the order they were written.
+  if (!byId.has(root)) {
+    const contained = new Set(components.flatMap(c => Array.isArray(c.children) ? c.children as string[] : []));
+    const tops = components.filter(c => !contained.has(c.id as string)).map(c => c.id as string);
+    if (tops.length === 1) root = tops[0];
+    else if (tops.length > 1) {
+      root = key("root_stack");
+      components.unshift({ id: root, type: "stack", direction: "vertical", children: tops });
+      byId = new Map(components.map(c => [c.id as string, c]));
+    }
+  }
   const placed = new Set<string>([root]);
   const visit = (id: string) => {
     const c = byId.get(id);
