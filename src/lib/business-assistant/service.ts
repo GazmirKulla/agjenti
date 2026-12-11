@@ -442,7 +442,7 @@ function repairProposal(planning: Planning, diagnostic: string, rejected: unknow
     : diagnostic === "search_limit" ? "This request has used all its searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what they do not contain."
     : diagnostic.startsWith("unsupported_search: ")
     ? "The server cannot run this search as asked (see diagnostic). Run a search the diagnostic allows only if it can answer the request; otherwise answer now with action clarify from data you already have, saying plainly what cannot be computed. Never present an unfiltered result as filtered."
-    : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations." };
+    : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or [])." };
 }
 
 /** One attempt's question to the model: the proposal it returns, or RETRY after a repair was added to the context. */
