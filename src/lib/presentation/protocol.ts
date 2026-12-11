@@ -75,6 +75,9 @@ export type DatasetShape = Dataset["shape"];
 export type DatasetOf<S extends DatasetShape> = Extract<Dataset, { shape: S }>;
 
 const id = key;
+/** Server-backed changes a component may offer on an analytics dataset (Phase 3): read again, never written. */
+export const ADJUST = ["period", "compare", "limit"] as const;
+const adjust = z.array(z.enum(ADJUST)).min(1).max(ADJUST.length).optional();
 const children = z.array(id).min(1).max(LIMITS.children);
 const coord = (max: number) => z.number().int().min(0).max(max);
 const FigureLabel = z.union([
@@ -96,16 +99,19 @@ export type Shape = z.infer<typeof Shape>;
 export const Component = z.discriminatedUnion("type", [
   z.strictObject({ id, type: z.literal("stack"), direction: z.enum(["vertical", "horizontal"]), children }),
   z.strictObject({ id, type: z.literal("grid"), columns: z.union([z.literal(2), z.literal(3), z.literal(4)]), children }),
-  z.strictObject({ id, type: z.literal("section"), heading: noDigits(LIMITS.heading).optional(), children }),
+  /** collapsed: shown closed under its heading, opened in place (a local control). */
+  z.strictObject({ id, type: z.literal("section"), heading: noDigits(LIMITS.heading).optional(), collapsed: z.boolean().optional(), children }),
   /** Model or server prose: rendered as text, never placed in a data slot. */
   z.strictObject({ id, type: z.literal("prose"), text: z.string().trim().min(1).max(LIMITS.prose) }),
-  z.strictObject({ id, type: z.literal("metric"), data: key, delta: z.boolean() }),
-  z.strictObject({ id, type: z.literal("chart"), data: key, kind: z.enum(["line", "bar"]) }),
+  z.strictObject({ id, type: z.literal("metric"), data: key, delta: z.boolean(), adjust }),
+  z.strictObject({ id, type: z.literal("chart"), data: key, kind: z.enum(["line", "bar"]), adjust }),
   z.strictObject({ id, type: z.literal("status"), data: key }),
-  z.strictObject({ id, type: z.literal("table"), data: key, fields: z.array(key).min(1).max(LIMITS.fields), rows: z.array(handle).max(LIMITS.rows).optional() }),
+  /** sort and filter: local controls over the rows already read; they never read more. */
+  z.strictObject({ id, type: z.literal("table"), data: key, fields: z.array(key).min(1).max(LIMITS.fields), rows: z.array(handle).max(LIMITS.rows).optional(),
+    sort: z.boolean().optional(), filter: z.boolean().optional(), adjust }),
   z.strictObject({ id, type: z.literal("comparison"), data: key, rows: z.array(handle).min(2).max(LIMITS.compared), fields: z.array(key).min(1).max(LIMITS.fields) }),
   /** A bounded plot grammar: marks encode a numeric field of bound rows; the renderer computes every scale. */
-  z.strictObject({ id, type: z.literal("plot"), data: key, mark: z.enum(["bar", "dot", "lollipop"]), category: key, value: key, rows: z.array(handle).max(LIMITS.rows).optional() }),
+  z.strictObject({ id, type: z.literal("plot"), data: key, mark: z.enum(["bar", "dot", "lollipop"]), category: key, value: key, rows: z.array(handle).max(LIMITS.rows).optional(), adjust }),
   z.strictObject({ id, type: z.literal("timeline"), data: key }),
   /** A graph laid out by the renderer (layers from the start node). */
   z.strictObject({ id, type: z.literal("diagram"), data: key }),
@@ -114,6 +120,13 @@ export const Component = z.discriminatedUnion("type", [
 ]);
 export type Component = z.infer<typeof Component>;
 export type ComponentType = Component["type"];
+
+export const QueryDescriptor = z.strictObject({
+  reader: z.literal("analytics"),
+  args: z.record(z.string().regex(/^[a-z_]{1,24}$/), z.union([z.string().max(80), z.number().finite()])),
+  signature: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type QueryDescriptor = z.infer<typeof QueryDescriptor>;
 
 export const Surface = z.strictObject({
   type: z.literal("surface"),
@@ -124,6 +137,9 @@ export const Surface = z.strictObject({
   /** The model composed it from the reply: its prose components carry the answer in reading order, so the panel
    * shows the surface in place of the message text (which stays as the plain form for history and other channels). */
   narrative: z.literal(true).optional(),
+  /** Phase 3: the server's own query behind an analytics dataset, signed for the business, so a control can read it
+   * again with another period, comparison or limit. Written by the server when it stores the reply; never by a model. */
+  queries: z.record(key, QueryDescriptor).optional(),
 });
 export type Surface = z.infer<typeof Surface>;
 

@@ -117,11 +117,11 @@ export const LAB_COMPOSITION = {
   root: "root",
   components: [
     { id: "root", type: "stack", direction: "vertical", children: ["head", "mix"] },
-    { id: "head", type: "section", heading: "Pamje e përzier", children: ["m_orders"] },
-    { id: "m_orders", type: "metric", data: "week_orders", delta: true },
+    { id: "head", type: "section", heading: "Pamje e përzier", collapsed: null, children: ["m_orders"] },
+    { id: "m_orders", type: "metric", data: "week_orders", delta: true, adjust: null },
     { id: "mix", type: "grid", columns: 2, children: ["dots", "stock"] },
-    { id: "dots", type: "plot", data: "products", mark: "dot", category: "name", value: "stock", rows: null },
-    { id: "stock", type: "table", data: "products", fields: ["name", "stock"], rows: ["r2", "r3"] },
+    { id: "dots", type: "plot", data: "products", mark: "dot", category: "name", value: "stock", rows: null, adjust: null },
+    { id: "stock", type: "table", data: "products", fields: ["name", "stock"], rows: ["r2", "r3"], sort: null, filter: null, adjust: null },
   ],
 };
 

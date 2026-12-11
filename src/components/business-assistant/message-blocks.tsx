@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import { DataChart } from "@/components/charts/data-chart";
 import { blockCaption, parseBlocks, type MetricsBlock } from "@/lib/business-assistant/blocks";
 import { PresentationSurface } from "./presentation-surface";
+import { InteractionProvider } from "./interaction-adapter";
 import { Results } from "./results-table";
 import { richTextPlain } from "@/lib/business-assistant/rich-text";
 import { paragraphs } from "./rich-prose";
@@ -49,7 +50,7 @@ export const AssistantMessageBody = memo(function AssistantMessageBody({ content
     {dataBlocks.map((block, i) => block.type === "metrics"
       ? <Metrics key={i} block={block} slug={slug} />
       : block.type === "chart" ? <div className="assistant-block" key={i}><DataChart data={block.chart} /></div>
-      : block.type === "surface" ? <PresentationSurface key={i} surface={block} />
+      : block.type === "surface" ? <InteractionProvider key={i} slug={slug}><PresentationSurface surface={block} /></InteractionProvider>
       : <Results key={i} block={block} />)}
   </>;
 });

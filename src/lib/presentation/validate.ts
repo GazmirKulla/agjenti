@@ -12,7 +12,7 @@ export type SurfaceRead = { ok: true; surface: Surface } | { ok: false; issues: 
 
 const childrenOf = (c: Component): string[] => "children" in c ? c.children : [];
 
-function checkBindings(component: Component, data: Record<string, Dataset>, issues: SurfaceIssue[]) {
+function checkBindings(component: Component, data: Record<string, Dataset>, issues: SurfaceIssue[], queries?: Surface["queries"]) {
   const at = component.id;
   if (component.type === "figure") {
     const ids = new Set<string>();
@@ -36,6 +36,7 @@ function checkBindings(component: Component, data: Record<string, Dataset>, issu
   }
   const accepts = ACCEPTS[component.type];
   if (!accepts || !("data" in component)) return;
+  if ("adjust" in component && component.adjust && !queries?.[component.data]) issues.push({ code: "adjust_without_query", at });
   const dataset = data[component.data];
   if (!dataset) return void issues.push({ code: "unbound", at });
   if (!accepts.includes(dataset.shape)) return void issues.push({ code: "shape_mismatch", at });
@@ -103,7 +104,8 @@ export function readSurface(raw: unknown, businessId: string): SurfaceRead {
   };
   if (byId.has(surface.root)) visit(surface.root, 1, new Set());
   for (const id of byId.keys()) if (!reached.has(id)) issues.push({ code: "unreachable", at: id });
-  for (const component of surface.components) checkBindings(component, surface.data, issues);
+  for (const component of surface.components) checkBindings(component, surface.data, issues, surface.queries);
+  for (const name of Object.keys(surface.queries ?? {})) if (!surface.data[name]) issues.push({ code: "query_unbound", at: name });
   return issues.length ? { ok: false, issues } : { ok: true, surface };
 }
 

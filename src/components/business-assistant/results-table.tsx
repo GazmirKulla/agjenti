@@ -23,7 +23,8 @@ function Rows({ block, rows }: { block: TableBlock; rows: TableRow[] }) {
 
 export function Results({ block }: { block: TableBlock }) {
   const [expanded, setExpanded] = useState(false);
-  const count = block.total === null ? `${block.rows.length} rreshta` : `${block.total} rezultate`;
+  // Shown rows against all matches: "10 nga 28" when fewer are shown than exist, never a count that reads as the whole.
+  const count = block.total === null ? `${block.rows.length} rreshta` : block.total > block.rows.length ? `${block.rows.length} nga ${block.total}` : `${block.total} rezultate`;
   const remainder = block.partial || (block.total !== null && block.total > block.rows.length);
   const note = [remainder && `Në këtë përgjigje janë përfshirë ${block.rows.length} rreshta.`, block.note].filter(Boolean).join(" ");
   return <section className="assistant-block" aria-label={block.title}>

@@ -12,6 +12,7 @@ import { readSurface } from "@/lib/presentation/validate";
 import { PresentationLab, type LabCase, type LabReplyCase } from "./lab";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
+import { INTERACTIVE_REPLIES, interactiveOffer, syntheticAnswers } from "./lab-interactive";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
 
@@ -65,7 +66,15 @@ export default async function PresentationLabPage({ searchParams }: { searchPara
       outcome: !r.composition ? "declined" : made!.ok ? "composed" : `rejected: ${made!.issues.map(i => i.code).join(", ")}` };
   });
   const answerSchemaBytes = bytes(modelJsonSchema(answerContract(LAB_OFFER)));
-  return <PresentationLab only={only} replies={replies} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
+  // Phase 3: replies with controls, composed with the lab's synthetic query descriptors; answers precomputed here.
+  const interactive = interactiveOffer();
+  const interactiveReplies: LabReplyCase[] = INTERACTIVE_REPLIES.map(r => {
+    const made = composedSurface(r.composition, interactive.offer, LAB_BUSINESS, t => t, interactive.queries);
+    const reply = formatOwnerReply(r.message, made.ok ? [made.surface] : [], LAB_BUSINESS);
+    return { key: r.key, title: r.title, question: r.question, note: r.note, message: reply.message, blocks: reply.blocks ?? [],
+      outcome: made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, ...(r.failFirst ? { failFirst: true } : {}) };
+  });
+  return <PresentationLab only={only} replies={replies} interactiveReplies={interactiveReplies} answers={syntheticAnswers()} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
     escape={read("escape", "Prozë me markup", "Skripti dhe imazhi shfaqen si tekst.", LAB_ESCAPE)}
     contract={{ schemaBytes: bytes(modelJsonSchema(contract)), literalRejected: !literal }} />;
 }
