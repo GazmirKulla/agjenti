@@ -1386,3 +1386,37 @@ be1c41d5) were combined on integration/analytics-genui. Details: docs/research/a
 - **Real-model evaluation:** Step 1b's earlier evaluation is in §19.16. The real-model evaluation of Generative UI is
   deferred, so composition stays off in production: `ASSISTANT_COMPOSITION` is unset, and `assistant_surfaces` on Zana
   Store keeps driving only the deterministic order report.
+
+### 19.18 Activation and live check at Zana Store (2026-12-11) [V in production, platform-admin session]
+
+At the owner's request, three things were turned on for Zana Store:
+- **Analytics** ("Analitika e Asistentit").
+- **Model composition.** The environment gate was removed (437fd90f), so composition now follows "Raporti i përbërë".
+- **`ASSISTANT_COMPOSITION=on` in Coolify.** The code no longer reads it.
+
+The check ran in the Assistant panel, with real model calls on real data. Each number was compared with SQL.
+
+| Shown in production | Result |
+|---|---|
+| Month metrics with the change from the month before | renders; the change carries the note that the period before started before the business had orders |
+| Period labels | end today for a period in progress |
+| Daily orders chart over 14 days (analytics series) | renders; every value matches SQL |
+| Product ranking by units / by value (tables per currency) | renders; units correct; **value in EUR wrong** (see below) |
+| Customer ranking by orders | renders with shared ranks and shares; matches SQL |
+| Order 1060: items, total, timeline | renders; "now" is the website status |
+| History reload | composed replies come back with surfaces and sources |
+
+**Fixed during the check** (each through the full `yarn build`, then deployed):
+- **Layout written by the model:** ids are normalized; a child placed twice keeps its first place; a missing root is recovered; a heading with digits is dropped.
+- **Prompt:** the old prompt said no other chart could be drawn. It now says visuals exist when datasets are offered, and that a chart over time needs a time-grouped read.
+- **Analytics dataset:** a total keeps the period before, with a note; a period in progress is labelled up to today.
+- **Planner signals:** the model is told how many searches are left; the analytics contract names the metrics that support a grouping.
+- **Order timeline:** labels say who recorded each change, and "now" is the order's state.
+- **Tracking:** rejection reasons and contract refusals are tracked with their path.
+
+**Open:**
+- **items.value is wrong for EUR website orders.** `order_items.unit_amount` holds the catalog price in ALL, while the order currency is EUR. Correcting it needs a change to the SQL function, which is a migration.
+- **The model often answers in plain text** unless a visual is asked for. This is allowed, but the visuals show less often than they could.
+- **The period before is left out of time series** when it starts before the business existed.
+- **Axis labels overlap** at the end of the shared chart.
+- **Not done:** an owner-level check, and a full real-model evaluation.
