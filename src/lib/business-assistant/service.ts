@@ -510,7 +510,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       return RETRY;
     }
     if (rawProposal && typeof rawProposal === "object" && e instanceof AssistantError) {
-      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" ? searchDiagnostic(rawProposal) : `invalid_proposal: ${e.message}`, rawProposal);
+      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" ? searchDiagnostic(planning, rawProposal) : `invalid_proposal: ${e.message}`, rawProposal);
       return RETRY;
     }
     if (e instanceof AssistantError) throw e;
@@ -524,13 +524,16 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
  * Why a search proposal was refused. A reader search outside its contract gets the reader's own contract and the
  * schema's issues (readerArgs), so the model can correct the argument; any other search keeps invalid_search.
  */
-function searchDiagnostic(raw: unknown): string {
+function searchDiagnostic(planning: Planning, raw: unknown): string {
   const changes = (raw as { changes?: unknown }).changes;
   if (!Array.isArray(changes)) return "invalid_search";
   const search = Object.fromEntries(changes.filter((c): c is { field: string; value: string } => typeof c?.field === "string" && typeof c?.value === "string").map(c => [c.field, c.value]));
   if (!isReaderKind(search.kind)) return "invalid_search";
   const checked = readerArgs(search.kind, search);
-  return checked.ok ? "invalid_search" : `unsupported_search: ${checked.reason}`;
+  if (checked.ok) return "invalid_search";
+  void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.reader", point: "invalid", mode: "live",
+    ref: String(search.kind).slice(0, 40), reason: `contract:${checked.field}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80) }]);
+  return `unsupported_search: ${checked.reason}`;
 }
 
 // Only the model-authored caption uses Markdown. Server outcomes and operation fields stay literal.
@@ -708,6 +711,9 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
   // A reader whose arguments do not fit its contract goes back to the model with the contract, like any invalid search.
   const checked = isReaderKind(search.kind) ? readerArgs(search.kind, search) : null;
   if (checked && !checked.ok) {
+    // Which argument its contract refused (the key only), so a refused read is visible in the reader's events.
+    void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.reader", point: "invalid", mode: "live",
+      ref: String(search.kind).slice(0, 40), reason: `contract:${checked.field}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80) }]);
     repairProposal(planning, `unsupported_search: ${checked.reason}`, proposal);
     return RETRY;
   }

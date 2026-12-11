@@ -353,12 +353,13 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
 export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
 
 /** The checked arguments, or the reason the model is told. */
-export function readerArgs(kind: string, search: Record<string, string>): { ok: true; args: unknown } | { ok: false; reason: string } {
+/** field: the first argument the contract refused (its key, or "arguments"), for tracking; never its value. */
+export function readerArgs(kind: string, search: Record<string, string>): { ok: true; args: unknown } | { ok: false; reason: string; field: string } {
   const reader = byKind.get(kind)!;
   const { kind: _kind, ...rest } = Object.fromEntries(Object.entries(search).filter(([, v]) => !blank(v)));
   void _kind;
   const parsed = reader.args.safeParse(rest);
-  return parsed.success ? { ok: true, args: parsed.data } : { ok: false, reason: `A ${kind} search takes ${JSON.stringify(readerCatalog({ modules: [reader.module] })
+  return parsed.success ? { ok: true, args: parsed.data } : { ok: false, field: String(parsed.error.issues[0]?.path[0] ?? (parsed.error.issues[0] as { keys?: string[] })?.keys?.[0] ?? "arguments").slice(0, 40), reason: `A ${kind} search takes ${JSON.stringify(readerCatalog({ modules: [reader.module] })
     .find(r => r.kind === kind)?.args ?? {})}; ${parsed.error.issues.map(i => `${i.path.join(".") || "arguments"}: ${i.message}`).join("; ")}`.slice(0, 1500) };
 }
 
