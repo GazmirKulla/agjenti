@@ -52,6 +52,24 @@ it("keeps its own unit price when the website gives none, and an item for a prod
   expect(added.changes.total).toBe(3400);
 });
 
+// Production, 2026-12-07 (P0, audit §19.19): an order priced in Agjenti at 2200 ALL was priced by the website at 25 EUR;
+// the line kept 2200, later read as 2200 EUR. A price in the old currency is never kept under the new one.
+it("a change of currency drops every line price the website does not give in the new one, and records the amounts before", () => {
+  const ordered = order({ items_amount: "2200", fulfillment_fee: "300", total_amount: "2500" });
+  const switched = websiteOrderChanges(ordered, whole({ currency: "EUR", lines: [{ productId: "ext-p1", variantId: "ext-v1", productName: "Puzzle", variantName: "A4", quantity: 1 }] }), 25, ids);
+  expect(switched.changes).toEqual({ currency: "EUR", total: 25,
+    lines: [{ product_id: "p1", product_name: "Puzzle", variant_id: "v1", variant: "A4", quantity: 1, unit: null, line_total: null, options: { format: "A4", theme: "McQueen" } }] });
+  expect(switched.before).toMatchObject({ currency: "ALL", total: 2500, itemsAmount: 2200, fee: 300, discount: null, lines: [{ unit: 2200 }] });
+
+  // The website's own price in the new currency is kept; quantities are never lost.
+  const euro = websiteOrderChanges(ordered, whole({ currency: "EUR", subtotal: 60,
+    lines: [{ productId: "ext-p1", variantId: "ext-v1", productName: "Puzzle", variantName: "A4", quantity: 3, unitAmount: 20 }] }), 63, ids);
+  expect(euro.changes).toMatchObject({ currency: "EUR", total: 63, itemsAmount: 60, lines: [{ unit: 20, quantity: 3, line_total: 60 }] });
+
+  // Same currency: a price the website does not give is still kept, and no line is rewritten.
+  expect(websiteOrderChanges(order(), whole({ lines: [{ productId: "ext-p1", variantId: "ext-v1", productName: "Puzzle", variantName: "A4", quantity: 1 }] }), 2200, ids).changes).toEqual({});
+});
+
 function db() {
   const from = (table: string) => {
     const q: Record<string, unknown> = {};

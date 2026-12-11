@@ -48,7 +48,7 @@ const ORDER_STATUSES = [
 ] as const;
 
 type OrderItemRow = {
-  id: string; quantity: number | string; unit_amount: number | string | null; options: Record<string, unknown> | null;
+  id: string; quantity: number | string; unit_amount: number | string | null; unit_currency?: string | null; options: Record<string, unknown> | null;
   position: number | null; products: { name: string } | null;
 };
 
@@ -57,13 +57,16 @@ function choiceLabel(key: string, fields: BusinessField[]) {
   const own = key.replace(/^(variant_|ask_)/, "");
   return fields.find(f => f.key === own)?.label ?? key;
 }
-/** Every item of the order in the order it was written, with its readable choices. */
-function orderLines(rows: OrderItemRow[] | null, fields: BusinessField[] = []) {
+/**
+ * Every item of the order in the order it was written, with its readable choices. A unit price recorded in another
+ * currency than the order's (the website priced the order again) is not shown as the order's: it is left out.
+ */
+function orderLines(rows: OrderItemRow[] | null, fields: BusinessField[] = [], currency?: string | null) {
   return [...(rows ?? [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     .map((row) => {
       const quantity = Number(row.quantity);
-      const unit = row.unit_amount == null ? null : Number(row.unit_amount);
+      const unit = row.unit_amount == null || (row.unit_currency && currency && row.unit_currency !== currency) ? null : Number(row.unit_amount);
       const choices = Object.entries(row.options ?? {})
         .filter(([key]) => key !== "website_product")
         .filter(([, value]) => ["string", "number", "boolean"].includes(typeof value) && String(value).trim())
@@ -107,7 +110,7 @@ export default async function OrdersPage({
       const query = db.from("orders").select(columns).eq("business_id", businessId);
       return id ? query.eq("id", id).limit(1) : query.order("created_at", { ascending: false }).limit(1000);
     };
-    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,external_removed_at,external_order_number,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,options,position,products(name))");
+    const result = await scoped("id,order_number,status,total_amount,currency,external_order_id,external_system,external_status,external_status_label,external_removed_at,external_order_number,created_at,order_submissions(rejection,status,external_order_id),items_amount,fulfillment_fee,discount_amount,discount:payload->discount,fulfillment,payment,fulfillment_delivery:delivery,delivery:payload->customer,note:payload->note,customers(display_name,username,phone),conversations(id,business_id,participant_avatar_path,participant_avatar_checked_at),order_items(id,quantity,unit_amount,unit_currency,options,position,products(name))");
     type Orders = NonNullable<typeof result.data>;
     if (!result.error) return result.data;
     // Older schemas lack the submission rejection and fulfillment fields.
@@ -176,7 +179,7 @@ export default async function OrdersPage({
           const avatarUrl = conversation?.business_id === access.business.id
             ? participantAvatarUrl(access.business.id, conversation.id, conversation.participant_avatar_path, conversation.participant_avatar_checked_at)
             : null;
-          const items = orderLines(o.order_items as unknown as OrderItemRow[] | null, productFields);
+          const items = orderLines(o.order_items as unknown as OrderItemRow[] | null, productFields, o.currency);
           // What this order was saved and sent with; the customer card may have changed since.
           const delivery = orderDelivery({ customer: o.delivery });
           // How the order is delivered and paid, as the customer confirmed it (orders placed with Dorëzimi dhe pagesa).

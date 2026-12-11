@@ -10,7 +10,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 process.loadEnvFile(new URL('../../../.env.local', import.meta.url));
 const q = async query => { const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/pg/query`, { method: 'POST', headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
   Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) }); if (!r.ok) throw new Error(await r.text()); return r.json(); };
-const TABLES = ['businesses', 'business_users', 'platform_admins', 'capability_events', 'products', 'customers', 'conversations', 'orders', 'order_items', 'messages', 'knowledge_requests', 'bookings', 'business_usage'];
+// EXTRA_TABLES / EXTRA_FUNCTIONS (comma-separated): further objects a later migration reads or changes.
+const extra = name => (process.env[name] ?? '').split(',').map(x => x.trim()).filter(x => /^[a-z_][a-z0-9_]*$/.test(x));
+const TABLES = ['businesses', 'business_users', 'platform_admins', 'capability_events', 'products', 'customers', 'conversations', 'orders', 'order_items', 'messages', 'knowledge_requests', 'bookings', 'business_usage', ...extra('EXTRA_TABLES')];
+const FUNCTIONS = ['set_assistant_feature', 'guard_assistant_features', 'current_user_module_allowed', 'business_module_allowed', 'assistant_analytics', 'business_report', ...extra('EXTRA_FUNCTIONS')];
 const list = TABLES.map(t => `'${t}'`).join(',');
 const out = ['set check_function_bodies = off;', "set client_min_messages = warning;"];
 // Extensions as installed in production (same schema); ones the image lacks are reported by the load.
@@ -47,7 +50,7 @@ for (const c of cons) {
 // Indexes not backing constraints.
 for (const i of await q(`select pg_get_indexdef(i.indexrelid) def from pg_index i join pg_class c on c.oid=i.indrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in (${list}) and not exists (select 1 from pg_constraint con where con.conindid=i.indexrelid)`)) out.push(`${i.def};`);
 // Functions: trigger functions on these tables, the switch functions and the module checks, as defined in production.
-const fns = await q(`select distinct p.oid, p.proname, pg_get_functiondef(p.oid) def from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (p.oid in (select tgfoid from pg_trigger tg join pg_class c on c.oid=tg.tgrelid join pg_namespace cn on cn.oid=c.relnamespace where cn.nspname='public' and c.relname in (${list}) and not tg.tgisinternal) or p.proname in ('set_assistant_feature','guard_assistant_features','current_user_module_allowed','business_module_allowed','assistant_analytics','business_report'))`);
+const fns = await q(`select distinct p.oid, p.proname, pg_get_functiondef(p.oid) def from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (p.oid in (select tgfoid from pg_trigger tg join pg_class c on c.oid=tg.tgrelid join pg_namespace cn on cn.oid=c.relnamespace where cn.nspname='public' and c.relname in (${list}) and not tg.tgisinternal) or p.proname in (${FUNCTIONS.map(f => `'${f}'`).join(',')}))`);
 for (const f of fns) out.push(`${f.def};`);
 // Triggers.
 for (const tg of await q(`select pg_get_triggerdef(tg.oid) def from pg_trigger tg join pg_class c on c.oid=tg.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in (${list}) and not tg.tgisinternal`)) out.push(`${tg.def};`);

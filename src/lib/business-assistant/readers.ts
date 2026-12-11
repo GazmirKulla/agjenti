@@ -281,7 +281,8 @@ const analytics: Reader<AnalyticsArgs> = {
   kind: "analytics", module: READER_CONTRACTS.analytics.module, authorize: "operation", args: READER_CONTRACTS.analytics.args as z.ZodType<AnalyticsArgs>, about: READER_CONTRACTS.analytics.about,
   moduleFor: args => { const def = METRICS[args.metric as MetricKey]; return isAvailable(def) ? def.module : null; },
   describe: access => ({ metrics: Object.fromEntries(Object.entries(METRICS).map(([key, def]) => [key, isAvailable(def)
-    ? { about: def.about, unit: def.unit, groupBy: def.dimensions, filters: def.filters, ...(access.modules.includes(def.module) ? {} : { off: "module_off" }) }
+    ? { about: def.about, unit: def.unit, groupBy: def.dimensions, filters: def.filters, ...(def.evidence === "ai_reading" ? { evidence: "ai_reading" } : {}),
+      ...(access.modules.includes(def.module) ? {} : { off: "module_off" }) }
     : { about: def.about, unavailable: "not_recorded" }])),
     periods: "today, yesterday, this_week and last_week (Monday to Sunday), this_month, last_month, last_n_days with days (the last N days including today), range with from and to (dates, both included); all in the business time zone; a period in progress counts up to now",
     compare: "previous_period: the whole period before; previous_elapsed: the same elapsed part of the period before (this month so far against the same days of last month)" }),

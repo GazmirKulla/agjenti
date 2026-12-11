@@ -215,7 +215,7 @@ export async function readOrderChanges(businessId: string, orderId: string) {
   const { data: rows, error: historyError } = await db.from("order_changes").select("change_id,source,status,external,before,changes,error,created_at")
     .eq("business_id", businessId).eq("order_id", orderId).order("created_at", { ascending: false }).limit(10);
   if (historyError) throw new Error("order_unavailable");
-  const { data: items, error: itemsError } = await db.from("order_items").select("product_id,variant_id,quantity,unit_amount,selection,position")
+  const { data: items, error: itemsError } = await db.from("order_items").select("product_id,variant_id,quantity,unit_amount,unit_currency,selection,position")
     .eq("order_id", orderId).order("position", { ascending: true, nullsFirst: true });
   if (itemsError) throw new Error("order_unavailable");
   // The items' products as the order form shows them, so staff change them with the same choices.
@@ -242,7 +242,8 @@ export async function readOrderChanges(businessId: string, orderId: string) {
       payment: (order.payment ?? null) as Record<string, unknown> | null, fee: order.fulfillment_fee == null ? null : Number(order.fulfillment_fee),
       items: order.items_amount == null ? null : Number(order.items_amount) } : null,
     lines: (items ?? []).map((item) => ({ productId: item.product_id as string | null, variantId: item.variant_id as string | null,
-      quantity: Number(item.quantity), unitAmount: item.unit_amount == null ? null : Number(item.unit_amount),
+      quantity: Number(item.quantity), // A unit price recorded in another currency than the order's (the website priced it again) is not the order's.
+      unitAmount: item.unit_amount == null || (item.unit_currency && order.currency && item.unit_currency !== order.currency) ? null : Number(item.unit_amount),
       selection: (item.selection ?? null) as ManualOrderLine["selection"] })),
     /** Products of the items that can still be ordered (null when the catalog could not be read). */
     products: products ?? [],
