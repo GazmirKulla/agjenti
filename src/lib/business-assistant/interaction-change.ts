@@ -46,3 +46,6 @@ export const COMPARE_CHOICES: { label: string; value: (typeof COMPARES)[number] 
   { label: "Me të njëjtat ditë më parë", value: "previous_elapsed" },
 ];
 export const LIMIT_CHOICES = [5, 10, 20] as const;
+
+/** A change as a lookup key, the same however its fields were set (the lab's synthetic adapter, tests). */
+export const changeKey = (change: QueryChange) => JSON.stringify(Object.keys(change).sort().map(k => [k, change[k as keyof QueryChange]]));

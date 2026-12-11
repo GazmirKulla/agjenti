@@ -30,7 +30,13 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const x = (i: number) => left + step * (i + .5);
   const y = (v: number) => base - (v / max) * (base - top);
   const selectedIndex = categories.findIndex(c => c.key === selected);
-  const ticks = axisTicks(n, narrow ? 4 : 7);
+  // As many labels as fit their width: about 6.3 units a character at 11px (10.6 at the phone size), plus a gap.
+  const longest = Math.max(1, ...categories.map(c => c.label.length));
+  const charWidth = narrow ? 10.6 : 6.3;
+  const fit = Math.max(2, Math.floor((right - left) / (longest * charWidth + 16)));
+  // Centred under its point, unless that would cut it at the edge of the drawing (0–740).
+  const anchor = (at: number, width: number) => at - width / 2 < 0 ? "start" : at + width / 2 > 740 ? "end" : "middle";
+  const ticks = axisTicks(n, Math.min(narrow ? 4 : 7, fit));
   const detail = selectedIndex < 0 ? null : `${categories[selectedIndex].label}: ${series.map(s => `${s.label} ${shown(s.values[selectedIndex])}`).join(" · ")}`;
   const summary = !n ? "Asnjë e dhënë në këtë periudhë." : !values.length ? "Të dhënat nuk disponohen për këtë periudhë." : values.every(v => v === 0) ? "Asnjë aktivitet i regjistruar në këtë periudhë." : null;
   return <section className={`data-chart${compact ? " data-chart-compact" : ""}`} aria-label={chart.title}>
@@ -69,7 +75,7 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
             return value === null || value === 0 ? null : <rect key={s.key} x={x(i) - step * .35 + (chart.kind === "bar" ? si * width : 0)} y={y(chart.kind === "stacked" ? stacked : value)} width={Math.max(.5, width - 1)} height={y(chart.kind === "stacked" ? bottom : 0) - y(chart.kind === "stacked" ? stacked : value)} fill={palette[si]} />;
           })}
           <rect x={left + i * step} y={top} width={step} height={base - top} fill="transparent" />
-          {ticks.has(i) && <text x={x(i)} y={224} textAnchor={i === 0 && n > 1 ? "start" : i === n - 1 && n > 1 ? "end" : "middle"}>{c.label}</text>}
+          {ticks.has(i) && <text x={x(i)} y={224} textAnchor={anchor(x(i), c.label.length * charWidth)}>{c.label}</text>}
         </g>;
       })}
     </svg>}
@@ -92,7 +98,7 @@ export function axisTicks(n: number, count: number): Set<number> {
   for (let i = 0; i < n; i += stride) ticks.add(i);
   const last = n - 1;
   const before = [...ticks].filter(i => i < last).pop();
-  if (before !== undefined && before > 0 && last - before < stride * 0.75) ticks.delete(before);
+  if (before !== undefined && before > 0 && last - before < stride) ticks.delete(before);
   ticks.add(last);
   return ticks;
 }

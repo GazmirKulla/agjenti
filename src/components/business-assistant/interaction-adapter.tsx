@@ -22,7 +22,9 @@ export const routeAdapter: InteractionAdapter = async (slug, read, signal) => {
 };
 
 const Context = createContext<{ slug: string; adapter: InteractionAdapter }>({ slug: "", adapter: routeAdapter });
-export function InteractionProvider({ slug, adapter = routeAdapter, children }: { slug: string; adapter?: InteractionAdapter; children: ReactNode }) {
-  return <Context.Provider value={{ slug, adapter }}>{children}</Context.Provider>;
+/** Without an adapter of its own it keeps the one around it (the lab's synthetic one), else the route. */
+export function InteractionProvider({ slug, adapter, children }: { slug: string; adapter?: InteractionAdapter; children: ReactNode }) {
+  const parent = useContext(Context);
+  return <Context.Provider value={{ slug, adapter: adapter ?? parent.adapter }}>{children}</Context.Provider>;
 }
 export const useInteraction = () => useContext(Context);

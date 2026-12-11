@@ -149,8 +149,8 @@ function normalizeLayout(raw: { root: string; components: Record<string, unknown
   return { root, components };
 }
 
-/** Fields added to the contract later (Phase 3 controls), filled as absent for compositions written without them. */
-const LATER_FIELDS: Record<string, string[]> = { section: ["collapsed"], metric: ["adjust"], chart: ["adjust"], table: ["sort", "filter", "adjust"], plot: ["adjust"] };
+/** Optional fields (nullable in the strict contract), filled as absent for compositions written without them. */
+const LATER_FIELDS: Record<string, string[]> = { section: ["heading", "collapsed"], metric: ["adjust"], chart: ["adjust"], table: ["rows", "sort", "filter", "adjust"], plot: ["rows", "adjust"] };
 function withOptionalFields(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as { components?: unknown }).components)) return raw;
   const r = raw as { components: Record<string, unknown>[] };
