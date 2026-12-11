@@ -35,7 +35,7 @@ export const EVIDENCE_CLASSES = ["verified", "customer_declared", "ai_interpreta
 export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
 /** Whether a fact still holds as read: current, older than its source's validity, replaced or set aside, or partial. */
 export type Standing = "current" | "stale" | "superseded" | "incomplete";
-export type CitationType = "order" | "conversation" | "follow_up" | "finding" | "reading" | "action" | "lesson";
+export type CitationType = "order" | "conversation" | "follow_up" | "finding" | "reading" | "action" | "lesson" | "experience";
 /** A record the owner may open: built by the server from a row this reader returned, never from model text. */
 export type Citation = { type: CitationType; id: string; label: string; href: string };
 /** quote: a customer's exact words; the planner shows them only through their quote marker, which the server fills in. */
@@ -191,12 +191,16 @@ const experience: Reader<Record<string, never>> = {
   async read(scope) {
     const view = await loadLearning(scope.owner!);
     if (!view.enabled) return off("switched_off", "learning_reflection");
+    // Registry titles first, so a step the panel's list does not name is still said by its title, never its key.
+    const titles = { ...Object.fromEntries(proactiveOperations().map(o => [o.key, o.title])), ...view.operations };
     return empty(view.experience.facts.map((f): Fact => {
       const [kind, , notice] = f.subject.split(":");
       // What the fact counts and what its label means, as the Mësimet panel names them: the planner says these, not the codes.
-      const about = [subjectText(f, view.operations), kind === "feedback" && notice && isDetector(notice) ? detectorLabels[notice] : null].filter(Boolean).join(" — ");
+      const about = [subjectText(f, titles), kind === "feedback" && notice && isDetector(notice) ? detectorLabels[notice] : null].filter(Boolean).join(" — ");
       return { class: f.label === "observed" ? "verified" : "measured_outcome", standing: "current", at: null,
-        values: { about, ...(LABEL_TEXT[f.label] ? { meaning: LABEL_TEXT[f.label] } : {}), counted: countsText(f.counts), subject: f.subject, label: f.label, counts: f.counts, records: f.evidence.length, causal: false } };
+        values: { about, ...(LABEL_TEXT[f.label] ? { meaning: LABEL_TEXT[f.label] } : {}), counted: countsText(f.counts), counts: f.counts, records: f.evidence.length, causal: false },
+        // The counts are shown on the owner's Home (Mësimet); the label is the server's own name for what they count.
+        cite: { type: "experience", id: f.subject, label: `Historia e biznesit · ${about}`.slice(0, 120), href: home(scope.slug) } };
     }));
   },
 };

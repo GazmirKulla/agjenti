@@ -181,10 +181,14 @@ it("lists the records read, titled as read and not as support, when a reply cite
 it("names what an experience fact counts and what a measured verdict means, as the panel does", async () => {
   m.loadLearning.mockResolvedValue({ enabled: true, operations: { "knowledge.save": "Ruaj njohurinë" }, lastRun: null, notes: [], experience: { facts: [
     { ref: "x1", subject: "operation:knowledge.save", label: "worked", counts: { executed: 1, improved: 1 }, evidence: [] },
+    { ref: "x3", subject: "operation:product.edit", label: "did_not_help", counts: { executed: 1, no_change: 1 }, evidence: [] },
     { ref: "x2", subject: "feedback:notice:unanswered_customer", label: "observed", counts: { resolved: 2 }, evidence: [] }] } });
   const result = await runReader(access(), "experience", {}, newReaderTurn());
   expect(result.facts).toEqual([
-    expect.objectContaining({ values: expect.objectContaining({ about: "Ruaj njohurinë", meaning: expect.stringContaining("jo provë"), counted: "1 kryer · 1 u përmirësua" }) }),
+    expect.objectContaining({ values: expect.objectContaining({ about: "Ruaj njohurinë", meaning: expect.stringContaining("jo provë"), counted: "1 kryer · 1 u përmirësua" }),
+      cite: "c1" }),
+    // Not in the panel's list: still its registry title, never the key.
+    expect.objectContaining({ values: expect.objectContaining({ about: "Ndrysho produktin", counted: "1 kryer · 1 pa ndryshim" }) }),
     expect.objectContaining({ values: expect.objectContaining({ about: "Vendimet e tua për njoftimet — Klient pa përgjigje", counted: "2 zgjidhur" }) })]);
 });
 
