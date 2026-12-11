@@ -65,7 +65,7 @@ function Table({ c, s }: Props<"table">) {
   const d = records(s, c.data);
   const fields = c.fields.map(k => d.fields.find(f => f.key === k)!);
   const rows = pickRows(d, c.rows);
-  const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: c.rows ? rows.length : d.total,
+  const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: d.total,
     columns: fields.map(f => ({ key: f.key, label: f.label, ...(f.type !== "text" || f.align ? { numeric: true } : {}) })),
     rows: rows.map(r => ({ cells: Object.fromEntries(fields.map(f => [f.key, formatValue(r.values[f.key], f.type, f.currency)])) })) };
   return <Results block={block} />;
@@ -95,7 +95,7 @@ function Plot({ c, s }: Props<"plot">) {
     <figcaption><span className="presentation-label">{d.label}</span>{!d.label.startsWith(val.label) && <small> · {val.label}</small>}</figcaption>
     <ol>{rows.map((r, i) => { const v = values[i];
       return <li key={r.handle} data-mark={c.mark}>
-        <span>{formatValue(r.values[cat.key], cat.type, cat.currency)}</span>
+        <span title={formatValue(r.values[cat.key], cat.type, cat.currency)}>{formatValue(r.values[cat.key], cat.type, cat.currency)}</span>
         <span className="presentation-track" aria-hidden="true">{v !== null && <>
           {c.mark !== "dot" && <i className="presentation-stem" style={{ insetInlineStart: `${at(Math.max(lo, 0))}%`, width: `${at(v) - at(Math.max(lo, 0))}%` }} />}
           {c.mark !== "bar" && <b className="presentation-dot" style={{ insetInlineStart: `${at(v)}%` }} />}
