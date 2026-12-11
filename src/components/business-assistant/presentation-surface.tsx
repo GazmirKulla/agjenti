@@ -30,7 +30,9 @@ function Metric({ c, s }: Props<"metric">) {
   return <div className="assistant-block-metrics presentation-metric"><div>
     <span>{d.label}</span>
     {d.value === null && d.note ? <small>{d.note}</small> : <strong>{formatValue(d.value, d.unit, d.currency)}</strong>}
-    {d.provenance.partial && d.value !== null && <small className="presentation-partial">Nga të dhëna të paplota</small>}
+    {/* The reader's own note on a value (coverage that begins inside the period) is shown with it, not only for a missing value. */}
+    {d.value !== null && d.note && <small className="presentation-partial">{d.note}</small>}
+    {d.provenance.partial && d.value !== null && !d.note && <small className="presentation-partial">Nga të dhëna të paplota</small>}
     {delta !== null && <small className="presentation-delta" data-direction={delta > 0 ? "up" : delta < 0 ? "down" : "flat"}>
       {formatChange(delta)} <span>nga periudha e mëparshme</span></small>}
     {delta !== null && d.previousNote && <small className="presentation-partial">{d.previousNote}</small>}

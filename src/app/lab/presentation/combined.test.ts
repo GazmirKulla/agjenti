@@ -70,7 +70,9 @@ describe("coverage", () => {
     const d = r.datasets[0].dataset as Extract<Dataset, { shape: "scalar" }>;
     expect(d.previous).toBeUndefined();
     expect(d.note).toBe("Të dhënat nisin brenda periudhës.");
-    expect(render(d, { type: "metric", delta: true })).not.toContain("%");
+    const html = render(d, { type: "metric", delta: true });
+    expect(html).not.toContain("%");
+    expect(html).toContain("Të dhënat nisin brenda periudhës.");
   });
 });
 
