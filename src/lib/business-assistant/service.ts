@@ -812,7 +812,9 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
     tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
-    cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted }));
+    cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
+    // Analytics datasets produced (Step 1b): shapes and sizes only, never values.
+    datasets: readers.datasets.map(d => [d.dataset.shape, JSON.stringify(d.dataset).length]) }));
 }
 
 async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {

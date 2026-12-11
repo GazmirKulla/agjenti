@@ -1,0 +1,168 @@
+/**
+ * Step 1b: the server-owned metric catalog of the Assistant's analytics reader. Each entry is a reviewed business
+ * definition: what it means, where it is read, the module it needs, how it may be grouped and filtered, its unit, when
+ * its result is incomplete and what it leaves out. The model chooses a key from this list; it never writes the
+ * calculation. Each available metric has exactly one SQL source in the assistant_analytics function
+ * (supabase/migrations/20261218120000_assistant_analytics.sql) and a golden test against independent SQL.
+ *
+ * Orders follow docs/research/assistant-generative-ui-audit.md §19.4: orders placed and their stated value are not
+ * payment collected, fulfilment or realized revenue. The two concepts with no authoritative record are listed as
+ * unavailable, so a question about them gets an honest "not recorded" instead of a proxy.
+ *
+ * No server code: reader-contracts.ts imports the keys for the argument contract, which the client can import.
+ */
+
+/** Periods and comparisons a query may ask for; resolved by periods.ts in the business time zone. */
+export const PERIODS = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month", "last_n_days", "range"] as const;
+export type PeriodKind = (typeof PERIODS)[number];
+export const COMPARES = ["none", "previous_period", "previous_elapsed"] as const;
+export type Compare = (typeof COMPARES)[number];
+export const SORTS = ["value_desc", "value_asc"] as const;
+export const MAX_DAYS = 366, MAX_LIMIT = 20, DEFAULT_LIMIT = 10;
+
+/** Ways to group a metric. Time buckets are calendar days, ISO weeks (Monday) and months in the business time zone. */
+export const DIMENSIONS = ["day", "week", "month", "status", "product", "customer", "channel", "currency", "customer_kind", "question_status", "booking_status"] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+export const TIME_DIMENSIONS = ["day", "week", "month"] as const satisfies readonly Dimension[];
+export const isTimeDimension = (d: Dimension | undefined): d is (typeof TIME_DIMENSIONS)[number] => (TIME_DIMENSIONS as readonly string[]).includes(d ?? "");
+
+/** Filters a query may carry, each with one value checked by the server (an id must belong to this business). */
+export const FILTERS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"] as const;
+export type Filter = (typeof FILTERS)[number];
+
+/** Order statuses an analytics query may name (orders.status, src/lib/orders/status.ts). draft and failed are never orders placed. */
+export const COUNTED_ORDER_STATUSES = ["confirmed", "submitted"] as const;
+export const ORDER_STATUS_FILTER = ["confirmed", "submitted", "pending_reconciliation"] as const;
+export const CHANNELS = ["instagram", "whatsapp", "panel", "none"] as const;
+export const QUESTION_STATUSES = ["open", "answered", "dismissed"] as const;
+export const BOOKING_STATUSES = ["pending", "confirmed", "cancelled"] as const;
+
+/**
+ * count: a number of records. money: an amount in one currency, never added across currencies.
+ * money_average: an amount per record, per currency. quantity: units of a product as stored on the order line.
+ */
+export type Unit = "count" | "money" | "money_average" | "quantity";
+/** How a value is formed from the rows: added (groups add up to the total), distinct customers, or a ratio of two sums. */
+export type Aggregation = "count" | "sum" | "distinct" | "ratio";
+
+export type AvailableMetric = {
+  status: "available";
+  /** Owner-facing name (Albanian), used for datasets and source labels. */
+  label: string;
+  /** One sentence for the planner: what the number is and what it is not. */
+  about: string;
+  /** Workspace module that must be on (Access.modules, the panel's own gate). */
+  module: string;
+  /** Table and rows read: documentation for review, not executed. */
+  source: string;
+  unit: Unit;
+  aggregation: Aggregation;
+  dimensions: readonly Dimension[];
+  filters: readonly Filter[];
+  /** True when the values of the groups of a non-time dimension add up to the total (per currency for money). */
+  additive: boolean;
+  /** What makes a result incomplete; the reader reports each one it finds. */
+  completeness: string;
+  /** Rows left out on purpose. */
+  exclusions: string;
+};
+export type UnavailableMetric = { status: "unavailable"; label: string; about: string; reason: "not_recorded"; why: string };
+export type MetricDef = AvailableMetric | UnavailableMetric;
+
+const ORDER_EXCLUSIONS = "draft (not an order yet) and failed (the business's order system refused it) are left out and only counted as excluded; pending_reconciliation (sent without a clear answer) is reported apart and never added to the total unless the query filters status pending_reconciliation.";
+const TIME = ["day", "week", "month"] as const;
+
+export const METRICS = {
+  "orders.count": {
+    status: "available", label: "Porosi të bëra", module: "orders", unit: "count", aggregation: "count", additive: true,
+    about: "Number of orders placed (created) in the period: confirmed or forwarded to the business's order system. Placed, not paid, shipped or delivered.",
+    source: "orders.created_at in the period, status confirmed or submitted; channel from the order's conversation.",
+    dimensions: [...TIME, "status", "customer", "channel", "currency"], filters: ["status", "customer_id", "channel", "currency"],
+    completeness: "In-progress period (it ends after now); orders awaiting reconciliation reported apart.", exclusions: ORDER_EXCLUSIONS,
+  },
+  "orders.value": {
+    status: "available", label: "Vlera e porosive", module: "orders", unit: "money", aggregation: "sum", additive: true,
+    about: "Sum of the stated totals of orders placed in the period, separately per currency (with delivery fee, after discount, as the order states). Order value, not money collected and not realized revenue.",
+    source: "orders.total_amount per orders.currency, same orders as orders.count.",
+    dimensions: [...TIME, "status", "customer", "channel"], filters: ["status", "customer_id", "channel", "currency"],
+    completeness: "Orders without a stated total are counted as without value and left out of the sum; in-progress period.", exclusions: ORDER_EXCLUSIONS,
+  },
+  "orders.average": {
+    status: "available", label: "Vlera mesatare e porosisë", module: "orders", unit: "money_average", aggregation: "ratio", additive: false,
+    about: "Average stated total per order placed in the period, per currency: the sum of totals divided by the number of orders that state a total in that currency.",
+    source: "sum(orders.total_amount) / count of orders with a total, per currency, same orders as orders.count.",
+    dimensions: [...TIME, "status", "channel"], filters: ["status", "customer_id", "channel", "currency"],
+    completeness: "No orders with a total in a currency: no average (never zero).", exclusions: ORDER_EXCLUSIONS,
+  },
+  "items.units": {
+    status: "available", label: "Njësi të porositura", module: "orders", unit: "quantity", aggregation: "sum", additive: true,
+    about: "Units ordered per product in orders placed in the period (quantities on the order lines). Units ordered, not delivered or sold-and-paid.",
+    source: "order_items.quantity of the orders counted by orders.count, grouped by order_items.product_id.",
+    dimensions: [...TIME, "product"], filters: ["status", "product_id", "customer_id", "channel"],
+    completeness: "Orders without recorded lines (older orders) are counted as without lines; lines without a product are grouped as unlinked.", exclusions: ORDER_EXCLUSIONS,
+  },
+  "items.value": {
+    status: "available", label: "Vlera e produkteve në porosi", module: "orders", unit: "money", aggregation: "sum", additive: true,
+    about: "Value of the order lines per product (quantity × unit price) in orders placed in the period, per currency. Before discounts and without delivery fees, so it does not add up to order value.",
+    source: "order_items.quantity * order_items.unit_amount in the order's currency, same lines as items.units.",
+    dimensions: [...TIME, "product"], filters: ["status", "product_id", "customer_id", "channel", "currency"],
+    completeness: "Orders without recorded lines and lines without a unit price are reported and left out.", exclusions: ORDER_EXCLUSIONS,
+  },
+  "customers.new": {
+    status: "available", label: "Klientë të rinj", module: "customers", unit: "count", aggregation: "count", additive: true,
+    about: "Customers first recorded in the period (their first contact with the business through a connected channel), whether or not they ordered.",
+    source: "customers.created_at in the period, archived customers included (they were new then).",
+    dimensions: [...TIME], filters: [],
+    completeness: "In-progress period.", exclusions: "None.",
+  },
+  "customers.ordering": {
+    status: "available", label: "Klientë me porosi", module: "orders", unit: "count", aggregation: "distinct", additive: true,
+    about: "Distinct customers who placed an order in the period; customer_kind splits them into first_time (no earlier order placed) and returning (an order placed before the period).",
+    source: "distinct orders.customer_id of the orders counted by orders.count; returning when the customer has a counted order before the period start.",
+    dimensions: ["customer_kind"], filters: ["status", "channel", "currency"],
+    completeness: "Orders without a customer are reported apart; a customer counts once however many orders.", exclusions: ORDER_EXCLUSIONS,
+  },
+  "messages.inbound": {
+    status: "available", label: "Mesazhe hyrëse", module: "inbox", unit: "count", aggregation: "count", additive: true,
+    about: "Messages customers sent to the business in the period, on every connected channel.",
+    source: "messages with direction inbound and source customer, channel from their conversation.",
+    dimensions: [...TIME, "channel"], filters: ["channel"],
+    completeness: "In-progress period.", exclusions: "Messages written by the agent or staff.",
+  },
+  "questions.asked": {
+    status: "available", label: "Pyetje pa përgjigje nga njohuritë", module: "knowledge", unit: "count", aggregation: "count", additive: true,
+    about: "Customer questions the agent's knowledge could not answer, recorded in the period; question_status open means still waiting for the owner now.",
+    source: "knowledge_requests.created_at in the period; status as it is now (open, answered, dismissed).",
+    dimensions: [...TIME, "question_status"], filters: ["question_status"],
+    completeness: "Status is the current one, not the one at the end of the period.", exclusions: "None.",
+  },
+  "bookings.created": {
+    status: "available", label: "Rezervime të bëra", module: "bookings", unit: "count", aggregation: "count", additive: true,
+    about: "Bookings made (recorded) in the period, by their current status.",
+    source: "bookings.created_at in the period.",
+    dimensions: [...TIME, "booking_status"], filters: ["booking_status"],
+    completeness: "Status is the current one.", exclusions: "None; cancelled bookings are included and can be filtered.",
+  },
+  "bookings.scheduled": {
+    status: "available", label: "Rezervime të planifikuara", module: "bookings", unit: "count", aggregation: "count", additive: true,
+    about: "Bookings whose appointment starts in the period (may lie in the future), by their current status.",
+    source: "bookings.starts_at in the period.",
+    dimensions: [...TIME, "booking_status"], filters: ["booking_status"],
+    completeness: "Status is the current one; a future period counts appointments booked so far.", exclusions: "None; cancelled bookings are included and can be filtered.",
+  },
+  "payments.collected": {
+    status: "unavailable", label: "Pagesa të arkëtuara", reason: "not_recorded",
+    about: "Money actually collected from customers.",
+    why: "Orders carry no payment record: Agjenti does not know whether or when an order was paid.",
+  },
+  "revenue.realized": {
+    status: "unavailable", label: "Të ardhura të realizuara", reason: "not_recorded",
+    about: "Revenue realized from delivered and paid orders.",
+    why: "Needs confirmed delivery and collected payment per order; payment is not recorded and delivery only partly (website or courier status).",
+  },
+} as const satisfies Record<string, MetricDef>;
+
+export type MetricKey = keyof typeof METRICS;
+export const METRIC_KEYS = Object.keys(METRICS) as [MetricKey, ...MetricKey[]];
+export const metricDef = (key: MetricKey): MetricDef => METRICS[key];
+export const isAvailable = (def: MetricDef): def is AvailableMetric => def.status === "available";

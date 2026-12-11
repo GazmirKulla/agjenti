@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BOOKING_STATUSES, CHANNELS, COMPARES, DIMENSIONS, FILTERS, MAX_DAYS, MAX_LIMIT, METRIC_KEYS, METRICS, ORDER_STATUS_FILTER, PERIODS, QUESTION_STATUSES, SORTS } from "./analytics/catalog";
 
 /**
  * The argument contract of each Step 1a reader: its kind, the workspace module it needs, one sentence the planner reads
@@ -7,6 +8,41 @@ import { z } from "zod";
  * catalog is generated from it (readers.ts). No server code here, so the client-side proposal reader can import it.
  */
 const optionalUuid = z.uuid().optional();
+
+/**
+ * The analytics reader's query (Step 1b, analytics/catalog.ts). Every value arrives as a string from the planner and is
+ * checked here: enums from the catalog, numbers and dates typed, and the combinations the chosen metric allows (its
+ * dimensions and filters, the arguments its period needs). The period itself is resolved at read time, in the
+ * business's time zone; nothing here names a business.
+ */
+const analyticsFields = {
+  metric: z.enum(METRIC_KEYS),
+  period: z.enum(PERIODS),
+  days: z.coerce.number().int().min(1).max(MAX_DAYS).optional(),
+  from: z.iso.date().optional(), to: z.iso.date().optional(),
+  compare: z.enum(COMPARES).optional(),
+  group_by: z.enum(DIMENSIONS).optional(),
+  sort: z.enum(SORTS).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_LIMIT).optional(),
+  status: z.enum(ORDER_STATUS_FILTER).optional(),
+  product_id: optionalUuid, customer_id: optionalUuid,
+  channel: z.enum(CHANNELS).optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  question_status: z.enum(QUESTION_STATUSES).optional(),
+  booking_status: z.enum(BOOKING_STATUSES).optional(),
+};
+export type AnalyticsArgs = z.output<z.ZodObject<typeof analyticsFields>>;
+const analyticsArgs = z.strictObject(analyticsFields).superRefine((a, ctx) => {
+  const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+  if (a.period === "last_n_days" ? a.days === undefined : a.days !== undefined) issue("days", a.period === "last_n_days" ? "last_n_days needs days" : "days is only for last_n_days");
+  if (a.period === "range" ? !a.from || !a.to : a.from !== undefined || a.to !== undefined) issue("from", a.period === "range" ? "range needs from and to (YYYY-MM-DD, both included)" : "from and to are only for range");
+  const def = METRICS[a.metric];
+  if (def.status !== "available") return;
+  if (a.group_by && !(def.dimensions as readonly string[]).includes(a.group_by)) issue("group_by", `${a.metric} groups by ${def.dimensions.join("|") || "nothing"}`);
+  if ((a.sort || a.limit) && !a.group_by) issue("sort", "sort and limit rank groups: give group_by");
+  for (const filter of FILTERS) if (a[filter] !== undefined && !(def.filters as readonly string[]).includes(filter)) issue(filter, `${a.metric} filters by ${def.filters.join("|") || "nothing"}`);
+});
+
 export const READER_CONTRACTS = {
   follow_up: { module: "inbox", about: "What needs the owner's attention now, as the Home follow-ups show it: waiting customers, stalled orders, unanswered questions, drafts to review; each with since when.",
     args: z.strictObject({}) },
@@ -23,11 +59,13 @@ export const READER_CONTRACTS = {
   order_detail: { module: "orders", about: "One order in full by its id or number: its products and quantities, totals, where it is now (Agjenti's status and what it proves, the business website's status, the courier's parcel and tracking history) and every recorded change.",
     args: z.strictObject({ order_id: optionalUuid, order_number: z.coerce.number().int().positive().optional() })
     .refine(a => Boolean(a.order_id) !== Boolean(a.order_number), "exactly one of order_id, order_number") },
-} as const satisfies Record<string, { module: string; about: string; args: z.ZodObject }>;
+  analytics: { module: "*", about: "Exact business numbers over a period, computed by the server from all records: counts, sums per currency, averages, time series, groups, rankings and the change against an earlier period. Choose one metric from the analytics metrics list (what it means, how it may be grouped and filtered) and one period; a metric marked unavailable is not recorded and has no proxy.",
+    args: analyticsArgs },
+} as const satisfies Record<string, { module: string; about: string; args: z.ZodType<object> & { shape?: Record<string, unknown> } }>;
 
 export type ReaderKind = keyof typeof READER_CONTRACTS;
 export const isReaderKind = (kind: unknown): kind is ReaderKind => typeof kind === "string" && Object.hasOwn(READER_CONTRACTS, kind);
 /** The argument keys a reader search may carry besides kind; undefined when kind names no reader. */
 export function readerArgumentFields(kind: unknown): string[] | undefined {
-  return isReaderKind(kind) ? Object.keys(READER_CONTRACTS[kind].args.shape) : undefined;
+  return isReaderKind(kind) ? Object.keys(kind === "analytics" ? analyticsFields : (READER_CONTRACTS[kind].args as z.ZodObject).shape) : undefined;
 }

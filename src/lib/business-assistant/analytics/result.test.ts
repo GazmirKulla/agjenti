@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import { Temporal } from "temporal-polyfill";
+import { Dataset } from "@/lib/presentation/protocol";
+import { METRICS, type AvailableMetric, type MetricKey } from "./catalog";
+import { percentChange, share, subtract, sum } from "./decimal";
+import { resolvePeriod } from "./periods";
+import { buildResult, type RpcResult } from "./result";
+import type { AnalyticsArgs } from "../reader-contracts";
+
+const BUSINESS = "22222222-2222-4222-8222-222222222222";
+const P1 = "44444444-4444-4444-8444-444444444444", P2 = "55555555-5555-4555-8555-555555555555", P3 = "66666666-6666-4666-8666-666666666666";
+const NOW = Temporal.Instant.from("2026-12-11T13:30:00Z");
+const base: RpcResult = { timezone: "Europe/Tirane", businessSince: "2025-06-01T00:00:00Z", countedUntil: "2026-12-11T13:30:00Z", generatedAt: "2026-12-11T13:30:00Z",
+  totals: [], pending: null, excluded: null, gaps: {}, groups: null, groupCounts: null };
+function build(args: AnalyticsArgs, current: Partial<RpcResult>, previous?: Partial<RpcResult>, since?: string) {
+  const r = resolvePeriod({ period: args.period, days: args.days, from: args.from, to: args.to }, args.compare ?? "none", "Europe/Tirane", NOW);
+  if (!r.ok) throw new Error(r.error);
+  return buildResult({ metric: args.metric as MetricKey, def: METRICS[args.metric as MetricKey] as AvailableMetric, args, period: r.period, businessId: BUSINESS,
+    current: { ...base, ...(since ? { businessSince: since } : {}), ...current }, ...(previous ? { previous: { ...base, ...previous } } : {}) });
+}
+
+describe("exact decimals", () => {
+  it("adds, subtracts and rounds without binary error", () => {
+    expect(sum([0.1, 0.2])).toBe(0.3);
+    expect(subtract(1333.33, 1000.1)).toBe(333.23);
+    expect(percentChange(7, 4)).toBe(75);
+    expect(percentChange(1, 3)).toBe(-66.7);
+    expect(percentChange(2, 3)).toBe(-33.3);
+    expect(share(1, 3)).toBe(33.3);
+    expect(share(2, 3)).toBe(66.7);
+    // Half away from zero, both signs.
+    expect(percentChange(1.0005, 1)).toBe(0.1);
+    expect(percentChange(0.9995, 1)).toBe(-0.1);
+    expect(sum([1e-7, 2e-7])).toBe(3e-7);
+  });
+  it("has no percentage of nothing", () => {
+    expect(percentChange(5, 0)).toBeNull();
+    expect(share(0, 0)).toBeNull();
+  });
+});
+
+describe("the result the planner reads and the datasets presentation binds", () => {
+  it("a count with no matches is zero, with a scalar dataset", () => {
+    const r = build({ metric: "orders.count", period: "last_week" }, { totals: [] });
+    expect(r.fact.total).toBe(0);
+    expect(r.datasets.map(d => d.dataset)).toMatchObject([{ shape: "scalar", unit: "count", value: 0 }]);
+  });
+
+  it("money with no matches has no value, never zero", () => {
+    const r = build({ metric: "orders.average", period: "last_week" }, { totals: [] });
+    expect(r.fact.total).toEqual([]);
+    expect(r.datasets.map(d => d.dataset)).toMatchObject([{ shape: "scalar", unit: "money", value: null, note: expect.any(String) }]);
+  });
+
+  it("a comparison against zero gives the difference and no percentage, and says why", () => {
+    const r = build({ metric: "orders.count", period: "this_month", compare: "previous_period" }, { totals: [{ currency: null, n: 3, total: 3, value: 3 }] }, { totals: [] });
+    expect(r.fact.previous).toMatchObject({ total: 0, change: { absolute: 3, percent: null, why: "previous_zero" }, comparison: "previous_period", from: "2026-11-01", to: "2026-11-30" });
+  });
+
+  it("compares money per currency, a currency present in one period only included", () => {
+    const r = build({ metric: "orders.value", period: "this_month", compare: "previous_period" },
+      { totals: [{ currency: "ALL", n: 3, total: 4000, value: 4000 }, { currency: "EUR", n: 1, total: 50, value: 50 }] },
+      { totals: [{ currency: "ALL", n: 2, total: 1800, value: 1800 }, { currency: "USD", n: 1, total: 10, value: 10 }] });
+    expect((r.fact.previous as { change: unknown[] }).change).toEqual([
+      { currency: "ALL", absolute: 2200, percent: 122.2 }, { currency: "EUR", absolute: 50, percent: null, why: "previous_zero" }, { currency: "USD", absolute: -10, percent: -100 }]);
+    expect(r.datasets.map(d => [d.dataset.shape, (d.dataset as { currency?: string }).currency])).toEqual([["scalar", "ALL"], ["scalar", "EUR"], ["scalar", "USD"]]);
+  });
+
+  it("an average compared with a period that had none has no change", () => {
+    const r = build({ metric: "orders.average", period: "this_month", compare: "previous_period" }, { totals: [{ currency: "ALL", n: 3, total: 4000, value: 1333.33 }] }, { totals: [] });
+    expect((r.fact.previous as { change: unknown[] }).change).toEqual([{ currency: "ALL", absolute: null, percent: null, why: "no_value" }]);
+  });
+
+  it("ranks with competition ranks, marks a tie at the cut, and accounts for the groups not shown", () => {
+    const groups = [{ key: P1, label: "Puzzle", currency: null, n: 2, total: 5, value: 5 }, { key: P2, label: "Filxhan", currency: null, n: 2, total: 3, value: 3 },
+      { key: P3, label: "Kuti", currency: null, n: 1, total: 3, value: 3 }];
+    const r = build({ metric: "items.units", period: "this_month", group_by: "product", sort: "value_desc", limit: 2 }, { totals: [{ currency: null, n: 5, total: 12, value: 12 }], groups, groupCounts: { "": 4 } });
+    const line = (r.fact.groups as { lines: Record<string, unknown>[] }).lines[0];
+    expect(line).toMatchObject({ shown: 2, of: 4, tieAtCut: true, rows: [{ rank: 1, label: "Puzzle", value: 5, share: 41.7 }, { rank: 2, label: "Filxhan", value: 3, share: 25 }],
+      others: { groups: 2, value: 4 } });
+    const records = r.datasets[0].dataset;
+    expect(records).toMatchObject({ shape: "records", entity: "product", total: 4, rows: [{ handle: "r1", id: P1, values: { rank: 1, name: "Puzzle", value: 5 } }, { handle: "r2", id: P2 }] });
+    expect(Dataset.safeParse(records).success).toBe(true);
+  });
+
+  it("equal values share a rank: 1, 1, 3", () => {
+    const groups = [{ key: P1, label: "A", currency: null, n: 1, total: 2, value: 2 }, { key: P2, label: "B", currency: null, n: 1, total: 2, value: 2 }, { key: P3, label: "C", currency: null, n: 1, total: 1, value: 1 }];
+    const r = build({ metric: "orders.count", period: "this_month", group_by: "customer" }, { totals: [{ currency: null, n: 5, total: 5, value: 5 }], groups, groupCounts: { "": 3 } });
+    expect((r.fact.groups as { lines: { rows: { rank: number }[] }[] }).lines[0].rows.map(x => x.rank)).toEqual([1, 1, 3]);
+  });
+
+  it("keeps a group without a catalog product out of the records rows (no id), but in the ranking and the total", () => {
+    const groups = [{ key: "unlinked", label: null, currency: null, n: 1, total: 3, value: 3 }, { key: P1, label: "Puzzle", currency: null, n: 1, total: 2, value: 2 }];
+    const r = build({ metric: "items.units", period: "this_month", group_by: "product" }, { totals: [{ currency: null, n: 2, total: 5, value: 5 }], groups, groupCounts: { "": 2 } });
+    expect((r.fact.groups as { lines: { rows: { label: string }[] }[] }).lines[0].rows.map(x => x.label)).toEqual(["Produkt pa lidhje në katalog", "Puzzle"]);
+    expect((r.datasets[0].dataset as { rows: unknown[] }).rows).toHaveLength(1);
+  });
+
+  it("a time series keeps every bucket in order, aligns the previous period by position and marks partial buckets", () => {
+    const day = (key: string, value: number, partial = false) => ({ key, currency: null, n: value, total: value, value, partial });
+    const r = build({ metric: "orders.count", period: "last_n_days", days: 3, group_by: "day", compare: "previous_period" },
+      { totals: [{ currency: null, n: 3, total: 3, value: 3 }], groups: [day("2026-12-09", 1), day("2026-12-10", 0), day("2026-12-11", 2)] },
+      { totals: [{ currency: null, n: 4, total: 4, value: 4 }], groups: [day("2026-12-06", 4), day("2026-12-07", 0), day("2026-12-08", 0)] });
+    expect(r.fact.groups).toMatchObject({ step: "day", buckets: 3, first: "2026-12-09", last: "2026-12-11", series: [{ values: [1, 0, 2], previous: [4, 0, 0] }], previousFirst: "2026-12-06" });
+    const series = r.datasets[0].dataset;
+    expect(series).toMatchObject({ shape: "series", categories: [{ key: "d20261209", label: "9 dhjetor 2026" }, { key: "d20261210" }, { key: "d20261211" }],
+      series: [{ key: "current", values: [1, 0, 2] }, { key: "previous", tone: "muted", values: [4, 0, 0] }] });
+    expect(Dataset.safeParse(series).success).toBe(true);
+  });
+
+  it("a money series is one dataset per currency", () => {
+    const g = (key: string, currency: string, value: number) => ({ key, currency, n: 1, total: value, value, partial: false });
+    const r = build({ metric: "orders.value", period: "range", from: "2026-11-01", to: "2026-12-31", group_by: "month" },
+      { totals: [{ currency: "ALL", n: 4, total: 5800, value: 5800 }, { currency: "EUR", n: 2, total: 70, value: 70 }],
+        groups: [g("2026-11-01", "ALL", 1800), g("2026-12-01", "ALL", 4000), g("2026-11-01", "EUR", 20), g("2026-12-01", "EUR", 50)] });
+    expect(r.datasets.map(d => [(d.dataset as { currency?: string }).currency, (d.dataset as { series: { values: number[] }[] }).series[0].values])).toEqual([["ALL", [1800, 4000]], ["EUR", [20, 50]]]);
+    expect(r.datasets.every(d => Dataset.safeParse(d.dataset).success)).toBe(true);
+    expect(new Set(r.datasets.map(d => d.id)).size).toBe(2);
+  });
+
+  it("status groups become a distribution with the status model's labels", () => {
+    const r = build({ metric: "orders.count", period: "this_month", group_by: "status" }, { totals: [{ currency: null, n: 5, total: 5, value: 5 }],
+      groups: [{ key: "confirmed", currency: null, n: 3, total: 3, value: 3 }, { key: "submitted", currency: null, n: 2, total: 2, value: 2 }], groupCounts: { "": 2 } });
+    expect(r.datasets[0].dataset).toMatchObject({ shape: "distribution", parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", label: "E përcjellë", value: 2 }] });
+  });
+
+  it("says what is incomplete: gaps, orders awaiting reconciliation, exclusions, history before the business existed", () => {
+    const r = build({ metric: "orders.value", period: "this_month", compare: "previous_period" },
+      { totals: [{ currency: "ALL", n: 3, total: 4000, value: 4000 }], gaps: { ordersWithoutValue: 1 }, pending: [{ currency: "ALL", n: 1, total: 700 }], excluded: { draft: 1, failed: 1 } },
+      { totals: [] }, "2026-11-20T00:00:00Z");
+    expect(r.complete).toBe(false);
+    expect(r.reasons).toEqual(["gap:ordersWithoutValue", "previous_before_business_start"]);
+    expect(r.fact).toMatchObject({ gaps: { ordersWithoutValue: 1 }, awaitingReconciliation: { orders: 1, value: [{ currency: "ALL", value: 700 }] }, excluded: { draft: 1, failed: 1 },
+      history: ["previous_before_business_start"], period: { inProgress: true } });
+    expect(r.datasets[0].dataset.provenance.partial).toBe(true);
+  });
+
+  it("gives the same query the same dataset id, and a different query another", () => {
+    const one = build({ metric: "orders.count", period: "last_week" }, { totals: [] });
+    const two = build({ metric: "orders.count", period: "last_week" }, { totals: [{ currency: null, n: 1, total: 1, value: 1 }] });
+    const other = build({ metric: "orders.count", period: "last_month" }, { totals: [] });
+    expect(one.mainId).toBe(two.mainId);
+    expect(one.mainId).not.toBe(other.mainId);
+    expect(one.mainId).toMatch(/^an_[0-9a-f]{16}$/);
+  });
+});

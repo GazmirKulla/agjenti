@@ -1880,11 +1880,33 @@
         "repeated": "neutral",
         "limit": "neutral",
         "denied": "failure",
-        "unavailable": "failure"
+        "unavailable": "failure",
+        "not_recorded": "neutral",
+        "invalid": "neutral"
       },
       "emittedBy": [
         "src/lib/business-assistant/readers.ts",
         "src/lib/business-assistant/service.ts"
+      ]
+    },
+    "assistant.analytics": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Një llogaritje analitike e Asistentit (metrika, periudha, krahasimi)",
+      "entry": null,
+      "exits": {
+        "read": "success",
+        "not_recorded": "neutral",
+        "module_off": "neutral",
+        "switched_off": "neutral",
+        "not_found": "neutral",
+        "invalid": "neutral",
+        "denied": "failure",
+        "unavailable": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/analytics/executor.ts",
+        "src/lib/business-assistant/readers.ts"
       ]
     },
     "assistant.planning": {

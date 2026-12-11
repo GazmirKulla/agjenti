@@ -6,7 +6,7 @@
 
 /** The on/off switches saved through /features (one SQL function each). */
 export const featureSwitchIds = ["attention_findings", "proactive_actions", "action_continuations", "learning_reflection",
-  "reference_context", "reference_vision", "message_corrections", "assistant_surfaces"] as const;
+  "reference_context", "reference_vision", "message_corrections", "assistant_surfaces", "assistant_analytics"] as const;
 export type FeatureSwitch = typeof featureSwitchIds[number];
 export const isFeatureSwitch = (value: unknown): value is FeatureSwitch => featureSwitchIds.includes(value as FeatureSwitch);
 
@@ -151,6 +151,16 @@ export const features: Record<AgentFeature, FeatureInfo> = {
     schedule: null, job: null,
     requires: null,
     when: "Kur pronari i kërkon raportet te Asistenti dhe do ta shohë periudhën krahasuar me atë të mëparshme.",
+  },
+  assistant_analytics: {
+    group: "assistant", control: "switch", title: "Analitika e Asistentit",
+    summary: "Asistenti përgjigjet për numrat e biznesit në çdo periudhë: porosi, vlera sipas monedhës, produkte, klientë, mesazhe, krahasime.",
+    does: "Kur pronari pyet sa, sa vlerë, cilat produkte ose klientë, ose si krahasohet një periudhë me një tjetër, Asistenti zgjedh një metrikë nga katalogu dhe serveri e llogarit saktë nga të gjitha të dhënat, në zonën kohore të biznesit. Vlera e porosive nuk paraqitet si pagesë e arkëtuar; monedhat nuk mblidhen bashkë.",
+    shows: "Te Asistenti, në përgjigje me burimin e llogaritjes. Me çelësin të fikur Asistenti nuk ka këtë burim.",
+    price: "Pa AI shtesë", paid: false, cost: "Pa thirrje shtesë me AI; një lexim në bazën e të dhënave për çdo pyetje.",
+    schedule: null, job: null,
+    requires: null,
+    when: "Kur pronari do t’i pyesë Asistentit për numrat e biznesit sipas periudhës dhe për krahasime.",
   },
 };
 export const featureIds = Object.keys(features) as AgentFeature[];

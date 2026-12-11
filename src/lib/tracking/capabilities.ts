@@ -225,7 +225,11 @@ export const capabilities: Record<string, CapabilitySpec> = {
     exits: { conflict: "success", overlap: "success", clean: "success", unavailable: "failure" }, emittedBy: ["src/lib/knowledge/write-check.ts"] },
   "assistant.reader": { agent: "assistant", module: "assistant", label: "Leximi i një burimi nga Asistenti (ndjekje, zbulime, mësime, porosi)", entry: null,
     exits: { read: "success", empty: "success", switched_off: "neutral", module_off: "neutral", not_found: "neutral", repeated: "neutral", limit: "neutral",
-      denied: "failure", unavailable: "failure" }, emittedBy: ["src/lib/business-assistant/readers.ts", "src/lib/business-assistant/service.ts"] },
+      denied: "failure", unavailable: "failure", not_recorded: "neutral", invalid: "neutral" }, emittedBy: ["src/lib/business-assistant/readers.ts", "src/lib/business-assistant/service.ts"] },
+  // Step 1b: one analytics query (ref: the metric key; durationMs: the database read; reason: the refusal code). Never values.
+  "assistant.analytics": { agent: "assistant", module: "assistant", label: "Një llogaritje analitike e Asistentit (metrika, periudha, krahasimi)", entry: null,
+    exits: { read: "success", not_recorded: "neutral", module_off: "neutral", switched_off: "neutral", not_found: "neutral", invalid: "neutral",
+      denied: "failure", unavailable: "failure" }, emittedBy: ["src/lib/business-assistant/analytics/executor.ts", "src/lib/business-assistant/readers.ts"] },
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,
     exits: { answered: "success", gave_up: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.turn": { agent: "assistant", module: "assistant", label: "Kërkesa e pronarit te Asistenti që u ndërpre", entry: null,
