@@ -1138,3 +1138,35 @@ Spent in total: $0.557 of $1.50 (smoke $0.009; runs $0.294 + $0.227; outcome rer
 **Not verified.** Live acceptance with a real non-admin owner session; a live staff account (none exists); the order reader with the real model (defect 1).
 
 **Production data note.** Zana has 1 discovery run, no lessons and no executed actions, so lessons, measured outcomes, contradiction and weak hypotheses were evaluated on in-memory synthetic fixtures (`benchmark/assistant-step1a/questions.ts`), never stored.
+
+### 19.14 Step 1a: corrected build and re-evaluation (2026-12-11) [V locally] — sent to main at the owner's request before the final report
+
+**Fixes** (7ce7b5ce, 1d74b0b5, 8f7e41c9):
+- **Reader arguments.** The reader registry is now the one source of reader arguments. `reader-contracts.ts` holds Zod schemas that both the server and the client can import. `readProposal` accepts exactly a reader's contract keys, and `runSearch` checks the values. A refused reader search returns that reader's contract to the model.
+- **Customer quotes.** A customer's words appear only through quote markers `[qN]`, which the server fills in verbatim.
+- **Source labels.** The server builds every source label from types, dates, order numbers and registry titles. No label uses customer text, AI text or operation keys.
+- **Outcome and experience wording.** Measured outcomes and experience facts carry the panel's own meanings. Experience facts cite the business history.
+- **Replies without markers.** A reply that cites nothing lists the records that were read, under the title "Burimet e lexuara". The list states that these sources are not linked to particular sentences.
+- **Test coverage.** `readers.integration.test.ts` covers the whole planner path for all seven readers. Ten of its cases fail on 9f284240.
+
+**Re-evaluation.** Same model, snapshot, questions, histories and grading; the f47f0a8a baseline was reused.
+- The 21 affected questions were rerun first, then the full 45, then 4 experience questions after the last fix.
+- Results of the full run (1d74b0b5):
+  - 0 technical failures;
+  - 0 fabricated markers;
+  - 0 rewritten customer quotes;
+  - 0 production writes (`record_ai_usage` blocked);
+  - p50 8.8 s, p95 12.9 s, max 18.3 s;
+  - 98 model calls.
+- No external timeout occurred in this run.
+- Total spend, including the previous $0.557: **$0.99 of $1.50**.
+
+**Open issues:**
+- **fx-lesson-en.** The model filtered lessons to `open` and answered that it could not verify the dismissed lesson. This is a wrong filter choice; the information was available.
+- **attention-sq.** One marker sits on a sentence that its record does not support ("28 other cases").
+- **Internal values in replies.** `accepted` (empty-sq) and `lesson` (off-en) appear in the reply text.
+- **fx-outcome-sq.** It still shows operation keys. Cause: the eval fixture writes experience subjects without the `operation:` prefix that `experience.ts` produces. This is a fixture defect, not a product defect.
+- **Claim-level support is not proven.** Validating a marker proves only that the record was read in this turn, not that it supports the sentence.
+- **UI acceptance was not done.** No authorized non-admin owner session was available: the local app uses the production database, and creating a test owner would be a production write.
+
+**Verdict.** None was issued. The owner asked to send the work to main before the final report and the UI acceptance.
