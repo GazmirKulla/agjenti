@@ -27,4 +27,4 @@
 .data-chart caption { text-align: start; padding: 8px 0; }
 .data-chart-compact { gap: 6px; }
 /* On a phone the chart is drawn at about half its width: larger text keeps labels and ticks readable. */
-@media (max-width: 760px) { .data-chart svg text { font-size: 19px; } }
+@media (max-width: 760px) { .data-chart svg text { font-size: 24px; } }

@@ -30,10 +30,11 @@ export function DataChart({ data, compact = false, expandable = true }: { data: 
   const x = (i: number) => left + step * (i + .5);
   const y = (v: number) => base - (v / max) * (base - top);
   const selectedIndex = categories.findIndex(c => c.key === selected);
-  // As many labels as fit their width: about 6.3 units a character at 11px (10.6 at the phone size), plus a gap.
+  // As many labels as fit their width: about 6.3 units a character at 11px (13.4 at the phone size), plus a gap.
   const longest = Math.max(1, ...categories.map(c => c.label.length));
-  const charWidth = narrow ? 10.6 : 6.3;
-  const fit = Math.max(2, Math.floor((right - left) / (longest * charWidth + 16)));
+  const charWidth = narrow ? 13.4 : 6.3;
+  // On a phone a label at the edge is anchored inwards and takes about one and a half widths: give each that room.
+  const fit = Math.max(2, Math.floor((right - left) / (longest * charWidth * (narrow ? 1.5 : 1) + 16)));
   // Centred under its point, unless that would cut it at the edge of the drawing (0–740).
   const anchor = (at: number, width: number) => at - width / 2 < 0 ? "start" : at + width / 2 > 740 ? "end" : "middle";
   const ticks = axisTicks(n, Math.min(narrow ? 4 : 7, fit));
