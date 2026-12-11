@@ -127,3 +127,8 @@ Text fallback frequency = declined + rejected over offered.
 
 The environment flag exists because `assistant_surfaces` was already on for Zana Store for the deterministic order
 report: without it, deploying would have turned on model composition for a real business before its evaluation.
+
+**Activation (2026-12-11, owner's decision).** The environment gate was removed: composition follows
+`assistant_surfaces` ("Raporti i përbërë"), on only for Zana Store. `ASSISTANT_COMPOSITION=on` was also added in Coolify
+(now unused by the code). Analytics was switched on for Zana Store. Checked live in the panel afterwards, as a platform
+admin (not an owner-level test).

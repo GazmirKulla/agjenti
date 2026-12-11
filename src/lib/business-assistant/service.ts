@@ -248,13 +248,6 @@ type Planning = {
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
 };
 /**
- * Model-composed replies are off until they are deliberately activated (ASSISTANT_COMPOSITION=on in the server
- * environment), even where businesses.assistant_surfaces is on: that switch was turned on for the deterministic order
- * report, and the real-model evaluation of composition is deferred (2026-12-11). Off, the turn is exactly today's.
- */
-const COMPOSITION_ON = () => process.env.ASSISTANT_COMPOSITION === "on";
-
-/**
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
  * sent only on attempts that offer datasets.
  */
@@ -835,7 +828,9 @@ export async function planRequest(
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 }, surfaces: COMPOSITION_ON() && await surfacesEnabled(createServiceSupabase(), access.businessId) };
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
+    surfaces: await surfacesEnabled(createServiceSupabase(), access.businessId) };
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 45_000,

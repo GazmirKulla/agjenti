@@ -88,7 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.model.mockReset();
   m.role = "owner"; m.calls = []; m.writes = [];
-  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.ASSISTANT_COMPOSITION = "on"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
+  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
   m.tables = {
     businesses: { product_fields: [], attention_understanding: true, proactive_actions: true, assistant_surfaces: true },
     orders: [{ business_id: BUSINESS, id: ORDER, order_number: 1060, status: "submitted", total_amount: 2200, currency: "ALL", created_at: "2026-12-10T09:00:00Z", updated_at: null,
@@ -158,12 +158,4 @@ it("keeps the reply as text when the model declines, binds an offer it was not g
   const off = await composed(composition("c1"));
   expect(schemaOf(1)).not.toContain("presentation");
   expect(off.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
-});
-
-it("offers no composition while it is not activated in the environment, even with the business switch on", async () => {
-  delete process.env.ASSISTANT_COMPOSITION;
-  const result = await composed(composition("c1"));
-  expect(schemaOf(1)).not.toContain("presentation");
-  expect(inputOf(1).presentation).toBeUndefined();
-  expect(result.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
 });
