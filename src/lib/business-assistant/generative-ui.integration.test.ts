@@ -159,3 +159,11 @@ it("keeps the reply as text when the model declines, binds an offer it was not g
   expect(schemaOf(1)).not.toContain("presentation");
   expect(off.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
 });
+
+it("tells the model how many searches are left, not counting a refused repeat", async () => {
+  m.model.mockReset();
+  m.model.mockResolvedValueOnce(search("order_detail", { order_number: "1060" })).mockResolvedValueOnce(search("order_detail", { order_number: "1060" }))
+    .mockResolvedValueOnce(answer("ok"));
+  await planRequest(access(), "pyetje", []);
+  expect([inputOf(0).searchesLeft, inputOf(1).searchesLeft, inputOf(2).searchesLeft]).toEqual([3, 2, 2]);
+});

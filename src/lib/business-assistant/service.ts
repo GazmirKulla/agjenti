@@ -472,6 +472,8 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         ...(offered ? { presentation: { datasets: describeOffer(offered), guide: PRESENTATION_GUIDE } } : {}),
         materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
         attemptsRemaining: 4 - attempt,
+        // Searches still possible: a repaired attempt costs no search, and the last attempt is kept for the answer.
+        searchesLeft: Math.max(0, Math.min(MAX_SEARCHES - planning.searchKeys.length, 4 - attempt)),
       }),
       text: {
         format: {

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { Temporal } from "temporal-polyfill";
 import { albanianMonths } from "@/lib/dates/albanian-date";
 import { ORDER_STATUSES } from "@/lib/orders/status";
 import { Dataset, LIMITS, type Dataset as DatasetType } from "@/lib/presentation/protocol";
@@ -43,6 +44,12 @@ const UNLINKED: Record<string, string> = { product: "Produkt pa lidhje në katal
 const dayLabel = (day: string) => { const [y, m, d] = day.split("-"); return `${Number(d)} ${albanianMonths[Number(m) - 1]} ${y}`; };
 const monthLabel = (day: string) => { const [y, m] = day.split("-"); return `${albanianMonths[Number(m) - 1]} ${y}`; };
 export const periodLabel = (first: string, last: string) => first === last ? dayLabel(first) : `${dayLabel(first)} – ${dayLabel(last)}`;
+/** The current period as counted: a period in progress ends today (in the business time zone), not on its last calendar day. */
+export function countedPeriodLabel(period: ResolvedPeriod) {
+  if (!period.current.inProgress) return periodLabel(period.current.firstDay, period.current.lastDay);
+  const today = Temporal.Instant.from(period.now).toZonedDateTimeISO(period.timezone).toPlainDate().toString();
+  return periodLabel(period.current.firstDay, today < period.current.lastDay ? today : period.current.lastDay);
+}
 const bucketLabel = (group: string, key: string) => group === "month" ? monthLabel(key) : group === "week" ? `java e ${dayLabel(key)}` : dayLabel(key);
 
 const datasetId = (parts: unknown) => `an_${createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 16)}`;
@@ -151,17 +158,21 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
   };
 
   // A previous period that began before the business existed is not a comparison a metric may show as a change.
-  const datasets = buildDatasets({ metric, def, args, period, current, previous: reasons.includes("previous_before_business_start") ? undefined : previous, businessId, ranked,
+  const datasets = buildDatasets({ metric, def, args, period, current, previous, previousCaveat: reasons.includes("previous_before_business_start"), businessId, ranked,
     complete: !reasons.some(r => r.startsWith("gap:")) });
   return { fact, complete: !reasons.length, reasons, datasets, mainId: datasets[0]?.id ?? datasetId([businessId, args, period.current.from]) };
 }
 
-function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: AnalyticsArgs; period: ResolvedPeriod; current: RpcResult; previous?: RpcResult; businessId: string;
+function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: AnalyticsArgs; period: ResolvedPeriod; current: RpcResult; previous?: RpcResult; previousCaveat?: boolean; businessId: string;
   ranked: Map<string | null, { shown: Ranked[]; tieAtCut: boolean; of: number }>; complete: boolean }): AnalyticsDataset[] {
-  const { def, args, period, current, previous, businessId, ranked } = input;
+  const { def, args, period, current, businessId, ranked } = input;
+  // A period before that began before the business existed: a total keeps it with a note saying so; a series, whose
+  // buckets before the start would read as zeros, leaves it out (the fact says why in both cases).
+  const previous = input.previousCaveat && args.group_by ? undefined : input.previous;
+  const previousNote = input.previousCaveat ? "Periudha e krahasimit nis para se biznesi të kishte porosi." : undefined;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
   const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
-  const title = `${def.label}, ${periodLabel(period.current.firstDay, period.current.lastDay)}`.slice(0, 200);
+  const title = `${def.label}, ${countedPeriodLabel(period)}`.slice(0, 200);
   const out: AnalyticsDataset[] = [];
   const push = (currency: string | null, dataset: unknown) => {
     const parsed = Dataset.safeParse(dataset);
@@ -174,7 +185,7 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
     for (const currency of currencies) {
       const value = money ? current.totals.find(t => t.currency === currency)?.value ?? null : current.totals[0]?.value ?? 0;
       const prev = previous ? (money ? previous.totals.find(t => t.currency === currency)?.value ?? null : previous.totals[0]?.value ?? 0) : undefined;
-      push(currency, { shape: "scalar", provenance, label: title, unit, ...(currency ? { currency } : {}), value, ...(prev !== undefined ? { previous: prev } : {}) });
+      push(currency, { shape: "scalar", provenance, label: title, unit, ...(currency ? { currency } : {}), value, ...(prev !== undefined ? { previous: prev, ...(previousNote ? { previousNote } : {}) } : {}) });
     }
     return out;
   }
@@ -186,7 +197,7 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
       if (rows.some(r => r.value !== null && r.value < 0) || prevValues.some(v => v !== null && v < 0)) continue;
       push(currency, { shape: "series", provenance, label: title, unit, ...(currency ? { currency } : {}),
         categories: rows.map(r => ({ key: `d${(r.key ?? "").replaceAll("-", "")}`, label: bucketLabel(group, r.key ?? "") })),
-        series: [{ key: "current", label: periodLabel(period.current.firstDay, period.current.lastDay), values: rows.map(r => r.value) },
+        series: [{ key: "current", label: countedPeriodLabel(period), values: rows.map(r => r.value) },
           ...(previous && period.previous ? [{ key: "previous", label: periodLabel(period.previous.firstDay, period.previous.lastDay), tone: "muted", values: prevValues }] : [])] });
     }
     return out;
@@ -206,7 +217,7 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
       push(currency, { shape: "series", provenance, label: title, unit, ...(currency ? { currency } : {}),
         categories: rows.map((r, i) => ({ key: isTimeDimension(group) ? `d${r.key.replaceAll("-", "")}` : /^[a-z][a-z0-9_]{0,47}$/.test(r.key.toLowerCase()) ? r.key.toLowerCase() : `g${i + 1}`,
           label: (isTimeDimension(group) ? bucketLabel(group, r.key) : r.label).slice(0, 200) })),
-        series: [{ key: "current", label: periodLabel(period.current.firstDay, period.current.lastDay), values: rows.map(r => r.value) }] });
+        series: [{ key: "current", label: countedPeriodLabel(period), values: rows.map(r => r.value) }] });
     }
   }
   return out;

@@ -31,6 +31,7 @@ function Metric({ c, s }: Props<"metric">) {
     {d.provenance.partial && d.value !== null && <small className="presentation-partial">Nga të dhëna të paplota</small>}
     {delta !== null && <small className="presentation-delta" data-direction={delta > 0 ? "up" : delta < 0 ? "down" : "flat"}>
       {formatChange(delta)} <span>nga periudha e mëparshme</span></small>}
+    {delta !== null && d.previousNote && <small className="presentation-partial">{d.previousNote}</small>}
   </div></div>;
 }
 

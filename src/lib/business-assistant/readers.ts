@@ -20,7 +20,7 @@ import type { Access } from "./ticket";
 import { READER_CONTRACTS, isReaderKind, type AnalyticsArgs } from "./reader-contracts";
 import { METRICS, isAvailable, type MetricKey } from "./analytics/catalog";
 import { runAnalytics } from "./analytics/executor";
-import { periodLabel } from "./analytics/result";
+import { countedPeriodLabel } from "./analytics/result";
 import { collectDatasets } from "./reader-datasets";
 import type { Dataset } from "@/lib/presentation/protocol";
 
@@ -295,7 +295,7 @@ const analytics: Reader<AnalyticsArgs> = {
         values: { metric: args.metric, means: outcome.label, recorded: false, why: outcome.why } }] };
     if (outcome.status !== "read") return off(outcome.status, outcome.reason);
     const { built, period } = outcome;
-    const cite: Citation = { type: "analytics", id: built.mainId, label: `${def.label} · ${periodLabel(period.current.firstDay, period.current.lastDay)}`.slice(0, 120),
+    const cite: Citation = { type: "analytics", id: built.mainId, label: `${def.label} · ${countedPeriodLabel(period)}`.slice(0, 120),
       href: scope.access.modules.includes("reports") ? `${home(scope.slug)}/reports` : home(scope.slug) };
     return { status: "read", complete: built.complete, ...(built.reasons.length ? { reason: built.reasons.join(",").slice(0, 120) } : {}),
       facts: [{ class: "verified", standing: built.complete ? "current" : "incomplete", at: period.now, values: built.fact, cite }],

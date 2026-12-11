@@ -45,6 +45,8 @@ export const Provenance = z.strictObject({
 const unitOf = { unit: z.enum(UNITS), currency: currency.optional() };
 const Scalar = z.strictObject({ shape: z.literal("scalar"), provenance: Provenance, label, ...unitOf,
   value: amount.nullable(), previous: amount.nullable().optional(),
+  /** Why the comparison needs care (the period before began before the business existed), written by the reader. */
+  previousNote: z.string().trim().min(1).max(160).optional(),
   /** Why the value is missing (a module is off), written by the reader; shown in place of a null value. */
   note: z.string().trim().min(1).max(160).optional() });
 const Series = z.strictObject({ shape: z.literal("series"), provenance: Provenance, label, ...unitOf,

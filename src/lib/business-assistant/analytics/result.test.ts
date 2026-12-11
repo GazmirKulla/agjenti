@@ -132,9 +132,16 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(r.reasons).toEqual(["gap:ordersWithoutValue", "previous_before_business_start"]);
     expect(r.fact).toMatchObject({ gaps: { ordersWithoutValue: 1 }, awaitingReconciliation: { orders: 1, value: [{ currency: "ALL", value: 700 }] }, excluded: { draft: 1, failed: 1 },
       history: ["previous_before_business_start"], period: { inProgress: true } });
-    // The fact says the comparison reaches before the business existed; no dataset shows it as a change.
-    expect(r.datasets.every(d => !("previous" in d.dataset))).toBe(true);
+    // The fact says the comparison reaches before the business existed; a total keeps the period before with that note.
+    expect(r.datasets[0].dataset).toMatchObject({ shape: "scalar", previous: null, previousNote: expect.stringContaining("para se biznesi") });
     expect(r.datasets[0].dataset.provenance.partial).toBe(true);
+  });
+
+  it("labels a period in progress up to today, and a finished period by its whole span", () => {
+    const now = build({ metric: "orders.count", period: "this_month" }, { totals: [{ currency: null, n: 3, total: 3, value: 3 }] });
+    expect(now.datasets[0].dataset.label).toBe("Porosi të bëra, 1 dhjetor 2026 – 11 dhjetor 2026");
+    const last = build({ metric: "orders.count", period: "last_month" }, { totals: [{ currency: null, n: 3, total: 3, value: 3 }] });
+    expect(last.datasets[0].dataset.label).toBe("Porosi të bëra, 1 nëntor 2026 – 30 nëntor 2026");
   });
 
   it("gives the same query the same dataset id, and a different query another", () => {
