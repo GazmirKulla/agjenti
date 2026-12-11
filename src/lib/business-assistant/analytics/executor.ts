@@ -28,7 +28,7 @@ const RPC_CODES: Record<string, { status: "invalid" | "not_found" | "unavailable
 };
 /** The read is abandoned after this long; the function's queries are bounded by business, period (≤ 366 days) and indexes. */
 export const ANALYTICS_TIMEOUT_MS = 8_000;
-const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"] as const;
+const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status", "lead_status"] as const;
 
 export async function runAnalytics(scope: AnalyticsScope, args: AnalyticsArgs, now = Temporal.Now.instant()): Promise<AnalyticsOutcome> {
   const def = METRICS[args.metric as MetricKey];
