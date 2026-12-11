@@ -2,11 +2,10 @@ import { z } from "zod";
 import { getRequestUser, permittedWrite, bearerToken } from "@/lib/auth/request";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
-import { createServiceSupabase } from "@/lib/supabase/service";
 import { interactionsOn, verifyQuery } from "@/lib/business-assistant/interaction-descriptor";
 import { applyQueryChange, QueryChange } from "@/lib/business-assistant/interaction-change";
 import { newReaderTurn, readerArgs, runReader, trackQuietly } from "@/lib/business-assistant/readers";
-import { surfacesEnabled } from "@/lib/business-assistant/report-surface";
+import { surfacesOn } from "@/lib/business-assistant/report-surface";
 import { QueryDescriptor } from "@/lib/presentation/protocol";
 
 export const runtime = "nodejs";
@@ -39,7 +38,7 @@ export async function POST(request: Request) {
   const { dataset, query, change } = parsed.data;
   // The query must be one this server stored for this business and dataset; a copied or edited one is refused.
   if (!verifyQuery(businessId, dataset, query)) { track("denied", "signature"); return json({ error: "Kjo pamje nuk mund të ndryshohet." }, 403); }
-  if (!await surfacesEnabled(createServiceSupabase(), businessId)) { track("off", "assistant_surfaces"); return json({ error: "Ky veprim nuk është aktiv." }, 404); }
+  if (!await surfacesOn(businessId)) { track("off", "assistant_surfaces"); return json({ error: "Ky veprim nuk është aktiv." }, 404); }
 
   const args = applyQueryChange(query.args, change);
   const checked = readerArgs("analytics", Object.fromEntries(Object.entries({ kind: "analytics", ...args }).map(([k, v]) => [k, String(v)])));

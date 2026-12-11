@@ -10,8 +10,7 @@ vi.mock("@/lib/auth/request", () => ({ getRequestUser: async () => m.user, permi
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess: async (_u: string, slug: string) =>
   m.member && slug === "zana" ? { business: { id: "22222222-2222-4222-8222-222222222222", catalog_source: "internal" } } : null }));
 vi.mock("@/lib/dashboard/profile/service", () => ({ loadDashboardProfile: async () => ({ enabledModules: ["orders", "inbox"] }) }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({}) }));
-vi.mock("@/lib/business-assistant/report-surface", () => ({ surfacesEnabled: async () => m.surfaces }));
+vi.mock("@/lib/business-assistant/report-surface", () => ({ surfacesOn: async () => m.surfaces }));
 vi.mock("@/lib/business-assistant/readers", async original => ({
   ...await original<typeof import("@/lib/business-assistant/readers")>(),
   runReader: m.runReader, trackQuietly: (events: unknown[]) => { m.events.push(...events); },
