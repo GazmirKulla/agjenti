@@ -2,8 +2,9 @@
  * Step 1b evaluation edges, on top of the Step 1a host (writes refused, non-admin owner fixture):
  * - The analytics switch is on in memory only: the executor's read of businesses.assistant_analytics answers true with
  *   the business's real time zone. Nothing is written; the production column does not exist yet.
- * - assistant_analytics runs in an ISOLATED database (STEP1B_ANALYTICS_CONTAINER: a local container with the production
- *   schema, the Step 1b migration and a de-identified copy of the business's rows), as service_role, never in production.
+ * - With STEP1B_ANALYTICS_CONTAINER, assistant_analytics runs in that ISOLATED database (a local container with the production
+ *   schema, the Step 1b migration and a de-identified copy of the business's rows), as service_role. Without it, the
+ *   function runs in production (read-only; only once the migration is applied there).
  *   Parameters go in as psql variables, never spliced into SQL text. Every other read is the Step 1a host's.
  */
 import { vi } from "vitest";
@@ -38,7 +39,8 @@ vi.mock("@/lib/supabase/service", async original => {
     return new Proxy(db, { get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
       if (key === "rpc") return (name: string, params?: Record<string, unknown>) => {
-        if (name !== "assistant_analytics") return (value as (n: string, p?: unknown) => unknown).call(target, name, params);
+        // Without an isolated container (after the migration is applied), the function runs where every other read does.
+        if (name !== "assistant_analytics" || !ANALYTICS_CONTAINER) return (value as (n: string, p?: unknown) => unknown).call(target, name, params);
         const result = Promise.resolve(isolatedAnalytics(params ?? {}));
         return { abortSignal: () => result, then: result.then.bind(result) };
       };

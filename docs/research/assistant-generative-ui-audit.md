@@ -1362,3 +1362,11 @@ Full suite, TypeScript, ESLint, AIB smoke, `deps:check` (only the worktree `tran
 **Remaining blockers before production:** approval to apply the migration (then verify grants in production with `has_function_privilege` and rerun the deterministic mode on real data); agreement with the Generative UI session on the integration resolution; a decision on the canonical order definition for Raportet, briefing and Home (above); owner-level UI acceptance; the overview/month-comparison behaviour (product decision).
 
 **Verdict: CONDITIONAL PASS** — calculation, authorization, migration safety and the honest treatment of payment and revenue pass; the overview and month-comparison questions and the shared order definition remain open.
+
+#### Production migration (2026-12-11, at the owner's request) [V in production]
+
+- Pending migrations checked object by object for every file after the last recorded version (`schema_migrations` stops at 20261123120000; later files were applied without being recorded): only `20261218120000_assistant_analytics.sql` was missing (the other flags were a temporary schema and functions dropped by later, applied migrations).
+- Production's catalog fingerprint was re-read and equal to the one the migration was validated against; the migration was applied in one transaction through `pg/query`. Not recorded in `schema_migrations`, as the files before it.
+- Verified in production: `businesses.assistant_analytics` not null default false, 0 of 27 businesses on; `assistant_analytics(...)` security definer with `search_path=pg_catalog, pg_temp`, executable by service_role only (anon and authenticated false); `set_assistant_feature` knows the switch and stays closed to anon and authenticated; the guard trigger covers both switches; `privilege_drift()` reports no function open to anon or users.
+- Deterministic mode on Zana Store's real data (switch on in memory only, writes refused): **8/8** (this and last month's orders, last month's value per currency, product ranking, inbound messages against independent SQL; a foreign product id not found; payment not recorded; no writes).
+- The switch is shown to platform admins at Bizneset → <business> → Lejet, group "Asistenti i biznesit", "Analitika e Asistentit" (`set_assistant_feature`, each change recorded). It is off for every business; turning it on is the owner's decision.
