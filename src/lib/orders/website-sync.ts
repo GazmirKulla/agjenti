@@ -9,7 +9,7 @@ export type WebsiteSyncPoint = "synced" | "unchanged" | "stale" | "busy" | "move
 type ItemRow = { product_id: string | null; variant_id: string | null; quantity: number | string; unit_amount: number | string | null;
   options: Record<string, unknown> | null; position: number | null; products: { name: string | null } | { name: string | null }[] | null };
 type OrderRow = { id: string; updated_at: string; currency: string | null; total_amount: number | string | null; items_amount: number | string | null;
-  discount_amount: number | string | null; external_updated_at: string | null; external_removed_at: string | null;
+  discount_amount: number | string | null; fulfillment_fee?: number | string | null; external_updated_at: string | null; external_removed_at: string | null;
   customer: Record<string, unknown> | null; note: string | null; order_items: ItemRow[] | null };
 
 /** A line as the order keeps it: the items written to order_items and the lines' snapshot in the payload. */
@@ -24,7 +24,9 @@ const DELIVERY = ["name", "phone", "city", "address"] as const;
 /**
  * What changed between the order Agjenti keeps and the website's: the delivery fields, the note, the lines and the
  * amounts, with the values before. Lines are compared by product, variant, quantity and unit price; a line that stays
- * keeps its own choices (options). A unit price the website does not give is kept from the same line here.
+ * keeps its own choices (options). A unit price the website does not give is kept from the same line here, unless the
+ * website prices the order in another currency: then it is unknown (null), never a price in the old currency, and the
+ * lines are written again so no amount in the old currency stays (the database clears the order's other amounts).
  * `ids` maps the website's product and variant ids to Agjenti's (a product Agjenti lacks keeps its name only).
  */
 export function websiteOrderChanges(order: OrderRow, whole: ExternalWholeOrder, total: number | undefined,
@@ -40,11 +42,12 @@ export function websiteOrderChanges(order: OrderRow, whole: ExternalWholeOrder, 
   if (Object.keys(delivery).length) changes.customer = delivery;
   if (whole.note !== undefined && (order.note?.trim() || null) !== whole.note) changes.note = whole.note;
 
+  const switched = Boolean(whole.currency && whole.currency !== order.currency);
   const kept: KeptLine[] = whole.lines.map((line: ExternalOrderLine, index) => {
     const product = line.productId ? ids.products.get(line.productId) ?? null : null;
     const variantId = product && line.variantId ? ids.variants.get(`${product.id}:${line.variantId}`) ?? null : null;
     const same = now[index] && now[index].product_id === (product?.id ?? null) && now[index].variant_id === variantId ? now[index] : null;
-    const unit = line.unitAmount ?? num(same?.unit_amount) ?? null;
+    const unit = line.unitAmount ?? (switched ? null : num(same?.unit_amount)) ?? null;
     const name = product?.name ?? line.productName;
     return {
       product_id: product?.id ?? null, product_name: name, variant_id: variantId, variant: line.variantName, quantity: line.quantity,
@@ -55,7 +58,7 @@ export function websiteOrderChanges(order: OrderRow, whole: ExternalWholeOrder, 
   });
   const sameLines = kept.length === now.length && kept.every((line, i) => line.product_id === now[i].product_id
     && line.variant_id === now[i].variant_id && line.quantity === Number(now[i].quantity) && line.unit === money(num(now[i].unit_amount)));
-  if (!sameLines) changes.lines = kept;
+  if (!sameLines || switched) changes.lines = kept;
 
   const currency = whole.currency ?? order.currency;
   if (currency && currency !== order.currency) changes.currency = currency;
@@ -72,6 +75,8 @@ export function websiteOrderChanges(order: OrderRow, whole: ExternalWholeOrder, 
         variant_id: row.variant_id, quantity: Number(row.quantity), unit, line_total: unit === null ? null : money(unit * Number(row.quantity)) };
     }),
     total: money(num(order.total_amount)), currency: order.currency,
+    // The amounts a change of currency clears, so the values before stay on record.
+    ...(switched ? { itemsAmount: money(num(order.items_amount)), discount: money(num(order.discount_amount)), fee: money(num(order.fulfillment_fee)) } : {}),
   };
   return { changes, before };
 }
@@ -86,7 +91,7 @@ export async function applyWebsiteOrder(db: SupabaseClient, businessId: string, 
   const whole = view.whole;
   if (!whole) return "not_offered";
   const { data, error } = await db.from("orders")
-    .select("id,updated_at,currency,total_amount,items_amount,discount_amount,external_updated_at,external_removed_at,customer:payload->customer,note:payload->>note,order_items(product_id,variant_id,quantity,unit_amount,options,position,products(name))")
+    .select("id,updated_at,currency,total_amount,items_amount,discount_amount,fulfillment_fee,external_updated_at,external_removed_at,customer:payload->customer,note:payload->>note,order_items(product_id,variant_id,quantity,unit_amount,options,position,products(name))")
     .eq("business_id", businessId).eq("external_system", "external").eq("external_order_id", externalOrderId).maybeSingle();
   if (error) throw new Error("website_sync_read_failed");
   const order = data as OrderRow | null;
