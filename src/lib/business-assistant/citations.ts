@@ -39,7 +39,8 @@ export function applyCitations(message: string, turn: ReaderTurn): { message: st
     }
     if (!known.has(marker)) { fabricated++; return ""; }
     return reference(marker);
-  });
+  }).replace(/( \[(\d+)\])(?: \[\2\])+/g, "$1"); // a quote's reference followed by the same reference again shows once
+
   const item = (c: { citation: { label: string; href: string }; cls: EvidenceClass }, i: number) => ({ label: `${i + 1}. ${c.citation.label}`.slice(0, 200), value: null, note: CLASS_LABEL[c.cls], href: c.citation.href });
   if (order.length) {
     const shown = order.slice(0, MAX_METRICS).map(marker => known.get(marker)!);

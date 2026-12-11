@@ -166,6 +166,7 @@ it("shows a customer's words only as the server's exact quote, with their conver
   const turn = newReaderTurn();
   const result = await runReader(access(), "discovery", {}, turn);
   expect(result.facts).toContainEqual(expect.objectContaining({ class: "customer_declared", quote: "Kur vjen porosia?", quoteMarker: "q1", cite: "c2" }));
+  expect(applyCitations("Një klient shkroi [q1] [c2].", turn).message).toBe("Një klient shkroi “Kur vjen porosia?” [1].");
   const reply = applyCitations("Një klient shkroi [q1] dhe kjo përsëritet [c1]. Tjetër [q7].", turn);
   expect(reply.message).toBe("Një klient shkroi “Kur vjen porosia?” [1] dhe kjo përsëritet [2]. Tjetër.");
   expect(reply).toMatchObject({ quoted: 1, fabricated: 1, block: { title: "Burimet", items: [{ label: expect.stringMatching(/^1\. Biseda/) }, { label: expect.stringMatching(/^2\. Zbulim/) }] } });

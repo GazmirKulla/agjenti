@@ -1170,3 +1170,14 @@ Spent in total: $0.557 of $1.50 (smoke $0.009; runs $0.294 + $0.227; outcome rer
 - **UI acceptance was not done.** No authorized non-admin owner session was available: the local app uses the production database, and creating a test owner would be a production write.
 
 **Verdict.** None was issued. The owner asked to send the work to main before the final report and the UI acceptance.
+
+**UI check in production (2026-12-11, after the e613fd2d deploy, Zana Store, Chrome).** This was a platform-admin session, so it is not owner-level acceptance. All answers came from the real model and real data; nothing was synthetic.
+- **Order 1060.** The status ("Në printim") and the contents (1 × Foto në Puzzle, 2 200 ALL) match the order dialog. The source link opens `/orders?order=…` on that order.
+- **Follow-up question.** It returned the finding and the customers' exact words in quotation marks, cited to their conversation.
+- **Follow-ups.** They match the Home banner ("2 klientë presin përgjigje").
+- **Steps and lessons.** The answer said honestly that there are no measured outcomes and no lessons. Its sources were labelled "Historia e biznesit · <step title>"; no operation keys appeared.
+- **Accepted lessons.** The answer was an honest "none".
+- **History.** After a reload, the replies come back with their quotes and sources, and no raw markers.
+- **Layout.** Checked on mobile (390 px, no horizontal scroll), on desktop, and in the light and dark themes. The Phase 0 chart still renders.
+- **Defect found.** A quote's reference was shown twice ("[2] [2]") when the model also wrote the conversation's cite marker. It is fixed locally by collapsing a repeated adjacent reference; the fix is not yet in main.
+- **Minor.** When more than 8 records are cited, a sentence listing 5 orders links only the first one that fits in the source list.
