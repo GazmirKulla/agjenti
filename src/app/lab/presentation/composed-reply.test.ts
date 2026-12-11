@@ -34,8 +34,10 @@ describe("composed replies (Generative UI, synthetic lab offer)", () => {
     expect(compose("g9_invalid")).toEqual({ ok: false, issues: [{ code: "contract" }] });
     const literal = { root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["m"] }, { id: "m", type: "metric", data: 48, delta: true }] };
     expect(composedSurface(literal, LAB_OFFER, LAB_BUSINESS).ok).toBe(false);
+    // A heading with a number of the model's own is dropped; the bound metric still shows.
     const digits = { root: "root", components: [{ id: "root", type: "section", heading: "Fitimi u rrit 40%", children: ["m"] }, { id: "m", type: "metric", data: "month_orders", delta: true }] };
-    expect(composedSurface(digits, LAB_OFFER, LAB_BUSINESS).ok).toBe(false);
+    const kept = composedSurface(digits, LAB_OFFER, LAB_BUSINESS);
+    expect(kept.ok && kept.surface.components.find(c => c.type === "section")).toEqual({ id: "root", type: "section", children: ["m"] });
     const html = render("Porositë janë rritur këtë muaj.", null);
     expect(html).toContain("Porositë janë rritur këtë muaj.");
     expect(html).not.toContain("presentation-surface");

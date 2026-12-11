@@ -567,7 +567,8 @@ function composeReply(planning: Planning, proposal: Proposal): Surface | null {
     ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
   if (raw === null || raw === undefined) { track("declined"); return null; }
   const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId);
-  if (!made.ok) { track("rejected", made.issues.slice(0, 3).map(i => i.at ? `${i.code}@${i.at}` : i.code).join(",").slice(0, 160)); return null; }
+  if (!made.ok) { // The first issue and where it is (a component path, never text), in the event's code alphabet.
+    track("rejected", [made.issues[0].code, made.issues[0].at].filter(Boolean).join(":").replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80)); return null; }
   track("composed");
   return made.surface;
 }

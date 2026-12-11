@@ -95,7 +95,7 @@ export function surfaceFromComposition(composition: { root: string; components: 
 
 /**
  * Layout as the model writes it, made into the protocol's form without touching any binding: ids become keys
- * ([a-z][a-z0-9_], unique), and a component placed under more than one parent stays where it is first reached from
+ * ([a-z][a-z0-9_], unique), a section heading with digits loses its heading, and a component placed under more than one parent stays where it is first reached from
  * the root (depth first, in order), so a repeated reference cannot fail the whole surface. Data, text and the order of
  * everything else are unchanged; anything else readSurface still refuses.
  */
@@ -114,6 +114,8 @@ function normalizeLayout(raw: { root: string; components: Record<string, unknown
   const components = raw.components.map(c => {
     const out: Record<string, unknown> = { ...c, id: key(String(c.id)) };
     if (Array.isArray(c.children)) out.children = (c.children as unknown[]).map(x => key(String(x)));
+    // A heading may not carry digits (numbers come only from bound data): one that does is left out, not the surface.
+    if (c.type === "section" && typeof c.heading === "string" && /\p{Nd}/u.test(c.heading)) out.heading = null;
     if (c.type === "figure" && Array.isArray(c.shapes)) out.shapes = (c.shapes as Record<string, unknown>[]).map(shape =>
       shape.kind === "connector" ? { ...shape, from: String(shape.from), to: String(shape.to) } : shape);
     return out;
