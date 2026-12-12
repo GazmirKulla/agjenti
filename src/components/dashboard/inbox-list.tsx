@@ -3,14 +3,12 @@ import { useDashboardTranslator } from "@/components/dashboard/language";
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "./icon";
-import { leadFilterLabels, type LeadFilter } from "@/lib/leads/model";
 import { ParticipantAvatar } from "./participant-avatar";
 import "@/components/learn/waiting.css";
 export type InboxSignals = {
   phone: boolean;
   email: boolean;
   orders: number;
-  lead: "new" | "contacted" | "won" | "lost" | null;
   customer: boolean;
 };
 export type InboxRow = {
@@ -25,7 +23,6 @@ export type InboxRow = {
   signals?: InboxSignals | null;
   avatarUrl?: string | null;
 };
-const leadLabels = { new: "Lead i ri", contacted: "Lead në kontakt", won: "Lead i fituar", lost: "Lead i humbur" } as const;
 
 /** Compact, server-computed markers of what the business already has from this conversation. */
 function RowSignals({ signals }: { signals: InboxSignals }) {
@@ -35,7 +32,6 @@ function RowSignals({ signals }: { signals: InboxSignals }) {
   if (signals.email) items.push({ key: "email", icon: "mail", label: t("Ka email") });
   if (signals.orders > 0)
     items.push({ key: "orders", icon: "cart", label: `${t("Porosi")}: ${signals.orders}`, text: String(signals.orders), tone: "good" });
-  if (signals.lead) items.push({ key: "lead", icon: "lead", label: t(leadLabels[signals.lead]), tone: signals.lead === "new" ? "warn" : undefined });
   if (signals.customer) items.push({ key: "customer", icon: "customers", label: t("Klient i regjistruar") });
   if (!items.length) return null;
   return (
@@ -55,13 +51,10 @@ export function InboxList({
   slug,
   selected,
   channels,
-  lead = null,
   waiting = [],
 }: {
   /** Conversations whose customer waits for the owner's answer to a question the Agent did not know. */
   waiting?: string[];
-  /** Server-side filter by lead; the rows are already only those conversations. */
-  lead?: LeadFilter | null;
   rows: InboxRow[];
   /** Reads the conversations after the first page; null when there are none. */
   next?: string | null;
@@ -82,7 +75,7 @@ export function InboxList({
     setLoadingMore(true);
     setMoreError(false);
     try {
-      const res = await fetch(`/api/mobile/inbox?slug=${encodeURIComponent(slug)}&before=${encodeURIComponent(next)}${lead ? `&lead=${lead}` : ""}`);
+      const res = await fetch(`/api/mobile/inbox?slug=${encodeURIComponent(slug)}&before=${encodeURIComponent(next)}`);
       const json = (await res.json()) as { conversations?: InboxRow[]; next?: string | null };
       if (!res.ok || !Array.isArray(json.conversations)) throw new Error("load");
       setMore((current) => ({ rows: [...(current?.rows ?? []), ...json.conversations!], next: json.next ?? null }));
@@ -122,14 +115,6 @@ export function InboxList({
               className="inbox-channel inactive" aria-label={`${label}. ${t("Hap integrimet")}`} title={`${label}. ${t("Hap integrimet")}`}>{content}</Link>;
         })}
       </nav>
-      {/* Leads are a state of the conversation: this filter replaces the old Leads page. */}
-      <div className="inbox-filters inbox-lead-filters">
-        <Link href={lead === "open" ? `/b/${slug}/inbox` : `/b/${slug}/inbox?lead=open`} aria-pressed={lead === "open" || lead === "waiting"}
-          aria-label={lead ? t("Shfaq të gjitha bisedat") : t("Të interesuar")}>
-          <Icon name="lead" size={14} /> {lead ? t(leadFilterLabels[lead]) : t("Të interesuar")}{lead && <span aria-hidden="true"> ×</span>}
-        </Link>
-        {lead === "open" && <Link href={`/b/${slug}/inbox?lead=waiting`}>{t("Pa përgjigje")}</Link>}
-      </div>
       <div className="inbox-filters">
         {[
           ["all", t("Të gjitha")],

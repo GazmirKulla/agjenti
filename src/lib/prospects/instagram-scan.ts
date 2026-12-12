@@ -170,7 +170,7 @@ export async function runDueProspectScans(limit = 5, db: Db = createServiceSupab
 
 /** What the agent may use and offer. Labels of modules a new business can turn on. */
 export function platformModuleCatalog() {
-  const offered = ["products", "services", "orders", "bookings", "calendar", "catalogs", "leads", "customers", "knowledge", "workflows", "channels", "reports"] as const;
+  const offered = ["products", "services", "orders", "bookings", "calendar", "catalogs", "customers", "knowledge", "workflows", "channels", "reports"] as const;
   return offered.flatMap(id => {
     const entry = (moduleRegistry as Record<string, { label: string; description: string } | undefined>)[id];
     return entry ? [{ id, label: entry.label, description: entry.description }] : [];

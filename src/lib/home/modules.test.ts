@@ -28,9 +28,9 @@ it("always highlights a module that holds records, even when hidden in the menu"
 });
 
 it("follows the owner's own menu when it was chosen by hand", () => {
-  const hidden = all.filter((id) => id !== "leads" && id !== "customers");
+  const hidden = all.filter((id) => id !== "orders" && id !== "customers");
   const { highlighted, others } = homeModuleSplit({ source: "manual", enabledModules: all, hiddenModules: hidden }, new Set());
-  expect(highlighted).toEqual(["leads", "customers"]);
+  expect(highlighted).toEqual(["orders", "customers"]);
   expect(others).toContain("products");
 });
 

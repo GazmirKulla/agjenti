@@ -87,7 +87,6 @@ describe("Phase 4a integration: real reader shapes to the production renderer", 
     for (const v of [/15[\s.,]?400/, /58/]) { expect(text).toMatch(v); expect(stored.message).toMatch(v); }
     expect(text).toMatch(/ALL/); expect(text).toMatch(/EUR/);
     expect(text).toContain("deklaruar"); // declared fields
-    expect(text).toContain("AI");
     expect(html).not.toContain("/b/lab/customers/");
     expect(JSON.stringify(offer[customerKey])).not.toMatch(/\+355|phone_recorded/);
     expect(JSON.stringify(CUSTOMER_DETAIL)).not.toMatch(/\+355/);

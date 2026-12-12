@@ -9,7 +9,6 @@ import { ThreadClient } from "@/app/b/[slug]/inbox/[conversationId]/thread-clien
 import { getSessionUser } from "@/lib/tenant/access";
 import { ConversationPanel } from "./conversation-panel";
 import { InboxList } from "./inbox-list";
-import type { LeadFilter } from "@/lib/leads/model";
 import { EmptyState, PageHeading } from "./ui";
 import { KnowledgeWait } from "@/components/learn/knowledge-wait";
 
@@ -18,21 +17,18 @@ export async function InboxWorkspace({
   slug,
   conversationId,
   view,
-  lead = null,
 }: {
   businessId: string;
   slug: string;
   conversationId?: string;
   view?: "customer";
-  /** Bisedat filtered by lead (the old Leads page opens here). */
-  lead?: LeadFilter | null;
 }) {
   const t = await getDashboardTranslator();
   const user = await getSessionUser();
   if (!user) notFound();
   const selected = conversationId;
   const [{ instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, pauseReason }, waitingList, waitingHere] = await Promise.all([
-    readInboxWorkspace(businessId, selected, lead),
+    readInboxWorkspace(businessId, selected),
     // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
     waitingConversations(businessId).catch(() => new Map<string, string | null>()),
     selected ? waitingInConversation(businessId, selected).catch(() => []) : Promise.resolve([]),
@@ -68,7 +64,7 @@ export async function InboxWorkspace({
         {heading}
         <InboxRefresh title="Bisedat" businessId={businessId} version={version} />
         <div className="inbox-workspace inbox-list-home">
-          <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} lead={lead} waiting={waiting} />
+          <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} waiting={waiting} />
           <section className="panel chat-panel">
             <EmptyState
               title={t(inboxRows.length ? "Zgjidh një bisedë" : "Inbox-i yt është gati")}
@@ -108,7 +104,6 @@ export async function InboxWorkspace({
         className={`inbox-workspace ${conversationId ? "has-selection" : "inbox-list-home"} ${view === "customer" ? "is-mobile-customer" : ""}`}
       >
         <InboxList
-          lead={lead}
           next={nextRows}
           channels={channels}
           slug={slug}

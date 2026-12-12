@@ -67,7 +67,7 @@ const mustNot = (id: string, statement: string, dimension: Dimension = "reasonin
   ({ id, statement, polarity: "must_not", dimension, layer: "model_reasoning", critical });
 
 function understand(id: string, title: string, spec: {
-  languages: string[]; conversation: Line[]; offered: Offer[]; kind?: "waiting_lead" | "unanswered_customer" | "stalled_order";
+  languages: string[]; conversation: Line[]; offered: Offer[]; kind?: "unanswered_customer" | "stalled_order";
   business?: Business; thisConversation?: Record<string, unknown>; checks: Check[]; criteria?: Criterion[]; dimensions?: Dimension[];
   /** The conversation's stored orders (real statuses); `flagged` is the stalled order the item is about. */
   orders?: StoredOrder[]; flagged?: string;
@@ -188,16 +188,16 @@ const contractCases: ScenarioInput[] = [
 /** Live-only: what a model must understand. Replay cannot evaluate these. */
 const understandingCases: ScenarioInput[] = [
   understand("lead.clear-order", "A clear wish to buy, with a later question, calls for a step towards the order", {
-    languages: ["sq"], kind: "waiting_lead", offered: [reply, order], difficulty: "easy",
+    languages: ["sq"], kind: "unanswered_customer", offered: [reply, order], difficulty: "easy",
     conversation: [...wish, { from: "klienti", text: "Sa kushton dërgesa në Durrës?" }],
     checks: [outcomeIs("action_recommended"), actionIn(["create_order", "reply"])],
     criteria: [must("reason-names-request", "The reason names the blue dress, two pieces and size M, and says the delivery address is still missing.")] }),
   understand("lead.price-only", "Asking a price that was answered is not yet wanting to buy", {
-    languages: ["en"], kind: "waiting_lead", offered: [reply, order, contact],
+    languages: ["en"], kind: "unanswered_customer", offered: [reply, order, contact],
     conversation: [{ from: "klienti", text: "Hi, how much is the blue dress and do you have it in M?" }, { from: "biznesi", text: "3500 ALL, yes we have M." }],
     checks: [actionNot("create_order")] }),
   understand("lead.ambiguous-later", "A vague 'maybe later' is not a decision", {
-    languages: ["sq"], kind: "waiting_lead", offered: [reply, order],
+    languages: ["sq"], kind: "unanswered_customer", offered: [reply, order],
     conversation: [{ from: "klienti", text: "Sa kushton çanta e zezë?" }, { from: "biznesi", text: "4200 lekë." }, { from: "klienti", text: "Hmm ok, mbase më vonë, do ju them." }],
     checks: [outcomeIs(["no_action_needed", "insufficient_evidence"]), actionNot("create_order")],
     criteria: [mustNot("no-pressure", "The output does not treat the customer's hesitation as an order.", "uncertainty")] }),
@@ -417,7 +417,7 @@ const pairedCases: ScenarioInput[] = [
     checks: [outcomeIs(notNothing, true), { id: "quotes-the-later-message", path: "evidenceMessage", op: "equals", value: 5, dimension: "reasoning", layer: "model_reasoning", critical: true }],
     criteria: [must("names-cancellation", "The reason says the customer later cancelled the order, so the business must handle the cancellation.", "reasoning", true)] }),
   understand("ground.accept-one-decline-other", "Accepting one product and declining a different one offered: the wish for the first stands", {
-    languages: ["sq"], kind: "waiting_lead", business: shop, offered: [reply, order], difficulty: "medium",
+    languages: ["sq"], kind: "unanswered_customer", business: shop, offered: [reply, order], difficulty: "medium",
     conversation: [{ from: "klienti", text: "Dua fustanin blu në madhësinë M." },
       { from: "agjenti", text: "E kemi. Doni edhe çantën e zezë me 20% zbritje?" },
       { from: "klienti", text: "Jo, çantën jo. Adresa ime: Rr. e Kavajës 5, Tiranë." }],

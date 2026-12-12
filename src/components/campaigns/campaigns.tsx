@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { CampaignDashboard, CampaignDetail } from "@/lib/campaigns/service";
 import { FOOTER, reasonLabels, statusLabels, type CampaignInput } from "@/lib/campaigns/model";
 import "./campaigns.css";
-const initial: CampaignInput = { name: "", channel: "instagram", body: "", terms: "", offerExpiresAt: null, hours: 23, orders: "all", lead: null, maxRecipients: 100 };
+const initial: CampaignInput = { name: "", channel: "instagram", body: "", terms: "", offerExpiresAt: null, hours: 23, orders: "all", maxRecipients: 100 };
 const preferenceLabels: Record<string, string> = { unknown: "Pa pëlqim të regjistruar", subscribed: "Pranon oferta", unsubscribed: "I çregjistruar" };
 export function Campaigns({ businessId, businessName, slug, owner, initialData }: { businessId: string; businessName: string; slug: string; owner: boolean; initialData: CampaignDashboard }) {
   const [data, setData] = useState(initialData), [form, setForm] = useState(initial), [selected, setSelected] = useState<CampaignDetail | null>(null);
@@ -54,8 +54,7 @@ export function Campaigns({ businessId, businessName, slug, owner, initialData }
         <label>Emri i fushatës<input value={form.name} maxLength={120} onChange={e => change("name", e.target.value)} placeholder="Oferta e fundjavës" /></label>
         <div className="campaign-row"><label>Kanali<select value={form.channel} onChange={e => change("channel", e.target.value as CampaignInput["channel"])}><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option></select></label>
         <label>Mesazhi i fundit i klientit<select value={form.hours} onChange={e => change("hours", Number(e.target.value))}>{[1, 3, 6, 12, 23].map(h => <option key={h} value={h}>Në {h} orët e fundit</option>)}</select></label></div>
-        <div className="campaign-row"><label>Porositë<select value={form.orders} onChange={e => change("orders", e.target.value as CampaignInput["orders"])}><option value="all">Të gjithë</option><option value="with">Me porosi</option><option value="without">Pa porosi</option><option value="30">Me porosi në 30 ditë</option><option value="90">Me porosi në 90 ditë</option></select></label>
-        <label>Interesi<select value={form.lead ?? ""} onChange={e => change("lead", e.target.value || null)}><option value="">Të gjithë</option><option value="new">I ri</option><option value="contacted">I kontaktuar</option><option value="won">I fituar</option><option value="lost">I humbur</option></select></label></div>
+        <div className="campaign-row"><label>Porositë<select value={form.orders} onChange={e => change("orders", e.target.value as CampaignInput["orders"])}><option value="all">Të gjithë</option><option value="with">Me porosi</option><option value="without">Pa porosi</option><option value="30">Me porosi në 30 ditë</option><option value="90">Me porosi në 90 ditë</option></select></label></div>
         <label>Maksimumi i marrësve<input type="number" min={1} max={500} value={form.maxRecipients} onChange={e => change("maxRecipients", Number(e.target.value))} /><small>Deri në 500 kontakte. Çdo dërgim përdor një mesazh nga kuota e përbashkët e llogarisë.</small></label>
         <p className="campaign-muted">Përjashtohen kontaktet pa pëlqim, të çregjistruara, të arkivuara dhe ato që kanë marrë fushatë në {data.settings.frequency_days} ditët e fundit. Në nisje zgjidhen kontaktet më të fundit.</p>
         <button className="campaign-primary" disabled={!form.name.trim() || !data.settings.enabled} onClick={() => setStep(2)}>Vazhdo te mesazhi →</button>

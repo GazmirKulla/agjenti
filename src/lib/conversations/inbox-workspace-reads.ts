@@ -3,13 +3,12 @@ import { loadInboxPage, loadThreadConversation, loadThreadPage } from "./inbox-r
 import { loadInboxVersion } from "./inbox-version";
 import { loadConversationContext } from "./context";
 import { loadPauseReason } from "./pause-reason";
-import type { LeadFilter } from "@/lib/leads/model";
 
 /**
  * Everything the inbox page reads, in parallel: opening a conversation waits for the slowest read, not their sum.
  * The caller has checked access to the business; a selected conversation is read only within it.
  */
-export async function readInboxWorkspace(businessId: string, selected: string | null | undefined, lead: LeadFilter | null | undefined) {
+export async function readInboxWorkspace(businessId: string, selected: string | null | undefined) {
   const db = createServiceSupabase();
   const settle = <T,>(promise: Promise<T>) =>
     promise.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
@@ -17,7 +16,7 @@ export async function readInboxWorkspace(businessId: string, selected: string | 
   const [instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, pauseReason] = await Promise.all([
     db.from("instagram_connections").select("status,expires_at").eq("business_id", businessId).neq("status", "disconnected").maybeSingle(),
     db.from("whatsapp_connections").select("status").eq("business_id", businessId).maybeSingle(),
-    settle(loadInboxPage(db, businessId, { lead })),
+    settle(loadInboxPage(db, businessId)),
     conversation,
     selected ? settle(loadThreadPage(db, businessId, selected, { sharedPosts: true })) : Promise.resolve({ data: null, error: null }),
     selected ? settle(loadConversationContext(db, businessId, selected)) : Promise.resolve({ data: null, error: null }),

@@ -25,7 +25,7 @@ function fakeDb(rows: ReturnType<typeof conversation>[], signals: { data: unknow
 
 const signal = (id: string, extra: Record<string, unknown> = {}) => ({
   conversation_id: id, last_customer_at: "2026-11-15T09:00:00Z", last_reply_at: null,
-  has_phone: false, has_email: false, order_count: 0, lead_status: null, customer_linked: false, ...extra,
+  has_phone: false, has_email: false, order_count: 0, customer_linked: false, ...extra,
 });
 
 describe("Inbox list reply state and indicators", () => {
@@ -43,24 +43,24 @@ describe("Inbox list reply state and indicators", () => {
     expect(rows.map((row) => [row.awaitingReply, row.unread])).toEqual([[false, 0], [true, 1], [false, 0]]);
   });
 
-  it("passes contact, order, lead and customer indicators through as validated values", async () => {
+  it("passes contact, order and customer indicators through as validated values", async () => {
     const { db } = fakeDb([conversation(ids[0])], {
       error: null,
-      data: [signal(ids[0], { has_phone: true, has_email: true, order_count: 2, lead_status: "contacted", customer_linked: true })],
+      data: [signal(ids[0], { has_phone: true, has_email: true, order_count: 2, customer_linked: true })],
     });
     const [row] = (await loadInboxPage(db, business)).rows;
-    expect(row.signals).toEqual({ phone: true, email: true, orders: 2, lead: "contacted", customer: true });
+    expect(row.signals).toEqual({ phone: true, email: true, orders: 2, customer: true });
   });
 
   it("ignores signals for conversations outside the page and unknown values", async () => {
     const foreign = "30000000-0000-4000-8000-000000000009";
     const { db, filters } = fakeDb([conversation(ids[0])], {
       error: null,
-      data: [signal(foreign, { has_phone: true }), signal(ids[0], { lead_status: "drop table", order_count: -3 })],
+      data: [signal(foreign, { has_phone: true }), signal(ids[0], { order_count: -3 })],
     });
     const [row] = (await loadInboxPage(db, business)).rows;
     expect(filters).toContainEqual(["business_id", business]);
-    expect(row.signals).toEqual({ phone: false, email: false, orders: 0, lead: null, customer: false });
+    expect(row.signals).toEqual({ phone: false, email: false, orders: 0, customer: false });
   });
 
   it("still lists conversations when the signals cannot be read, without claiming a reply state", async () => {

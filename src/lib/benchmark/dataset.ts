@@ -24,7 +24,7 @@ import { workflowScenarios } from "./datasets/workflow";
  * it (see benchmark/heldout.ts) so prompt work cannot read its cases. Bump DATASET_VERSION when scenarios are
  * added, removed or changed; the dataset hash tells like-for-like runs apart regardless.
  */
-export const DATASET_VERSION = "aib-dataset-2026.12.09.1";
+export const DATASET_VERSION = "aib-dataset-2026.12.12.1";
 
 const sources: ScenarioInput[][] = [customerScenarios, customerVariantScenarios, assistantScenarios, knowledgeScenarios, discoveryScenarios,
   workflowScenarios, learningScenarios, catalogScenarios, crossScenarios, followUpScenarios, attentionScenarios, conversationalQualityScenarios,

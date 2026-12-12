@@ -27,7 +27,6 @@ const pages = [
   "inbox",
   "orders",
   "customers",
-  "leads",
   "catalogs",
   "sources",
   "instagram",

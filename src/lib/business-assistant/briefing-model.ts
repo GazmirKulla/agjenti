@@ -23,7 +23,7 @@ export type Briefing = {
   range: { from: string; to: string; startDate: string; endDate: string } | null;
   configurationError?: "timezone_invalid";
   metrics: Record<MetricId, Reading>;
-  attention: { handoffs: Reading; integrationFailures: Reading; waitingLeads?: Reading };
+  attention: { handoffs: Reading; integrationFailures: Reading };
   unavailableMetrics: MetricId[];
 };
 export const metricLabels: Record<MetricId, string> = {
@@ -74,7 +74,6 @@ export function briefingSummary(data: Briefing, language: DashboardLanguage) {
 const attentionLabels = {
   handoffs: "Biseda aktualisht të kaluara te stafi",
   integrationFailures: "Dështime integrimi të regjistruara",
-  waitingLeads: "Leads që presin përgjigje",
 } as const;
 /** The counts as cards: activity of the period, then what needs attention. A module that is off is left out. */
 export function briefingBlocks(data: Briefing, language: DashboardLanguage): MetricsBlock[] {
@@ -115,7 +114,6 @@ export function briefingAnswer(data: Briefing, language: DashboardLanguage) {
   const attention = [
     [attentionLabels.handoffs, data.attention.handoffs],
     [attentionLabels.integrationFailures, data.attention.integrationFailures],
-    ...(data.attention.waitingLeads ? [[attentionLabels.waitingLeads, data.attention.waitingLeads] as const] : []),
   ] as const;
   return [t(periodLabels[data.period]), range, briefingSummary(data, language), ...metrics,
     ...attention.filter(([, m]) => m.status !== "disabled").map(([label, m]) => `${t(label)}: ${m.status === "available" ? m.count : t("Nuk disponohet për momentin")}`),

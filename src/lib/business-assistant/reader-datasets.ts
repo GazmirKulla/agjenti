@@ -165,7 +165,6 @@ function customerDetailDatasets(out: Output, businessId: string, timezone?: stri
   const placed = orders ? totals.reduce((sum, t) => sum + (t.records ?? 0), 0) + (gaps.ordersWithoutValue ?? 0) : null;
   const channels = Array.isArray(v.channels) ? (v.channels as string[]).map(c => CHANNELS[c] ?? c).join(", ") : null;
   const declared = out.facts.find(f => f.class === "customer_declared")?.values?.declaredFields;
-  const interest = out.facts.find(f => f.class === "ai_interpretation" && f.values?.latestInterest)?.values;
   const fields: DatasetOf<"records">["fields"] = [{ key: "name", label: "Klienti", type: "text", role: "title" }, { key: "channel", label: "Kanali", type: "text", role: "subtitle" },
     { key: "orders", label: "Porosi të bëra, 12 muajt e fundit", type: "count" },
     ...totals.slice(0, 4).map(t => ({ key: `value_${t.currency!.toLowerCase()}`, label: "Vlera e porosive të bëra, 12 muajt", type: "money" as const, currency: t.currency!, measure: "order_value" })),
@@ -177,13 +176,6 @@ function customerDetailDatasets(out: Output, businessId: string, timezone?: stri
     groups.push({ key: "declared", label: "Çfarë dha vetë klienti" });
     fields.push({ key: "declared", label: "Fushat e dhëna", type: "text", evidence: "declared", group: "declared" });
     values.declared = (declared as string[]).map(f => DECLARED[f] ?? f).join(", ").slice(0, 300);
-  }
-  if (interest) {
-    groups.push({ key: "reading", label: "Leximi i Agjentit" });
-    fields.push({ key: "interest", label: "Interesi i fundit", type: "text", evidence: "ai_interpretation", group: "reading" },
-      { key: "interest_at", label: "Kur", type: "date", evidence: "ai_interpretation", group: "reading" });
-    values.interest = str(interest.latestInterest);
-    values.interest_at = isoOrNull(interest.interestOn);
   }
   return { [key]: { shape: "records", provenance: provenance("customer_detail", businessId, !out.complete, timezone), label: name, entity: "customer", total: 1,
     fields, rows: [{ handle: "r1", id, values }], ...(groups.length ? { groups } : {}),

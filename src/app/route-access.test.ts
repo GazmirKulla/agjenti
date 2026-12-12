@@ -110,7 +110,6 @@ const ROUTES: Record<string, Entry> = {
   "api/businesses/[id]/conversations/[conversationId]/context": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/customer": { kind: "business", checks: ["canAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/history": { kind: "business", checks: ["transportAccess"] },
-  "api/businesses/[id]/conversations/[conversationId]/lead": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/messages": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/order-files": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/order": { kind: "business", checks: ["transportAccess"] },

@@ -16,7 +16,7 @@ export const testInputFields: Field[] = [
   { key: "senderInstagram", label: "Instagram i klientit", placeholder: "@username", icon: "instagram", maxLength: 60,
     help: "Llogaria nga e cila shkruan klienti. Nëse biznesi ka leje skanimi, agjenti lexon profilin publik. Në Real chat ruhet te klienti dhe biseda." },
   { key: "customerName", label: "Emri i klientit", placeholder: "p.sh. Ana Hoxha", icon: "customers", maxLength: 80,
-    help: "Në Real chat, emri që merr klienti te Klientët, Lead-et dhe porositë. Pa të, përdoret @username." },
+    help: "Në Real chat, emri që merr klienti te Klientët dhe porositë. Pa të, përdoret @username." },
 ];
 
 export function filledTestInputs(inputs: TestInputs): TestInputs {

@@ -55,8 +55,6 @@ export const customerCapabilities = {
   "customer.message_correction": { agent: "customer", module: "inbox", label: "Ndjek mesazhin që klienti e ndryshoi ose e fshiu", entry: null,
     exits: { queued: "neutral", applied: "success", ignored: "neutral", staff_notified: "handoff", failed: "failure" },
     emittedBy: ["src/lib/conversations/message-corrections.ts", "src/lib/conversations/handle-inbound.ts"] },
-  "customer.lead": { agent: "customer", module: "inbox", label: "Shënon bisedën si lead kur klienti shfaq interes", entry: null,
-    exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.product_interest": { agent: "customer", module: "products", label: "Regjistron produktet që Agjenti paraqiti, që klienti tregoi me id ose që nisi t’i porosisë", entry: null,
     exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/product-interest.ts", "src/lib/conversations/handle-inbound.ts"] },
   "customer.order": { agent: "customer", module: "orders", label: "Merr porosi me numër të përhershëm", entry: "started",
@@ -122,7 +120,7 @@ const scheduledCapabilities: Record<string, CapabilitySpec> = Object.fromEntries
 /** Platform work behind the agents: background jobs of one business and integrations with other services. */
 export const systemCapabilities: Record<string, CapabilitySpec> = {
   ...Object.fromEntries([
-    ["system.attention_waiting_lead", "Interesuar, pa përgjigje"], ["system.attention_unanswered_customer", "Klient pa përgjigje"],
+    ["system.attention_unanswered_customer", "Klient pa përgjigje"],
     ["system.attention_stalled_order", "Porosi pa ndryshim"],
   ].map(([id,label]) => [id, { agent: "system", module: "jobs", label, entry: null,
     exits: { found: "success", clean: "success", failed: "failure" }, emittedBy: ["src/lib/business-assistant/attention-monitor.ts"] } satisfies CapabilitySpec])),

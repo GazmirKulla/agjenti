@@ -105,9 +105,9 @@ it("Home sees a monitored recurrence after the SQL evidence resolved the origina
 });
 
 it("keeps detector notice identity when the same object's title, detail, urgency or navigation changes", () => {
-  const item = { id: "lead:17", kind: "waiting_lead" as const, title: "Interesuar", detail: "Pritje", href: "/inbox/17", action: "Hap" };
-  expect(attentionFingerprint(item)).toBe(attentionFingerprint({ ...item, title: "Waiting lead", detail: "Waiting" }));
-  expect(attentionFingerprint(item)).not.toBe(attentionFingerprint({ ...item, id: "lead:18" }));
+  const item = { id: "unanswered:17", kind: "unanswered_customer" as const, title: "Pa përgjigje", detail: "Pritje", href: "/inbox/17", action: "Hap" };
+  expect(attentionFingerprint(item)).toBe(attentionFingerprint({ ...item, title: "Waiting customer", detail: "Waiting" }));
+  expect(attentionFingerprint(item)).not.toBe(attentionFingerprint({ ...item, id: "unanswered:18" }));
 });
 
 it("keeps an unreadable detector configuration distinct from an empty allowlist", async () => {

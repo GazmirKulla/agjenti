@@ -23,7 +23,7 @@ export function readPanelInputs(input: Record<string, unknown>): PanelInputs | {
 }
 
 /** Gives the Real chat's customer the name and Instagram account from Inputs, so
- * the chat, its customer, leads and orders carry them like an Instagram DM. */
+ * the chat, its customer and orders carry them like an Instagram DM. */
 export async function applyPanelInputs(scope: { businessId: string; userId: string; streamId: string }, inputs: PanelInputs, db = createServiceSupabase()) {
   if (!inputs.senderInstagram && !inputs.customerName) return true;
   const conversation = await db.from("conversations").select("id,customer_id").eq("business_id", scope.businessId)

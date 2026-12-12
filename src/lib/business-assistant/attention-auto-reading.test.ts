@@ -46,10 +46,10 @@ const { shownContextVersion } = await import("@/lib/orchestration/business-conte
 const NOW = Date.parse("2026-12-07T12:00:00Z");
 const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const item = (n: number, kind: AttentionItem["kind"], since: string, severity: AttentionItem["severity"] = "normal"): AttentionItem => ({
-  id: `${kind === "stalled_order" ? "order" : kind === "waiting_lead" ? "lead" : "unanswered"}:${uuid(n)}`, kind, title: "t", detail: "d", href: "/",
+  id: `${kind === "stalled_order" ? "order" : "unanswered"}:${uuid(n)}`, kind, title: "t", detail: "d", href: "/",
   action: "Hap", evidence: { objectId: uuid(n), since }, severity });
 const candidate = (it: AttentionItem, basedOn: string | null = `m-${it.id}`): Candidate => ({ item: it, conversationId: it.evidence!.objectId, flaggedOrderId: null, basedOn });
-const all = ["waiting_lead", "unanswered_customer", "stalled_order"] as const;
+const all = ["unanswered_customer", "stalled_order"] as const;
 const select = (candidates: ReturnType<typeof candidate>[], input: Partial<Parameters<typeof selectForReading>[1]> = {}) =>
   selectForReading(candidates, { kinds: [...all], feedback: [], settled: new Set(), room: AUTO_DAILY_LIMIT, now: NOW, arm: () => "treatment", ...input }).map(c => c.item.id);
 
@@ -74,32 +74,32 @@ describe("the pilot's holdout", () => {
 });
 
 describe("which flagged items the server reads by itself", () => {
-  const lead = item(1, "waiting_lead", "2026-12-05T10:00:00Z");
+  const recent = item(1, "unanswered_customer", "2026-12-05T10:00:00Z");
   const old = item(2, "unanswered_customer", "2026-12-04T10:00:00Z");
   const urgent = item(3, "unanswered_customer", "2026-12-06T10:00:00Z", "urgent");
   const order = item(4, "stalled_order", "2026-12-01T10:00:00Z");
 
   it("reads a channel window that is closing first, then the item that has waited longest", () => {
-    expect(select([lead, old, urgent].map(it => candidate(it)))).toEqual([urgent.id, old.id, lead.id]);
+    expect(select([recent, old, urgent].map(it => candidate(it)))).toEqual([urgent.id, old.id, recent.id]);
   });
 
   it("reads only the kinds switched on for the business", () => {
-    expect(select([lead, old, order].map(it => candidate(it)), { kinds: ["stalled_order"] })).toEqual([order.id]);
+    expect(select([recent, old, order].map(it => candidate(it)), { kinds: ["stalled_order"] })).toEqual([order.id]);
   });
 
   it("does not read an item an owner dismissed while it is unchanged, or snoozed until later", () => {
     const feedback = [
-      { source_id: lead.id, state: "dismissed", fingerprint: attentionFingerprint(lead), snoozed_until: null, created_at: "2026-12-07T08:00:00Z" },
+      { source_id: recent.id, state: "dismissed", fingerprint: attentionFingerprint(recent), snoozed_until: null, created_at: "2026-12-07T08:00:00Z" },
       { source_id: old.id, state: "snoozed", fingerprint: attentionFingerprint(old), snoozed_until: "2026-12-08T08:00:00Z", created_at: "2026-12-07T08:00:00Z" },
       { source_id: urgent.id, state: "snoozed", fingerprint: attentionFingerprint(urgent), snoozed_until: "2026-12-07T09:00:00Z", created_at: "2026-12-07T08:00:00Z" },
     ];
-    expect(select([lead, old, urgent].map(it => candidate(it)), { feedback })).toEqual([urgent.id]);
+    expect(select([recent, old, urgent].map(it => candidate(it)), { feedback })).toEqual([urgent.id]);
   });
 
   it("reads a situation once: not when its newest message was already read or claimed, nor without a conversation or message", () => {
     const fresh = candidate(old, "m-new");
-    expect(select([candidate(lead), fresh, candidate(urgent, null), { ...candidate(order), conversationId: null }],
-      { settled: new Set([`${lead.id}|m-${lead.id}`, `${old.id}|m-old`]) })).toEqual([old.id]);
+    expect(select([candidate(recent), fresh, candidate(urgent, null), { ...candidate(order), conversationId: null }],
+      { settled: new Set([`${recent.id}|m-${recent.id}`, `${old.id}|m-old`]) })).toEqual([old.id]);
   });
 
   it("stays inside the day's remaining room and the per-run limit", () => {
@@ -110,7 +110,7 @@ describe("which flagged items the server reads by itself", () => {
   });
 
   it("ignores items that are not a detector's", () => {
-    expect(select([candidate({ ...lead, kind: "workflow" })])).toEqual([]);
+    expect(select([candidate({ ...recent, kind: "workflow" })])).toEqual([]);
   });
 });
 

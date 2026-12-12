@@ -5,12 +5,12 @@ import { agentBehaviorTabs } from "./behavior";
 export type WorkspaceLink = { id: string; path: string; label: string; icon: string; also?: string[] };
 const workspaceLabels: Record<string, string> = {
   products: "Produktet", services: "Shërbimet", catalogs: "Katalogët",
-  orders: "Porositë", bookings: "Rezervimet", leads: "Leads",
+  orders: "Porositë", bookings: "Rezervimet",
   agents: "Si flet dhe kur thërret stafin", knowledge: "Oferta", sources: "Burimet", workflows: "Workflow Designer",
 };
 export function workspaceLabel(item: WorkspaceLink & { custom?: true }) { return item.custom ? item.label : workspaceLabels[item.id] ?? item.label; }
-export type WorkspaceSection = "home" | "assistant" | "conversations" | "agent" | "activity" | "reports" | "settings" | "integrations" | "business" | "products" | "services" | "orders" | "leads" | "customers";
-const standaloneIds = ["products", "services", "orders", "leads", "customers"] as const;
+export type WorkspaceSection = "home" | "assistant" | "conversations" | "agent" | "activity" | "reports" | "settings" | "integrations" | "business" | "products" | "services" | "orders" | "customers";
+const standaloneIds = ["products", "services", "orders", "customers"] as const;
 const agentIds = new Set(["agents", "knowledge", "workflows", "sources"]);
 const settingsIds = new Set(["settings"]);
 const integrationIds = new Set(["channels"]);
@@ -58,8 +58,8 @@ export function organizeWorkspace(allItems: NavItem[]) {
   const groups = [
     { label: "Oferta", items: business.filter(item => ["products", "services", "catalogs"].includes(item.id)) },
     { label: "Operacionet", items: business.filter(item => ["orders", "bookings"].includes(item.id)) },
-    { label: "Marrëdhëniet", items: business.filter(item => ["customers", "leads"].includes(item.id)) },
-    { label: "Të tjera", items: business.filter(item => !["products", "services", "catalogs", "orders", "bookings", "calendar", "customers", "leads"].includes(item.id)) },
+    { label: "Marrëdhëniet", items: business.filter(item => ["customers"].includes(item.id)) },
+    { label: "Të tjera", items: business.filter(item => !["products", "services", "catalogs", "orders", "bookings", "calendar", "customers"].includes(item.id)) },
   ].filter(group => group.items.length);
   const primary: (WorkspaceLink & { section: WorkspaceSection })[] = [
     { id: "home", section: "home", path: "", label: "Kreu", icon: "home" },
@@ -99,7 +99,7 @@ export function businessWorkspaceGroups(navigation: ReturnType<typeof organizeWo
     { id: "knowledge", label: "Biznesi dhe oferta", description: "Profili publik i biznesit, oferta dhe informacioni që përdor Agjenti.", paths: ["agents/business", "agents/learn"] },
     { id: "channels", label: "Kanalet", description: "Lidhjet me Instagram dhe WhatsApp.", paths: ["integrations"] },
     { id: "behavior", label: "Agjenti me klientët", description: "Porositë, rezervimet, si komunikon Agjenti dhe ku e provon.", paths: ["agents/process", "agents/test"] },
-    { id: "operations", label: "Porosi dhe rezervime", description: "Puna e përditshme dhe kërkesat e klientëve.", paths: ["orders", "bookings", "leads"] },
+    { id: "operations", label: "Porosi dhe rezervime", description: "Puna e përditshme dhe kërkesat e klientëve.", paths: ["orders", "bookings"] },
   ];
   const links = [...navigation.agent, ...navigation.search];
   return definitions.map(group => ({ ...group, items: group.paths.flatMap(path => {

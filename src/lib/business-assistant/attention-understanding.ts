@@ -131,7 +131,7 @@ export function checkUnderstanding(reading: Reading, offered: readonly OfferedAc
 
 /** Items whose evidence is one conversation (an order through its conversation). Aggregates are not read. */
 export function understandable(item: Pick<AttentionItem, "kind" | "id">) {
-  return ["waiting_lead", "unanswered_customer", "stalled_order"].includes(item.kind) && /^(lead|unanswered|order):[0-9a-f-]{36}$/i.test(item.id);
+  return ["unanswered_customer", "stalled_order"].includes(item.kind) && /^(unanswered|order):[0-9a-f-]{36}$/i.test(item.id);
 }
 
 /** The module each offered step opens, by the step's id (before any ":"): what a viewer must be allowed to see it. */

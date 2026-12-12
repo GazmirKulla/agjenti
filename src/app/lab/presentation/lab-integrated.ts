@@ -50,13 +50,11 @@ export const PRODUCT_DETAIL = { status: "read", complete: false, media: { image:
   { class: "verified", at: null, cite: cite("product", id(1), "Puzzle me personazhe"), values: { productMetric: "referenced", total: 5, coverage: { recordsFrom: "2026-12-01", current: "partial" } } },
   { class: "ai_interpretation", at: null, cite: cite("product", id(1), "Puzzle me personazhe"), values: { productMetric: "requested", total: 3, coverage: { recordsFrom: "2026-12-01", current: "partial" } } }] };
 
-/** readCustomerDetail's output: record, declared field names only, the agent's reading, orders in two currencies. */
+/** readCustomerDetail's output: record, declared field names only, orders in two currencies. */
 export const CUSTOMER_DETAIL = { status: "read", complete: true, facts: [
   { class: "verified", at: "2026-03-04T10:00:00Z", cite: cite("customer", CUSTOMER, "Klienti Demo"),
     values: { customer: "Klienti Demo", since: "4 mars 2026", lastActivity: "2026-12-10T18:42:00Z", channels: ["instagram", "whatsapp"], conversations: 3, contact: "phone_recorded", archived: false } },
   { class: "customer_declared", at: "2026-12-03T10:00:00Z", cite: cite("customer", CUSTOMER, "Klienti Demo"), values: { declaredFields: ["name", "phone", "city"] } },
-  { class: "ai_interpretation", at: "2026-12-10T18:42:00Z", cite: cite("customer", CUSTOMER, "Klienti Demo"),
-    values: { latestInterest: "Gati për porosi", interestAt: "10 dhjetor 2026", interestOn: "2026-12-10T18:42:00Z", meaning: "the agent's latest reading; not a sale" } },
   { class: "verified", at: null, cite: cite("customer", CUSTOMER, "Klienti Demo"),
     values: { customerMetric: "orders", total: [{ currency: "ALL", value: 15400, records: 5 }, { currency: "EUR", value: 58, records: 1 }], gaps: {} } }] };
 

@@ -76,18 +76,6 @@ describe("coverage", () => {
   });
 });
 
-describe("interest (AI interpretation)", () => {
-  it("is labelled as the AI's interpretation and never drawn as parts of a whole or shares", () => {
-    const r = build({ metric: "interest.customers", period: "this_month", group_by: "lead_status" },
-      { totals: [{ currency: null, n: 9, total: 9, value: 9 }], groups: [{ key: "new", currency: null, n: 6, total: 6, value: 6 }, { key: "won", currency: null, n: 4, total: 4, value: 4 }], groupCounts: { "": 2 } });
-    for (const { dataset } of r.datasets) {
-      expect(dataset.label).toContain("(interpretim i AI)");
-      expect(dataset.shape).not.toBe("distribution");
-      if (dataset.shape === "records") expect(dataset.fields.map(f => f.key)).not.toContain("share");
-    }
-  });
-});
-
 describe("a period in progress (analytics 20261219140000)", () => {
   // The function's rows for "this month" by day on 11 December: the days ahead are null, today is partial.
   const groups = Array.from({ length: 31 }, (_, i) => {

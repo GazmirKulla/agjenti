@@ -3,7 +3,6 @@ import { z } from "zod";
 import { Temporal } from "temporal-polyfill";
 import { albanianMonths } from "@/lib/dates/albanian-date";
 import { ORDER_STATUSES } from "@/lib/orders/status";
-import { statusLabels as LEAD_LABELS } from "@/lib/leads/model";
 import { Dataset, LIMITS, type Dataset as DatasetType } from "@/lib/presentation/protocol";
 import type { AnalyticsArgs } from "../reader-contracts";
 import { DEFAULT_LIMIT, isTimeDimension, type AvailableMetric, type MetricKey } from "./catalog";
@@ -42,11 +41,10 @@ const KEY_LABELS: Record<string, Record<string, string>> = {
   customer_kind: { first_time: "Porosia e parë", returning: "Klientë që kthehen" },
   question_status: { open: "Në pritje", answered: "Përgjigjur", dismissed: "Hequr" },
   booking_status: { pending: "Në pritje", confirmed: "E konfirmuar", cancelled: "Anuluar" },
-  lead_status: LEAD_LABELS,
 };
 /** Groups labelled by their record's own text (product and customer names, a question as the customer asked it). */
 const UNLINKED: Record<string, string> = { product: "Produkt pa lidhje në katalog", customer: "Pa klient", question: "Pyetje" };
-const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status", "lead_status"];
+const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"];
 
 /**
  * How much of a period the records cover: complete (they existed for all of it), partial (they began inside it) or
@@ -77,7 +75,7 @@ const bucketLabel = (group: string, key: string) => group === "month" ? monthLab
 export function scopeLabel(args: AnalyticsArgs): string {
   const parts = [args.currency && `vetëm ${args.currency}`, args.status && `statusi ${args.status}`, args.channel && `kanali ${args.channel}`,
     args.customer_id && "një klient", args.product_id && "një produkt", args.question_status && `pyetjet ${args.question_status}`,
-    args.booking_status && `rezervimet ${args.booking_status}`, args.lead_status && `interesi ${args.lead_status}`].filter(Boolean);
+    args.booking_status && `rezervimet ${args.booking_status}`].filter(Boolean);
   return parts.length ? ` (${parts.join(", ")})` : "";
 }
 

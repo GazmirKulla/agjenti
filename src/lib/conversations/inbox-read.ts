@@ -4,7 +4,6 @@ import { participantAvatarUrl } from "./participant-avatar";
 import { loadReplyQuotes } from "./reply-target";
 import { loadSharedPosts, type SharedPosts } from "./shared-posts";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
-import { waitingLeadCriteria, type LeadFilter } from "@/lib/leads/model";
 
 /** Shared by the web Inbox and the native app, so both read the same rows and tenant filters. */
 export class InboxReadError extends Error {
@@ -30,8 +29,6 @@ export type InboxSignals = {
   email: boolean;
   /** Orders of this conversation or its linked customer, drafts and failures excluded. */
   orders: number;
-  /** The conversation's lead status (new, contacted, won, lost); null when it is not a lead. */
-  lead: "new" | "contacted" | "won" | "lost" | null;
   /** Linked to a (non-archived) customer record of this business. */
   customer: boolean;
 };
@@ -60,10 +57,8 @@ type SignalRow = {
   has_phone: boolean | null;
   has_email: boolean | null;
   order_count: number | null;
-  lead_status: string | null;
   customer_linked: boolean | null;
 };
-const LEAD_STATUSES = ["new", "contacted", "won", "lost"] as const;
 
 /** Reply state and indicators for one page of conversations, scoped to the business. */
 async function loadInboxSignals(db: SupabaseClient, businessId: string, ids: string[]) {
@@ -86,7 +81,6 @@ async function loadInboxSignals(db: SupabaseClient, businessId: string, ids: str
         phone: row.has_phone === true,
         email: row.has_email === true,
         orders: Number.isSafeInteger(row.order_count) && row.order_count! > 0 ? row.order_count! : 0,
-        lead: LEAD_STATUSES.find((status) => status === row.lead_status) ?? null,
         customer: row.customer_linked === true,
       },
     });
@@ -123,7 +117,7 @@ export function inboxQuery(raw: unknown): string | null {
 export async function loadInboxPage(
   db: SupabaseClient,
   businessId: string,
-  options: { before?: PageCursor | null; limit?: number; query?: string | null; lead?: LeadFilter | null } = {},
+  options: { before?: PageCursor | null; limit?: number; query?: string | null } = {},
 ): Promise<{ rows: InboxRow[]; next: string | null }> {
   const limit = pageSize(options.limit, INBOX_PAGE, 100);
   // Search: the name or username on the channel, the last message, or the saved customer's name, username or phone.
@@ -147,14 +141,6 @@ export async function loadInboxPage(
     const like = `*${query}*`;
     read = read.or([`participant_display_name.ilike.${like}`, `participant_username.ilike.${like}`, `last_message_preview.ilike.${like}`,
       ...(customerIds.length ? [`customer_id.in.(${customerIds.join(",")})`] : [])].join(","));
-  }
-  // Leads are a state of the conversation: the interested ones, those still unanswered past the follow-up time, won or lost.
-  if (options.lead === "open") read = read.in("lead_status", ["new", "contacted"]);
-  else if (options.lead === "won" || options.lead === "lost") read = read.eq("lead_status", options.lead);
-  else if (options.lead === "waiting") {
-    const { data: business } = await db.from("businesses").select("lead_settings").eq("id", businessId).maybeSingle();
-    const waiting = waitingLeadCriteria(business?.lead_settings);
-    read = read.eq("lead_status", waiting.status).lt("lead_at", waiting.before);
   }
   const before = options.before;
   if (before)

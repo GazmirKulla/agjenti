@@ -12,12 +12,12 @@ import "./attention.css";
 type Choice = { state: "acknowledged" | "useful" | "snoozed" } | { state: "dismissed"; reason: "incorrect" | "not_important" };
 type Group = Detector | "other";
 const HOUR = 3_600_000;
-/** Customers who wait first, then interest, orders and the rest; within a group the evidence order is kept. */
-const groups: Group[] = ["unanswered_customer", "waiting_lead", "stalled_order", "other"];
+/** Customers who wait first, then orders and the rest; within a group the evidence order is kept. */
+const groups: Group[] = ["unanswered_customer", "stalled_order", "other"];
 const groupLabels: Record<Group, string> = { ...detectorLabels, other: "Të tjera" };
 const groupOf = (item: AttentionItem): Group => isDetector(item.kind) ? item.kind : "other";
 /** Where the objects outside the visible five are listed. */
-const overflowPath: Record<Detector, string> = { waiting_lead: "/inbox?lead=waiting", unanswered_customer: "/inbox", stalled_order: "/orders" };
+const overflowPath: Record<Detector, string> = { unanswered_customer: "/inbox", stalled_order: "/orders" };
 const otherIcon: Record<string, string> = { knowledge_review: "knowledge", knowledge_request: "knowledge", handoff: "chat", booking_sync: "booking",
   workflow: "workflows", agent_draft: "agents", operation_plan: "history", conversation: "spark" };
 
@@ -37,8 +37,6 @@ function summary(item: AttentionItem, now: number) {
   const orderText = order && `Porosia #${order.number}${order.items ? ` · ${order.items} artikuj` : ""}${order.total != null ? ` · ${money(order.total, order.currency ?? "ALL")}` : ""}`;
   if (item.kind === "unanswered_customer") return { line: subject?.preview ? `“${subject.preview}”` : item.detail,
     meta: since ? `Pa përgjigje · pret ${waited(since, now)}` : item.title };
-  if (item.kind === "waiting_lead") return { line: subject?.interest ?? (subject?.preview ? `“${subject.preview}”` : item.detail),
-    meta: since ? `I interesuar · që nga ${dateOf(since)}` : item.title };
   if (item.kind === "stalled_order") return { line: orderText ?? item.detail,
     meta: `${order ? (statusLabels[order.status] ?? order.status) + " · " : ""}${since ? `pa ndryshim prej ${waited(since, now)}` : ""}` };
   return { line: item.detail, meta: "" };
@@ -297,13 +295,12 @@ export function AssistantAttention({ slug, active, onResume }: {
   </section>;
 }
 
-/** One item in full: who it is about, the latest messages, the interest and the order. */
+/** One item in full: who it is about, the latest messages and the order. */
 function ItemDetail({ item, detail, now }: { item: AttentionItem; detail?: AttentionDetail | "loading" | "failed"; now: number }) {
   const subject = item.subject, since = item.evidence?.since;
   // What the system detected, in its own words: a fact about time and state, never a judgement of the conversation.
   const detected = item.kind === "unanswered_customer" && since
     ? { label: detectorLabels.unanswered_customer, text: `pret ${waited(since, now)} · ${hoursLeft(since, now)} orë deri sa mbyllet afati 24-orësh` }
-    : item.kind === "waiting_lead" && since ? { label: detectorLabels.waiting_lead, text: `që nga ${dateOf(since)}` }
     : item.kind === "stalled_order" && since ? { label: detectorLabels.stalled_order, text: `prej ${waited(since, now)}` } : null;
   return <div className="attention-detail-body">
     <div className="attention-detail-who">
@@ -325,10 +322,9 @@ function ItemDetail({ item, detail, now }: { item: AttentionItem; detail?: Atten
           <time dateTime={message.at}>{message.from === "customer" ? "Klienti" : message.from === "staff" ? "Stafi" : "Agjenti"} · {dateOf(message.at)}</time>
         </p>)}
     </div>}
-    {(subject?.interest || subject?.order) && <dl className="attention-facts">
-      {subject.interest && <><dt>Interesi</dt><dd>{subject.interest}</dd></>}
-      {subject.order && <><dt>Porosia</dt><dd>#{subject.order.number} · {statusLabels[subject.order.status] ?? subject.order.status}{subject.order.total != null && ` · ${money(subject.order.total, subject.order.currency ?? "ALL")}`}
-        {detail && typeof detail === "object" && detail.order?.lines.length ? <span>{detail.order.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</span> : null}</dd></>}
+    {subject?.order && <dl className="attention-facts">
+      <dt>Porosia</dt><dd>#{subject.order.number} · {statusLabels[subject.order.status] ?? subject.order.status}{subject.order.total != null && ` · ${money(subject.order.total, subject.order.currency ?? "ALL")}`}
+        {detail && typeof detail === "object" && detail.order?.lines.length ? <span>{detail.order.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</span> : null}</dd>
     </dl>}
   </div>;
 }

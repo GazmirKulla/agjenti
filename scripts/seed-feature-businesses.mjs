@@ -33,7 +33,7 @@ if (!adminEmail) throw new Error("Mungon TEST_ADMIN_EMAIL në .env.local.");
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
 const CORE = ["dashboard", "inbox", "agents", "sources", "instagram", "whatsapp", "settings"];
-const TOGGLE = ["products", "services", "orders", "bookings", "calendar", "catalogs", "leads", "customers", "knowledge", "workflows"];
+const TOGGLE = ["products", "services", "orders", "bookings", "calendar", "catalogs", "customers", "knowledge", "workflows"];
 
 function profile(signals, extraModules) {
   const enabled = [...new Set([...CORE, ...extraModules])];
@@ -42,7 +42,7 @@ function profile(signals, extraModules) {
     source: "manual",
     enabledModules: enabled,
     hiddenModules: TOGGLE.filter((id) => !enabled.includes(id)),
-    navigationItems: ["dashboard", "inbox", "products", "services", "catalogs", "orders", "bookings", "calendar", "leads", "customers", "agents", "knowledge", "workflows", "sources", "instagram", "whatsapp", "settings"].filter((id) => enabled.includes(id)),
+    navigationItems: ["dashboard", "inbox", "products", "services", "catalogs", "orders", "bookings", "calendar", "customers", "agents", "knowledge", "workflows", "sources", "instagram", "whatsapp", "settings"].filter((id) => enabled.includes(id)),
     mobileNavigationItems: enabled.filter((id) => ["dashboard", "inbox", "products", "services", "catalogs", "orders", "bookings"].includes(id)).slice(0, 4),
     widgets: [
       { id: "conversations", label: "Biseda", hint: "Mesazhe në rrjedhë", icon: "inbox", stat: "conversations" },
@@ -555,7 +555,7 @@ async function main() {
     };
     const id = await upsertBusiness({
       slug, name, ownerId, autoReply: true,
-      dashboard: profile(signals, ["services", "bookings", "calendar", "knowledge", "workflows", "staff", "customers", "leads"]),
+      dashboard: profile(signals, ["services", "bookings", "calendar", "knowledge", "workflows", "staff", "customers"]),
     });
     await upsertAgent(id, name, `Je asistenti i ${name}, sallon bukurie në Tiranë. Përgjigju në shqip ose në gjuhën e klientit. Mos shpik orare të lira. Rezervimi kërkon shërbimin, datën dhe orën; stafi e konfirmon. Në test nuk njoftohet stafi real. Orari i sallonit: e martë–e shtunë 09:00–19:00. E hënë dhe e diel jemi mbyllur.`);
     const services = await upsertServices(id, [
@@ -630,7 +630,7 @@ async function main() {
     };
     const id = await upsertBusiness({
       slug, name, ownerId, autoReply: true,
-      dashboard: profile(signals, ["products", "catalogs", "leads", "knowledge", "workflows", "customers"]),
+      dashboard: profile(signals, ["products", "catalogs", "knowledge", "workflows", "customers"]),
     });
     await upsertAgent(id, name, `Je asistenti B2B i ${name}, distributor materialesh metalike. Përgjigju në shqip ose në gjuhën e klientit. Katalogu teknik është për tregtarë dhe kontraktorë. Mos jep çmim me pakicë të shpikur. Çmimet me shumicë jepen nga ekipi tregtar pas emrit, emailit profesional dhe projektit. Në test nuk dërgohet ofertë e vërtetë me email.`);
     const products = await upsertProducts(id, [

@@ -122,9 +122,9 @@ it("a product's numbers are missing, not zero, when the analytics switch is off"
   expect(Object.keys(turn.datasets)).toEqual([`product_${PRODUCT.slice(0, 8)}`]);
 });
 
-it("a customer: the record with a display name only, declared fields without their values, the agent's reading apart, orders per currency", async () => {
+it("a customer: the record with a display name only, declared fields without their values, orders per currency", async () => {
   m.tables.customers = { data: { id: CUSTOMER, display_name: "Ana", username: "ana", phone: "+355691234567", created_at: "2026-11-01T10:00:00Z", archived_at: null }, error: null };
-  m.tables.conversations = { data: [{ id: CONV, channel: "instagram", lead_status: "won", lead_at: "2026-12-03T10:00:00Z", instagram_participant_id: "ig-ana", whatsapp_participant_id: null }], error: null };
+  m.tables.conversations = { data: [{ id: CONV, channel: "instagram", instagram_participant_id: "ig-ana", whatsapp_participant_id: null }], error: null };
   m.tables.conversation_profiles = { data: [{ participant_id: "ig-ana", channel: "instagram", updated_at: "2026-12-03T10:00:00Z",
     profile: { city: { value: "Tiranë", validated: true }, phone: { value: "+355691234567", validated: true }, address: { value: "Rr. X", validated: false } } }], error: null };
   m.runAnalytics.mockResolvedValue(reading({ total: [{ currency: "ALL", value: 6600, records: 3 }, { currency: "EUR", value: 25, records: 1 }], gaps: {} }));
@@ -134,7 +134,7 @@ it("a customer: the record with a display name only, declared fields without the
   const text = JSON.stringify(result);
   // No contact value reaches the planner or the datasets: not the phone, not the city, not the address.
   for (const secret of ["+355691234567", "Tiranë", "Rr. X"]) { expect(text).not.toContain(secret); expect(JSON.stringify(turn.datasets)).not.toContain(secret); }
-  expect(result.facts?.map(f => f.class)).toEqual(["verified", "customer_declared", "ai_interpretation", "verified"]);
+  expect(result.facts?.map(f => f.class)).toEqual(["verified", "customer_declared", "verified"]);
   expect(result.facts?.[1].values).toEqual({ declaredFields: ["phone", "city"] });
   const key = `customer_${CUSTOMER.slice(0, 8)}`;
   // One entity card: the record on top, the order value as one measure in each currency (never added), what the
@@ -142,12 +142,11 @@ it("a customer: the record with a display name only, declared fields without the
   const card = turn.datasets[key] as { shape: string; linked?: true; fields: { key: string; evidence?: string; measure?: string; currency?: string; group?: string }[]; rows: { values: Record<string, unknown> }[]; groups?: unknown };
   expect(Object.keys(turn.datasets)).toEqual([key]);
   expect(card).toMatchObject({ shape: "records", entity: "customer", rows: [{ values: { name: "Ana", channel: "Instagram", orders: 4, value_all: 6600, value_eur: 25,
-    since: "2026-11-01T10:00:00Z", declared: "Telefoni, Qyteti", interest: "U bë klient", interest_at: "2026-12-03T10:00:00Z" } }],
-    groups: [{ key: "declared" }, { key: "reading" }] });
+    since: "2026-11-01T10:00:00Z", declared: "Telefoni, Qyteti" } }],
+    groups: [{ key: "declared" }] });
   expect(card.linked).toBeUndefined();
   expect(card.fields.filter(f => f.measure).map(f => [f.key, f.currency, f.measure])).toEqual([["value_all", "ALL", "order_value"], ["value_eur", "EUR", "order_value"]]);
   expect(card.fields.find(f => f.key === "declared")).toMatchObject({ evidence: "declared", group: "declared" });
-  expect(card.fields.find(f => f.key === "interest")).toMatchObject({ evidence: "ai_interpretation", group: "reading" });
   expect(valid(turn.datasets)).toBe(true);
   expect(m.calls.filter(c => c[1] === "eq" && c[2][0] === "business_id").every(c => c[2][1] === BUSINESS)).toBe(true);
 });

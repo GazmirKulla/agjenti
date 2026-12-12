@@ -1,5 +1,4 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { waitingLeadCriteria } from "@/lib/leads/model";
 import { loadBusinessReport } from "@/lib/reports/service";
 import { moduleDependencies, moduleRegistry } from "@/lib/dashboard/modules/registry";
 import type { DashboardProfile, ModuleId } from "@/lib/dashboard/modules/types";
@@ -29,16 +28,13 @@ export async function loadHomeModules(
   const id = business.id;
   const base = `/b/${encodeURIComponent(business.slug)}`;
   const count = (table: string) => db.from(table).select("id", { count: "exact", head: true }).eq("business_id", id);
-  const [{ data: settings }, { data: usedModules }, leadsRecorded, provision] = await Promise.all([
-    db.from("businesses").select("timezone,lead_settings").eq("id", id).maybeSingle(),
+  const [{ data: settings }, { data: usedModules }, provision] = await Promise.all([
+    db.from("businesses").select("timezone").eq("id", id).maybeSingle(),
     db.rpc("business_used_modules", { p_business: id }),
-    // business_used_modules does not cover leads yet: a conversation that is (or was) a lead.
-    count("conversations").not("lead_status", "is", null).limit(1),
     // Creating businesses for clients is a partner capability: only those who have it see invitations.
     db.rpc("can_execute_business_action", { p_business: id, p_user: userId, p_action: "business.provision", p_automated: false }),
   ]);
   const used = new Set<string>(Array.isArray(usedModules) ? usedModules : []);
-  if (n(leadsRecorded)) used.add("leads");
   const split = homeModuleSplit(profile, used);
   const range = homeRange(period, settings?.timezone || "Europe/Tirane", now);
   const on = (module: ModuleId) => split.highlighted.includes(module);
@@ -110,20 +106,6 @@ export async function loadHomeModules(
       attention: n(unconfirmed) ? { text: `${n(unconfirmed)} pa konfirmuar`, href: `${base}/bookings`, tone: "warning" } : undefined,
       empty: used.has("bookings") ? undefined : { text: "Klientët rezervojnë në bisedë sipas shërbimeve dhe orarit tënd.",
         actions: [{ label: "Cakto orarin", href: `${base}/bookings?tab=settings` }] } };
-  })());
-  // Leads are the conversations whose customer showed buying interest (conversations.lead_status).
-  if (on("leads")) cards.push((async () => {
-    const waitingCriteria = waitingLeadCriteria(settings?.lead_settings, now.getTime());
-    const open = () => count("conversations").in("lead_status", ["new", "contacted"]);
-    const [total, fresh, waiting] = await Promise.all([
-      open(), open().gte("lead_at", range.from),
-      count("conversations").eq("lead_status", waitingCriteria.status).lt("lead_at", waitingCriteria.before),
-    ]);
-    return { id: "leads", label: "Të interesuar", icon: moduleRegistry.leads.icon, href: `${base}/inbox?lead=open`, value: n(total), caption: "biseda",
-      detail: added(n(fresh), "të reja"), detailTone: "up",
-      attention: n(waiting) ? { text: `${n(waiting)} presin përgjigje`, href: `${base}/inbox?lead=waiting`, tone: "warning" } : undefined,
-      empty: n(total) ? undefined : { text: "Këtu dalin bisedat ku klienti tregoi interes, por ende nuk bleu.",
-        actions: [{ label: "Hap bisedat", href: `${base}/inbox` }] } };
   })());
   if (on("customers")) cards.push((async () => {
     const [total, fresh] = await Promise.all([count("customers").is("archived_at", null), since("customers").is("archived_at", null)]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCampaign } from "./model";
-const input = { name: "Offer", channel: "instagram", body: "Hello {{emri}}", terms: "While valid", hours: 23, orders: "all", lead: null, offerExpiresAt: null, maxRecipients: 100 };
+const input = { name: "Offer", channel: "instagram", body: "Hello {{emri}}", terms: "While valid", hours: 23, orders: "all", offerExpiresAt: null, maxRecipients: 100 };
 describe("campaign input boundaries", () => {
   it("keeps an exact immediate-send contract", () => expect(parseCampaign(input)).toEqual(input));
   it.each([0, 24, 1.5, "23", null])("rejects hours %s", hours => expect(() => parseCampaign({ ...input, hours })).toThrow());

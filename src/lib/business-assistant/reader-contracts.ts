@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BOOKING_STATUSES, CHANNELS, COMPARES, DIMENSIONS, FILTERS, LEAD_STATUSES, MAX_DAYS, MAX_LIMIT, METRIC_KEYS, METRICS, ORDER_STATUS_FILTER, PERIODS, QUESTION_STATUSES, SORTS } from "./analytics/catalog";
+import { BOOKING_STATUSES, CHANNELS, COMPARES, DIMENSIONS, FILTERS, MAX_DAYS, MAX_LIMIT, METRIC_KEYS, METRICS, ORDER_STATUS_FILTER, PERIODS, QUESTION_STATUSES, SORTS } from "./analytics/catalog";
 
 /**
  * The argument contract of each Step 1a reader: its kind, the workspace module it needs, one sentence the planner reads
@@ -30,7 +30,6 @@ const analyticsFields = {
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   question_status: z.enum(QUESTION_STATUSES).optional(),
   booking_status: z.enum(BOOKING_STATUSES).optional(),
-  lead_status: z.enum(LEAD_STATUSES).optional(),
 };
 export type AnalyticsArgs = z.output<z.ZodObject<typeof analyticsFields>>;
 const analyticsArgs = z.strictObject(analyticsFields).superRefine((a, ctx) => {

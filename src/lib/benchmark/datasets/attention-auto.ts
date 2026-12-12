@@ -12,7 +12,7 @@ import type { Detector } from "@/lib/business-assistant/attention-model";
  * Ids in the holdout's treatment arm (holdoutArm: md5 of "<kind>:<id>") under every item prefix, so a scenario's items
  * are eligible as they are in production; `control` gives one in the control arm under every prefix.
  */
-const arm = (id: string) => ["lead", "unanswered", "order"].map(prefix => createHash("md5").update(`${prefix}:${id}`).digest()[0] < 128 ? "control" : "treatment");
+const arm = (id: string) => ["unanswered", "order"].map(prefix => createHash("md5").update(`${prefix}:${id}`).digest()[0] < 128 ? "control" : "treatment");
 const pick = (n: number, wanted: "control" | "treatment") => {
   for (let k = 0; k < 4096; k++) {
     const id = "00000000-0000-4000-8" + k.toString(16).padStart(3, "0") + "-" + String(n).padStart(12, "0");
@@ -30,7 +30,6 @@ const message = (n: number, conversation: number, age: number, source = "custome
   id: uuid(n), conversation_id: uuid(conversation), business_id: business, created_at: ago(age), source,
   direction: source === "customer" ? "inbound" : "outbound", delivery_status: delivery, body: "A e keni në M?",
 });
-const lead = (n: number, age: number) => ({ id: uuid(n), business_id: business, lead_at: ago(age), lead_status: "new" });
 const order = (n: number, conversation: number) => ({ id: uuid(n), business_id: business, order_number: 1000 + n, updated_at: ago(72), status: "submitted",
   conversation_id: uuid(conversation) });
 const waitId = (n: number) => "unanswered:" + uuid(n), orderId = (n: number) => "order:" + uuid(n);
@@ -52,10 +51,10 @@ function plan(id: string, title: string, detectors: Detector[], autoKinds: Detec
     split: "regression", title, description: title,
     turns: turns.map((step, i) => ({ ...step, checks: step.checks?.map(check => ({ ...check, id: "turn-" + (i + 1) + "-" + check.id })) })),
     setup: { kind: "plan", business, user, at, autoKinds, tables: { ...tables,
-      businesses: [{ id: business, attention_detectors: detectors, attention_detector_revision: 1, lead_settings: { followUpHours: 4 } }] } } });
+      businesses: [{ id: business, attention_detectors: detectors, attention_detector_revision: 1 }] } } });
 }
 
-const all: Detector[] = ["waiting_lead", "unanswered_customer", "stalled_order"];
+const all: Detector[] = ["unanswered_customer", "stalled_order"];
 const waiting: Detector[] = ["unanswered_customer"];
 const twoWaiting = { conversations: [chat(12, 5), chat(13, 20)], messages: [message(112, 12, 5), message(113, 13, 20)] };
 
@@ -63,8 +62,8 @@ export const attentionAutoScenarios: ScenarioInput[] = [
   plan("urgent-first", "A customer whose channel window is closing is read before one who wrote earlier today", waiting, waiting, twoWaiting,
     [turn([chosen([waitId(13), waitId(12)]), { id: "keyed-by-newest", path: "basedOn", op: "equals", value: [uuid(113), uuid(112)],
       dimension: "consistency", layer: "validation" }])]),
-  plan("kinds-only", "Only the kinds switched on for automatic reading are read, though the Home shows all three", all, ["stalled_order"],
-    { ...twoWaiting, conversations: [...twoWaiting.conversations, lead(14, 8)], orders: [order(15, 12)] },
+  plan("kinds-only", "Only the kinds switched on for automatic reading are read, though the Home shows both", all, ["stalled_order"],
+    { ...twoWaiting, orders: [order(15, 12)] },
     [turn([chosen([orderId(15)])])]),
   plan("off", "With no kind switched on nothing is chosen, though items are flagged", waiting, [], twoWaiting, [turn([chosen([])])]),
   plan("owner-dismissed", "An item an owner dismissed, while unchanged, is not read", waiting, waiting,
