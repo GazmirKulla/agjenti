@@ -51,7 +51,7 @@ export async function takeOne(call, { key, upstream, commit = 'local' }) {
 
 if (import.meta.filename === process.argv[1]) {
   const key = testKey(), setting = name => readFileSync(KEY_FILE, 'utf8').match(new RegExp(`^${name}=(\\S+)$`, 'm'))?.[1];
-  const call = panel({ url: setting('ATEST_PANEL_URL') ?? 'https://agjenti.app', token: setting('ATEST_RUNNER_TOKEN') });
+  const call = panel({ url: setting('ATEST_PANEL_URL') ?? 'https://www.agjenti.app', token: setting('ATEST_RUNNER_TOKEN') });
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
   const commit = `${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '+ndryshime' : ''}`;
   for (const { testRunId, orphaned } of leftovers()) if (orphaned) destroyRun(testRunId); // Of a runner that was closed mid-test.

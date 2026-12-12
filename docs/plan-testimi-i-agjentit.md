@@ -379,7 +379,7 @@ Gjatë implementimit ekzekuto lint, typecheck, testet për sjelljen e ndryshuar 
 - [x] Faza 1: mjedisi i sigurt dhe snapshot-i — me biznes sintetik, lokalisht në macOS (shih 17). Eksporti nga një biznes real: shih 21.
 - [x] Faza 2: porosi dhe rezervim real në test, me cleanup — me model të skriptuar dhe biznes sintetik (shih 18). Bisedat e para me model real: shih 19.
 - [ ] Faza 3: skenarë dinamikë dhe klientë virtualë — pjesërisht: skenarët dalin nga konfigurimi dhe klienti i sajuar punon me model të skriptuar; me model real ende pa u provuar (shih 22).
-- [ ] Faza 4: raporti dhe ndërfaqja — pjesërisht: faqja, kërkesa, ndalimi dhe rezultatet punojnë lokalisht; jo në prodhim (shih 22).
+- [ ] Faza 4: raporti dhe ndërfaqja — pjesërisht: faqja, kërkesa, ndalimi dhe rezultatet janë publikuar; në prodhim nuk është nisur ende asnjë test (shih 22).
 - [ ] Faza 5: regression dhe qëndrueshmëria.
 
 ## 17. Evidenca e Fazës 1 (12 dhjetor 2026)
@@ -556,7 +556,7 @@ Biznesi: Barriera, i zgjedhur nga pronari. Mjeti i atëhershëm, `e2e/agent-test
 
 ## 22. Faqja në panel (12 dhjetor 2026)
 
-Vendimi i pronarit: testet t'i nisë vetë nga paneli. Faqja: Platform Admin → Intelligence Lab → "Testimi i bizneseve". E ndërtuar dhe e provuar vetëm lokalisht, me biznes të sajuar. Migrimi nuk është aplikuar në prodhim, kodi nuk është publikuar.
+Vendimi i pronarit: testet t'i nisë vetë nga paneli. Faqja: Platform Admin → Intelligence Lab → "Testimi i bizneseve". E provuar lokalisht me biznes të sajuar. Më 12 dhjetor, me miratimin e pronarit, migrimi u aplikua në prodhim dhe kodi u publikua (`95bfe74b`). Asnjë test nuk është nisur ende në prodhim.
 
 ### Rrjedha
 
@@ -582,8 +582,8 @@ Vendimi i pronarit: testet t'i nisë vetë nga paneli. Faqja: Platform Admin →
 ### Çfarë mbetet
 
 - Klienti i sajuar me model real nuk është provuar ende; cilësia e tij nuk dihet.
-- Barriera nuk është testuar: duhen kredit, miratimi i kopjes dhe publikimi i faqes.
-- Për publikim: bashkimi me `main` (23 commit-e përpara), aplikimi i migrimit `20261223120000_agent_testing.sql` dhe vendosja e kodit të ekzekutuesit te serveri dhe te `.env.atest`.
+- Barriera nuk është testuar: duhen kredit, kodi i ekzekutuesit te serveri dhe miratimi i kopjes.
+- `AGENT_TEST_RUNNER_TOKEN` duhet vendosur te serveri, me të njëjtën vlerë si `ATEST_RUNNER_TOKEN` te `.env.atest`.
 - Ekzekutuesi punon vetëm në macOS, sepse barriera është `sandbox-exec`. Për serverin duhet një barrierë e barasvlershme në Linux.
 - Nuk ka ende krahasim me testin e mëparshëm (Faza 5).
 
