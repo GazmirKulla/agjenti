@@ -184,7 +184,8 @@ function Diagram({ c, s }: Props<"diagram">) {
       {d.origin && <small className="presentation-origin" data-origin={d.origin}>{ORIGIN[d.origin]}</small>}</figcaption>
     {/* On a narrow screen the same graph as a list (CSS chooses); the drawing stays for wider ones. */}
     <DiagramList d={d} order={order} />
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={d.label}>
+    {/* Drawn at most at its own size (one unit a pixel): a short graph is never scaled up to the card's width. */}
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={d.label} style={{ maxWidth: width }}>
       <defs><marker id={`arrow-${c.id}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)" /></marker></defs>
       {d.edges.map((e, i) => { const a = pos.get(e.from)!, b = pos.get(e.to)!;
         const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y;

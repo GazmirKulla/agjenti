@@ -35,7 +35,7 @@ import { applyWorkflowOperations, workflowProblems, WorkflowProposalError, type 
 import { automaticOnlyNodeKinds, emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualNodeKind } from "@/lib/workflows/visual/types";
 import { parseUIContext, type AssistantUIContext } from "./context";
-import { describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, type ProductSetup } from "./product-fields";
+import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
 import type { DataBlock, MessageBlock } from "./blocks";
@@ -380,15 +380,19 @@ function selectedFirst(context: Record<string, unknown>, ui: AssistantUIContext 
 }
 
 /** Products are described with the business's own fields and variants; returns the selected product as the model sees it. */
-async function describeProductContext(access: Access, context: Record<string, unknown>, ui: AssistantUIContext | undefined, productSetup: ProductSetup | undefined, selected: Row | undefined) {
+async function describeProductContext(access: Access, context: Record<string, unknown>, ui: AssistantUIContext | undefined, productSetup: ProductSetup | undefined, selected: Row | undefined, selectedProducts: Row[] = []) {
   if (!productSetup) return selected;
-  const group = context.product as { rows: Row[]; returnedCount: number; partial: boolean; reason?: string } | undefined;
+  const group = context.product as { rows: Row[]; returnedCount: number; partial: boolean; reason?: string; details?: string } | undefined;
+  // In full only what the owner selected on the page; every other product is a catalog entry to find it by.
+  const chosen = new Set([...(selected && ui?.entityType === "product" ? [selected] : []), ...selectedProducts].map(row => String(row.id)));
   const productRows = group?.rows ?? (selected && ui?.entityType === "product" ? [selected] : []);
-  const described = await describeProducts(access.businessId, productSetup, productRows);
+  const described = await describeProducts(access.businessId, productSetup, productRows.filter(row => chosen.has(String(row.id))));
   context.productFields = { ...described.schema, variants: described.variants };
   if (group) {
-    group.rows = described.rows;
-    group.returnedCount = described.rows.length;
+    const full = new Map(described.rows.map(row => [String(row.id), row]));
+    group.rows = productRows.map(row => full.get(String(row.id)) ?? catalogEntry(row));
+    group.returnedCount = group.rows.length;
+    group.details = "Catalog entries only: a product's price, photo, variants and description are read (product_detail by its id, or a product search), never taken from this list.";
     if (described.cut) { group.partial = true; group.reason = "context_budget"; }
   }
   if (selected && ui?.entityType === "product")
@@ -437,7 +441,7 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
   const productSetup = await productSetupRead;
   // The settings the owner can ask to change (stock, fields, questions, kind, sections, integrations), as stored.
   try { context.businessSettings = await settingsContext(access.businessId, access.modules); } catch { context.businessSettings = { status: "unavailable" }; }
-  const selectedForModel = await describeProductContext(access, context, ui, productSetup, selected);
+  const selectedForModel = await describeProductContext(access, context, ui, productSetup, selected, selectedProducts);
   await readWorkflowContext(access, ui, context, pendingWorkflow, recoveredPlan);
   const timezone = access.modules.includes("bookings")
     ? await timezoneFor(access.businessId)

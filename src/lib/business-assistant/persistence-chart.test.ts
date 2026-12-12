@@ -4,7 +4,7 @@ vi.mock("@/lib/conversations/semantic-title",()=>({semanticConversationTitle:m.t
 vi.mock("@/lib/business-assistant/service",()=>({openTicket:vi.fn(),loadSelectedContext:vi.fn()}));
 vi.mock("@/lib/tracking/events",()=>({recordCapabilityEvents:m.events}));
 vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
- m.write(args);if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="fail"&&m.rejectOutcome&&args.p_payload.outcome)return {data:null,error:{code:"23514",message:"assistant_messages_check"}};if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
+ m.write(args);if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="fail"&&m.rejectOutcome&&(args.p_payload as {outcome?: unknown}).outcome)return {data:null,error:{code:"23514",message:"assistant_messages_check"}};if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
 }})}));
 vi.mock("@/lib/supabase/server",()=>({createServerSupabase:async()=>({from:(table:string)=>{
  const result=()=>({error:null,data:table==="assistant_conversations"?{revision:m.revision,plan_revision:4,title_generated:m.titleGenerated}:table==="assistant_messages"?[]:{revision:4,snapshot:{version:1,request:"Change product",preview:{title:"Pending review",fields:[]}},preferences:{}}});
