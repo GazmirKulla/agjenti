@@ -6,6 +6,7 @@
  * message keeps its text: a partial picture of the data could mislead.
  */
 import { ACCEPTS, FIGURE, LIMITS, Surface, type Component, type Dataset } from "./protocol";
+import { safeImage } from "./fields";
 
 export type SurfaceIssue = { code: string; at?: string };
 export type SurfaceRead = { ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] };
@@ -42,14 +43,17 @@ function checkBindings(component: Component, data: Record<string, Dataset>, issu
   if (!accepts.includes(dataset.shape)) return void issues.push({ code: "shape_mismatch", at });
   // The shared chart renderer prints plain numbers: a series with a unit (money, percent) waits for unit support.
   if (component.type === "chart" && dataset.shape === "series" && dataset.unit !== "count") return void issues.push({ code: "chart_unit_unsupported", at });
+  // Slices claim a whole: only a distribution whose reader said its parts do not overlap.
+  if (component.type === "donut" && dataset.shape === "distribution" && dataset.split !== "exclusive") return void issues.push({ code: "donut_not_whole", at });
   if (dataset.shape !== "records") return;
   const fields = new Map(dataset.fields.map(f => [f.key, f]));
   const handles = new Set(dataset.rows.map(r => r.handle));
   const askedFields = component.type === "plot" ? [component.category, component.value]
-    : component.type === "table" || component.type === "comparison" ? component.fields : [];
+    : component.type === "table" || component.type === "comparison" ? component.fields
+    : component.type === "collection" ? component.fields ?? [] : [];
   for (const field of askedFields) if (!fields.has(field)) issues.push({ code: "unknown_field", at: `${at}.${field}` });
-  if (component.type === "plot" && fields.get(component.value)?.type === "text") issues.push({ code: "non_numeric_value", at });
-  const askedRows = "rows" in component ? component.rows ?? [] : [];
+  if (component.type === "plot" && ["text", "date", "image"].includes(fields.get(component.value)?.type ?? "")) issues.push({ code: "non_numeric_value", at });
+  const askedRows = "rows" in component ? component.rows ?? [] : component.type === "entity" ? [component.row] : [];
   for (const row of askedRows) if (!handles.has(row)) issues.push({ code: "unknown_row", at: `${at}.${row}` });
   if (new Set(askedRows).size !== askedRows.length) issues.push({ code: "duplicate_row", at });
 }
@@ -65,7 +69,24 @@ function checkDataset(name: string, dataset: Dataset, businessId: string, issues
     const keys = new Set(dataset.fields.map(f => f.key));
     if (dataset.rows.some(r => Object.keys(r.values).some(k => !keys.has(k)))) issues.push({ code: "row_field_unknown", at: name });
     if (new Set(dataset.rows.map(r => r.handle)).size !== dataset.rows.length) issues.push({ code: "duplicate_handle", at: name });
+    // Entity fields (Phase 4a): a link to an image the reader read, a date that is a date, roles on text, one per
+    // role, a measure only on money and in distinct currencies, and groups that exist.
+    for (const f of dataset.fields) {
+      const values = dataset.rows.map(r => r.values[f.key]).filter(v => v !== null && v !== undefined);
+      if (f.type === "image" && values.some(v => !safeImage(v))) issues.push({ code: "image_invalid", at: `${name}.${f.key}` });
+      if (f.type === "date" && values.some(v => typeof v !== "string" || Number.isNaN(Date.parse(v)))) issues.push({ code: "date_invalid", at: `${name}.${f.key}` });
+      if (f.role && f.type !== "text") issues.push({ code: "role_invalid", at: `${name}.${f.key}` });
+      if (f.measure && f.type !== "money") issues.push({ code: "measure_invalid", at: `${name}.${f.key}` });
+      if (f.group && !dataset.groups?.some(g => g.key === f.group)) issues.push({ code: "group_unknown", at: `${name}.${f.key}` });
+    }
+    const roles = dataset.fields.flatMap(f => f.role ? [f.role] : []);
+    if (new Set(roles).size !== roles.length) issues.push({ code: "role_invalid", at: name });
+    const measures = new Map<string, string[]>();
+    for (const f of dataset.fields) if (f.measure && f.currency) measures.set(f.measure, [...measures.get(f.measure) ?? [], f.currency]);
+    if ([...measures.values()].some(c => new Set(c).size !== c.length)) issues.push({ code: "measure_invalid", at: name });
+    if (dataset.groups && new Set(dataset.groups.map(g => g.key)).size !== dataset.groups.length) issues.push({ code: "group_unknown", at: name });
   }
+  if (dataset.shape === "checklist" && new Set(dataset.items.map(i => i.key)).size !== dataset.items.length) issues.push({ code: "checklist_invalid", at: name });
   if (dataset.shape === "graph") {
     const nodes = new Set(dataset.nodes.map(n => n.key));
     if (nodes.size !== dataset.nodes.length || dataset.edges.some(e => !nodes.has(e.from) || !nodes.has(e.to)))

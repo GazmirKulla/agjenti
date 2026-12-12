@@ -10,6 +10,8 @@ import { Results } from "./results-table";
 import type { TableBlock } from "@/lib/business-assistant/blocks";
 import { change, formatChange, formatMoment, formatValue } from "@/lib/presentation/format";
 import { FIGURE, type Component, type Dataset, type DatasetOf, type QueryDescriptor, type Shape, type Surface } from "@/lib/presentation/protocol";
+import { EVIDENCE_LABEL, labelWithEvidence, withMeasures } from "@/lib/presentation/fields";
+import { Checklist, Collection, DiagramList, Donut, EntityDetail, ORIGIN, Progress } from "./presentation-rich";
 import "./presentation-surface.css";
 
 /**
@@ -59,28 +61,36 @@ function Status({ c, s }: Props<"status">) {
   const [picked, setPicked] = useState<string | null>(null);
   const total = d.parts.reduce((sum, p) => sum + p.value, 0);
   const chosen = d.parts.find(p => p.key === picked);
+  // Parts that can overlap (one customer, several interests) have no total and are not one bar: each is its own count.
+  const overlapping = d.split === "overlapping";
+  const max = Math.max(1, ...d.parts.map(p => p.value));
   return <section className="presentation-card" aria-label={d.label}>
-    <span className="presentation-label">{d.label}</span>
+    <span className="presentation-label">{d.label}{d.provenance.evidence && EVIDENCE_LABEL[d.provenance.evidence] && <small className="presentation-evidence" data-evidence={d.provenance.evidence}>{EVIDENCE_LABEL[d.provenance.evidence]}</small>}</span>
     {/* A total over a partial read is a lower bound, whatever the label says. */}
-    <strong className="presentation-figure">{d.provenance.partial && <small className="presentation-partial">të paktën </small>}{formatValue(total, "count")}</strong>
-    <div className="presentation-bar" aria-hidden="true">{d.parts.map(p => <i key={p.key} data-dim={chosen && chosen.key !== p.key ? "" : undefined} style={{ flexGrow: p.value, background: PART_TONE[p.tone] }} />)}</div>
-    <ul className="presentation-legend">{d.parts.map(p => <li key={p.key}>
+    {!overlapping && <strong className="presentation-figure">{d.provenance.partial && <small className="presentation-partial">të paktën </small>}{formatValue(total, "count")}</strong>}
+    {!overlapping && <div className="presentation-bar" aria-hidden="true">{d.parts.map(p => <i key={p.key} data-dim={chosen && chosen.key !== p.key ? "" : undefined} style={{ flexGrow: p.value, background: PART_TONE[p.tone] }} />)}</div>}
+    <ul className="presentation-legend" data-overlapping={overlapping ? "" : undefined}>{d.parts.map(p => <li key={p.key}>
       <button type="button" aria-pressed={picked === p.key} onClick={() => setPicked(picked === p.key ? null : p.key)}>
-        <b style={{ background: PART_TONE[p.tone] }} aria-hidden="true" />{p.label}<span>{formatValue(p.value, "count")}</span></button></li>)}</ul>
-    <p className="presentation-detail" aria-live="polite">{chosen && total > 0 ? `${chosen.label}: ${formatValue(chosen.value, "count")} nga ${formatValue(total, "count")} (${formatValue(Math.round(chosen.value / total * 1000) / 10, "percent")})` : ""}</p>
+        <b style={{ background: PART_TONE[p.tone] }} aria-hidden="true" />{p.label}<span>{formatValue(p.value, "count")}</span></button>
+      {overlapping && <i className="presentation-part-bar" aria-hidden="true"><i style={{ width: `${p.value / max * 100}%`, background: PART_TONE[p.tone] }} /></i>}</li>)}</ul>
+    {overlapping && <small className="presentation-note">Një element mund të numërohet në disa pjesë, ndaj nuk ka total.</small>}
+    {d.note && <small className="presentation-partial">{d.note}</small>}
+    {!overlapping && <p className="presentation-detail" aria-live="polite">{chosen && total > 0 ? `${chosen.label}: ${formatValue(chosen.value, "count")} nga ${formatValue(total, "count")} (${formatValue(Math.round(chosen.value / total * 1000) / 10, "percent")})` : ""}</p>}
   </section>;
 }
 
 /** Records as a table; sort and filter (local controls the model chose) work on the rows already read, nothing more. */
 function Table({ c, s }: Props<"table">) {
   const d = records(s, c.data);
-  const fields = c.fields.map(k => d.fields.find(f => f.key === k)!);
+  // Every currency of a money measure, no image links (presentation/fields.ts).
+  const fields = withMeasures(d, c.fields);
+  const tz = d.provenance.timezone;
   const [sortBy, setSortBy] = useState<string>("");
   const [descending, setDescending] = useState(true);
   const [query, setQuery] = useState("");
   const read = pickRows(d, c.rows);
   const needle = query.trim().toLocaleLowerCase("sq");
-  const filtered = needle ? read.filter(r => fields.some(f => formatValue(r.values[f.key], f.type, f.currency).toLocaleLowerCase("sq").includes(needle))) : read;
+  const filtered = needle ? read.filter(r => fields.some(f => formatValue(r.values[f.key], f.type, f.currency, tz).toLocaleLowerCase("sq").includes(needle))) : read;
   const by = fields.find(f => f.key === sortBy);
   const rows = by ? [...filtered].sort((x, y) => {
     const a = x.values[by.key], b = y.values[by.key];
@@ -88,8 +98,8 @@ function Table({ c, s }: Props<"table">) {
     return descending ? -order : order;
   }) : filtered;
   const block: TableBlock = { type: "table", version: 1, title: d.label, partial: d.provenance.partial, total: needle ? rows.length : d.total,
-    columns: fields.map(f => ({ key: f.key, label: f.label, ...(f.type !== "text" || f.align ? { numeric: true } : {}) })),
-    rows: rows.map(r => ({ cells: Object.fromEntries(fields.map(f => [f.key, formatValue(r.values[f.key], f.type, f.currency)])) })) };
+    columns: fields.map(f => ({ key: f.key, label: labelWithEvidence(f, d), ...(f.type !== "text" && f.type !== "date" || f.align ? { numeric: true } : {}) })),
+    rows: rows.map(r => ({ cells: Object.fromEntries(fields.map(f => [f.key, formatValue(r.values[f.key], f.type, f.currency, tz)])) })) };
   return <div className="presentation-table">
     {(c.sort || c.filter) && <div className="presentation-controls">
       {c.filter && <label className="presentation-filter">
@@ -111,8 +121,8 @@ function Comparison({ c, s }: Props<"comparison">) {
   return <section className="presentation-compare" aria-label={d.label}>{pickRows(d, c.rows).map(r =>
     <div key={r.handle} className="presentation-card">
       <strong>{title ? formatValue(r.values[title.key], "text") : r.handle}</strong>
-      <dl>{c.fields.map(k => { const f = d.fields.find(x => x.key === k)!;
-        return <div key={k}><dt>{f.label}</dt><dd>{formatValue(r.values[f.key], f.type, f.currency)}</dd></div>; })}</dl>
+      <dl>{withMeasures(d, c.fields).map(f =>
+        <div key={f.key}><dt>{labelWithEvidence(f, d)}</dt><dd>{formatValue(r.values[f.key], f.type, f.currency, d.provenance.timezone)}</dd></div>)}</dl>
     </div>)}</section>;
 }
 
@@ -129,7 +139,7 @@ function Plot({ c, s }: Props<"plot">) {
     <figcaption><span className="presentation-label">{d.label}</span>{!d.label.startsWith(val.label) && <small> · {val.label}</small>}</figcaption>
     <ol>{rows.map((r, i) => { const v = values[i];
       return <li key={r.handle} data-mark={c.mark}>
-        <span title={formatValue(r.values[cat.key], cat.type, cat.currency)}>{formatValue(r.values[cat.key], cat.type, cat.currency)}</span>
+        <span title={formatValue(r.values[cat.key], cat.type, cat.currency, d.provenance.timezone)}>{formatValue(r.values[cat.key], cat.type, cat.currency, d.provenance.timezone)}</span>
         <span className="presentation-track" aria-hidden="true">{v !== null && <>
           {c.mark !== "dot" && <i className="presentation-stem" style={{ insetInlineStart: `${at(Math.max(lo, 0))}%`, width: `${at(v) - at(Math.max(lo, 0))}%` }} />}
           {c.mark !== "bar" && <b className="presentation-dot" style={{ insetInlineStart: `${at(v)}%` }} />}
@@ -164,12 +174,15 @@ function Diagram({ c, s }: Props<"diagram">) {
       const span = layer.length * (W + GX) - GX;
       pos.set(key, { x: (width - span) / 2 + i * (W + GX), y: GY / 2 + li * (H + GY) });
     }));
-    return { W, H, width, height: layers.length * (H + GY), pos };
+    return { W, H, width, height: layers.length * (H + GY), pos, order: layers.flat() };
   }, [d]);
-  const { W, H, width, height, pos } = layout;
+  const { W, H, width, height, pos, order } = layout;
   const clip = (t: string) => t.length > 22 ? `${t.slice(0, 21)}…` : t;
   return <figure className="presentation-card presentation-diagram" aria-label={d.label}>
-    <figcaption className="presentation-label">{d.label}</figcaption>
+    <figcaption><span className="presentation-label">{d.label}</span>
+      {d.origin && <small className="presentation-origin" data-origin={d.origin}>{ORIGIN[d.origin]}</small>}</figcaption>
+    {/* On a narrow screen the same graph as a list (CSS chooses); the drawing stays for wider ones. */}
+    <DiagramList d={d} order={order} />
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={d.label}>
       <defs><marker id={`arrow-${c.id}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)" /></marker></defs>
       {d.edges.map((e, i) => { const a = pos.get(e.from)!, b = pos.get(e.to)!;
@@ -348,6 +361,11 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
     case "metric": return withQuery(c, s, (cc, ss) => <Metric c={cc} s={ss} />);
     case "chart": return withQuery(c, s, (cc, ss) => <Chart c={cc} s={ss} />);
     case "status": return <Status c={c} s={s} />;
+    case "donut": return <Donut c={c} s={s} />;
+    case "collection": return <Collection c={c} s={s} />;
+    case "entity": return <EntityDetail c={c} s={s} />;
+    case "checklist": return <Checklist c={c} s={s} />;
+    case "progress": return <Progress c={c} s={s} />;
     case "table": return withQuery(c, s, (cc, ss) => <Table c={cc} s={ss} />);
     case "comparison": return <Comparison c={c} s={s} />;
     case "plot": return withQuery(c, s, (cc, ss) => <Plot c={cc} s={ss} />);

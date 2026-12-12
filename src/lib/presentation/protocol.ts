@@ -13,7 +13,9 @@ import { z } from "zod";
 export const SURFACE_VERSION = 2;
 export const LIMITS = {
   components: 48, depth: 6, children: 12, datasets: 8,
-  rows: 60, fields: 8, series: 6, categories: 366, parts: 8, steps: 12,
+  rows: 60, fields: 8, recordFields: 16, groups: 6, series: 6, categories: 366, parts: 8, steps: 12,
+  /** Entities one collection shows (the rest are counted, never dropped silently) and items one checklist holds. */
+  collection: 24, checklist: 24,
   graphNodes: 24, graphEdges: 40, shapes: 40, compared: 4,
   heading: 120, caption: 40, prose: 2000, bytes: 65536,
 } as const;
@@ -29,6 +31,12 @@ const amount = z.number().finite();
 const currency = z.string().regex(/^[A-Z]{3}$/);
 export const UNITS = ["count", "money", "percent"] as const;
 export const TONES = ["accent", "muted", "success", "warning", "danger"] as const;
+/**
+ * Where a value comes from, as the owner must read it (Phase 4a): a stored record ("verified"), what a customer said
+ * about themself ("declared"), or the Agent's own reading of conversations ("ai_interpretation"). Written by the reader,
+ * never by a composition; the renderer and the text form name the last two wherever such a value is shown.
+ */
+export const EVIDENCE = ["verified", "declared", "ai_interpretation"] as const;
 
 export const Provenance = z.strictObject({
   reader: z.string().min(1).max(80),
@@ -38,6 +46,8 @@ export const Provenance = z.strictObject({
   generatedAt: z.iso.datetime({ offset: true }).nullable(),
   timezone: z.string().max(100).optional(),
   partial: z.boolean(),
+  /** Where every value of the dataset comes from (Phase 4a; absent: verified records). A records field may name its own. */
+  evidence: z.enum(EVIDENCE).optional(),
   /** Invented data for the isolated lab; never set by a production reader. */
   synthetic: z.literal(true).optional(),
 });
@@ -54,22 +64,60 @@ const Series = z.strictObject({ shape: z.literal("series"), provenance: Provenan
   series: z.array(z.strictObject({ key, label, tone: z.enum(TONES).optional(),
     values: z.array(z.number().finite().nonnegative().nullable()) })).min(1).max(LIMITS.series) });
 const Distribution = z.strictObject({ shape: z.literal("distribution"), provenance: Provenance, label,
-  parts: z.array(z.strictObject({ key, label, tone: z.enum(TONES), value: z.number().int().nonnegative() })).min(1).max(LIMITS.parts) });
-export const FIELD_TYPES = ["text", "count", "money", "percent"] as const;
+  parts: z.array(z.strictObject({ key, label, tone: z.enum(TONES), value: z.number().int().nonnegative() })).min(1).max(LIMITS.parts),
+  /** How the parts relate, as the reader knows it. exclusive: every counted item is in exactly one part (a status, a
+   * channel), so the parts are a whole, have a total and may be drawn as slices (donut). overlapping: an item can be in
+   * several parts (interests the Agent read from conversations), so there is no total and no slices. Absent (stored
+   * before Phase 4a): shown as before, never as slices. */
+  split: z.enum(["exclusive", "overlapping"]).optional(),
+  /** A coverage limit written by the reader, shown with the parts. */
+  note: z.string().trim().min(1).max(160).optional() });
+/** date: an ISO moment shown as a day in the business's zone. image: an https link the reader read from the record. */
+export const FIELD_TYPES = ["text", "count", "money", "percent", "date", "image"] as const;
+/** title names the entity on a card (else the first text field); subtitle is a short line under it; status a badge. */
+export const FIELD_ROLES = ["title", "subtitle", "status"] as const;
 const Records = z.strictObject({ shape: z.literal("records"), provenance: Provenance, label,
   entity: z.enum(["product", "service", "order", "booking", "customer", "knowledge"]),
   fields: z.array(z.strictObject({ key, label, type: z.enum(FIELD_TYPES), currency: currency.optional(),
     /** Text that holds a figure already written by the server (version 1 tables): aligned as a number. */
-    align: z.literal("end").optional() })).min(1).max(LIMITS.fields),
+    align: z.literal("end").optional(),
+    role: z.enum(FIELD_ROLES).optional(),
+    /** Absent: the dataset's own (provenance.evidence), else verified. */
+    evidence: z.enum(EVIDENCE).optional(),
+    /** Money fields that are one measure in different currencies (order value in ALL and in EUR) share a measure:
+     * wherever one is shown, all are (presentation/fields.ts), so one currency never stands for the whole. */
+    measure: key.optional(),
+    /** The detail section the field belongs to on an entity card (groups below). */
+    group: key.optional() })).min(1).max(LIMITS.recordFields),
   rows: z.array(z.strictObject({ handle, id: z.uuid(), values: z.record(z.string(), z.union([z.string().max(300), amount, z.null()])) })).max(LIMITS.rows),
-  total: z.number().int().nonnegative().nullable() });
+  total: z.number().int().nonnegative().nullable(),
+  /** Sections of an entity card, in order; a field without a group is shown at the top. */
+  groups: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(60) })).max(LIMITS.groups).optional(),
+  /** Set by the server reader only: each row's id is that entity's own record in this business, read under its access,
+   * so the renderer may link the row to the record's page (a fixed route per entity, never a URL from data). */
+  linked: z.literal(true).optional(),
+  note: z.string().trim().min(1).max(160).optional() });
 const Graph = z.strictObject({ shape: z.literal("graph"), provenance: Provenance, label,
   nodes: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), kind: z.enum(["start", "step", "condition", "confirm", "handoff", "end"]) })).min(1).max(LIMITS.graphNodes),
-  edges: z.array(z.strictObject({ from: key, to: key, label: z.string().trim().min(1).max(40).optional() })).max(LIMITS.graphEdges) });
+  edges: z.array(z.strictObject({ from: key, to: key, label: z.string().trim().min(1).max(40).optional() })).max(LIMITS.graphEdges),
+  /** What the graph is: the business's published process, the platform's own fixed lifecycle (order statuses), or an
+   * explanation that is neither (shown as illustrative, never as the business's configuration). Absent: as stored
+   * before Phase 4a, shown without a claim. */
+  origin: z.enum(["published", "system", "illustrative"]).optional() });
 const Steps = z.strictObject({ shape: z.literal("steps"), provenance: Provenance, label,
   steps: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), state: z.enum(["done", "current", "pending", "failed"]) })).min(1).max(LIMITS.steps) });
 
-export const Dataset = z.discriminatedUnion("shape", [Scalar, Series, Distribution, Records, Graph, Steps]);
+/**
+ * A checklist of defined steps (Phase 4a): done is verified by the server, pending is an existing open item or a
+ * missing piece the server found, unknown is a step whose state could not be read, suggested is the Agent's
+ * recommendation and not a step (it never counts toward progress). Display only: no item is completed from here.
+ */
+export const CHECK_STATES = ["done", "pending", "unknown", "suggested"] as const;
+const Checklist = z.strictObject({ shape: z.literal("checklist"), provenance: Provenance, label,
+  items: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(120), state: z.enum(CHECK_STATES),
+    note: z.string().trim().min(1).max(160).optional() })).min(1).max(LIMITS.checklist) });
+
+export const Dataset = z.discriminatedUnion("shape", [Scalar, Series, Distribution, Records, Graph, Steps, Checklist]);
 export type Dataset = z.infer<typeof Dataset>;
 export type DatasetShape = Dataset["shape"];
 export type DatasetOf<S extends DatasetShape> = Extract<Dataset, { shape: S }>;
@@ -106,6 +154,17 @@ export const Component = z.discriminatedUnion("type", [
   z.strictObject({ id, type: z.literal("metric"), data: key, delta: z.boolean(), adjust }),
   z.strictObject({ id, type: z.literal("chart"), data: key, kind: z.enum(["line", "bar"]), adjust }),
   z.strictObject({ id, type: z.literal("status"), data: key }),
+  /** Slices of a whole: only a distribution whose reader marked it whole. */
+  z.strictObject({ id, type: z.literal("donut"), data: key }),
+  /** Records as entity cards: a carousel to browse a few, a grid for many, a compact list. rows: the ones shown (the
+   * rest are counted); fields: the facts on each card besides its title, image and status. */
+  z.strictObject({ id, type: z.literal("collection"), data: key, layout: z.enum(["carousel", "grid", "list"]),
+    rows: z.array(handle).min(1).max(LIMITS.collection).optional(), fields: z.array(key).min(1).max(LIMITS.fields).optional() }),
+  /** One record in detail: its facts, grouped sections closed under their headings. */
+  z.strictObject({ id, type: z.literal("entity"), data: key, row: handle }),
+  z.strictObject({ id, type: z.literal("checklist"), data: key }),
+  /** Done steps of a checklist over its defined steps (suggestions excluded). */
+  z.strictObject({ id, type: z.literal("progress"), data: key }),
   /** sort and filter: local controls over the rows already read; they never read more. */
   z.strictObject({ id, type: z.literal("table"), data: key, fields: z.array(key).min(1).max(LIMITS.fields), rows: z.array(handle).max(LIMITS.rows).optional(),
     sort: z.boolean().optional(), filter: z.boolean().optional(), adjust }),
@@ -145,7 +204,7 @@ export type Surface = z.infer<typeof Surface>;
 
 /** Which dataset shapes each data component accepts. Layout, prose and figures bind none. */
 export const ACCEPTS: Partial<Record<ComponentType, readonly DatasetShape[]>> = {
-  metric: ["scalar"], chart: ["series"], status: ["distribution"], table: ["records"], comparison: ["records"],
-  plot: ["records"], timeline: ["steps"], diagram: ["graph"],
+  metric: ["scalar"], chart: ["series"], status: ["distribution"], donut: ["distribution"], table: ["records"], comparison: ["records"],
+  plot: ["records"], collection: ["records"], entity: ["records"], timeline: ["steps"], diagram: ["graph"], checklist: ["checklist"], progress: ["checklist"],
 };
 export const LAYOUT_TYPES = ["stack", "grid", "section"] as const satisfies readonly ComponentType[];

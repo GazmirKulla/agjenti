@@ -1,0 +1,126 @@
+/* Phase 4a presentation: sizes from the --ui-* tokens, colours from the semantic variables (light and dark follow the
+   dashboard). Cards stay one level deep inside a reply; every layout fits a 375px phone without page scrolling. */
+.presentation-evidence { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; font-size: var(--ui-text-xs); font-weight: 500;
+  color: var(--ink-muted); background: color-mix(in srgb, var(--line) 55%, transparent); white-space: nowrap; }
+.presentation-evidence[data-evidence="ai_interpretation"] { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
+.presentation-evidence[data-evidence="declared"] { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.presentation-badge { flex: none; align-self: start; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--ui-text-xs); color: var(--ink-muted); white-space: nowrap; }
+
+/* Donut: the ring beside its legend; stacked when the reply is narrow. */
+.presentation-donut figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.presentation-donut-body { display: flex; align-items: center; gap: var(--ui-gap); container-type: inline-size; flex-wrap: wrap; }
+.presentation-donut-body svg { flex: none; width: var(--ui-donut); height: var(--ui-donut); }
+.presentation-donut-body .presentation-legend { flex: 1 1 180px; min-width: 0; }
+.presentation-donut-body circle { cursor: pointer; transition: stroke-width .12s, opacity .12s; }
+.presentation-donut-body circle[data-dim] { opacity: .3; }
+.presentation-donut-total { font-size: 17px; font-weight: 650; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.presentation-donut-caption { font-size: 8.5px; fill: var(--ink-muted); }
+.presentation-legend span small { margin-inline-start: 6px; color: var(--ink-muted); font-weight: 500; }
+.presentation-alt { font-size: var(--ui-text-sm); }
+.presentation-alt summary { cursor: pointer; color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-alt table { width: 100%; margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.presentation-alt :is(th, td) { padding: 4px 6px; border-top: 1px solid var(--line); text-align: end; font-weight: 500; }
+.presentation-alt :is(thead th, tbody th, tfoot th) { text-align: start; }
+.presentation-alt thead th { color: var(--ink-muted); font-size: var(--ui-text-xs); border-top: 0; }
+
+/* Entities */
+.presentation-collection { display: grid; gap: 8px; min-width: 0; }
+.presentation-collection > header { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.presentation-collection > header .presentation-note { white-space: nowrap; }
+.presentation-carousel-nav { display: flex; gap: 4px; margin-inline-start: auto; }
+.presentation-carousel-nav button { width: var(--ui-control-h-sm); height: var(--ui-control-h-sm); border: 1px solid var(--line); border-radius: 50%;
+  background: var(--paper); color: var(--ink); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.presentation-carousel-nav button:disabled { opacity: .35; cursor: default; }
+.presentation-entity-track { display: grid; gap: 10px; min-width: 0; }
+.presentation-collection[data-layout="grid"] .presentation-entity-track { grid-template-columns: repeat(auto-fill, minmax(min(var(--ui-entity-card), 100%), 1fr)); }
+.presentation-collection[data-layout="carousel"] .presentation-entity-track { grid-auto-flow: column; grid-auto-columns: var(--ui-entity-card);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-bottom: 4px; }
+.presentation-collection[data-layout="carousel"] .presentation-entity-card { scroll-snap-align: start; }
+.presentation-entity-track:focus-visible, .presentation-carousel-nav button:focus-visible, .presentation-entity-name a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.presentation-entity-card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.presentation-entity-card > .presentation-entity-image { width: 100%; height: var(--ui-entity-image); border-radius: 8px; }
+.presentation-entity-image { display: grid; place-items: center; overflow: hidden; flex: none; width: var(--ui-thumb); height: var(--ui-thumb); border-radius: 8px;
+  background: color-mix(in srgb, var(--line) 50%, transparent); }
+.presentation-entity-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.presentation-monogram { color: var(--ink-muted); font-size: var(--ui-text-sm); font-weight: 650; letter-spacing: .02em; }
+.presentation-entity-card > .presentation-entity-image .presentation-monogram { font-size: var(--ui-section-title); }
+.presentation-entity-head { display: flex; align-items: start; gap: 10px; min-width: 0; }
+.presentation-entity-head > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.presentation-entity-head small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-entity-name { font-size: var(--ui-text); font-weight: 650; overflow-wrap: anywhere; }
+.presentation-entity-card .presentation-entity-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.presentation-entity-name a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 3px; }
+.presentation-facts { display: grid; gap: 0; margin: 0; font-size: var(--ui-text-sm); }
+.presentation-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+.presentation-facts dt { color: var(--ink-muted); min-width: 0; }
+.presentation-facts dd { margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+.presentation-facts dd[data-numeric] { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.presentation-facts dd[data-missing] { color: var(--ink-muted); font-weight: 400; white-space: normal; font-size: var(--ui-text-xs); }
+.presentation-entity-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.presentation-entity-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.presentation-entity-list > li { display: flex; gap: 10px; padding: 10px; min-width: 0; }
+.presentation-entity-list > li + li { border-top: 1px solid var(--line); }
+.presentation-entity-list > li > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.presentation-entity-list .presentation-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.presentation-entity-list .presentation-facts > div { padding: 0; border: 0; justify-content: start; gap: 4px; }
+.presentation-entity-detail .presentation-entity-image { width: var(--ui-thumb-lg); height: var(--ui-thumb-lg); }
+.presentation-entity-group > summary { justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.presentation-entity-group > summary h4 { margin: 0; flex: 1; font-size: var(--ui-text-sm); font-weight: 650; }
+.presentation-entity-group > summary small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-entity-group .presentation-facts > div:first-child { border-top: 0; }
+
+/* Checklist and progress */
+.presentation-checklist ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.presentation-checklist li { display: flex; align-items: start; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--ui-text-sm); }
+.presentation-checklist li:first-child { border-top: 0; }
+.presentation-checklist li > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.presentation-checklist li > div small { color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-check { flex: none; width: 16px; height: 16px; margin-top: 1px; border: 1.5px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; }
+li[data-state="done"] .presentation-check { border-color: var(--success); background: var(--success); }
+li[data-state="done"] .presentation-check::after { content: "✓"; color: var(--paper); }
+li[data-state="pending"] .presentation-check { border-color: var(--warning); }
+li[data-state="unknown"] .presentation-check { border-style: dashed; border-color: var(--ink-muted); }
+li[data-state="unknown"] .presentation-check::after { content: "?"; color: var(--ink-muted); }
+li[data-state="suggested"] .presentation-check { border-color: var(--info); }
+li[data-state="suggested"] .presentation-check::after { content: "+"; color: var(--info); }
+.presentation-check-state { flex: none; color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-checklist > .presentation-evidence { justify-self: start; margin: 6px 0 0; white-space: normal; }
+.presentation-progress-bar { display: flex; height: 10px; overflow: hidden; border-radius: 5px; background: var(--line); }
+.presentation-progress-bar i { display: block; background: var(--success); }
+.presentation-progress-bar i[data-unknown] { background: repeating-linear-gradient(135deg, var(--ink-muted) 0 3px, transparent 3px 6px); opacity: .5; }
+
+/* Diagram: what kind of graph it is, and a list in place of the drawing on a narrow screen. */
+.presentation-diagram { container-type: inline-size; }
+.presentation-diagram figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.presentation-origin { padding: 0 6px; border-radius: 999px; font-size: var(--ui-text-xs); color: var(--ink-muted); background: color-mix(in srgb, var(--line) 55%, transparent); }
+.presentation-origin[data-origin="published"] { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.presentation-origin[data-origin="illustrative"] { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.presentation-diagram-list { display: none; margin: 0; padding: 0; list-style: none; font-size: var(--ui-text-sm); }
+.presentation-diagram-list > li { position: relative; padding: 6px 0 6px 14px; border-inline-start: 2px solid var(--line); }
+.presentation-diagram-list > li > span { font-weight: 600; }
+.presentation-diagram-list > li[data-kind="condition"] { border-color: var(--warning); }
+.presentation-diagram-list > li[data-kind="handoff"] { border-color: var(--danger); }
+.presentation-diagram-list > li[data-kind="start"], .presentation-diagram-list > li[data-kind="end"] { border-color: var(--accent); }
+.presentation-diagram-list ul { margin: 2px 0 0; padding: 0; list-style: none; color: var(--ink-muted); }
+.presentation-diagram-list small { font-size: var(--ui-text-xs); }
+@container (max-width: 520px) {
+  .presentation-diagram-list { display: grid; gap: 2px; }
+  .presentation-diagram.presentation-card > svg, .presentation-diagram.presentation-card > details { display: none; }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .presentation-carousel-nav button { width: 44px; height: 44px; }
+  .presentation-alt summary, .presentation-entity-group > summary { min-height: 44px; display: flex; align-items: center; }
+}
+@media (max-width: 760px) {
+  /* Cards with their own rows (a list, a ring with its legend, entities, a diagram) take the whole width on a phone. */
+  .presentation-grid:has(> :is(.presentation-checklist, .presentation-donut, .presentation-collection, .presentation-entity-detail, .presentation-diagram, .presentation-progress)) { --presentation-columns: 1; }
+  /* On a phone the carousel is swiped; a card shows most of itself and a hint of the next. */
+  .presentation-collection[data-layout="carousel"] .presentation-entity-track { grid-auto-columns: min(var(--ui-entity-card), 78%); }
+}
+
+/* Overlapping parts: each its own bar under its label, no shared total. */
+.presentation-legend[data-overlapping] li { display: grid; gap: 2px; }
+.presentation-part-bar { display: block; height: 6px; margin-inline-start: 20px; border-radius: 3px; background: color-mix(in srgb, var(--line) 60%, transparent); overflow: hidden; }
+.presentation-part-bar > i { display: block; height: 100%; border-radius: 3px; }
+.presentation-label .presentation-evidence { vertical-align: 1px; }

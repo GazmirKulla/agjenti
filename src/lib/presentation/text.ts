@@ -4,18 +4,36 @@
  * sees in the panel appears here with its unit, in the same order.
  */
 import { change, formatChange, formatValue } from "./format";
-import type { Component, DatasetOf, Shape, Surface } from "./protocol";
+import { cardFields, checklistProgress, detailSections, EVIDENCE_TEXT, labelWithEvidence, shareOf, statusField, subtitleField, titleField, withMeasures } from "./fields";
+import { LIMITS, type Component, type DatasetOf, type Shape, type Surface } from "./protocol";
 
 const STATE_MARK = { done: "✓", current: "→", pending: "○", failed: "✕" } as const;
+const CHECK_MARK = { done: "✓", pending: "○", unknown: "?", suggested: "＋" } as const;
+const CHECK_TEXT = { done: "kryer", pending: "në pritje", unknown: "gjendje e panjohur", suggested: "sugjerim i AI-së, jo hap" } as const;
+const ORIGIN_TEXT = { published: "Procesi i publikuar i biznesit", system: "Cikli i paracaktuar i platformës", illustrative: "Shpjegim ilustrues, jo konfigurimi i biznesit" } as const;
 export const TEXT_MAX = 8000;
 
 function recordLines(dataset: DatasetOf<"records">, fields: string[], rows: string[] | undefined) {
   const picked = rows ? rows.map(h => dataset.rows.find(r => r.handle === h)!) : dataset.rows;
-  const defs = fields.map(key => dataset.fields.find(f => f.key === key)!);
-  const lines = picked.map(row => defs.map(f => `${f.label}: ${formatValue(row.values[f.key], f.type, f.currency)}`).join(" · "));
+  // As the panel shows them: every currency of a measure, no image links, evidence named.
+  const defs = withMeasures(dataset, fields);
+  const tz = dataset.provenance.timezone;
+  const lines = picked.map(row => defs.map(f => `${labelWithEvidence(f, dataset)}: ${formatValue(row.values[f.key], f.type, f.currency, tz)}`).join(" · "));
   const total = dataset.total ?? dataset.rows.length;
   if (total > picked.length) lines.push(`(${picked.length} nga ${formatValue(total, "count")})`);
+  if (dataset.note) lines.push(dataset.note);
   return lines;
+}
+
+/** One entity as a line: its name, status and the facts the card shows. */
+function entityLine(d: DatasetOf<"records">, row: DatasetOf<"records">["rows"][number], fields: ReturnType<typeof withMeasures>) {
+  const tz = d.provenance.timezone;
+  const title = titleField(d), status = statusField(d), subtitle = subtitleField(d);
+  const head = [title ? formatValue(row.values[title.key], "text") : null, subtitle && row.values[subtitle.key] ? formatValue(row.values[subtitle.key], "text") : null]
+    .filter(Boolean).join(" · ");
+  const state = status && row.values[status.key] ? ` [${formatValue(row.values[status.key], "text")}]` : "";
+  const facts = fields.map(f => `${labelWithEvidence(f, d)}: ${formatValue(row.values[f.key], f.type, f.currency, tz)}`).join(" · ");
+  return `${head || "Pa emër"}${state}${facts ? ` — ${facts}` : ""}`;
 }
 
 function componentText(component: Component, surface: Surface, out: string[], go: (id: string) => void) {
@@ -36,9 +54,51 @@ function componentText(component: Component, surface: Surface, out: string[], go
       out.push(d.label);
       return d.categories.forEach((c, i) => out.push(`${c.label}: ${d.series.map(s => `${d.series.length > 1 ? `${s.label} ` : ""}${formatValue(s.values[i], d.unit, d.currency)}`).join(" · ")}`));
     }
-    case "status": {
+    case "status": case "donut": {
       const d = data as DatasetOf<"distribution">;
-      return void out.push(`${d.label}: ${d.parts.map(p => `${p.label} ${formatValue(p.value, "count")}`).join(" · ")}`);
+      const total = d.parts.reduce((sum, p) => sum + p.value, 0);
+      // A donut's shares are part of what it shows; a status bar's counts are.
+      const share = (v: number) => component.type === "donut" && shareOf(v, total) !== null ? ` (${formatValue(shareOf(v, total), "percent")})` : "";
+      // Overlapping parts have no total: one item can be counted in several.
+      const overlapping = d.split === "overlapping";
+      const evidence = d.provenance.evidence && EVIDENCE_TEXT[d.provenance.evidence] ? ` (${EVIDENCE_TEXT[d.provenance.evidence]})` : "";
+      out.push(`${d.label}${evidence}: ${d.parts.map(p => `${p.label} ${formatValue(p.value, "count")}${share(p.value)}`).join(" · ")}${overlapping ? " (një element mund të numërohet në disa pjesë)" : ""}${component.type === "donut" ? ` · Gjithsej ${d.provenance.partial ? "të paktën " : ""}${formatValue(total, "count")}` : ""}`);
+      if (d.note) out.push(d.note);
+      return;
+    }
+    case "collection": {
+      const d = data as DatasetOf<"records">;
+      const rows = component.rows ? component.rows.map(h => d.rows.find(r => r.handle === h)!) : d.rows.slice(0, LIMITS.collection);
+      const fields = cardFields(d, component.fields);
+      out.push(d.label);
+      rows.forEach(row => out.push(`• ${entityLine(d, row, fields)}`));
+      const total = d.total ?? d.rows.length;
+      if (total > rows.length) out.push(`(${rows.length} nga ${formatValue(total, "count")})`);
+      if (d.note) out.push(d.note);
+      return;
+    }
+    case "entity": {
+      const d = data as DatasetOf<"records">;
+      const row = d.rows.find(r => r.handle === component.row)!;
+      const tz = d.provenance.timezone;
+      out.push(entityLine(d, row, []));
+      for (const section of detailSections(d)) {
+        if (section.label) out.push(section.label);
+        section.fields.forEach(f => out.push(`${labelWithEvidence(f, d)}: ${formatValue(row.values[f.key], f.type, f.currency, tz)}`));
+      }
+      if (d.note) out.push(d.note);
+      return;
+    }
+    case "checklist": {
+      const d = data as DatasetOf<"checklist">;
+      out.push(d.label);
+      return void d.items.forEach(i => out.push(`${CHECK_MARK[i.state]} ${i.label} (${CHECK_TEXT[i.state]})${i.note ? ` — ${i.note}` : ""}`));
+    }
+    case "progress": {
+      const d = data as DatasetOf<"checklist">;
+      const p = checklistProgress(d);
+      return void out.push(p.steps ? `${d.label}: ${formatValue(p.done, "count")} nga ${formatValue(p.steps, "count")} hapa të kryer (${formatValue(p.percent, "percent")})${p.unknown ? `; ${formatValue(p.unknown, "count")} me gjendje të panjohur` : ""}`
+        : `${d.label}: asnjë hap i përcaktuar`);
     }
     case "table": case "comparison": {
       const d = data as DatasetOf<"records">;
@@ -57,8 +117,11 @@ function componentText(component: Component, surface: Surface, out: string[], go
     case "diagram": {
       const d = data as DatasetOf<"graph">;
       const name = (key: string) => d.nodes.find(n => n.key === key)!.label;
-      out.push(d.label);
-      return d.edges.forEach(e => out.push(`${name(e.from)} → ${name(e.to)}${e.label ? ` (${e.label})` : ""}`));
+      out.push(d.origin ? `${d.label} (${ORIGIN_TEXT[d.origin].toLocaleLowerCase("sq")})` : d.label);
+      d.edges.forEach(e => out.push(`${name(e.from)} → ${name(e.to)}${e.label ? ` (${e.label})` : ""}`));
+      // A step joined to nothing is still a step of the process.
+      const joined = new Set(d.edges.flatMap(e => [e.from, e.to]));
+      return d.nodes.filter(n => !joined.has(n.key)).forEach(n => out.push(n.label));
     }
     case "figure": {
       out.push(component.title);

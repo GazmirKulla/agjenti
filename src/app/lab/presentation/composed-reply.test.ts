@@ -78,7 +78,7 @@ describe("composed replies (Generative UI, synthetic lab offer)", () => {
 
   it("describes the offer by ids, shapes, labels and bindable keys, without values", () => {
     const described = describeOffer(LAB_OFFER);
-    expect(described).toContainEqual({ id: "top_products", shape: "records", label: "Produktet më të shitura këtë muaj", fields: ["name", "units", "orders", "price"], rows: ["r1", "r2", "r3", "r4"] });
+    expect(described).toContainEqual({ id: "top_products", shape: "records", label: "Produktet më të shitura këtë muaj", entity: "product", fields: ["name", "units", "orders", "price"], rows: ["r1", "r2", "r3", "r4"] });
     expect(JSON.stringify(described)).not.toContain("2200");
     expect(new TextEncoder().encode(JSON.stringify(modelJsonSchema(answerContract(LAB_OFFER)))).length).toBeLessThan(9000);
   });

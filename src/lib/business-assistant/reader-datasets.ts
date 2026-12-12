@@ -228,7 +228,12 @@ export function describeOffer(offer: Record<string, Dataset>, adjustable: Readon
     // The same result in another currency: shown together (the server adds a part left out).
     ...("currency" in d && d.currency ? { currency: d.currency } : {}),
     ...(parts[id]?.length ? { partsWith: parts[id] } : {}),
-    ...(d.shape === "records" ? { fields: d.fields.map(f => f.key), rows: d.rows.map(r => r.handle) } : {}),
+    ...(d.shape === "records" ? { entity: d.entity, fields: d.fields.map(f => f.key), rows: d.rows.map(r => r.handle),
+      ...(d.fields.some(f => f.type === "image") ? { photos: true } : {}), ...(d.groups?.length ? { sections: d.groups.map(g => g.label) } : {}) } : {}),
+    ...(d.shape === "distribution" && d.split ? { split: d.split } : {}),
+    ...(d.provenance.evidence && d.provenance.evidence !== "verified" ? { evidence: d.provenance.evidence } : {}),
+    ...(d.shape === "checklist" ? { items: d.items.length } : {}),
+    ...(d.shape === "graph" && d.origin ? { origin: d.origin } : {}),
     ...(d.shape === "scalar" ? { hasPrevious: d.previous !== undefined && d.previous !== null } : {}),
     ...(d.shape === "series" ? { categories: d.categories.length } : {}),
     ...(d.shape === "steps" ? { steps: d.steps.length } : {}),
