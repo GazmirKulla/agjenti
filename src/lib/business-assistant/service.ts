@@ -253,6 +253,9 @@ type Planning = {
  * sent only on attempts that offer datasets.
  */
 const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read: a value over time (series) reads best as a chart; a ranking as ranked bars (plot) or, with several fields, a table; two to four records compared on the same fields as a comparison; parts of a whole as a status; several related totals as metrics side by side; an order's path as a timeline; secondary detail in a collapsed section. "
+  + "Parts whose split is exclusive may be a donut (slices with shares); parts that overlap have no total: show them as a status or ranking and never as one whole. "
+  + "Records of products, customers or orders can be entity cards: a collection (carousel to browse a few with photos, grid for many, list when compact) or one record in detail (entity) when the question is about that record. "
+  + "A checklist shows defined steps and progress how many are done; a suggestion is not a step, and nothing is done unless the data marks it done. A diagram's origin says whether it is the business's published process or only an illustration: say which. "
   + "When the owner asks for a form (a table, a chart, a list, side by side), use it if the data you read can hold it, and say so in prose when it cannot; never refuse a form the data supports. "
   + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "

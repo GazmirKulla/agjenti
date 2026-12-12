@@ -13,6 +13,7 @@ import { PresentationLab, type LabCase, type LabReplyCase } from "./lab";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import { INTERACTIVE_REPLIES, interactiveOffer, syntheticAnswers } from "./lab-interactive";
+import { READINESS_REPLIES, RICH_REPLIES } from "./lab-rich";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
 
@@ -74,7 +75,15 @@ export default async function PresentationLabPage({ searchParams }: { searchPara
     return { key: r.key, title: r.title, question: r.question, note: r.note, message: reply.message, blocks: reply.blocks ?? [],
       outcome: made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, ...(r.failFirst ? { failFirst: true } : {}) };
   });
-  return <PresentationLab only={only} replies={replies} interactiveReplies={interactiveReplies} answers={syntheticAnswers()} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
+  // Phase 4a: rich components through the same production path; the stored form is read back as after a reload.
+  const rich: LabReplyCase[] = [...RICH_REPLIES, ...READINESS_REPLIES].map(r => {
+    const made = r.composition ? composedSurface(r.composition, r.offer!, LAB_BUSINESS) : null;
+    const reply = formatOwnerReply(r.message, made?.ok ? [made.surface] : [], LAB_BUSINESS);
+    const stored = JSON.parse(JSON.stringify(reply)) as typeof reply;
+    return { key: r.key, title: r.title, question: r.question, note: r.note, message: stored.message, blocks: stored.blocks ?? [],
+      outcome: !made ? "declined" : made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, stored: true };
+  });
+  return <PresentationLab only={only} rich={rich} replies={replies} interactiveReplies={interactiveReplies} answers={syntheticAnswers()} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
     escape={read("escape", "Prozë me markup", "Skripti dhe imazhi shfaqen si tekst.", LAB_ESCAPE)}
     contract={{ schemaBytes: bytes(modelJsonSchema(contract)), literalRejected: !literal }} />;
 }

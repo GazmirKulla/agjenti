@@ -1646,3 +1646,13 @@ bars and sections); the model's own text is not checked for a currency it omits 
 question at Zana now takes the planner's calls instead of the shortcut (latency not measured).
 
 **Next:** Phase 4 not started.
+
+### 19.24 Phase 4a: rich components on the same pipeline (2026-12-12) [V by tests and lab; branch only, not deployed]
+
+Branch `feat/assistant-rich-generative-ui`. Donut (only over parts a reader marks exclusive; overlapping parts show
+without a total), entity cards as carousel, grid or list, an entity detail card with closed sections, checklist and
+progress over defined steps (suggestions apart, unknown named), and diagrams that say whether they are the published
+process or an illustration. Currency measures, evidence labels, links from a fixed route table and https-only images
+hold in the panel and in the stored text. Details, reconciliation with the backend entity contract and limits:
+`docs/research/assistant-rich-ui-phase4a.md`. No production reader produces these datasets yet, so the Assistant cannot
+choose them until the adapters are integrated.

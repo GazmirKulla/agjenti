@@ -3,7 +3,7 @@
  * money always carries its currency (the research harness printed "Çmimi 990" without it), a percent its sign, and
  * a missing value says so instead of becoming zero.
  */
-import { shortDateTime } from "@/lib/dates/albanian-date";
+import { albanianDate, shortDateTime } from "@/lib/dates/albanian-date";
 import { formatNumber } from "@/lib/numbers/format";
 export { formatNumber };
 import type { FIELD_TYPES, UNITS } from "./protocol";
@@ -16,9 +16,12 @@ const number = formatNumber;
 /** A moment as day.month.year, hour:minute in the given zone (one helper for the whole panel). */
 export const formatMoment = (iso: string, timeZone = "UTC") => shortDateTime(iso, timeZone);
 
-export function formatValue(value: unknown, unit: ValueUnit, currency?: string): string {
+/** timeZone: the business's, for a date (a day is the business's day, not the server's). An image is never text. */
+export function formatValue(value: unknown, unit: ValueUnit, currency?: string, timeZone?: string): string {
   if (value === null || value === undefined || value === "") return UNAVAILABLE;
   if (unit === "text") return String(value);
+  if (unit === "date") return typeof value === "string" ? albanianDate(value, timeZone) || UNAVAILABLE : UNAVAILABLE;
+  if (unit === "image") return UNAVAILABLE;
   if (typeof value !== "number" || !Number.isFinite(value)) return UNAVAILABLE;
   if (unit === "money") return currency ? `${number(value, 2)} ${currency}` : UNAVAILABLE;
   if (unit === "percent") return `${number(value, 1)}%`;

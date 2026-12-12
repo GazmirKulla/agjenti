@@ -35,6 +35,11 @@
   --ui-chat-image-h: 320px; /* tallest photo in a conversation bubble */
   --ui-chat-quote-image: 120px; /* tallest quoted photo above a reply */
   --ui-badge: 16px;         /* a channel mark on the corner of an avatar */
+
+  /* Assistant answers (rich presentation) */
+  --ui-entity-card: 200px;  /* one card in a carousel or the narrowest card in a grid */
+  --ui-entity-image: 120px; /* the photo on an entity card */
+  --ui-donut: 132px;        /* the ring of a distribution */
 }
 @media (max-width: 760px) {
   .dashboard-shell {

@@ -49,6 +49,11 @@ export function compositionContract(offer: Offer, options: { figure?: boolean } 
   add("metric", data => z.strictObject({ id, type: z.literal("metric"), data, delta: z.boolean(), adjust }));
   add("chart", data => z.strictObject({ id, type: z.literal("chart"), data, kind: z.enum(["line", "bar"]), adjust }));
   add("status", data => z.strictObject({ id, type: z.literal("status"), data }));
+  // Slices only over a distribution its reader marked whole: the contract cannot bind a donut to overlapping parts.
+  const wholes = nonEmpty(Object.entries(offer).filter(([, d]) => d.shape === "distribution" && d.split === "exclusive").map(([k]) => k));
+  if (wholes) variants.push(z.strictObject({ id, type: z.literal("donut"), data: z.enum(wholes) }));
+  add("checklist", data => z.strictObject({ id, type: z.literal("checklist"), data }));
+  add("progress", data => z.strictObject({ id, type: z.literal("progress"), data }));
   add("timeline", data => z.strictObject({ id, type: z.literal("timeline"), data }));
   add("diagram", data => z.strictObject({ id, type: z.literal("diagram"), data }));
   if (e.handles && e.fields) {
@@ -56,6 +61,8 @@ export function compositionContract(offer: Offer, options: { figure?: boolean } 
     add("table", data => z.strictObject({ id, type: z.literal("table"), data, fields, rows: rows.nullable(), sort: z.boolean().nullable(), filter: z.boolean().nullable(), adjust }));
     add("comparison", data => z.strictObject({ id, type: z.literal("comparison"), data, rows, fields }));
     add("plot", data => z.strictObject({ id, type: z.literal("plot"), data, mark: z.enum(["bar", "dot", "lollipop"]), category: field, value: field, rows: rows.nullable(), adjust }));
+    add("collection", data => z.strictObject({ id, type: z.literal("collection"), data, layout: z.enum(["carousel", "grid", "list"]), rows: rows.nullable(), fields: fields.nullable() }));
+    add("entity", data => z.strictObject({ id, type: z.literal("entity"), data, row: z.enum(e.handles!) }));
   }
   const label = z.union([
     ...(e.labels ? [z.strictObject({ ref: z.enum(e.labels) })] : []),
@@ -83,9 +90,11 @@ const label = (raw: RawLabel) => raw === null ? undefined : "caption" in raw ? {
 export function surfaceFromComposition(composition: { root: string; components: Record<string, unknown>[] }, offer: Offer): Surface {
   const components = composition.components.slice(0, LIMITS.components + 1).map(raw => {
     const c: Record<string, unknown> = { ...raw };
-    for (const optional of ["heading", "rows", "collapsed", "sort", "filter", "adjust"]) if (c[optional] === null || c[optional] === false && optional !== "delta") delete c[optional];
+    for (const optional of ["heading", "rows", "collapsed", "sort", "filter", "adjust", ...(raw.type === "collection" ? ["fields"] : [])]) if (c[optional] === null || c[optional] === false && optional !== "delta") delete c[optional];
     if (Array.isArray(c.adjust)) c.adjust = [...new Set(c.adjust as string[])];
     if (Array.isArray(c.adjust) && !(c.adjust as string[]).length) delete c.adjust;
+    // An empty pick is no pick: the component shows its defaults rather than failing the whole surface.
+    if (c.type === "collection") for (const pick of ["rows", "fields"]) if (Array.isArray(c[pick]) && !(c[pick] as unknown[]).length) delete c[pick];
     if (c.type === "figure" && Array.isArray(c.shapes)) c.shapes = c.shapes.map((s: Record<string, unknown>) => {
       const shape = { ...s };
       const read = label(shape.label as RawLabel);
@@ -150,7 +159,8 @@ function normalizeLayout(raw: { root: string; components: Record<string, unknown
 }
 
 /** Optional fields (nullable in the strict contract), filled as absent for compositions written without them. */
-const LATER_FIELDS: Record<string, string[]> = { section: ["heading", "collapsed"], metric: ["adjust"], chart: ["adjust"], table: ["rows", "sort", "filter", "adjust"], plot: ["rows", "adjust"] };
+const LATER_FIELDS: Record<string, string[]> = { section: ["heading", "collapsed"], metric: ["adjust"], chart: ["adjust"], table: ["rows", "sort", "filter", "adjust"], plot: ["rows", "adjust"],
+  collection: ["rows", "fields"] };
 function withOptionalFields(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as { components?: unknown }).components)) return raw;
   const r = raw as { components: Record<string, unknown>[] };
@@ -174,6 +184,7 @@ export function defaultComponent(id: string, data: string, dataset: Dataset): Co
     case "records": return { id, type: "table", data, fields: dataset.fields.map(f => f.key) };
     case "steps": return { id, type: "timeline", data };
     case "graph": return { id, type: "diagram", data };
+    case "checklist": return { id, type: "checklist", data };
   }
 }
 
@@ -203,7 +214,8 @@ export function completeParts(root: string, components: Component[], offer: Offe
       // The part's own leading rows, as many as the original compares (its handles name the other part's records).
       if (c.type === "comparison") return d.shape === "records" && d.rows.length >= 2 ? { ...c, id, data: p, rows: d.rows.slice(0, Math.max(2, c.rows.length)).map(r => r.handle) }
         : defaultComponent(id, p, d);
-      if (c.type === "table" || c.type === "plot") { const { rows: _rows, ...rest } = c; void _rows; return { ...rest, id, data: p }; }
+      if (c.type === "table" || c.type === "plot" || c.type === "collection") { const { rows: _rows, ...rest } = c; void _rows; return { ...rest, id, data: p }; }
+      if (c.type === "entity") return d.shape === "records" && d.rows.length ? { ...c, id, data: p, row: d.rows[0].handle } : defaultComponent(id, p, d);
       return { ...c, id, data: p };
     }) as Component[];
     out.push(...copies);

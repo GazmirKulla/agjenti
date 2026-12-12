@@ -14,7 +14,8 @@ import "@/components/dashboard/workspace-standard.css";
 import "./lab.css";
 
 export type LabCase = { key: string; title: string; note: string; bytes: number } & ({ surface: Surface; text: string } | { surface?: undefined; issues: SurfaceIssue[] });
-export type LabReplyCase = { key: string; title: string; question: string; note: string; message: string; blocks: unknown[]; outcome: string; failFirst?: boolean };
+export type LabReplyCase = { key: string; title: string; question: string; note: string; message: string; blocks: unknown[]; outcome: string; failFirst?: boolean;
+  /** Show the stored text (history and copy) under the reply. */ stored?: boolean };
 
 /** SINTETIKE: answers the lab's controls from precomputed datasets, after a short wait; one case fails once on purpose. */
 function syntheticAdapter(answers: Record<string, Record<string, Dataset[]>>, failFirst: boolean): InteractionAdapter {
@@ -35,7 +36,7 @@ function ReplyCase({ r, answers }: { r: LabReplyCase; answers?: Record<string, R
     <div className="presentation-lab-message assistant-message assistant-message-assistant">
       <AssistantMessageBody content={r.message} blocks={r.blocks} slug="lab" />
     </div>
-    {answers && <details className="presentation-lab-stored"><summary>Përgjigjja e ruajtur (historiku dhe kopjimi)</summary><pre>{r.message}</pre></details>}
+    {(answers || r.stored) && <details className="presentation-lab-stored"><summary>Përgjigjja e ruajtur (historiku dhe kopjimi)</summary><pre>{r.message}</pre></details>}
   </div>;
   return <article className="presentation-lab-case" id={r.key}>
     <header><h2>{r.title}</h2><p>{r.note}</p><small>{r.key} · {r.outcome}</small></header>
@@ -56,9 +57,9 @@ function Case({ item }: { item: LabCase }) {
 }
 
 /** The isolated lab: synthetic surfaces through the Assistant's renderer, with the checks that guard them. */
-export function PresentationLab({ only, replies, interactiveReplies, answers, answerSchemaBytes, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
+export function PresentationLab({ only, rich, replies, interactiveReplies, answers, answerSchemaBytes, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
   /** Show one case alone (?case=key), for screenshots. */
-  only: string | null; replies: LabReplyCase[]; interactiveReplies: LabReplyCase[]; answers: Record<string, Record<string, Dataset[]>>; answerSchemaBytes: number; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
+  only: string | null; rich: LabReplyCase[]; replies: LabReplyCase[]; interactiveReplies: LabReplyCase[]; answers: Record<string, Record<string, Dataset[]>>; answerSchemaBytes: number; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
   compatibility: { v1: DataBlock[]; upcast: LabCase | null; readsSurfaces: boolean };
   contract: { schemaBytes: number; literalRejected: boolean };
 }) {
@@ -67,6 +68,9 @@ export function PresentationLab({ only, replies, interactiveReplies, answers, an
     <p className="presentation-lab-banner" role="note"><strong>SINTETIKE.</strong> Prototip i izoluar i prezantimit (vetëm në zhvillim). Të dhënat janë të shpikura; asnjë biznes, model apo shkrim në databazë.</p>
     {!only && <h1>Presentation lab</h1>}
     {!only && <nav aria-label="Rastet">{[...scenarios, composed].map(s => <a key={s.key} href={`#${s.key}`}>{s.title}</a>)}<a href="#assistant">Në Asistent</a><a href="#compat">Përputhshmëria v1</a><a href="#checks">Kontrollet</a></nav>}
+    {!only && <h2 className="presentation-lab-part">Komponentë të pasur (Phase 4a)</h2>}
+    {!only && <p className="presentation-lab-fact">Kartat e entiteteve, koleksionet, unaza, lista e kontrollit, progresi dhe diagramet, nga të dhëna sintetike përmes composedSurface, formatOwnerReply dhe AssistantMessageBody. Blloqet lexohen pas një qarkullimi JSON, si pas ringarkimit të historikut; teksti i ruajtur është ai që kopjohet.</p>}
+    {rich.filter(r => show(r.key)).map(r => <ReplyCase key={r.key} r={r} />)}
     {!only && <h2 className="presentation-lab-part">Përgjigje të kompozuara (Phase 2)</h2>}
     {!only && <p className="presentation-lab-fact">Të njëjtat të dhëna sintetike, të paraqitura në mënyra të ndryshme. Çdo rast është dalje në formën e kontratës së përgjigjes (e shkruar me dorë, asnjë model), e kontrolluar nga composedSurface dhe e shfaqur nga AssistantMessageBody. Skema e kontratës për këtë ofertë: {formatNumber(answerSchemaBytes)} bajt.</p>}
     {replies.filter(r => show(r.key)).map(r => <ReplyCase key={r.key} r={r} />)}
