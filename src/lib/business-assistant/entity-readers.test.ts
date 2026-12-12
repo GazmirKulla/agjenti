@@ -33,7 +33,8 @@ vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: m.loadVisual
 
 import { Dataset } from "@/lib/presentation/protocol";
 import { newReaderTurn, runReader } from "./readers";
-import { flowGraphs, ownProductImage } from "./entity-readers";
+import { flowGraphs } from "./entity-readers";
+import { productImage } from "@/lib/products/photo-link";
 import { searchDatasets } from "./reader-datasets";
 import type { Access } from "./ticket";
 
@@ -72,9 +73,35 @@ it("a product: its record, units ordered and interest by evidence class, all fro
   const key = `product_${PRODUCT.slice(0, 8)}`;
   expect(Object.keys(turn.datasets).sort()).toEqual([key, `${key}_interest`, `${key}_units`]);
   expect(turn.datasets[`${key}_units`]).toMatchObject({ shape: "scalar", value: 32 });
-  expect(turn.datasets[`${key}_interest`]).toMatchObject({ shape: "records", provenance: { partial: true },
-    rows: [{ values: { evidence: "Agjenti ia paraqiti", customers: 14 } }, { values: { customers: 5 } }, { values: { evidence: expect.stringContaining("interpretim i AI"), customers: 3 } }] });
+  // One customer can be in every class: overlapping parts, never a total or slices.
+  expect(turn.datasets[`${key}_interest`]).toMatchObject({ shape: "distribution", split: "overlapping", provenance: { partial: true },
+    parts: [{ key: "presented", label: "Agjenti ia paraqiti", value: 14 }, { key: "referenced", value: 5 }, { key: "requested", label: expect.stringContaining("interpretim i AI"), value: 3 }] });
+  // The product itself: an entity linked to its own page, without a photo when its record has none.
+  expect(turn.datasets[key]).toMatchObject({ shape: "records", entity: "product", linked: true, rows: [{ id: PRODUCT, values: { name: "Puzzle", status: "Aktiv" } }] });
+  expect((turn.datasets[key] as { fields: { key: string; role?: string }[] }).fields.map(f => [f.key, f.role])).toEqual([["name", "title"], ["status", "status"], ["price", undefined], ["availability", undefined], ["stock", undefined]]);
   expect(valid(turn.datasets)).toBe(true);
+});
+
+it("a product's own photo reaches the entity card only, never the planner's evidence", async () => {
+  const photo = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://db.agjenti.app"}/storage/v1/object/public/product-images/${BUSINESS}/a.png`;
+  const before = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||= "https://db.agjenti.app";
+  try {
+    m.tables.products = { data: { ...product, image_url: photo }, error: null };
+    m.runAnalytics.mockResolvedValue(reading({ total: 1 }));
+    const turn = newReaderTurn();
+    const result = await runReader(access(), "product_detail", { product_id: PRODUCT }, turn);
+    expect(JSON.stringify(result)).not.toContain(photo);
+    expect(result.facts?.[0].values).toMatchObject({ image: "recorded" });
+    const card = turn.datasets[`product_${PRODUCT.slice(0, 8)}`] as { fields: { key: string; type: string }[]; rows: { values: Record<string, unknown> }[] };
+    expect(card.fields[0]).toMatchObject({ key: "image", type: "image" });
+    expect(card.rows[0].values.image).toBe(photo);
+    // Another business's stored photo on this record is not shown.
+    m.tables.products = { data: { ...product, image_url: photo.replace(BUSINESS, OTHER) }, error: null };
+    const other = newReaderTurn();
+    await runReader(access(), "product_detail", { product_id: PRODUCT }, other);
+    expect(JSON.stringify(other.datasets)).not.toContain(OTHER);
+  } finally { if (before === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = before; }
 });
 
 it("a product of another business is not found; without the module nothing is read; a removed membership is denied", async () => {
@@ -110,11 +137,17 @@ it("a customer: the record with a display name only, declared fields without the
   expect(result.facts?.map(f => f.class)).toEqual(["verified", "customer_declared", "ai_interpretation", "verified"]);
   expect(result.facts?.[1].values).toEqual({ declaredFields: ["phone", "city"] });
   const key = `customer_${CUSTOMER.slice(0, 8)}`;
-  expect(turn.datasets[key]).toMatchObject({ shape: "records", rows: [{ values: { name: "Ana", channel: "Instagram", orders: 4 } }] });
-  expect(turn.datasets[`${key}_value_all`]).toMatchObject({ unit: "money", currency: "ALL", value: 6600 });
-  expect(turn.datasets[`${key}_value_eur`]).toMatchObject({ unit: "money", currency: "EUR", value: 25 });
-  expect(turn.datasets[`${key}_declared`]).toMatchObject({ rows: [{ values: { field: "Telefoni", state: "E dhënë" } }, { values: { field: "Qyteti" } }] });
-  expect(turn.datasets[`${key}_interest`]).toMatchObject({ label: expect.stringContaining("interpretim i AI"), rows: [{ values: { state: "U bë klient" } }] });
+  // One entity card: the record on top, the order value as one measure in each currency (never added), what the
+  // customer gave and the agent's reading in their own labelled sections, no link (no customer page).
+  const card = turn.datasets[key] as { shape: string; linked?: true; fields: { key: string; evidence?: string; measure?: string; currency?: string; group?: string }[]; rows: { values: Record<string, unknown> }[]; groups?: unknown };
+  expect(Object.keys(turn.datasets)).toEqual([key]);
+  expect(card).toMatchObject({ shape: "records", entity: "customer", rows: [{ values: { name: "Ana", channel: "Instagram", orders: 4, value_all: 6600, value_eur: 25,
+    since: "2026-11-01T10:00:00Z", declared: "Telefoni, Qyteti", interest: "U bë klient", interest_at: "2026-12-03T10:00:00Z" } }],
+    groups: [{ key: "declared" }, { key: "reading" }] });
+  expect(card.linked).toBeUndefined();
+  expect(card.fields.filter(f => f.measure).map(f => [f.key, f.currency, f.measure])).toEqual([["value_all", "ALL", "order_value"], ["value_eur", "EUR", "order_value"]]);
+  expect(card.fields.find(f => f.key === "declared")).toMatchObject({ evidence: "declared", group: "declared" });
+  expect(card.fields.find(f => f.key === "interest")).toMatchObject({ evidence: "ai_interpretation", group: "reading" });
   expect(valid(turn.datasets)).toBe(true);
   expect(m.calls.filter(c => c[1] === "eq" && c[2][0] === "business_id").every(c => c[2][1] === BUSINESS)).toBe(true);
 });
@@ -137,7 +170,7 @@ it("the process: the automatic one when the business runs none of its own, as a 
   const turn = newReaderTurn();
   const result = await runReader(access(), "workflow", {}, turn);
   expect(result.facts?.[0].values).toMatchObject({ source: "automatic", flow: "auto_order", steps: 4 });
-  expect(turn.datasets.workflow_auto_order).toEqual(expect.objectContaining({ shape: "graph",
+  expect(turn.datasets.workflow_auto_order).toEqual(expect.objectContaining({ shape: "graph", origin: "system",
     nodes: [{ key: "n1", label: "Fillimi", kind: "start" }, { key: "n2", label: "Zgjedh produktin", kind: "step" }, { key: "n3", label: "Konfirmimi", kind: "confirm" }, { key: "n4", label: "Përfundon", kind: "end" }],
     edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }, { from: "n3", to: "n4", label: "po" }] }));
   expect(valid(turn.datasets)).toBe(true);
@@ -145,7 +178,9 @@ it("the process: the automatic one when the business runs none of its own, as a 
   // The business's own published workflow wins when it runs.
   m.tables.visual_workflows = { data: { published_version_id: "v1", enabled: true }, error: null };
   m.loadVisualVersion.mockResolvedValue({ graph: { ...graph, flows: [{ ...graph.flows[0], id: "mine", label: "E imja" }] } });
-  expect((await runReader(access(), "workflow", {}, newReaderTurn())).facts?.[0].values).toMatchObject({ source: "own", flow: "mine" });
+  const own = newReaderTurn();
+  expect((await runReader(access(), "workflow", {}, own)).facts?.[0].values).toMatchObject({ source: "own", flow: "mine" });
+  expect(own.datasets.workflow_mine).toMatchObject({ origin: "published" });
   expect(m.loadVisualVersion).toHaveBeenCalledWith(BUSINESS, "v1");
 });
 
@@ -164,15 +199,15 @@ it("readiness: each automatic capability done or pending with the server's own r
     { capability: "bookings", ready: false, reason: "Shto të paktën një shërbim aktiv që pranon rezervime." }] });
   const turn = newReaderTurn();
   await runReader(access(), "readiness", {}, turn);
-  expect(turn.datasets.readiness).toMatchObject({ shape: "steps", steps: [{ key: "orders", label: "Merr porosi", state: "done" },
-    { key: "bookings", label: expect.stringMatching(/^Rezervon · Shto/), state: "pending" }] });
+  expect(turn.datasets.readiness).toEqual(expect.objectContaining({ shape: "checklist", items: [{ key: "orders", label: "Merr porosi", state: "done" },
+    { key: "bookings", label: "Rezervon", state: "pending", note: "Shto të paktën një shërbim aktiv që pranon rezervime." }] }));
   expect(valid(turn.datasets)).toBe(true);
 });
 
 it("search adapters: collections of this business's rows, money per currency or as text, no phone, grouped results left out", () => {
   const ids = [PRODUCT, CUSTOMER];
   const one = searchDatasets({ kind: "product", total: 5, rows: [{ id: ids[0], name: "Puzzle", price_amount: 2200, currency: "ALL", is_active: true }, { id: ids[1], name: "Kuti", price_amount: 500, currency: "ALL", archived_at: "x" }] }, BUSINESS);
-  expect(one.products).toMatchObject({ entity: "product", total: 5, label: "Produktet · 2 nga 5", provenance: { partial: true },
+  expect(one.products).toMatchObject({ entity: "product", total: 5, label: "Produktet", provenance: { partial: true },
     fields: [{ key: "name" }, { key: "amount", type: "money", currency: "ALL" }, { key: "status" }], rows: [{ values: { amount: 2200, status: "Aktiv" } }, { values: { status: "Arkivuar" } }] });
   const mixed = searchDatasets({ kind: "product", total: 2, rows: [{ id: ids[0], name: "A", price_amount: 2200, currency: "ALL" }, { id: ids[1], name: "B", price_amount: 25, currency: "EUR" }] }, BUSINESS);
   expect(mixed.products).toMatchObject({ fields: [{}, { key: "amount", type: "text" }, {}], rows: [{ values: { amount: "2200 ALL" } }, { values: { amount: "25 EUR" } }] });
@@ -187,10 +222,14 @@ it("search adapters: collections of this business's rows, money per currency or 
   expect(valid({ ...one, ...mixed, ...customers, ...orders })).toBe(true);
 });
 
-it("a product image only from this business's own storage folder", () => {
+it("a product photo: this business's storage folder or the record's own outside https link, nothing else", () => {
   const base = "https://db.agjenti.app";
-  expect(ownProductImage(`${base}/storage/v1/object/public/product-images/${BUSINESS}/a.png`, BUSINESS, base)).not.toBeNull();
-  expect(ownProductImage(`${base}/storage/v1/object/public/product-images/${OTHER}/a.png`, BUSINESS, base)).toBeNull();
-  expect(ownProductImage(`https://evil.example/product-images/${BUSINESS}/a.png`, BUSINESS, base)).toBeNull();
-  expect(ownProductImage(`${base}/storage/v1/object/public/product-images/${BUSINESS}/../${OTHER}/a.png`, BUSINESS, base)).toBeNull();
+  expect(productImage(`${base}/storage/v1/object/public/product-images/${BUSINESS}/a.png`, BUSINESS, base)).not.toBeNull();
+  expect(productImage(`${base}/storage/v1/object/public/product-images/${OTHER}/a.png`, BUSINESS, base)).toBeNull();
+  // An outside link the photo copy kept on the record (an Instagram photo it could not copy) is the record's own.
+  expect(productImage("https://scontent.cdninstagram.com/v/a.jpg", BUSINESS, base)).toBe("https://scontent.cdninstagram.com/v/a.jpg");
+  expect(productImage(`${base}/storage/v1/object/sign/product-images/${BUSINESS}/a.png?token=x`, BUSINESS, base)).toBeNull();
+  for (const bad of ["http://cdn.example/a.jpg", "javascript:alert(1)", "data:image/png;base64,AA", "https://user:pw@cdn.example/a.jpg", "//cdn.example/a.jpg", `https://x.example/${"a".repeat(300)}.jpg`, 42, null])
+    expect(productImage(bad, BUSINESS, base)).toBeNull();
+  expect(productImage(`${base}/storage/v1/object/public/product-images/${BUSINESS}/../${OTHER}/a.png`, BUSINESS, base)).toBeNull();
 });

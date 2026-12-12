@@ -14,6 +14,7 @@ import { answerContract, composedSurface } from "@/lib/presentation/composition"
 import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import { INTERACTIVE_REPLIES, interactiveOffer, syntheticAnswers } from "./lab-interactive";
 import { READINESS_REPLIES, RICH_REPLIES } from "./lab-rich";
+import { integratedReplies } from "./lab-integrated";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
 
@@ -76,8 +77,9 @@ export default async function PresentationLabPage({ searchParams }: { searchPara
       outcome: made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, ...(r.failFirst ? { failFirst: true } : {}) };
   });
   // Phase 4a: rich components through the same production path; the stored form is read back as after a reload.
-  const rich: LabReplyCase[] = [...RICH_REPLIES, ...READINESS_REPLIES].map(r => {
-    const made = r.composition ? composedSurface(r.composition, r.offer!, LAB_BUSINESS) : null;
+  // Then the integration cases: datasets built by the production adapters from reader-shaped output.
+  const rich: LabReplyCase[] = [...RICH_REPLIES, ...READINESS_REPLIES, ...integratedReplies()].map(r => {
+    const made = r.composition ? composedSurface(r.composition, r.offer!, LAB_BUSINESS, t => t, {}, "parts" in r ? r.parts as Record<string, string[]> : {}) : null;
     const reply = formatOwnerReply(r.message, made?.ok ? [made.surface] : [], LAB_BUSINESS);
     const stored = JSON.parse(JSON.stringify(reply)) as typeof reply;
     return { key: r.key, title: r.title, question: r.question, note: r.note, message: stored.message, blocks: stored.blocks ?? [],

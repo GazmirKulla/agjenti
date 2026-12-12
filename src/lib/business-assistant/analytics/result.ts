@@ -220,7 +220,8 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   ranked: Map<string | null, { shown: Ranked[]; tieAtCut: boolean; of: number }>; complete: boolean; uncompared?: Coverage }): AnalyticsDataset[] {
   const { def, args, period, current, businessId, ranked, previous } = input;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
-  const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
+  const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete,
+    ...(def.evidence === "ai_reading" ? { evidence: "ai_interpretation" as const } : {}) };
   // A metric read by the model from conversations says so wherever it is shown, not only in the fact.
   const title = `${def.label}${def.evidence === "ai_reading" ? " (interpretim i AI)" : ""}${scopeLabel(args)}, ${countedPeriodLabel(period)}`.slice(0, 200);
   // Asked to compare, but the records do not cover both periods: the reason goes with the number, and there is no change.
@@ -268,12 +269,18 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
     const rows = line.shown;
     if (group === "product" || group === "customer" || group === "question") {
       const linked = rows.filter(r => r.linked).slice(0, LIMITS.rows);
+      // Product rows are the business's own products (unlinked lines are left out above), so they link to their pages;
+      // a question's key is not a knowledge entry and a customer has no page. A distinct count per row overlaps.
       push(currency, { shape: "records", provenance, label: title, entity: group === "question" ? "knowledge" : group, total: line.of,
-        fields: [{ key: "rank", label: "#", type: "count" }, { key: "name", label: group === "product" ? "Produkti" : group === "customer" ? "Klienti" : "Pyetja", type: "text" },
+        ...(group === "product" ? { linked: true } : {}),
+        ...(def.aggregation === "distinct" && !def.additive ? { note: "Një klient mund të numërohet në disa rreshta; rreshtat nuk mblidhen." } : {}),
+        fields: [{ key: "rank", label: "#", type: "count" }, { key: "name", label: group === "product" ? "Produkti" : group === "customer" ? "Klienti" : "Pyetja", type: "text", role: "title" },
           { key: "value", label: def.label, type: unit, ...(currency ? { currency } : {}) }, ...(rows.some(r => r.share !== undefined) ? [{ key: "share", label: "Pjesa", type: "percent" }] : [])],
         rows: linked.map((r, i) => ({ handle: `r${i + 1}`, id: r.key, values: { rank: r.rank, name: r.label.slice(0, 300), value: r.value, ...(r.share !== undefined ? { share: r.share } : {}) } })) });
     } else if (unit === "count" && def.additive && !isTimeDimension(group) && rows.length <= LIMITS.parts && rows.every(r => Number.isInteger(r.value))) {
-      push(currency, { shape: "distribution", provenance, label: title,
+      // An additive count split by one of its own dimensions puts every item in exactly one part (an order has one
+      // status, one channel); only when every part is shown is it a whole that may be drawn as slices.
+      push(currency, { shape: "distribution", provenance, label: title, ...(rows.length === line.of && !line.tieAtCut ? { split: "exclusive" } : {}),
         parts: rows.map(r => ({ key: r.key.toLowerCase(), label: r.label.slice(0, 200), tone: "accent", value: r.value })) });
     } else if (rows.every(r => r.value === null || r.value >= 0)) {
       push(currency, { shape: "series", provenance, label: title, unit, ...(currency ? { currency } : {}),

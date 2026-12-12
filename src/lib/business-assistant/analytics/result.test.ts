@@ -155,6 +155,31 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(r.datasets[0].dataset).toMatchObject({ shape: "distribution", parts: [{ key: "confirmed", label: "E konfirmuar", value: 3 }, { key: "submitted", label: "E përcjellë", value: 2 }] });
   });
 
+  it("Phase 4a: a status split shown whole is exclusive (slices allowed); cut at the limit it is not a whole", () => {
+    const g = (key: string, value: number) => ({ key, currency: null, n: value, total: value, value });
+    const whole = build({ metric: "orders.count", period: "this_month", group_by: "status" }, { totals: [{ currency: null, n: 5, total: 5, value: 5 }],
+      groups: [g("confirmed", 3), g("submitted", 2)], groupCounts: { "": 2 } });
+    expect(whole.datasets[0].dataset).toMatchObject({ shape: "distribution", split: "exclusive" });
+    const cut = build({ metric: "orders.count", period: "this_month", group_by: "status", limit: 1 } as AnalyticsArgs, { totals: [{ currency: null, n: 5, total: 5, value: 5 }],
+      groups: [g("confirmed", 3), g("submitted", 2)], groupCounts: { "": 2 } });
+    expect(cut.datasets[0].dataset).toMatchObject({ shape: "distribution" });
+    expect((cut.datasets[0].dataset as { split?: string }).split).toBeUndefined();
+  });
+
+  it("Phase 4a: distinct customers per product overlap, an AI reading says so, products link to their pages", () => {
+    const r = build({ metric: "products.requested", period: "this_month", group_by: "product" }, { totals: [{ currency: null, n: 4, total: 4, value: 4 }],
+      groups: [{ key: P1, label: "Puzzle", currency: null, n: 3, total: 3, value: 3 }, { key: P2, label: "Kupë", currency: null, n: 2, total: 2, value: 2 }], groupCounts: { "": 2 } });
+    const d = r.datasets[0].dataset as { shape: string; linked?: true; note?: string; provenance: { evidence?: string }; fields: { key: string; role?: string }[] };
+    expect(d).toMatchObject({ shape: "records", entity: "product", linked: true, provenance: { evidence: "ai_interpretation" } });
+    expect(d.note).toContain("disa rreshta");
+    expect(d.fields.find(f => f.key === "name")?.role).toBe("title");
+    expect(Dataset.safeParse(d).success).toBe(true);
+    // Customers have no page of their own: never linked.
+    const c = build({ metric: "orders.count", period: "this_month", group_by: "customer" }, { totals: [{ currency: null, n: 2, total: 2, value: 2 }],
+      groups: [{ key: P3, label: "Ana", currency: null, n: 2, total: 2, value: 2 }], groupCounts: { "": 1 } });
+    expect((c.datasets[0].dataset as { linked?: true }).linked).toBeUndefined();
+  });
+
   it("says what is incomplete: gaps, orders awaiting reconciliation, exclusions, a period before partly covered", () => {
     const r = build({ metric: "orders.value", period: "this_month", compare: "previous_period" },
       { totals: [{ currency: "ALL", n: 3, total: 4000, value: 4000 }], gaps: { ordersWithoutValue: 1 }, pending: [{ currency: "ALL", n: 1, total: 700 }], excluded: { draft: 1, failed: 1 } },

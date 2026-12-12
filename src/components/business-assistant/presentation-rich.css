@@ -114,13 +114,15 @@ li[data-state="suggested"] .presentation-check::after { content: "+"; color: var
 }
 @media (max-width: 760px) {
   /* Cards with their own rows (a list, a ring with its legend, entities, a diagram) take the whole width on a phone. */
-  .presentation-grid:has(> :is(.presentation-checklist, .presentation-donut, .presentation-collection, .presentation-entity-detail, .presentation-diagram, .presentation-progress)) { --presentation-columns: 1; }
+  .presentation-grid:has(> :is(.presentation-checklist, .presentation-donut, .presentation-collection, .presentation-entity-detail, .presentation-diagram, .presentation-progress)),
+  .presentation-grid:has(> * .presentation-legend[data-overlapping]) { --presentation-columns: 1; }
   /* On a phone the carousel is swiped; a card shows most of itself and a hint of the next. */
   .presentation-collection[data-layout="carousel"] .presentation-entity-track { grid-auto-columns: min(var(--ui-entity-card), 78%); }
 }
 
 /* Overlapping parts: each its own bar under its label, no shared total. */
 .presentation-legend[data-overlapping] li { display: grid; gap: 2px; }
+.presentation-legend button > span { white-space: nowrap; }
 .presentation-part-bar { display: block; height: 6px; margin-inline-start: 20px; border-radius: 3px; background: color-mix(in srgb, var(--line) 60%, transparent); overflow: hidden; }
 .presentation-part-bar > i { display: block; height: 100%; border-radius: 3px; }
 .presentation-label .presentation-evidence { vertical-align: 1px; }

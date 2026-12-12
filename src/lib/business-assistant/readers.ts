@@ -49,7 +49,8 @@ export type Fact = { class: EvidenceClass; standing: Standing; at: string | null
 /** not_recorded: the business keeps no record of it (a metric with no authoritative source). invalid: a server rule refused the query (its reason says which). */
 export type ReaderStatus = "read" | "empty" | "switched_off" | "module_off" | "denied" | "not_found" | "unavailable" | "not_recorded" | "invalid";
 /** datasets: the same result in the presentation protocol's shapes, by stable id, kept on the turn for presentation, never sent to the model. */
-export type ReaderOutput = { status: ReaderStatus; complete: boolean; reason?: string; facts: Fact[]; datasets?: Record<string, Dataset> };
+/** media: what only the presentation shows (a product's own photo link), never sent to the model either. */
+export type ReaderOutput = { status: ReaderStatus; complete: boolean; reason?: string; facts: Fact[]; datasets?: Record<string, Dataset>; media?: { image?: string } };
 
 /** The authorized scope a reader runs in: from the route and the panel's own checks, never from the model. */
 type Scope = { businessId: string; userId: string; slug: string; request: Request; access: Access; owner?: OwnerAccess };

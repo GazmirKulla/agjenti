@@ -231,3 +231,14 @@ changed view in the panel and send it with the next message; clear it when the v
   missing (`reason`), never zero, when the analytics switch or a module is off.
 - **For Desktop:** P1–P5 (§4) and the client side of §7. Nothing on this branch depends on them. Until they land,
   images and navigation targets are not sent, and the evidence class is written in labels.
+
+## Integration status (2026-12-12)
+
+Integrated with the Phase 4a presentation protocol in `integration/assistant-phase4a` (audit §19.26):
+- readiness emits `checklist`, not `steps`;
+- workflow graphs carry `origin`;
+- entity records carry roles, `linked`, dates, groups, evidence and currency measures;
+- photos travel in `ReaderOutput.media`, never in the planner's facts;
+- product-interest coverage starts at the writer's first accepted turn instead of the migration time.
+
+§7 (`uiContext.activeView`) is implemented on the client.

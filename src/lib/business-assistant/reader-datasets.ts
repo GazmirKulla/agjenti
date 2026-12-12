@@ -8,14 +8,15 @@
  */
 import { albanianDate } from "@/lib/dates/albanian-date";
 import { detectorLabels, isDetector } from "./attention-model";
-import type { Dataset } from "@/lib/presentation/protocol";
+import type { Dataset, DatasetOf } from "@/lib/presentation/protocol";
 import { Dataset as DatasetSchema, LIMITS, TONES } from "@/lib/presentation/protocol";
 import { ORDER_STATUSES } from "@/lib/orders/status";
+import { productImage } from "@/lib/products/photo-link";
 
 /** The parts of a reader's output this needs (readers.ts ReaderOutput), kept structural so readers.ts imports nothing back. */
 type Fact = { class: string; at: string | null; values?: Record<string, unknown>; cite?: { type: string; id: string; label: string } };
 /** datasets: a reader that builds its own protocol datasets (analytics) hands them in by id; the others are built here from facts. */
-type Output = { status: string; complete: boolean; facts: Fact[]; datasets?: Record<string, Dataset> };
+type Output = { status: string; complete: boolean; facts: Fact[]; datasets?: Record<string, Dataset>; media?: { image?: string } };
 
 /** timezone: the business's own, so the time it was read and every date in a label are shown in it, never in the server's. */
 const provenance = (kind: string, businessId: string, partial: boolean, timezone?: string) =>
@@ -118,57 +119,79 @@ function productDetailDatasets(out: Output, businessId: string, timezone?: strin
   if (!id) return {};
   const v = main.values ?? {}, key = `product_${short(id)}`, name = str(v.product) ?? "Produkt";
   const p = (partial: boolean) => provenance("product_detail", businessId, partial, timezone);
+  // The product as an entity: its own record, read for this business (linked to its page), its own photo when it has one.
+  const image = out.media?.image ?? null;
   const data: Record<string, Dataset> = {
-    [key]: { shape: "records", provenance: p(false), label: name, entity: "product", total: 1,
-      fields: [{ key: "name", label: "Produkti", type: "text" }, { key: "price", label: "Çmimi", type: "text" }, { key: "status", label: "Statusi", type: "text" },
+    [key]: { shape: "records", provenance: p(false), label: name, entity: "product", total: 1, linked: true,
+      fields: [...(image ? [{ key: "image", label: "Foto", type: "image" as const }] : []), { key: "name", label: "Produkti", type: "text", role: "title" },
+        { key: "status", label: "Statusi", type: "text", role: "status" }, { key: "price", label: "Çmimi", type: "text", align: "end" },
         { key: "availability", label: "Disponueshmëria", type: "text" }, { key: "stock", label: "Stoku", type: "text" }],
-      rows: [{ handle: "r1", id, values: { name, price: str(v.price), status: str(v.status), availability: str(v.availability), stock: str(v.stock) } }] },
+      rows: [{ handle: "r1", id, values: { ...(image ? { image } : {}), name, price: str(v.price), status: str(v.status), availability: str(v.availability), stock: str(v.stock) } }] },
   };
   const metric = (name: string) => out.facts.find(f => f.values?.productMetric === name)?.values;
   const ordered = metric("ordered");
   if (ordered) data[`${key}_units`] = { shape: "scalar", provenance: p(ordered.coverage !== undefined), label: `${name} · njësi të porositura, 30 ditët e fundit${coverageNote(ordered)}`.slice(0, 200),
     unit: "count", value: countTotal(ordered) };
+  // The interest classes count distinct customers each; one customer can be in all three, so they are overlapping
+  // parts with no total. A class whose count is unknown is left out and the reading marked partial, never a zero.
   const classes = [["presented", "Agjenti ia paraqiti"], ["referenced", "E tregoi vetë klienti"], ["requested", `Nisi ta porosisë${AI}`]] as const;
-  const rows = classes.flatMap(([c, label], i) => { const m = metric(c); return m ? [{ handle: `r${i + 1}`, id, values: { evidence: label, customers: countTotal(m) } }] : []; });
-  const first = metric("presented") ?? metric("referenced") ?? metric("requested");
-  if (rows.length) data[`${key}_interest`] = { shape: "records", provenance: p(classes.some(([c]) => metric(c)?.coverage !== undefined)),
-    label: `${name} · klientë sipas evidencës, 30 ditët e fundit${coverageNote(first)}`.slice(0, 200), entity: "product", total: rows.length,
-    fields: [{ key: "evidence", label: "Evidenca", type: "text" }, { key: "customers", label: "Klientë", type: "count" }], rows };
+  const read = classes.map(([c, label]) => ({ c, label, m: metric(c) })).filter(x => x.m);
+  const parts = read.flatMap(({ c, label, m }) => { const n = countTotal(m); return n === null ? [] : [{ key: c, label, tone: "accent" as const, value: n }]; });
+  const first = read[0]?.m;
+  if (parts.length) data[`${key}_interest`] = { shape: "distribution", split: "overlapping",
+    provenance: p(parts.length < read.length || read.some(x => x.m?.coverage !== undefined)),
+    label: `${name} · klientë sipas evidencës, 30 ditët e fundit${coverageNote(first)}`.slice(0, 200), parts,
+    note: "Një klient mund të jetë në disa klasa. Nuk tregon shitje të humbura apo shkak." };
   return data;
 }
 
 const DECLARED: Record<string, string> = { name: "Emri", phone: "Telefoni", email: "Email-i", city: "Qyteti", address: "Adresa" };
+const CHANNELS: Record<string, string> = { instagram: "Instagram", whatsapp: "WhatsApp", panel: "Paneli" };
+const isoOrNull = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null;
+/**
+ * One customer as one entity card: the record on top (verified), what the customer gave (declared: which fields,
+ * never the values) and the agent's latest reading (AI interpretation) in their own sections, the value of the
+ * orders placed as one measure in every currency it has (never added). No link: the dashboard has no page for one
+ * customer. Contact values, phone and address never enter.
+ */
 function customerDetailDatasets(out: Output, businessId: string, timezone?: string): Record<string, Dataset> {
   const main = out.facts[0], id = main?.cite?.type === "customer" ? main.cite.id : null;
   if (!id) return {};
   const v = main.values ?? {}, key = `customer_${short(id)}`, name = str(v.customer) ?? "Klient";
-  const p = (partial: boolean) => provenance("customer_detail", businessId, partial, timezone);
   const orders = out.facts.find(f => f.values?.customerMetric === "orders")?.values;
-  const totals = Array.isArray(orders?.total) ? orders.total as { currency: string | null; value: number | null; records?: number }[] : [];
+  const totals = (Array.isArray(orders?.total) ? orders.total as { currency: string | null; value: number | null; records?: number }[] : [])
+    .filter(t => t.currency && /^[A-Z]{3}$/.test(t.currency));
   const gaps = (orders?.gaps ?? {}) as Record<string, number>;
   const placed = orders ? totals.reduce((sum, t) => sum + (t.records ?? 0), 0) + (gaps.ordersWithoutValue ?? 0) : null;
-  const channels = Array.isArray(v.channels) ? (v.channels as string[]).map(c => ({ instagram: "Instagram", whatsapp: "WhatsApp", panel: "Paneli" } as Record<string, string>)[c] ?? c).join(", ") : null;
-  const data: Record<string, Dataset> = {
-    [key]: { shape: "records", provenance: p(!out.complete), label: `${name} · regjistri`, entity: "customer", total: 1,
-      fields: [{ key: "name", label: "Klienti", type: "text" }, { key: "channel", label: "Kanali", type: "text" }, { key: "since", label: "Që nga", type: "text" },
-        { key: "orders", label: "Porosi të bëra, 12 muajt e fundit", type: "count" }],
-      rows: [{ handle: "r1", id, values: { name, channel: channels || null, since: str(v.since), orders: placed } }] },
-  };
-  for (const t of totals) if (t.currency && /^[A-Z]{3}$/.test(t.currency))
-    data[`${key}_value_${t.currency.toLowerCase()}`] = { shape: "scalar", provenance: p(!out.complete), label: `${name} · vlera e porosive të bëra, 12 muajt e fundit`,
-      unit: "money", currency: t.currency, value: t.value };
+  const channels = Array.isArray(v.channels) ? (v.channels as string[]).map(c => CHANNELS[c] ?? c).join(", ") : null;
   const declared = out.facts.find(f => f.class === "customer_declared")?.values?.declaredFields;
-  if (Array.isArray(declared) && declared.length) data[`${key}_declared`] = { shape: "records", provenance: p(false), label: `${name} · të dhëna që dha vetë klienti`, entity: "customer",
-    total: declared.length, fields: [{ key: "field", label: "Fusha", type: "text" }, { key: "state", label: "Gjendja", type: "text" }],
-    rows: (declared as string[]).slice(0, LIMITS.rows).map((f, i) => ({ handle: `r${i + 1}`, id, values: { field: DECLARED[f] ?? f, state: "E dhënë" } })) };
   const interest = out.facts.find(f => f.class === "ai_interpretation" && f.values?.latestInterest)?.values;
-  if (interest) data[`${key}_interest`] = { shape: "records", provenance: p(false), label: `${name} · interesi i fundit${AI}`, entity: "customer", total: 1,
-    fields: [{ key: "state", label: "Çfarë pasoi", type: "text" }, { key: "at", label: "Kur", type: "text" }],
-    rows: [{ handle: "r1", id, values: { state: str(interest.latestInterest), at: str(interest.interestAt) } }] };
-  return data;
+  const fields: DatasetOf<"records">["fields"] = [{ key: "name", label: "Klienti", type: "text", role: "title" }, { key: "channel", label: "Kanali", type: "text", role: "subtitle" },
+    { key: "orders", label: "Porosi të bëra, 12 muajt e fundit", type: "count" },
+    ...totals.slice(0, 4).map(t => ({ key: `value_${t.currency!.toLowerCase()}`, label: "Vlera e porosive të bëra, 12 muajt", type: "money" as const, currency: t.currency!, measure: "order_value" })),
+    { key: "last", label: "Aktiviteti i fundit", type: "date" }, { key: "since", label: "Klient që nga", type: "date" }];
+  const values: Record<string, string | number | null> = { name, channel: channels || null, orders: placed, last: isoOrNull(v.lastActivity), since: isoOrNull(main.at) };
+  for (const t of totals.slice(0, 4)) values[`value_${t.currency!.toLowerCase()}`] = t.value;
+  const groups: { key: string; label: string }[] = [];
+  if (Array.isArray(declared) && declared.length) {
+    groups.push({ key: "declared", label: "Çfarë dha vetë klienti" });
+    fields.push({ key: "declared", label: "Fushat e dhëna", type: "text", evidence: "declared", group: "declared" });
+    values.declared = (declared as string[]).map(f => DECLARED[f] ?? f).join(", ").slice(0, 300);
+  }
+  if (interest) {
+    groups.push({ key: "reading", label: "Leximi i Agjentit" });
+    fields.push({ key: "interest", label: "Interesi i fundit", type: "text", evidence: "ai_interpretation", group: "reading" },
+      { key: "interest_at", label: "Kur", type: "date", evidence: "ai_interpretation", group: "reading" });
+    values.interest = str(interest.latestInterest);
+    values.interest_at = isoOrNull(interest.interestOn);
+  }
+  return { [key]: { shape: "records", provenance: provenance("customer_detail", businessId, !out.complete, timezone), label: name, entity: "customer", total: 1,
+    fields, rows: [{ handle: "r1", id, values }], ...(groups.length ? { groups } : {}),
+    ...(orders ? {} : { note: "Porositë e këtij klienti nuk u lexuan: numri dhe vlera nuk dihen (jo zero)." }) } };
 }
 
 const GRAPH_KINDS = ["start", "step", "condition", "confirm", "handoff", "end"] as const;
+/** The business's own published process (published) or the one the server builds from its settings (system). */
 function workflowDatasets(out: Output, businessId: string, timezone?: string): Record<string, Dataset> {
   const data: Record<string, Dataset> = {};
   for (const f of out.facts) {
@@ -177,19 +200,26 @@ function workflowDatasets(out: Output, businessId: string, timezone?: string): R
     if (!flow || !graph?.nodes?.length) continue;
     const key = `workflow_${flow.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`.slice(0, 48);
     data[key] = { shape: "graph", provenance: provenance("workflow", businessId, v.cut === true, timezone), label: `Procesi: ${str(v.label) ?? flow}`.slice(0, 200),
+      origin: v.source === "own" ? "published" : "system",
       nodes: graph.nodes.map(n => ({ key: n.key, label: n.label.slice(0, 80), kind: (GRAPH_KINDS as readonly string[]).includes(n.kind) ? n.kind as (typeof GRAPH_KINDS)[number] : "step" })),
       edges: (graph.edges ?? []).map(e => ({ from: e.from, to: e.to, ...(e.label ? { label: e.label.slice(0, 40) } : {}) })) };
   }
   return data;
 }
 
+/**
+ * What the automatic process can do now, as a checklist over the server's own capabilities: done when the server
+ * reads it as ready, pending with what it still needs, unknown when its state was not read (never a failure).
+ * Suggestions never come from here; the progress is over these items only.
+ */
 function readinessDatasets(out: Output, businessId: string, timezone?: string): Record<string, Dataset> {
-  const steps = out.facts.filter(f => f.cite?.type === "readiness").slice(0, LIMITS.steps).map(f => {
-    const v = f.values ?? {}, ready = v.ready === true, label = str(v.label) ?? "Aftësi", detail = str(v.detail);
-    return { key: String(v.capability ?? "x").toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 48), label: (ready || !detail ? label : `${label} · ${detail}`).slice(0, 80),
-      state: ready ? "done" as const : "pending" as const };
+  const items = out.facts.filter(f => f.cite?.type === "readiness").slice(0, LIMITS.checklist).map(f => {
+    const v = f.values ?? {}, detail = str(v.detail);
+    return { key: String(v.capability ?? "x").toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 48), label: (str(v.label) ?? "Aftësi").slice(0, 120),
+      state: v.ready === true ? "done" as const : v.ready === false ? "pending" as const : "unknown" as const,
+      ...(detail && v.ready !== true ? { note: detail.slice(0, 160) } : {}) };
   });
-  return steps.length ? { readiness: { shape: "steps", provenance: provenance("readiness", businessId, !out.complete, timezone), label: "Çfarë mund të bëjë Agjenti tani", steps } } : {};
+  return items.length ? { readiness: { shape: "checklist", provenance: provenance("readiness", businessId, !out.complete, timezone), label: "Çfarë mund të bëjë Agjenti tani", items } } : {};
 }
 
 const BUILDERS: Record<string, (out: Output, businessId: string, timezone?: string) => Record<string, Dataset>> = {
@@ -265,26 +295,32 @@ export function searchDatasets(searched: { kind?: unknown; rows?: unknown; total
   const total = num(searched.total) ?? num(searched.matchedCount);
   const partial = Boolean(searched.partial || searched.more) || (total !== null && total > rows.length);
   const p = provenance(`search.${kind}`, businessId, partial, timezone);
-  const of = total !== null && total > rows.length ? ` · ${rows.length} nga ${total}` : "";
+  // The count shown against the total is the component's own (records total), never repeated in the label.
   let dataset: unknown;
+  // Rows are this business's own records, read under its access: products and orders link to their pages (a fixed
+  // route per entity); a customer has no page of its own. Dates go as the instant, shown in the business's zone.
+  const at = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null;
   if (kind === "product") {
     const price = moneyField(rows, "price_amount", "currency", "Çmimi");
-    dataset = { shape: "records", provenance: p, label: `Produktet${of}`, entity: "product", total,
-      fields: [{ key: "name", label: "Produkti", type: "text" }, price.field, { key: "status", label: "Statusi", type: "text" }],
-      rows: rows.map((r, i) => ({ handle: `r${i + 1}`, id: uuidOf(r.id)!, values: { name: (str(r.name) ?? "Produkt").slice(0, 300), amount: price.value(r),
+    const photos = rows.map(r => productImage(r.image_url, businessId));
+    dataset = { shape: "records", provenance: p, label: "Produktet", entity: "product", total, linked: true,
+      fields: [...(photos.some(Boolean) ? [{ key: "image", label: "Foto", type: "image" }] : []), { key: "name", label: "Produkti", type: "text", role: "title" }, price.field,
+        { key: "status", label: "Statusi", type: "text", role: "status" }],
+      rows: rows.map((r, i) => ({ handle: `r${i + 1}`, id: uuidOf(r.id)!, values: { ...(photos[i] ? { image: photos[i] } : {}), name: (str(r.name) ?? "Produkt").slice(0, 300), amount: price.value(r),
         status: r.archived_at ? "Arkivuar" : r.is_active === false ? "Joaktiv" : "Aktiv" } })) };
   } else if (kind === "customer") {
-    dataset = { shape: "records", provenance: p, label: `Klientët${of}`, entity: "customer", total,
-      fields: [{ key: "name", label: "Klienti", type: "text" }, { key: "since", label: "Që nga", type: "text" }],
+    dataset = { shape: "records", provenance: p, label: "Klientët", entity: "customer", total,
+      fields: [{ key: "name", label: "Klienti", type: "text", role: "title" }, { key: "since", label: "Klient që nga", type: "date" }],
       rows: rows.map((r, i) => ({ handle: `r${i + 1}`, id: uuidOf(r.id)!, values: { name: (str(r.display_name) ?? (str(r.username) ? `@${str(r.username)}` : "Klient pa emër")).slice(0, 300),
-        since: typeof r.created_at === "string" ? albanianDate(r.created_at, timezone) : null } })) };
+        since: at(r.created_at) } })) };
   } else {
     const amount = moneyField(rows, "total_amount", "currency", "Totali");
-    dataset = { shape: "records", provenance: p, label: `Porositë${of}`, entity: "order", total,
-      fields: [{ key: "number", label: "Porosia", type: "text" }, { key: "status", label: "Statusi", type: "text" }, amount.field, { key: "date", label: "Data", type: "text" }],
-      rows: rows.map((r, i) => ({ handle: `r${i + 1}`, id: uuidOf(r.id)!, values: { number: num(r.order_number) !== null ? `#${num(r.order_number)}` : null,
+    dataset = { shape: "records", provenance: p, label: "Porositë", entity: "order", total, linked: true,
+      fields: [{ key: "number", label: "Porosia", type: "text", role: "title" }, { key: "status", label: "Statusi", type: "text", role: "status" }, amount.field,
+        { key: "date", label: "Data", type: "date" }],
+      rows: rows.map((r, i) => ({ handle: `r${i + 1}`, id: uuidOf(r.id)!, values: { number: num(r.order_number) !== null ? `#${num(r.order_number)}` : "Porosi",
         status: ORDER_STATUSES[String(r.status) as keyof typeof ORDER_STATUSES]?.label ?? null, amount: amount.value(r),
-        date: typeof r.created_at === "string" ? albanianDate(r.created_at, timezone) : null } })) };
+        date: at(r.created_at) } })) };
   }
   const parsed = DatasetSchema.safeParse(dataset);
   return parsed.success ? { [`${kind}s`]: parsed.data } : {};

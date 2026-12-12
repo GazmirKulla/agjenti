@@ -22,10 +22,12 @@ import {
   contextLabel,
   type AssistantUIContext,
 } from "@/lib/business-assistant/context";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AssistantMessageBody } from "./message-blocks";
+import { ViewReporter, type ViewReport } from "./interaction-adapter";
+import { nextActiveView, withActiveView } from "./active-view";
 import { parseBlocks, type MessageBlock } from "@/lib/business-assistant/blocks";
 import { FileCard } from "./file-card";
 import { OnboardingQuickReplies } from "./onboarding-quick-replies";
@@ -185,6 +187,11 @@ export function BusinessAssistant({
   const historyPinned = inline && !mobile;
   useEffect(() => { if (historyOpen || historyPinned) void refreshHistory.current(); }, [historyOpen, historyPinned]);
   const { history, setHistory } = archive;
+  // The view the owner changed on an earlier reply, for the next message of this conversation only (active-view.ts).
+  const viewScope = `${slug}:${archive.view?.conversation.id ?? ""}`;
+  const [activeView, dispatchView] = useReducer(nextActiveView, null);
+  useEffect(() => { dispatchView({ type: "scope", scope: viewScope }); }, [viewScope]);
+  const reportView = useCallback<ViewReport>(event => dispatchView(event.type === "applied" ? { ...event, scope: viewScope } : event), [viewScope]);
   const lastMessage = history.at(-1);
   const pendingOnboarding = lastMessage?.kind === "onboarding" && archive.view && !archive.view.conversation.pending_request
     ? parseQuestionMeta(lastMessage.meta) : null;
@@ -397,7 +404,7 @@ export function BusinessAssistant({
         links: bookingSelection ? [] : materialLinks,
         text: input,
         history: pin ? workflowRequestHistory(pin.history) : lastContext.current === contextKey ? history.slice(-6) : [],
-        context: effectiveContext,
+        context: withActiveView(effectiveContext, activeView, `${slug}:${conversation.id}`),
         assistantName: agentName,
         ...(onboarding ? { onboarding } : {}),
         ...(bookingSelection ? { bookingSelection } : {}),
@@ -702,7 +709,7 @@ export function BusinessAssistant({
               </div>
             </div>
           )}
-          <div
+          <ViewReporter report={reportView}><div
             className="assistant-conversation"
             role="log"
             aria-label={`Biseda me ${agentName}`}
@@ -736,7 +743,7 @@ export function BusinessAssistant({
               </div>
             )}
             {busy === "plan" && <div className="chat-typing" role="status" aria-label="Po shkruan"><i /><i /><i /></div>}
-          </div>
+          </div></ViewReporter>
           {result?.moduleHint && !busy && moduleShown !== "dismissed" && (
             <div className="assistant-module-hint" role="status">
               <p>{moduleShown ?? <>Seksioni <strong>“{result.moduleHint.label}”</strong> është i fshehur në menu. Do ta shfaqësh?</>}</p>

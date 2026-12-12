@@ -58,7 +58,7 @@ export const customerCapabilities = {
   "customer.lead": { agent: "customer", module: "inbox", label: "Shënon bisedën si lead kur klienti shfaq interes", entry: null,
     exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.product_interest": { agent: "customer", module: "products", label: "Regjistron produktet që Agjenti paraqiti, që klienti tregoi me id ose që nisi t’i porosisë", entry: null,
-    exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/product-interest.ts"] },
+    exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/product-interest.ts", "src/lib/conversations/handle-inbound.ts"] },
   "customer.order": { agent: "customer", module: "orders", label: "Merr porosi me numër të përhershëm", entry: "started",
     exits: { registered: "success", collected: "success", closed: "neutral", blocked: "failure", failed: "failure", handed_off: "handoff", ...abandoned },
     emittedBy: [processEvents] },

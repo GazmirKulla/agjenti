@@ -103,3 +103,11 @@ drawing, and overlapping interests being summed into a total.
 - Carousel arrow keys work when the track has focus; there is no roving focus between cards.
 - Customer cards have no link (no customer page). The lab's photos are public placeholders.
 - The donut colours reuse the five tones; more than five parts repeat colours (the legend and table stay exact).
+
+## Integration status (2026-12-12)
+
+Reconciled in `integration/assistant-phase4a` (audit §19.26). Changes from the provisional decisions above:
+- Photos are not "https only": the record's own link, this business's storage folder or the outside link the photo copy
+  kept; any other storage folder is refused (`src/lib/products/photo-link.ts`).
+- §7 `uiContext.activeView` is implemented on the client (`active-view.ts`, the panel's request).
+

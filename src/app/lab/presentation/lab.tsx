@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useReducer } from "react";
 import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
-import { InteractionProvider, type InteractionAdapter } from "@/components/business-assistant/interaction-adapter";
+import { InteractionProvider, ViewReporter, type InteractionAdapter, type ViewReport } from "@/components/business-assistant/interaction-adapter";
+import { nextActiveView, withActiveView } from "@/components/business-assistant/active-view";
 import { changeKey } from "@/lib/business-assistant/interaction-change";
 import type { Dataset } from "@/lib/presentation/protocol";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
@@ -31,16 +32,24 @@ function syntheticAdapter(answers: Record<string, Record<string, Dataset[]>>, fa
 
 function ReplyCase({ r, answers }: { r: LabReplyCase; answers?: Record<string, Record<string, Dataset[]>> }) {
   const adapter = useMemo(() => answers ? syntheticAdapter(answers, Boolean(r.failFirst)) : undefined, [answers, r.failFirst]);
+  // What the next message would carry after a change, through the panel's own rules (active-view.ts); the signature
+  // stays in the browser's copy and is checked by the server, so only the arguments are shown here.
+  const [active, dispatch] = useReducer(nextActiveView, null);
+  const report = useCallback<ViewReport>(event => dispatch(event.type === "applied" ? { ...event, scope: "lab" } : event), []);
+  const next = withActiveView({ page: "home", entryPoint: "home" }, active, "lab").activeView;
   const body = <div className="presentation-lab-conversation">
     <p className="presentation-lab-question">{r.question}</p>
     <div className="presentation-lab-message assistant-message assistant-message-assistant">
       <AssistantMessageBody content={r.message} blocks={r.blocks} slug="lab" />
     </div>
+    {answers && <p className="presentation-lab-fact" role="status" data-active-view={next ? "set" : "none"}>{next
+      ? <>Pyetja e radhës mbart pamjen e ndryshuar: <code>{JSON.stringify({ dataset: next.dataset, args: next.query.args, change: next.change })}</code> (serveri e verifikon dhe rilexon vlerat).</>
+      : "Pyetja e radhës nuk mbart asnjë pamje të ndryshuar."}</p>}
     {(answers || r.stored) && <details className="presentation-lab-stored"><summary>Përgjigjja e ruajtur (historiku dhe kopjimi)</summary><pre>{r.message}</pre></details>}
   </div>;
   return <article className="presentation-lab-case" id={r.key}>
     <header><h2>{r.title}</h2><p>{r.note}</p><small>{r.key} · {r.outcome}</small></header>
-    {adapter ? <InteractionProvider slug="lab" adapter={adapter}>{body}</InteractionProvider> : body}
+    {adapter ? <ViewReporter report={report}><InteractionProvider slug="lab" adapter={adapter}>{body}</InteractionProvider></ViewReporter> : body}
   </article>;
 }
 type Attack = { key: string; tries: string; refused: boolean; codes: string[] };

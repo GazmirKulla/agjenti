@@ -618,7 +618,7 @@ No new model call is introduced in any phase.
 | **1. Typed analytics query** | catalog v1 (orders count, items by product, customers new, inbound, questions open, bookings; revenue behind its switch), executor RPC, `query` action, deterministic presenter by shape, remove the chart router | "this month", "per day this week", "in November", "best-selling products", "top customers", "compare with last month" answered with the right metric, chart or table | 1–2 weeks | the eval set (§16) ≥ 90 % data accuracy; no new call per turn; characterization tests unchanged for non-analytic paths |
 | **2. Model composition** | `compositionContract` offered on the answer attempt when datasets exist; prose slots; briefing becomes standard queries | Composed answers like screenshot 1–6, chosen by the model, falling back to the presenter | 1 week | presentation-appropriateness ≥ the deterministic presenter on the eval; 100 % grounding; 0 tenant mismatches |
 | **3. Interaction** | local controls; re-query endpoint; registered calculators | Period/compare/filter switches inside the answer without asking again; "what if" estimates | 1–2 weeks | re-query never calls a model; tampered option ids rejected; history shows what was seen |
-| **4. Entities and actions** | collection (with catalog images), customer profile, order timeline, forms from operation schemas, action controls | Screenshots 9–12: products with images and sales, order timeline, create/update through forms | 2 weeks | every mutation through `prepare → preview → confirm`; no raw operation input from the client |
+| **4. Entities and actions** (4a integrated, §19.26: entities, distributions, checklist, diagrams, view continuity; 4b not started: forms, actions) | collection (with catalog images), customer profile, order timeline, forms from operation schemas, action controls | Screenshots 9–12: products with images and sales, order timeline, create/update through forms | 2 weeks | every mutation through `prepare → preview → confirm`; no raw operation input from the client |
 | **5. Streaming** | SSE progress events, then progressive datasets | The answer starts appearing in < 2 s | 1 week | no layout shift (CLS test), old messages unchanged |
 
 Phases 0 and 1 are worth doing even if Generative UI stopped there: they turn "cannot" and crashes into
@@ -1725,3 +1725,67 @@ process or an illustration. Currency measures, evidence labels, links from a fix
 hold in the panel and in the stored text. Details, reconciliation with the backend entity contract and limits:
 `docs/research/assistant-rich-ui-phase4a.md`. No production reader produces these datasets yet, so the Assistant cannot
 choose them until the adapters are integrated.
+
+### 19.26 Phase 4a integration: both branches, real readers to the new components (2026-12-12) [V by tests, SQL on the production schema and lab; deployment below]
+
+Branch `integration/assistant-phase4a` from main 4e163f66: merge of `feat/assistant-entity-intelligence` (d9607966, §19.24)
+and `feat/assistant-rich-generative-ui` (dcfcb7c1, §19.25). The only conflict was this file (both added a §19.24; Phase 4a
+became §19.25). No second planner, reader registry, analytics engine or presentation pipeline.
+
+**Contract reconciliation (readers now emit the Phase 4a fields):**
+
+| Reader / adapter | Dataset | Component it feeds |
+|---|---|---|
+| Product search (`searchDatasets`) | records, `entity: product`, `linked`, title and status roles, photo from the record | collection (carousel, grid, list), entity |
+| Order search | records, `entity: order`, `linked` (order id, never a line id; route `orders?order=`), status role, `date` type; mixed currencies stay text with the currency | collection, entity |
+| Customer search | records, `entity: customer`, `date` type, no link (no customer page) | collection |
+| `product_detail` | entity record (`linked`, roles, photo through `ReaderOutput.media`); interest classes as `split: overlapping` with coverage in the label | entity, status (bars, no total) |
+| `customer_detail` | one entity record: order value per currency as one `measure`, last activity and since as dates, declared fields (`evidence: declared`) and the agent's reading (`ai_interpretation`) in their own groups; no contact value, no link | entity |
+| `readiness` | `checklist`: done / pending (the server's reason as note) / unknown; no suggestions; progress over these items | checklist, progress |
+| `workflow` | graph with `origin: published` (own) or `system` (automatic) | diagram |
+| Analytics (`buildResult`) | an additive count split by its own dimension, every part shown: `split: exclusive` (donut allowed); cut at the limit: no split; AI-read metrics: `provenance.evidence`; distinct-customer rankings: an overlap note; product rankings `linked` | donut, plot, table |
+
+Unknown stays unknown: a class whose count is missing is left out and the reading marked partial; the customer card says when
+orders were not read.
+
+**Photos:** only the product record's own `image_url`, built by the server and never sent to the model
+(`ReaderOutput.media`; `src/lib/products/photo-link.ts`). Accepted: the platform storage under this business's folder, or
+the outside https link the photo copy kept on the record (an Instagram photo it could not copy). Refused: any other
+storage folder or signed link (whatever the host), other schemes, credentials in the URL, malformed or over 300
+characters. Nothing is fetched by the server; a link that fails shows the initials. Over-long outside links (some
+Instagram CDN links) show the initials.
+
+**Interaction continuity (client):** `active-view.ts`. Only a read that came back makes a view active; the newest applied
+view wins across cards; reset or removal clears only its own card; another conversation or business never carries it. The
+panel adds it to the next request's context; the server checks signature, business, switch and contract
+(`interaction-view.ts`) and gives the planner arguments only.
+
+**Customer-agent safety:** the product-interest write after the committed turn now runs through `recordTurnInterest`:
+it never throws, waits at most 2 s, makes one write per turn with events (none otherwise) and no model call.
+
+**Coverage change (migration 20261220130000):** the migration no longer stamps coverage with its own time. The writer's
+first accepted turn does (`least(now(), greatest(p_at, now() - 1 minute))`), so the minutes between the migration and
+the code going live read as not recorded, never as recorded with nothing in them. Later writes never move it.
+
+**Validation:**
+
+| Check | Result |
+|---|---|
+| Real-schema container (production DDL extracted today; production fingerprint unchanged since) | consistency 18/18 (5 fail before); product interest 34/34; golden 81/81; interest 27/27; switch 25/25; monetary 28/28 |
+| Rollback | fingerprint equal to production; the two rollback source files reproduce production's `assistant_analytics` and `business_report` exactly; re-applying is idempotent |
+| End to end (`integrated.test.ts`) | reader-shaped output → adapters → answer contract → stored reply → reload → renderer and text |
+
+**Production preflight (read-only):**
+- Target: `db.agjenti.app`. New objects absent.
+- `business_report` and `assistant_analytics`: `service_role` only.
+- The migration history table stops at 20261123 (later migrations were applied directly); left as is.
+- 27 businesses, 58 orders; one business has orders in two currencies. Switches are on for Zana Store and Agjenti only.
+
+**Rollout scope:**
+- Canonical order metrics: every business with the orders module (Home, Reports, briefing, order chart), independent of
+  the Assistant switches.
+- Product-interest recording: every business whose agent replies.
+- Its analytics and the rich components: only where `assistant_analytics` and `assistant_surfaces` are on.
+
+**Not measured:** how often the real model chooses the new components; no paid evaluation was run.
+

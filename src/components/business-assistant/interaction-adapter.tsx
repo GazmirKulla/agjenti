@@ -29,6 +29,17 @@ export function InteractionProvider({ slug, adapter, children }: { slug: string;
 }
 export const useInteraction = () => useContext(Context);
 
+/**
+ * Where a changed view is reported for the next message (active-view.ts). The Assistant panel provides it for its
+ * conversation; elsewhere (the lab, Home) there is none and nothing is reported.
+ */
+export type ViewReport = (event: { type: "applied"; owner: string; view: InteractionRead } | { type: "cleared"; owner: string }) => void;
+const ViewContext = createContext<ViewReport | null>(null);
+export function ViewReporter({ report, children }: { report: ViewReport; children: ReactNode }) {
+  return <ViewContext.Provider value={report}>{children}</ViewContext.Provider>;
+}
+export const useViewReport = () => useContext(ViewContext);
+
 /** Only the newest request counts: each call returns a check that stays true until a newer request starts. */
 export function latestOnly() {
   let newest = 0;

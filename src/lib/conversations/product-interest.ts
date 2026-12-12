@@ -65,3 +65,24 @@ export async function recordProductInterest(db: SupabaseClient, input: { busines
       point: "failed", reason: "store_failed" }]).catch(() => undefined);
   }
 }
+
+/** How long a committed turn waits for its interest write; past it the write may still land (idempotent) but the turn goes on. */
+export const INTEREST_WAIT_MS = 2000;
+
+/**
+ * The post-commit step of a customer turn: builds the events and records them, bounded and without throwing. The turn
+ * is already committed and its reply stored; nothing here can fail it, retry it, call a model or delay it past
+ * INTEREST_WAIT_MS. A failure is tracked (codes only).
+ */
+export async function recordTurnInterest(build: () => InterestEvent[], record: (events: InterestEvent[]) => Promise<void>,
+  track: (reason: "build_failed" | "timeout") => Promise<unknown>, waitMs = INTEREST_WAIT_MS) {
+  let events: InterestEvent[];
+  try { events = build(); } catch { await track("build_failed").catch(() => undefined); return; }
+  if (!events.length) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"timeout">(resolve => { timer = setTimeout(() => resolve("timeout"), waitMs); });
+  try {
+    const outcome = await Promise.race([record(events).then(() => "done" as const, () => "done" as const), late]);
+    if (outcome === "timeout") await track("timeout").catch(() => undefined);
+  } finally { clearTimeout(timer); }
+}

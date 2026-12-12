@@ -1,5 +1,5 @@
 import { escalationMessage } from "./escalation-message";
-import { productInterestEvents, recordProductInterest } from "./product-interest";
+import { productInterestEvents, recordProductInterest, recordTurnInterest } from "./product-interest";
 import { reviewMarketingPreference } from "@/lib/campaigns/preference";
 import { notifyStaffOfUnhappyCustomer } from "./escalation";
 import { notifyOwnersOfKnowledgeGap } from "./knowledge-requests";
@@ -196,12 +196,14 @@ export async function handleInboundMessage(
   if (change) await recordCapabilityEvents([{ businessId, capability: "customer.message_correction", mode: "live", conversationId,
     point: "applied", reason: change.kind }]);
   await commitTurn(job, businessId, conversationId, read.revision, turn, stored.storedInbound);
-  // Committed: the products this turn showed, the customer pointed at by id, or began ordering (no model call).
-  const interestEvents = productInterestEvents({ presented: turn.presentedProducts,
+  // Committed: the products this turn showed, the customer pointed at by id, or began ordering (no model call). Never
+  // throws and waits at most INTEREST_WAIT_MS: the stored reply and the job do not depend on it.
+  await recordTurnInterest(() => productInterestEvents({ presented: turn.presentedProducts,
     referenced: context.references ? context.references.turn?.referencedProductIds : context.sharedMedia?.productIds,
-    previous: context.state, next: turn.nextState, interest: Boolean(turn.interest) });
-  if (interestEvents.length) await recordProductInterest(createServiceSupabase(), { businessId, conversationId,
-    messageId: stored.storedInbound.at(-1)?.id ?? null, jobId: job.id, at: new Date().toISOString(), events: interestEvents });
+    previous: context.state, next: turn.nextState, interest: Boolean(turn.interest) }),
+  events => recordProductInterest(createServiceSupabase(), { businessId, conversationId,
+    messageId: stored.storedInbound.at(-1)?.id ?? null, jobId: job.id, at: new Date().toISOString(), events }),
+  reason => recordCapabilityEvents([{ businessId, capability: "customer.product_interest", mode: "live", conversationId, point: "failed", reason }]));
   // Persist the normal reply first. Optional acknowledgements never replace it
   // or turn a reaction persistence/provider failure into a message retry.
   // A suspended turn acknowledges nothing: no reaction either, while the owner is asked.

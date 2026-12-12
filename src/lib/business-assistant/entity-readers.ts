@@ -16,6 +16,7 @@ import { statusLabels as LEAD_LABELS, type LeadStatus } from "@/lib/leads/model"
 import { automaticProcessPreview, AUTOMATIC_CAPABILITY_LABELS } from "@/lib/orchestration/automatic-process";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import type { VisualGraphV2, VisualNodeKind } from "@/lib/workflows/visual/types";
+import { productImage } from "@/lib/products/photo-link";
 import { runAnalytics, type AnalyticsScope } from "./analytics/executor";
 import type { AnalyticsArgs } from "./reader-contracts";
 import type { Fact, ReaderOutput } from "./readers";
@@ -37,13 +38,6 @@ const STOCK = (row: { stock_mode: string | null; stock_quantity: number | null }
   row.stock_mode && row.stock_mode !== "off" ? (row.stock_quantity === null ? "Stoku i panjohur" : `${row.stock_quantity} në stok`) : "Pa ndjekje stoku";
 const AVAILABILITY: Record<string, string> = { available: "Në dispozicion", reserved: "E rezervuar", sold: "E shitur", rented: "E dhënë me qira" };
 
-/** A product image only from this business's own storage folder; anything else is not offered. */
-export function ownProductImage(url: unknown, businessId: string, base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""): string | null {
-  if (typeof url !== "string" || !base) return null;
-  const prefix = `${base.replace(/\/$/, "")}/storage/v1/object/public/product-images/${businessId}/`;
-  return url.startsWith(prefix) && !url.slice(prefix.length).includes("..") && url.length <= 500 ? url : null;
-}
-
 type ProductRow = { id: string; name: string | null; price_amount: number | null; currency: string | null; price_mode: string | null; price_max: number | null;
   price_unit: string | null; other_prices: unknown; is_active: boolean | null; archived_at: string | null; availability: string | null; stock_mode: string | null;
   stock_quantity: number | null; image_url: string | null; item_kind: string | null; created_at: string };
@@ -63,7 +57,7 @@ export async function readProductDetail(scope: Scope, productId: string): Promis
   const cite = { type: "product" as const, id: row.id, label: (row.name ?? "Produkt").slice(0, 60), href: `${home(scope.slug)}/products/${row.id}` };
   const facts: Fact[] = [{ class: "verified", standing: "current", at: row.created_at, cite,
     values: { product: row.name, price, status, availability: AVAILABILITY[row.availability ?? ""] ?? null, stock: STOCK(row), kind: row.item_kind ?? "product",
-      image: ownProductImage(row.image_url, scope.businessId) ? "own" : "none" } }];
+      image: productImage(row.image_url, scope.businessId) ? "recorded" : "none" } }];
   // Verified sales and the recorded interest by class, from the analytics catalog (30 days), each with its own coverage.
   const reads: [string, AnalyticsArgs][] = [["ordered", { metric: "items.units", ...LAST_30, product_id: row.id } as AnalyticsArgs],
     ["presented", { metric: "products.presented", ...LAST_30, product_id: row.id } as AnalyticsArgs],
@@ -79,11 +73,12 @@ export async function readProductDetail(scope: Scope, productId: string): Promis
     facts.push({ class: name === "requested" ? "ai_interpretation" : "verified", standing: r.complete ? "current" : "incomplete", at: null, cite,
       values: { productMetric: name, ...r.fact } });
   });
-  return { status: "read", complete, ...(missing.length ? { reason: missing.join(",").slice(0, 120) } : {}), facts };
+  const image = productImage(row.image_url, scope.businessId);
+  return { status: "read", complete, ...(missing.length ? { reason: missing.join(",").slice(0, 120) } : {}), facts, ...(image ? { media: { image } } : {}) };
 }
 
 type CustomerRow = { id: string; display_name: string | null; username: string | null; phone: string | null; created_at: string; archived_at: string | null };
-type ConversationRow = { id: string; channel: string | null; lead_status: string | null; lead_at: string | null; instagram_participant_id: string | null; whatsapp_participant_id: string | null };
+type ConversationRow = { id: string; channel: string | null; last_message_at: string | null; lead_status: string | null; lead_at: string | null; instagram_participant_id: string | null; whatsapp_participant_id: string | null };
 
 export async function readCustomerDetail(scope: Scope, customerId: string): Promise<ReaderOutput> {
   const db = createServiceSupabase();
@@ -91,7 +86,7 @@ export async function readCustomerDetail(scope: Scope, customerId: string): Prom
   if (found.error) throw new Error("reader_unavailable");
   const row = found.data as CustomerRow | null;
   if (!row) return off("not_found");
-  const conversations = await db.from("conversations").select("id,channel,lead_status,lead_at,instagram_participant_id,whatsapp_participant_id")
+  const conversations = await db.from("conversations").select("id,channel,last_message_at,lead_status,lead_at,instagram_participant_id,whatsapp_participant_id")
     .eq("business_id", scope.businessId).eq("customer_id", row.id).order("last_message_at", { ascending: false, nullsFirst: false }).limit(20);
   if (conversations.error) throw new Error("reader_unavailable");
   const convs = (conversations.data ?? []) as ConversationRow[];
@@ -99,7 +94,7 @@ export async function readCustomerDetail(scope: Scope, customerId: string): Prom
   const cite = { type: "customer" as const, id: row.id, label: name.slice(0, 60), href: `${home(scope.slug)}/customers/${row.id}` };
   const channels = [...new Set(convs.map(c => c.channel).filter((c): c is string => Boolean(c)))];
   const facts: Fact[] = [{ class: "verified", standing: row.archived_at ? "superseded" : "current", at: row.created_at, cite,
-    values: { customer: name, since: albanianDate(row.created_at), channels, conversations: convs.length, contact: row.phone ? "phone_recorded" : "none", archived: Boolean(row.archived_at) } }];
+    values: { customer: name, since: albanianDate(row.created_at), lastActivity: convs[0]?.last_message_at ?? null, channels, conversations: convs.length, contact: row.phone ? "phone_recorded" : "none", archived: Boolean(row.archived_at) } }];
   // What the customer said themselves (format-checked contact memory): which fields, never their values.
   const participants = convs.flatMap(c => c.instagram_participant_id ? [{ id: c.instagram_participant_id, channel: "instagram" }] : c.whatsapp_participant_id ? [{ id: c.whatsapp_participant_id, channel: "whatsapp" }] : []);
   if (participants.length) {
@@ -118,7 +113,7 @@ export async function readCustomerDetail(scope: Scope, customerId: string): Prom
   // The agent's latest reading of buying interest per conversation: an interpretation, the latest only.
   const lead = convs.filter(c => c.lead_status && c.lead_at).sort((a, b) => (b.lead_at ?? "").localeCompare(a.lead_at ?? ""))[0];
   if (lead) facts.push({ class: "ai_interpretation", standing: "current", at: lead.lead_at, cite,
-    values: { latestInterest: LEAD_LABELS[lead.lead_status as LeadStatus] ?? lead.lead_status, interestAt: albanianDate(lead.lead_at), meaning: "the agent's latest reading; not a sale" } });
+    values: { latestInterest: LEAD_LABELS[lead.lead_status as LeadStatus] ?? lead.lead_status, interestAt: albanianDate(lead.lead_at), interestOn: lead.lead_at, meaning: "the agent's latest reading; not a sale" } });
   // Orders placed by this customer over the last year, from the analytics catalog (per currency, never added).
   const orders = await metric(scope, { metric: "orders.value", ...LAST_YEAR, customer_id: row.id } as AnalyticsArgs);
   if ("missing" in orders) return { status: "read", complete: false, reason: `orders:${orders.missing}`.slice(0, 120), facts };

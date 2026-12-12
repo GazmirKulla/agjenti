@@ -26,8 +26,6 @@ select m1, a, v1, 'inbound', 'customer', '2026-12-05T10:00:00Z'::timestamptz fro
 union all select m3, a, v3, 'inbound', 'customer', '2026-12-06T11:00:00Z'::timestamptz from ids union all select m4, a, v4, 'inbound', 'customer', '2026-12-06T12:00:00Z'::timestamptz from ids
 union all select m5, a, v1, 'outbound', 'agent', '2026-12-05T10:01:00Z'::timestamptz from ids union all select mb, b, vb, 'inbound', 'customer', '2026-12-05T10:00:00Z'::timestamptz from ids;
 set local session_replication_role = origin;
--- Recording began on 4 December (the migration's time in production); the test fixes it.
-update public.assistant_record_coverage set since = '2026-12-04T00:00:00+01' where source = 'product_interest';
 
 create temp table results(name text, ok boolean, detail text);
 create function pg_temp.check(p_name text, p_actual jsonb, p_expected jsonb) returns void language plpgsql as $$
@@ -45,6 +43,12 @@ create function pg_temp.q(p_business uuid, p_metric text, p_group text default n
     case when p_group in ('product', 'channel') then 'value_desc' end, 10) $$;
 create function pg_temp.groups(r jsonb) returns jsonb language sql as $$
   select coalesce(jsonb_agg(jsonb_build_array(coalesce(g->>'label', g->>'key'), (g->>'value')::numeric) order by (g->>'value')::numeric desc, coalesce(g->>'label', g->>'key')), '[]') from jsonb_array_elements(r->'groups') g $$;
+
+-- 0. Before any write there is no coverage row: the metrics read as never recorded (coveredFrom infinity), not zero.
+delete from public.assistant_record_coverage where source = 'product_interest';
+select pg_temp.check('before the first write nothing is covered', to_jsonb(pg_temp.q(a, 'products.presented')->>'coveredFrom'), '"infinity"') from ids;
+-- Recording began on 4 December in this test (in production: the writer's first accepted turn).
+insert into public.assistant_record_coverage(source, since) values ('product_interest', '2026-12-04T00:00:00+01');
 
 -- 1. The writer. Ana (v1): the agent presented P1 and P2, she pointed at P1 (with buying interest) and began ordering P1.
 select pg_temp.check('a turn records each product and class once', pg_temp.rec(a, v1, m1, '2026-12-05T10:00:00Z', jsonb_build_array(
@@ -110,6 +114,16 @@ select pg_temp.check('B sees its own row only', pg_temp.groups(pg_temp.q(b, 'pro
 select pg_temp.check('authenticated cannot write', to_jsonb(has_function_privilege('authenticated', 'public.record_product_interest(uuid,uuid,text,timestamptz,jsonb)', 'execute')), 'false');
 select pg_temp.check('authenticated cannot read the rows', to_jsonb(has_table_privilege('authenticated', 'public.product_interest_events', 'select')), 'false');
 select pg_temp.check('anon cannot read the coverage table', to_jsonb(has_table_privilege('anon', 'public.assistant_record_coverage', 'select')), 'false');
+-- 7. Coverage starts at the writer's first accepted turn; later turns never move it.
+select pg_temp.check('later writes keep the coverage start', to_jsonb((select since from public.assistant_record_coverage where source = 'product_interest') = '2026-12-04T00:00:00+01'::timestamptz), 'true');
+delete from public.assistant_record_coverage where source = 'product_interest';
+select pg_temp.rec(a, v4, m4, now() - interval '10 seconds', jsonb_build_array(jsonb_build_object('product_id', p2, 'kind', 'presented'))) from ids;
+select pg_temp.check('the first accepted turn starts coverage at its own time', to_jsonb((select since between now() - interval '1 minute' and now() from public.assistant_record_coverage where source = 'product_interest')), 'true');
+select pg_temp.check('a refused turn starts nothing', to_jsonb((select count(*) from public.assistant_record_coverage where source = 'product_interest')), '1');
+delete from public.assistant_record_coverage where source = 'product_interest';
+select pg_temp.fails('a product of another business is refused', format('select public.record_product_interest(%L, %L, %L, now(), %L)', a, v4, 'message:' || m4,
+  jsonb_build_array(jsonb_build_object('product_id', pb, 'kind', 'presented'))), 'invalid_product_interest') from ids;
+select pg_temp.check('a refused first turn leaves coverage unstarted', to_jsonb((select count(*) from public.assistant_record_coverage where source = 'product_interest')), '0');
 
 do $$ declare total int; bad int; r record;
 begin

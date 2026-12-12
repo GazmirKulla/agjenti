@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { COMPARE_CHOICES, LIMIT_CHOICES, PERIOD_CHOICES, type QueryChange } from "@/lib/business-assistant/interaction-change";
-import { latestOnly, useInteraction } from "./interaction-adapter";
+import { latestOnly, useInteraction, useViewReport } from "./interaction-adapter";
 import { formattedCaption } from "@/lib/business-assistant/parse-reply";
 import { paragraphs } from "./rich-prose";
 import { DataChart } from "@/components/charts/data-chart";
@@ -289,6 +289,10 @@ export function otherCurrencies(original: Dataset, read: Dataset[]): Dataset[] {
  */
 function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s: Surface; query: QueryDescriptor; render: (c: C, s: Surface) => ReactNode }) {
   const { slug, adapter } = useInteraction();
+  // The view shown here becomes the next message's context only once its read came back (active-view.ts).
+  const report = useViewReport();
+  const owner = useId();
+  useEffect(() => () => report?.({ type: "cleared", owner }), [report, owner]);
   const [change, setChange] = useState<QueryChange>({});
   const [state, setState] = useState<{ status: "idle" | "loading" | "error" | "empty" | "shown"; dataset?: Dataset; others?: Dataset[]; message?: string }>({ status: "idle" });
   const gate = useRef(latestOnly());
@@ -297,7 +301,7 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
   const original = s.data[c.data];
   const read = (next: QueryChange) => {
     setChange(next);
-    if (!Object.keys(next).length) { gate.current.cancel(); controller.current?.abort(); setState({ status: "idle" }); return; }
+    if (!Object.keys(next).length) { gate.current.cancel(); controller.current?.abort(); setState({ status: "idle" }); report?.({ type: "cleared", owner }); return; }
     const current = gate.current.start();
     controller.current?.abort();
     controller.current = new AbortController();
@@ -306,6 +310,7 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
       if (!current()) return; // a newer change is on its way: this answer is stale
       const found = result.status === "read" ? matching(original, result.datasets) : null;
       const others = result.status === "read" ? otherCurrencies(original, result.datasets) : [];
+      if (result.status === "read" || result.status === "empty") report?.({ type: "applied", owner, view: { dataset: c.data, query, change: next } });
       setState(found ? { status: "shown", dataset: found, others }
         : { status: "empty", message: result.status === "read" || result.status === "empty"
           ? ("currency" in original && original.currency ? `Asnjë vlerë në ${original.currency} për këtë zgjedhje.` : "Asnjë e dhënë për këtë zgjedhje.")

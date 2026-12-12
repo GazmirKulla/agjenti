@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ events: [] as unknown[] }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: vi.fn(async (e: unknown[]) => { m.events.push(...e); }) }));
-import { productInterestEvents, recordProductInterest } from "./product-interest";
+import { productInterestEvents, recordProductInterest, recordTurnInterest } from "./product-interest";
 import type { ConversationStatePayload } from "@/lib/workflows/engine";
 
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", P3 = "33333333-3333-4333-8333-333333333333";
@@ -49,4 +49,28 @@ it("records once per turn with its evidence key and tracks the outcome by codes 
   const none = vi.fn();
   await recordProductInterest({ rpc: none } as never, { businessId: "b", conversationId: "c", messageId: null, jobId: 1, at: "x", events: [] });
   expect(none).not.toHaveBeenCalled();
+});
+
+it("after the commit it never throws, never retries and never waits past its bound", async () => {
+  const tracked: string[] = [];
+  const track = async (reason: string) => { tracked.push(reason); };
+  const event = [{ product_id: P3, kind: "presented" as const, with_interest: false }];
+  // Building the events fails: tracked, nothing recorded, no throw.
+  const record = vi.fn(async () => undefined);
+  await expect(recordTurnInterest(() => { throw new Error("bad state"); }, record, track)).resolves.toBeUndefined();
+  expect(record).not.toHaveBeenCalled();
+  // The write rejects: no throw, called once (no retry here).
+  const failing = vi.fn(async () => { throw new Error("db down"); });
+  await expect(recordTurnInterest(() => event, failing, track)).resolves.toBeUndefined();
+  expect(failing).toHaveBeenCalledTimes(1);
+  // The write hangs: the turn goes on after the bound.
+  const started = Date.now();
+  await recordTurnInterest(() => event, () => new Promise<void>(() => undefined), track, 30);
+  expect(Date.now() - started).toBeLessThan(1000);
+  // Tracking itself failing changes nothing.
+  await expect(recordTurnInterest(() => { throw new Error("x"); }, record, async () => { throw new Error("tracking down"); })).resolves.toBeUndefined();
+  expect(tracked).toEqual(["build_failed", "timeout"]);
+  // No events: no write at all.
+  await recordTurnInterest(() => [], record, track);
+  expect(record).not.toHaveBeenCalled();
 });

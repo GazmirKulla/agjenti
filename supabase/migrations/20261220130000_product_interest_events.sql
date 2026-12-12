@@ -1,6 +1,6 @@
 -- Product interest, from evidence the customer agent's committed turn already has (docs/research/assistant-phase4-entity-
 -- contract.md §5; audit §19.24). No model call, no background job, no historical backfill: recording starts when this
--- migration runs, and the analytics say so (coveredFrom).
+-- writer first runs, and the analytics say so (coveredFrom).
 --
 -- 1. product_interest_events: one row per conversation turn, product and evidence class:
 --      presented   the agent showed the product in its reply (server-rendered catalog reference)
@@ -11,7 +11,9 @@
 --    message (or job), so a retried turn records nothing twice. The customer is resolved through the conversation at read
 --    time; deleting the conversation deletes its rows. A deleted product keeps only its name at the time (product_name),
 --    and the analytics group it as unlinked.
--- 2. assistant_record_coverage: since when a source is recorded ('product_interest': this migration's time).
+-- 2. assistant_record_coverage: since when a source is recorded. 'product_interest' is written by the writer's first
+--    successful call, not by this migration: the code that records ships after the migration, and the minutes between
+--    must read as not recorded (unknown), never as recorded with nothing in them. Until then the metrics have no coverage.
 -- 3. record_product_interest(...): the only writer, service_role only; checks that the conversation, the message and
 --    every product belong to the business.
 -- 4. assistant_analytics: products.presented / products.referenced / products.requested, distinct customers per product.
@@ -30,7 +32,6 @@ create table if not exists public.assistant_record_coverage (
 alter table public.assistant_record_coverage enable row level security;
 revoke all on public.assistant_record_coverage from public, anon, authenticated;
 grant select on public.assistant_record_coverage to service_role;
-insert into public.assistant_record_coverage(source, since) values ('product_interest', now()) on conflict (source) do nothing;
 
 create table if not exists public.product_interest_events (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +73,10 @@ begin
         and conversation_id = p_conversation and direction = 'inbound')) then raise exception 'invalid_product_interest'; end if;
   if exists (select 1 from jsonb_array_elements(p_events) e where not exists (select 1 from public.products p
       where p.business_id = p_business and p.id = (e->>'product_id')::uuid)) then raise exception 'invalid_product_interest'; end if;
+  -- Recording is operational from the first accepted turn (within a minute before now, so that turn is inside it); later
+  -- calls never move it.
+  insert into public.assistant_record_coverage(source, since) values ('product_interest', least(now(), greatest(p_at, now() - interval '1 minute')))
+    on conflict (source) do nothing;
   insert into public.product_interest_events(business_id, conversation_id, product_id, product_name, kind, with_interest, evidence_key, occurred_at)
   select p_business, p_conversation, p.id, left(coalesce(nullif(btrim(p.name), ''), 'Produkt'), 300), e->>'kind', coalesce((e->>'with_interest')::boolean, false), p_evidence, p_at
   from jsonb_array_elements(p_events) e join public.products p on p.business_id = p_business and p.id = (e->>'product_id')::uuid
@@ -148,7 +153,7 @@ begin
   -- is 2026-11-21 14:xx UTC, those are not counted).
   v_cover := greatest(v_since, case when p_metric in ('questions.asked', 'questions.customers') then '2026-12-01T00:00:00+01'::timestamptz
     when p_metric = 'interest.customers' then '2026-11-22T00:00:00+01'::timestamptz
-    -- Product interest is recorded from the time its migration ran (assistant_record_coverage); without that row, never.
+    -- Product interest is recorded from the writer's first accepted turn (assistant_record_coverage); without that row, never.
     when v_interest is not null then coalesce((select since from public.assistant_record_coverage where source = 'product_interest'), 'infinity'::timestamptz)
     else v_since end);
 
