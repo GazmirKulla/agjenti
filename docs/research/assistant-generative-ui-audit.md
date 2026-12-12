@@ -1726,7 +1726,7 @@ hold in the panel and in the stored text. Details, reconciliation with the backe
 `docs/research/assistant-rich-ui-phase4a.md`. No production reader produces these datasets yet, so the Assistant cannot
 choose them until the adapters are integrated.
 
-### 19.26 Phase 4a integration: both branches, real readers to the new components (2026-12-12) [V by tests, SQL on the production schema and lab; deployment below]
+### 19.26 Phase 4a integration: both branches, real readers to the new components (2026-12-12) [V by tests, SQL on the production schema and lab; deployed main 620a3fda]
 
 Branch `integration/assistant-phase4a` from main 4e163f66: merge of `feat/assistant-entity-intelligence` (d9607966, §19.24)
 and `feat/assistant-rich-generative-ui` (dcfcb7c1, §19.25). The only conflict was this file (both added a §19.24; Phase 4a
@@ -1788,4 +1788,13 @@ the code going live read as not recorded, never as recorded with nothing in them
 - Its analytics and the rich components: only where `assistant_analytics` and `assistant_surfaces` are on.
 
 **Not measured:** how often the real model chooses the new components; no paid evaluation was run.
+
+**Deployment (2026-12-12):**
+- Migrations 20261220120000 and 20261220130000 were applied to production before the push and verified:
+  - the new tables have row-level security;
+  - the writer and both functions run as `service_role` only;
+  - in Zana Store's 30-day report, every order created counted as placed.
+- main fast-forwarded 4e163f66 → 620a3fda; the Coolify deploy reported Success.
+- Product-interest coverage had no row after deploy (no write yet), so it reads as not recorded.
+- Switches unchanged.
 
