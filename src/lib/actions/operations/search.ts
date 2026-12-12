@@ -5,7 +5,7 @@ import { readChannelHealth } from "./channel-health";
 import { OperationError } from "./error";
 const sources = {
   plan: { table: "business_operation_plans", columns: "id,title,state,created_at,updated_at", name: "title", module: "settings", date: "updated_at" },
-  order: { table: "orders", columns: "id,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders", date: "created_at" },
+  order: { table: "orders", columns: "id,order_number,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders", date: "created_at" },
   customer: { table: "customers", columns: "id,display_name,phone,username,created_at", name: "display_name", module: "customers", date: "created_at" },
   conversation: { table: "conversations", columns: "id,customer_id,participant_display_name,participant_username,status,channel,auto_reply,updated_at", name: "participant_display_name", module: "inbox", date: "updated_at" },
   training: { table: "agent_training_memories", columns: "id,kind,instruction,is_active,revision,updated_at", name: "instruction", module: "agents", date: "updated_at" },

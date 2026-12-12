@@ -64,6 +64,14 @@ export const READER_CONTRACTS = {
   order_detail: { module: "orders", about: "One order in full by its id or number: its products and quantities, totals, where it is now (Agjenti's status and what it proves, the business website's status, the courier's parcel and tracking history) and every recorded change.",
     args: z.strictObject({ order_id: optionalUuid, order_number: z.coerce.number().int().positive().optional() })
     .refine(a => Boolean(a.order_id) !== Boolean(a.order_number), "exactly one of order_id, order_number") },
+  product_detail: { module: "products", about: "One product of the business in full by its id (from a product search or the page): its price in every currency, status, availability and stock, and over the last 30 days the units ordered (orders placed) and the distinct customers the agent showed it to, who pointed at it themselves, or who began ordering it, each with since when it is recorded.",
+    args: z.strictObject({ product_id: z.uuid() }) },
+  customer_detail: { module: "customers", about: "One customer of the business by id (from a customer search): the record (name, channels, since when), which contact details they gave themselves (never the values), the agent's latest reading of their buying interest (an interpretation), and their orders placed over the last year with the value per currency.",
+    args: z.strictObject({ customer_id: z.uuid() }) },
+  workflow: { module: "agents", about: "The process the customer agent follows now, as steps and branches: the business's own published workflow when it runs, else the automatic process built from its products, services and settings; optionally one flow by id.",
+    args: z.strictObject({ flow: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/).optional() }) },
+  readiness: { module: "agents", about: "What the automatic process can do for customers now (take orders, tell order status, book, change bookings, hand off to staff), each ready or not and what is missing in the business's own words.",
+    args: z.strictObject({}) },
   analytics: { module: "*", about: "Exact business numbers over a period, computed by the server from all records: counts, sums per currency, averages, time series, groups, rankings and the change against an earlier period. Choose one metric from the analytics metrics list (what it means, how it may be grouped and filtered) and one period; a metric marked unavailable is not recorded and has no proxy.",
     args: analyticsArgs },
 } as const satisfies Record<string, { module: string; about: string; args: z.ZodType<object> & { shape?: Record<string, unknown> } }>;

@@ -59,7 +59,8 @@ import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
 import { applyCitations, currencyPartsBlock } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
-import { describeOffer } from "./reader-datasets";
+import { describeOffer, searchDatasets } from "./reader-datasets";
+import { LIMITS } from "@/lib/presentation/protocol";
 import { interactionsOn, signQuery } from "./interaction-descriptor";
 import type { Surface } from "@/lib/presentation/protocol";
 import { assistantDisplay } from "./report-surface";
@@ -755,6 +756,11 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     return RETRY;
   }
   planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
+  // Phase 4: a product, customer or order search is also an entity collection a composition may bind (never sent to the model).
+  if (!checked?.ok) for (const [key, dataset] of Object.entries(searchDatasets(searched as Record<string, unknown>, planning.access.businessId, planning.readers.timezone))) {
+    const id = key in planning.readers.datasets ? `${key}_${planning.searchKeys.length}` : key;
+    if (Object.keys(planning.readers.datasets).length < LIMITS.datasets && !(id in planning.readers.datasets)) planning.readers.datasets[id] = dataset;
+  }
   const shownAsTable = planning.resultBlocks.length > 0;
   // Earlier results of this request stay facts the model can combine (a customer's id, then that customer's orders).
   const earlier = planning.context.searchResult as Record<string, unknown> | undefined;

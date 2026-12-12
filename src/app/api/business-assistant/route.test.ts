@@ -80,9 +80,9 @@ it("passes the native request identity to read-only briefing without planning or
   expect(response.status).toBe(200);
   expect(m.briefing).toHaveBeenCalledWith("demo", "today", undefined, request);
   expect(await response.json()).toMatchObject({
-    message: expect.stringContaining("Porosi të krijuara: 2"),
+    message: expect.stringContaining("Porosi të bëra: 2"),
     blocks: expect.arrayContaining([expect.objectContaining({ type: "metrics", version: 1,
-      items: expect.arrayContaining([{ label: "Porosi të krijuara", value: 2, href: "/b/demo/inbox" }]) })]),
+      items: expect.arrayContaining([{ label: "Porosi të bëra", value: 2, href: "/b/demo/inbox" }]) })]),
   });
   expect(m.plan).not.toHaveBeenCalled(); expect(m.execute).not.toHaveBeenCalled();
 });
