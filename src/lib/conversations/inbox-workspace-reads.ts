@@ -1,6 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { loadInboxPage, loadThreadConversation, loadThreadPage } from "./inbox-read";
 import { loadInboxVersion } from "./inbox-version";
+import { loadInboxFilters } from "./inbox-filters";
 import { loadConversationContext } from "./context";
 import { loadPauseReason } from "./pause-reason";
 
@@ -35,4 +36,9 @@ export async function readInboxWorkspace(businessId: string, selected: string | 
     conversation.then(({ data }) => selected && data?.status === "paused" ? loadPauseReason(db, businessId, selected) : null).catch(() => null),
   ]);
   return { instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, pauseReason };
+}
+
+/** The Inbox filters of this business for the web Inbox (server only; the service client stays in lib). */
+export function readInboxFilters(businessId: string) {
+  return loadInboxFilters(createServiceSupabase(), businessId);
 }

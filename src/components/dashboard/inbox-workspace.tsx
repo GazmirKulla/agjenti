@@ -3,9 +3,7 @@ import { InboxRefresh } from "./inbox-refresh";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { InboxRow, ThreadConversation } from "@/lib/conversations/inbox-read";
-import { readInboxWorkspace } from "@/lib/conversations/inbox-workspace-reads";
-import { loadInboxFilters } from "@/lib/conversations/inbox-filters";
-import { createServiceSupabase } from "@/lib/supabase/service";
+import { readInboxFilters, readInboxWorkspace } from "@/lib/conversations/inbox-workspace-reads";
 import { waitingConversations, waitingInConversation } from "@/lib/knowledge/requests";
 import { ThreadClient } from "@/app/b/[slug]/inbox/[conversationId]/thread-client";
 import { getSessionUser } from "@/lib/tenant/access";
@@ -34,7 +32,7 @@ export async function InboxWorkspace({
     // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
     waitingConversations(businessId).catch(() => new Map<string, string | null>()),
     selected ? waitingInConversation(businessId, selected).catch(() => []) : Promise.resolve([]),
-    loadInboxFilters(createServiceSupabase(), businessId),
+    readInboxFilters(businessId),
   ]);
   const waiting = [...waitingList.keys()];
   const waits = waitingHere.map(wait => ({ id: wait.id, question: wait.question, deadline: wait.chat.deadline }));
