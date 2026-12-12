@@ -159,8 +159,33 @@ describe("generic process transitions", () => {
     const id = state.focusId!;
     const facts: CustomerCommand = { kind: "facts", instanceId: id, values: [{ fieldId: "registration_email", value: "new@example.test", evidence: "new@example.test" }] };
     const approval: CustomerCommand = { kind: "approve", instanceId: id, waitId: state.instances[id].wait!.id, evidence: "Confirm" };
-    expect(() => h.turn(state, "Confirm, use new@example.test", order === "before" ? [facts, approval] : [approval, facts])).toThrow();
+    const oldWait = state.instances[id].wait!.id;
+    const result = h.turn(state, "Confirm, use new@example.test", order === "before" ? [facts, approval] : [approval, facts]);
+    // The correction is kept; the agreement to the old data counts for nothing; the updated review waits for its own answer.
+    expect(result.state.instances[id].facts.registration_email.value).toBe("new@example.test");
+    expect(result.actions).toEqual([]);
+    expect(result.state.instances[id].approval).toBeUndefined();
+    expect(result.state.instances[id].confirmedReviews ?? []).toEqual([]);
+    expect(result.state.instances[id]).toMatchObject({ status: "waiting_approval" });
+    expect(result.state.instances[id].wait!.id).not.toBe(oldWait);
+    expect(result.state.instances[id].wait!.presentedAt).toBeUndefined();
+    expect(result.notices).toContainEqual({ kind: "clarify", instanceId: id, reason: "approval_after_correction" });
     expect(state.instances[id].facts.registration_email.value).toBe("demo@example.test");
+    // Only an answer to the updated review, once presented, approves; the old one never does.
+    expect(() => h.turn(result.state, "Confirm", [{ kind: "approve", instanceId: id, waitId: oldWait, evidence: "Confirm" }])).toThrow("invalid_approval_target");
+    const shown = recordPresentation(result.state, [result.state.instances[id].wait!.id], h.env.now);
+    const done = h.turn(shown, "Confirm", [{ kind: "approve", instanceId: id, waitId: shown.instances[id].wait!.id, evidence: "Confirm" }]);
+    expect(done.actions).toHaveLength(1);
+    expect(done.actions[0].input).toMatchObject({ email: "new@example.test" });
+  });
+  it("still approves a review agreed together with an informational question", () => {
+    const h = harness();
+    const state = h.reviewed();
+    const id = state.focusId!;
+    const message = "Yes, go ahead. How long does it take?";
+    const result = h.turn(state, message, [{ kind: "approve", instanceId: id, waitId: state.instances[id].wait!.id, evidence: "Yes, go ahead" }]);
+    expect(result.actions).toHaveLength(1);
+    expect(result.notices.some(n => n.reason === "approval_after_correction")).toBe(false);
   });
 
   // An expired review is not approved either: it is shown again ("agreeing to a review that expired").

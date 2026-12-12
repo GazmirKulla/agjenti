@@ -7,11 +7,14 @@
  *   start of a process whose only step is the handoff needs that reading (staffNeed). A question the business's
  *   information does not answer goes to the owner's missing-knowledge choice instead (barriera, 2026-12-12: “do you
  *   also install it?” started the staff process next to the order).
- * - A complaint (about an order, a product or service received, how they were treated, a refund or return) and
- *   serious unhappiness: the owner's choice (handoff, notify, off) at once, as before.
- * - Mild unhappiness (impatience, irritation with an answer): the owner is told and the agent keeps helping; the owner's
- *   choice applies when it continues in the customer's next turn. Doubt before buying, haggling or asking whether this is
- *   a bot are concerns the agent answers, never an escalation (barriera, 2026-12-12: 5 of 50 buyers were handed over).
+ * - A complaint (about an order, a product or service received, how they were treated, a refund or return), the
+ *   agent not helping, and serious unhappiness: the owner's choice (handoff, notify, off), at once, as the setting says.
+ * - Mild unhappiness (impatience, irritation with an answer) is the agent's to answer: no handoff and no notice to the
+ *   owner. Whether it is mild, serious or the agent not helping is read in context, from the recent conversation and
+ *   the server's record of the conversation's progress (readings refused in a row, questions waiting for the owner),
+ *   never by counting messages here. Doubt before buying, haggling or asking whether this is a bot are concerns the
+ *   agent answers (barriera, 2026-12-12: 5 of 50 buyers were handed over; a two-message threshold that followed was
+ *   arbitrary and told owners of every first impatience).
  * - Readings the server refused several turns in a row: a person takes over.
  * A turn that hands over pauses every other process of the conversation (its progress is kept) and the reply presents
  * no question or review of them: it cannot say the team takes over and ask for the order's details in the same breath.
@@ -21,8 +24,6 @@ import type { Escalation as EscalationSetting } from "@/lib/agents/behavior";
 
 /** Refused readings in a row after which a person takes over the conversation. */
 export const REFUSED_READINGS_HANDOFF = 3;
-/** Customer turns in a row read as mildly unhappy after which the owner's choice applies. */
-export const MILD_UNHAPPINESS_TURNS = 2;
 
 /** A process whose entry is the handoff itself: starting it only hands the conversation over. */
 export function staffOnly(definition: Pick<ProcessDefinition, "entry" | "steps">) {
@@ -47,24 +48,29 @@ export function screenStaffStarts(observation: Observation, state: Pick<Snapshot
   return { observation: { ...observation, commands }, dropped: observation.commands.length - commands.length };
 }
 
-export type EscalationDecision = { action: "handoff" | "notify" | "none"; cause?: "complaint" | "serious" | "repeated" | "mild"; reason?: Escalation["reason"]; evidence?: string };
+export type EscalationDecision = { action: "handoff" | "notify" | "none"; cause?: "complaint" | "not_helped" | "serious" | "agent_answers"; reason?: Escalation["reason"]; evidence?: string };
 
 /**
- * The owner's choice for an unhappy customer, in proportion: a complaint or serious unhappiness at once; mild
- * unhappiness first tells the owner, and applies the owner's choice when it lasts into the next turn. Updates the
- * count of mild turns on the state. Without the inbox there is no staff to hand to.
+ * The owner's choice for a customer who needs a person: a complaint, the agent not helping or serious unhappiness get
+ * it at once; mild unhappiness is left to the agent's reply (cause agent_answers, no action). Only with the customer's
+ * own words; without the inbox there is no staff to hand to.
  */
-export function decideEscalation(state: Snapshot, input: { escalation?: Escalation; quoted: (quote: string) => boolean; setting: EscalationSetting; inbox: boolean }): EscalationDecision {
+export function decideEscalation(input: { escalation?: Escalation; quoted: (quote: string) => boolean; setting: EscalationSetting; inbox: boolean }): EscalationDecision {
   const signal = input.escalation && input.quoted(input.escalation.evidence) ? input.escalation : undefined;
-  const mild = signal && signal.reason !== "complaint" && signal.severity === "mild";
-  const previous = state.mildUnhappiness?.count ?? 0;
-  if (mild) state.mildUnhappiness = { count: previous + 1, reason: signal.reason };
-  else delete state.mildUnhappiness;
   if (!signal || input.setting === "off" || !input.inbox) return { action: "none" };
   const base = { reason: signal.reason, evidence: signal.evidence };
-  if (!mild) return { action: input.setting, cause: signal.reason === "complaint" ? "complaint" : "serious", ...base };
-  if (previous + 1 >= MILD_UNHAPPINESS_TURNS) return { action: input.setting, cause: "repeated", ...base };
-  return { action: "notify", cause: "mild", ...base };
+  if (signal.reason === "dissatisfied" && signal.severity === "mild") return { action: "none", cause: "agent_answers", ...base };
+  return { action: input.setting, cause: signal.reason === "dissatisfied" ? "serious" : signal.reason, ...base };
+}
+
+/**
+ * The server's record of how the conversation is going, for the reading to judge the customer's unhappiness in context:
+ * the readings it refused in a row and the questions of this customer that wait for the owner (those are the
+ * missing-knowledge policy's, already with the owner). Evidence, never a threshold.
+ */
+export function conversationProgress(state: Pick<Snapshot, "refusedReadings">, waitingForOwner: readonly string[]) {
+  return { refusedReadingsInARow: state.refusedReadings?.count ?? 0, ...(state.refusedReadings ? { lastRefusal: state.refusedReadings.reason } : {}),
+    questionsWaitingForOwner: waitingForOwner.slice(0, 5) };
 }
 
 /** Whether the server refused enough readings in a row that a person should take over. */
@@ -88,7 +94,6 @@ export function pauseForHandoff(state: Snapshot, notices: RuntimeNotice[]): Runt
     paused.add(instance.id);
   }
   if (state.focusId && paused.has(state.focusId)) state.focusId = null;
-  delete state.mildUnhappiness;
   delete state.refusedReadings;
   return notices.filter(notice => !(notice.kind === "question" || notice.kind === "approval" || notice.kind === "offer")
     && !(notice.instanceId && paused.has(notice.instanceId) && notice.kind === "clarify"));

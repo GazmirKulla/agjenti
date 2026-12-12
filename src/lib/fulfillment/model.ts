@@ -193,9 +193,19 @@ function otherCurrencies(m: FulfillmentMethod) {
 
 /** The configuration as the agent reads it: what it may say about delivery and payment, and nothing else.
  * `productIds`: the catalog products in this turn's context; those limited to some methods are listed with them. */
+/**
+ * Delivery and payment as the agent may state them, field by field: what is configured decides for itself; a field the
+ * owner did not configure (payments null) leaves the answer to the business's other sources; what the owner turned
+ * off (turnedOff) is not offered, whatever another source says. Null only when the owner configured nothing.
+ */
 export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds: readonly string[] = []) {
+  if (!config) return null;
+  const off = { methods: config.methods.filter(m => !m.isActive).map(m => m.label), payments: config.payments.filter(p => !p.isActive).map(p => p.label) };
+  const turnedOff = off.methods.length || off.payments.length ? { turnedOff: {
+    ...(off.methods.length ? { methods: off.methods } : {}), ...(off.payments.length ? { payments: off.payments } : {}) } } : {};
   const active = activeFulfillment(config);
-  if (!active) return null;
+  // Delivery the owner turned off entirely: no method to offer, and no other source can offer one.
+  if (!active) return off.methods.length ? { methods: [], payments: null, ...turnedOff } : null;
   const limits = productIds.flatMap(id => config?.productMethods?.[id]
     ? [{ productId: id, methods: active.methods.filter(m => config.productMethods![id].includes(m.id)).map(m => m.label) }] : []);
   return {
@@ -220,7 +230,9 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds
       }])) } : {}),
       payments: m.paymentIds.map(id => active.payments.find(p => p.id === id)!.label),
     })),
-    payments: active.payments.map(p => ({ kind: p.kind, label: p.label, instructions: p.instructions })),
+    // null: the owner configured no way of paying here, so another source of the business may say how one pays.
+    payments: active.payments.length ? active.payments.map(p => ({ kind: p.kind, label: p.label, instructions: p.instructions })) : null,
+    ...turnedOff,
   };
 }
 

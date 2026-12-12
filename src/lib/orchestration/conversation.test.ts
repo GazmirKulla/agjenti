@@ -6,7 +6,8 @@ import { processConversation } from "./conversation";
 import { ReplyUnavailable } from "./reading-failure";
 import type { AgentTurnParams } from "@/lib/conversations/process-agent-turn";
 
-const { load, auto, interpret, compose, slots, freeSlots, persist, fixture, requests, turnRun } = vi.hoisted(() => ({
+const { load, auto, interpret, compose, slots, freeSlots, persist, fixture, requests, turnRun, staffRecords } = vi.hoisted(() => ({
+  staffRecords: vi.fn(async () => [] as import("./staff-records").StaffRecord[]),
   load: vi.fn(), auto: vi.fn(), interpret: vi.fn(), compose: vi.fn(), slots: vi.fn(), freeSlots: vi.fn(), persist: vi.fn(), requests: vi.fn(), turnRun: vi.fn(),
   fixture: { enabled: false, serviceId: "11111111-1111-4111-8111-111111111111", missingKnowledge: "wait" as "wait" | "acknowledge" | "handoff", modules: null as string[] | null, provisionAllowed: false },
 }));
@@ -22,6 +23,7 @@ vi.mock("./run-turn", async original => { const actual = await original<typeof i
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: load }));
 vi.mock("./version-store", async original => ({ ...await original<object>(), loadCurrentLinearVersions: async () => [], readCheckoutFulfillment: async () => null }));
 vi.mock("./interpret", () => ({ interpretCustomer: interpret }));
+vi.mock("./staff-records-read", () => ({ readStaffRecords: staffRecords }));
 vi.mock("./training-context", () => ({ processTrainingContext: async () => ({ rules: [] }) }));
 vi.mock("./persistence", () => ({
   commitProcessCheckpoint: async (input: { transition: { state: unknown } }) => ({ state: input.transition.state, replayed: false }),
@@ -158,6 +160,8 @@ it("keeps customer details when a slot is busy and saves only the corrected, del
   await turn("Confermo", [{ kind: "approve", instanceId, waitId, evidence: "Confermo" }]);
   expect(persist).toHaveBeenCalledWith("business", expect.objectContaining({ start: "2026-12-01T15:00:00.000Z", name: "Arta", status: "pending" }), expect.objectContaining({ conversationId: "conversation" }));
   expect(state.runtime!.instances[instanceId].action?.status).toBe("succeeded");
+  // A live chat reads what the staff recorded by hand there, for each review.
+  expect(staffRecords).toHaveBeenCalledWith("business", "conversation");
 });
 
 it("books from a service, day and time given over several messages, and never reuses them after the booking ended", async () => {
@@ -519,15 +523,29 @@ describe("handing over in proportion", () => {
     return state!.runtime!.focusId!;
   };
 
-  it("a mildly impatient customer keeps the agent; the owner is told; it lasting into the next turn hands over", async () => {
+  it("a mildly impatient customer keeps the agent and the owner is not told, turn after turn; the reading's progress record is there", async () => {
     const key = await setup();
     await startBooking(key);
-    const first = await turn("PO SHPEJT PAK!", { escalation: { reason: "dissatisfied", severity: "mild", evidence: "PO SHPEJT PAK!" } });
-    expect(first.result.handoff).toBeFalsy();
-    expect(first.result.escalation).toMatchObject({ action: "notify", reason: "dissatisfied" });
-    expect(first.result.nextState.runtime!.instances[state!.runtime!.focusId ?? Object.keys(first.result.nextState.runtime!.instances)[0]].status).toBe("waiting_input");
-    const second = await turn("ende po pres", { escalation: { reason: "dissatisfied", severity: "mild", evidence: "ende po pres" } });
-    expect(second.result.handoff).toBe(true);
+    for (const message of ["PO SHPEJT PAK!", "ende po pres"]) {
+      const { result } = await turn(message, { escalation: { reason: "dissatisfied", severity: "mild", evidence: message } });
+      expect(result.handoff).toBeFalsy();
+      expect(result.escalation).toBeUndefined();
+      expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.escalation", point: "agent_answers" }));
+    }
+    // Unhappiness the reading judges serious in context gets the owner's choice at once.
+    const { result } = await turn("Mjaft më, po më humbisni kohën", { escalation: { reason: "dissatisfied", severity: "serious", evidence: "po më humbisni kohën" } });
+    expect(result.handoff).toBe(true);
+    expect(result.escalation).toMatchObject({ action: "handoff", reason: "dissatisfied" });
+  });
+
+  it("gives the reading the questions of this customer waiting for the owner and the refused readings, only when there are any", async () => {
+    await setup();
+    state = emptyState();
+    await turn("Përshëndetje", {});
+    expect(interpret.mock.lastCall![0].observationExtras.progress).toEqual({ refusedReadingsInARow: 0, questionsWaitingForOwner: [] });
+    requests.mockResolvedValue({ offers: [{ id: "r1", question: "A ka garanci?", waitingHere: true }, { id: "r2", question: "Tjetër biznes?", waitingHere: false }], waitingHere: true });
+    await turn("Po garancia?", {});
+    expect(interpret.mock.lastCall![0].observationExtras.progress).toEqual({ refusedReadingsInARow: 0, questionsWaitingForOwner: ["A ka garanci?"] });
   });
 
   it("keeps a booking's valid details and leaves out a day that does not exist, recorded as left out, not refused", async () => {
@@ -602,5 +620,7 @@ describe("a test conversation with a question waiting for the owner", () => {
     expect(compose.mock.lastCall![0].missing.requests).toEqual([expect.objectContaining({ question: "Sa është garancia?", waitingHere: true })]);
     // Nothing was written: the owner's open questions are only read.
     expect(requests).toHaveBeenCalledWith("business", null);
+    // A test conversation has no staff records to read.
+    expect(staffRecords).not.toHaveBeenCalled();
   });
 });

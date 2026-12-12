@@ -1,0 +1,26 @@
+{
+  "id": "sq-case34",
+  "lang": "sq",
+  "expect": "order",
+  "message": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+  "outcome": "review_not_reached",
+  "pass": null,
+  "turns": [
+    {
+      "customer": "Dua 2 barriera për në Elbasan.",
+      "ms": 33978,
+      "reply": "",
+      "orders": 0,
+      "refused": [],
+      "error": "Error: Interpretimi nuk u përfundua. Progresi i ruajtur nuk ndryshoi. · provider",
+      "trace": [
+        "1498ms overview::Process runtime v4",
+        "1703ms context::Agent configuration read",
+        "1704ms context::Business profile in reply context",
+        "1704ms context::Knowledge in reply context",
+        "1704ms tools::Process business sources loaded"
+      ],
+      "remainingUsd": 0.2165
+    }
+  ]
+}

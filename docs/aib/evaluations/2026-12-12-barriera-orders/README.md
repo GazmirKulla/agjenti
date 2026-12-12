@@ -135,3 +135,162 @@ përsëritur me model real (vetëm deterministe).
 - Me cilësimin “pret”, pyetja e parë pa përgjigje nuk merr asnjë mesazh (zgjedhje e pronarit, e pandryshuar).
 - Pragu i përsëritjes së pakënaqësisë së lehtë (2 turne radhazi) është vendim produkti, jo i matur.
 - Raporti i aftësive u përditësua (vlerësimi i kuptimit të pakënaqësisë u ul nga “po” në “pjes”, me provat).
+
+# Iteracioni A–D dhe matja E (12 dhjetor, dega `fix/agent-core-intents-escalation`, pa merge, pa deploy)
+
+Nisur nga `main` 22c0250c. Analiza paraprake: `docs/audits/agent-core-iteration-2026-12-12.md`. Asnjë ndryshim
+nuk është specifik për barriera; asnjë listë frazash, asnjë thirrje e re AI në pipeline.
+
+## A. Disa qëllime në një mesazh te përmbledhja
+
+**Shkaku.** Prompt-i i leximit thoshte “questions are not approvals”, ndaj “Po, krejt saktë. Pagesa cash apo
+online?” (rasti 34) kthente `commands: []`. Serveri, nga ana e vet, e refuzonte tërë leximin kur një mesazh kishte
+korrigjim dhe pranim (`approval_with_fact_changes`), dhe kështu humbte edhe korrigjimi.
+
+**Zgjidhja.**
+- Prompt-i (`kuptimi-i-mesazhit.md`) e lexon çdo qëllim veç e veç. Pranimi i qartë bashkë me një pyetje informative,
+  falënderim ose koment konsiderohet miratim. Pranimi që varet nga diçka ende e pazgjidhur nuk e miraton pritjen.
+- Serveri (`transition.ts`) e ruan korrigjimin dhe heq vetëm `approve`-n për të njëjtin proces (njoftimi
+  `approval_after_correction`). Hapi i konfirmimit krijon një pritje të re, sepse digest-i ndryshoi. Konfirmimi i vjetër
+  nuk vlen më (`invalid_approval_target`), dhe përgjigjja kërkon konfirmimin e të dhënave të reja.
+- Digest-i, afati, prezantimi, provenance dhe idempotency nuk ndryshuan. Rregulli vlen për çdo proces me hap `confirm`
+  (porosi, rezervim, procese të publikuara).
+
+**Prova.**
+- Deterministe: `transition.test.ts` 39/39. Korrigjimi + pranimi testohet në disa gjuhë dhe procese; pranimi + pyetja
+  krijon një veprim; pritja e vjetër refuzohet; përmbledhja e re miraton me vlerën e re.
+- Live: nuk u krye. Shih “Kostoja dhe provat live”.
+
+## B. Përshkallëzimi sipas kontekstit
+
+**Shkaku.** `MILD_UNHAPPINESS_TURNS` numëronte kthesat me pakënaqësi të lehtë. Pronari njoftohej që në të parën, dhe
+biseda kalonte te stafi në të dytën, pa marrë parasysh nëse Agjenti po e zgjidhte vetë.
+
+**Zgjidhja.**
+- `handoff-policy.ts` nuk ka më numërues. Ankesa, pakënaqësia serioze dhe `not_helped` ndjekin cilësimin e pronarit
+  (kalim, njoftim ose fikur). Padurimin e lehtë e trajton Agjenti vetë (`agent_answers`, i ndjekur si dalje neutrale).
+- Leximi merr `progress` si kontekst, jo si prag: `refusedReadingsInARow`, `lastRefusal` dhe pyetjet që presin pronarin.
+- Prompt-i e lidh `not_helped`/serious me mungesën e progresit dhe me pakënaqësinë që rritet pavarësisht përgjigjeve.
+  Padurimi vetëm për një pyetje që pret pronarin nuk është `not_helped`.
+- `REFUSED_READINGS_HANDOFF=3` mbetet si mbrojtje ndaj dështimit të sistemit. Nuk është prag pakënaqësie dhe nuk
+  ndryshoi. `mildUnhappiness` u hoq nga snapshot-i.
+- Politika e njohurive që mungojnë mbetet e ndarë.
+- UI te Sjellja shpjegon se padurimin e lehtë Agjenti e trajton vetë.
+
+**Prova.**
+- Deterministe: `handoff-policy.test.ts` (padurim i lehtë 4 herë radhazi → asnjë njoftim; ankesë, `not_helped` dhe
+  serious → cilësimi; off, pa inbox, citim i rremë → asgjë).
+- `conversation.test.ts` (kthesë pas kthese pa njoftim; serious → kalim; `progress` arrin te leximi).
+- `observation.test.ts`.
+
+## C. Autoriteti i konfigurimit sipas fushës
+
+**Shkaku.** `dergesa.md` thoshte se për dërgesën dhe pagesën përgjigjet vinin “vetëm” nga konfigurimi, dhe se çdo
+pagesë që mungonte aty ishte e panjohur. Kështu konfigurimi kishte autoritet mbi tërë objektin. Barriera ka metodë
+dërgese, por 0 pagesa të konfiguruara (verifikuar në prodhim), ndaj pyetja për pagesën bëhej “njohuri që mungon”, edhe
+sikur një burim tjetër i biznesit ta përmendte.
+
+**Zgjidhja.**
+- `fulfillmentForAgent` dallon tri gjendje:
+  - e konfiguruar (autoritative, fiton ndaj burimeve të tjera);
+  - e pakonfiguruar (`payments: null`: mund të përgjigjen njohuritë, udhëzimet ose profili);
+  - e fikur nga pronari (`turnedOff`: nuk ofrohet, çfarëdo që thonë burimet e tjera).
+- Dërgesa e fikur plotësisht është konfigurim (`methods: []`), jo mungesë.
+- Një vend ose tarifë që metoda e konfiguruar nuk mbulon nuk zgjerohet nga njohuritë.
+- Pagesa që e përshkruan vetëm një burim tjetër është informacion për klientin. Porosia nuk e regjistron dhe nuk e
+  arkëton, dhe përgjigjja nuk thotë se u zgjodh.
+- Nuk ka kopje informacioni, dhe arkitektura e Knowledge nuk ndryshoi.
+- Rasti 34 mbetet sjellje e saktë e njohurisë që mungon, sepse barriera nuk e ka pagesën askund.
+
+**Prova.**
+- Deterministe: `order-fulfillment.test.ts` (36 kalojnë) për të tri gjendjet, pagesat e fikura veç e veç dhe të gjitha
+  bashkë, dhe dërgesën e fikur.
+- Respektimi i rregullit nga modeli nuk u mat live.
+
+## D. Ndërhyrja e stafit dhe parandalimi i dyfishimit
+
+**Shkaku.** Porosia me dorë (`orders.payload.source = "manual"`, me `conversation_id`) nuk ka lidhje me procesin e
+Agjentit. Pas rikthimit (`suspend_process_ownership`), Agjenti mund ta paraqiste sërish përmbledhjen, dhe një “po”
+krijonte porosi të dytë.
+
+**Zgjidhja.**
+- Serveri nuk mbyll asgjë dhe nuk vendos se porosia e stafit është “e njëjta”, sepse lidhja nuk mund të vërtetohet.
+- `staff-records-read.ts` lexon porositë me dorë të bisedës dhe rezervimet që nuk janë bërë nga Agjenti (`ig:`) apo
+  Asistenti (`assistant:`).
+- `staff-records.ts` zgjedh ato të llojit që krijon efekti i procesit (`order.create` → porosi, `booking.create` →
+  rezervim), të bëra pas nisjes së procesit (`startedAt`), duke ndjekur hapat përgatitorë deri te efekti.
+- Përmbledhja i tregon (`staff_record_exists`), dhe pritja ruan id-të e tyre. Konfirmimi pranohet vetëm nëse përmbledhja
+  që u konfirmua i tregoi të gjitha.
+- Një regjistrim i stafit pas paraqitjes e anulon konfirmimin e vjetër. Nuk krijohet gjë, dhe përmbledhja shfaqet
+  sërish me të.
+- Përgjigjja thotë se biznesi e ka regjistruar tashmë dhe pyet nëse kjo është shtesë.
+- Leximi bëhet vetëm në mënyrë live. Kur dështon, kthesa ndalet: përmbledhja nuk shfaqet si “e pastër” pa u kontrolluar.
+
+**Prova.** Vetëm deterministe, `staff-records.test.ts` 5/5:
+- porosia e stafit para dhe pas nisjes;
+- regjistrimi pas paraqitjes (asnjë veprim, pritje e re, pritja e vjetër refuzohet, përmbledhja e re krijon një);
+- disa porosi të stafit;
+- dy procese (porosi dhe rezervim), secili me regjistrimet e veta;
+- rikthimi pas pezullimit (konfirmimi i vjetër s'vlen, përmbledhja e re i tregon);
+- procesi pa `startedAt` krahasohet me të gjitha.
+
+Ekzekutimi i njëkohshëm mbetet i mbrojtur nga lease/revision ekzistues dhe `submit_process_order`.
+
+**Kufiri.** Lidhja e qartë proces ↔ porosi me dorë kërkon që paneli ta shënojë procesin kur stafi regjistron porosinë.
+Kjo prek UI-në dhe RPC-në `create_manual_order_lines`, dhe nuk u bë pa miratim.
+
+## E. Matja nga prodhimi (vetëm lexim, 19 nëntor – 12 dhjetor)
+
+| Masa | Vlera |
+|---|---|
+| Kthesa live me përgjigje/pezullim/dështim (`customer.reply`) | 328 |
+| Lexime të refuzuara (`customer.understanding:refused`) | 23, të gjitha te barriera, në 6 biseda |
+| `ambiguous_commands` | 1 (0.3% e kthesave) |
+| `invalid_fact` / `facts_not_expected` / `server_facts_unavailable` / `invalid_evidence` | 9 / 6 / 4 / 3 |
+| Refuzime të ndjekura nga një refuzim tjetër brenda 10 minutave | 16 nga 23 |
+| Porositë e agjentit: nisur / regjistruar / braktisur | 12 / 4 / 8 |
+
+- I vetmi `ambiguous_commands` (9 dhjetor) erdhi pas një kalimi te stafi. Pas tij erdhën 4 `facts_not_expected` radhazi,
+  dhe porosia u braktis pas 24 orësh.
+- Refuzimet janë të përqendruara: 22 nga 23 në biseda me më shumë se një refuzim. Kjo përputhet me ciklet që trajtuan
+  958912af (sasia) dhe iteracioni i mëparshëm (faktet e pjesshme, që tani ruajnë `invalid_fact`).
+
+**Kufizimet e telemetrisë.**
+- `needsClarification` pa komanda nuk regjistrohet fare (është njoftim `clarify` pa shkak), ndaj frekuenca e tij nuk
+  matet. Matet vetëm kur bashkë me komandat shkakton `ambiguous_commands`.
+- Faktet e vlefshme që humbën nga refuzimi nuk regjistrohen fushë pas fushe.
+- `agent_turns` (247 rreshta) ka `accepted_updates` / `rejected_updates` bosh për proceset v4.
+- Pyetjet e përsëritura do të kërkonin leximin e teksteve të përgjigjeve, dhe nuk ka shenjë të strukturuar për to.
+- Mostra është e vogël dhe e përqendruar te një biznes.
+- Nuk u shtua instrumentim, në pritje të miratimit. Propozim: dalje `clarify` me shkak për `needsClarification` dhe
+  numri i fakteve të hedhura te refuzimi.
+
+**Përfundimi për E.** Me 1 rast në 328 kthesa, rreziku i `needsClarification` global që hedh faktet nuk justifikon
+ende ndryshim. Ta rishikojmë kur të ketë instrumentim.
+
+## Kostoja dhe provat live
+
+- Buxheti i synuar ishte $0.25, me ledger më vete `runs/iter2-ledger.json`.
+- Ledger-i mati **$0.0335** për përgjigjet e përfunduara.
+- Provat e A-së (`harness/intents.live.test.ts`: rasti 34, pyetje informative në anglisht dhe italisht, kusht në shqip,
+  anglisht dhe spanjisht, korrigjim + pranim në shqip dhe spanjisht) nuk arritën te përmbledhja. Leximi dhe përgjigjja
+  kaluan kufijtë 30s / 18s (“Request timed out”) edhe te `main` 22c0250c, i provuar në worktree të veçantë.
+- Thirrjet e vogla te i njëjti model ktheheshin për ~1.2s, dhe konteksti lexohej për ~1.7s. Vonesa ishte te ofruesi
+  për kërkesat e mëdha, jo te kodi.
+- Rreth 7 kërkesa me timeout nuk janë në ledger. Sipas rastit më të keq të rezervimit të harness-it, shpenzimi real
+  është ≤ ~$0.13.
+- U ndal pa e përdorur pjesën e mbetur. Provat duhen përsëritur kur ofruesi të kthehet në kohë normale.
+- Një vëzhgim i vetëm, i paverifikuar: në një nga provat, leximi i parë i degës e refuzoi sasinë si `server_value`.
+  Te `main` nuk ndodhi, dhe është një mostër e vetme.
+
+## Kontrollet
+
+`yarn build` kaloi (exit 0):
+- testet: 561 skedarë, 4432 teste, 83 të anashkaluara;
+- AIB smoke: 94 teste kalojnë, 11 të anashkaluara;
+- `deps:check`: asnjë shkelje e re;
+- `next build`: u kompilua dhe gjeneroi 123/123 faqe.
+
+Snapshot-et e prompt-eve efektive u përditësuan me ndryshimet e A, B, C dhe D. Skanimi për heuristika gjuhësore në
+kodin e ndryshuar gjeti vetëm krahasime identifikuesish (id-të e regjistrimeve dhe prefikset `ig:` / `assistant:` të
+request key), jo interpretim kuptimi.

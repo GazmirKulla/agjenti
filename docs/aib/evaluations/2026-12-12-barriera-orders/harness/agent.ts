@@ -81,10 +81,11 @@ export type AgentStep = {
 export async function agentTurn(message: string, state: unknown): Promise<AgentStep> {
   let observation: unknown;
   const trace: string[] = [];
+  const began = Date.now();
   try {
     const result = await processAgentTurn({ mode: "test", businessId: BUSINESS, message, hasPhoto: false, state: state as never,
       onTrace: event => {
-        trace.push(`${event.stage}:${event.status ?? ""}:${event.label}`);
+        trace.push(`${Date.now() - began}ms ${event.stage}:${event.status ?? ""}:${event.label}`);
         const data = event.data as { usage?: RawUsage } | undefined;
         if (event.stage === "ai" && data?.usage && /observation|reply composed/i.test(event.label)) addUsage(data.usage);
         if (event.stage === "ai" && /observation validated/i.test(event.label)) observation = event.data;
@@ -95,7 +96,7 @@ export async function agentTurn(message: string, state: unknown): Promise<AgentS
     return { reply: r.reply, handoff: Boolean(r.handoff), suspended: Boolean(r.suspended), orders: ordersOf(r.nextState.runtime), refused,
       escalation: r.escalation, knowledgeGap: r.knowledgeGap, observation, trace, state: r.nextState };
   } catch (error) {
-    return { reply: "", handoff: false, suspended: false, orders: [], refused: [], observation, trace, error: String(error), state };
+    return { reply: "", handoff: false, suspended: false, orders: [], refused: [], observation, trace, error: [String(error), (error as { reason?: string }).reason, (error as { field?: string }).field, String((error as { cause?: unknown }).cause ?? "").slice(0, 300)].filter(Boolean).join(" · "), state };
   }
 }
 

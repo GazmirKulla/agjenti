@@ -1,3 +1,4 @@
+import { staffRecordsFor, type StaffRecord } from "./staff-records";
 import { randomUUID } from "node:crypto";
 import {
   TransitionError, type Action, type CustomerEvent, type Instance, type Observation,
@@ -24,6 +25,8 @@ export type Environment = {
   serverFacts?: (definition: ProcessDefinition, instance: Instance) => Record<string, import("./contracts").Value>;
   bindDependencies?: (instance: Instance, eventId: string) => void;
   resolveDefinition?: (definition: ProcessDefinition, instance: Instance) => ProcessDefinition;
+  /** The staff's orders and bookings in this conversation (staff-records.ts); read by the server, never by a model. */
+  staffRecords?: readonly StaffRecord[];
   /** Delivery fees the business website gave in this turn, by request (contract 2.1); see FulfillmentQuoteRequired. */
   fulfillmentQuotes?: Readonly<Record<string, number>>;
   /**
@@ -161,6 +164,10 @@ function validateEnvironment(state: Snapshot, env: Environment) {
     policies.add(key);
   }
 }
+/** Whether a review showed every staff record it has to. */
+function showsAll(wait: Wait, records: readonly StaffRecord[]) {
+  return records.every(record => wait.staffRecords?.includes(record.id));
+}
 function createWait(instance: Instance, kind: Wait["kind"], fields: string[], env: Environment, extra: Partial<Wait> = {}): Wait {
   return { id: nextId(env), instanceId: instance.id, stepId: instance.stepId, kind,
     factDigest: factDigest(instance, fields), expiresAt: env.now + env.promptTtlMs, ...extra };
@@ -169,7 +176,7 @@ function start(state: Snapshot, definitionId: string, versionId: string, env: En
   const definition = definitionFor(state, { definitionId, versionId }, env);
   if (!env.startableVersionIds.has(versionId)) fail("process_not_startable");
   const started = Math.max(0, ...Object.values(state.instances).map(i => i.started ?? 0)) + 1;
-  const instance: Instance = { id: nextId(env), definitionId, versionId, stepId: definition.entry, status: "running", facts: {}, started, ...(definition.policyKey ? { policyKey: definition.policyKey } : {}) };
+  const instance: Instance = { id: nextId(env), definitionId, versionId, stepId: definition.entry, status: "running", facts: {}, started, startedAt: env.now, ...(definition.policyKey ? { policyKey: definition.policyKey } : {}) };
   if (Object.hasOwn(state.instances, instance.id)) fail("identity_collision");
   state.instances[instance.id] = instance;
   state.focusId = instance.id;
@@ -530,11 +537,16 @@ function advance(state: Snapshot, instance: Instance, env: Environment, notices:
         refreshServerFacts(state, instance, definition, env, step.fieldIds);
         if ((step.requiredFieldIds ?? step.fieldIds).some(id => definition.fields.find(f => f.id === id)!.required && !Object.hasOwn(instance.facts, id))) fail("missing_review_fields");
         const currentDigest = factDigest(instance, step.fieldIds);
-        if (instance.wait?.stepId !== step.id || instance.wait.factDigest !== currentDigest || instance.wait.expiresAt <= env.now) {
-          instance.wait = createWait(instance, "approval", step.fieldIds, env);
+        // What the staff recorded by hand since this process started is shown with its review (never decided here).
+        const staff = staffRecordsFor(env.staffRecords, definition, instance, step.id);
+        if (instance.wait?.stepId !== step.id || instance.wait.factDigest !== currentDigest || instance.wait.expiresAt <= env.now
+          || !showsAll(instance.wait, staff)) {
+          instance.wait = createWait(instance, "approval", step.fieldIds, env, staff.length ? { staffRecords: staff.map(record => record.id) } : {});
           delete instance.approval;
         }
         instance.status = "waiting_approval";
+        if (staff.length) notices.push({ kind: "clarify", instanceId: instance.id, reason: "staff_record_exists",
+          text: staff.map(record => `${record.kind}: ${record.summary}`).join("; ") });
         notices.push({ kind: "approval", instanceId: instance.id, targetId: instance.wait.id, text: step.label });
         return;
       }
@@ -640,17 +652,24 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     notices.push({ kind: "clarify" });
   }
   const controls = new Set<string>();
-  const approvalTargets = new Set(observation.commands.flatMap(c => c.kind === "approve" ? [c.instanceId] : []));
-  if (observation.commands.some(c => c.kind === "facts" && approvalTargets.has(c.instanceId))) fail("approval_with_fact_changes");
+  // A correction and an agreement to the same review in one message: the correction is kept and the agreement is not
+  // counted, since it agreed to data that no longer stands; the updated review is shown and only an answer to it can
+  // approve. The digest and the presented-wait checks below stay the only way to approval.
+  const corrected = new Set(observation.commands.flatMap(c => c.kind === "facts" ? [c.instanceId] : []));
+  const commands = observation.commands.filter(c => {
+    if (c.kind !== "approve" || !corrected.has(c.instanceId)) return true;
+    notices.push({ kind: "clarify", instanceId: c.instanceId, reason: "approval_after_correction" });
+    return false;
+  });
   const updatedFields = new Set<string>();
-  for (const command of observation.commands) if (command.kind === "facts") {
+  for (const command of commands) if (command.kind === "facts") {
     for (const item of command.values) {
       const key = digest([command.instanceId, item.fieldId]);
       if (updatedFields.has(key)) fail("conflicting_field_updates");
       updatedFields.add(key);
     }
   }
-  for (const command of observation.commands) {
+  for (const command of commands) {
     if (command.kind === "facts") command.values.forEach(v => factEvidence(v.evidence, event, evidenceMessages(snapshot, env.now, v.fieldId)));
     else if (command.kind === "start") factEvidence(command.evidence, event, requestMessages(snapshot, env.now));
     else evidence(command.evidence, event);
@@ -730,6 +749,11 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       if (instance.status !== "waiting_approval" || !wait || wait.id !== command.waitId || wait.kind !== "approval"
         || wait.presentedAt === undefined || wait.presentedAt > env.now || wait.expiresAt <= env.now
         || step?.kind !== "confirm" || wait.factDigest !== factDigest(instance, step.fieldIds)) fail("invalid_approval_target");
+      // A staff record made after this review was shown: the agreement did not see it; the review is shown again with it.
+      if (command.kind === "approve" && !showsAll(wait, staffRecordsFor(env.staffRecords, definition, instance, step.id))) {
+        delete instance.wait; delete instance.approval;
+        continue;
+      }
       if (command.kind === "approve" && refreshServerFacts(state, instance, definition, env, step.fieldIds)) {
         delete instance.wait; delete instance.approval;
         notices.push({ kind: "message", instanceId: instance.id, reason: "review_terms_changed", text: "The business terms changed. Review the current details before proceeding." });
