@@ -15,7 +15,7 @@ import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import { INTERACTIVE_REPLIES, interactiveOffer, syntheticAnswers } from "./lab-interactive";
 import { READINESS_REPLIES, RICH_REPLIES } from "./lab-rich";
 import { integratedReplies } from "./lab-integrated";
-import { ACTION_REPLIES } from "./lab-actions";
+import { ACTION_REPLIES, LAB_CALCULATIONS } from "./lab-actions";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
 
@@ -92,7 +92,8 @@ export default async function PresentationLabPage({ searchParams }: { searchPara
     const reply = formatOwnerReply(r.message, made.ok ? [made.surface] : [], LAB_BUSINESS);
     const stored = JSON.parse(JSON.stringify(reply)) as typeof reply;
     return { key: r.key, title: r.title, question: r.question, note: r.note, message: stored.message, blocks: stored.blocks ?? [],
-      outcome: made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, stored: true, script: r.script };
+      outcome: made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, stored: true, script: r.script,
+      calculations: Object.fromEntries(Object.keys(r.offer).filter(k => k in LAB_CALCULATIONS).map(k => [k, LAB_CALCULATIONS[k] as unknown as Record<string, unknown>])) };
   });
   return <PresentationLab only={only} actions={actions} rich={rich} replies={replies} interactiveReplies={interactiveReplies} answers={syntheticAnswers()} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
     escape={read("escape", "Prozë me markup", "Skripti dhe imazhi shfaqen si tekst.", LAB_ESCAPE)}

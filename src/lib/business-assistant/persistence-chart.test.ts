@@ -78,6 +78,11 @@ it("tells a failed turn that only read (safe to ask again) from one that may hav
  expect(await fail({ readsUntilMarked: true }, async () => { markPossibleEffect(); return broken(); })).toEqual({ outcome: undefined, point: "interrupted" });
  // A turn that does not declare itself read-only (confirming, booking, onboarding) is always uncertain.
  expect(await fail({}, broken)).toEqual({ outcome: undefined, point: "interrupted" });
+ // Phase 4b: a confirmation the server knows changed nothing says so, as the code set where it was refused, never from its text.
+ const { withOutcome } = await import("@/lib/actions/operations/outcome");
+ expect((await fail({}, async () => { throw withOutcome(new Error("Revoked"), "failed"); })).outcome).toEqual({ status: "failed" });
+ expect((await fail({}, async () => { throw withOutcome(new Error("x"), "expired"); })).outcome).toEqual({ status: "expired" });
+ expect((await fail({}, async () => { throw withOutcome(new Error("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi"), "uncertain"); })).outcome).toBeUndefined();
 });
 
 it("names the step of an interruption the code did not expect: the step that threw, or storing the reply", async () => {

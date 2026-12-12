@@ -46,7 +46,10 @@ it("discount on a product: the stored price is verified (the model's number for 
   expect(out.facts[0]).toMatchObject({ class: "hypothesis", values: { hypothetical: expect.stringContaining("nothing was changed") } });
   expect(out.facts[1]).toMatchObject({ class: "verified", values: { price: 2200, currency: "ALL" } });
   expect(Object.values(out.datasets ?? {}).every(d => Dataset.safeParse(d).success)).toBe(true);
-  expect(Object.values(out.datasets ?? {}).map(d => (d as { label: string }).label).every(l => l.includes("hipotetike"))).toBe(true);
+  // Each result stated alone says it is hypothetical; the calculation itself marks every input's origin.
+  const all = Object.values(out.datasets ?? {}) as { shape: string; label: string; inputs?: { key: string; origin: string }[] }[];
+  expect(all.filter(d => d.shape === "scalar").every(d => d.label.includes("hipotetike"))).toBe(true);
+  expect(all.find(d => d.shape === "calculation")?.inputs).toEqual([expect.objectContaining({ key: "price", origin: "verified" }), expect.objectContaining({ key: "percent", origin: "hypothetical" })]);
   expect(m.calls).toContainEqual(["products", "eq", "business_id", BUSINESS]);
 });
 

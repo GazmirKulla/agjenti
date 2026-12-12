@@ -168,3 +168,50 @@ All of the above is implemented:
 - signing through `signDescriptor` / `verifyDescriptor`.
 
 Tracking: `assistant.operation_form` (offered, prepared, off, invalid, stale, denied).
+
+## 9. Integration (2026-12-12, branch `integration/assistant-phase4b`)
+
+The backend (`feat/assistant-action-foundation`) and the presentation side (`feat/assistant-interactive-actions`) were
+merged onto the main branch including Gazmir's commits up to 0d61e87f. There is one path for each concern:
+
+| Concern | The one implementation |
+|---|---|
+| Planner | `planRequest` (no second planner, no keyword routing); forms come from an operation proposal with `form:"true"`, calculations from the `calculation` reader |
+| Operations, validation | the operation catalog and `prepareOperation` / `executeOperation` (`lib/actions/operations`) |
+| Calculations | `lib/calculations` on the server (reader, prepare route, active view) and in the browser (`registryCalculate`); the lab uses the same registry |
+| Descriptor → protocol | `action-datasets.ts`: `calculationDataset`, `formDataset`, `formSurface` (the only conversion; inputs `source` → `origin`, units from `CALCULATOR_SPECS`, money currency from the descriptor or the form's currency field via `currencyField`) |
+| Prepare | `POST /api/business-assistant/operation` (unchanged contract) |
+| Confirm, execute | the durable confirm turn (`mode:"confirm"` → `persistedTurn` → `executeTicket` → `executeOperation`, idempotent claim) |
+| Presentation | `calculator` / `form` components through `ActionProvider`; the panel passes the live reply's signed descriptors; stored replies are read-only |
+| Persistence | the conversation store as before: the form is stored as a surface block; descriptors and tickets are never stored |
+
+**Live vs. history.** Only the newest planner reply, identified by its request id, is live. Its signed descriptors stay
+in panel state (`liveActions`), never in storage. After a reload, in another conversation or on an older reply, the
+same datasets render without controls. Once a change from it is completed or uncertain, the reply refuses to prepare again.
+
+**Structured outcomes.** `lib/actions/operations/outcome.ts` tags an error where the code knows what it means:
+- refused before the claim (access revoked, input invalid, claim not obtained) or a ticket of another person or business → `failed`;
+- the ticket's time passed → `expired`;
+- a claim already running, or a failure after the claim (the receipt is marked uncertain) → `uncertain`.
+
+The confirm route returns `{error, outcome:{status}}`; the stored interrupted message carries `outcome.status`
+`failed`/`expired` with neutral text, and otherwise stays "not confirmed". An untagged error is uncertain. Success is
+never read from text. No migration: `outcome` is already free JSON (as `read_failed`).
+
+**Continuity.** A changed calculator reports `{dataset, calculation (signed), inputs (editable only)}` as the active view.
+The server (`checkCalculationView`) does four things:
+- verifies the signature for this business;
+- refuses changed verified inputs;
+- recomputes with `lib/calculations`;
+- gives the planner the values plus a notice that nothing was changed.
+
+"Apply this discount" after 15% → 25% therefore plans with 25%. The change still only becomes a proposal: the
+operation is prepared and previewed, and the owner confirms it. Applying from the calculator itself sends only editable
+inputs; the server re-reads the product's price and answers `stale` if it changed.
+
+**Switches.** No new switch or migration. Forms and calculations need both `ASSISTANT_INTERACTIONS=on` and
+`assistant_surfaces` for the business (Zana Store and Agjenti today); with either off, the planner prepares operations
+exactly as before. Production values are unchanged.
+
+**Evidence.** Everything above is tested deterministically, with the model's output mocked. Visual check in the
+synthetic lab: desktop light, 390 px dark. Not shown with a real model or a real business: no paid calls were made.

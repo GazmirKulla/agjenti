@@ -22,10 +22,11 @@ import {
   contextLabel,
   type AssistantUIContext,
 } from "@/lib/business-assistant/context";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AssistantMessageBody } from "./message-blocks";
+import { ActionProvider, prepareOperation, registryCalculate, type ActionAdapter, type ConfirmResult } from "./action-adapter";
 import { ViewReporter, type ViewReport } from "./interaction-adapter";
 import { nextActiveView, withActiveView } from "./active-view";
 import { parseBlocks, type MessageBlock } from "@/lib/business-assistant/blocks";
@@ -69,6 +70,10 @@ function MessageCopy({ text }: { text: string }) {
   );
 }
 type Result = {
+  /** Phase 4b: the live reply's signed calculations and form (never stored; history shows their datasets read-only). */
+  calculations?: Record<string, Record<string, unknown>>;
+  form?: Record<string, unknown>;
+  outcome?: { status?: string };
   /** The change was saved in a section the owner hid from the menu. */
   moduleHint?: { id: string; label: string };
   configuration?: import("@/lib/business-assistant/service").PlanResult["configuration"];
@@ -198,6 +203,8 @@ export function BusinessAssistant({
   // Profile questions are answered in the "Gati për klientët" card; an older
   // onboarding conversation still shows its quick replies here.
   const [result, setResult] = useState<Result | null>(null);
+  /** Phase 4b: the one reply whose calculator and form may act (its request id), with its signed descriptors. */
+  const [liveActions, setLiveActions] = useState<{ requestId: string; calculations?: Result["calculations"]; form?: Result["form"]; settled?: boolean } | null>(null);
   useEffect(() => { setModuleShown(null); }, [result]);
   const [recovered, setRecovered] = useState(false);
   const sendAttempt = useRef<SendAttempt | null>(null);
@@ -334,7 +341,7 @@ export function BusinessAssistant({
     if (!response.ok) {
       if (data.publication) setResult(previous => previous ? { ...previous, token: undefined, publication: data.publication,
         workflow: previous.workflow ? { ...previous.workflow, publication: data.publication } : undefined } : { publication: data.publication });
-      throw new Error(data.error || "Kërkesa nuk përfundoi.");
+      throw Object.assign(new Error(data.error || "Kërkesa nuk përfundoi."), { outcome: data.outcome?.status });
     }
     if (data.persistence) archive.accept(data.persistence, Boolean(data.recovered));
     return data;
@@ -411,6 +418,9 @@ export function BusinessAssistant({
         ...(!bookingSelection && lastContext.current === contextKey && (result?.workflow?.proposed || result?.editableFlow) && result.token ? { pendingToken: result.token } : {}),
       });
       if (generation !== requestGeneration.current) return;
+      // Only the newest reply's actions are live; a reply without any ends the previous one's.
+      if (!data.briefing) setLiveActions(data.persistence && (data.calculations || data.form) && sendAttempt.current
+        ? { requestId: sendAttempt.current.id, calculations: data.calculations, form: data.form } : null);
       if (!data.briefing) previousMaterials.current = { context: materialContext, tokens: materialTokens, links: materialLinks };
       workflowRequest.current = data.briefing ? workflowRequest.current : effectiveContext.page === "workflows" && effectiveContext.workflowSelection && continuesWorkflowRequest(data) ? {
         scope: contextKey, context: effectiveContext,
@@ -527,6 +537,54 @@ export function BusinessAssistant({
       setSending(false);
     }
   }
+  /**
+   * Phase 4b: confirms a change prepared from a reply's form or calculation, through the same durable confirm turn as
+   * the proposal card (one request id per ticket: a repeated click or a lost answer never runs it twice). The outcome is
+   * the server's code; without one it is uncertain, never a success read from text.
+   */
+  async function confirmInline(token: string): Promise<ConfirmResult> {
+    if (locked.current) return { status: "failed", message: "Prit sa të përfundojë kërkesa tjetër, pastaj përgatite përsëri." };
+    locked.current = true;
+    archive.inFlight.current = true;
+    setSending(true);
+    setError("");
+    try {
+      const conversation = await archive.ensureConversation();
+      const key = `confirm:${conversation.id}:${token}`;
+      if (sendAttempt.current?.key !== key) sendAttempt.current = { key, id: crypto.randomUUID() };
+      const data = await request({ mode: "confirm", token, conversationId: conversation.id, revision: conversation.revision, requestId: sendAttempt.current.id });
+      sendAttempt.current = null;
+      router.refresh();
+      // Done (or already done): this reply's actions do not prepare again.
+      setLiveActions(current => current ? { ...current, settled: true } : current);
+      return data.recovered && !data.saved ? { status: "uncertain", message: data.message } : { status: "completed", message: data.message };
+    } catch (e) {
+      const code = (e as { outcome?: unknown }).outcome;
+      if (code !== "failed" && code !== "expired") setLiveActions(current => current ? { ...current, settled: true } : current);
+      if (archive.view) void archive.selectThread(archive.view.conversation);
+      return { status: code === "failed" || code === "expired" ? code : "uncertain", message: e instanceof Error ? e.message : null };
+    } finally {
+      locked.current = false;
+      archive.inFlight.current = false;
+      setSending(false);
+    }
+  }
+  const actionAdapter = useMemo<ActionAdapter>(() => ({
+    calculate: registryCalculate,
+    calculations: liveActions?.calculations,
+    prepare: async (_slug, req) => {
+      if (!liveActions || liveActions.settled) return { ok: false, message: "Ky veprim përfundoi. Kërkoje përsëri te Asistenti për një ndryshim të ri." };
+      const descriptor = req.kind === "form" ? liveActions.form : liveActions.calculations?.[req.dataset];
+      if (!descriptor) return { ok: false, message: "Ky veprim nuk është më i disponueshëm. Kërkoje përsëri te Asistenti." };
+      // Only the owner's own inputs: the calculation's verified values are the server's, read again there.
+      const inputs = (descriptor as { inputs?: Record<string, { editable?: boolean }> }).inputs ?? {};
+      const body = req.kind === "form" ? { form: descriptor, values: req.input }
+        : { calculation: descriptor, inputs: Object.fromEntries(Object.entries(req.values).filter(([k]) => inputs[k]?.editable)) };
+      return prepareOperation(slug, body);
+    },
+    confirm: (_slug, prepared) => confirmInline(prepared.token),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [liveActions, slug]);
   async function transcribe(file: File) {
     if (locked.current) return;
     locked.current = true;
@@ -720,12 +778,15 @@ export function BusinessAssistant({
                 className={`assistant-message assistant-message-${message.role}`}
               >
                 {message.role === "assistant"
-                  ? <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug} />
+                  ? <ActionProvider slug={slug} adapter={actionAdapter}
+                      live={Boolean(liveActions && message.request_id === liveActions.requestId && message.role === "assistant" && message.kind !== "interrupted")}>
+                      <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug} /></ActionProvider>
                   : <p>{message.content}</p>}
                 {message.kind === "backend_outcome" && <small>Njoftim historik i backend-it · jo miratim për veprim të ri</small>}
                 {message.kind === "interrupted" && (message.outcome?.status === "read_failed"
                   ? i === history.length - 1 && retryText(message) && <div className="assistant-retry"><button type="button" className="btn btn-ghost" disabled={Boolean(busy)}
                       onClick={() => void analyze(undefined, retryText(message), undefined, undefined, true)}>Pyet përsëri</button></div>
+                  : message.outcome?.status === "failed" || message.outcome?.status === "expired" ? null
                   : <small>Rezultat i pakonfirmuar. Kontrollo gjendjen para se ta përsëritësh.</small>)}
                 {message.kind === "notice" && <Link className="btn btn-ghost assistant-notice-link" href={`/b/${slug}/billing`}>Shiko paketat</Link>}
                 {message.materials?.length ? <div className="unified-attachments">{message.materials.map((item, index) => <FileCard key={index} item={item}/>)}</div> : null}

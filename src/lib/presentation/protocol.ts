@@ -129,7 +129,8 @@ export const INPUT_ORIGINS = ["verified", "hypothetical"] as const;
 const Calculation = z.strictObject({ shape: z.literal("calculation"), provenance: Provenance, label,
   /** The calculator's id in the shared calculation registry: the only place its formula exists. */
   calculator: key,
-  inputs: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), ...unitOf, value: amount, origin: z.enum(INPUT_ORIGINS),
+  /** value null: not known (a cost the business never recorded is never invented); the owner gives it. */
+  inputs: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), ...unitOf, value: amount.nullable(), origin: z.enum(INPUT_ORIGINS),
     /** The owner may change it here; bounds and step are the server's, the slider never leaves them. */
     editable: z.boolean(), min: amount.optional(), max: amount.optional(), step: z.number().finite().positive().optional() })).min(1).max(LIMITS.calcInputs),
   /** The results the server computed for the inputs as given; null when they cannot be computed (a zero price). */
@@ -145,7 +146,9 @@ const FormField = z.strictObject({ key, label: z.string().trim().min(1).max(80),
   value: z.union([z.string().max(4000), amount, z.boolean(), z.null()]).optional(),
   /** Choices for select, radio, currency and entity (the entity's own records, read by the server). */
   options: z.array(z.strictObject({ value: z.string().min(1).max(120), label: z.string().trim().min(1).max(120) })).max(LIMITS.options).optional(),
-  min: amount.optional(), max: amount.optional(), currency: currency.optional(), maxLength: z.number().int().positive().max(4000).optional() });
+  min: amount.optional(), max: amount.optional(), currency: currency.optional(), maxLength: z.number().int().positive().max(4000).optional(),
+  /** A money field whose currency is another field of the same form (the product's own currency choice). */
+  currencyField: key.optional() });
 /**
  * A form for one registered operation (Phase 4b). Submitting it prepares the operation on the server with the
  * owner's values; the server's own validation decides, and nothing changes before the owner confirms the preview.

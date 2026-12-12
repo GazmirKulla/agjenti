@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { calculate, CALCULATOR_SPECS, type CalculatorId } from "@/lib/calculations";
 import type { Dataset } from "@/lib/presentation/protocol";
+import { calculationDataset } from "./action-datasets";
 import { runAnalytics, type AnalyticsScope } from "./analytics/executor";
 import type { AnalyticsArgs } from "./reader-contracts";
 import type { Fact, ReaderOutput } from "./readers";
@@ -106,7 +107,10 @@ export async function readCalculation(scope: Scope, args: CalculationArgs): Prom
     ...(apply ? { canApply: "the discounted price can be prepared as a product.edit for the owner to confirm" } : {}) } });
   const id = `calc_${createHash("sha256").update(JSON.stringify([scope.businessId, descriptor.calculator, descriptor.currency, descriptor.inputs])).digest("hex").slice(0, 12)}`;
   const provenance = { reader: "assistant.reader.calculation", businessId: scope.businessId, generatedAt: new Date().toISOString(), partial: !computed.ok };
-  const datasets: Record<string, Dataset> = {};
+  // The calculation itself first (its descriptor is kept beside the first dataset that enters the offer), then each
+  // result as a scalar for an answer that only states it.
+  const subject = facts.find(f => typeof f.values?.product === "string")?.values?.product as string | undefined;
+  const datasets: Record<string, Dataset> = { [id]: calculationDataset(descriptor, provenance, subject) };
   for (const [key, out] of Object.entries(spec.outputs)) {
     const unit = out.unit === "money" ? "money" as const : out.unit === "percent" ? "percent" as const : "count" as const;
     if (unit === "money" && !currency) continue;

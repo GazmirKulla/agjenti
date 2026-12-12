@@ -29,6 +29,7 @@ import { signDescriptor } from "@/lib/business-assistant/interaction-descriptor"
 import { operationForm } from "@/lib/business-assistant/operation-forms";
 import { describeCalculation } from "@/lib/business-assistant/calculation-reader";
 import { executeTicket, openTicket } from "@/lib/business-assistant/service";
+import { outcomeOf } from "@/lib/actions/operations/outcome";
 
 const post = (body: unknown, slug = "zana") => POST(new Request(`https://agjenti.app/api/business-assistant/operation?slug=${slug}`,
   { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
@@ -76,8 +77,14 @@ it("confirming goes through the existing execution: once, a second confirm retur
 it("an expired ticket cannot be confirmed", async () => {
   vi.useFakeTimers({ now: Date.now() });
   const { token } = await (await post({ form: productForm(), values: { name: "Puzzle" } })).json();
+  // Before expiry another person or business is refused as failed (nothing changed), after it as expired.
+  const caught = (a: typeof access) => { try { openTicket(token, a); } catch (e) { return outcomeOf(e); } };
+  expect(caught({ ...access, businessId: OTHER })).toBe("failed");
   vi.advanceTimersByTime(10 * 60_000 + 1);
   expect(() => openTicket(token, access)).toThrow("skaduar");
+  expect(caught(access)).toBe("expired");
+  await expect(executeTicket(access, token)).rejects.toThrow("skaduar");
+  expect(m.execute).not.toHaveBeenCalled();
   vi.useRealTimers();
 });
 

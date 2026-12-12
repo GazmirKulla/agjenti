@@ -56,7 +56,7 @@ describe("Phase 4b calculators and forms (synthetic lab offer)", () => {
     const d = dataset<"calculation">("b1_discount", "discount");
     expect(codes(surface({ d }, "calculator"))).toEqual([]);
     expect(codes(surface({ d: { ...d, outputs: [{ ...d.outputs[0], currency: undefined }] } }, "calculator"))).toContain("money_without_currency");
-    expect(codes(surface({ d: { ...d, inputs: [d.inputs[0], { ...d.inputs[1], value: 90 }] } }, "calculator"))).toContain("bounds_invalid");
+    expect(codes(surface({ d: { ...d, inputs: [d.inputs[0], { ...d.inputs[1], value: 150 }] } }, "calculator"))).toContain("bounds_invalid");
     expect(codes(surface({ d: { ...d, inputs: [d.inputs[0], { ...d.inputs[1], min: 50, max: 10 }] } }, "calculator"))).toContain("bounds_invalid");
     expect(codes(surface({ d: { ...d, inputs: [d.inputs[0], { ...d.inputs[1], key: "price" }] } }, "calculator"))).toContain("calculation_invalid");
     expect(codes(surface({ d: { ...d, provenance: { ...d.provenance, businessId: OTHER_BUSINESS } } }, "calculator"))).toContain("tenant_mismatch");
@@ -74,7 +74,8 @@ describe("Phase 4b calculators and forms (synthetic lab offer)", () => {
     expect(codes(surface({ f: withField("currency", { value: "GBP" }) }, "form"))).toContain("value_invalid");
     expect(codes(surface({ f: withField("name", { options: field("currency").options }) }, "form"))).toContain("options_unexpected");
     expect(codes(surface({ f: withField("price_amount", { value: "1500" }) }, "form"))).toContain("value_invalid");
-    expect(codes(surface({ f: withField("price_amount", { currency: undefined }) }, "form"))).toContain("money_without_currency");
+    expect(codes(surface({ f: withField("price_amount", { currencyField: undefined }) }, "form"))).toContain("money_without_currency");
+    expect(codes(surface({ f: withField("price_amount", { currencyField: "name" }) }, "form"))).toContain("currency_field_invalid");
     expect(codes(surface({ f: withField("is_active", { value: "yes" }) }, "form"))).toContain("value_invalid");
     expect(codes(surface({ f: { ...f, fields: [...f.fields, field("name")] } }, "form"))).toContain("form_invalid");
     expect(codes(surface({ f: withField("name", { type: "script" }) }, "form")).length).toBeGreaterThan(0);
@@ -82,13 +83,14 @@ describe("Phase 4b calculators and forms (synthetic lab offer)", () => {
 
   it("writes a text form with inputs, their origin, results and what the component is, and no ticket", () => {
     const text = surfaceText(surfaceOf("b1_discount"));
-    expect(text).toContain("Çmimi aktual: 2400 ALL (nga të dhënat e biznesit)");
-    expect(text).toContain("Zbritja: 15% (vlerë e supozuar)");
-    expect(text).toContain("= Çmimi pas zbritjes: 2040 ALL");
+    expect(text).toContain("Çmimi: 2400 ALL (nga të dhënat e biznesit)");
+    expect(text).toContain("Ulja (%): 15% (vlerë e supozuar)");
+    expect(text).toContain("= Çmimi pas uljes: 2040 ALL");
     expect(text).toContain("(llogaritje hipotetike)");
     expect(text).toContain("Llogaritje: nuk ndryshon asgjë te biznesi.");
     const form = surfaceText(surfaceOf("b8_preview"));
-    expect(form).toContain("Produkti (e detyrueshme): Puzzle me personazhe");
+    expect(form).toContain("Emri (e detyrueshme): Puzzle me personazhe");
+    expect(form).toContain("2600 ALL");
     expect(form).toContain("Formular: asgjë nuk ndryshon pa parë ndryshimin dhe pa e konfirmuar.");
     expect(surfaceText(surfaceOf("b17_fields"))).toContain("Periudha: 20 dhjetor 2026 – 6 janar 2027");
     for (const r of ACTION_REPLIES) expect(JSON.stringify(formatOwnerReply(r.message, [surfaceOf(r.key)], LAB_BUSINESS))).not.toContain("lab-ticket");
@@ -97,7 +99,7 @@ describe("Phase 4b calculators and forms (synthetic lab offer)", () => {
   it("renders a live form with its fields and one submit, and the same reply from history without any", () => {
     const live = html("b5_product_form", true);
     expect(live).toContain("<form");
-    expect(live).toContain("Shiko produktin para ruajtjes");
+    expect(live).toContain("Shiko ndryshimin");
     expect(live).toContain('type="submit"');
     expect(live.match(/type="submit"/g)?.length).toBe(1);
     const past = html("b5_product_form", false);

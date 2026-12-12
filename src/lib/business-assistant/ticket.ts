@@ -1,4 +1,5 @@
 import { decryptSecret } from "@/lib/crypto/tokens";
+import { withOutcome } from "@/lib/actions/operations/outcome";
 import type { PublicationApproval } from "@/lib/workflows/visual/publication-types";
 import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types";
 import type { AutomationProposal } from "./automation-proposal";
@@ -48,9 +49,9 @@ export function openTicket(token: string, access: Access): Ticket {
   try {
     t = JSON.parse(decryptSecret(token));
   } catch {
-    throw new AssistantError(
+    throw withOutcome(new AssistantError(
       "Konfirmimi nuk është i vlefshëm. Përgatite kërkesën përsëri.",
-    );
+    ), "failed");
   }
   if (
     t.purpose !== "business-assistant-v1" ||
@@ -59,14 +60,14 @@ export function openTicket(token: string, access: Access): Ticket {
     !Number.isFinite(t.expires) ||
     t.expires <= Date.now()
   )
-    throw new AssistantError(
+    throw withOutcome(new AssistantError(
       "Konfirmimi ka skaduar ose i përket një hapësire tjetër. Përgatite kërkesën përsëri.",
       t.action === "workflow_publish" && t.userId === access.userId && t.businessId === access.businessId
         ? { mode: "assistant_strict", result: "BLOCKED", status: "stale_proposal", canPublish: false, canRequestApproval: false,
           baseRevision: Number.isInteger(t.before?.revision) ? Number(t.before?.revision) : 0, candidateGraphHash: null,
           findings: [{ code: "expired_approval", message: "Miratimi ka skaduar. Përgatite dhe kontrollo propozimin përsëri." }] }
         : undefined,
-    );
-  assertEnabled(access, t.action);
+    ), Number.isFinite(t.expires) && t.expires <= Date.now() ? "expired" : "failed");
+  try { assertEnabled(access, t.action); } catch (error) { throw withOutcome(error, "failed"); }
   return t;
 }

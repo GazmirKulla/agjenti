@@ -134,6 +134,7 @@ Its owner texts are shared with Aktiviteti (`proposed-action.tsx`).
 
 **Lab:** `/lab/presentation`, "Llogaritje dhe formularë", 16 cases plus a field appendix.
 - They run through `composedSurface`, `formatOwnerReply` and `AssistantMessageBody`, with a SINTETIK adapter (`lab-actions-adapter.ts`).
+- Since the integration (2026-12-12), the lab's datasets are built by the production `describeCalculation` / `operationForm` and `action-datasets.ts`, and its calculator is the shared `lib/calculations` registry. Only prepare and confirm are mocked. See the interaction contract, §9.
 - Its calculators are lab fixtures, not the business formulas.
 
 ## Contract reconciliation (open until the CLI contract is published)

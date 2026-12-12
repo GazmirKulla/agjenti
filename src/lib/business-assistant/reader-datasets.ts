@@ -259,6 +259,9 @@ export function describeOffer(offer: Record<string, Dataset>, adjustable: Readon
     ...(d.shape === "scalar" ? { hasPrevious: d.previous !== undefined && d.previous !== null } : {}),
     ...(d.shape === "series" ? { categories: d.categories.length } : {}),
     ...(d.shape === "steps" ? { steps: d.steps.length } : {}),
+    // A calculation the owner can change (calculator component): which inputs are theirs, and whether it can become a change.
+    ...(d.shape === "calculation" ? { calculator: d.calculator, editable: d.inputs.filter(i => i.editable).map(i => i.key), ...(d.action ? { canApply: true } : {}) } : {}),
+    ...(d.shape === "form" ? { operation: d.operation } : {}),
     ...(d.provenance.partial ? { partial: true } : {}) }));
 }
 

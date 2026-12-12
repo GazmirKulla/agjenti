@@ -65,6 +65,7 @@ const withoutView = <T extends { activeView?: unknown }>(ui: T): Omit<T, "active
 import { LIMITS } from "@/lib/presentation/protocol";
 import { interactionsOn, signDescriptor, signQuery } from "./interaction-descriptor";
 import { isFormOperation, operationForm, TARGETED, type OperationFormDescriptor } from "./operation-forms";
+import { formSurface } from "./action-datasets";
 import type { CalculationDescriptor } from "./calculation-reader";
 import type { Surface } from "@/lib/presentation/protocol";
 import { assistantDisplay } from "./report-surface";
@@ -890,7 +891,12 @@ async function prepareChange(planning: Planning, proposal: Proposal, registeredO
   // Phase 4b: several inputs missing for an allowed operation; the owner fills a form instead of answering one question at a time.
   if (proposal.action === "operation" && proposal.changes.find(c => c.field === "form")?.value === "true") {
     const form = await offeredForm(planning, proposal);
-    if (form) return { message: proposal.message, form };
+    if (form) {
+      // The form as a stored surface (history shows it read-only); the signed descriptor goes to the live reply only.
+      const { signature: _signature, ...shown } = form; void _signature;
+      const surface = formSurface(shown, planning.access.businessId);
+      return { message: proposal.message, form, ...(surface ? { blocks: [surface] } : {}) };
+    }
   }
   if (planning.selectedProducts.length && !["clarify", "operation", "operation_plan", "operation_resume"].includes(proposal.action)) return { message: "Për ndryshimet e produkteve zgjidh një produkt. Një workflow mund ta lidhësh me disa produkte njëherësh." };
   const expected = proposal.action.endsWith("_update") ? expectedRow(planning, proposal) : undefined;

@@ -1,4 +1,5 @@
 import { OperationError } from "@/lib/actions/operations/error";
+import { outcomeOf } from "@/lib/actions/operations/outcome";
 import { after } from "next/server";
 import { deliverMobileNotifications } from "@/lib/mobile/notifications";
 import { getRequestUser, permittedWrite, bearerToken } from "@/lib/auth/request";
@@ -46,6 +47,8 @@ function errorResponse(error: unknown) {
   return json(
     {
       ...(error instanceof AssistantError && error.publication ? { publication: error.publication } : {}),
+      // Phase 4b: what a failed confirmation means for the change, as a code (failed, expired, uncertain).
+      ...(outcomeOf(error) ? { outcome: { status: outcomeOf(error) } } : {}),
       error: shown ? error.message : "Veprimi nuk përfundoi. Provo përsëri pas pak.",
     },
     error instanceof BriefingError || error instanceof PersistenceError ? error.status : shown ? 400 : 500,

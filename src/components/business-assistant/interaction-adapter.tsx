@@ -33,7 +33,10 @@ export const useInteraction = () => useContext(Context);
  * Where a changed view is reported for the next message (active-view.ts). The Assistant panel provides it for its
  * conversation; elsewhere (the lab, Home) there is none and nothing is reported.
  */
-export type ViewReport = (event: { type: "applied"; owner: string; view: InteractionRead } | { type: "cleared"; owner: string }) => void;
+/** Phase 4b: a calculation changed in the live reply: its signed calculation and the owner's editable inputs. */
+export type CalculationRead = { dataset: string; calculation: Record<string, unknown>; inputs: Record<string, number | null> };
+export type ViewRead = InteractionRead | CalculationRead;
+export type ViewReport = (event: { type: "applied"; owner: string; view: ViewRead } | { type: "cleared"; owner: string }) => void;
 const ViewContext = createContext<ViewReport | null>(null);
 export function ViewReporter({ report, children }: { report: ViewReport; children: ReactNode }) {
   return <ViewContext.Provider value={report}>{children}</ViewContext.Provider>;

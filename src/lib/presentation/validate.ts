@@ -92,7 +92,7 @@ function checkDataset(name: string, dataset: Dataset, businessId: string, issues
     if (all.some(v => v.unit === "money" && !v.currency)) issues.push({ code: "money_without_currency", at: name });
     // The server's bounds hold the value it gave: a slider never starts outside them or with them reversed.
     for (const input of dataset.inputs) if ((input.min !== undefined && input.max !== undefined && input.min > input.max)
-      || (input.min !== undefined && input.value < input.min) || (input.max !== undefined && input.value > input.max))
+      || (input.value !== null && input.min !== undefined && input.value < input.min) || (input.value !== null && input.max !== undefined && input.value > input.max))
       issues.push({ code: "bounds_invalid", at: `${name}.${input.key}` });
   }
   if (dataset.shape === "form") {
@@ -103,7 +103,9 @@ function checkDataset(name: string, dataset: Dataset, businessId: string, issues
       if (choices && !f.options?.length) issues.push({ code: "options_missing", at });
       if (!choices && f.options) issues.push({ code: "options_unexpected", at });
       if (f.options && new Set(f.options.map(o => o.value)).size !== f.options.length) issues.push({ code: "options_invalid", at });
-      if (f.type === "money" && !f.currency) issues.push({ code: "money_without_currency", at });
+      const currencyFrom = f.currencyField ? dataset.fields.find(x => x.key === f.currencyField) : undefined;
+      if (f.currencyField && (!currencyFrom || currencyFrom.type !== "currency")) issues.push({ code: "currency_field_invalid", at });
+      if (f.type === "money" && !f.currency && !f.currencyField) issues.push({ code: "money_without_currency", at });
       if (f.min !== undefined && f.max !== undefined && f.min > f.max) issues.push({ code: "bounds_invalid", at });
       // The starting value is of the field's kind, and a choice is one of its options.
       const v = f.value;

@@ -47,6 +47,14 @@ it("a new product with several details missing: a signed form with the model's s
   expect(result.form?.fields.find(f => f.key === "currency")?.options?.map(o => o.value)).toEqual(["ALL", "EUR"]);
   expect(verifyDescriptor("form", access.businessId, result.form as never)).toBe(true);
   expect(m.events).toContainEqual(expect.objectContaining({ capability: "assistant.operation_form", point: "offered" }));
+  // The reply stores the form as a surface (history shows it read-only): the protocol's own form, with no signature or ticket.
+  const surface = result.blocks?.[0] as { root: string; data: Record<string, { shape: string; operation: string; fields: { key: string; type: string; currencyField?: string }[] }> } | undefined;
+  expect(surface?.root).toBe("form");
+  const form = Object.values(surface!.data)[0];
+  expect(form).toMatchObject({ shape: "form", operation: "product.create" });
+  expect(form.fields.find(f => f.key === "price_amount")).toMatchObject({ type: "money", currencyField: "currency" });
+  expect(form.fields.find(f => f.key === "currency")?.type).toBe("currency");
+  expect(JSON.stringify(result.blocks)).not.toMatch(/signature|token/);
 });
 
 it("editing a product: the form holds its current values and targets only this business's record", async () => {

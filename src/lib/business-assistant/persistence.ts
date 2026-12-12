@@ -1,4 +1,5 @@
 import { semanticConversationTitle } from "@/lib/conversations/semantic-title";
+import { outcomeOf } from "@/lib/actions/operations/outcome";
 import { recordSystem } from "@/lib/tracking/system-events";
 import { failureCode, logUnexpected } from "@/lib/tracking/failure";
 import { controlledReasons } from "@/lib/tracking/labels";
@@ -195,9 +196,13 @@ export async function persistedTurn(
   } catch (error) {
     // A turn that only read changed nothing and can be asked again; after a possible change the outcome is unknown.
     const readOnly = !turn.effect;
+    // A confirmation the server knows changed nothing (refused before writing, or expired) says so; anything else is unknown.
+    const known = outcomeOf(error);
     try { await writeConversation(access, id, "fail", null, requestId, readOnly
       ? { content: "Përgjigjja nuk u përfundua. Asgjë nuk u ndryshua; mund ta pyesësh përsëri.", outcome: { status: "read_failed" } }
-      : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+      : known === "failed" || known === "expired"
+        ? { content: known === "expired" ? "Konfirmimi skadoi: asgjë nuk ndryshoi. Përgatite ndryshimin përsëri." : "Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.", outcome: { status: known } }
+        : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
     // A failure the code did not expect also names its step (search, planner, storage…), since its cause is otherwise only in the server log.

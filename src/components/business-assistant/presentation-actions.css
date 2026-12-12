@@ -16,6 +16,7 @@
 .presentation-calc-outputs dt { font-size: var(--ui-text-xs); color: var(--ink-muted); }
 .presentation-calc-outputs dd { margin: 0; font-size: var(--ui-section-title); font-weight: 650; font-variant-numeric: tabular-nums; }
 .presentation-calc-outputs dd[data-negative] { color: var(--danger); }
+.presentation-calc-outputs dd[data-missing] { font-size: var(--ui-text-sm); font-weight: 500; color: var(--ink-muted); }
 .presentation-calc-reset { justify-self: start; }
 .presentation-badge[data-tone="warning"] { border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); color: var(--warning); }
 .presentation-badge[data-tone="success"] { border-color: color-mix(in srgb, var(--success) 45%, var(--line)); color: var(--success); }

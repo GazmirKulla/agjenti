@@ -8,6 +8,7 @@ import { actionReducer, initialAction, FINAL_PHASES, OUTCOME_TEXT, PHASE_LABEL, 
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { PreviewChanges } from "./preview-changes";
 import { useActions, type PrepareRequest } from "./action-adapter";
+import { useViewReport } from "./interaction-adapter";
 import "./presentation-actions.css";
 import "./presentation-rich.css";
 
@@ -93,19 +94,31 @@ const unitText = (unit: string, currency?: string) => unit === "money" ? currenc
 export function Calculator({ dataset, name }: { dataset: DatasetOf<"calculation">; name: string }) {
   const { adapter, live } = useActions();
   const start = useMemo(() => Object.fromEntries(dataset.inputs.map(i => [i.key, i.value])), [dataset]);
-  const [values, setValues] = useState<Record<string, number>>(start);
+  const [values, setValues] = useState<Record<string, number | null>>(start);
+  const report = useViewReport();
+  const owner = useId();
   const run = useActionRun();
   const changed = dataset.inputs.filter(i => values[i.key] !== i.value).map(i => i.key);
   // The server's results for its own inputs; after a change, the registry's for the new ones.
   const result = useMemo(() => !changed.length || !adapter.calculate ? { outputs: Object.fromEntries(dataset.outputs.map(o => [o.key, o.value])) }
     : adapter.calculate(dataset.calculator, values), [values, changed.length, adapter, dataset]);
-  const editable = Boolean(adapter.calculate) && !(["preparing", "executing", "completed", "uncertain"] as const).some(p => p === run.state.phase);
+  // Only the live reply can be changed (a reload shows the values the server computed, without controls).
+  const editable = live && Boolean(adapter.calculate) && !(["preparing", "executing", "completed", "uncertain"] as const).some(p => p === run.state.phase);
+  // The changed inputs are what the owner now sees: the next message refers to them (active-view.ts); the server
+  // verifies the signed calculation and recomputes. Back to the read values, the view is cleared.
+  const descriptor = adapter.calculations?.[name];
+  useEffect(() => {
+    if (!report || !descriptor) return;
+    const editableValues = Object.fromEntries(dataset.inputs.filter(i => i.editable).map(i => [i.key, values[i.key] ?? null]));
+    report(changed.length ? { type: "applied", owner, view: { dataset: name, calculation: descriptor, inputs: editableValues } } : { type: "cleared", owner });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values]);
   const hypothetical = changed.length > 0 || dataset.inputs.some(i => i.origin === "hypothetical");
   const id = useId();
   const set = (key: string, raw: string) => {
     const n = Number(raw);
-    if (raw.trim() === "" || !Number.isFinite(n)) return;
-    setValues(v => ({ ...v, [key]: n }));
+    if (raw.trim() !== "" && !Number.isFinite(n)) return;
+    setValues(v => ({ ...v, [key]: raw.trim() === "" ? null : n }));
     run.edit();
   };
   return <section className="presentation-calculator" aria-labelledby={`${id}-t`}>
@@ -119,20 +132,20 @@ export function Calculator({ dataset, name }: { dataset: DatasetOf<"calculation"
         return <div key={input.key} className="presentation-calc-input">
           <label htmlFor={`${id}-${input.key}`}>{input.label}<small> · {INPUT_ORIGIN_TEXT[origin]}</small></label>
           {can ? <div className="presentation-calc-control">
-            {input.min !== undefined && input.max !== undefined && <input type="range" aria-label={`${input.label} (rrëshqitës)`} min={input.min} max={input.max} step={step(input)} value={value}
+            {input.min !== undefined && input.max !== undefined && <input type="range" aria-label={`${input.label} (rrëshqitës)`} min={input.min} max={input.max} step={step(input)} value={value ?? input.min}
               onChange={e => set(input.key, e.target.value)} />}
             <span className="presentation-calc-number"><input id={`${id}-${input.key}`} className="field" type="number" inputMode="decimal" min={input.min} max={input.max} step={step(input)}
-              value={value} onChange={e => set(input.key, e.target.value)} />{unitText(input.unit, input.currency) && <span aria-hidden="true">{unitText(input.unit, input.currency)}</span>}</span>
+              value={value ?? ""} onChange={e => set(input.key, e.target.value)} />{unitText(input.unit, input.currency) && <span aria-hidden="true">{unitText(input.unit, input.currency)}</span>}</span>
           </div> : <output id={`${id}-${input.key}`}>{formatValue(value, input.unit, input.currency)}</output>}
         </div>;
       })}
     </div>
     <dl className="presentation-calc-outputs" aria-live="polite">
       {"error" in result ? <div><dt>Rezultati</dt><dd role="alert">{result.error}</dd></div>
-        : dataset.outputs.map(o => <div key={o.key}><dt>{o.label}</dt><dd data-negative={(result.outputs[o.key] ?? 0) < 0 || undefined}>{formatValue(result.outputs[o.key] ?? null, o.unit, o.currency)}</dd></div>)}
+        : dataset.outputs.map(o => <div key={o.key}><dt>{o.label}</dt><dd data-negative={(result.outputs[o.key] ?? 0) < 0 || undefined} data-missing={result.outputs[o.key] == null || undefined}>{formatValue(result.outputs[o.key] ?? null, o.unit, o.currency)}</dd></div>)}
     </dl>
     {changed.length > 0 && editable && <button type="button" className="btn btn-ghost presentation-calc-reset" onClick={() => { setValues(start); run.edit(); }}>Rikthe vlerat e lexuara</button>}
-    {!adapter.calculate && dataset.inputs.some(i => i.editable) && <p className="presentation-note">Vlerat nuk ndryshohen këtu: rezultati është ai që llogariti serveri.</p>}
+    {!editable && !FINAL_PHASES.includes(run.state.phase) && dataset.inputs.some(i => i.editable) && <p className="presentation-note">Vlerat nuk ndryshohen këtu: rezultati është ai që llogariti serveri.</p>}
     {dataset.note && <p className="presentation-note">{dataset.note}</p>}
     <p className="presentation-note">{CALCULATION_NOTICE}</p>
     {dataset.action && (live && run.canPrepare
@@ -156,13 +169,13 @@ function inputOf(fields: FormField[], values: Record<string, FormValue>) {
   return input;
 }
 
-function Field({ field, value, onChange, disabled, id }: { field: FormField; value: FormValue; onChange: (v: FormValue) => void; disabled: boolean; id: string }) {
+function Field({ field, value, onChange, disabled, id, currency }: { field: FormField; value: FormValue; onChange: (v: FormValue) => void; disabled: boolean; id: string; currency?: string }) {
   const common = { id, disabled, required: field.required, "aria-describedby": field.help ? `${id}-help` : undefined };
   const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
   switch (field.type) {
     case "multiline": return <textarea {...common} className="field" rows={4} maxLength={field.maxLength} value={text} onChange={e => onChange(e.target.value)} />;
     case "number": case "money": return <span className="presentation-calc-number"><input {...common} className="field" type="number" inputMode="decimal" min={field.min} max={field.max}
-      step="any" value={text} onChange={e => onChange(e.target.value)} />{field.type === "money" && <span aria-hidden="true">{field.currency}</span>}</span>;
+      step="any" value={text} onChange={e => onChange(e.target.value)} />{field.type === "money" && (currency ?? field.currency) && <span aria-hidden="true">{currency ?? field.currency}</span>}</span>;
     case "select": case "currency": case "entity": return <select {...common} className="field" value={text} onChange={e => onChange(e.target.value || null)}>
       <option value="">Zgjidh…</option>{field.options!.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
     case "radio": return <span className="presentation-form-choices" role="radiogroup" aria-labelledby={`${id}-l`}>{field.options!.map(o =>
@@ -189,7 +202,7 @@ export function OperationForm({ dataset }: { dataset: DatasetOf<"form"> }) {
   // History or a reload: the form as it was offered, nothing to submit.
   if (!live || !run.canPrepare) return <section className="presentation-form" data-readonly aria-labelledby={`${id}-t`}>
     <h3 id={`${id}-t`}>{dataset.label}</h3>
-    <dl>{dataset.fields.map(f => <div key={f.key}><dt>{f.label}</dt><dd>{fieldValueText(f)}</dd></div>)}</dl>
+    <dl>{dataset.fields.map(f => <div key={f.key}><dt>{f.label}</dt><dd>{fieldValueText(f, dataset)}</dd></div>)}</dl>
     <p className="presentation-note">Formular i një përgjigjeje të mëparshme: nuk dërgohet nga këtu. Kërkoje përsëri te Asistenti.</p>
   </section>;
   const locked = run.state.phase === "preparing" || run.state.phase === "executing" || FINAL_PHASES.includes(run.state.phase);
@@ -198,7 +211,7 @@ export function OperationForm({ dataset }: { dataset: DatasetOf<"form"> }) {
     <h3 id={`${id}-t`}>{dataset.label}</h3>
     {dataset.fields.map(f => {
       const fid = `${id}-${f.key}`;
-      const control = <Field field={f} id={fid} value={values[f.key]} disabled={locked} onChange={v => { setValues(all => ({ ...all, [f.key]: v })); run.edit(); }} />;
+      const control = <Field field={f} id={fid} value={values[f.key]} disabled={locked} currency={f.currencyField && typeof values[f.currencyField] === "string" ? values[f.currencyField] as string : undefined} onChange={v => { setValues(all => ({ ...all, [f.key]: v })); run.edit(); }} />;
       return f.type === "checkbox"
         ? <label key={f.key} className="presentation-form-check">{control} {f.label}{f.help && <small id={`${fid}-help`}>{f.help}</small>}</label>
         : <div key={f.key} className="presentation-form-field">

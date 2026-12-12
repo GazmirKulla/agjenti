@@ -8,6 +8,9 @@
 import type { Dataset } from "@/lib/presentation/protocol";
 import { LAB_BUSINESS } from "@/lib/presentation/lab";
 import type { LabReply } from "./lab-compositions";
+import { describeCalculation, type CalculationDescriptor } from "@/lib/business-assistant/calculation-reader";
+import { calculationDataset, formDataset } from "@/lib/business-assistant/action-datasets";
+import { operationForm } from "@/lib/business-assistant/operation-forms";
 
 const at = (reader: string) => ({ reader, businessId: LAB_BUSINESS, generatedAt: "2026-12-12T11:00:00Z", timezone: "Europe/Tirane", partial: false, synthetic: true as const });
 
@@ -24,60 +27,25 @@ export type ActionScript = {
 };
 export type LabActionReply = LabReply & { script: ActionScript; offer: Record<string, Dataset> };
 
-const DISCOUNT: Dataset = { shape: "calculation", provenance: at("synthetic.calculation"), label: "Zbritja për “Puzzle me personazhe”", calculator: "discount",
-  inputs: [
-    { key: "price", label: "Çmimi aktual", unit: "money", currency: "ALL", value: 2400, origin: "verified", editable: false },
-    { key: "percent", label: "Zbritja", unit: "percent", value: 15, origin: "hypothetical", editable: true, min: 0, max: 60, step: 1 }],
-  outputs: [
-    { key: "new_price", label: "Çmimi pas zbritjes", unit: "money", currency: "ALL", value: 2040 },
-    { key: "amount", label: "Zbritja për copë", unit: "money", currency: "ALL", value: 360 }],
-  action: { operation: "product.edit", label: "Përgatit çmimin e ri" } };
-const MARGIN: Dataset = { shape: "calculation", provenance: at("synthetic.calculation"), label: "Fitimi bruto për “Kupë me foto”", calculator: "margin",
-  inputs: [
-    { key: "price", label: "Çmimi i shitjes", unit: "money", currency: "ALL", value: 1200, origin: "verified", editable: false },
-    { key: "cost", label: "Kostoja për copë", unit: "money", currency: "ALL", value: 700, origin: "hypothetical", editable: true, min: 0, max: 3000, step: 10 }],
-  outputs: [
-    { key: "profit", label: "Fitimi bruto për copë", unit: "money", currency: "ALL", value: 500 },
-    { key: "margin", label: "Marzhi", unit: "percent", value: 41.7 }],
-  note: "Kostoja nuk ruhet në Agjenti: është vlera që jep ti." };
-const TARGET: Dataset = { shape: "calculation", provenance: at("synthetic.calculation"), label: "Objektivi i shitjeve për dhjetorin", calculator: "sales_target",
-  inputs: [
-    { key: "sold", label: "Shitur deri sot (ALL)", unit: "money", currency: "ALL", value: 186000, origin: "verified", editable: false },
-    { key: "target", label: "Objektivi i muajit", unit: "money", currency: "ALL", value: 300000, origin: "hypothetical", editable: true, min: 0, max: 1000000, step: 5000 },
-    { key: "days", label: "Ditë të mbetura", unit: "count", value: 19, origin: "verified", editable: false }],
-  outputs: [
-    { key: "remaining", label: "Mbetet për t’u shitur", unit: "money", currency: "ALL", value: 114000 },
-    { key: "per_day", label: "Në ditë", unit: "money", currency: "ALL", value: 6000 },
-    { key: "reached", label: "Arritur", unit: "percent", value: 62 }],
-  note: "Vetëm porositë në ALL; porositë në EUR janë një matje më vete." };
-const QUANTITY: Dataset = { shape: "calculation", provenance: at("synthetic.calculation"), label: "Oferta për sasi: “Kornizë druri”", calculator: "quantity_price",
-  inputs: [
-    { key: "unit_price", label: "Çmimi për copë", unit: "money", currency: "ALL", value: 900, origin: "verified", editable: false },
-    { key: "quantity", label: "Sasia", unit: "count", value: 20, origin: "hypothetical", editable: true, min: 1, max: 200, step: 1 },
-    { key: "percent", label: "Zbritja për sasinë", unit: "percent", value: 10, origin: "hypothetical", editable: true, min: 0, max: 40, step: 1 }],
-  outputs: [
-    { key: "total", label: "Totali", unit: "money", currency: "ALL", value: 16200 },
-    { key: "saved", label: "Kursimi i klientit", unit: "money", currency: "ALL", value: 1800 }] };
+const P1 = "5e7e7e7e-0000-4000-8000-000000000201", P5 = "5e7e7e7e-0000-4000-8000-000000000205";
+const verified = (value: number, ref?: { type: "product"; id: string }) => ({ value, source: "verified" as const, ...(ref ? { ref } : {}) });
+const supposed = (value: number | null) => ({ value, source: "hypothetical" as const });
+// The production descriptor (calculation-reader.ts) and the production adapter to the protocol (action-datasets.ts),
+// with the shared calculators: only the numbers are invented.
+const DISCOUNT_CALC = describeCalculation("discount", "ALL", { price: verified(2400, { type: "product", id: P1 }), percent: supposed(15) },
+  { operation: "product.edit", field: "price_amount", output: "discounted_price", target: P1 });
+const DISCOUNT: Dataset = calculationDataset(DISCOUNT_CALC, at("synthetic.calculation"), "Puzzle me personazhe");
+const MARGIN: Dataset = calculationDataset(describeCalculation("margin", "ALL", { price: verified(1200, { type: "product", id: P5 }), cost: supposed(700) }), at("synthetic.calculation"), "Kupë me foto");
+const TARGET: Dataset = calculationDataset(describeCalculation("target", "ALL", { target: supposed(300000), achieved: verified(186000), average_order: verified(2514.86), unit_price: supposed(null) }), at("synthetic.calculation"));
+const QUANTITY: Dataset = calculationDataset(describeCalculation("quote", "ALL", { quantity: supposed(20), unit_price: verified(900, { type: "product", id: P1 }), percent: supposed(10) }), at("synthetic.calculation"), "Kornizë druri");
+/** The signed descriptors the live reply would carry, here unsigned: the lab's adapter never sends them anywhere. */
+export const LAB_CALCULATIONS: Record<string, CalculationDescriptor> = { discount: DISCOUNT_CALC };
 
-const CURRENCIES = [{ value: "ALL", label: "Lekë (ALL)" }, { value: "EUR", label: "Euro (EUR)" }, { value: "USD", label: "Dollarë (USD)" }];
-const PRODUCT_FORM: Dataset = { shape: "form", provenance: at("synthetic.operation_form"), label: "Produkt i ri", operation: "product.create", submit: "Shiko produktin para ruajtjes",
-  fields: [
-    { key: "name", label: "Emri", type: "text", required: true, value: "Kalendar 2027", maxLength: 160 },
-    { key: "description", label: "Përshkrimi", type: "multiline", required: false, value: "Kalendar muri me 12 foto të personalizuara.", maxLength: 2000 },
-    { key: "price_amount", label: "Çmimi", type: "money", required: false, currency: "ALL", value: 1500, min: 0 },
-    { key: "currency", label: "Monedha", type: "currency", required: false, value: "ALL", options: CURRENCIES },
-    { key: "is_active", label: "Publiko menjëherë (Agjenti e ofron)", type: "checkbox", required: false, value: false,
-      help: "Pa e shënuar, produkti ruhet si draft." }] };
-const KNOWLEDGE_FORM: Dataset = { shape: "form", provenance: at("synthetic.operation_form"), label: "Njohuri e re", operation: "knowledge.save", submit: "Shiko njohurinë",
-  fields: [
-    { key: "title", label: "Titulli", type: "text", required: true, value: "Orari për festat", maxLength: 160 },
-    { key: "body", label: "Përmbajtja", type: "multiline", required: true, value: "", maxLength: 4000, help: "Çfarë duhet t’u thotë Agjenti klientëve." },
-    { key: "is_active", label: "Aktive (Agjenti e përdor)", type: "checkbox", required: false, value: true }] };
-const PRICE_FORM: Dataset = { shape: "form", provenance: at("synthetic.operation_form"), label: "Ndrysho çmimin", operation: "product.edit", submit: "Shiko ndryshimin",
-  fields: [
-    { key: "id", label: "Produkti", type: "entity", required: true, value: "5e7e7e7e-0000-4000-8000-000000000201",
-      options: [{ value: "5e7e7e7e-0000-4000-8000-000000000201", label: "Puzzle me personazhe" }, { value: "5e7e7e7e-0000-4000-8000-000000000205", label: "Kupë me foto" }] },
-    { key: "price_amount", label: "Çmimi i ri", type: "money", required: true, currency: "ALL", value: 2600, min: 0 }] };
+const CURRENCIES = ["ALL", "EUR", "USD"];
+// The production form descriptor (operation-forms.ts, from the operation catalog) and adapter (action-datasets.ts).
+const PRODUCT_FORM: Dataset = formDataset(operationForm("product.create", { name: "Kalendar 2027", description: "Kalendar muri me 12 foto të personalizuara.", price_amount: 1500, currency: "ALL", is_active: false }, { currencies: CURRENCIES }), at("synthetic.operation_form"));
+const KNOWLEDGE_FORM: Dataset = formDataset(operationForm("knowledge.save", { title: "Orari për festat", is_active: true }, { currencies: [] }), at("synthetic.operation_form"));
+const PRICE_FORM: Dataset = formDataset(operationForm("product.edit", { name: "Puzzle me personazhe", price_amount: "2600.00", currency: "ALL", is_active: true }, { currencies: CURRENCIES, target: P1 }), at("synthetic.operation_form"));
 /** Every other kind of field, so the lab shows each one the protocol allows. */
 const CAMPAIGN_FORM: Dataset = { shape: "form", provenance: at("synthetic.operation_form"), label: "Fusha të tjera të formularit", operation: "service.save",
   fields: [
@@ -98,14 +66,14 @@ const ok: ActionScript = { live: true, prepare: "preview", confirm: "completed",
 
 export const ACTION_REPLIES: LabActionReply[] = [
   { key: "b1_discount", title: "4b · 1 Rrëshqitës zbritjeje", question: "Sa del çmimi i puzzle-it me 15% zbritje?", offer: { discount: DISCOUNT }, script: ok,
-    note: "Çmimi është i verifikuar, përqindja e supozuar. Rrëshqitësi dhe fusha numerike janë e njëjta vlerë; rezultati llogaritet nga regjistri (këtu: llogaritës SINTETIK).",
+    note: "Çmimi është i verifikuar, përqindja e supozuar. Rrëshqitësi dhe fusha numerike janë e njëjta vlerë; rezultati llogaritet nga regjistri i përbashkët (lib/calculations), si në Asistent.",
     message: "Me 15% zbritje, puzzle-i del 2 040 ALL.", composition: one("discount", "calculator") },
   { key: "b2_margin", title: "4b · 2 Marzhi me kosto të ndryshueshme", question: "Sa fitoj për një kupë nëse kostoja është 700 lekë?", offer: { margin: MARGIN }, script: ok,
     note: "Kostoja është e pronarit (hipotetike). Kosto mbi çmimin jep fitim negativ; çmim zero jep marzh të padisponueshëm.",
     message: "Me kosto 700 ALL, fitimi bruto është 500 ALL për copë.", composition: one("margin", "calculator") },
-  { key: "b3_target", title: "4b · 3 Objektivi i shitjeve", question: "Sa duhet të shes në ditë për të arritur 300 mijë këtë muaj?", offer: { target: TARGET }, script: ok,
-    note: "Shitjet dhe ditët janë të verifikuara; objektivi ndryshohet. Shënimi i monedhës është i lexuesit.",
-    message: "Të mbeten 114 000 ALL, rreth 6 000 ALL në ditë.", composition: one("target", "calculator") },
+  { key: "b3_target", title: "4b · 3 Objektivi i shitjeve", question: "Sa porosi më duhen për të arritur 300 mijë këtë muaj?", offer: { target: TARGET }, script: ok,
+    note: "Vlera e porosive dhe mesatarja janë të verifikuara (analitika); objektivi ndryshohet. Çmimi për njësi mungon: rezultati i tij mbetet i padisponueshëm, pa u shpikur.",
+    message: "Të mbeten 114 000 ALL, rreth 46 porosi me vlerën mesatare të këtij muaji.", composition: one("target", "calculator") },
   { key: "b4_quantity", title: "4b · 4 Çmimi për sasi", question: "Sa del oferta për 20 korniza me 10% zbritje?", offer: { quantity: QUANTITY }, script: ok,
     note: "Dy hyrje të ndryshueshme. Asnjë veprim: oferta nuk ndryshon asgjë te biznesi.",
     message: "20 korniza me 10% zbritje dalin 16 200 ALL.", composition: one("quantity", "calculator") },
@@ -115,9 +83,9 @@ export const ACTION_REPLIES: LabActionReply[] = [
   { key: "b6_knowledge_form", title: "4b · 6 Formular njohurie", question: "Dua të shtoj orarin e festave te njohuritë.", offer: { knowledge: KNOWLEDGE_FORM }, script: ok,
     note: "Përmbajtja është e detyrueshme: shfletuesi e kërkon para dërgimit, serveri vendos.",
     message: "Shkruaj orarin; e shikon para se të ruhet.", composition: one("knowledge", "form") },
-  { key: "b7_validation", title: "4b · 7 Gabim validimi nga serveri", question: "Shto produktin me çmim negativ.", script: { ...ok, prepare: "refuse", refusal: "Çmimi duhet të jetë 0 ose më shumë." },
-    offer: { product: { ...PRODUCT_FORM, fields: (PRODUCT_FORM as Extract<Dataset, { shape: "form" }>).fields.map(f => f.key === "price_amount" ? { ...f, value: -100, min: undefined } : f) } },
-    note: "Serveri refuzon hyrjen: mesazhi i tij shfaqet, formulari mbetet draft me vlerat e pronarit. Asnjë rregull i dytë validimi në klient.",
+  { key: "b7_validation", title: "4b · 7 Gabim validimi nga serveri", question: "Shto një produkt me emrin A.", script: { ...ok, prepare: "refuse", refusal: "Vendos emrin e produktit (të paktën 2 karaktere)." },
+    offer: { product: { ...PRODUCT_FORM, fields: (PRODUCT_FORM as Extract<Dataset, { shape: "form" }>).fields.map(f => f.key === "name" ? { ...f, value: "A" } : f) } },
+    note: "Shfletuesi lejon dërgimin; serveri e refuzon me mesazhin e shkruesit të produkteve. Formulari mbetet draft me vlerat e pronarit. Asnjë rregull i dytë validimi në klient.",
     message: "Plotësova formularin.", composition: one("product", "form") },
   { key: "b8_preview", title: "4b · 8 Paraqitja e ndryshimit të çmimit", question: "Ndrysho çmimin e puzzle-it në 2600.", offer: { price: PRICE_FORM }, script: ok,
     note: "Pas dërgimit serveri kthen pamjen para → pas; hapet dialogu ekzistues (ConfirmationDialog). Mbyllja e tij e lë si të anuluar.",
@@ -139,7 +107,7 @@ export const ACTION_REPLIES: LabActionReply[] = [
     note: "Bileta sintetike vlen 5 sekonda (në Asistent: 10 minuta nga serveri). Pas skadimit nuk konfirmohet; përgatitet përsëri.",
     message: "Shiko ndryshimin e çmimit.", composition: one("price", "form") },
   { key: "b14_history", title: "4b · 14 Veprim historik", question: "Ndrysho çmimin e puzzle-it në 2600.", offer: { price: PRICE_FORM, discount: DISCOUNT }, script: { ...ok, live: false },
-    note: "E njëjta përgjigje e lexuar nga historiku: formulari pa butona, llogaritësi pa veprim. Rezultati i vërtetë është mesazhi i ruajtur i konfirmimit.",
+    note: "E njëjta përgjigje e lexuar nga historiku: formulari pa butona, llogaritësi me vlerat e serverit pa kontrolle dhe pa veprim. Rezultati i vërtetë është mesazhi i ruajtur i konfirmimit.",
     message: "Shiko ndryshimin e çmimit.", composition: { root: "s", components: [{ id: "s", type: "stack", direction: "vertical", children: ["f", "c"] },
       { id: "f", type: "form", data: "price" }, { id: "c", type: "calculator", data: "discount" }] } },
   { key: "b15_calc_action", title: "4b · 15 Nga llogaritja te veprimi", question: "Sa del me 20% zbritje? Nëse më pëlqen, ndryshoje.", offer: { discount: DISCOUNT }, script: ok,

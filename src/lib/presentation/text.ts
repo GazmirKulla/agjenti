@@ -20,12 +20,15 @@ export const FORM_NOTICE = "Formular: asgjë nuk ndryshon pa parë ndryshimin dh
 export const calculationBasis = (d: DatasetOf<"calculation">) =>
   d.inputs.every(i => i.origin === "verified") ? "me të dhëna të verifikuara" : "llogaritje hipotetike";
 /** A form field's starting value as text: a choice by its label, a range as from–to, nothing as "bosh". */
-export function fieldValueText(f: DatasetOf<"form">["fields"][number]): string {
+export function fieldValueText(f: DatasetOf<"form">["fields"][number], form?: DatasetOf<"form">): string {
   const v = f.value;
   if (v === undefined || v === null || v === "") return "bosh";
   if (typeof v === "boolean") return v ? "po" : "jo";
   if (f.options) return f.options.find(o => o.value === v)?.label ?? String(v);
-  if (f.type === "money") return formatValue(v, "money", f.currency);
+  if (f.type === "money") {
+    const chosen = f.currencyField ? form?.fields.find(x => x.key === f.currencyField)?.value : undefined;
+    return formatValue(v, "money", f.currency ?? (typeof chosen === "string" ? chosen : undefined));
+  }
   if (f.type === "date") return formatValue(v, "date");
   if (f.type === "date_range" && typeof v === "string") return v.split("/").map(d => formatValue(d, "date")).join(" – ");
   return String(v);
@@ -177,7 +180,7 @@ function componentText(component: Component, surface: Surface, out: string[], go
     case "form": {
       const d = data as DatasetOf<"form">;
       out.push(d.label);
-      d.fields.forEach(f => out.push(`${f.label}${f.required ? " (e detyrueshme)" : ""}: ${fieldValueText(f)}`));
+      d.fields.forEach(f => out.push(`${f.label}${f.required ? " (e detyrueshme)" : ""}: ${fieldValueText(f, d)}`));
       return void out.push(FORM_NOTICE);
     }
   }
