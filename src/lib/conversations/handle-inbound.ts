@@ -1,4 +1,5 @@
 import { escalationMessage } from "./escalation-message";
+import { productInterestEvents, recordProductInterest } from "./product-interest";
 import { reviewMarketingPreference } from "@/lib/campaigns/preference";
 import { notifyStaffOfUnhappyCustomer } from "./escalation";
 import { notifyOwnersOfKnowledgeGap } from "./knowledge-requests";
@@ -195,6 +196,12 @@ export async function handleInboundMessage(
   if (change) await recordCapabilityEvents([{ businessId, capability: "customer.message_correction", mode: "live", conversationId,
     point: "applied", reason: change.kind }]);
   await commitTurn(job, businessId, conversationId, read.revision, turn, stored.storedInbound);
+  // Committed: the products this turn showed, the customer pointed at by id, or began ordering (no model call).
+  const interestEvents = productInterestEvents({ presented: turn.presentedProducts,
+    referenced: context.references ? context.references.turn?.referencedProductIds : context.sharedMedia?.productIds,
+    previous: context.state, next: turn.nextState, interest: Boolean(turn.interest) });
+  if (interestEvents.length) await recordProductInterest(createServiceSupabase(), { businessId, conversationId,
+    messageId: stored.storedInbound.at(-1)?.id ?? null, jobId: job.id, at: new Date().toISOString(), events: interestEvents });
   // Persist the normal reply first. Optional acknowledgements never replace it
   // or turn a reaction persistence/provider failure into a message retry.
   // A suspended turn acknowledges nothing: no reaction either, while the owner is asked.
