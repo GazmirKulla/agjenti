@@ -78,3 +78,75 @@ types, constraints or labels.
 
 - No change to dashboard forms.
 - No second validation: the form shows the contract's constraints as hints, and the server's `prepareOperation` decides.
+
+## Implemented (presentation side)
+
+**Protocol** (`src/lib/presentation/protocol.ts`):
+- datasets `calculation` and `form`, and components `calculator` and `form`;
+- `ACCEPTS` binds each component to its own shape only.
+
+**Datasets:**
+- **`calculation`:**
+  - `calculator`: the registry id;
+  - inputs with value, unit, currency, `origin` (verified or hypothetical), `editable` and server bounds;
+  - the outputs the server computed;
+  - an optional `action {operation, label}`.
+- **`form`:**
+  - the registered `operation`, plus fields with `type` (text, multiline, number, money, currency, select, radio, checkbox, date, date_range or entity), `required`, starting `value`, `options`, `min`/`max`, `currency` and `maxLength`.
+  - No formula or code can be carried.
+
+**Validation** (`validate.ts`):
+- unique keys; money with currency;
+- bounds that hold the value;
+- choices only on choice kinds, and a starting value of the field's own kind;
+- the tenant, as for every dataset.
+
+**Composition contract** (`composition.ts`):
+- `calculator` and `form` are offered only when a dataset of their shape is offered;
+- `defaultComponent` places them.
+- No new model call.
+- `PRESENTATION_GUIDE` (`service.ts`) gains one sentence, sent only on attempts that offer datasets.
+
+**Text form** (`text.ts`):
+- inputs with their origin, the server's results, and "verified" or "hypothetical" (a result is as verified as its least verified input);
+- form fields with their starting values;
+- what the component does not do.
+- Tickets are never in a surface.
+
+**Lifecycle** (`action-lifecycle.ts`): the reducer runs
+- draft → preparing → prepared → executing → completed, failed, uncertain or expired;
+- prepared → cancelled or expired;
+- a refusal returns to draft.
+
+It also:
+- drops the prepared change on any edit;
+- ignores a preview that answers an older input;
+- sends one confirm.
+
+Its owner texts are shared with Aktiviteti (`proposed-action.tsx`).
+
+**Renderer:**
+- `presentation-actions.tsx` (`Calculator`, `OperationForm`):
+  - confirmation through the existing `ConfirmationDialog`; prepared changes shown with `PreviewChanges`;
+  - fields are native elements with `.field`, `.form-label` and `.btn`; styles use the `--ui-*` tokens, with 44 px controls on mobile.
+- `action-adapter.tsx`: the one seam (`calculate`, `prepare`, `confirm`) and `live`.
+  - Without a provider, or for a reply read from history, forms are read-only and the calculator's action is inactive.
+
+**Lab:** `/lab/presentation`, "Llogaritje dhe formularë", 16 cases plus a field appendix.
+- They run through `composedSurface`, `formatOwnerReply` and `AssistantMessageBody`, with a SINTETIK adapter (`lab-actions-adapter.ts`).
+- Its calculators are lab fixtures, not the business formulas.
+
+## Contract reconciliation (open until the CLI contract is published)
+
+| CLI assessment | This branch | To settle at integration |
+|---|---|---|
+| Reader `calculation` returns a `records` dataset | A dedicated `calculation` shape (inputs with origin, editable and bounds; outputs) | Records cannot carry editability, bounds or origin per input. Proposal: the reader returns this shape |
+| `signCalculation` descriptor recorded like `queries` | `PrepareRequest {kind: "calculation", operation, dataset, values}` | The surface carries the descriptor (e.g. `calculations[dataset]`), and the panel's adapter adds it to the request |
+| `operation-forms.ts`: type, required and options per field | `form` dataset field shape above | Map its field metadata into this shape; options for entity fields are read by the server |
+| `POST /api/business-assistant/operation` → `{preview, token}` | `adapter.prepare` → `{ok, prepared: {preview, token, expiresAt?}}` or `{ok: false, message}` | The route should also return the ticket's expiry and a structured refusal |
+| Execution stays `mode: "confirm"` | `adapter.confirm` → `{status: completed, failed, uncertain or expired, message}` | Confirm errors today are text only. A structured status is needed: without it the panel can only report "uncertain", never "failed: nothing changed" |
+| `lib/calculations` pure functions | `adapter.calculate(calculator, values)` | The panel's adapter imports the registry; the lab fixtures are then removed |
+
+**Not wired in the panel on this branch:**
+- The panel renders no `ActionProvider`, so every calculator and form there is read-only, and production offers no such dataset yet.
+- Wiring it needs the CLI route and the confirm status above. That is one adapter in `panel.tsx`; `live` = the newest reply received in this page.

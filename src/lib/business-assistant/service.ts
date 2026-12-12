@@ -266,7 +266,8 @@ const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read:
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
   + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
-  + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows.";
+  + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows. "
+  + "A calculation dataset is shown with a calculator (the owner changes its editable inputs; its formula is the server's), a form dataset with a form (the owner fills it, then sees the change before confirming): place them only when offered, next to the prose that explains them, and never present a hypothetical result as the business's figure.";
 
 /** Phase 3 controls, offered only while interactions are on. The model chooses them; none is added by default. */
 const CONTROLS_GUIDE = "Controls are optional and few: adjust (period, compare, limit) only on a component bound to an adjustable dataset when the owner may want another period or comparison of it; "

@@ -86,6 +86,34 @@ function checkDataset(name: string, dataset: Dataset, businessId: string, issues
     if ([...measures.values()].some(c => new Set(c).size !== c.length)) issues.push({ code: "measure_invalid", at: name });
     if (dataset.groups && new Set(dataset.groups.map(g => g.key)).size !== dataset.groups.length) issues.push({ code: "group_unknown", at: name });
   }
+  if (dataset.shape === "calculation") {
+    const all = [...dataset.inputs, ...dataset.outputs];
+    if (new Set(all.map(v => v.key)).size !== all.length) issues.push({ code: "calculation_invalid", at: name });
+    if (all.some(v => v.unit === "money" && !v.currency)) issues.push({ code: "money_without_currency", at: name });
+    // The server's bounds hold the value it gave: a slider never starts outside them or with them reversed.
+    for (const input of dataset.inputs) if ((input.min !== undefined && input.max !== undefined && input.min > input.max)
+      || (input.min !== undefined && input.value < input.min) || (input.max !== undefined && input.value > input.max))
+      issues.push({ code: "bounds_invalid", at: `${name}.${input.key}` });
+  }
+  if (dataset.shape === "form") {
+    if (new Set(dataset.fields.map(f => f.key)).size !== dataset.fields.length) issues.push({ code: "form_invalid", at: name });
+    for (const f of dataset.fields) {
+      const at = `${name}.${f.key}`;
+      const choices = f.type === "select" || f.type === "radio" || f.type === "currency" || f.type === "entity";
+      if (choices && !f.options?.length) issues.push({ code: "options_missing", at });
+      if (!choices && f.options) issues.push({ code: "options_unexpected", at });
+      if (f.options && new Set(f.options.map(o => o.value)).size !== f.options.length) issues.push({ code: "options_invalid", at });
+      if (f.type === "money" && !f.currency) issues.push({ code: "money_without_currency", at });
+      if (f.min !== undefined && f.max !== undefined && f.min > f.max) issues.push({ code: "bounds_invalid", at });
+      // The starting value is of the field's kind, and a choice is one of its options.
+      const v = f.value;
+      if (v === undefined || v === null) continue;
+      const fits = f.type === "checkbox" ? typeof v === "boolean"
+        : f.type === "number" || f.type === "money" ? typeof v === "number"
+        : typeof v === "string" && (!choices || Boolean(f.options?.some(o => o.value === v)));
+      if (!fits) issues.push({ code: "value_invalid", at });
+    }
+  }
   if (dataset.shape === "checklist" && new Set(dataset.items.map(i => i.key)).size !== dataset.items.length) issues.push({ code: "checklist_invalid", at: name });
   if (dataset.shape === "graph") {
     const nodes = new Set(dataset.nodes.map(n => n.key));

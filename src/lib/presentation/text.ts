@@ -12,6 +12,24 @@ const CHECK_MARK = { done: "✓", pending: "○", unknown: "?", suggested: "＋"
 const CHECK_TEXT = { done: "kryer", pending: "në pritje", unknown: "gjendje e panjohur", suggested: "sugjerim i AI-së, jo hap" } as const;
 const ORIGIN_TEXT = { published: "Procesi i publikuar i biznesit", system: "Cikli i paracaktuar i platformës", illustrative: "Shpjegim ilustrues, jo konfigurimi i biznesit" } as const;
 export const TEXT_MAX = 8000;
+/** Phase 4b: how the owner reads where an input comes from, and what a calculation or a form is (and is not). */
+export const INPUT_ORIGIN_TEXT = { verified: "nga të dhënat e biznesit", hypothetical: "vlerë e supozuar" } as const;
+export const CALCULATION_NOTICE = "Llogaritje: nuk ndryshon asgjë te biznesi.";
+export const FORM_NOTICE = "Formular: asgjë nuk ndryshon pa parë ndryshimin dhe pa e konfirmuar.";
+/** A result is as verified as its least verified input. */
+export const calculationBasis = (d: DatasetOf<"calculation">) =>
+  d.inputs.every(i => i.origin === "verified") ? "me të dhëna të verifikuara" : "llogaritje hipotetike";
+/** A form field's starting value as text: a choice by its label, a range as from–to, nothing as "bosh". */
+export function fieldValueText(f: DatasetOf<"form">["fields"][number]): string {
+  const v = f.value;
+  if (v === undefined || v === null || v === "") return "bosh";
+  if (typeof v === "boolean") return v ? "po" : "jo";
+  if (f.options) return f.options.find(o => o.value === v)?.label ?? String(v);
+  if (f.type === "money") return formatValue(v, "money", f.currency);
+  if (f.type === "date") return formatValue(v, "date");
+  if (f.type === "date_range" && typeof v === "string") return v.split("/").map(d => formatValue(d, "date")).join(" – ");
+  return String(v);
+}
 
 function recordLines(dataset: DatasetOf<"records">, fields: string[], rows: string[] | undefined) {
   const picked = rows ? rows.map(h => dataset.rows.find(r => r.handle === h)!) : dataset.rows;
@@ -146,6 +164,21 @@ function componentText(component: Component, surface: Surface, out: string[], go
         if (text) out.push(text);
       }
       return;
+    }
+    case "calculator": {
+      // The values as the server computed them when it answered: a change made in the panel is not part of the record.
+      const d = data as DatasetOf<"calculation">;
+      out.push(`${d.label} (${calculationBasis(d)})`);
+      d.inputs.forEach(i => out.push(`${i.label}: ${formatValue(i.value, i.unit, i.currency)} (${INPUT_ORIGIN_TEXT[i.origin]})`));
+      d.outputs.forEach(o => out.push(`= ${o.label}: ${formatValue(o.value, o.unit, o.currency)}`));
+      if (d.note) out.push(d.note);
+      return void out.push(CALCULATION_NOTICE);
+    }
+    case "form": {
+      const d = data as DatasetOf<"form">;
+      out.push(d.label);
+      d.fields.forEach(f => out.push(`${f.label}${f.required ? " (e detyrueshme)" : ""}: ${fieldValueText(f)}`));
+      return void out.push(FORM_NOTICE);
     }
   }
 }

@@ -56,6 +56,10 @@ export function compositionContract(offer: Offer, options: { figure?: boolean } 
   add("progress", data => z.strictObject({ id, type: z.literal("progress"), data }));
   add("timeline", data => z.strictObject({ id, type: z.literal("timeline"), data }));
   add("diagram", data => z.strictObject({ id, type: z.literal("diagram"), data }));
+  // Phase 4b: a calculation or a form the server offered for this turn. The model places it; its inputs, formula,
+  // fields and operation are the server's, so the contract has nothing else to fill.
+  add("calculator", data => z.strictObject({ id, type: z.literal("calculator"), data }));
+  add("form", data => z.strictObject({ id, type: z.literal("form"), data }));
   if (e.handles && e.fields) {
     const rows = z.array(z.enum(e.handles)), fields = z.array(z.enum(e.fields)), field = z.enum(e.fields);
     add("table", data => z.strictObject({ id, type: z.literal("table"), data, fields, rows: rows.nullable(), sort: z.boolean().nullable(), filter: z.boolean().nullable(), adjust }));
@@ -185,6 +189,8 @@ export function defaultComponent(id: string, data: string, dataset: Dataset): Co
     case "steps": return { id, type: "timeline", data };
     case "graph": return { id, type: "diagram", data };
     case "checklist": return { id, type: "checklist", data };
+    case "calculation": return { id, type: "calculator", data };
+    case "form": return { id, type: "form", data };
   }
 }
 

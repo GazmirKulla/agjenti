@@ -1,0 +1,44 @@
+/* Phase 4b: calculator, form and action state inside a reply. Sizes from the --ui-* tokens; controls are the shared .field/.btn. */
+.presentation-calculator, .presentation-form { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--paper); }
+.presentation-calculator > header { display: flex; align-items: start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.presentation-calculator h3, .presentation-form h3 { margin: 0; font-size: var(--ui-section-title); font-weight: 650; }
+.presentation-calc-inputs { display: grid; gap: 12px; }
+.presentation-calc-input { display: grid; gap: 4px; min-width: 0; }
+.presentation-calc-input label, .presentation-form-field > label { font-size: var(--ui-text-sm); font-weight: 600; }
+.presentation-calc-input small, .presentation-form small { font-weight: 400; color: var(--ink-muted); font-size: var(--ui-text-xs); }
+.presentation-calc-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.presentation-calc-control > input[type="range"] { width: 100%; min-width: 0; accent-color: var(--accent); }
+.presentation-calc-number { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.presentation-calc-number > .field { width: 9.5em; max-width: 100%; text-align: end; font-variant-numeric: tabular-nums; }
+.presentation-calc-number > span { color: var(--ink-muted); font-size: var(--ui-text-sm); }
+.presentation-calc-outputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.presentation-calc-outputs > div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--line) 30%, transparent); }
+.presentation-calc-outputs dt { font-size: var(--ui-text-xs); color: var(--ink-muted); }
+.presentation-calc-outputs dd { margin: 0; font-size: var(--ui-section-title); font-weight: 650; font-variant-numeric: tabular-nums; }
+.presentation-calc-outputs dd[data-negative] { color: var(--danger); }
+.presentation-calc-reset { justify-self: start; }
+.presentation-badge[data-tone="warning"] { border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); color: var(--warning); }
+.presentation-badge[data-tone="success"] { border-color: color-mix(in srgb, var(--success) 45%, var(--line)); color: var(--success); }
+.presentation-form-field { display: grid; gap: 4px; min-width: 0; }
+.presentation-form-field > .field, .presentation-form-field > textarea.field { width: 100%; }
+.presentation-form-check { display: flex; align-items: center; gap: 8px; font-size: var(--ui-text-sm); flex-wrap: wrap; }
+.presentation-form-choices { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--ui-text-sm); }
+.presentation-form-range { display: flex; flex-wrap: wrap; gap: 8px; }
+.presentation-form-range > .field { flex: 1 1 140px; min-width: 0; }
+.presentation-form[data-readonly] dl { display: grid; gap: 4px; margin: 0; }
+.presentation-form[data-readonly] dl > div { display: flex; gap: 8px; font-size: var(--ui-text-sm); }
+.presentation-form[data-readonly] dt { color: var(--ink-muted); }
+.presentation-form[data-readonly] dd { margin: 0; }
+.presentation-action { display: grid; gap: 8px; justify-items: start; }
+.presentation-action-state { margin: 0; font-size: var(--ui-text-sm); }
+.presentation-action-phase { display: inline-block; margin-inline-end: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--ui-text-xs); font-weight: 600; }
+.presentation-action[data-phase="completed"] .presentation-action-phase { color: var(--success); }
+.presentation-action:is([data-phase="failed"], [data-phase="uncertain"]) .presentation-action-phase { color: var(--danger); }
+.presentation-action-error { margin: 0; color: var(--danger); font-size: var(--ui-text-sm); }
+.presentation-action-prepared { display: grid; gap: 8px; width: 100%; }
+.presentation-calculator :is(input, select, button, textarea):focus-visible, .presentation-form :is(input, select, button, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .presentation-calculator :is(.field, .btn), .presentation-form :is(.field, .btn) { min-height: 44px; }
+  .presentation-calc-control > input[type="range"] { min-height: 44px; }
+  .presentation-calc-control { grid-template-columns: 1fr; }
+}
