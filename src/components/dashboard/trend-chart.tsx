@@ -6,6 +6,6 @@ export function TrendChart({ data }: { data: { date: string; conversations: numb
   return <DataChart data={{ title: "Biseda dhe porosi të krijuara në 7 ditët e fundit", kind: "line",
     categories: data.map(d => ({ key: d.date, label: shortDate(d.date.slice(0, 10)) })),
     series: [{ key: "conversations", label: "Biseda", values: data.map(d => d.conversations) },
-      { key: "orders", label: "Porosi", values: data.map(d => d.orders) }],
+      { key: "orders", label: "Porosi të krijuara", values: data.map(d => d.orders) }],
   }} />;
 }

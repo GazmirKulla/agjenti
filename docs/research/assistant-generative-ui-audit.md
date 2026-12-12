@@ -1646,3 +1646,72 @@ bars and sections); the model's own text is not checked for a currency it omits 
 question at Zana now takes the planner's calls instead of the shortcut (latency not measured).
 
 **Next:** Phase 4 not started.
+
+### 19.24 Canonical metrics, product interest, entity readers and view continuity (2026-12-12) [V locally; not in production]
+
+Branch `feat/assistant-entity-intelligence` from main 4e163f66. Contract for Desktop:
+`docs/research/assistant-phase4-entity-contract.md`. No shared protocol file changed. No production write, migration,
+switch change or paid call.
+
+**A. Canonical order metrics (20261220120000, additive).**
+
+| Path | Before | After |
+|---|---|---|
+| Raportet, Assistant order chart, composed report (`business_report`) | every record created, "Porosi të krijuara" | `placedOrders` (confirmed + submitted), "Porosi të bëra"; awaiting reconciliation and draft/failed per day apart; `orders` kept for older code |
+| Briefing | every status | confirmed + submitted, "Porosi të bëra" |
+| Home orders card | non-draft rows of a read capped at 1000, failed and awaiting included; value summed in the browser with an EUR fallback | `assistant_analytics` orders.value: count and value per currency in the database; "kërkojnë kontroll" stays the operational count of failed + awaiting |
+| Business page activity trend | every record, "Porosi" | unchanged count, named "Porosi të krijuara" |
+
+The consistency test (18 checks) fails 5 before the migration and passes after. Known and left as is:
+- **Order search summary:** reads up to 5 000 rows but receives at most 1 000. It already says "partial" instead of
+  undercounting.
+
+**B. Product interest (20261220130000).**
+- **Source:** recorded from the committed customer-agent turn, without a model call:
+  - `presented`: the reply's catalog references;
+  - `referenced`: matched by id;
+  - `requested`: an order process began for the product.
+- **Writer:** `record_product_interest`, service_role only, idempotent per customer message. It checks the tenant for
+  the conversation, the message and each product.
+- **Coverage:** starts at the migration (`assistant_record_coverage`).
+- **Metrics:** `products.presented`, `products.referenced` and `products.requested`, as distinct customers.
+- **Not counted:**
+  - products named only in words (that needs a model, or text matching, which is not allowed);
+  - conversion and causation.
+- **Tests:** SQL 28/28, covering the writer's refusals, retry idempotency, distinct customers, renamed, archived and
+  deleted products, coverage, tenant isolation and privileges.
+
+**C. Entity readers:**
+- **`product_detail`:** reads the product, then its numbers through `runAnalytics` (units ordered and the interest
+  classes, over 30 days).
+- **`customer_detail`:**
+  - the record, with the display name only;
+  - which contact fields the customer declared, never the values;
+  - the latest interest, labelled as an AI interpretation;
+  - orders placed per currency over 12 months.
+- **`workflow`:** the own published workflow, else the automatic process, read without storing a version; each flow
+  becomes a graph.
+- **`readiness`:** each capability as a step.
+- **Search adapters:** product, customer and order searches become records collections.
+
+Every built dataset is parsed by the protocol before it enters the offer.
+
+**D. View continuity.**
+- **What is sent:** `uiContext.activeView` carries the signed query, the dataset and the change.
+- **How it is checked:** by one check shared with the interaction route.
+- **What the planner gets:** the checked arguments only.
+- **Where the view never goes:** the stored turn context, the relation model, or the model's `uiContext`.
+- **Not done:** the client side, which belongs to Desktop.
+
+**Validation:**
+
+| Check | Result |
+|---|---|
+| Real-schema container (production DDL, no network) | consistency 18/18; product interest 28/28; golden 81/81; interest 27/27; monetary 28/28; switch 25/25 |
+| Rollback of both migrations | schema fingerprint and both function bodies equal production; re-applying twice passes |
+| Full suite | 4 457 tests |
+| TypeScript, ESLint (0 errors) | pass |
+| AIB smoke | 94 |
+| Clean worktree with real `node_modules`: `depcruise` and module pairs | no violations |
+| `next build` in the clean worktree | pass |
+| Characterization hashes with `input.readers` removed | identical to main (32 scenarios) |

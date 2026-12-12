@@ -32,7 +32,7 @@ it("formats exact verified numbers, distinguishes zero/unavailable/disabled and 
     metrics: { messages: { ...reading, count: 17 }, orders: reading, customers: { ...reading, status: "unavailable", count: null }, bookings: { ...reading, status: "disabled", count: null } },
     attention: { handoffs: reading, integrationFailures: reading }, unavailableMetrics: ["customers"] };
   expect(briefingAnswer(data, "en")).toContain("Incoming messages: 17");
-  expect(briefingAnswer(data, "sq")).toContain("Porosi të krijuara: 0");
+  expect(briefingAnswer(data, "sq")).toContain("Porosi të bëra: 0");
   expect(briefingAnswer(data, "en")).toContain("New CRM customers: Currently unavailable");
   expect(briefingAnswer(data, "en")).toContain("Bookings created: The module is not enabled or authorized.");
   expect(briefingSummary(data, "sq")).toContain("pjesshme");

@@ -196,6 +196,26 @@ export async function loadAutomaticVersion(businessId: string, { alongside }: { 
 }
 
 /**
+ * The automatic process as a graph and what is ready, for reading only (the Assistant's workflow and readiness readers):
+ * the same rule as loadAutomaticVersion, without storing a version. Null when it cannot be read.
+ */
+export async function automaticProcessPreview(businessId: string): Promise<{ readiness: AutomaticReadiness[]; graph: VisualGraphV2 | null } | null> {
+  try {
+    const facts = await readAutomaticFacts(businessId);
+    const readiness = automaticReadiness(facts);
+    return { readiness, graph: automaticGraph(readiness, facts) };
+  } catch {
+    return null;
+  }
+}
+
+/** What each automatic capability does, as the owner reads it (the agent and workflow pages show the same). */
+export const AUTOMATIC_CAPABILITY_LABELS: Record<AutomaticCapability, string> = {
+  orders: "Merr porosi", orderStatus: "Tregon statusin e porosisë", bookings: "Rezervon", bookingChanges: "Tregon, anulon ose zhvendos rezervimin e klientit",
+  handoff: "Ia kalon bisedën stafit",
+};
+
+/**
  * Whether the agent can carry out at least one process for this business: its own published workflow, or
  * an automatic capability that is ready. Null when it cannot be verified.
  */

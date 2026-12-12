@@ -23,12 +23,14 @@ it("is on only when the business's switch reads true; a failed read or a missing
 });
 
 it("composes the order report from the one report it read: totals against the period before, then the chart", () => {
-  const surface = orderReportSurface(business, report, 7, "bar")!;
+  const surface = orderReportSurface(business, { ...report, ordersDefinition: "placed" }, 7, "bar")!;
   expect(surface).not.toBeNull();
-  const reply = blockReply("14 porosi të krijuara në 7 ditët e fundit.", [surface], business);
+  const reply = blockReply("14 porosi të bëra në 7 ditët e fundit.", [surface], business);
   expect(reply.blocks).toHaveLength(1);
-  // The text form carries every value, with the change from the period before.
-  expect(reply.message).toContain("Porosi (7 ditë): 14 (+100% nga periudha e mëparshme)");
+  // The text form carries every value, with the change from the period before; orders are named by their definition.
+  expect(reply.message).toContain("Porosi të bëra (7 ditë): 14 (+100% nga periudha e mëparshme)");
+  // An older report function (records created, every status) keeps its own name.
+  expect(blockReply("x", [orderReportSurface(business, report, 7, "bar")!], business).message).toContain("Porosi të krijuara (7 ditë): 14");
   expect(reply.message).toContain("Mesazhe hyrëse (7 ditë): 35 (−50% nga periudha e mëparshme)");
   expect(reply.message).toContain("Klientë të rinj (7 ditë): 14 (±0% nga periudha e mëparshme)");
   expect(reply.message).toContain("25.11: 2");

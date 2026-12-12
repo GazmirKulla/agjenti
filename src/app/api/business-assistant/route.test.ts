@@ -80,9 +80,9 @@ it("passes the native request identity to read-only briefing without planning or
   expect(response.status).toBe(200);
   expect(m.briefing).toHaveBeenCalledWith("demo", "today", undefined, request);
   expect(await response.json()).toMatchObject({
-    message: expect.stringContaining("Porosi të krijuara: 2"),
+    message: expect.stringContaining("Porosi të bëra: 2"),
     blocks: expect.arrayContaining([expect.objectContaining({ type: "metrics", version: 1,
-      items: expect.arrayContaining([{ label: "Porosi të krijuara", value: 2, href: "/b/demo/inbox" }]) })]),
+      items: expect.arrayContaining([{ label: "Porosi të bëra", value: 2, href: "/b/demo/inbox" }]) })]),
   });
   expect(m.plan).not.toHaveBeenCalled(); expect(m.execute).not.toHaveBeenCalled();
 });
@@ -283,4 +283,19 @@ it("answers a chart question without reassessing or replacing the pending plan",
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ reportChart: true, recoveryContext: { page: "products" } });
   expect(m.reassess).not.toHaveBeenCalled(); expect(m.plan).not.toHaveBeenCalled(); expect(m.execute).not.toHaveBeenCalled();
+});
+
+it("a changed view goes to the planner only: never to the relation model or the stored context of the turn", async () => {
+  const activeView = { dataset: "an_1234abcd", query: { reader: "analytics", args: { metric: "orders.count", period: "this_month" }, signature: "a".repeat(64) }, change: { period: "last_n_days", days: 7 } };
+  const context = { page: "home", entryPoint: "home" };
+  expect((await POST(req({ mode: "plan", text: "Po krahasuar me periudhën e mëparshme?", context: { ...context, activeView } }))).status).toBe(200);
+  expect(m.plan).toHaveBeenCalledWith(expect.objectContaining({ businessId: "business" }), "Po krahasuar me periudhën e mëparshme?", [], { ...context, activeView });
+  // In a conversation, the relation check and the stored turn see the page context without the view.
+  m.plan.mockClear();
+  m.prior = { request: "Porositë këtë muaj", context };
+  requestRelation.mockResolvedValue(true);
+  expect((await POST(req({ mode: "plan", text: "Po krahasuar me periudhën e mëparshme?", conversationId: "11111111-1111-4111-8111-111111111111", revision: 1, context: { ...context, activeView } }))).status).toBe(200);
+  expect(requestRelation).toHaveBeenCalledWith("Po krahasuar me periudhën e mëparshme?", "Porositë këtë muaj", context);
+  for (const call of requestRelation.mock.calls) expect(JSON.stringify(call)).not.toContain("signature");
+  expect(m.plan.mock.calls.at(-1)?.[3]).toMatchObject({ activeView });
 });

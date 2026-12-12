@@ -118,7 +118,11 @@ async function counted<T>(access: Access, work: Promise<T>) {
 
 async function answerMessage(req: AssistantRequest, body: Body) {
   const history = readHistory(body);
-  const context = parseUIContext(body.context);
+  const parsed = parseUIContext(body.context);
+  // A changed view (Phase 3) goes only to the planner, which verifies it; it is never stored with the message, given to
+  // another model call or kept as a later turn's context.
+  const activeView = parsed?.activeView;
+  const context = parsed && withoutView(parsed);
   const answered = await answerOnboarding(req, body);
   if (answered) return answered;
   await assertAllowance(req.access);
@@ -128,8 +132,12 @@ async function answerMessage(req: AssistantRequest, body: Body) {
   const composed = await composedAnswersOn(req.access.businessId);
   const briefingPeriod = composed ? null : await briefingQuestion(body.text);
   if (briefingPeriod && !body.attachments?.length && !body.links?.length) return counted(req.access, answerBriefing(req, body, context, briefingPeriod));
-  return planMessage(req, body, history, context, composed);
+  return planMessage(req, body, history, context, composed, activeView);
 }
+
+type View = AssistantUIContext["activeView"];
+const withoutView = (context: AssistantUIContext): AssistantUIContext => { const { activeView: _view, ...rest } = context; void _view; return rest; };
+const withView = (context: AssistantUIContext | undefined, view: View) => context && view ? { ...context, activeView: view } : context;
 
 /**
  * A reply to an open onboarding question is stored as an answer; anything else in that
@@ -175,21 +183,21 @@ async function answerBriefing({ slug, request, access }: AssistantRequest, body:
     async (_history, prior) => ({ ...await atStage("briefing", answer), recoveryContext: prior?.context ?? context })));
 }
 
-async function planMessage(req: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined, composed = false) {
+async function planMessage(req: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined, composed = false, view?: View) {
   const assistantName = body.assistantName === undefined ? undefined : readPersonalAssistantName(body.assistantName);
   if (assistantName === null) throw new AssistantError("Emri i asistentit duhet të ketë 1–32 karaktere në një rresht.");
   if (body.pendingToken !== undefined && (typeof body.pendingToken !== "string" || body.pendingToken.length > 300000)) throw new AssistantError("Propozim i pavlefshëm.");
   if (body.links !== undefined && !Array.isArray(body.links)) throw new AssistantError("Linke të pavlefshme.");
   const links = [...new Set([...(body.links ?? []), ...linksInText(body.text)])];
   const materials = await resolveMaterials(body.attachments ?? [], links, req.access.userId, req.access.businessId);
-  if (body.conversationId) return counted(req.access, planInConversation(req, body, context, links, materials, assistantName, composed));
-  return planWithoutConversation(req, body, history, context, materials, assistantName, composed);
+  if (body.conversationId) return counted(req.access, planInConversation(req, body, context, links, materials, assistantName, composed, view));
+  return planWithoutConversation(req, body, history, context, materials, assistantName, composed, view);
 }
 
 type Prior = Parameters<Parameters<typeof persistedTurn>[3]>[1];
 type Preferences = Parameters<Parameters<typeof persistedTurn>[3]>[2];
 
-async function planInConversation({ slug, request, access }: AssistantRequest, body: Body, context: AssistantUIContext | undefined, links: string[], materials: AssistantMaterial[], assistantName: string | undefined, composed = false) {
+async function planInConversation({ slug, request, access }: AssistantRequest, body: Body, context: AssistantUIContext | undefined, links: string[], materials: AssistantMaterial[], assistantName: string | undefined, composed = false, view?: View) {
   return remindOnboarding(access, body.conversationId, await persistedTurn(access, body, {
     content: body.text.trim(), context, mode: "plan", readsUntilMarked: true,
     fingerprintData: [body.attachments ?? [], links],
@@ -202,7 +210,7 @@ async function planInConversation({ slug, request, access }: AssistantRequest, b
     // must not prevent preparing it or silently substitute its old selection.
     if (prior && !materials.length && await atStage("relation", () => isIndependentRequest(body.text.trim(), prior!.request, context))) { prior = undefined; preferences = {}; }
     const continued = prior ? await atStage("prior_plan", () => continuePriorPlan(access, prior!, context)) : { prior, context };
-    const result = await atStage("planner", () => planRequest(access, body.text.trim(), history, continued.context, body.pendingToken, materials, assistantName, continued.prior, preferences as Preferences));
+    const result = await atStage("planner", () => planRequest(access, body.text.trim(), history, withView(continued.context, view), body.pendingToken, materials, assistantName, continued.prior, preferences as Preferences));
     // The acknowledged write remains successful if refresh fails.
     if (result.saved) refreshDashboard(slug);
     return { ...result, recoveryContext: continued.context };
@@ -230,8 +238,9 @@ async function continuePriorPlan(access: Access, stored: NonNullable<Prior>, con
   return { prior, context: priorIds.length && !nextIds.length ? retainedContext : context };
 }
 
-async function planWithoutConversation({ slug, request, access }: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined, materials: AssistantMaterial[], assistantName: string | undefined, composed = false) {
+async function planWithoutConversation({ slug, request, access }: AssistantRequest, body: Body, history: History, plain: AssistantUIContext | undefined, materials: AssistantMaterial[], assistantName: string | undefined, composed = false, view?: View) {
   const text = body.text.trim();
+  const context = withView(plain, view);
   if (!materials.length && !body.pendingToken && !composed) {
     const chart = await reportChartQuestion(text, history);
     if (chart) return counted(access, orderChartReply(slug, chart, request));

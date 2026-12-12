@@ -7,8 +7,8 @@
  * businesses.assistant_surfaces). Off, or if the surface does not pass validation, the reply keeps its version 1 chart.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ReportDay, ReportRange } from "@/lib/reports/model";
-import { metricChart, summarize } from "@/lib/reports/model";
+import type { OrdersDefinition, ReportDay, ReportRange } from "@/lib/reports/model";
+import { metricChart, ORDERS_LABEL, summarize } from "@/lib/reports/model";
 import { SURFACE_VERSION, type Surface } from "@/lib/presentation/protocol";
 import { readSurface } from "@/lib/presentation/validate";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -51,7 +51,7 @@ export async function composedAnswersOn(businessId: string): Promise<boolean> {
 export const surfacesOn = (businessId: string) => surfacesEnabled(createServiceSupabase(), businessId);
 
 /** coveredFrom: since when the business's records exist (its creation, the analytics coverage rule); absent, all days count. */
-type Report = { days: ReportDay[]; timezone: string; generatedAt: string; coveredFrom?: string | null };
+type Report = { days: ReportDay[]; timezone: string; generatedAt: string; coveredFrom?: string | null; ordersDefinition?: OrdersDefinition };
 
 /** The business's own day an instant falls on. */
 const localDay = (instant: string, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(instant));
@@ -86,7 +86,7 @@ export function orderReportSurface(businessId: string, report: Report, range: Re
       ...(current.coverage === "none" ? { note: "Para regjistrimeve të plota të biznesit: vlera nuk dihet (jo zero)." } : current.coverage === "partial" ? { note: `Regjistrimet e plota nisin më ${from}, brenda periudhës.` } : {}) };
   };
   const orders = summarize(report.days, range, "orders");
-  const chart = metricChart(orders, "Porosi të krijuara", report.timezone, kind);
+  const chart = metricChart(orders, ORDERS_LABEL[report.ordersDefinition ?? "recorded"], report.timezone, kind);
   const comparison = comparable ? `Ndryshimi krahasohet me ${period}t para tyre.`
     : `Pa krahasim me ${period}t para tyre: regjistrimet e plota nisin më ${from}; para kësaj vlerat nuk dihen (nuk janë zero), edhe kur ka histori të importuar.`;
   const surface: Surface = {
@@ -101,7 +101,7 @@ export function orderReportSurface(businessId: string, report: Report, range: Re
       { id: "note", type: "prose", text: `${chart.note} ${comparison}` },
     ],
     data: {
-      orders: scalar("orders", "Porosi"),
+      orders: scalar("orders", ORDERS_LABEL[report.ordersDefinition ?? "recorded"]),
       inbound: scalar("inbound", "Mesazhe hyrëse"),
       customers: scalar("customers", "Klientë të rinj"),
       daily_orders: { shape: "series", provenance: { ...provenance, partial: current.coverage !== "complete" }, label: chart.title, unit: "count",

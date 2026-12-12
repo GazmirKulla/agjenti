@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeading } from "@/components/dashboard/ui";
 import { requireEnabledModule } from "@/lib/dashboard/modules/permissions";
 import { loadBusinessReport } from "@/lib/reports/service";
-import { groupDigits, REPORT_RANGES, reportRange, shortDate, summarize } from "@/lib/reports/model";
+import { groupDigits, ORDERS_HINT, ORDERS_LABEL, REPORT_RANGES, reportRange, shortDate, summarize } from "@/lib/reports/model";
 import { REPORT_METRICS as METRICS, ReportBars as Bars, ReportChange as Change } from "@/components/dashboard/report-parts";
 import "./reports.css";
 
@@ -15,7 +15,9 @@ export default async function ReportsPage({ params, searchParams }: {
   const query = await searchParams;
   const range = reportRange(typeof query.range === "string" ? query.range : undefined);
   const report = await loadBusinessReport(access.business.id, range);
-  const metrics = METRICS.filter((m) => !m.module || profile.enabledModules.includes(m.module));
+  // Orders carry the report's own definition (placed, or records created by an older function), named as such.
+  const metrics = METRICS.filter((m) => !m.module || profile.enabledModules.includes(m.module))
+    .map((m) => m.metric === "orders" ? { ...m, label: ORDERS_LABEL[report.ordersDefinition], hint: ORDERS_HINT[report.ordersDefinition] } : m);
   const summaries = metrics.map((m) => ({ ...m, summary: summarize(report.days, range, m.metric) }));
   const current = report.days.slice(-range);
 

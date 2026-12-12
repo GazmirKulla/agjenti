@@ -22,6 +22,7 @@ import { METRICS, isAvailable, type MetricKey } from "./analytics/catalog";
 import { runAnalytics } from "./analytics/executor";
 import { countedPeriodLabel } from "./analytics/result";
 import { collectDatasets } from "./reader-datasets";
+import { readCustomerDetail, readProductDetail, readReadiness, readWorkflow } from "./entity-readers";
 import type { Dataset } from "@/lib/presentation/protocol";
 
 /**
@@ -40,7 +41,7 @@ export const EVIDENCE_CLASSES = ["verified", "customer_declared", "ai_interpreta
 export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
 /** Whether a fact still holds as read: current, older than its source's validity, replaced or set aside, or partial. */
 export type Standing = "current" | "stale" | "superseded" | "incomplete";
-export type CitationType = "order" | "conversation" | "follow_up" | "finding" | "reading" | "action" | "lesson" | "experience" | "analytics";
+export type CitationType = "order" | "conversation" | "follow_up" | "finding" | "reading" | "action" | "lesson" | "experience" | "analytics" | "product" | "customer" | "workflow" | "readiness";
 /** A record the owner may open: built by the server from a row this reader returned, never from model text. */
 export type Citation = { type: CitationType; id: string; label: string; href: string };
 /** quote: a customer's exact words; the planner shows them only through their quote marker, which the server fills in. */
@@ -306,7 +307,26 @@ const analytics: Reader<AnalyticsArgs> = {
   },
 };
 
-const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics] as Reader<unknown>[];
+/** Phase 4 entity readers (entity-readers.ts): records of one product or customer, the process, and its readiness. */
+const entityScope = (scope: Scope) => ({ businessId: scope.businessId, userId: scope.userId, accessToken: scope.access.accessToken, modules: scope.access.modules, slug: scope.slug });
+const productDetail: Reader<{ product_id: string }> = {
+  kind: "product_detail", module: READER_CONTRACTS.product_detail.module, authorize: "operation", args: READER_CONTRACTS.product_detail.args, about: READER_CONTRACTS.product_detail.about,
+  read: (scope, args) => readProductDetail(entityScope(scope), args.product_id),
+};
+const customerDetail: Reader<{ customer_id: string }> = {
+  kind: "customer_detail", module: READER_CONTRACTS.customer_detail.module, authorize: "operation", args: READER_CONTRACTS.customer_detail.args, about: READER_CONTRACTS.customer_detail.about,
+  read: (scope, args) => readCustomerDetail(entityScope(scope), args.customer_id),
+};
+const workflowReader: Reader<{ flow?: string }> = {
+  kind: "workflow", module: READER_CONTRACTS.workflow.module, authorize: "operation", args: READER_CONTRACTS.workflow.args, about: READER_CONTRACTS.workflow.about,
+  read: (scope, args) => readWorkflow(entityScope(scope), args.flow),
+};
+const readinessReader: Reader<Record<string, never>> = {
+  kind: "readiness", module: READER_CONTRACTS.readiness.module, authorize: "operation", args: READER_CONTRACTS.readiness.args, about: READER_CONTRACTS.readiness.about,
+  read: (scope) => readReadiness(entityScope(scope)),
+};
+
+const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, productDetail, customerDetail, workflowReader, readinessReader] as Reader<unknown>[];
 const byKind = new Map(readers.map(r => [r.kind, r]));
 export const READER_KINDS = readers.map(r => r.kind);
 export { isReaderKind };

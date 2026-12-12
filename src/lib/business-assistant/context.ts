@@ -1,3 +1,4 @@
+import { InteractionView } from "./interaction-change";
 import { AssistantError } from "./model";
 export type AssistantUIContext = {
   page: string;
@@ -8,6 +9,9 @@ export type AssistantUIContext = {
   selectedEntityIds?: string[];
   workflowSelection?: { nodeId?: string; flowId?: string; revision: number; dirty: boolean };
   entryPoint: "home" | "contextual";
+  /** The view of an earlier reply the owner changed (Phase 3 controls), as the browser holds it: untrusted until the
+   * server verifies it (interaction-view.ts); never passed to the model as sent. */
+  activeView?: InteractionView;
 };
 const pages = [
   "home",
@@ -101,7 +105,10 @@ export function parseUIContext(raw: unknown): AssistantUIContext | undefined {
     throw new AssistantError("Zgjedhja e produktit ndryshoi. Provo përsëri.");
   const selection = c.workflowSelection as AssistantUIContext["workflowSelection"];
   if (selection !== undefined && (c.page !== "workflows" || !selection || typeof selection !== "object" || !Number.isInteger(selection.revision) || selection.revision < 0 || typeof selection.dirty !== "boolean" || [selection.nodeId, selection.flowId].some(id => id !== undefined && (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(id))))) throw new AssistantError("Zgjedhja e hapit nuk është e vlefshme.");
+  // A changed view that does not even have the right shape is left out, not an error: the message still goes through.
+  const view = c.activeView === undefined ? null : InteractionView.safeParse(c.activeView);
   return {
+    ...(view?.success ? { activeView: view.data } : {}),
     ...(selection ? { workflowSelection: { revision: selection.revision, dirty: selection.dirty, ...(selection.nodeId ? {nodeId: selection.nodeId} : {}), ...(selection.flowId ? {flowId: selection.flowId} : {}) } } : {}),
     ...(selectedIds.length === 1
       ? { entityType: "product" as const, entityId: selectedIds[0] }

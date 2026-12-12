@@ -1,5 +1,5 @@
 -- The same business metrics across the Assistant's paths (Step 1b, docs/research/assistant-generative-ui-audit.md §19.16).
--- Run in an isolated database with the production schema, business_report and 20261218120000_assistant_analytics.sql
+-- Run in an isolated database with the production schema, 20261220120000_canonical_order_metrics.sql and the analytics function
 -- (supabase/tests/fixtures/assistant_analytics_schema.sql has no business_report); everything is rolled back.
 --
 -- For one business, one period (the last 7 days including today, in its time zone) and the same rows, compares the
@@ -43,21 +43,27 @@ select pg_temp.check('inbound messages: report = analytics', pg_temp.report('inb
 select pg_temp.check('new customers: report = analytics', pg_temp.report('customers'), (pg_temp.an('customers.new')->'totals'->0->>'value')::numeric);
 select pg_temp.check('bookings made: report = analytics', pg_temp.report('bookings'), (pg_temp.an('bookings.created')->'totals'->0->>'value')::numeric);
 
--- 2. Orders: business_report and the briefing count every record created; analytics counts orders placed. The
--- difference is exactly the statuses that are not orders placed (draft, failed) and those awaiting reconciliation.
-select pg_temp.check('report orders = placed + awaiting reconciliation + draft + failed', pg_temp.report('orders'),
-  (select (r->'totals'->0->>'n')::numeric + (select coalesce(sum((p->>'n')::numeric), 0) from jsonb_array_elements(r->'pending') p) + (r->'excluded'->>'draft')::numeric + (r->'excluded'->>'failed')::numeric
-   from (select pg_temp.an('orders.count') r) x));
+-- 2. Orders placed, the shared definition (20261220120000): Raportet, the Assistant's order chart and composed report
+-- (business_report.placedOrders), the briefing (confirmed + submitted) and Home (assistant_analytics orders.value) give
+-- the same number as analytics orders.count; the other categories are reported apart, never added.
+select pg_temp.check('report placedOrders = analytics orders placed', pg_temp.report('placedOrders'), (pg_temp.an('orders.count')->'totals'->0->>'n')::numeric);
+select pg_temp.check('report awaiting reconciliation = analytics pending', pg_temp.report('ordersAwaitingReconciliation'),
+  (select coalesce(sum((p->>'n')::numeric), 0) from jsonb_array_elements(pg_temp.an('orders.count')->'pending') p));
+select pg_temp.check('report not placed = analytics draft + failed', pg_temp.report('ordersNotPlaced'),
+  (select (r->'excluded'->>'draft')::numeric + (r->'excluded'->>'failed')::numeric from (select pg_temp.an('orders.count') r) x));
+select pg_temp.check('the three categories add up to every record created (orders, the old meaning, kept)', pg_temp.report('orders'),
+  pg_temp.report('placedOrders') + pg_temp.report('ordersAwaitingReconciliation') + pg_temp.report('ordersNotPlaced'));
 select pg_temp.check('orders placed by hand: 5 (confirmed 3, submitted 2)', (pg_temp.an('orders.count')->'totals'->0->>'n')::numeric, 5);
 select pg_temp.check('report orders by hand: 8 (every status)', pg_temp.report('orders'), 8);
-select pg_temp.check('briefing count (every status in the period) = report orders', (select count(*) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.created_at < now()), pg_temp.report('orders'));
--- 3. Home: non-draft orders and their value add failed and awaiting-reconciliation orders to the orders placed.
-select pg_temp.check('Home order count = placed + awaiting reconciliation + failed', (select count(*) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.status <> 'draft'),
-  (select (r->'totals'->0->>'n')::numeric + 1 + (r->'excluded'->>'failed')::numeric from (select pg_temp.an('orders.count') r) x));
-select pg_temp.check('Home ALL value = placed ALL value + awaiting reconciliation ALL value', (select sum(total_amount) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.status <> 'draft' and currency = 'ALL'),
-  pg_temp.value_of(pg_temp.an('orders.value'), 'ALL') + 700.00);
-select pg_temp.check('Home EUR value = placed EUR value + failed EUR value', (select sum(total_amount) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.status <> 'draft' and currency = 'EUR'),
-  pg_temp.value_of(pg_temp.an('orders.value'), 'EUR') + 88.00);
+select pg_temp.check('briefing count (confirmed + submitted in the period) = report placedOrders',
+  (select count(*) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.created_at < now() and o.status in ('confirmed','submitted')), pg_temp.report('placedOrders'));
+-- 3. Home reads orders.value: its count is the orders with a total plus those without (ordersWithoutValue).
+select pg_temp.check('Home count from orders.value = orders placed', (select (select coalesce(sum((t->>'n')::numeric), 0) from jsonb_array_elements(r->'totals') t) + coalesce((r->'gaps'->>'ordersWithoutValue')::numeric, 0)
+  from (select pg_temp.an('orders.value') r) x), (pg_temp.an('orders.count')->'totals'->0->>'n')::numeric);
+select pg_temp.check('Home ALL value = placed ALL value (awaiting reconciliation apart)', pg_temp.value_of(pg_temp.an('orders.value'), 'ALL'),
+  (select sum(total_amount) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.status in ('confirmed','submitted') and currency = 'ALL'));
+select pg_temp.check('Home EUR value = placed EUR value (failed apart)', pg_temp.value_of(pg_temp.an('orders.value'), 'EUR'),
+  (select sum(total_amount) from public.orders o, per where o.business_id = (select id from d) and o.created_at >= per.from_at and o.status in ('confirmed','submitted') and currency = 'EUR'));
 -- 4. Within analytics: the ungrouped total, the groups by day, by status and by currency all add up to the same orders.
 select pg_temp.check('by day adds up to the total', (select sum((g->>'value')::numeric) from jsonb_array_elements(public.assistant_analytics((select id from d), 'orders.count', (select from_at from per), (select to_at from per), 'Europe/Tirane', 'day', '{}', null, 10)->'groups') g), 5);
 select pg_temp.check('by status adds up to the total', (select sum((g->>'value')::numeric) from jsonb_array_elements(public.assistant_analytics((select id from d), 'orders.count', (select from_at from per), (select to_at from per), 'Europe/Tirane', 'status', '{}', null, 10)->'groups') g), 5);

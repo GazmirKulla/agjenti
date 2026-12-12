@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COMPARES, MAX_DAYS, MAX_LIMIT, PERIODS } from "./analytics/catalog";
+import { QueryDescriptor } from "@/lib/presentation/protocol";
 
 /**
  * Phase 3: the changes a control may ask of a stored analytics query — another period, comparison or ranking limit.
@@ -49,3 +50,7 @@ export const LIMIT_CHOICES = [5, 10, 20] as const;
 
 /** A change as a lookup key, the same however its fields were set (the lab's synthetic adapter, tests). */
 export const changeKey = (change: QueryChange) => JSON.stringify(Object.keys(change).sort().map(k => [k, change[k as keyof QueryChange]]));
+
+/** A view of a stored reply as the owner changed it: the signed query, its dataset and the change applied (untrusted). */
+export const InteractionView = z.strictObject({ dataset: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/), query: QueryDescriptor, change: QueryChange });
+export type InteractionView = z.infer<typeof InteractionView>;
