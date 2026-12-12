@@ -38,6 +38,8 @@ import { loadAutomaticVersion } from "./automatic-process";
 /** One process runtime for authenticated live channels and isolated previews. */
 /** The least time left in the turn for a second composition of a refused reply. */
 const RECOMPOSE_BUDGET_MS = 6000;
+/** Refused readings in a row after which a person takes over the conversation. */
+const REFUSED_READINGS_HANDOFF = 3;
 
 /** What the second composition is told the first one lacked. */
 function retryFor(error: ReplyUnavailable): ReplyRetry {
@@ -265,6 +267,13 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     && !notices.some(n => n.kind === "handoff") ? { reason: escalation.reason, action: behavior.escalation, evidence: escalation.evidence } : undefined;
   if (unhappy?.action === "handoff")
     notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer needs a person: ${unhappy.reason}. Acknowledge how they feel briefly, without arguing.)` });
+  // The server refused the reading of several messages in a row (barriera, 2026-12-11: the same question six times):
+  // a person takes over instead of the agent asking again. The count starts over once someone has taken over.
+  if ((state.refusedReadings?.count ?? 0) >= REFUSED_READINGS_HANDOFF && (!modules || modules.includes("inbox")) && !notices.some(n => n.kind === "handoff")) {
+    notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer's last messages could not be applied to their request. Do not ask the same question again.)` });
+    capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "handed_off", reason: state.refusedReadings!.reason });
+  }
+  if (notices.some(n => n.kind === "handoff")) delete state.refusedReadings;
   const lead = interest && quoted(interest.evidence) ? { kind: interest.kind, summary: interest.summary } : undefined;
   let handoff = notices.some(n => n.kind === "handoff");
   if (handoff && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");

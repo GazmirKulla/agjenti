@@ -64,7 +64,7 @@ export const customerCapabilities = {
     exits: { answered: "success", closed: "neutral", blocked: "failure", failed: "failure", handed_off: "handoff", ...abandoned },
     emittedBy: [processEvents] },
   "customer.understanding": { agent: "customer", module: "inbox", label: "Leximi i mesazhit që serveri e refuzoi", entry: null,
-    exits: { refused: "failure" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
+    exits: { refused: "failure", handed_off: "handoff" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.training": { agent: "customer", module: "inbox", label: "Shembujt e trajnimit për përgjigjen", entry: null,
     exits: { unavailable: "failure" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.availability": { agent: "customer", module: "bookings", label: "Kontrollon oraret e lira", entry: "started",

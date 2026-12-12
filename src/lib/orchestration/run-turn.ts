@@ -109,10 +109,12 @@ export async function runProcessTurn(input: {
         && !observation.availabilityQuery && !observation.escalation && !observation.interest
         && !result.notices.length && !result.actions.length && observation.closure
         && input.event.message.trim() && observation.closure.evidence.trim() === input.event.message.trim()) closure = true;
+      delete result.state.refusedReadings;
     }
     catch (error) {
       if (!(error instanceof TransitionError)) throw error;
-      result = { state: { ...state, revision: state.revision + 1 }, notices: [{ kind: "clarify", reason: error.code }], actions: [] };
+      const refusedReadings = { count: (state.refusedReadings?.count ?? 0) + 1, reason: error.code };
+      result = { state: { ...state, revision: state.revision + 1, refusedReadings }, notices: [{ kind: "clarify", reason: error.code }], actions: [] };
     }
     result.state.pendingTurn = { eventId: input.event.id, messageDigest, ...(availabilityQuery ? { availabilityQuery } : {}), ...(closure ? { closure } : {}), notices: result.notices };
     input.validate?.(result);

@@ -466,3 +466,28 @@ describe("what each kind of request brings to the turn", () => {
       { instanceId: "i1", serviceId: fixture.serviceId, date: "next_days", starts: ["2026-12-02 09:00"], status: "partial" }]);
   });
 });
+
+// barriera, 2026-12-11: the server refused the reading of six messages in a row and the agent asked the same question each time.
+it("hands the conversation to staff after three refused readings in a row, and only with the inbox", async () => {
+  interpret.mockResolvedValue({ observation: { revision: 0, needsClarification: false, commands: [{ kind: "facts", instanceId: "unknown", values: [{ fieldId: "x", value: "2", evidence: "Continue" }] }] },
+    model: "test", responseId: "observation", inputTokens: 1, outputTokens: 1 });
+  const turns = async (count: number) => {
+    let state: AgentTurnParams["state"] = emptyState(), last;
+    for (let n = 0; n < count; n++) {
+      last = await runIsolated(() => processConversation({ ...params(), state }));
+      state = { ...emptyState(), runtime: last!.nextState.runtime };
+    }
+    return last!;
+  };
+  fixture.modules = ["inbox"];
+  const second = await turns(2);
+  expect(second.handoff).toBeFalsy();
+  expect(second.nextState.runtime?.refusedReadings).toMatchObject({ count: 2 });
+  const third = await turns(3);
+  expect(third.handoff).toBe(true);
+  expect(third.nextState.runtime).toMatchObject({ handoffRequested: true });
+  expect(third.nextState.runtime?.refusedReadings).toBeUndefined();
+  expect(third.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.understanding", point: "handed_off" }));
+  fixture.modules = [];
+  expect((await turns(3)).handoff).toBeFalsy();
+});

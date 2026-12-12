@@ -123,6 +123,9 @@ export type Snapshot = {
    * process ended, so earlier customer messages no longer belong to the request in progress. */
   history?: HistoryEntry[];
   pendingTurn?: { eventId: string; messageDigest: string; closure?: true; availabilityQuery?: AvailabilityQuery; notices: RuntimeNotice[] };
+  /** The customer's messages in a row whose reading the server refused, and the last refusal's code; cleared by a
+   * reading it accepts. Several in a row mean the agent cannot move this conversation on by itself. */
+  refusedReadings?: { count: number; reason: string };
   schemaVersion: 4;
   mode: "live" | "test";
   businessId: string;

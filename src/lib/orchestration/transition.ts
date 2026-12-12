@@ -216,6 +216,20 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
     }
   }
 }
+/**
+ * A value only the server sets (a price, an item's quantity) is left out on its own, with a notice for the reply,
+ * instead of refusing the customer's other details given in the same message: when an order is being started too
+ * (barriera, 2026-12-11: “I'd take two” started an order with the item's quantity, the whole reading was refused on
+ * every message and the agent kept asking how many). A product priced per unit then asks its own quantity, which the
+ * re-reading of the same message answers.
+ */
+function withoutServerValues(state: Snapshot, instance: Instance, values: FactInput[], env: Environment, notices: RuntimeNotice[]) {
+  const fields = definitionFor(state, instance, env).fields;
+  const serverSet = (value: FactInput) => fields.some(field => field.id === value.fieldId && field.source === "server");
+  for (const value of values.filter(serverSet))
+    notices.push({ kind: "clarify", instanceId: instance.id, reason: "server_value", field: fields.find(field => field.id === value.fieldId) });
+  return values.filter(value => !serverSet(value));
+}
 function applyFacts(state: Snapshot, instance: Instance, given: FactInput[], event: CustomerEvent, env: Environment, notices: RuntimeNotice[]) {
   const productFieldId = orderFields(instance.definitionId).key("productId");
   const definition = definitionFor(state, instance, env);
@@ -623,7 +637,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       const candidate = unconfirmedProduct(command.definitionId, command.initialFacts, undefined, event, env);
       if (candidate) { notices.push({ kind: "clarify", reason: "candidate_product", productId: candidate }); continue; }
       const instance = start(state, command.definitionId, command.versionId, env);
-      applyFacts(state, instance, command.initialFacts, event, env, notices);
+      applyFacts(state, instance, withoutServerValues(state, instance, command.initialFacts, env, notices), event, env, notices);
       applyProfileMemory(state, instance, env);
       touched.add(instance.id);
       continue;
@@ -648,7 +662,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       }
       if (command.kind === "accept_offer") {
         const instance = start(state, offer.definitionId, offer.versionId, env);
-        applyFacts(state, instance, command.initialFacts, event, env, notices);
+        applyFacts(state, instance, withoutServerValues(state, instance, command.initialFacts, env, notices), event, env, notices);
         applyProfileMemory(state, instance, env);
         touched.add(instance.id);
       }
@@ -670,13 +684,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       }
       // A ready item can still be corrected; it goes through its questions again and back into the basket.
       if (instance.status === "waiting_event" && !readyItem(instance)) fail("facts_not_expected");
-      // A value only the server sets (a price, an item's quantity) is left out on its own, with a notice for the
-      // reply, instead of refusing the customer's other details given in the same message.
-      const fields = definitionFor(state, instance, env).fields;
-      const serverSet = (value: FactInput) => fields.some(field => field.id === value.fieldId && field.source === "server");
-      for (const value of command.values.filter(serverSet))
-        notices.push({ kind: "clarify", instanceId: instance.id, reason: "server_value", field: fields.find(field => field.id === value.fieldId) });
-      const accepted = command.values.filter(value => !serverSet(value));
+      const accepted = withoutServerValues(state, instance, command.values, env, notices);
       // A candidate product does not replace the instance's product; its other facts are kept.
       const candidate = unconfirmedProduct(instance.definitionId, accepted, instance, event, env);
       const values = candidate ? accepted.filter(value => value.fieldId !== orderFields(instance.definitionId).key("productId")) : accepted;
