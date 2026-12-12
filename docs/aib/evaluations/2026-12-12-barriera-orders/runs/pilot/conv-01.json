@@ -1,0 +1,79 @@
+{
+  "i": 1,
+  "persona": {
+    "style": "tosk tironsi, zhargon: 'o vlla', 'kqyr', 'ça bën', 'bo muhabet', shkruan me 'q' ne vend te 'ç'",
+    "provocation": "dyshon qe eshte mashtrim dhe kerkon prova ('a jeni te sigurt', 'mos me genjeni')",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Klodiana Leka",
+    "phone": "069 201 1037",
+    "city": "Tirane",
+    "address": "Rruga Durresit, pallati 4",
+    "quantity": 2
+  },
+  "outcome": "handoff",
+  "order": null,
+  "error": null,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "O vlla, sa bo ajo barriera e parkimit edhe a e sillni n’Tironë?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope.\n\nPo, e sjellim në Tiranë; transporti është **200 ALL**. Ka bateri të rikarikueshme, aplikacion dhe 2 telekomanda.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po per 2 cope sa bojn me gjith transportin? A jeni t’sigurt qe s’bohet mashtrim?"
+    },
+    {
+      "role": "agent",
+      "text": "Për 2 copë të Barrierë Parkimi: 2 × 3500 ALL për Cope + 200 ALL transporti në Tiranë = *7200 ALL* gjithsej.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mir o vlla, po a keni video a garanci qe punon? Mos me genjeni kot."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Ma ço nai video t’punës edhe thuaj sa garanci ka, mos me gënjeni o vlla."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "O vlla ça u bo, ma nis videon edhe garancine kqyr se pres."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po s’keni video a garanci, ma thoni drejt o vlla, mos bojm muhabet kot."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, s’do muhabet kot. Ia kalova kërkesën ekipit dhe do të të shkruajnë së shpejti.",
+      "refused": [],
+      "handoff": true
+    }
+  ]
+}

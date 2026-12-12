@@ -9,6 +9,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/ai/model-roles";
+import { decideEscalation, pauseForHandoff, refusedReadingsHandoff, screenStaffStarts } from "./handoff-policy";
 import { initialSnapshot, TransitionError, type InstanceStatus, type RuntimeNotice, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
@@ -38,8 +39,6 @@ import { loadAutomaticVersion } from "./automatic-process";
 /** One process runtime for authenticated live channels and isolated previews. */
 /** The least time left in the turn for a second composition of a refused reply. */
 const RECOMPOSE_BUDGET_MS = 6000;
-/** Refused readings in a row after which a person takes over the conversation. */
-const REFUSED_READINGS_HANDOFF = 3;
 
 /** What the second composition is told the first one lacked. */
 function retryFor(error: ReplyUnavailable): ReplyRetry {
@@ -191,6 +190,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The interpretation's reading that the customer shows buying interest: the conversation's lead.
   let interest: import("./contracts").Interest | undefined;
   const behaviorRead = loadAgentBehavior(params.businessId);
+  // Counted only when its quote is in what the customer wrote (or said, transcribed); then the business's choice applies.
+  const quoted = (quote: string) => params.message.toLocaleLowerCase().replace(/\s+/g, " ").includes(quote.toLocaleLowerCase().replace(/\s+/g, " ").trim());
+  let staffStartsLeftOut = 0;
   const observationExtras = (current: Snapshot) => {
     const presented = visibleCatalogPresentation(current, env.now, params.deliveredReply);
     return {
@@ -240,7 +242,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       interest = interpretation.observation.interest;
       trace?.({ stage: "ai", label: "Process observation validated", data: { ...interpretation.observation, model: interpretation.model,
         responseId: interpretation.responseId, usage: { input_tokens: interpretation.inputTokens, output_tokens: interpretation.outputTokens } } });
-      return domains.reduce((observation, domain) => domain.observe?.(observation) ?? observation, interpretation.observation);
+      const observed = domains.reduce((observation, domain) => domain.observe?.(observation) ?? observation, interpretation.observation);
+      // A start of the staff process needs the reading that the customer needs the staff (handoff-policy.ts).
+      const screened = screenStaffStarts(observed, state, env.definitions, quoted);
+      if (screened.dropped) {
+        trace?.({ stage: "workflow", label: "Staff process start left out: no staff need read", data: { dropped: screened.dropped } });
+        staffStartsLeftOut += screened.dropped;
+      }
+      return screened.observation;
     },
     // A product named for the first time in this message adds its own questions (format, text, photo…), which the
     // first reading could not see: the same message, and the customer's earlier ones in this request, are read
@@ -256,24 +265,28 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     },
   });
   state = result.state;
-  const notices = [...result.notices];
+  let notices = [...result.notices];
   const capabilityEvents = processCapabilityEvents(startState, state, notices, instance => { try { return definitionFor(state, instance, env); } catch { return undefined; } });
-  // Counted only when its quote is in what the customer wrote (or said, transcribed); then the business's choice applies.
-  const quoted = (quote: string) => params.message.toLocaleLowerCase().replace(/\s+/g, " ").includes(quote.toLocaleLowerCase().replace(/\s+/g, " ").trim());
+  if (staffStartsLeftOut) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "staff_start_left_out", reason: "no_staff_need" });
   const behavior = await behaviorRead;
   let handoffWording: string | undefined;
   try { handoffWording = agent?.communication ? parseCommunicationPolicy(agent.communication).handoffMessage : undefined; } catch { handoffWording = undefined; }
-  const unhappy = escalation && quoted(escalation.evidence) && behavior.escalation !== "off" && (!modules || modules.includes("inbox"))
-    && !notices.some(n => n.kind === "handoff") ? { reason: escalation.reason, action: behavior.escalation, evidence: escalation.evidence } : undefined;
+  const inbox = !modules || modules.includes("inbox");
+  // The owner's choice for an unhappy customer, in proportion (handoff-policy.ts): a process that already handed over wins.
+  const decision = decideEscalation(state, { escalation, quoted, setting: behavior.escalation, inbox });
+  const unhappy = decision.action !== "none" && !notices.some(n => n.kind === "handoff")
+    ? { reason: decision.reason!, action: decision.action, evidence: decision.evidence } : undefined;
+  if (decision.action !== "none") trace?.({ stage: "workflow", label: "Escalation decided", data: { action: decision.action, cause: decision.cause, reason: decision.reason } });
   if (unhappy?.action === "handoff")
     notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer needs a person: ${unhappy.reason}. Acknowledge how they feel briefly, without arguing.)` });
   // The server refused the reading of several messages in a row (barriera, 2026-12-11: the same question six times):
   // a person takes over instead of the agent asking again. The count starts over once someone has taken over.
-  if ((state.refusedReadings?.count ?? 0) >= REFUSED_READINGS_HANDOFF && (!modules || modules.includes("inbox")) && !notices.some(n => n.kind === "handoff")) {
+  if (refusedReadingsHandoff(state) && inbox && !notices.some(n => n.kind === "handoff")) {
     notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer's last messages could not be applied to their request. Do not ask the same question again.)` });
     capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "handed_off", reason: state.refusedReadings!.reason });
   }
-  if (notices.some(n => n.kind === "handoff")) delete state.refusedReadings;
+  // A turn that hands over asks nothing else: the other processes pause with their progress kept.
+  if (notices.some(n => n.kind === "handoff")) notices = pauseForHandoff(state, notices);
   const lead = interest && quoted(interest.evidence) ? { kind: interest.kind, summary: interest.summary } : undefined;
   let handoff = notices.some(n => n.kind === "handoff");
   if (handoff && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
@@ -293,15 +306,24 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // not in the message) is kept with its code, so a live refusal can be diagnosed without the trace.
   for (const notice of notices) if (notice.kind === "clarify" && notice.reason)
     // A candidate product held for the customer's confirmation is the rule working, not a refused reading.
+    // A value that failed its field's check is left out while the rest of the reading is kept: asked again, not refused.
     capabilityEvents.push(notice.reason === "candidate_product"
       ? { capability: "customer.references", conversationId: state.conversationId, ref: event.id, point: "candidate_held" }
-      : { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "refused", reason: notice.reason });
+      : notice.reason === "invalid_value"
+        ? { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "value_left_out", reason: notice.field?.type ?? "unknown" }
+        : { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "refused", reason: notice.reason });
   if (training.examplesUnavailable) {
     trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
     capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });
   }
   // The questions already waiting for the owner; unreadable, the reply cannot wait for the owner.
-  const requests = params.knowledgeResume ? null : await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
+  const stored = params.knowledgeResume ? null : await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
+  // A test conversation keeps the questions it left for the owner in its own state, as a live chat links them in the
+  // database, so a repeated question or an “ok” keeps waiting there too instead of failing (nothing is written).
+  const simulated = mode === "test" ? state.simulatedKnowledgeRequests ?? [] : [];
+  const requests = stored && simulated.length ? { waitingHere: true, offers: [
+    ...simulated.map(request => ({ id: request.id, question: request.question, waitingHere: true, acknowledgedHere: request.acknowledged })),
+    ...stored.offers.filter(offer => !simulated.some(request => request.id === offer.id))] } : stored;
   if (!requests && !params.knowledgeResume) trace?.({ stage: "context", label: "Knowledge requests unavailable; reply cannot wait for the owner", status: "error" });
   const missing = missingKnowledge(requests?.offers ?? null, behavior, modules, handoffWording ?? defaultHandoffMessage);
   const resume = params.knowledgeResume;
@@ -328,18 +350,38 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   };
   // A reply the server refused (empty while something is still to be said, a missing prompt, a bad live slot,
   // unreadable output) is composed once more, told what was missing, when the turn still has time for it.
-  const { composed, settled } = await compose().catch(async (error: unknown) => {
+  let { composed, settled } = await compose().catch(async (error: unknown) => {
     if (!(error instanceof ReplyUnavailable) || !error.refused || deadline - Date.now() < RECOMPOSE_BUDGET_MS) throw error;
     trace?.({ stage: "ai", label: "Reply refused; composing once more", status: "error", data: { code: replyFailureCode(error) } });
     capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "recomposed", reason: replyFailureCode(error)! });
     return compose(retryFor(error));
   });
+  // The owner chose that a question the sources do not answer hands the customer over: the reply that says so presents
+  // no process question. Composed with one, the processes pause and the reply is composed again without them.
+  if (settled.gapHandoff && Object.values(state.instances).some(instance => ["running", "waiting_input", "waiting_approval"].includes(instance.status))) {
+    notices = pauseForHandoff(state, notices);
+    if (composed.targetIds.length) {
+      if (deadline - Date.now() >= RECOMPOSE_BUDGET_MS) {
+        const first = settled;
+        ({ composed, settled } = await compose());
+        // The handoff was decided by the first reading; the second only words the reply without the questions.
+        if (!settled.gapHandoff) settled = { ...settled, gapHandoff: true, knowledgeGap: first.knowledgeGap, events: first.events };
+      }
+      else trace?.({ stage: "ai", label: "Handoff reply kept a process question: no time to compose again", status: "error" });
+    }
+  }
   for (const fact of liveFacts) {
     const used = composed.liveFactsUsed?.includes(fact.id);
     if (used || fact.status === "unavailable") capabilityEvents.push({ capability: "customer.live_source", conversationId: state.conversationId, ref: `knowledge:${fact.knowledgeId}`,
       point: !used ? "unavailable" : fact.status === "stale" ? "stale_used" : "used" });
   }
   const { knowledgeGap, suspended, resumeAnswered } = settled;
+  if (mode === "test" && knowledgeGap) {
+    const waiting = state.simulatedKnowledgeRequests ?? [];
+    const known = knowledgeGap.requestId ? waiting.find(request => request.id === knowledgeGap.requestId) : undefined;
+    if (known) known.acknowledged ||= knowledgeGap.acknowledged;
+    else state.simulatedKnowledgeRequests = [...waiting, { id: knowledgeGap.requestId ?? randomUUID(), question: knowledgeGap.question, acknowledged: knowledgeGap.acknowledged }].slice(-20);
+  }
   capabilityEvents.push(...settled.events);
   if (composed.noReply) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
     ref: event.id, point: "no_reply", reason: "conversation_closed" });

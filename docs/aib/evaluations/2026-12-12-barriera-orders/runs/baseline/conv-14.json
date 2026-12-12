@@ -1,0 +1,86 @@
+{
+  "i": 14,
+  "persona": {
+    "style": "nga diaspora, shkruan shqip te dobet me fjale te huaja dhe gabime gramatikore",
+    "provocation": "ben pazar ashper per cmimin ('ma jep 2500', 'te tjeret e shesin me lire')",
+    "flow": "pyet per dergesen ne qytetin e vet para se te porosise",
+    "name": "Gentian Muca",
+    "phone": "069 214 1518",
+    "city": "Elbasan",
+    "address": "Rruga Myslym Shyri, pallati 17",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"ddb5c9b7-b93e-40f2-8d79-eb762aeb1315\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Gentian Muca",
+    "phone": "069 214 1518",
+    "city": "Elbasan",
+    "address": "Rruga Myslym Shyri, pallati 17",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Elbasan\",\"address\":\"Rruga Myslym Shyri, pallati 17\"},\"place\":{\"id\":\"AL/elbasan/elbasan\",\"name\":\"Elbasan\",\"municipality\":\"Elbasan\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, sa kushton kjo barriera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, 2 telekomanda dhe kontroll me aplikacion.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po marr 2 copa, ma jep 2500 copa se tjeret i shesin ma lire."
+    },
+    {
+      "role": "agent",
+      "text": "Si e ke emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Gentian Muca. Po per derges ne Elbasan sa del?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Elbasan, dërgesa kushton *300 ALL*.\n\nCili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Numri 069 214 1518. Adresa Rruga Myslym Shyri, pallati 17."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 214 1518\nQyteti: Elbasan\nAdresa: Rruga Myslym Shyri, pallati 17\n\nKontrollo të gjitha detajet e porosisë dhe konfirmoje nëse janë në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Jo, cmimi ishte 2500 copa si folëm, total 5300 me derges; tjerat sakte."
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi për copë nuk mund të ndryshohet këtu dhe porosia e mban çmimin që shfaqet. Të dhënat e tjera mbeten siç janë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Ok beje porosine 7000 plus 300 dergesa, te dhenat tjera jan tamam."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me total **7300 ALL** (7000 ALL + 300 ALL dërgesa). Nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

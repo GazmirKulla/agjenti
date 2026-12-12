@@ -1,0 +1,64 @@
+{
+  "i": 5,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "pyet nese po flet me robot dhe e ngacmon ('ti je bot apo njeri?')",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 205 1185",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 8",
+    "quantity": 1
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "PERSHENDETJE! SA ESHTE CMIMI I BARIERES SE PARKIMIT??",
+      "reply": "Përshëndetje!\n\nBarrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, 2 telekomanda dhe kontroll përmes aplikacionit.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Çmimi i Barrierës së Parkimit",
+          "evidence": "SA ESHTE CMIMI I BARIERES SE PARKIMIT??"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0c3ab7465dc639fc016b1ca29110fc87d2a45ca3c059096816",
+        "usage": {
+          "input_tokens": 12085,
+          "output_tokens": 186
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9863
+    },
+    {
+      "customer": "PO PER DERGESEN SA BEHET?? TI JE BOT APO NJERI?!",
+      "reply": "Dërgesa kushton 200 ALL në Tiranë dhe 300 ALL në qytete të tjera. Jam asistenti virtual i biznesit.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0e3aaa776f7aef12016b1ca2983f7087d2861655348a7c3d3d",
+        "usage": {
+          "input_tokens": 12234,
+          "output_tokens": 298
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9457
+    }
+  ]
+}

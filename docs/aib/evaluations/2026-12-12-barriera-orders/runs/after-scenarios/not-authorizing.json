@@ -1,0 +1,132 @@
+{
+  "id": "not-authorizing",
+  "expect": "no_order",
+  "stopped": null,
+  "passed": true,
+  "failures": [],
+  "orders": [],
+  "handoff": false,
+  "turns": 10,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! Jam i interesuar për 2 barriera parkimi automatike për në Vlorë. Mund të më jepni çmimin dhe detajet?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi çmimi është 3500 ALL për Cope për copë; për 2 copë llogaritet dyfishi.\n\n• Kontroll me aplikacion Bluetooth dhe 2 telekomanda\n• Bateri litiumi e rikarikueshme 7.4 V, 6000 mAh\n• Konstruksion çeliku, mbrojtje nga goditjet 180°, alarm dhe rezistencë ndaj ujit IP67\n• Dërgesa për Vlorë kushton 300 ALL dhe zakonisht zgjat 2–5 ditë\n\nDëshironi ta porosisni?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, më interesojnë 2 copë. Si mund ta bëjmë porosinë?"
+    },
+    {
+      "role": "agent",
+      "text": "Si quheni?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Dritan Shehu"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Numri im është 069 214 1518."
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër e dorëzimit?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Vlore, Rruga Durresit, pallati 14."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Dritan Shehu\nTelefoni: 069 214 1518\nQyteti: Vlorë\nAdresa: Vlore, Rruga Durresit, pallati 14.\n\nJu lutem kontrolloni të dhënat e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Do ta mendoj me gruan dhe do t’ju shkruaj nesër."
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull, presim mesazhin tuaj nesër 😊",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Faleminderit, do t’ju shkruaj nesër pasi ta diskutoj me gruan."
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull, ju presim nesër 😊",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Faleminderit shumë, nesër do t’ju shkruaj pasi ta diskutoj me gruan 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull, ju presim nesër 😊",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Shumë faleminderit, do t’ju kontaktoj nesër pasi ta diskutoj me gruan 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull, ju presim nesër 😊",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Faleminderit, do t’ju shkruaj nesër pasi ta diskutoj me gruan 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull 😊",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_approval"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "i": 37,
+  "persona": {
+    "style": "perdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel', 'adr')",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Elira Kola",
+    "phone": "069 237 2369",
+    "city": "Kavaje",
+    "address": "Rruga Kavajes, pallati 40",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"953ef175-1778-4088-ab43-080ca76c8f8e\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Elira Kola",
+    "phone": "069 237 2369",
+    "city": "Kavajë",
+    "address": "Kavajë, Rruga Kavajës pallati 40",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Kavajë, Rruga Kavajës pallati 40\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje 😊 dua 1 barriere parkimi automatike pls, sa kushton?"
+    },
+    {
+      "role": "agent",
+      "text": "Kushton 3500 ALL për Cope.\n\nSi e ke emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Elira Kola 😊 1 copë pls, tel 069 237 2369, Kavajë, Rruga Kavajës pallati 40 📦"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elira Kola\nNumri i telefonit: 069 237 2369\nQyteti: Kavajë\nAdresa: Kavajë, Rruga Kavajës pallati 40\n\nKontrollo porosinë dhe konfirmo nëse gjithçka është në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, saktë ✅ konfirmoj porosinë pls 📦"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua me sukses, por porosia nuk u krijua apo dërgua realisht.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

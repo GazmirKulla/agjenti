@@ -126,6 +126,11 @@ export type Snapshot = {
   /** The customer's messages in a row whose reading the server refused, and the last refusal's code; cleared by a
    * reading it accepts. Several in a row mean the agent cannot move this conversation on by itself. */
   refusedReadings?: { count: number; reason: string };
+  /** The customer's turns in a row read as mildly unhappy (handoff-policy.ts); cleared by a turn without it or a handoff. */
+  mildUnhappiness?: { count: number; reason: Escalation["reason"] };
+  /** Test mode only: the questions this test conversation left for the owner, as a live chat links them in the
+   * database (knowledge_request_conversations). Nothing is written and no owner is told. */
+  simulatedKnowledgeRequests?: { id: string; question: string; acknowledged: boolean }[];
   schemaVersion: 4;
   mode: "live" | "test";
   businessId: string;
@@ -146,11 +151,14 @@ export type CustomerCommand =
   | { kind: "suspend" | "resume" | "cancel"; instanceId: string; evidence: string };
 export type ConditionObservation = { definitionId: string; versionId: string; instanceId: string | null; stepId: string; outcome: "yes" | "no" | "unclear"; evidence: string };
 /** The interpretation's reading that the customer needs a person: unhappy, complaining, or not being helped; with a quote from the message. */
-export type Escalation = { reason: "dissatisfied" | "complaint" | "not_helped"; evidence: string };
+export type Escalation = { reason: "dissatisfied" | "complaint" | "not_helped"; severity: "mild" | "serious"; evidence: string };
+/** The reading that the customer needs the business's staff: they ask for a person, or want something done that only the
+ * staff can do (with a quote of their words). A question the business's information does not answer is neither. */
+export type StaffNeed = { kind: "person_requested" | "staff_action"; evidence: string };
 /** The interpretation's reading that the customer shows buying interest (price, availability, wanting to be contacted, wanting to buy or book), with a short summary and a quote from the message. */
 export type Interest = { kind: "price" | "availability" | "contact" | "purchase"; summary: string; evidence: string };
 export type AvailabilityQuery = { definitionId: string; versionId: string; serviceId: string; date: string | null; evidence: string };
-export type Observation = { availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; closure?: { evidence: string }; escalation?: Escalation; interest?: Interest };
+export type Observation = { availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; closure?: { evidence: string }; escalation?: Escalation; staffNeed?: StaffNeed; interest?: Interest };
 export type FactInput = { fieldId: string; value: Value; evidence: string };
 export type CustomerEvent = { id: string; businessId: string; conversationId: string; message: string; actor: "customer" };
 export type RuntimeEvent = { id: string; businessId: string; conversationId: string; actor: "runtime";

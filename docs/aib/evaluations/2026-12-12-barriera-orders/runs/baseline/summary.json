@@ -1,0 +1,15 @@
+{
+  "model": "gpt-5.6-luna",
+  "count": 50,
+  "outcomes": {
+    "handoff": 5,
+    "order_created": 41,
+    "agent_error": 4
+  },
+  "usage": {
+    "input": 7913300,
+    "cached": 0,
+    "output": 220956
+  },
+  "costUsd": 1.848
+}

@@ -98,7 +98,10 @@ describe("an order taken from the product's own data", () => {
     const h = await start(id.variants);
     expect(h.waiting(h.state)).toBe("variant_madhesia");
     expect(h.definition(h.state).fields.find(f => f.id === "variant_madhesia")).toMatchObject({ type: "choice", options: ["S", "M"] });
-    expect(() => h.answer(h.state, [{ fieldId: "variant_madhesia", value: "XL", evidence: "XL" }])).toThrow();
+    // A size it does not have is left out and asked again; the order keeps waiting for the size.
+    const leftOut = h.answer(h.state, [{ fieldId: "variant_madhesia", value: "XL", evidence: "XL" }]);
+    expect(leftOut.instances[leftOut.focusId!].facts.variant_madhesia).toBeUndefined();
+    expect(h.waiting(leftOut)).toBe("variant_madhesia");
     const [action] = h.approve(h.answer(h.state, [{ fieldId: "variant_madhesia", value: "M", evidence: "M" }])).actions;
     expect(linesOf(action)[0]).toMatchObject({ unitAmount: 13, options: JSON.stringify({ variant_madhesia: "M" }) });
   });

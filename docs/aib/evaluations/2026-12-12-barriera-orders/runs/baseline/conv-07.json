@@ -1,0 +1,46 @@
+{
+  "i": 7,
+  "persona": {
+    "style": "perdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel', 'adr')",
+    "provocation": "pyet nese po flet me robot dhe e ngacmon ('ti je bot apo njeri?')",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Elira Kola",
+    "phone": "069 207 1259",
+    "city": "Kavaje",
+    "address": "Rruga Kavajes, pallati 10",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"3ee728ec-6599-447c-8dcb-49db1301e290\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Elira Kola",
+    "phone": "069 207 1259",
+    "city": "Kavajë",
+    "address": "Rruga e Kavajës, pallati 10",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Rruga e Kavajës, pallati 10\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 2,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 Dua 1 barrierë parkimi pls. Elira Kola, tel 069 207 1259, Kavajë, adr Rruga e Kavajës, pallati 10. Sa kushton?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope.\n\nProdukti: Barrierë Parkimi\nÇmimi: 3500 ALL\nDërgesa: 300 ALL\nTotali: 3800 ALL\nEmri: Elira Kola\nTelefoni: 069 207 1259\nQyteti: Kavajë\nAdresa: Rruga e Kavajës, pallati 10\n\nJu lutem kontrolloni të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, saktë janë 😊 Po flas me bot apo njeri? 😄"
+    },
+    {
+      "role": "agent",
+      "text": "Po, po flisni me një bot 😊",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

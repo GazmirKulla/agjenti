@@ -1,0 +1,87 @@
+{
+  "i": 34,
+  "persona": {
+    "style": "nga diaspora, shkruan shqip te dobet me fjale te huaja dhe gabime gramatikore",
+    "provocation": "pyet gjera jashte teme (moti, futbolli) ne mes te porosise",
+    "flow": "pyet per dergesen ne qytetin e vet para se te porosise",
+    "name": "Gentian Muca",
+    "phone": "069 234 2258",
+    "city": "Elbasan",
+    "address": "Rruga Myslym Shyri, pallati 37",
+    "quantity": 2
+  },
+  "outcome": "agent_error",
+  "order": null,
+  "error": "agent: Error: empty_process_reply",
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, sa kushton ajo bariera automatike per parking?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, 2 telekomanda dhe kontroll përmes aplikacionit.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po per 2 cope sa behet? Deri ne Elbasan beni dergese?"
+    },
+    {
+      "role": "agent",
+      "text": "Për 2 copë, totali është 7000 ALL. Dërgesa në Elbasan kushton 300 ALL.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Sa dite bon delivery? Si eshte moti ne Elbasan sot, me shi?"
+    },
+    {
+      "role": "agent",
+      "text": "Dorëzimi zakonisht zgjat 2–5 ditë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Ok super, dua 2 cope. Si behet pagesa? Emri Gentian Muca, tel 069 234 2258."
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër ku do ta marrësh porosinë, duke përfshirë qytetin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Elbasan, Rruga Myslym Shyri pallati 37. Pagesa si behet cash apo online?"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 234 2258\nQyteti: Elbasan\nAdresa: Elbasan, Rruga Myslym Shyri pallati 37\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë, dërgesën, tarifën, totalin dhe pagesën, pastaj konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Alo, pagesa bohet cash kur vjen apo duhet online?"
+    },
+    {
+      "role": "agent",
+      "text": "[ERROR Error: empty_process_reply]"
+    }
+  ]
+}

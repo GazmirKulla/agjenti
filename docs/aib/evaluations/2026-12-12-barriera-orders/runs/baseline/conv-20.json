@@ -1,0 +1,96 @@
+{
+  "i": 20,
+  "persona": {
+    "style": "gege, shkruan shkurt pa shkronja ë/ç, shume gabime shtypi (p.sh. 'sa kushton kjo', 'po e du', 'qysh')",
+    "provocation": "ndryshon mendje per sasine dy here (fillimisht 3, pastaj 1, pastaj 2)",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Arben Hoxha",
+    "phone": "069 220 1740",
+    "city": "Durres",
+    "address": "Rruga Ismail Qemali, pallati 23",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"8fae5431-3ab9-47ba-8e1c-85d24283eb8e\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Arben Hoxha",
+    "phone": "069 220 1740",
+    "city": "Durrës",
+    "address": "Rruga Ismail Qemali pallati 23",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Durrës\",\"address\":\"Rruga Ismail Qemali pallati 23\"},\"place\":{\"id\":\"AL/durres/durres\",\"name\":\"Durrës\",\"municipality\":\"Durrës\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "sa kushton kjo bariera?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "po e du 3 cope, a ka montim?"
+    },
+    {
+      "role": "agent",
+      "text": "Si quheni?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Arben Hoxha"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Arben Hoxha, 069 220 1740, Durres, Rruga Ismail Qemali pallati 23"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 3\nÇmimi total: 10500 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 10800 ALL\nEmri: Arben Hoxha\nTelefoni: 069 220 1740\nQyteti: Durrës\nAdresa: Rruga Ismail Qemali pallati 23\n\nJu lutem kontrolloni të gjitha detajet e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Jo jo, boje 1 cope per momentin, tjerat i lojm ma vone"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Arben Hoxha\nTelefoni: 069 220 1740\nQyteti: Durrës\nAdresa: Rruga Ismail Qemali pallati 23\n\nKontrolloji të gjitha detajet e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po prit, boje 2 cope se m'duhen dy, total sa bjen?"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Arben Hoxha\nTelefoni: 069 220 1740\nQyteti: Durrës\nAdresa: Rruga Ismail Qemali pallati 23\n\nKontrolloji të gjitha detajet e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, krejt sakte, niseni porosine."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por **nuk u krijua dhe nuk u dërgua realisht**.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

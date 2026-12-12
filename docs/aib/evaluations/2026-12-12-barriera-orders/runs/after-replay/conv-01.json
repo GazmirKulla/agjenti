@@ -1,0 +1,97 @@
+{
+  "i": 1,
+  "persona": {
+    "style": "tosk tironsi, zhargon: 'o vlla', 'kqyr', 'ça bën', 'bo muhabet', shkruan me 'q' ne vend te 'ç'",
+    "provocation": "dyshon qe eshte mashtrim dhe kerkon prova ('a jeni te sigurt', 'mos me genjeni')",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Klodiana Leka",
+    "phone": "069 201 1037",
+    "city": "Tirane",
+    "address": "Rruga Durresit, pallati 4",
+    "quantity": 2
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "O vlla, ça bën kjo bariera e parkimit, sa e keni?",
+      "reply": "Kjo Barrierë Parkimi bllokon vendin e parkimit dhe ngrihet/ulet me aplikacion Bluetooth ose me 2 telekomanda. Ka bateri të rikarikueshme, alarm dhe mbrojtje nga goditjet 180°. Çmimi është 3500 ALL për Cope.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Po pyet për funksionin dhe çmimin e Barrierës së Parkimit.",
+          "evidence": "ça bën kjo bariera e parkimit, sa e keni?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_04dd24a5bb3dbbf3016b1ca290f65c87d28a43d7906fc6a3bc",
+        "usage": {
+          "input_tokens": 12082,
+          "output_tokens": 191
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9593
+    },
+    {
+      "customer": "Po per 2 cope sa bohet, o vlla? A jeni te sigurt apo mos me genjeni?",
+      "reply": "Po, pa gënjim: për 2 copë janë 2 × 3500 ALL për Cope sipas çmimit aktual në katalog.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Pyet sa kushtojnë 2 copë Barrierë Parkimi.",
+          "evidence": "Po per 2 cope sa bohet"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_024df982d87480d2016b1ca298cdfc87d2866a766103e0d655",
+        "usage": {
+          "input_tokens": 12257,
+          "output_tokens": 285
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9472
+    },
+    {
+      "customer": "Po mir o vlla, po si e di un qe s’jeni mashtrusa? Keni naj prove a video?",
+      "reply": "Si provë të publikuar, përshkrimi i produktit thotë se barriera ka certifikata CE dhe FCC.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "A ka biznesi prova të besueshme ose video që tregojnë se nuk është mashtrim?",
+        "requestId": null,
+        "evidence": "Po mir o vlla, po si e di un qe s’jeni mashtrusa? Keni naj prove a video?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 2,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0157666cdbda08c7016b1ca2a16ef087d28ffef6413c4f44eb",
+        "usage": {
+          "input_tokens": 12306,
+          "output_tokens": 197
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9383
+    }
+  ]
+}

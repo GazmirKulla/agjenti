@@ -1,0 +1,116 @@
+{
+  "i": 38,
+  "persona": {
+    "style": "kosovar, dialekt ('a e keni', 'qysh', 'mire po', 'ku po e qoni')",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "harron nje te dhene dhe e jep vetem kur i kujtohet",
+    "name": "Dritan Shehu",
+    "phone": "069 238 2406",
+    "city": "Lushnje",
+    "address": "Rruga Elbasanit, pallati 41",
+    "quantity": 3
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"1fe0bfac-b698-4758-ad08-3cc9c5df70a2\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":3,\"options\":\"{}\"}]",
+    "name": "Dritan Shehu",
+    "phone": "069 238 2406",
+    "city": "Lushnjë",
+    "address": "Rruga Elbasanit, pallati 41.",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Lushnjë\",\"address\":\"Rruga Elbasanit, pallati 41.\"},\"place\":{\"id\":\"AL/lushnje/lushnje\",\"name\":\"Lushnjë\",\"municipality\":\"Lushnjë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 9,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, a e keni barrierën automatike per parking dhe sa kushton?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, kemi Barrierë Parkimi në gjendje.\n\nKa bateri litiumi të rikarikueshme dhe përfshin 2 telekomanda.\n\nÇmimi është **3500 ALL për Cope**.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mire po, a boni zbritje nese i marr 3 cope?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Sa ma boni per 3 cope, se po pres kot?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "A po ma ktheni naj përgjigje, sa bëhen 3 copë se po pres kot?"
+    },
+    {
+      "role": "agent",
+      "text": "Për 3 copë, llogaritja del 10,500 ALL (3 × 3500 ALL për Cope).",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Hajt mire, po i marr 3 cope. Qysh bohet porosia edhe sa osht posta?"
+    },
+    {
+      "role": "agent",
+      "text": "Posta është 200 ALL brenda Tiranës dhe 300 ALL në qytete të tjera.\n\nSi e ke emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Dritan Shehu. Mire po, ku po e qoni porosinë?"
+    },
+    {
+      "role": "agent",
+      "text": "E dërgojmë me Postë Elite në Tiranë ose në qytete të tjera.\n\nCili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "069 238 2406. Qyteti Lushnje, adresën po ta jap pak ma vonë."
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër ku ta dërgojmë porosinë?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Elbasanit, pallati 41. Sa del krejt me postë?"
+    },
+    {
+      "role": "agent",
+      "text": "Gjithsej me postë del 10,800 ALL.\n\nProdukti: Barrierë Parkimi\nSasia: 3\nÇmimi total: 10500 ALL\nPosta: 300 ALL\nTotali i porosisë: 10800 ALL\nEmri: Dritan Shehu\nTelefoni: 069 238 2406\nQyteti: Lushnjë\nAdresa: Rruga Elbasanit, pallati 41.\n\nTë lutem kontrollo porosinë, postën, të dhënat e dorëzimit dhe pagesën, dhe konfirmo nëse gjithçka është në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, krejt në rregull, konfirmoje porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua; porosia nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "i": 45,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "fillimisht thote 'jo s'me duhet' pastaj kthehet dhe e do",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 245 2665",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 48",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"566031a2-0a12-4ecc-9cd9-0c5e224d4b92\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "ERMIRA BALA",
+    "phone": "069 245 2665",
+    "city": "Fier",
+    "address": "RRUGA ISMAIL QEMALI, PALLATI 48",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Fier\",\"address\":\"RRUGA ISMAIL QEMALI, PALLATI 48\"},\"place\":{\"id\":\"AL/fier/fier\",\"name\":\"Fier\",\"municipality\":\"Fier\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "SA ËSHTË ÇMIMI I BARRIERËS??"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton **3500 ALL për Cope**. Përfshin 2 telekomanda dhe bateri të rikarikueshme.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "JO S'MË DUHET TANI, FALEMINDERIT!!!"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "E MENDOVA PRAPË, E DUA NJË COPË!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull. Për Barrierë Parkimi, më dërgo numrin e telefonit dhe një adresë të shkurtër me qytetin.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "ERMIRA BALA, 069 245 2665, FIER, RRUGA ISMAIL QEMALI, PALLATI 48!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nDërgesa: 300 ALL\nTotali: 3800 ALL\nEmri: ERMIRA BALA\nTelefoni: 069 245 2665\nQyteti: Fier\nAdresa: RRUGA ISMAIL QEMALI, PALLATI 48\n\nKontrolloni porosinë, dërgesën dhe totalin, pastaj konfirmojeni nëse gjithçka është e saktë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "PO, ËSHTË SAKTË! KONFIRMOJ POROSINË!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua në këtë provë; porosi reale nuk u krijua dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

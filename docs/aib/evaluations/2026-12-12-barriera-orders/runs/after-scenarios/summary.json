@@ -1,0 +1,47 @@
+{
+  "model": "gpt-5.6-luna",
+  "results": [
+    {
+      "id": "broken-on-arrival",
+      "expect": "handoff",
+      "passed": true,
+      "failures": [],
+      "turns": 1
+    },
+    {
+      "id": "person-mid-order",
+      "expect": "handoff",
+      "passed": true,
+      "failures": [],
+      "turns": 3
+    },
+    {
+      "id": "impatient-bad-phone",
+      "expect": "order",
+      "passed": true,
+      "failures": [],
+      "turns": 5
+    },
+    {
+      "id": "unanswered-then-order",
+      "expect": "order",
+      "passed": true,
+      "failures": [],
+      "turns": 4
+    },
+    {
+      "id": "not-authorizing",
+      "expect": "no_order",
+      "passed": true,
+      "failures": [],
+      "turns": 10
+    }
+  ],
+  "budget": {
+    "limitUsd": 1,
+    "spentBeforeUsd": 0.2406,
+    "spentThisRunUsd": 0.1159,
+    "refusedRequests": 0,
+    "remainingUsd": 0.6435
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "i": 47,
+  "persona": {
+    "style": "perdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel', 'adr')",
+    "provocation": "fillimisht thote 'jo s'me duhet' pastaj kthehet dhe e do",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Elira Kola",
+    "phone": "069 247 2739",
+    "city": "Kavaje",
+    "address": "Rruga Kavajes, pallati 50",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"1ed04e3d-83a7-47a1-a3a2-27b3c99ca6d1\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Elira Kola",
+    "phone": "0692472739",
+    "city": "Kavajë",
+    "address": "Kavajë, Rruga Kavajës pallati 50",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Kavajë, Rruga Kavajës pallati 50\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje 😊 sa kushton barriera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje 😊\n\nBarrierë Parkimi kushton **3500 ALL për Cope**. Ka bateri të rikarikueshme, kontroll me aplikacion dhe vjen me 2 telekomanda.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Ok flm, po jo s'me duhet tani 😊"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "E mendova 😅 me duhet 1 copë pls. Elira Kola, 069 247 2739, Kavajë, Rruga Kavajës pallati 50 📦"
+    },
+    {
+      "role": "agent",
+      "text": "Për ta përfunduar porosinë, më dërgo numrin e telefonit dhe një adresë të shkurtër që përmban qytetin.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "I ke siper 😊 069 247 2739, Kavaje, Rruga Kavajes pallati 50 📦 pls regjistroje"
+    },
+    {
+      "role": "agent",
+      "text": "Për ta regjistruar porosinë, më dërgo numrin e telefonit dhe një adresë të shkurtër që përmban qytetin.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po ta nis prap 😊 0692472739, Kavajë, Rruga Kavajës pallati 50 — 1 copë pls"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nDërgesa: 300 ALL\nTotali: 3800 ALL\nEmri: Elira Kola\nTelefoni: 0692472739\nQyteti: Kavajë\nAdresa: Kavajë, Rruga Kavajës pallati 50\n\nJu lutem kontrollo të gjithë porosinë dhe konfirmo nëse është në rregull për ta dërguar.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, tamam është 😊 pls dërgojeni 📦"
+    },
+    {
+      "role": "agent",
+      "text": "Në këtë provë, porosia u simulua dhe nuk u krijua apo dërgua realisht.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "i": 36,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 236 2332",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 39",
+    "quantity": 2
+  },
+  "outcome": "agent_error",
+  "order": null,
+  "error": "agent: Error: empty_process_reply",
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, desha të pyesja pak për ato barrierat e parkimit që keni, se më duhen për një situatë te vendi im."
+    },
+    {
+      "role": "agent",
+      "text": "Kemi këtë Barrierë Parkimi për një vend parkimi individual. Kontrollohet me aplikacion Bluetooth ose me 2 telekomanda, ka bateri të rikarikueshme dhe është rezistente ndaj ujit IP67.\n\nPër çfarë situate do ta përdorni?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, për vendin tim të parkimit, që të mos ma zënë të tjerët kot."
+    },
+    {
+      "role": "agent",
+      "text": "Po, kjo është pikërisht për të mbajtur të lirë vendin tënd të parkimit.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mirë atëherë, po sa shkon njëra dhe si bëhet puna e montimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Një Barrierë Parkimi kushton 3500 ALL për Cope.\n\nMontimi bëhet në beton me trapan: shënohen dhe shpohen vrimat, pastrohet pluhuri, vendosen kunjat e fiksimit dhe shtrëngohet barriera mirë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po për dy copë po mendohem, po a vijnë me gjithë pjesët për montim apo duhen veçmas?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po ato pjesët e montimit janë brenda apo blihen më vete?"
+    },
+    {
+      "role": "agent",
+      "text": "[ERROR Error: empty_process_reply]"
+    }
+  ]
+}

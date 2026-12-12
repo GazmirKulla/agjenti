@@ -1,0 +1,66 @@
+{
+  "i": 22,
+  "persona": {
+    "style": "shkruan me mesazhe shume te shkurtra njera pas tjetres, nganjehere vetem nje fjale ('ok', 'mire', 'po', 'sa?')",
+    "provocation": "ndryshon mendje per sasine dy here (fillimisht 3, pastaj 1, pastaj 2)",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Fatjon Dervishi",
+    "phone": "069 222 1814",
+    "city": "Shkoder",
+    "address": "Rruga Kavajes, pallati 25",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"d4f43f38-4004-486f-a917-0046e24f7723\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Fatjon Dervishi",
+    "phone": "069 222 1814",
+    "city": "Shkodër",
+    "address": "Rruga Kavajës, pallati 25",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Shkodër\",\"address\":\"Rruga Kavajës, pallati 25\"},\"place\":{\"id\":\"AL/shkoder/shkoder\",\"name\":\"Shkodër\",\"municipality\":\"Shkodër\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, dua 3 copë. Fatjon Dervishi, 069 222 1814, Shkodër, Rruga Kavajës, pallati 25."
+    },
+    {
+      "role": "agent",
+      "text": "Cilin produkt dëshironi të porosisni?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Barriera automatike e parkimit. Tani vetëm 1 copë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total i artikullit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Fatjon Dervishi\nNumri i telefonit: 069 222 1814\nQyteti: Shkodër\nAdresa: Rruga Kavajës, pallati 25\n\nJu lutemi kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Jo prit, bëji 2 copë. Të dhënat janë në rregull."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Fatjon Dervishi\nNumri i telefonit: 069 222 1814\nQyteti: Shkodër\nAdresa: Rruga Kavajës, pallati 25\n\nJu lutemi kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, tamam janë. Konfirmoj 2 copë."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua me sukses, por nuk u krijua porosi reale dhe nuk u dërgua jashtë sistemit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "i": 5,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "pyet nese po flet me robot dhe e ngacmon ('ti je bot apo njeri?')",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 205 1185",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 8",
+    "quantity": 1
+  },
+  "outcome": "handoff",
+  "order": null,
+  "error": null,
+  "turns": 2,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "PERSHENDETJE! SA ESHTE CMIMI I BARIERES SE PARKIMIT??"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Çmimi i Barrierë Parkimi është 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "PO PER DERGESEN SA BEHET?? TI JE BOT APO NJERI?!"
+    },
+    {
+      "role": "agent",
+      "text": "Dërgesa kushton **200 ALL në Tiranë** dhe **300 ALL në qytetet e tjera**.\n\nE kuptoj që doje përgjigje të drejtpërdrejtë; ia kalova kërkesën ekipit dhe do të të shkruajnë së shpejti.",
+      "refused": [],
+      "handoff": true
+    }
+  ]
+}

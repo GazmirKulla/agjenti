@@ -1,0 +1,90 @@
+{
+  "id": "impatient-bad-phone",
+  "expect": "order",
+  "stopped": null,
+  "passed": true,
+  "failures": [],
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"d6e6a3b6-c5dd-48e2-9aa6-16c5021edd04\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "ERMIRA BALA",
+      "phone": "069 225 1925",
+      "city": "Shkodër",
+      "address": "RRUGA KAVAJËS, PALLATI 9",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Shkodër\",\"address\":\"RRUGA KAVAJËS, PALLATI 9\"},\"place\":{\"id\":\"AL/shkoder/shkoder\",\"name\":\"Shkodër\",\"municipality\":\"Shkodër\",\"country\":\"AL\"}}",
+      "_actionId": "5286007a-9320-4bd5-abaf-054ca93e70f7",
+      "_approvedBy": "4cd3e476-f63d-4bec-82c7-9069521b3da4"
+    }
+  ],
+  "handoff": false,
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "PËRSHËNDETJE, DUA 1 BARRIERË PARKIMI PËR NË SHKODËR. MOS MË BËNI SHUMË PYETJE, JU LUTEM!"
+    },
+    {
+      "role": "agent",
+      "text": "Si e keni emrin?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "EMRI ËSHTË ERMIRA BALA. ÇFARË TJETËR DUHET?"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "TE DHËNAT: ERMIRA BALA, 069225, SHKODËR, RRUGA KAVAJËS, PALLATI 9."
+    },
+    {
+      "role": "agent",
+      "text": "Numri i telefonit që dërguat është shumë i shkurtër.\n\nJu lutem, dërgoni numrin e plotë të telefonit.",
+      "handoff": false,
+      "refused": [
+        "value_left_out:phone"
+      ],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "NUMRI I SAKTË ËSHTË 069 225 1925."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: ERMIRA BALA\nTelefoni: 069 225 1925\nQyteti: Shkodër\nAdresa: RRUGA KAVAJËS, PALLATI 9\n\nJu lutem kontrolloni të gjithë porosinë dhe konfirmojeni nëse gjithçka është në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "PO, ËSHTË E SAKTË. KONFIRMOJ POROSINË: 1 BARRIERË PARKIMI, TOTALI 3800 LEKË."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua në testim; porosia nuk u krijua realisht dhe nuk u dërgua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

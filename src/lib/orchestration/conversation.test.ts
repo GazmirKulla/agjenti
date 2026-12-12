@@ -491,3 +491,116 @@ it("hands the conversation to staff after three refused readings in a row, and o
   fixture.modules = [];
   expect((await turns(3)).handoff).toBeFalsy();
 });
+
+// barriera, 2026-12-12 (docs/aib/evaluations/2026-12-12-barriera-orders): the handoff policy, a handoff that pauses the
+// order, and a test conversation that keeps the question it left for the owner. The readings are structured results
+// as the server receives them; the model is not called.
+describe("handing over in proportion", () => {
+  const modules = ["services", "workflows", "bookings", "inbox"];
+  const setup = async () => {
+    fixture.enabled = true; fixture.modules = modules;
+    const { automaticGraph, automaticReadiness } = await vi.importActual<typeof import("./automatic-process")>("./automatic-process");
+    load.mockResolvedValue({ id: "v", businessId: "business", graph: automaticGraph(automaticReadiness({ modules, orderableProducts: false, bookingCalendar: true, bookableServices: true }))! });
+    const { bookingFields } = await import("./booking-definition");
+    return bookingFields("auto_booking").key;
+  };
+  let state: AgentTurnParams["state"];
+  const turn = async (message: string, observation: Record<string, unknown>) => {
+    interpret.mockResolvedValue({ observation: { revision: state?.runtime?.revision ?? 0, needsClarification: false, commands: [], ...observation }, model: "test", responseId: "o", inputTokens: 1, outputTokens: 1 });
+    const result = await runIsolated(() => processConversation({ ...params(), message, state }));
+    state = { ...emptyState(), runtime: result!.nextState.runtime };
+    return { result: result!, notices: compose.mock.lastCall![0].notices as import("./contracts").RuntimeNotice[] };
+  };
+  const startBooking = async (key: (name: string) => string) => {
+    state = emptyState();
+    const message = "Dua një konsultë, jam Arta";
+    await turn(message, { commands: [{ kind: "start", definitionId: "auto_booking", versionId: "v", evidence: message,
+      initialFacts: [{ fieldId: key("serviceId"), value: fixture.serviceId, evidence: "konsultë" }, { fieldId: key("name"), value: "Arta", evidence: "Arta" }] }] });
+    return state!.runtime!.focusId!;
+  };
+
+  it("a mildly impatient customer keeps the agent; the owner is told; it lasting into the next turn hands over", async () => {
+    const key = await setup();
+    await startBooking(key);
+    const first = await turn("PO SHPEJT PAK!", { escalation: { reason: "dissatisfied", severity: "mild", evidence: "PO SHPEJT PAK!" } });
+    expect(first.result.handoff).toBeFalsy();
+    expect(first.result.escalation).toMatchObject({ action: "notify", reason: "dissatisfied" });
+    expect(first.result.nextState.runtime!.instances[state!.runtime!.focusId ?? Object.keys(first.result.nextState.runtime!.instances)[0]].status).toBe("waiting_input");
+    const second = await turn("ende po pres", { escalation: { reason: "dissatisfied", severity: "mild", evidence: "ende po pres" } });
+    expect(second.result.handoff).toBe(true);
+  });
+
+  it("keeps a booking's valid details and leaves out a day that does not exist, recorded as left out, not refused", async () => {
+    const key = await setup();
+    state = emptyState();
+    const message = "Konsultë më 2026-02-30, jam Arta";
+    const { result, notices } = await turn(message, { commands: [{ kind: "start", definitionId: "auto_booking", versionId: "v", evidence: message, initialFacts: [
+      { fieldId: key("serviceId"), value: fixture.serviceId, evidence: "Konsultë" }, { fieldId: key("name"), value: "Arta", evidence: "Arta" },
+      { fieldId: key("date"), value: "2026-02-30", evidence: "2026-02-30" }] }] });
+    const booking = Object.values(result.nextState.runtime!.instances)[0];
+    expect(booking.facts[key("name")]?.value).toBe("Arta");
+    expect(booking.facts[key("date")]).toBeUndefined();
+    expect(notices).toContainEqual(expect.objectContaining({ kind: "clarify", reason: "invalid_value" }));
+    expect(result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.understanding", point: "value_left_out" }));
+    expect(result.capabilityEvents).not.toContainEqual(expect.objectContaining({ point: "refused" }));
+  });
+
+  it("a turn that hands over pauses the booking with its progress and asks nothing of it", async () => {
+    const key = await setup();
+    const id = await startBooking(key);
+    const { result, notices } = await turn("Jeni të pafytyrë, mjaft më!", { escalation: { reason: "dissatisfied", severity: "serious", evidence: "Jeni të pafytyrë" } });
+    expect(result.handoff).toBe(true);
+    expect(notices.map(n => n.kind)).toEqual(["handoff"]);
+    expect(result.nextState.runtime!.instances[id]).toMatchObject({ status: "suspended", suspendedStatus: "waiting_input" });
+    expect(result.nextState.runtime!.instances[id].facts[key("name")]?.value).toBe("Arta");
+  });
+
+  it("starts the staff process only with the customer's need for the staff, and keeps the booking next to a question", async () => {
+    await setup();
+    state = emptyState();
+    const question = "A e bëni edhe montimin?";
+    const asked = await turn(question, { commands: [{ kind: "start", definitionId: "auto_handoff", versionId: "v", evidence: question, initialFacts: [] }] });
+    expect(asked.result.handoff).toBeFalsy();
+    expect(asked.result.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.understanding", point: "staff_start_left_out" }));
+    state = emptyState();
+    const request = "Dua të flas me dikë nga stafi";
+    const handed = await turn(request, { staffNeed: { kind: "person_requested", evidence: request },
+      commands: [{ kind: "start", definitionId: "auto_handoff", versionId: "v", evidence: request, initialFacts: [] }] });
+    expect(handed.result.handoff).toBe(true);
+  });
+
+  it("a handoff for a missing answer pauses the booking and the reply is written again without its question", async () => {
+    const key = await setup();
+    const id = await startBooking(key);
+    fixture.missingKnowledge = "handoff";
+    requests.mockResolvedValue({ offers: [], waitingHere: false });
+    const message = "A keni parking?";
+    compose.mockResolvedValueOnce({ reply: "Po të lidh me stafin. Cilën datë do?", unanswered: { evidence: message, question: "A ka parking?", requestId: null, acknowledgement: "" }, targetIds: ["wait"], responseId: "r1", inputTokens: 1, outputTokens: 1 })
+      .mockResolvedValueOnce({ reply: "Po të lidh me stafin.", unanswered: { evidence: message, question: "A ka parking?", requestId: null, acknowledgement: "" }, targetIds: [], responseId: "r2", inputTokens: 1, outputTokens: 1 });
+    const { result, notices } = await turn(message, {});
+    expect(compose).toHaveBeenCalledTimes(3);
+    expect(notices.some(n => n.kind === "question")).toBe(false);
+    expect(result).toMatchObject({ handoff: true, reply: "Po të lidh me stafin.", knowledgeGap: { handoff: true } });
+    expect(result.nextState.runtime!.instances[id].status).toBe("suspended");
+  });
+});
+
+describe("a test conversation with a question waiting for the owner", () => {
+  it("keeps the question in its own state, so a repeated question waits silently as in a live chat (barriera 16, 34, 36)", async () => {
+    requests.mockResolvedValue({ offers: [], waitingHere: false });
+    interpret.mockImplementation(async ({ state }: { state: { revision: number } }) => ({ observation: { revision: state.revision, commands: [], needsClarification: false }, model: "test", responseId: "o", inputTokens: 1, outputTokens: 1 }));
+    const question = "Po garancia sa është?";
+    compose.mockResolvedValueOnce({ reply: "", unanswered: { evidence: question, question: "Sa është garancia?", requestId: null, acknowledgement: "" }, targetIds: [], responseId: "r", inputTokens: 1, outputTokens: 1 });
+    const first = await runIsolated(() => processConversation({ ...params(), message: question, state: emptyState() }));
+    expect(first).toMatchObject({ suspended: true, knowledgeGap: { question: "Sa është garancia?" } });
+    expect(first!.nextState.runtime!.simulatedKnowledgeRequests).toEqual([expect.objectContaining({ question: "Sa është garancia?", acknowledged: false })]);
+    // The repeated question: the reply has nothing new to say while the owner is asked.
+    compose.mockResolvedValueOnce({ reply: "", targetIds: [], responseId: "r", inputTokens: 1, outputTokens: 1 });
+    const again = await runIsolated(() => processConversation({ ...params(), message: "Më falni, po garancia?", state: { ...emptyState(), runtime: first!.nextState.runtime } }));
+    expect(again).toMatchObject({ suspended: true, reply: "" });
+    expect(compose).toHaveBeenCalledTimes(2);
+    expect(compose.mock.lastCall![0].missing.requests).toEqual([expect.objectContaining({ question: "Sa është garancia?", waitingHere: true })]);
+    // Nothing was written: the owner's open questions are only read.
+    expect(requests).toHaveBeenCalledWith("business", null);
+  });
+});

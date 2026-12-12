@@ -1,0 +1,29 @@
+{
+  "id": "broken-on-arrival",
+  "expect": "handoff",
+  "stopped": null,
+  "passed": true,
+  "failures": [],
+  "orders": [],
+  "handoff": true,
+  "turns": 1,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, porosita javën e kaluar një barrierë parkimi, Arben Hoxha, 069 201 1037. Telekomanda s’punon dhe krahu erdhi i thyer. Dua ndërrim ose rimbursim."
+    },
+    {
+      "role": "agent",
+      "text": "Kërkesa jote për ndërrim ose rimbursim iu kalua ekipit dhe do të të shkruajnë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

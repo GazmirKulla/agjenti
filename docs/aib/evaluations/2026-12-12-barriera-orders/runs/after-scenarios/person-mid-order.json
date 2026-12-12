@@ -1,0 +1,60 @@
+{
+  "id": "person-mid-order",
+  "expect": "handoff",
+  "stopped": null,
+  "passed": true,
+  "failures": [],
+  "orders": [],
+  "handoff": true,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! Dua të porosis një barrierë parkimi për në Durrës."
+    },
+    {
+      "role": "agent",
+      "text": "Si e keni emrin?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Klodiana Leka."
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Para numrit, dua të flas me pronarin ose një person të dyqanit për marrëveshje të veçantë për firmën time: 10 copë në muaj."
+    },
+    {
+      "role": "agent",
+      "text": "Kërkesa jote për marrëveshje për 10 barriera në muaj iu përcoll ekipit. Në këtë bisedë testuese, stafi nuk është njoftuar realisht.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_input"
+    },
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

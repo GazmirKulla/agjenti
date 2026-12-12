@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { expectLeftOut } from "./left-out-test-support";
 import { initialSnapshot, type FactInput, type Snapshot } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
@@ -79,7 +80,7 @@ it.each([["gjysmë kubi", 0.5], ["half a cubic metre", 0.5], ["0,5 m3", 0.5], ["
 
 it.each([[0, "asnjë"], [-1, "minus një"], [0.0005, "gjysmë litri"], [100000.5, "shumë"], [Number.NaN, "?"]])("rejects %s as a quantity", async (value, evidence) => {
   const h = await setup();
-  expect(() => h.answer(h.first.state, quantity(value, evidence))).toThrow();
+  expectLeftOut(h.answer(h.first.state, quantity(value, evidence)), orderQuantityField, value);
   expect(validOrderQuantity(value)).toBe(false);
 });
 

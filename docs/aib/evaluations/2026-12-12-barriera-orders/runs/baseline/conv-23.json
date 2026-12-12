@@ -1,0 +1,86 @@
+{
+  "i": 23,
+  "persona": {
+    "style": "perzien shqip me anglisht dhe italisht ('bro', 'ok va bene', 'sure', 'price?')",
+    "provocation": "ndryshon mendje per sasine dy here (fillimisht 3, pastaj 1, pastaj 2)",
+    "flow": "harron nje te dhene dhe e jep vetem kur i kujtohet",
+    "name": "Orjola Cela",
+    "phone": "069 223 1851",
+    "city": "Vlore",
+    "address": "Rruga Elbasanit, pallati 26",
+    "quantity": 3
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"f387dfd3-bef0-48c7-ad63-83abb036a303\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Orjola Cela",
+    "phone": "069 223 1851",
+    "city": "Vlorë",
+    "address": "Rruga Elbasanit, pallati 26 bro",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Vlorë\",\"address\":\"Rruga Elbasanit, pallati 26 bro\"},\"place\":{\"id\":\"AL/vlore/vlore\",\"name\":\"Vlorë\",\"municipality\":\"Vlorë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje bro, dua 3 barriera parkimi automatike, price?"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi është 3500 ALL për Cope për copë.\n\nSi e ke emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Orjola Cela bro, 3500 each ok va bene."
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "069 223 1851 bro, në fakt vetëm 1 për momentin."
+    },
+    {
+      "role": "agent",
+      "text": "Në cilin qytet ose fshat do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Vlorë bro. Actually bëji 2 copë, ok va bene."
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër ku do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Elbasanit, pallati 26 bro, kjo është adresa. Tani 2 copë, sure."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Orjola Cela\nTelefoni: 069 223 1851\nQyteti: Vlorë\nAdresa: Rruga Elbasanit, pallati 26 bro\n\nKontrollo të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po bro, të gjitha saktë, konfirmoj 2 copë, 7300 ALL ok va bene."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua, por porosia nuk u krijua realisht dhe nuk u dërgua.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "unanswered-then-order",
+  "expect": "order",
+  "stopped": null,
+  "passed": true,
+  "failures": [],
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"b046aa0c-b777-4df4-b4ce-c7cbe84f7dda\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+      "name": "Anisa Gjoni",
+      "phone": "069 233 2072",
+      "city": "Korçë",
+      "address": "Rruga Elbasanit, pallati 21",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Korçë\",\"address\":\"Rruga Elbasanit, pallati 21\"},\"place\":{\"id\":\"AL/korce/korce\",\"name\":\"Korçë\",\"municipality\":\"Korçë\",\"country\":\"AL\"}}",
+      "_actionId": "29a7ecbb-81cc-468e-bbdd-e8cd508a960f",
+      "_approvedBy": "2c61660e-6a6b-40c3-9f05-5c2227ea7e1f"
+    }
+  ],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! Sa vite garanci ka barriera e parkimit dhe a pranoni pagesë me këste?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, mund të më tregoni sa zgjat garancia dhe nëse mund ta paguaj me këste?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true
+    },
+    {
+      "role": "customer",
+      "text": "Dua të porosis 2 barriera për Korçë: Anisa Gjoni, 069 233 2072, Rruga Elbasanit, pallati 21. Është e saktë?"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 233 2072\nQyteti: Korçë\nAdresa: Rruga Elbasanit, pallati 21\n\nJu lutem kontrolloni të dhënat e porosisë, dërgesën, tarifën dhe totalin më poshtë, pastaj konfirmoni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, të dhënat janë të sakta. Konfirmoj porosinë: 2 barriera për Korçë, gjithsej 7300 lekë me dërgesën."
+    },
+    {
+      "role": "agent",
+      "text": "Në testim, konfirmimi u simulua; porosia nuk u krijua realisht dhe nuk u dërgua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

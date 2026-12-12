@@ -175,18 +175,34 @@ function start(state: Snapshot, definitionId: string, versionId: string, env: En
   state.focusId = instance.id;
   return instance;
 }
-function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], event: CustomerEvent, env: Environment) {
+/**
+ * Writes the facts of one reading. A reading that names what does not exist (a field, a server value, a photo, the same
+ * field twice) or quotes what the customer did not write is refused whole: the reading itself is wrong. A value the
+ * customer gave that does not pass the field's own check (a phone too short, a date that does not exist, a number out
+ * of range, an option the field does not offer) is left out on its own, with a notice for the reply to ask only that
+ * again; the customer's other details in the same message are kept (barriera, 2026-12-12: a short phone number lost
+ * the name, city and address given with it, and the agent asked for all of them again). Returns the fields left out.
+ */
+function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], event: CustomerEvent, env: Environment, notices: RuntimeNotice[]) {
   const definition = definitionFor(state, instance, env);
   assertPolicy(instance, definition);
-  const keys = new Set<string>();
+  const keys = new Set<string>(), rejected = new Set<string>();
   if (values.length > 64) fail("fact_budget_exceeded");
   for (const item of values) {
     factEvidence(item.evidence, event, evidenceMessages(state, env.now, item.fieldId));
     const field = definition.fields.find(f => f.id === item.fieldId);
-    if (!field || field.source === "server" || field.type === "photo" || keys.has(item.fieldId) || !validFieldValue(field, item.value)) fail("invalid_fact");
+    if (!field || field.source === "server" || field.type === "photo" || keys.has(item.fieldId)) fail("invalid_fact");
     // The basket's checkout takes only the customer's details; each item is its own instance.
     if (instance.checkout && field.subject !== "customer") fail("invalid_fact");
     keys.add(item.fieldId);
+    if (!validFieldValue(field, item.value)) {
+      // An identifier the server issued (a booking of this customer) is never the customer's typing: one it did not
+      // issue means the reading is wrong, and nothing of it counts.
+      if (field.type === "reference") fail("invalid_fact");
+      notices.push({ kind: "clarify", instanceId: instance.id, reason: "invalid_value", field });
+      rejected.add(field.id);
+      continue;
+    }
     // A value the customer withdrew (deleted its message) comes back only from what they write now.
     const withdrawn = instance.withdrawnValues?.[field.id];
     if (withdrawn !== undefined && withdrawn === digest(item.value)
@@ -215,6 +231,7 @@ function writeFacts(state: Snapshot, instance: Instance, values: FactInput[], ev
       if (instance.wait?.kind === "approval") delete instance.wait;
     }
   }
+  return rejected;
 }
 /**
  * A value only the server sets (a price, an item's quantity) is left out on its own, with a notice for the reply,
@@ -243,11 +260,15 @@ function applyFacts(state: Snapshot, instance: Instance, given: FactInput[], eve
   const split = definition.fields.some(field => field.id === productFieldId);
   const productValues = split ? values.filter(item => item.fieldId === productFieldId) : [];
   const rest = split ? values.filter(item => item.fieldId !== productFieldId) : values;
+  let productLeftOut = false;
   if (productValues.length) {
-    writeFacts(state, instance, productValues, event, env);
+    productLeftOut = writeFacts(state, instance, productValues, event, env, notices).size > 0;
     env.bindDependencies?.(instance, event.id);
   }
-  if (rest.length) writeFacts(state, instance, rest, event, env);
+  // Answers that belong to a product left out (its options) have no field without it: they wait for the product.
+  const fields = productLeftOut ? definitionFor(state, instance, env).fields : null;
+  const kept = fields ? rest.filter(item => fields.some(f => f.id === item.fieldId)) : rest;
+  if (kept.length) writeFacts(state, instance, kept, event, env, notices);
   env.bindDependencies?.(instance, event.id);
 }
 // Which stored contact a field asks for: an order's customer fields (name, phone, email, city, address), or a

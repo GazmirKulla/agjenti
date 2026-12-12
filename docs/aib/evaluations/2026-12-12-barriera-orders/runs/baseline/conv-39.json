@@ -1,0 +1,86 @@
+{
+  "i": 39,
+  "persona": {
+    "style": "i moshuar, shkruan ngadale, me pikesime te pazakonta, pyet gjera te thjeshta dy here",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "pyet per dergesen ne qytetin e vet para se te porosise",
+    "name": "Anisa Gjoni",
+    "phone": "069 239 2443",
+    "city": "Berat",
+    "address": "Rruga Myslym Shyri, pallati 42",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"2a70ad6b-6094-462d-a721-a3f114824ade\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Anisa Gjoni",
+    "phone": "069 239 2443",
+    "city": "Berat",
+    "address": "Rruga Myslym Shyri, pallati 42, Berat",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Berat\",\"address\":\"Rruga Myslym Shyri, pallati 42, Berat\"},\"place\":{\"id\":\"AL/berat/berat\",\"name\":\"Berat\",\"municipality\":\"Berat\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje... sa kushton bllokuesi i parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! 👋\n\nBarrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme dhe vjen me 2 telekomanda.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po... 2 copë dua. Sa kushton dërgesa për Berat... sa bëhet gjithsej?"
+    },
+    {
+      "role": "agent",
+      "text": "Dërgesa për Berat kushton 300 ALL, ndërsa gjithsej për 2 copë bëhet 7300 ALL.\n\nSi e keni emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Anisa Gjoni... po sa ditë vjen në Berat?"
+    },
+    {
+      "role": "agent",
+      "text": "Zakonisht, porosia mbërrin për 2–5 ditë.\n\nCili është numri juaj i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Telefoni... 069 239 2443. Adresën ta jap tani... apo më vonë?"
+    },
+    {
+      "role": "agent",
+      "text": "Mund ta jepni tani; ju lutem shkruani një adresë të shkurtër që përmban qytetin.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Myslym Shyri, pallati 42, Berat... kjo është adresa, apo jo?"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 239 2443\nQyteti: Berat\nAdresa: Rruga Myslym Shyri, pallati 42, Berat\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, tamam janë... bëjeni porosinë, ju lutem."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por **nuk u krijua dhe nuk u dërgua realisht**.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

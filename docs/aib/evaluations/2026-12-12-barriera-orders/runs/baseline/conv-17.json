@@ -1,0 +1,66 @@
+{
+  "i": 17,
+  "persona": {
+    "style": "perdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel', 'adr')",
+    "provocation": "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Elira Kola",
+    "phone": "069 217 1629",
+    "city": "Kavaje",
+    "address": "Rruga Kavajes, pallati 20",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"5b067ee2-ecbb-4815-8251-5d0bdc4c73f8\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Elira Kola",
+    "phone": "069 217 1629",
+    "city": "Kavajë",
+    "address": "Rruga Kavajes pallati 20",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Rruga Kavajes pallati 20\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje 👋 sa kushton kjo barriere pls?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje 👋 Barrierë Parkimi kushton **3500 ALL për Cope**. Ka 2 telekomanda, bateri të rikarikueshme dhe kontroll edhe përmes aplikacionit.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "3500 lek për kaq gjë? 😅 S’besoj se vlen, duket sikur prishet shpejt 🤨"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, çmimi është 3500 ALL për Cope dhe ofron:\n\n• Konstruksion çeliku që mban peshën e një makine normale\n• Mbrojtje nga goditjet 180°\n• Rezistencë ndaj ujit IP67 për përdorim jashtë\n• Sistem alarmi kundër lëvizjes me forcë\n• Bateri të rikarikueshme me autonomi deri në 2–3 muaj në përdorim normal",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Hajt se po e marr 1 cope 😅 Elira Kola, tel 069 217 1629, Kavaje, Rruga Kavajes pallati 20 pls"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elira Kola\nTelefoni: 069 217 1629\nQyteti: Kavajë\nAdresa: Rruga Kavajes pallati 20\n\nJu lutem kontrolloni të gjitha detajet e porosisë, dërgesën dhe totalin, pastaj konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, sakte jan tgjitha 👍 Konfirmoj porosine 1 cope, 3800 lek flm 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua në këtë test; porosia nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "i": 28,
+  "persona": {
+    "style": "kosovar, dialekt ('a e keni', 'qysh', 'mire po', 'ku po e qoni')",
+    "provocation": "jep te dhenat e gabuara ne fillim (numer pa shifra te mjaftueshme) dhe i korrigjon",
+    "flow": "harron nje te dhene dhe e jep vetem kur i kujtohet",
+    "name": "Dritan Shehu",
+    "phone": "069 228 2036",
+    "city": "Lushnje",
+    "address": "Rruga Elbasanit, pallati 31",
+    "quantity": 3
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"5737587d-2683-49a6-bac0-2347694af02e\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":3,\"options\":\"{}\"}]",
+    "name": "Dritan Shehu",
+    "phone": "069 228 2036",
+    "city": "Lushnjë",
+    "address": "Rruga Elbasanit, pallati 31.",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Lushnjë\",\"address\":\"Rruga Elbasanit, pallati 31.\"},\"place\":{\"id\":\"AL/lushnje/lushnje\",\"name\":\"Lushnjë\",\"municipality\":\"Lushnjë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, a e keni barrieren automatike per parkim?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, kemi Barrierë Parkimi automatike për parkim, me bateri të rikarikueshme, aplikacion Bluetooth dhe 2 telekomanda.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Sa kushton copa, edhe a bon me i porosit 3?"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi për Barrierë Parkimi është 3500 ALL për Cope.\n\nSi e ke emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Dritan Shehu. Po i marr 3, qysh bëhet dërgesa?"
+    },
+    {
+      "role": "agent",
+      "text": "Dërgesa bëhet me Postë Elite:\n\n• Në Tiranë: 200 ALL\n• Në qytete të tjera: 300 ALL\n\nZakonisht mbërrin për 2–5 ditë.\n\nCili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Numri jem 069 228 20. Jam n’Lushnje, ku po e qoni?"
+    },
+    {
+      "role": "agent",
+      "text": "Në Lushnjë, në adresën që na jep.\n\nCila është adresa e shkurtër ku ta dërgojmë porosinë?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Elbasanit, pallati 31. Numrin ta jap pak ma vonë se m’u kujtu."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 3\nÇmimi total i artikullit: 10500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 10800 ALL\nEmri: Dritan Shehu\nNumri i telefonit: 069 228 20\nQyteti: Lushnjë\nAdresa: Rruga Elbasanit, pallati 31.\n\nKontrollo të gjithë porosinë, dërgesën, të dhënat dhe totalin, pastaj konfirmoje nëse janë në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, krejt mirë veç numri osht 069 228 2036. Tash osht në rregull, konfirmoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 3\nÇmimi total i produktit: 10500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 10800 ALL\nEmri: Dritan Shehu\nNumri i telefonit: 069 228 2036\nQyteti: Lushnjë\nAdresa: Rruga Elbasanit, pallati 31.\n\nTë lutem kontrolloje edhe një herë të gjithë porosinë, dërgesën, të dhënat dhe totalin, pastaj konfirmoje nëse janë në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, tash krejt janë në rregull, konfirmoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi i porosisë u simulua; porosi reale nuk u krijua dhe nuk u dërgua.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

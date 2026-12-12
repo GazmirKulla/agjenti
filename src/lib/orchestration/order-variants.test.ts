@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { expectLeftOut } from "./left-out-test-support";
 import { checkoutOf, linesOf } from "./basket-test-support";
 import { initialSnapshot, type Snapshot, type FactInput } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
@@ -62,9 +63,9 @@ it("prices the order with the chosen variant and sends the choice in the options
   expect(linesOf(result.actions[0])[0]).toMatchObject({ unitAmount: 800, options: '{"variant_gjatesia":"120"}' });
 });
 
-it("rejects a value that is not one of the product's variants", () => {
+it("leaves out a value that is not one of the product's variants", () => {
   const h = setup();
-  expect(() => h.answer(h.first.state, [{ fieldId: "variant_gjatesia", value: "150", evidence: "150" }])).toThrow();
+  expectLeftOut(h.answer(h.first.state, [{ fieldId: "variant_gjatesia", value: "150", evidence: "150" }]), "variant_gjatesia", "150");
 });
 
 it("a variant without its own price takes the product's price", () => {

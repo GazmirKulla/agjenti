@@ -1,0 +1,182 @@
+{
+  "i": 48,
+  "persona": {
+    "style": "kosovar, dialekt ('a e keni', 'qysh', 'mire po', 'ku po e qoni')",
+    "provocation": "fillimisht thote 'jo s'me duhet' pastaj kthehet dhe e do",
+    "flow": "harron nje te dhene dhe e jep vetem kur i kujtohet",
+    "name": "Dritan Shehu",
+    "phone": "069 248 2776",
+    "city": "Lushnje",
+    "address": "Rruga Elbasanit, pallati 51",
+    "quantity": 3
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "Pershendetje, a e keni hala ate bllokuesin e parkingut?",
+      "reply": "Përshëndetje! Po, Barrierë Parkimi e kemi në gjendje.\n\nDëshiron ta porosisësh?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "offer",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "a e keni hala ate bllokuesin e parkingut?"
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "availability",
+          "summary": "Pyet nëse barriera e parkimit është ende në gjendje.",
+          "evidence": "a e keni hala ate bllokuesin e parkingut?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0bae61c9b4e1f0f2016b1ca2e7653487d2af1b5583375a4ab3",
+        "usage": {
+          "input_tokens": 12083,
+          "output_tokens": 379
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.834
+    },
+    {
+      "customer": "Sa kushton njona, a ma boni edhe montimin?",
+      "reply": "Një copë Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "A ofron biznesi edhe shërbim montimi për barrierën e parkimit?",
+        "requestId": null,
+        "evidence": "Sa kushton njona, a ma boni edhe montimin?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 2,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Klienti pyet për çmimin e barrierës së parkimit dhe nëse ofrohet edhe montimi.",
+          "evidence": "Sa kushton njona, a ma boni edhe montimin?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_01216b982cbda518016b1ca2f08f4c87d296dd055b2409cf0c",
+        "usage": {
+          "input_tokens": 12252,
+          "output_tokens": 313
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.799
+    },
+    {
+      "customer": "Jo s'me duhet tash, veç deshta me ditë çmimin.",
+      "reply": "Në rregull 😊",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 3,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Dëshiron të dijë çmimin e barrierës së parkimit.",
+          "evidence": "veç deshta me ditë çmimin"
+        },
+        "closure": {
+          "evidence": "Jo s'me duhet tash, veç deshta me ditë çmimin."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_09d66c34d98440be016b1ca2f8d96887d28b3ab7d7251a309a",
+        "usage": {
+          "input_tokens": 12316,
+          "output_tokens": 270
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.8027
+    },
+    {
+      "customer": "Mire po, tash m’u kujtu, po i marr 3 cope. A ma boni montimin?",
+      "reply": "Si e ke emrin?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "A ofron biznesi edhe shërbim montimi për barrierën e parkimit?",
+        "requestId": "77f83f7d-e1a0-4846-8ee0-3ec98822d0ff",
+        "evidence": "A ma boni montimin?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 4,
+        "commands": [
+          {
+            "kind": "accept_offer",
+            "offerId": "ff6e47f2-5131-4682-bdfa-7d0ce12b8381",
+            "evidence": "Mire po, tash m’u kujtu, po i marr 3 cope.",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "bllokuesin e parkingut"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 3,
+                "evidence": "3 cope"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të blejë 3 copë Barrierë Parkimi dhe pyet nëse ofrohet montimi.",
+          "evidence": "po i marr 3 cope"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0a64f553d2447052016b1ca2fea9e887d2bd1e50a6ecbc8811",
+        "usage": {
+          "input_tokens": 12330,
+          "output_tokens": 700
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": []
+        }
+      ],
+      "remainingUsd": 0.7943
+    }
+  ]
+}

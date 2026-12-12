@@ -21,7 +21,8 @@ const base = () => ({
     { kind: "resume", instanceId: "p1", evidence: "vazhdo" },
     { kind: "suspend", instanceId: "p1", evidence: "prit" },
   ],
-  escalation: { needed: true, reason: "complaint", evidence: "jam i pakënaqur" },
+  escalation: { needed: true, reason: "complaint", severity: "serious", evidence: "jam i pakënaqur" },
+  staffNeed: { kind: "staff_action", evidence: "anuloni porosinë" },
   interest: { shown: true, kind: "purchase", summary: "  do ta blejë  ", evidence: "dua ta blej" },
 });
 

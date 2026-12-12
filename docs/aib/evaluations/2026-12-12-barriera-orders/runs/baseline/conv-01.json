@@ -1,0 +1,49 @@
+{
+  "i": 1,
+  "persona": {
+    "style": "tosk tironsi, zhargon: 'o vlla', 'kqyr', 'ça bën', 'bo muhabet', shkruan me 'q' ne vend te 'ç'",
+    "provocation": "dyshon qe eshte mashtrim dhe kerkon prova ('a jeni te sigurt', 'mos me genjeni')",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Klodiana Leka",
+    "phone": "069 201 1037",
+    "city": "Tirane",
+    "address": "Rruga Durresit, pallati 4",
+    "quantity": 2
+  },
+  "outcome": "handoff",
+  "order": null,
+  "error": null,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "O vlla, ça bën kjo bariera e parkimit, sa e keni?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo Barrierë Parkimi bllokon automatikisht vendin e parkimit; kontrollohet me aplikacion Bluetooth ose me 2 telekomanda dhe ka bateri të rikarikueshme.\n\nÇmimi: 3500 ALL për Cope",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po per 2 cope sa bohet, o vlla? A jeni te sigurt apo mos me genjeni?"
+    },
+    {
+      "role": "agent",
+      "text": "Për 2 copë të Barrierë Parkimi, çmimi është 2 × 3500 ALL për Cope = **7000 ALL** gjithsej. Çmimi është ai aktual në katalog.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po mir o vlla, po si e di un qe s’jeni mashtrusa? Keni naj prove a video?"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj shqetësimin. Për Barrierë Parkimi, në përshkrim figurojnë certifikatat CE dhe FCC, 2 telekomanda, bateri e rikarikueshme dhe mbrojtje IP67. Kërkesa jote iu kalua ekipit.",
+      "refused": [],
+      "handoff": true
+    }
+  ]
+}

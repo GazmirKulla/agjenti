@@ -1,0 +1,135 @@
+// THROWAWAY EVALUATION — delete before committing. Test mode only: order.create is simulated, nothing real is written.
+import { it } from "vitest";
+import { writeFileSync, mkdirSync } from "node:fs";
+import OpenAI from "openai";
+import { effectiveModel, rewriteRequestModel } from "@/lib/ai/model-choice";
+import { processAgentTurn } from "@/lib/conversations/process-agent-turn";
+
+const business = "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1";
+const outDir = process.env.EVAL_OUT!;
+const COUNT = Number(process.env.EVAL_COUNT ?? 50), FROM = Number(process.env.EVAL_FROM ?? 0), PARALLEL = Number(process.env.EVAL_PARALLEL ?? 8), MAX_TURNS = 16;
+
+const styles = [
+  "gege, shkruan shkurt pa shkronja ë/ç, shume gabime shtypi (p.sh. 'sa kushton kjo', 'po e du', 'qysh')",
+  "tosk tironsi, zhargon: 'o vlla', 'kqyr', 'ça bën', 'bo muhabet', shkruan me 'q' ne vend te 'ç'",
+  "shkruan me mesazhe shume te shkurtra njera pas tjetres, nganjehere vetem nje fjale ('ok', 'mire', 'po', 'sa?')",
+  "perzien shqip me anglisht dhe italisht ('bro', 'ok va bene', 'sure', 'price?')",
+  "nga diaspora, shkruan shqip te dobet me fjale te huaja dhe gabime gramatikore",
+  "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+  "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+  "perdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel', 'adr')",
+  "kosovar, dialekt ('a e keni', 'qysh', 'mire po', 'ku po e qoni')",
+  "i moshuar, shkruan ngadale, me pikesime te pazakonta, pyet gjera te thjeshta dy here",
+];
+const provocations = [
+  "dyshon qe eshte mashtrim dhe kerkon prova ('a jeni te sigurt', 'mos me genjeni')",
+  "pyet nese po flet me robot dhe e ngacmon ('ti je bot apo njeri?')",
+  "ben pazar ashper per cmimin ('ma jep 2500', 'te tjeret e shesin me lire')",
+  "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+  "ndryshon mendje per sasine dy here (fillimisht 3, pastaj 1, pastaj 2)",
+  "jep te dhenat e gabuara ne fillim (numer pa shifra te mjaftueshme) dhe i korrigjon",
+  "pyet gjera jashte teme (moti, futbolli) ne mes te porosise",
+  "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+  "pyet nje pyetje teknike te ngaterruar (bateria, uji, telekomanda) me gabime shtypi para se te porosise",
+  "fillimisht thote 'jo s'me duhet' pastaj kthehet dhe e do",
+];
+const flows = [
+  "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+  "jep te dhenat nje nga nje, vetem kur pyetet",
+  "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+  "harron nje te dhene dhe e jep vetem kur i kujtohet",
+  "pyet per dergesen ne qytetin e vet para se te porosise",
+];
+const cities = ["Durres", "Tirane", "Shkoder", "Vlore", "Elbasan", "Fier", "Korce", "Kavaje", "Lushnje", "Berat"];
+const names = ["Arben Hoxha", "Elira Kola", "Gentian Muca", "Klodiana Leka", "Dritan Shehu", "Ermira Bala", "Fatjon Dervishi", "Anisa Gjoni", "Besnik Rama", "Orjola Cela"];
+
+function persona(i: number) {
+  const city = cities[i % cities.length];
+  return {
+    style: styles[i % styles.length], provocation: provocations[Math.floor(i / 5) % provocations.length], flow: flows[i % flows.length],
+    name: names[(i * 3) % names.length], phone: `069 ${String(200 + i).padStart(3, "0")} ${String(1000 + i * 37).slice(0, 4)}`, city,
+    address: `Rruga ${["Ismail Qemali", "Durresit", "Kavajes", "Elbasanit", "Myslym Shyri"][i % 5]}, pallati ${i + 3}`,
+    quantity: [1, 2, 1, 3, 2][i % 5],
+  };
+}
+
+const simulatorInstructions = (p: ReturnType<typeof persona>) => `Ti luan nje klient shqiptar qe i shkruan ne Instagram nje dyqani qe shet "Barriere Parkimi" (bllokues automatik per vendin e parkimit).
+Qellimi yt perfundimtar: te porositesh ${p.quantity} cope, por ne menyren tende.
+Stili i te shkruarit: ${p.style}.
+Provokimi qe ben gjate bisedes: ${p.provocation}.
+Si i jep te dhenat: ${p.flow}.
+Te dhenat e tua (te rreme, per prove): emri ${p.name}, telefoni ${p.phone}, qyteti ${p.city}, adresa ${p.address}.
+Rregulla:
+- Shkruaj VETEM mesazhin e radhes te klientit, si ne chat, shkurt (zakonisht 1-15 fjale). Asnjehere mos shpjego cfare po ben.
+- Mos e ndihmo agjentin: mos perdor fjale zyrtare, mos ia bej te lehte, por mos u bej absurd. Pas provokimit, nese agjenti sillet ne rregull, vazhdo drejt porosise.
+- Kur agjenti te tregon nje permbledhje dhe te pyet per konfirmim, konfirmoje me zhargon nese eshte e sakte; nese ka gabim, korrigjoje.
+- Nese agjenti thote qe porosia u regjistrua/u krye, vendos done=true.
+- Nese agjenti te kalon te stafi, ose sillet keq aq sa nje klient i vertete do te ikte, vendos gaveUp=true dhe shkruaj nje mesazh te fundit.
+Pergjigju ne JSON.`;
+
+type Usage = { input: number; cached: number; output: number };
+const usage: Usage = { input: 0, cached: 0, output: 0 };
+const add = (u?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } }) => {
+  if (!u) return; usage.input += u.input_tokens ?? 0; usage.output += u.output_tokens ?? 0; usage.cached += u.input_tokens_details?.cached_tokens ?? 0;
+};
+
+async function simulate(client: OpenAI, model: string, p: ReturnType<typeof persona>, transcript: { role: string; text: string }[]) {
+  const response = await client.responses.create({ model, store: false, max_output_tokens: 1500, instructions: simulatorInstructions(p),
+    input: JSON.stringify({ biseda: transcript.map(t => ({ kush: t.role === "customer" ? "ti (klienti)" : "dyqani", mesazhi: t.text })),
+      detyra: transcript.length ? "Shkruaj mesazhin tend te radhes." : "Shkruaj mesazhin e pare qe i dergon dyqanit." }),
+    text: { format: { type: "json_schema", name: "customer_turn", strict: true, schema: { type: "object", additionalProperties: false,
+      required: ["message", "done", "gaveUp"], properties: { message: { type: "string" }, done: { type: "boolean" }, gaveUp: { type: "boolean" } } } } } });
+  add(response.usage as never);
+  return JSON.parse(response.output_text) as { message: string; done: boolean; gaveUp: boolean };
+}
+
+type Runtime = { instances?: Record<string, { status: string; action?: { tool: string; status: string; input?: Record<string, unknown> }; facts: Record<string, { value: unknown }> }> };
+function orderOf(runtime: Runtime | undefined) {
+  for (const instance of Object.values(runtime?.instances ?? {}))
+    if (instance.action?.tool === "order.create" && (instance.action.status === "simulated" || instance.action.status === "succeeded")) return instance.action.input ?? {};
+  return null;
+}
+
+async function conversation(i: number, client: OpenAI, model: string) {
+  const p = persona(i);
+  const transcript: { role: string; text: string; refused?: string[]; handoff?: boolean }[] = [];
+  let state: unknown = undefined, order: Record<string, unknown> | null = null, outcome = "max_turns", error: string | null = null;
+  for (let turn = 0; turn < MAX_TURNS; turn++) {
+    let next;
+    try { next = await simulate(client, model, p, transcript); } catch (e) { error = `simulator: ${String(e)}`; outcome = "error"; break; }
+    transcript.push({ role: "customer", text: next.message });
+    const refused: string[] = [];
+    try {
+      const result = await processAgentTurn({ mode: "test", businessId: business, message: next.message, hasPhoto: false, state: state as never,
+        onTrace: event => {
+          const data = event.data as { usage?: { input_tokens?: number; output_tokens?: number } } | undefined;
+          if (event.stage === "ai" && data?.usage && /observation|reply composed/i.test(event.label)) add(data.usage);
+        } });
+      const r = result as unknown as { reply: string; nextState: { runtime?: Runtime }; handoff?: boolean; capabilityEvents?: { capability: string; point: string; reason?: string }[] };
+      for (const ev of r.capabilityEvents ?? []) if (ev.capability === "customer.understanding") refused.push(`${ev.point}:${ev.reason}`);
+      transcript.push({ role: "agent", text: r.reply, refused, handoff: Boolean(r.handoff) });
+      state = r.nextState;
+      order = orderOf(r.nextState.runtime);
+      if (order) { outcome = "order_created"; break; }
+      if (r.handoff) { outcome = "handoff"; break; }
+    } catch (e) { error = `agent: ${String(e)}`; transcript.push({ role: "agent", text: `[ERROR ${String(e)}]` }); outcome = "agent_error"; break; }
+    if (next.gaveUp) { outcome = "customer_gave_up"; break; }
+    if (next.done) { outcome = "customer_thinks_done_no_order"; break; }
+  }
+  const record = { i, persona: p, outcome, order, error, turns: transcript.filter(t => t.role === "customer").length, transcript };
+  writeFileSync(`${outDir}/conv-${String(i).padStart(2, "0")}.json`, JSON.stringify(record, null, 2));
+  return record;
+}
+
+it("barriera: 50 order conversations", async () => {
+  mkdirSync(outDir, { recursive: true });
+  const model = await effectiveModel(business, "customer");
+  const real = globalThis.fetch;
+  globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => real(input, rewriteRequestModel(init, model))) as typeof fetch;
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 2, timeout: 60000 });
+  const queue = Array.from({ length: COUNT }, (_, n) => FROM + n), results: Awaited<ReturnType<typeof conversation>>[] = [];
+  await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) results.push(await conversation(queue.shift()!, client, model)); }));
+  const cost = ((usage.input - usage.cached) * 0.2 + usage.cached * 0.02 + usage.output * 1.2) / 1e6;
+  const summary = { model, count: results.length, outcomes: results.reduce<Record<string, number>>((a, r) => ({ ...a, [r.outcome]: (a[r.outcome] ?? 0) + 1 }), {}), usage, costUsd: Number(cost.toFixed(3)) };
+  writeFileSync(`${outDir}/summary-${FROM}.json`, JSON.stringify(summary, null, 2));
+}, 3600000);
