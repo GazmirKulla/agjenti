@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { unstable_isUnrecognizedActionError as isOldPage } from "next/navigation";
 import { Modal, ModalFooter } from "@/components/modal/modal";
 import { OPEN, errorText, textsByPlace } from "./labels";
 import { TestProgress } from "./progress";
@@ -7,6 +8,9 @@ import { approveInWindow, openTestWindow, readTestInWindow, startInWindow, stopI
 import type { WindowState } from "./window-state";
 import lab from "../lab.module.css";
 import s from "./progress.module.css";
+
+/** A page opened before a new version was published calls actions the server no longer has: only a reload helps. */
+const failed = (error: unknown): WindowState => ({ step: "error", code: isOldPage(error) ? "old_page" : "unavailable" });
 
 /** Tests the agent of one business without leaving its page: the copy, the conversations, the progress and the result. */
 export function TestBusiness({ business, name }: { business: string; name: string }) {
@@ -22,25 +26,26 @@ function TestWindow({ business }: { business: string }) {
   const [busy, startBusy] = useTransition();
   const shown = useRef(true);
   const go = (step: () => Promise<WindowState>) => startBusy(async () => {
-    const next = await step().catch((): WindowState => ({ step: "error", code: "unavailable" }));
+    const next = await step().catch(failed);
     if (shown.current) setState(next);
   });
   useEffect(() => {
     shown.current = true;
-    openTestWindow(business).catch((): WindowState => ({ step: "error", code: "unavailable" })).then(next => { if (shown.current) setState(next); });
+    openTestWindow(business).catch(failed).then(next => { if (shown.current) setState(next); });
     return () => { shown.current = false; };
   }, [business]);
   const running = state?.step === "test" && OPEN.includes(state.view.run.status) ? state.view.run.id : null;
   useEffect(() => {
     if (!running) return;
     // A failed reading is tried again: the test itself goes on without this window.
-    const timer = setInterval(() => { if (document.visibilityState === "visible") readTestInWindow(running).then(next => { if (shown.current && next.step === "test") setState(now => now?.step === "test" && now.view.run.id === running ? next : now); }, () => {}); }, 4000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") readTestInWindow(running).then(next => { if (shown.current && next.step === "test") setState(now => now?.step === "test" && now.view.run.id === running ? next : now); }, error => { if (shown.current && isOldPage(error)) setState(failed(error)); }); }, 4000);
     return () => clearInterval(timer);
   }, [running]);
 
   if (!state) return <p className={lab.muted} role="status">Po lexohet konfigurimi i biznesit…</p>;
   if (state.step === "error") return <><div className={lab.notice} role="alert"><strong>{errorText(state.code)}</strong></div>
-    <ModalFooter><button type="button" className="btn" disabled={busy} onClick={() => go(() => openTestWindow(business))}>Provo përsëri</button></ModalFooter></>;
+    <ModalFooter>{state.code === "old_page" ? <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Rifresko faqen</button>
+      : <button type="button" className="btn" disabled={busy} onClick={() => go(() => openTestWindow(business))}>Provo përsëri</button>}</ModalFooter></>;
   if (state.step === "approve") return <>
     <p>Gjatë testit këto tekste i dërgohen modelit. Telefonat, emailet dhe adresat e internetit u zëvendësuan vetvetiu; shiko që të mos ketë emra personash.</p>
     {textsByPlace(state.texts).map(([place, items]) => <div key={place} className={lab.evidence}><strong>{place}</strong>{items!.map((item, i) => <p key={`${item.at}-${i}`} className={s.copied}>{item.text}</p>)}</div>)}

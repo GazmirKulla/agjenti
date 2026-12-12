@@ -607,4 +607,6 @@ Evidenca: 60 teste të testuesit pa kosto, ku testi i plotë kalon nga porta; dr
 
 **Biseda e parë në server nuk la rezultat (0 USD).** Kopja u fut, por çelësi i OpenAI te `agjenti-test` ishte bosh dhe `report_agent_test` kishte një `update` pa kusht, të cilin databaza e prodhimit e refuzon (`safeupdate`). Migrimi `20261224120000_agent_test_report.sql` e ndreq; prova kërkon komanda pa kusht në funksionet e testimit, sepse databaza lokale nuk i refuzon. Mungesa e çelësit tani thuhet qartë në dritare (`provider_key_missing`).
 
+**Testi i parë i plotë në server (13 dhjetor 2026, Barriera, “Porosi me të gjitha të dhënat”).** Porosia u ruajt saktë (1 porosi, 3,700 ALL, pritej e njëjta), kostoja 0.02 USD, rreth një minutë. Gjykimi i bisedës doli “lexoje vetë”, sepse gjykatësi ishte i pasigurt për gjuhën e klientit. Një faqe e hapur para një publikimi jepte “unavailable”; tani dritarja thotë që duhet rifreskuar.
+
 Ky dokument është plan implementimi. Asnjë nga fazat e sistemit të ri nuk pretendohet e implementuar vetëm nga ekzistenca e tij.

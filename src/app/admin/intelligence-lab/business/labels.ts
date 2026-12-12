@@ -7,6 +7,7 @@ export const CONVERSATION = { ...ACTION, needs_person: "lexoje vetë" } as const
 export const usd = (value: number) => `${value.toFixed(2)} USD`;
 
 const ERRORS: Record<string, string> = {
+  old_page: "Sapo u publikua një version i ri i Agjenti.app. Rifresko faqen dhe vazhdo; një test i nisur nuk ndërpritet.", unavailable: "Serveri nuk u përgjigj. Provo përsëri pas pak.",
   texts_changed: "Biznesi ka tekste të reja. Shikoji dhe miratoji, pastaj nise testin.",
   snapshot_changed: "Konfigurimi ndryshoi ndërkohë. Lexoje sërish para se ta miratosh.", agent_test_snapshot_not_approved: "Kopja e konfigurimit duhet miratuar para testit.",
   agent_test_already_open: "Ky biznes ka tashmë një test të hapur. Prit të mbarojë ose ndale.", no_scenario: "Zgjidh të paktën një bisedë.", invalid_limit: "Kufiri duhet të jetë nga 0.10 deri në 5 USD.",
