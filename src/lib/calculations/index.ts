@@ -7,7 +7,7 @@
  * No formula comes from a model: it chooses a calculator id and gives numbers; anything else is refused. Names stay
  * exact: gross profit is not net profit, an order value is not realized revenue. A missing cost is never assumed.
  */
-import { ceilQuotient, multiply, quotient, share, subtract, sum } from "@/lib/business-assistant/analytics/decimal";
+import { ceilQuotient, multiply, quotient, share, subtract, sum } from "./decimal";
 
 export const CALCULATORS = ["discount", "margin", "target", "quote"] as const;
 export type CalculatorId = (typeof CALCULATORS)[number];

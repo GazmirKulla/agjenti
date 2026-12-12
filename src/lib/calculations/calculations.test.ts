@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculate, CALCULATOR_SPECS } from "./index";
-import { ceilQuotient, multiply, quotient } from "@/lib/business-assistant/analytics/decimal";
+import { ceilQuotient, multiply, quotient } from "./decimal";
 
 describe("exact arithmetic for calculations", () => {
   it("multiplies and divides without binary error, rounding half away from zero", () => {
