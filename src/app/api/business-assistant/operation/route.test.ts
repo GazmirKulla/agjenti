@@ -74,6 +74,14 @@ it("confirming goes through the existing execution: once, a second confirm retur
   expect(m.execute.mock.calls[1][2].requestId).toBe(m.execute.mock.calls[0][2].requestId);
 });
 
+it("a refusal while preparing an operation changed nothing: it is a known failure, never uncertain", async () => {
+  const { operationTicket } = await import("@/lib/business-assistant/service");
+  m.prepare.mockRejectedValueOnce(new Error("Ky katalog menaxhohet nga burimi i jashtëm."));
+  const error = await operationTicket(access as never, "product.edit", { id: PRODUCT, price_amount: 900 }).catch(e => e);
+  expect(outcomeOf(error)).toBe("failed");
+  expect(m.execute).not.toHaveBeenCalled();
+});
+
 it("an expired ticket cannot be confirmed", async () => {
   vi.useFakeTimers({ now: Date.now() });
   const { token } = await (await post({ form: productForm(), values: { name: "Puzzle" } })).json();

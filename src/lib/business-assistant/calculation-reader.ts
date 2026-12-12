@@ -107,15 +107,9 @@ export async function readCalculation(scope: Scope, args: CalculationArgs): Prom
     ...(apply ? { canApply: "the discounted price can be prepared as a product.edit for the owner to confirm" } : {}) } });
   const id = `calc_${createHash("sha256").update(JSON.stringify([scope.businessId, descriptor.calculator, descriptor.currency, descriptor.inputs])).digest("hex").slice(0, 12)}`;
   const provenance = { reader: "assistant.reader.calculation", businessId: scope.businessId, generatedAt: new Date().toISOString(), partial: !computed.ok };
-  // The calculation itself first (its descriptor is kept beside the first dataset that enters the offer), then each
-  // result as a scalar for an answer that only states it.
+  // One dataset: the calculation, whose results the calculator recomputes when the owner changes an input. A separate
+  // card per result would keep the first values beside the changed ones, so there is none.
   const subject = facts.find(f => typeof f.values?.product === "string")?.values?.product as string | undefined;
   const datasets: Record<string, Dataset> = { [id]: calculationDataset(descriptor, provenance, subject) };
-  for (const [key, out] of Object.entries(spec.outputs)) {
-    const unit = out.unit === "money" ? "money" as const : out.unit === "percent" ? "percent" as const : "count" as const;
-    if (unit === "money" && !currency) continue;
-    datasets[`${id}_${key}`] = { shape: "scalar", provenance, label: `${out.label} (llogaritje hipotetike)`, unit, ...(unit === "money" ? { currency: currency! } : {}),
-      value: computed.ok ? computed.outputs[key] ?? null : null, ...(computed.ok ? {} : { note: "Mungon një vlerë për llogaritjen." }) };
-  }
   return { status: "read", complete: computed.ok, ...(computed.ok ? {} : { reason: `${computed.error}:${computed.field}` }), facts, datasets, calculation: descriptor };
 }

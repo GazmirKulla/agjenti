@@ -48,7 +48,8 @@ it("discount on a product: the stored price is verified (the model's number for 
   expect(Object.values(out.datasets ?? {}).every(d => Dataset.safeParse(d).success)).toBe(true);
   // Each result stated alone says it is hypothetical; the calculation itself marks every input's origin.
   const all = Object.values(out.datasets ?? {}) as { shape: string; label: string; inputs?: { key: string; origin: string }[] }[];
-  expect(all.filter(d => d.shape === "scalar").every(d => d.label.includes("hipotetike"))).toBe(true);
+  // Only the calculation: a separate card per result would keep the first values beside the owner's changed ones.
+  expect(all.map(d => d.shape)).toEqual(["calculation"]);
   expect(all.find(d => d.shape === "calculation")?.inputs).toEqual([expect.objectContaining({ key: "price", origin: "verified" }), expect.objectContaining({ key: "percent", origin: "hypothetical" })]);
   expect(m.calls).toContainEqual(["products", "eq", "business_id", BUSINESS]);
 });

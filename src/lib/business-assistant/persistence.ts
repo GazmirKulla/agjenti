@@ -17,6 +17,13 @@ import { refreshPlanCapability } from "./action-plan";
 import { loadSelectedContext, openTicket, type Access, type PlanResult } from "./service";
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { PersistenceError } from "./persistence-error";
+import { OperationError } from "@/lib/actions/operations/error";
+import { AssistantError } from "./model";
+
+/** The server's own reason for a refusal (written by our code, never the model's or the owner's text). */
+function refusal(error: unknown) {
+  return error instanceof OperationError || error instanceof AssistantError ? ` ${error.message.slice(0, 300)}` : "";
+}
 import { safePlanSnapshot, modelHistory, retainedPlanForReply, type PlanningPreferences, type RecoverablePlan, type ConversationView, type StoredConversation, type StoredMessage, type StoredPlan } from "./persistence-model";
 import { raisedCode, type DatabaseError } from "@/lib/supabase/errors";
 
@@ -201,7 +208,8 @@ export async function persistedTurn(
     try { await writeConversation(access, id, "fail", null, requestId, readOnly
       ? { content: "Përgjigjja nuk u përfundua. Asgjë nuk u ndryshua; mund ta pyesësh përsëri.", outcome: { status: "read_failed" } }
       : known === "failed" || known === "expired"
-        ? { content: known === "expired" ? "Konfirmimi skadoi: asgjë nuk ndryshoi. Përgatite ndryshimin përsëri." : "Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.", outcome: { status: known } }
+        ? { content: known === "expired" ? "Konfirmimi skadoi: asgjë nuk ndryshoi. Përgatite ndryshimin përsëri."
+          : `Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.${refusal(error)}`, outcome: { status: known } }
         : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);

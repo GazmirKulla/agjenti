@@ -1,4 +1,5 @@
 import { containsAuthoredContent } from "./context-content";
+import { withOutcome } from "@/lib/actions/operations/outcome";
 import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
@@ -1190,8 +1191,13 @@ export const OPERATION_TICKET_MS = 10 * 60_000;
  * The planner's operation proposals and the Phase 4b operation route (forms, calculation applies) both come here.
  */
 export async function operationTicket(access: Access, key: unknown, input: unknown, check?: (operation: PreparedOperation) => void) {
-  const operation = await prepareOperation(access.businessId, access.userId, key, input, access.accessToken);
-  check?.(operation);
+  // Preparing only reads and validates: a refusal here (an external catalog, a field the operation does not take, a
+  // stale record) changed nothing, so it is a known failure, never an uncertain result.
+  let operation: PreparedOperation;
+  try {
+    operation = await prepareOperation(access.businessId, access.userId, key, input, access.accessToken);
+    check?.(operation);
+  } catch (error) { throw withOutcome(error, "failed"); }
   const expires = Date.now() + OPERATION_TICKET_MS;
   const ticket: Ticket = { purpose: "business-assistant-v1", businessId: access.businessId, userId: access.userId,
     action: "operation", id: operation.requestId, expires, before: null, values: { operation } };

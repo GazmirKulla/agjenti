@@ -81,6 +81,12 @@ it("tells a failed turn that only read (safe to ask again) from one that may hav
  // Phase 4b: a confirmation the server knows changed nothing says so, as the code set where it was refused, never from its text.
  const { withOutcome } = await import("@/lib/actions/operations/outcome");
  expect((await fail({}, async () => { throw withOutcome(new Error("Revoked"), "failed"); })).outcome).toEqual({ status: "failed" });
+ // A refusal while preparing (the server's own reason) is kept with it; an unknown error's text is never stored.
+ const { OperationError } = await import("@/lib/actions/operations/error");
+ await fail({}, async () => { throw withOutcome(new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.", "check_failed"), "failed"); });
+ expect(m.write.mock.calls.find(([args]) => args.p_operation === "fail")![0].p_payload.content).toBe("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi. Ky katalog menaxhohet nga burimi i jashtëm.");
+ await fail({}, async () => { throw withOutcome(new TypeError("secret internals"), "failed"); });
+ expect(m.write.mock.calls.find(([args]) => args.p_operation === "fail")![0].p_payload.content).toBe("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.");
  expect((await fail({}, async () => { throw withOutcome(new Error("x"), "expired"); })).outcome).toEqual({ status: "expired" });
  expect((await fail({}, async () => { throw withOutcome(new Error("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi"), "uncertain"); })).outcome).toBeUndefined();
 });
