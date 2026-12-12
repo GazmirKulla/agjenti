@@ -12,13 +12,16 @@ export function gate({ openaiKey, runnerToken, panel = 'https://www.agjenti.app'
     const answer = (status, text) => { response.writeHead(status, { 'content-type': 'application/json' }); response.end(text); };
     const route = request.method === 'POST' && Object.hasOwn(routes, request.url) ? routes[request.url] : null;
     if (!route) { request.resume(); return answer(request.url === '/health' ? 200 : 404, '{}'); }
+    // Refused here with its own code: OpenAI's answer to an empty key reads like one to a wrong key.
+    if (!route[1]) { request.resume(); return answer(401, '{"error":{"code":"key_missing"}}'); }
     try {
       const parts = []; let size = 0;
       for await (const part of request) { if ((size += part.length) > MAX_BODY) return answer(413, '{}'); parts.push(part); }
       const result = await fetch(new URL(request.url, route[0]), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(125_000), body: Buffer.concat(parts),
         headers: { 'content-type': 'application/json', authorization: `Bearer ${route[1] ?? ''}` } });
+      if (!result.ok) console.log(`${request.url}: ${result.status}`);
       answer(result.status, await result.text());
-    } catch { if (!response.headersSent) answer(502, '{"error":{"code":"gate_unreachable"}}'); }
+    } catch (error) { console.log(`${request.url}: ${error.name}`); if (!response.headersSent) answer(502, '{"error":{"code":"gate_unreachable"}}'); }
   });
 }
 

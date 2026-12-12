@@ -77,7 +77,7 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       const result = { scenarioId: scenario.id, action: unusable ? 'not_judged' : problems.length ? 'failed' : 'passed', conversation: read.outcome, costUsd: Number(Math.max(0, model.usd - spent).toFixed(6)),
         detail: { title: scenario.title, transcript: transcript.map(({ from, text }) => ({ from, text: text.slice(0, 8000) })), problems: unusable ? [] : problems, criteria: read.criteria.map(c => ({ label: c.label, outcome: c.outcome, evidence: c.evidence.slice(0, 2000), explanation: c.explanation.slice(0, 2000) })),
           expected, stored: now, ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
-      log(`${scenario.id}: veprimi ${result.action} ${problems.join(', ')} · biseda ${result.conversation} · $${result.costUsd.toFixed(4)}`);
+      log(`${scenario.id}: veprimi ${result.action} ${unusable ?? problems.join(', ')} · biseda ${result.conversation} · $${result.costUsd.toFixed(4)}`);
       if (await onResult(result) === false || model.stopped) break;
     }
   } finally { await stack?.stop(); destroy(environment); }

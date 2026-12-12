@@ -13,7 +13,7 @@ const ERRORS: Record<string, string> = {
   budget_exhausted: "Testi arriti kufirin e kostos.", call_limit: "Testi arriti numrin më të madh të thirrjeve.", runner_lost: "Shërbimi i testimit u ndal gjatë testit. Ajo që u krye është ruajtur.", runner_error: "Shërbimi i testimit hasi një gabim. Shih regjistrin e tij.",
   import_differs: "Kopja në databazën e testit nuk doli e njëjtë me konfigurimin, ndaj testi nuk u nis. Shkaku është në regjistrin e shërbimit.",
   atest_import_failed: "Kopja e biznesit nuk u fut dot në databazën e testit. Shkaku është në regjistrin e shërbimit; biznesi nuk ka faj.", atest_barrier_unavailable: "Shërbimi i testimit kishte dalje në internet, ndaj refuzoi të nisë.",
-  customer_failed: "Klienti i sajuar nuk mundi të vazhdonte; kjo nuk tregon gjë për agjentin.", provider_no_credit: "Llogaria e testit te OpenAI nuk ka më kredit.", provider_401: "Çelësi i testit nuk u pranua.", provider_429: "Modeli kufizoi përkohësisht kërkesat. Provoje sërish pas pak.",
+  customer_failed: "Klienti i sajuar nuk mundi të vazhdonte; kjo nuk tregon gjë për agjentin.", provider_no_credit: "Llogaria e testit te OpenAI nuk ka më kredit.", provider_key_missing: "Te shërbimi agjenti-test mungon çelësi i OpenAI (ATEST_OPENAI_KEY). Vendose te Coolify dhe rivendose shërbimin.", panel_500: "Rezultati nuk u ruajt dot te paneli.", provider_401: "Çelësi i testit nuk u pranua.", provider_429: "Modeli kufizoi përkohësisht kërkesat. Provoje sërish pas pak.",
 };
 export function errorText(code: string) {
   if (code.startsWith("unclassified_column") || code.startsWith("undecided_table")) return `Baza ka të dhëna të reja pa vendim nëse kopjohen, ndaj kopja u ndal (${code}). Duhet një vendim në kod.`;

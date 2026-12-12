@@ -11,10 +11,10 @@ import { AFFECTS_AGENT, NOT_COPIED, SnapshotRefused, TABLES, buildSnapshot, snap
  * results; the conversations themselves take place in the runner's own environment, never here.
  */
 export class AgentTestUnavailable extends Error {
-  constructor(public readonly code: "not_installed" | "failed") { super(`agent_test_storage_${code}`); }
+  constructor(public readonly code: "not_installed" | "failed", database?: string | null) { super(`agent_test_storage_${code}${database ? `: ${database}` : ""}`); }
 }
 const absent = new Set(["42P01", "42883", "PGRST202", "PGRST205"]);
-function fail(error: DatabaseError): never { throw new AgentTestUnavailable(absent.has(error?.code ?? "") ? "not_installed" : "failed"); }
+function fail(error: DatabaseError): never { throw new AgentTestUnavailable(absent.has(error?.code ?? "") ? "not_installed" : "failed", error?.code); }
 
 export const MAX_OWN_USD = 1, DAILY_USD = 5;
 const CAPABILITY = "system.agent_test";

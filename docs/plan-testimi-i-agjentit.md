@@ -605,4 +605,6 @@ Evidenca: 60 teste të testuesit pa kosto, ku testi i plotë kalon nga porta; dr
 
 **Testi i parë i Barriera-s në server u ndal para bisedës së parë (0 USD).** Barriera, databaza dhe migrimet punuan; futja e kopjes dështoi, sepse prodhimi nuk ka vlerë te `businesses.allow_multiple_agents`, ndërsa migrimi e kërkon me “Jo” si vlerë fillestare. Tani futja përdor vlerën fillestare të migrimit kudo që mungon një e tillë, dhe e ruan tekstin e njohurive të shërbimeve siç është te burimi. Prova e boshatis çdo fushë të tillë (përveç `stock_mode`). Vetë dallimi mes prodhimit dhe migrimeve mbetet për t'u parë veçmas.
 
+**Biseda e parë në server nuk la rezultat (0 USD).** Kopja u fut, por çelësi i OpenAI te `agjenti-test` ishte bosh dhe `report_agent_test` kishte një `update` pa kusht, të cilin databaza e prodhimit e refuzon (`safeupdate`). Migrimi `20261224120000_agent_test_report.sql` e ndreq; prova kërkon komanda pa kusht në funksionet e testimit, sepse databaza lokale nuk i refuzon. Mungesa e çelësit tani thuhet qartë në dritare (`provider_key_missing`).
+
 Ky dokument është plan implementimi. Asnjë nga fazat e sistemit të ri nuk pretendohet e implementuar vetëm nga ekzistenca e tij.

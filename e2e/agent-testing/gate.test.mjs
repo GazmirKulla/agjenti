@@ -7,6 +7,7 @@ import path from 'node:path';
 import { root } from '../local.mjs';
 import { hasWayOut } from './barrier.mjs';
 import { gate } from './gate.mjs';
+import { realModel } from './real-model.mjs';
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 const ROUTES = 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\n';
@@ -39,6 +40,14 @@ test('the gate: three routes, each key to its own address, and nothing the calle
     assert.equal(seen.length, 2);
   } finally { for (const server of servers) { server.closeAllConnections(); server.close(); } }
   assert.throws(() => gate({ openaiKey: 'x', runnerToken: 'short' }), /atest_runner_token_missing/);
+});
+test('a gate without a model key says so and asks nobody', async () => {
+  const door = gate({ openaiKey: '', runnerToken: 'r'.repeat(40), openai: 'http://127.0.0.1:9' }), address = await listen(door);
+  try {
+    const model = realModel({ key: 'held-by-the-gate', maxUsd: 1, maxCalls: 2, upstream: address });
+    await model.forward('/v1/responses', { model: 'gpt-5.6-luna', max_output_tokens: 10, input: 'x' });
+    assert.equal(model.stopped, 'provider_key_missing'); assert.equal(model.usd, 0);
+  } finally { door.closeAllConnections(); door.close(); }
 });
 test('the tester itself gets no key and only the closed network', () => {
   const compose = readFileSync(path.join(root, 'docker-compose.agent-test.yml'), 'utf8');

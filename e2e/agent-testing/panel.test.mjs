@@ -80,6 +80,12 @@ test('the runner: one token, one test at a time, results once, and a stop it hea
   assert.equal(sql(`select status||cost_usd from agent_test_runs where id='${run.id}';`), 'cancelled0.020000');
   assert.deepEqual(await running.call({ op: 'finish', ...held, costUsd: 0 }), { finished: false });
 });
+// The hosted database refuses these (safeupdate); this one does not, and the first result on the server was lost to it.
+test('no function of the tests changes a whole table', () => {
+  const functions = JSON.parse(sql("select json_agg(json_build_array(proname, prosrc)) from pg_proc where pronamespace='public'::regnamespace and proname like '%agent_test%';"));
+  assert.ok(functions.length >= 7);
+  for (const [name, source] of functions) for (const [statement] of source.matchAll(/\b(?:update\s+(?:public\.)?\w+\s+set|delete\s+from)\b[^;]*;/gi)) assert.match(statement, /\bwhere\b/i, `${name}: ${statement}`);
+});
 test('a test whose runner disappeared is closed, recorded and not paid for twice', async () => {
   const asked = ask(['porosi-e-plote'], 1);
   await running.call({ op: 'claim', commit: 'prove' });
