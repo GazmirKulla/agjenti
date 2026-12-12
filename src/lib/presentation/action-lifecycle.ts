@@ -9,13 +9,15 @@
  * A change to the input after preparing drops the prepared change: the preview no longer describes it, so it cannot
  * be confirmed. Only an outcome the server reported is shown as one; a lost answer is uncertain, never a success.
  */
+import type { Preview } from "@/lib/business-assistant/model";
+
 export const ACTION_PHASES = ["draft", "preparing", "prepared", "executing", "completed", "cancelled", "expired", "failed", "uncertain"] as const;
 export type ActionPhase = (typeof ACTION_PHASES)[number];
 /** What the server says happened after a confirmation. */
 export type ActionOutcomeStatus = "completed" | "failed" | "uncertain" | "expired";
 
 export type Prepared = {
-  preview: import("@/lib/business-assistant/model").Preview;
+  preview: Preview;
   /** The server's signed ticket for exactly this preview: held in memory, never shown, copied or stored. */
   token: string;
   /** When the server's ticket stops being valid (ms since epoch), when it said so. */
