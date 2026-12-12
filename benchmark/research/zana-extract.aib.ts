@@ -25,7 +25,7 @@ async function select<T>(query: string): Promise<T[]> {
   return await response.json() as T[];
 }
 
-/** A turn = a customer message (or burst) that staff answered within 24 h; strata by lead reason and position in the chat. */
+/** A turn = a customer message (or burst) that staff answered within 24 h; strata by position in the chat. */
 const TURNS = (business: string) => `
 with inbound as (
   select m.id, m.conversation_id, m.created_at, m.body,
@@ -33,7 +33,7 @@ with inbound as (
     lead(m.source) over (partition by m.conversation_id order by m.created_at) as next_source,
     row_number() over (partition by m.conversation_id order by m.created_at) as position, m.source
   from messages m where m.business_id = '${business}' and m.customer_deleted_at is null)
-select i.id as message_id, i.conversation_id, i.created_at, i.position, coalesce(c.lead_status, 'none') as lead_status
+select i.id as message_id, i.conversation_id, i.created_at, i.position
 from inbound i join conversations c on c.id = i.conversation_id
 where i.source = 'customer' and i.next_source = 'staff' and i.next_at - i.created_at < interval '24 hours' and c.channel <> 'panel'`;
 
@@ -42,7 +42,7 @@ it.skipIf(!process.env.AIB_EXTRACT)("I4: production turn extraction", async () =
   const mode = process.env.AIB_EXTRACT;
   if (mode === "dry") {
     const rows = await select<{ stratum: string; turns: number; conversations: number }>(
-      `select case when position <= 2 then 'opening' else 'later' end || ':' || lead_status as stratum, count(*)::int as turns, count(distinct conversation_id)::int as conversations from (${TURNS(BUSINESS)}) t group by 1 order by 2 desc`);
+      `select case when position <= 2 then 'opening' else 'later' end as stratum, count(*)::int as turns, count(distinct conversation_id)::int as conversations from (${TURNS(BUSINESS)}) t group by 1 order by 2 desc`);
     console.info(JSON.stringify(rows, null, 1));
     return;
   }
@@ -54,8 +54,8 @@ it.skipIf(!process.env.AIB_EXTRACT)("I4: production turn extraction", async () =
   const size = Math.min(200, Number(process.env.AIB_EXTRACT_SIZE ?? 120));
   // Stratified, seeded sample: equal share per stratum, then by a stable hash (reproducible without storing the choice).
   const sampled = await select<{ message_id: string; conversation_id: string; created_at: string }>(
-    `select message_id, conversation_id, created_at from (select t.*, row_number() over (partition by case when position <= 2 then 'opening' else 'later' end || lead_status order by md5(message_id::text)) as k,
-      count(*) over (partition by case when position <= 2 then 'opening' else 'later' end || lead_status) as n from (${TURNS(BUSINESS)}) t) s order by k, md5(message_id::text) limit ${size}`);
+    `select message_id, conversation_id, created_at from (select t.*, row_number() over (partition by case when position <= 2 then 'opening' else 'later' end order by md5(message_id::text)) as k,
+      count(*) over (partition by case when position <= 2 then 'opening' else 'later' end) as n from (${TURNS(BUSINESS)}) t) s order by k, md5(message_id::text) limit ${size}`);
   const cases = [];
   for (const turn of sampled) {
     const history = await select<{ source: string; body: string | null; created_at: string }>(

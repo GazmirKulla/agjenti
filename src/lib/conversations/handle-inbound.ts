@@ -3,7 +3,6 @@ import { productInterestEvents, recordProductInterest, recordTurnInterest } from
 import { reviewMarketingPreference } from "@/lib/campaigns/preference";
 import { notifyStaffOfUnhappyCustomer } from "./escalation";
 import { notifyOwnersOfKnowledgeGap } from "./knowledge-requests";
-import { readCustomerInterest } from "./interest-reading";
 import { messageWithVoice, transcribeMessageMedia } from "./voice-media";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
@@ -138,11 +137,7 @@ export async function handleInboundMessage(
   if (skipped(stored)) return stored;
   if (stored.onlyMarketingWithdrawal) return { skipped: "marketing_preference" }; // Preference acknowledgement is separate; preserve the workflow exactly.
   const declined = agentDeclines(conversation, receiver.businessAutoReply);
-  if (declined) {
-    // The agent does not read this turn, so a light reading notes buying interest: the conversation is still a lead.
-    await noteInterestWithoutAgent(businessId, conversationId, batch.originals.map(original => original.text ?? "").join("\n"));
-    return declined;
-  }
+  if (declined) return declined;
   const read = await readTurnState(supabase, businessId, conversationId, job);
   // The state may have moved since the change was queued (a later answer, an action started): only a fact still held
   // by an open instance with no action is corrected; otherwise the change is settled with nothing to do.
@@ -550,7 +545,7 @@ async function readVoice(businessId: string, conversationId: string, voiceMessag
   return voice;
 }
 
-/** Commits the turn for delivery, then what follows a committed turn: the owners asked, staff told, the lead noted. */
+/** Commits the turn for delivery, then what follows a committed turn: the owners asked and staff told. */
 async function commitTurn(job: WorkflowJob, businessId: string, conversationId: string, revision: number, turn: AgentTurnResult,
   storedInbound: Stored["storedInbound"]) {
   const gapMessage = turn.knowledgeGap ? escalationMessage(storedInbound, turn.knowledgeGap.evidence) : null;
@@ -568,33 +563,5 @@ async function commitTurn(job: WorkflowJob, businessId: string, conversationId: 
     await recordCapabilityEvents([{ businessId, capability: "customer.escalation", mode: "live", conversationId,
       point: turn.escalation.action === "handoff" ? "handed_off" : "notified", reason: turn.escalation.reason, ...(messageId ? { ref: `message:${messageId}` } : {}) }]);
     await notifyStaffOfUnhappyCustomer(businessId, conversationId, turn.escalation).catch(() => undefined);
-  }
-  // Committed: the customer showed buying interest, so the conversation is (again) a lead with what they asked about.
-  if (turn.interest) {
-    const { error } = await createServiceSupabase().rpc("note_conversation_interest", { p_business: businessId, p_conversation: conversationId, p_interest: turn.interest.summary });
-    await recordCapabilityEvents([{ businessId, capability: "customer.lead", mode: "live", conversationId,
-      point: error ? "failed" : "recorded", reason: error ? "store_failed" : turn.interest.kind }]);
-  }
-}
-
-/**
- * Buying interest for a turn the customer agent does not answer (automatic replies off, conversation with staff
- * or closed). Best effort: a failed reading or store never affects the stored message.
- */
-async function noteInterestWithoutAgent(businessId: string, conversationId: string, text: string) {
-  if (!text.trim()) return;
-  try {
-    const supabase = createServiceSupabase();
-    const { data: recent } = await supabase.from("messages").select("direction,source,body")
-      .eq("business_id", businessId).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(8);
-    const history = (recent ?? []).slice(1).reverse().filter(m => typeof m.body === "string" && m.body.trim())
-      .map(m => ({ role: m.direction === "inbound" ? "user" as const : "assistant" as const, content: m.body as string }));
-    const interest = await readCustomerInterest(text, history);
-    if (!interest) return;
-    const { error } = await supabase.rpc("note_conversation_interest", { p_business: businessId, p_conversation: conversationId, p_interest: interest.summary });
-    await recordCapabilityEvents([{ businessId, capability: "customer.lead", mode: "live", conversationId,
-      point: error ? "failed" : "recorded", reason: error ? "store_failed" : interest.kind }]);
-  } catch (error) {
-    console.warn("[inbound] interest reading failed", error instanceof Error ? error.message : error);
   }
 }

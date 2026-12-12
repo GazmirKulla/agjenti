@@ -177,18 +177,6 @@
   "attention.detect.unanswered.window-expired-while-waiting": {
    "hash": "d38e501dcbb0962689a20b8cf3c4ef76288c3a1154704210fdbcc84da808eb51",
    "outcome": "pass"
-  },
-  "attention.detect.waiting-lead.fires": {
-   "hash": "58be2b17763c9b0e43e1ece97c9b05a52392ddafb854d5ca3f7fc289820edc81",
-   "outcome": "pass"
-  },
-  "attention.detect.waiting-lead.near-miss": {
-   "hash": "7688da0a64ffdf520b186e37f5508e170d8c0a0887b431c1777d0fbf33eaddbd",
-   "outcome": "pass"
-  },
-  "attention.detect.waiting-lead.owner-hours": {
-   "hash": "49aca7272d495a0f6696bb6fa2d97b348c0a12dc9780a0f861c6efbcda6ad023",
-   "outcome": "pass"
   }
  }
 }

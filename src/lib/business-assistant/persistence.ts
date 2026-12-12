@@ -1,4 +1,5 @@
 import { semanticConversationTitle } from "@/lib/conversations/semantic-title";
+import { outcomeOf } from "@/lib/actions/operations/outcome";
 import { recordSystem } from "@/lib/tracking/system-events";
 import { failureCode, logUnexpected } from "@/lib/tracking/failure";
 import { controlledReasons } from "@/lib/tracking/labels";
@@ -16,6 +17,13 @@ import { refreshPlanCapability } from "./action-plan";
 import { loadSelectedContext, openTicket, type Access, type PlanResult } from "./service";
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { PersistenceError } from "./persistence-error";
+import { OperationError } from "@/lib/actions/operations/error";
+import { AssistantError } from "./model";
+
+/** The server's own reason for a refusal (written by our code, never the model's or the owner's text). */
+function refusal(error: unknown) {
+  return error instanceof OperationError || error instanceof AssistantError ? ` ${error.message.slice(0, 300)}` : "";
+}
 import { safePlanSnapshot, modelHistory, retainedPlanForReply, type PlanningPreferences, type RecoverablePlan, type ConversationView, type StoredConversation, type StoredMessage, type StoredPlan } from "./persistence-model";
 import { raisedCode, type DatabaseError } from "@/lib/supabase/errors";
 
@@ -195,9 +203,19 @@ export async function persistedTurn(
   } catch (error) {
     // A turn that only read changed nothing and can be asked again; after a possible change the outcome is unknown.
     const readOnly = !turn.effect;
-    try { await writeConversation(access, id, "fail", null, requestId, readOnly
+    // A confirmation the server knows changed nothing (refused before writing, or expired) says so; anything else is unknown.
+    const known = outcomeOf(error);
+    const failed: { content: string; outcome?: { status: string } } = readOnly
       ? { content: "Përgjigjja nuk u përfundua. Asgjë nuk u ndryshua; mund ta pyesësh përsëri.", outcome: { status: "read_failed" } }
-      : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+      : known === "failed" || known === "expired"
+        ? { content: known === "expired" ? "Konfirmimi skadoi: asgjë nuk ndryshoi. Përgatite ndryshimin përsëri."
+          : `Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.${refusal(error)}`, outcome: { status: known } }
+        : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." };
+    try { await writeConversation(access, id, "fail", null, requestId, failed); }
+    catch {
+      // The stored conversation may not yet take an outcome on an interrupted message: keep the turn closed with its text.
+      if (failed.outcome) try { await writeConversation(access, id, "fail", null, requestId, { content: failed.content }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+    }
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
     // A failure the code did not expect also names its step (search, planner, storage…), since its cause is otherwise only in the server log.

@@ -5,7 +5,6 @@ import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { orderDelivery, resolveContact, type ResolvedContact } from "@/lib/customers/contact";
 import type { Field, Snapshot, Value } from "@/lib/orchestration/contracts";
 import { compileProcessVersion, loadProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "@/lib/orchestration/version-store";
-import { statusLabels as leadStatusLabels, type LeadStatus } from "@/lib/leads/model";
 import { loadThreadConversation } from "./inbox-read";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
@@ -66,7 +65,6 @@ export type ConversationContext = {
     /** The parcel at the business's courier, once the courier accepted it. */
     shipment: { courier: string; trackingCode: string; trackingUrl: string | null; status: string | null; statusAt: string | null } | null }[];
   bookings: { id: string; service: string; startsAt: string; status: string; statusLabel: string }[];
-  lead: { id: string; status: LeadStatus; statusLabel: string; interest: string } | null;
   /** Agjenti.app only: the invitation sent to this prospect and what was collected for it. */
   invitation: {
     status: string;
@@ -208,7 +206,7 @@ function text(value: unknown, max = 500) {
 export async function loadConversationContext(db: SupabaseClient, businessId: string, conversationId: string): Promise<ConversationContext | null> {
   const conversation = await loadThreadConversation(db, businessId, conversationId);
   if (!conversation) return null;
-  const [identity, state, orders, effects, lead, executions, scans] = await Promise.all([
+  const [identity, state, orders, effects, executions, scans] = await Promise.all([
     db.from("conversations").select("instagram_participant_id,whatsapp_participant_id")
       .eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
     db.from("conversation_states").select("collected").eq("business_id", businessId).eq("conversation_id", conversationId).maybeSingle(),
@@ -218,13 +216,12 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       : db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,updated_at,external_system,external_order_id,external_status,external_status_label,external_status_at,external_removed_at,external_order_number,delivery:payload->customer,items_amount,fulfillment_fee,fulfillment,payment,fulfillment_delivery:delivery,${ORDER_ITEMS_SELECT}`).eq("business_id", businessId)
           .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10),
     db.from("workflow_booking_effects").select("booking_id").eq("business_id", businessId).eq("conversation_id", conversationId).limit(20),
-    db.from("conversations").select("lead_status,lead_interest").eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
     db.from("action_executions").select("id").eq("business_id", businessId).eq("action_key", "business.provision")
       .eq("conversation_id", conversationId).eq("status", "succeeded").order("created_at", { ascending: false }).limit(5),
     db.from("prospect_scans").select("username,status,posts,fetched_at").eq("business_id", businessId)
       .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(5),
   ]);
-  for (const result of [identity, state, orders, effects, lead, executions, scans])
+  for (const result of [identity, state, orders, effects, executions, scans])
     if (result.error) throw new Error("conversation_context_unavailable");
 
   const snapshot = (state.data?.collected ?? null) as Partial<Snapshot> | null;
@@ -424,7 +421,6 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
     agent: { values: profile, at: memoryAt },
     channelName: (await behavior).nameFromChannel ? conversation.participant_display_name : null,
   });
-  const leadRow = lead.data;
   return {
     conversation: { id: conversation.id, name: conversation.name, handle: conversation.handle, channel: conversation.channel, status: conversation.status, avatarUrl: conversation.avatarUrl,
       channelName: conversation.participant_display_name?.trim() || null },
@@ -473,10 +469,6 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       status: booking.status,
       statusLabel: label(bookingStatusLabels, booking.status),
     })),
-    // The lead is the conversation's own state; its id is the conversation's (app versions send it back).
-    lead: leadRow?.lead_status
-      ? { id: conversationId, status: leadRow.lead_status as LeadStatus, statusLabel: leadStatusLabels[leadRow.lead_status as LeadStatus] ?? leadRow.lead_status, interest: leadRow.lead_interest ?? "" }
-      : null,
     invitation,
     prospectScans: (scans.data ?? []).map((scan) => ({
       username: scan.username,

@@ -9,7 +9,6 @@ export const MODULE_IDS = [
   "bookings",
   "calendar",
   "catalogs",
-  "leads",
   "customers",
   "agents",
   "knowledge",

@@ -14,7 +14,7 @@ import type { Adapter } from "./types";
 
 const rows = z.record(z.string(), z.array(z.record(z.string(), z.unknown())));
 const detectSetup = z.object({ business: z.string().uuid(), user: z.string().uuid(), at: z.string().datetime(), tables: rows,
-  modules: z.array(z.string()).default(["leads", "inbox", "orders"]) }).strict();
+  modules: z.array(z.string()).default(["inbox", "orders"]) }).strict();
 /**
  * Phase 2 understanding of one flagged conversation: the owner's next action read by the production reading
  * (composeSuggestedAction) from the conversation lines, the forms it offers and its business context. The draft reply
@@ -30,7 +30,7 @@ const recommendSetup = z.object({ kind: z.literal("recommend"),
  */
 const ORDER_STATUS_KEYS = Object.keys(ORDER_STATUSES) as [keyof typeof ORDER_STATUSES, ...(keyof typeof ORDER_STATUSES)[]];
 const understandSetup = z.object({ kind: z.literal("understand"),
-  item: z.enum(["waiting_lead", "unanswered_customer", "stalled_order"]),
+  item: z.enum(["unanswered_customer", "stalled_order"]),
   conversation: z.array(z.object({ from: z.enum(["klienti", "biznesi", "agjenti"]), text: z.string().min(1) }).strict()).min(1),
   offered: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }).strict()).min(1),
   /** What the business told its Agent, in the shape the service builds it from (businessView). */
@@ -58,7 +58,7 @@ const understandSetup = z.object({ kind: z.literal("understand"),
  * read plus owners' choices, earlier readings and the day's count. Deterministic: no model is called.
  */
 const planSetup = detectSetup.extend({ kind: z.literal("plan"),
-  autoKinds: z.array(z.enum(["waiting_lead", "unanswered_customer", "stalled_order"])) }).strict();
+  autoKinds: z.array(z.enum(["unanswered_customer", "stalled_order"])) }).strict();
 /**
  * Phase 2B freshness: whether an automatic reading made with the business context `before` may still be shown once it
  * is `after` (shownContextVersion when stored, sameShownContext when shown), for the records the reading was shown.

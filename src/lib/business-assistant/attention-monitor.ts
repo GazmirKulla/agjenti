@@ -4,7 +4,7 @@ import type { AttentionItem, Detector } from "./attention-model";
 import { readAttentionEvidence, readOwnerFeedback, noticeCandidates } from "./attention";
 
 const detectorCapability: Record<Detector,string> = {
-  waiting_lead: "system.attention_waiting_lead", unanswered_customer: "system.attention_unanswered_customer",
+  unanswered_customer: "system.attention_unanswered_customer",
   stalled_order: "system.attention_stalled_order",
 };
 

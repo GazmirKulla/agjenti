@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   marketingReview: vi.fn(),
   decrypt: vi.fn(),
   // Spies over the real implementations (see below): the step tests observe or replace them, the others run them as before.
-  prepareReply: vi.fn(), notifyGap: vi.fn(), notifyStaff: vi.fn(), interest: vi.fn(), events: vi.fn(),
+  prepareReply: vi.fn(), notifyGap: vi.fn(), notifyStaff: vi.fn(), events: vi.fn(),
   transcribe: vi.fn(), behavior: vi.fn(), sharedMedia: vi.fn(), avatar: vi.fn(),
 }));
 vi.mock("@/lib/supabase/service", () => ({
@@ -29,7 +29,6 @@ vi.mock("./workflow-reply", async real => ({ ...await real<Real>(), prepareWorkf
 vi.mock("@/lib/tracking/events", async real => ({ ...await real<Real>(), recordCapabilityEvents: mocks.events }));
 vi.mock("./knowledge-requests", async real => ({ ...await real<Real>(), notifyOwnersOfKnowledgeGap: mocks.notifyGap }));
 vi.mock("./escalation", async real => ({ ...await real<Real>(), notifyStaffOfUnhappyCustomer: mocks.notifyStaff }));
-vi.mock("./interest-reading", async real => ({ ...await real<Real>(), readCustomerInterest: mocks.interest }));
 vi.mock("./voice-media", async real => ({ ...await real<Real>(), transcribeMessageMedia: mocks.transcribe }));
 vi.mock("@/lib/agents/behavior", async real => ({ ...await real<Real>(), loadAgentBehavior: mocks.behavior }));
 vi.mock("./shared-media-context", async real => ({ ...await real<Real>(), sharedMediaTurnContext: mocks.sharedMedia }));
@@ -91,13 +90,13 @@ beforeEach(async () => {
   const actual = {
     reply: await vi.importActual<Real>("./workflow-reply"), gap: await vi.importActual<Real>("./knowledge-requests"),
     staff: await vi.importActual<Real>("./escalation"),
-    interest: await vi.importActual<Real>("./interest-reading"), voice: await vi.importActual<Real>("./voice-media"),
+    voice: await vi.importActual<Real>("./voice-media"),
     behavior: await vi.importActual<Real>("@/lib/agents/behavior"), media: await vi.importActual<Real>("./shared-media-context"),
     avatar: await vi.importActual<Real>("./participant-avatar"),
   };
   through(mocks.prepareReply, actual.reply.prepareWorkflowReply); through(mocks.notifyGap, actual.gap.notifyOwnersOfKnowledgeGap);
   through(mocks.notifyStaff, actual.staff.notifyStaffOfUnhappyCustomer);
-  through(mocks.interest, actual.interest.readCustomerInterest); through(mocks.transcribe, actual.voice.transcribeMessageMedia);
+  through(mocks.transcribe, actual.voice.transcribeMessageMedia);
   through(mocks.behavior, actual.behavior.loadAgentBehavior); through(mocks.sharedMedia, actual.media.sharedMediaTurnContext);
   through(mocks.avatar, actual.avatar.refreshInstagramParticipantAvatar);
   mocks.marketingReview.mockResolvedValue(undefined);
@@ -1018,44 +1017,11 @@ describe("inbound steps", () => {
       expect(events()).toEqual([expect.objectContaining({ capability: "customer.escalation", point: "handed_off", reason: "unhappy", ref: "message:inbound-a" })]);
       expect(mocks.notifyStaff).toHaveBeenCalledWith("business-a", "conversation-a", escalation);
     });
-    it("notes buying interest on the conversation, and records a failed store", async () => {
-      answered({ interest: { kind: "price", summary: "Çmimi i bluzës" } });
-      mocks.prepareReply.mockResolvedValue(null);
-      await handleInboundMessage(message, queuedJob());
-      expect(mocks.rpc).toHaveBeenCalledWith("note_conversation_interest", { p_business: "business-a", p_conversation: "conversation-a", p_interest: "Çmimi i bluzës" });
-      expect(events()).toEqual([expect.objectContaining({ capability: "customer.lead", point: "recorded", reason: "price" })]);
-      mocks.events.mockClear();
-      const rpc = mocks.rpc.getMockImplementation()!;
-      mocks.rpc.mockImplementation(async (name, input) => name === "note_conversation_interest" ? { data: null, error: { message: "down" } } : rpc(name, input));
-      await handleInboundMessage(message, queuedJob());
-      expect(events()).toEqual([expect.objectContaining({ capability: "customer.lead", point: "failed", reason: "store_failed" })]);
-    });
     it("does not react to a turn that waits for the owner", async () => {
       answered({ suspended: true, reply: "" });
       mocks.prepareReply.mockResolvedValue(null);
       await handleInboundMessage(message, queuedJob());
       expect(mocks.aiReaction).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("a turn the agent does not answer", () => {
-    it("still notes buying interest from the customer's message and the recent conversation", async () => {
-      auto = false;
-      duplicateResult = { data: [{ direction: "inbound", source: "customer", body: "Bluzë" }, { direction: "outbound", source: "staff", body: "Përshëndetje" }, { direction: "inbound", source: "customer", body: "Sa kushton?" }], error: null } as never;
-      mocks.interest.mockResolvedValue({ kind: "price", summary: "Çmimi" });
-      await expect(handleInboundMessage(message, queuedJob())).resolves.toEqual({ skipped: "auto_reply_off" });
-      expect(mocks.interest).toHaveBeenCalledWith("Bluzë", [{ role: "user", content: "Sa kushton?" }, { role: "assistant", content: "Përshëndetje" }]);
-      expect(mocks.rpc).toHaveBeenCalledWith("note_conversation_interest", { p_business: "business-a", p_conversation: "conversation-a", p_interest: "Çmimi" });
-      expect(mocks.process).not.toHaveBeenCalled();
-    });
-    it("stores nothing more when there is no interest or no text", async () => {
-      auto = false;
-      mocks.interest.mockResolvedValue(null);
-      duplicateResult = { data: [], error: null } as never;
-      await handleInboundMessage(message, queuedJob());
-      await handleInboundMessage({ ...message, text: "  " }, queuedJob());
-      expect(mocks.interest).toHaveBeenCalledOnce();
-      expect(mocks.rpc).not.toHaveBeenCalledWith("note_conversation_interest", expect.anything());
     });
   });
 });

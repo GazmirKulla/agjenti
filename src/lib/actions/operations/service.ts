@@ -1,4 +1,5 @@
 import { loadSetupStatus } from "@/lib/setup/status";
+import { withOutcome } from "./outcome";
 import { checkKnowledgeWrites, writeCheckNotice } from "@/lib/knowledge/write-check";
 import { answerRequestChanges, answerScopes, type AnswerScope } from "@/lib/knowledge/requests";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
@@ -495,14 +496,19 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
 /** A lost response cannot dispatch an operation twice. Running/uncertain receipts
  * require inspection; only completed receipts may be replayed as success. */
 export async function executeOperation(businessId: string, userId: string, prepared: PreparedOperation, accessToken?: string) {
-  const actor = await operationActor(businessId, userId, accessToken);
-  parseOperation(prepared.key, prepared.input);
+  // Before the claim nothing can have been written: a refusal here (access revoked, input no longer valid) is "failed".
   const db = createServiceSupabase();
-  const claim = await db.rpc("claim_business_operation", { p_id: prepared.requestId, p_business: businessId, p_user: userId, p_operation: prepared.key });
-  if (claim.error || !claim.data) throw Error("Veprimi nuk u rezervua për ekzekutim.");
-  if (!claim.data.execute) {
-    if (claim.data.state === "completed" && claim.data.result) return claim.data.result as { message: string; path: string; id?: string };
-    throw Error("Ky veprim është në proces ose rezultati është i pasigurt. Kontrollo gjendjen para një propozimi tjetër.");
+  let actor: Awaited<ReturnType<typeof operationActor>>, claim: Awaited<ReturnType<typeof db.rpc>>;
+  try {
+    actor = await operationActor(businessId, userId, accessToken);
+    parseOperation(prepared.key, prepared.input);
+    claim = await db.rpc("claim_business_operation", { p_id: prepared.requestId, p_business: businessId, p_user: userId, p_operation: prepared.key });
+  } catch (error) { throw withOutcome(error, "failed"); }
+  if (claim.error || !claim.data) throw withOutcome(Error("Veprimi nuk u rezervua për ekzekutim."), "failed");
+  const claimed = claim.data as { execute: boolean; state?: string; result?: unknown };
+  if (!claimed.execute) {
+    if (claimed.state === "completed" && claimed.result) return claimed.result as { message: string; path: string; id?: string };
+    throw withOutcome(Error("Ky veprim është në proces ose rezultati është i pasigurt. Kontrollo gjendjen para një propozimi tjetër."), "uncertain");
   }
   try {
     const result = await executePreparedOperation(actor, prepared);
@@ -513,6 +519,6 @@ export async function executeOperation(businessId: string, userId: string, prepa
   } catch (error) {
     await db.from("business_operation_receipts").update({ state: "uncertain", updated_at: new Date().toISOString() })
       .eq("id", prepared.requestId).eq("business_id", businessId).eq("user_id", userId).eq("state", "running");
-    throw error;
+    throw withOutcome(error, "uncertain");
   }
 }

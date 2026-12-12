@@ -340,8 +340,9 @@ describe("readCase for an automatic reading (Phase 2B)", () => {
     expect(scope.conversation).toMatch(/^[0-9a-f]{64}$/);
     expect(scope.fixed).toMatch(/^[0-9a-f]{64}$/);
     expect(Object.keys(scope.records).sort()).toEqual(["knowledge:k1", "product:p1"]);
-    await understandAttentionItem("s", `lead:${CONVERSATION}`);
-    expect(stored[1]).not.toHaveProperty("context_scope");
+    stored.length = 0; // Not read before, so the owner's request is read and stored, not reused.
+    await understandAttentionItem("s", `unanswered:${CONVERSATION}`);
+    expect(stored[0]).not.toHaveProperty("context_scope");
   });
 
   it("reads nothing, stores nothing and asks no model when another run holds the claim", async () => {

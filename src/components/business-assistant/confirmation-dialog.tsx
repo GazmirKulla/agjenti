@@ -13,7 +13,7 @@ export function ConfirmationDialog({ preview, busy, canConfirm, recovered, error
 }) {
   const compact = preview.fields.length <= 4 && preview.fields.every(field => field.before.length + field.after.length < 220);
   const fields = <dl>{preview.fields.map((field, index) => <div key={index}>
-    <dt>{field.label}</dt><dd>{field.before !== "—" && <><span className="confirmation-before">{field.before}</span><span aria-label="bëhet"> → </span></>}{field.after}</dd>
+    <dt>{field.label}</dt><dd>{field.before !== "—" && field.before !== field.after && <><span className="confirmation-before">{field.before}</span><span aria-label="bëhet"> → </span></>}{field.after}</dd>
   </div>)}</dl>;
   return <Modal id="assistant-work-detail" size="md" className="assistant-confirmation" title={preview.title} subtitle={preview.subject || undefined}
     onClose={onClose} dismissible={!busy}

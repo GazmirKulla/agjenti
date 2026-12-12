@@ -98,7 +98,7 @@ test('all settings sections use real content, legacy URLs and manual modules rem
   for (const route of ['products', 'knowledge', 'orders']) {
     await expect(manual.locator(`a[href="${base}/${route}"]`)).toHaveCount(1);
   }
-  for (const route of ['services', 'leads', 'customers']) await expect(manual.locator(`a[href="${base}/${route}"]`)).toHaveCount(0);
+  for (const route of ['services', 'customers']) await expect(manual.locator(`a[href="${base}/${route}"]`)).toHaveCount(0);
   await manual.getByText('Çfarë ofron biznesi', { exact: true }).click();
   await manual.locator(`a[href="${base}/products"]`).click();
   await expect(page.getByRole('checkbox', { name: 'Zgjidh E2E Shirt', exact: true })).toBeVisible();

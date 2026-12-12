@@ -55,8 +55,6 @@ export const customerCapabilities = {
   "customer.message_correction": { agent: "customer", module: "inbox", label: "Ndjek mesazhin që klienti e ndryshoi ose e fshiu", entry: null,
     exits: { queued: "neutral", applied: "success", ignored: "neutral", staff_notified: "handoff", failed: "failure" },
     emittedBy: ["src/lib/conversations/message-corrections.ts", "src/lib/conversations/handle-inbound.ts"] },
-  "customer.lead": { agent: "customer", module: "inbox", label: "Shënon bisedën si lead kur klienti shfaq interes", entry: null,
-    exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
   "customer.product_interest": { agent: "customer", module: "products", label: "Regjistron produktet që Agjenti paraqiti, që klienti tregoi me id ose që nisi t’i porosisë", entry: null,
     exits: { recorded: "success", failed: "failure" }, emittedBy: ["src/lib/conversations/product-interest.ts", "src/lib/conversations/handle-inbound.ts"] },
   "customer.order": { agent: "customer", module: "orders", label: "Merr porosi me numër të përhershëm", entry: "started",
@@ -122,7 +120,7 @@ const scheduledCapabilities: Record<string, CapabilitySpec> = Object.fromEntries
 /** Platform work behind the agents: background jobs of one business and integrations with other services. */
 export const systemCapabilities: Record<string, CapabilitySpec> = {
   ...Object.fromEntries([
-    ["system.attention_waiting_lead", "Interesuar, pa përgjigje"], ["system.attention_unanswered_customer", "Klient pa përgjigje"],
+    ["system.attention_unanswered_customer", "Klient pa përgjigje"],
     ["system.attention_stalled_order", "Porosi pa ndryshim"],
   ].map(([id,label]) => [id, { agent: "system", module: "jobs", label, entry: null,
     exits: { found: "success", clean: "success", failed: "failure" }, emittedBy: ["src/lib/business-assistant/attention-monitor.ts"] } satisfies CapabilitySpec])),
@@ -237,6 +235,9 @@ export const capabilities: Record<string, CapabilitySpec> = {
   "assistant.interaction": { agent: "assistant", module: "assistant", label: "Ndryshimi i periudhës, krahasimit ose kufirit në një përgjigje të kompozuar (vetëm lexim)", entry: null,
     exits: { read: "success", empty: "success", invalid: "neutral", off: "neutral", denied: "failure", switched_off: "neutral", module_off: "neutral", not_found: "neutral",
       unavailable: "failure", not_recorded: "neutral", view: "success" }, emittedBy: ["src/app/api/business-assistant/interaction/route.ts", "src/lib/business-assistant/interaction-view.ts"] },
+  "assistant.operation_form": { agent: "assistant", module: "assistant", label: "Formular ose zbatim llogaritjeje i përgatitur si veprim për konfirmim (pa ndryshim para konfirmimit)", entry: null,
+    exits: { offered: "success", prepared: "success", off: "neutral", invalid: "neutral", stale: "neutral", denied: "failure" },
+    emittedBy: ["src/lib/business-assistant/service.ts", "src/app/api/business-assistant/operation/route.ts"] },
   "assistant.presentation": { agent: "assistant", module: "assistant", label: "Kompozimi i përgjigjes së Asistentit me metrika, grafikë ose tabela nga të dhënat e lexuara", entry: null,
     exits: { composed: "success", declined: "neutral", rejected: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,

@@ -14,7 +14,7 @@ const db = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
   writes: [] as string[],
 }));
-const MODULES = ["dashboard", "inbox", "activity", "reports", "products", "services", "orders", "bookings", "calendar", "catalogs", "leads", "customers",
+const MODULES = ["dashboard", "inbox", "activity", "reports", "products", "services", "orders", "bookings", "calendar", "catalogs", "customers",
   "agents", "knowledge", "workflows", "sources", "channels", "instagram", "whatsapp", "settings"];
 
 function from(table: string) {

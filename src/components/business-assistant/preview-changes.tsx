@@ -16,12 +16,13 @@ function Text({ text, className }: { text: string; className: string }) {
 
 /**
  * What a prepared action would change, one block per line: what is there now (muted) beside what it becomes. Lines
- * without a previous value ("—") show only the new one. Side by side when there is room, one under the other when not.
+ * without a previous value ("—"), or whose value stays the same, show only the value. Side by side when there is room, one under the other when not.
  */
 export function PreviewChanges({ fields }: { fields: Change[] }) {
   return <ol className="preview-changes">
     {fields.map((field, i) => {
-      const before = field.before && field.before !== "—" ? field.before : null;
+      // A value that stays as it is (the currency beside a new price) is shown once, never as a change to itself.
+      const before = field.before && field.before !== "—" && field.before !== field.after ? field.before : null;
       return <li key={i} className="preview-change">
         <span className="preview-change-label">{field.label}</span>
         <div className="preview-change-body" data-pair={before ? true : undefined}>

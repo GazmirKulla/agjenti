@@ -355,11 +355,7 @@ describe("analytics datasets in the presentation offer", () => {
     expect(Object.values(surface.data)).toEqual([expect.objectContaining({ currency: "ALL", label: expect.stringContaining("vetëm ALL") })]);
   });
 
-  it("cites a count of the agent's readings as an AI interpretation, never as a verified fact", async () => {
-    m.model.mockReset();
-    m.model.mockResolvedValueOnce(search({ metric: "interest.customers", period: "this_month" })).mockResolvedValueOnce(answer("5 klientë treguan interes [c1]."));
-    const interest = await planRequest(access(), "sa klientë treguan interes?", []);
-    expect(interest.blocks).toContainEqual(expect.objectContaining({ type: "metrics", items: [expect.objectContaining({ note: "Interpretim i AI-së" })] }));
+  it("cites a count of records as a verified fact", async () => {
     m.model.mockReset();
     m.model.mockResolvedValueOnce(search({ metric: "orders.count", period: "this_month" })).mockResolvedValueOnce(answer("5 porosi [c1]."));
     const orders = await planRequest(access(), "sa porosi?", []);

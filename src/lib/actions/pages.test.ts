@@ -108,9 +108,9 @@ it("loads global policies independently and scopes exceptions to one business", 
   expect(html).toContain("Agjenti");
   expect(html).toContain('name="target" value="source"');
   expect(html).toContain("Lejo për këtë biznes");
-  // The Agent features panel: the three case kinds, none chosen for this business.
+  // The Agent features panel: the two case kinds, none chosen for this business.
   const detectors = html.slice(html.indexOf('id="feature-attention_detectors"'));
-  expect(detectors.slice(0, detectors.indexOf("</article>")).match(/aria-pressed="false"/g)).toHaveLength(3);
+  expect(detectors.slice(0, detectors.indexOf("</article>")).match(/aria-pressed="false"/g)).toHaveLength(2);
   expect(html).not.toContain('aria-pressed="true"');
   expect(html).toContain("Sipas paketës");
 });

@@ -4,7 +4,7 @@ vi.mock("@/lib/tenant/access", () => ({ getSessionUser: async () => ({ id: "acto
 vi.mock("@/lib/business-assistant/attention-pilot", () => ({ saveAttentionPilot: m.save }));
 import { POST } from "./route";
 const target = "https://local.test/api/admin/businesses/tenant/attention-detectors";
-const change = { detectors: ["waiting_lead"], revision: 1 };
+const change = { detectors: ["unanswered_customer"], revision: 1 };
 function call(body = change, origin = "https://local.test") {
   return POST(new Request(target, { method: "POST", headers: { origin }, body: JSON.stringify(body) }), { params: Promise.resolve({ id: "tenant" }) });
 }
@@ -18,7 +18,7 @@ it("requires a same-origin signed-in admin and known detector IDs", async () => 
 });
 it("passes the authenticated actor and configuration version and returns stale writes as conflicts", async () => {
   expect(await (await call()).json()).toEqual({revision:2});
-  expect(m.save).toHaveBeenCalledWith("tenant","actor",["waiting_lead"],1);
+  expect(m.save).toHaveBeenCalledWith("tenant","actor",["unanswered_customer"],1);
   m.save.mockResolvedValue({error:{message:"stale_configuration"}});
   expect((await call()).status).toBe(409);
 });

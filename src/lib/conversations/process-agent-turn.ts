@@ -22,7 +22,7 @@ export type AgentTurnResult = {
   /** A resume after the owner answered: answered, the reply carries the answer; otherwise the customer no longer
    * needed it and nothing is sent. The server closes the wait with the checkpoint. */
   knowledgeResume?: { linkId: string; answered: boolean };
-  /** The customer showed buying interest (quoted in the message): the conversation becomes, or stays, a lead. */
+  /** The customer showed buying interest (quoted in the message); recorded with the product they asked about. */
   interest?: { kind: "price" | "availability" | "contact" | "purchase"; summary: string };
   presentedTargetIds?: string[];
   preparedRequest?: import("./prepared-request").PreparedRequest;

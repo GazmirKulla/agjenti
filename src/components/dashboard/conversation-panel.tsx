@@ -1,8 +1,7 @@
-import { Icon } from "@/components/dashboard/icon";
 import Link from "next/link";
 import type { ConversationContext } from "@/lib/conversations/context";
 import { getDashboardTranslator } from "@/lib/dashboard/language/server";
-import { BookingForm, ConfirmAgentOrder, CopyInvitationLink, LeadStatusControl, ManualOrderForm, SaveCustomerForm } from "./conversation-panel-controls";
+import { BookingForm, ConfirmAgentOrder, CopyInvitationLink, ManualOrderForm, SaveCustomerForm } from "./conversation-panel-controls";
 import { formatDate, money } from "./ui";
 import { ParticipantAvatar } from "./participant-avatar";
 import { OrderEditor } from "./order-editor";
@@ -27,6 +26,8 @@ export async function ConversationPanel({ context, businessId, slug }: { context
     const field = contact[key];
     return field ? [{ key, label, field }] : [];
   });
+  // Where the details come from, said once; a detail from elsewhere says so beside it.
+  const mainSource = contactRows[0]?.field.source;
   return (
     <>
       <section className="panel section-pad">
@@ -36,6 +37,7 @@ export async function ConversationPanel({ context, businessId, slug }: { context
           <div>
             <h3>{conversation.name}</h3>
             <p className="muted-copy">{conversation.handle}</p>
+            {customer.linked && <p className="muted-copy"><small>{t("Klient që nga")} {formatDate(customer.since, locale)}</small></p>}
           </div>
         </div>
         {context.handoffRequested && <p className="conversation-flag" role="status">{t("Klienti kërkoi të flasë me një person.")}</p>}
@@ -46,7 +48,7 @@ export async function ConversationPanel({ context, businessId, slug }: { context
                 <dt>{label}</dt>
                 <dd>
                   {field.value}
-                  <span className="muted-copy block text-xs">{t(contactSourceLabels[field.source])}</span>
+                  {field.source !== mainSource && <span className="muted-copy block text-xs">{t(contactSourceLabels[field.source])}</span>}
                   {field.others.map((other) => (
                     <span key={`${other.source}:${other.value}`} className="muted-copy block text-xs">
                       {t("Tjetër")}: {other.value} · {t(contactSourceLabels[other.source])}
@@ -57,11 +59,8 @@ export async function ConversationPanel({ context, businessId, slug }: { context
             ))}
           </dl>
         )}
-        {customer.linked ? (
-          <dl className="detail-fields">
-            <div><dt>{t("Klient që nga")}</dt><dd>{formatDate(customer.since, locale)}</dd></div>
-          </dl>
-        ) : (
+        {mainSource && <p className="muted-copy mb-3"><small>{t("Të dhënat nga")}: {t(contactSourceLabels[mainSource])}</small></p>}
+        {!customer.linked && (
           <>
             <p className="muted-copy mb-3">{t("Ende jo klient CRM. Të dhënat më poshtë janë marrë nga biseda; kontrolloji para se ta ruash.")}</p>
             <SaveCustomerForm businessId={businessId} conversationId={conversation.id} name={conversation.channelName || value("name")} phone={value("phone")} />
@@ -151,18 +150,6 @@ export async function ConversationPanel({ context, businessId, slug }: { context
           )}
         </section>
       )}
-
-      <section className="panel section-pad">
-        <h2 className="text-base mb-4">{t("Kontakti")}</h2>
-        {context.lead?.interest && <p className="muted-copy mb-3">{context.lead.interest}</p>}
-        <LeadStatusControl businessId={businessId} conversationId={conversation.id} status={context.lead?.status ?? null} />
-      </section>
-
-      <Link className="settings-agent-link" href={`/b/${encodeURIComponent(slug)}/agents/learn?tab=burimet`}>
-        <Icon name="knowledge" size={18} />
-        <span><b>{t("Mëso Agjentin nga bisedat")}</b><small>{t("Agjenti propozon mësime nga bisedat e tua; ti i shqyrton para se t’i përdorë.")}</small></span>
-        <span aria-hidden="true">→</span>
-      </Link>
 
       {(context.invitation || context.prospectScans.length > 0) && (
         <section className="panel section-pad">

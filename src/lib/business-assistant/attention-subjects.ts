@@ -9,14 +9,14 @@ import type { AttentionDetail, AttentionItem, AttentionMessage, AttentionSubject
 
 type Conversation = {
   id: string; channel: string | null; customer_id: string | null; participant_username: string | null; participant_display_name: string | null;
-  participant_avatar_path: string | null; participant_avatar_checked_at: string | null; last_message_preview: string | null; lead_interest: string | null;
+  participant_avatar_path: string | null; participant_avatar_checked_at: string | null; last_message_preview: string | null;
   customers: { display_name: string | null; username: string | null } | null;
 };
 type Order = {
   id: string; order_number: number; status: string; total_amount: number | null; currency: string | null; conversation_id: string | null;
   customer_id: string | null; created_at: string; customers: { display_name: string | null; username: string | null } | null; order_items: unknown;
 };
-const conversationColumns = "id,channel,customer_id,participant_username,participant_display_name,participant_avatar_path,participant_avatar_checked_at,last_message_preview,lead_interest,customers(display_name,username)";
+const conversationColumns = "id,channel,customer_id,participant_username,participant_display_name,participant_avatar_path,participant_avatar_checked_at,last_message_preview,customers(display_name,username)";
 const orderColumns = `id,order_number,status,total_amount,currency,conversation_id,customer_id,created_at,customers(display_name,username),${ORDER_ITEMS_SELECT}`;
 const text = (value: string | null | undefined) => value?.trim() || undefined;
 const one = <T,>(value: T | T[] | null): T | null => Array.isArray(value) ? value[0] ?? null : value;
@@ -50,12 +50,12 @@ export async function describeSpeakers(db: SupabaseClient, businessId: string, c
 }
 
 /**
- * Adds who and what each detector item is about: the customer's name and photo, the latest message, the recorded
- * interest and the order. Reads only this business's rows; an item whose rows cannot be read keeps its own text.
+ * Adds who and what each detector item is about: the customer's name and photo, the latest message
+ * and the order. Reads only this business's rows; an item whose rows cannot be read keeps its own text.
  * Display only: it changes no id, so neither the fingerprint nor what the daily monitor stores.
  */
 export async function describeSubjects(db: SupabaseClient, businessId: string, items: AttentionItem[]): Promise<AttentionItem[]> {
-  const chats = items.filter(item => item.kind === "waiting_lead" || item.kind === "unanswered_customer").flatMap(item => objectOf(item) ?? []);
+  const chats = items.filter(item => item.kind === "unanswered_customer").flatMap(item => objectOf(item) ?? []);
   const orderIds = items.filter(item => item.kind === "stalled_order").flatMap(item => objectOf(item) ?? []);
   if (!chats.length && !orderIds.length) return items;
   try {
@@ -95,7 +95,7 @@ export async function describeSubjects(db: SupabaseClient, businessId: string, i
         name: who?.name ?? text(customer?.display_name) ?? text(customer?.username) ?? "Klient",
         username: who?.username ?? text(customer?.username), channel: who?.channel,
         avatarUrl: who?.avatarUrl ?? null,
-        conversationId: chat?.id, preview: text(chat?.last_message_preview), interest: text(chat?.lead_interest),
+        conversationId: chat?.id, preview: text(chat?.last_message_preview),
         order: known ? orderSummary(known) : undefined,
       };
       return { ...item, subject };
@@ -108,7 +108,7 @@ export async function describeSubjects(db: SupabaseClient, businessId: string, i
 
 /** The kind of object an item id names. Ids are created by the detectors; anything else is refused. */
 function parseSource(sourceId: string): { kind: "conversation" | "order"; id: string } | null {
-  const match = /^(lead|unanswered|order):([0-9a-f-]{36})$/i.exec(sourceId);
+  const match = /^(unanswered|order):([0-9a-f-]{36})$/i.exec(sourceId);
   if (!match) return null;
   return { kind: match[1] === "order" ? "order" : "conversation", id: match[2] };
 }

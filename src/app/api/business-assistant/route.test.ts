@@ -299,3 +299,15 @@ it("a changed view goes to the planner only: never to the relation model or the 
   for (const call of requestRelation.mock.calls) expect(JSON.stringify(call)).not.toContain("signature");
   expect(m.plan.mock.calls.at(-1)?.[3]).toMatchObject({ activeView });
 });
+
+it("Phase 4b: a failed confirmation carries its outcome as a code; an error without one carries none (uncertain)", async () => {
+  const { withOutcome } = await import("@/lib/actions/operations/outcome");
+  m.execute.mockRejectedValueOnce(withOutcome(new AssistantError("Konfirmimi ka skaduar."), "expired"));
+  expect(await (await POST(req({ mode: "confirm", token: "sealed-ticket" }))).json()).toMatchObject({ outcome: { status: "expired" } });
+  m.execute.mockRejectedValueOnce(withOutcome(new Error("Revoked"), "failed"));
+  expect(await (await POST(req({ mode: "confirm", token: "sealed-ticket" }))).json()).toMatchObject({ outcome: { status: "failed" } });
+  m.execute.mockRejectedValueOnce(new AssistantError("Asgjë nuk u ndryshua, u krye me sukses"));
+  const untagged = await (await POST(req({ mode: "confirm", token: "sealed-ticket" }))).json();
+  expect(untagged.outcome).toBeUndefined();
+  expect(untagged.saved).toBeUndefined();
+});

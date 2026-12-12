@@ -45,7 +45,7 @@ export const READING_TTL_HOURS = 24;
 export type UnderstandingResult = { id: string; understanding: Understanding; basedOn: string | null; reused: boolean; createdAt: string; origin: Origin };
 export type Origin = "owner" | "automatic";
 
-const KINDS = { lead: "waiting_lead", unanswered: "unanswered_customer", order: "stalled_order" } as const;
+const KINDS = { unanswered: "unanswered_customer", order: "stalled_order" } as const;
 export const READING_CHOICES = ["followed", "useful", "not_useful", "incorrect"] as const;
 export type ReadingChoice = typeof READING_CHOICES[number];
 
@@ -72,7 +72,7 @@ export async function recordReadingFeedback(access: AttentionAccess, sourceId: s
   if (recorded.data !== true) throw new BriefingError(403);
 }
 
-/** The detector kind of an item id ("lead:…", "unanswered:…", "order:…"). */
+/** The detector kind of an item id ("unanswered:…", "order:…"). */
 export const sourceKind = (sourceId: string) => KINDS[sourceId.split(":")[0].toLowerCase() as keyof typeof KINDS];
 /** The fingerprint an item's readings are stored under: the detector's object, never its displayed words. */
 export const sourceFingerprint = (sourceId: string) =>

@@ -1,4 +1,5 @@
 import { containsAuthoredContent } from "./context-content";
+import { withOutcome } from "@/lib/actions/operations/outcome";
 import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
@@ -34,7 +35,7 @@ import { applyWorkflowOperations, workflowProblems, WorkflowProposalError, type 
 import { automaticOnlyNodeKinds, emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualNodeKind } from "@/lib/workflows/visual/types";
 import { parseUIContext, type AssistantUIContext } from "./context";
-import { describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, type ProductSetup } from "./product-fields";
+import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
 import type { DataBlock, MessageBlock } from "./blocks";
@@ -63,7 +64,10 @@ import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
 const withoutView = <T extends { activeView?: unknown }>(ui: T): Omit<T, "activeView"> => { const { activeView: _view, ...rest } = ui; void _view; return rest; };
 import { LIMITS } from "@/lib/presentation/protocol";
-import { interactionsOn, signQuery } from "./interaction-descriptor";
+import { interactionsOn, signDescriptor, signQuery } from "./interaction-descriptor";
+import { isFormOperation, operationForm, TARGETED, type OperationFormDescriptor } from "./operation-forms";
+import { formSurface } from "./action-datasets";
+import type { CalculationDescriptor } from "./calculation-reader";
 import type { Surface } from "@/lib/presentation/protocol";
 import { assistantDisplay } from "./report-surface";
 import {
@@ -99,7 +103,7 @@ const columns: Record<string, string> = {
   profile: "id,name,updated_at",
   booking: bookingColumns,
 };
-export type PlanResult = { reportChart?: boolean; saved?: boolean; outcome?: {status: string; action: string; reference: {table: string; id?: string; request_key?: string}}; configuration?: {planId: string; state: "blocked" | "completed"; completed: string[]; total: number}; replacePlan?: boolean; briefing?: import("./briefing-model").Briefing; actionPlan?: ActionPlan; automation?: AutomationProposal; productImport?: ImportSource; clarifying?: boolean; choices?: string[]; message: string; token?: string; preview?: Preview; workflow?: WorkflowCard; editableFlow?: boolean; slots?: string[]; bookingOffer?: { serviceId: string; serviceName: string; date: string; timezone: string };
+export type PlanResult = { calculations?: Record<string, CalculationDescriptor & { signature: string }>; form?: OperationFormDescriptor; reportChart?: boolean; saved?: boolean; outcome?: {status: string; action: string; reference: {table: string; id?: string; request_key?: string}}; configuration?: {planId: string; state: "blocked" | "completed"; completed: string[]; total: number}; replacePlan?: boolean; briefing?: import("./briefing-model").Briefing; actionPlan?: ActionPlan; automation?: AutomationProposal; productImport?: ImportSource; clarifying?: boolean; choices?: string[]; message: string; token?: string; preview?: Preview; workflow?: WorkflowCard; editableFlow?: boolean; slots?: string[]; bookingOffer?: { serviceId: string; serviceName: string; date: string; timezone: string };
   /** Cards and tables built by the server from data it read for this reply; display only. */
   blocks?: MessageBlock[] };
 async function loadRow(access: Access, kind: string, id: string) {
@@ -266,7 +270,8 @@ const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read:
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
   + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
-  + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows.";
+  + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows. "
+  + "A calculation dataset is shown with a calculator (the owner changes its editable inputs; its formula is the server's), a form dataset with a form (the owner fills it, then sees the change before confirming): place them only when offered, next to the prose that explains them, and never present a hypothetical result as the business's figure.";
 
 /** Phase 3 controls, offered only while interactions are on. The model chooses them; none is added by default. */
 const CONTROLS_GUIDE = "Controls are optional and few: adjust (period, compare, limit) only on a component bound to an adjustable dataset when the owner may want another period or comparison of it; "
@@ -375,15 +380,19 @@ function selectedFirst(context: Record<string, unknown>, ui: AssistantUIContext 
 }
 
 /** Products are described with the business's own fields and variants; returns the selected product as the model sees it. */
-async function describeProductContext(access: Access, context: Record<string, unknown>, ui: AssistantUIContext | undefined, productSetup: ProductSetup | undefined, selected: Row | undefined) {
+async function describeProductContext(access: Access, context: Record<string, unknown>, ui: AssistantUIContext | undefined, productSetup: ProductSetup | undefined, selected: Row | undefined, selectedProducts: Row[] = []) {
   if (!productSetup) return selected;
-  const group = context.product as { rows: Row[]; returnedCount: number; partial: boolean; reason?: string } | undefined;
+  const group = context.product as { rows: Row[]; returnedCount: number; partial: boolean; reason?: string; details?: string } | undefined;
+  // In full only what the owner selected on the page; every other product is a catalog entry to find it by.
+  const chosen = new Set([...(selected && ui?.entityType === "product" ? [selected] : []), ...selectedProducts].map(row => String(row.id)));
   const productRows = group?.rows ?? (selected && ui?.entityType === "product" ? [selected] : []);
-  const described = await describeProducts(access.businessId, productSetup, productRows);
+  const described = await describeProducts(access.businessId, productSetup, productRows.filter(row => chosen.has(String(row.id))));
   context.productFields = { ...described.schema, variants: described.variants };
   if (group) {
-    group.rows = described.rows;
-    group.returnedCount = described.rows.length;
+    const full = new Map(described.rows.map(row => [String(row.id), row]));
+    group.rows = productRows.map(row => full.get(String(row.id)) ?? catalogEntry(row));
+    group.returnedCount = group.rows.length;
+    group.details = "Catalog entries only: a product's price, photo, variants and description are read (product_detail by its id, or a product search), never taken from this list.";
     if (described.cut) { group.partial = true; group.reason = "context_budget"; }
   }
   if (selected && ui?.entityType === "product")
@@ -432,7 +441,7 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
   const productSetup = await productSetupRead;
   // The settings the owner can ask to change (stock, fields, questions, kind, sections, integrations), as stored.
   try { context.businessSettings = await settingsContext(access.businessId, access.modules); } catch { context.businessSettings = { status: "unavailable" }; }
-  const selectedForModel = await describeProductContext(access, context, ui, productSetup, selected);
+  const selectedForModel = await describeProductContext(access, context, ui, productSetup, selected, selectedProducts);
   await readWorkflowContext(access, ui, context, pendingWorkflow, recoveredPlan);
   const timezone = access.modules.includes("bookings")
     ? await timezoneFor(access.businessId)
@@ -578,7 +587,22 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
       ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
         ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
+    ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };
+}
+
+/**
+ * Phase 4b: the turn's calculations, signed for this business, so the panel can change an owner's hypothetical input
+ * and recompute (lib/calculations) without a model call, and prepare an apply through the operation route. Only with
+ * composed answers and interactions on; never stored with the reply (a reload shows the values, not the controls).
+ */
+function signedCalculations(planning: Planning): Pick<PlanResult, "calculations"> {
+  if (!planning.surfaces || !interactionsOn()) return {};
+  const signed = Object.fromEntries(Object.entries(planning.readers.calculations).flatMap(([id, d]) => {
+    const s = signDescriptor("calculation", planning.access.businessId, d);
+    return s ? [[id, s]] : [];
+  }));
+  return Object.keys(signed).length ? { calculations: signed } : {};
 }
 
 /**
@@ -823,6 +847,43 @@ function bindListedRemoval(planning: Planning, proposal: Proposal) {
   change.value = JSON.stringify({ scope: "listed", query: ui.searchQuery ?? "", status: ui.filters?.status ?? "all" });
 }
 
+/**
+ * The form for an operation proposal, signed for this business, or null to prepare it as before (forms need composed
+ * answers and interactions; the operation must be one a form may prepare, with its module on and a target that is this
+ * business's own record). The model's values are suggestions for the operation's own fields; the target's current
+ * values fill the rest. Nothing is prepared or changed: the owner submits it to the operation route.
+ */
+async function offeredForm(planning: Planning, proposal: Proposal): Promise<(OperationFormDescriptor & { signature: string }) | null> {
+  const { access } = planning;
+  const key = proposal.changes.find(c => c.field === "key")?.value;
+  const track = (point: "offered" | "off" | "invalid", reason?: string) => void trackQuietly([{ businessId: access.businessId, capability: "assistant.operation_form", point, mode: "live",
+    ref: String(key ?? "").slice(0, 40), ...(reason ? { reason } : {}) }]);
+  if (!planning.surfaces || !interactionsOn()) { track("off", "interactions"); return null; }
+  if (!isFormOperation(key) || !access.modules.includes(operationCatalog[key].module) || (key.startsWith("product.") && access.catalogSource === "external")) { track("invalid", "operation"); return null; }
+  let suggested: Record<string, unknown> = {};
+  try { const raw = JSON.parse(proposal.changes.find(c => c.field === "input")?.value ?? "{}"); if (raw && typeof raw === "object" && !Array.isArray(raw)) suggested = raw; } catch { /* no suggestions */ }
+  const id = typeof suggested.id === "string" ? suggested.id : undefined;
+  if ((TARGETED[key] === "required" && !id) || (TARGETED[key] === "none" && id)) { track("invalid", "target"); return null; }
+  let current: Record<string, unknown> = {};
+  if (id) {
+    const table = key.startsWith("product.") ? "products" : "knowledge_entries";
+    const columns = key.startsWith("product.") ? "id,name,description,sku,price_amount,currency,is_active,archived_at" : "id,title,body,is_active";
+    const row = /^[0-9a-f-]{36}$/i.test(id) ? await createServiceSupabase().from(table).select(columns).eq("business_id", access.businessId).eq("id", id).maybeSingle() : null;
+    if (!row || row.error || !row.data || (row.data as unknown as { archived_at?: unknown }).archived_at) { track("invalid", "target"); return null; }
+    current = row.data as unknown as Record<string, unknown>;
+  }
+  const currencies = key.startsWith("product.") ? await businessCurrencies(access.businessId) : [];
+  const form = signDescriptor("form", access.businessId, operationForm(key, { ...current, ...suggested }, { currencies, ...(id ? { target: id } : {}) }));
+  track(form ? "offered" : "off");
+  return form;
+}
+
+/** The currencies a product form offers: the business's own product currencies, and ALL and EUR. */
+async function businessCurrencies(businessId: string) {
+  const { data } = await createServiceSupabase().from("products").select("currency").eq("business_id", businessId).is("archived_at", null).limit(1000);
+  return [...new Set(["ALL", "EUR", ...((data ?? []) as { currency: string | null }[]).map(r => r.currency).filter((c): c is string => typeof c === "string" && /^[A-Z]{3}$/.test(c))])];
+}
+
 /** Every other action becomes a reviewed proposal with a ticket; nothing is saved before the owner confirms. */
 async function prepareChange(planning: Planning, proposal: Proposal, registeredOperations: Set<string>): Promise<Step> {
   if (proposal.action === "operation") {
@@ -830,6 +891,16 @@ async function prepareChange(planning: Planning, proposal: Proposal, registeredO
     if (!key || !registeredOperations.has(key)) {
       repairProposal(planning, "unregistered_operation", proposal);
       return RETRY;
+    }
+  }
+  // Phase 4b: several inputs missing for an allowed operation; the owner fills a form instead of answering one question at a time.
+  if (proposal.action === "operation" && proposal.changes.find(c => c.field === "form")?.value === "true") {
+    const form = await offeredForm(planning, proposal);
+    if (form) {
+      // The form as a stored surface (history shows it read-only); the signed descriptor goes to the live reply only.
+      const { signature: _signature, ...shown } = form; void _signature;
+      const surface = formSurface(shown, planning.access.businessId);
+      return { message: proposal.message, form, ...(surface ? { blocks: [surface] } : {}) };
     }
   }
   if (planning.selectedProducts.length && !["clarify", "operation", "operation_plan", "operation_resume"].includes(proposal.action)) return { message: "Për ndryshimet e produkteve zgjidh një produkt. Një workflow mund ta lidhësh me disa produkte njëherësh." };
@@ -1002,14 +1073,13 @@ async function prepareProposalOnce(
     const changes = Object.fromEntries(p.changes.map(change => [change.field, change.value]));
     let input: unknown;
     try { input = JSON.parse(changes.input); } catch { throw new AssistantError("Mungojnë të dhënat e veprimit."); }
-    const operation = await prepareOperation(access.businessId, access.userId, changes.key, input, access.accessToken);
-    if (operation.key === "agent.communication" && expected
-      && (operation.snapshot.before as Row)?.updated_at !== expected.updated_at)
-      throw new AssistantError("Të dhënat ndryshuan gjatë analizës. Provo kërkesën përsëri.");
-    const ticket: Ticket = { purpose: "business-assistant-v1", businessId: access.businessId, userId: access.userId,
-      action: "operation", id: operation.requestId, expires: Date.now() + 10 * 60000, before: null, values: { operation } };
+    const { operation, token } = await operationTicket(access, changes.key, input, operation => {
+      if (operation.key === "agent.communication" && expected
+        && (operation.snapshot.before as Row)?.updated_at !== expected.updated_at)
+        throw new AssistantError("Të dhënat ndryshuan gjatë analizës. Provo kërkesën përsëri.");
+    });
     return { message: operation.key === "product.remove" ? `${operation.preview.title}: ${operation.preview.subject}. Shqyrto listën dhe konfirmo. Asgjë nuk është ndryshuar ende.` : p.message,
-      preview: operation.preview, token: encryptSecret(JSON.stringify(ticket)), ...(operation.key === "product.remove" ? { replacePlan: true } : {}) };
+      preview: operation.preview, token, ...(operation.key === "product.remove" ? { replacePlan: true } : {}) };
   }
   const kind = p.action.split("_")[0];
   const before = p.action.endsWith("_update")
@@ -1117,6 +1187,27 @@ async function prepareProposalOnce(
     token: encryptSecret(JSON.stringify(ticket)),
   };
 }
+/** How long a prepared operation can be confirmed. */
+export const OPERATION_TICKET_MS = 10 * 60_000;
+/**
+ * A registered operation prepared (prepareOperation: fresh actor, the writer's own validation, the record re-read, the
+ * server's before/after) and sealed as the owner's confirmation ticket. Nothing is changed; executeTicket runs it once.
+ * The planner's operation proposals and the Phase 4b operation route (forms, calculation applies) both come here.
+ */
+export async function operationTicket(access: Access, key: unknown, input: unknown, check?: (operation: PreparedOperation) => void) {
+  // Preparing only reads and validates: a refusal here (an external catalog, a field the operation does not take, a
+  // stale record) changed nothing, so it is a known failure, never an uncertain result.
+  let operation: PreparedOperation;
+  try {
+    operation = await prepareOperation(access.businessId, access.userId, key, input, access.accessToken);
+    check?.(operation);
+  } catch (error) { throw withOutcome(error, "failed"); }
+  const expires = Date.now() + OPERATION_TICKET_MS;
+  const ticket: Ticket = { purpose: "business-assistant-v1", businessId: access.businessId, userId: access.userId,
+    action: "operation", id: operation.requestId, expires, before: null, values: { operation } };
+  return { operation, token: encryptSecret(JSON.stringify(ticket)), expires };
+}
+
 /** Every confirmed proposal is recorded as executed or failed, under the capability it was prepared as. */
 export async function executeTicket(access: Access, token: string) {
   const t = openTicket(token, access);

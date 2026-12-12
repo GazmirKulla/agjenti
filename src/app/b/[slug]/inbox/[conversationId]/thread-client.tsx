@@ -8,13 +8,14 @@ import type { NormalizedAttachment } from "@/lib/instagram/types";
 import { Icon } from "@/components/dashboard/icon";
 import Link from "next/link";
 import { RowMenu } from "@/components/dashboard/row-menu";
-import { messageDate } from "@/lib/conversations/message-date";
+import { messageDate, timeGroups } from "@/lib/conversations/message-date";
 import { instagramReplyWindow } from "@/lib/instagram/window";
 import { ThreadOutbound } from "@/components/learn/knowledge-wait";
 import { useReplyOutbox } from "@/components/agents/reply-outbox";
 import { MessageReactions, useMessageReactions } from "@/components/agents/message-reactions";
 import { IntegrationActivity, type IntegrationActivityLog } from "@/components/dashboard/integration-activity";
 import { ParticipantAvatar } from "@/components/dashboard/participant-avatar";
+import { pauseReasonText, type PauseReason } from "@/lib/conversations/pause-reason";
 import { showsInlineDelivery, threadReceipt } from "@/lib/conversations/delivery-status";
 import type { ReplyQuote } from "@/lib/conversations/reply-target";
 import { ChatMediaCard } from "@/components/dashboard/chat-media-card";
@@ -78,6 +79,8 @@ export function ThreadClient(props: {
   logs: IntegrationActivityLog[];
   /** Customer messages where the agent understood that the customer needs a person. */
   escalations?: { messageId: string; reason: string; handedOff: boolean }[];
+  /** Why the agent is silent in this paused conversation; null when it could not be read. */
+  pauseReason?: PauseReason | null;
   /** Above the manual reply: what this customer waits on from the owner (the Agent did not know it). */
   waitPanel?: React.ReactNode;
 }) {
@@ -100,7 +103,7 @@ export function ThreadClient(props: {
     return (
       <div className={`chat-reply-group ${m.direction === "outbound" ? "outbound" : "inbound"}`}>
         <a className="chat-reply-context" href={quote.messageId ? `#message-${quote.messageId}` : undefined}>
-          <small>↩ {t(m.direction === "outbound" ? "Iu përgjigjët mesazhit" : quote.direction === "outbound" ? "Iu përgjigj mesazhit tuaj" : "Iu përgjigj mesazhit")}</small>
+          <small>{"↩\uFE0E"} {t(m.direction === "outbound" ? "Iu përgjigjët mesazhit" : quote.direction === "outbound" ? "Iu përgjigj mesazhit tuaj" : "Iu përgjigj mesazhit")}</small>
           {images.length > 0 && <span className="chat-reply-context-images">
             {images.map((src, i) => <Image key={i} src={src} width={120} height={160} unoptimized alt={t("Foto nga biseda")} referrerPolicy="no-referrer" />)}
           </span>}
@@ -110,6 +113,9 @@ export function ThreadClient(props: {
       </div>
     );
   };
+  const authorOf = (m: Message) => m.sent_via === "campaign" ? `${t("Fushatë")}: ${m.campaign_name || "—"}` : m.sent_via === "marketing_preference" ? t("Preferencat e ofertave")
+    : m.source === "agent" ? t("Agjenti AI") : m.sent_via === "instagram_app" ? t("Dërguar nga Instagram") : m.sent_via === "whatsapp_app" ? t("Dërguar nga WhatsApp")
+      : m.source === "staff" ? t("Ekipi") : null;
   const escalationOf = new Map((props.escalations ?? []).map((e) => [e.messageId, e]));
   // A link from Shëndeti (?message=…) opens the conversation on that message, loading earlier pages until it is shown.
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -121,6 +127,7 @@ export function ThreadClient(props: {
   }, []);
   // Cleared messages leave nothing older to show either.
   const messages = props.messages.length ? [...(earlier?.messages ?? []).filter((m) => !latestIds.has(m.id)), ...props.messages] : [];
+  const groups = timeGroups(messages.map((m) => m.created_at));
   const older = !props.messages.length ? null : earlier ? earlier.older : props.older ?? null;
   async function loadOlder() {
     if (!older || loadingOlder) return;
@@ -273,7 +280,11 @@ export function ThreadClient(props: {
           aria-label={t("Hap detajet e klientit")}
         >
           <div>
-            <h2>{props.customerName}</h2>
+            <h2 className="chat-contact-name">{props.customerName}
+              {(props.channel === "instagram" || props.channel === "whatsapp") && <span className={`chat-contact-channel ${props.channel}`} role="img"
+                aria-label={props.channel === "whatsapp" ? "WhatsApp" : "Instagram"} title={props.channel === "whatsapp" ? "WhatsApp" : "Instagram"}>
+                <Icon name={props.channel} size={16} /></span>}
+            </h2>
             <LocalizedStatusBadge status={props.status} />
           </div>
         </Link>
@@ -319,9 +330,14 @@ export function ThreadClient(props: {
         {messages.length ? (
           messages.map((m, index) => {
             const date = messageDate(m.created_at, t("sq-AL"));
-            const previous = index > 0 ? messageDate(messages[index - 1].created_at, t("sq-AL")) : null;
+            const next = messages[index + 1];
+            // Who wrote it, once under the last message of a run; the customer is the other side of the thread.
+            const author = authorOf(m);
+            const runEnds = !next || Boolean(groups[index + 1]) || next.direction !== m.direction || authorOf(next) !== author;
+            const note = [runEnds && author ? author : null, m.customer_edited_at && !m.customer_deleted_at ? t("ndryshuar") : null,
+              showsInlineDelivery(m.direction, m.delivery_status) ? t(m.delivery_status!) : null].filter(Boolean).join(" · ");
             return <Fragment key={m.id}>
-              {date.day !== previous?.day && <div className="chat-date-separator"><time dateTime={date.day}>{date.label}</time></div>}
+              {groups[index] && <div className="chat-date-separator"><time dateTime={m.created_at}>{groups[index] === "day" ? date.full : date.time}</time></div>}
 
             {withReply(m, <div
               id={`message-${m.id}`}
@@ -402,22 +418,9 @@ export function ThreadClient(props: {
               )}
               {m.customer_deleted_at ? <p className="chat-message-deleted">{t("Klienti e fshiu këtë mesazh")}</p>
                 : !m.body && !m.media?.length && <p className="chat-message-unsupported">{t("Instagram nuk e tregon përmbajtjen e këtij mesazhi. Shiheni në aplikacionin e Instagram-it.")}</p>}
+              <time className="chat-message-when" dateTime={m.created_at}>{date.full}</time>
               <div className="chat-message-footer">
-              <small>
-                {m.sent_via === "campaign" ? `${t("Fushatë")}: ${m.campaign_name || "—"}` : m.sent_via === "marketing_preference" ? t("Preferencat e ofertave") : m.source === "agent"
-                  ? t("Agjenti AI")
-                  : m.sent_via === "instagram_app"
-                    ? t("Dërguar nga Instagram")
-                    : m.sent_via === "whatsapp_app"
-                      ? t("Dërguar nga WhatsApp")
-                      : m.source === "staff"
-                        ? t("Ekipi")
-                        : t("Klienti")}{" "}
-                ·{" "}
-                <time dateTime={m.created_at} title={date.full} aria-label={date.full}>{date.time}</time>
-                {m.customer_edited_at && !m.customer_deleted_at ? ` · ${t("ndryshuar")}` : ""}
-                {showsInlineDelivery(m.direction, m.delivery_status) ? ` · ${t(m.delivery_status!)}` : ""}
-              </small>
+              {note && <small>{note}</small>}
               <MessageReactions messageId={m.id} channel={props.channel ?? "instagram"} eligible={m.direction === "inbound" && m.source === "customer" && Boolean(m.external_message_id) && !m.customer_deleted_at} parts={m.message_transport_parts} controller={reactions} />
               </div>
               {m.delivery_error && (
@@ -432,20 +435,12 @@ export function ThreadClient(props: {
         )}
         {receipt && <p className="chat-receipt">{t(receipt === "read" ? "Parë" : receipt === "delivered" ? "Dorëzuar" : "Dërguar")}</p>}
         {pendingSends.map(o => <div key={o.requestId} className="chat-message outbound"><p>{o.body}</p><small>{o.status === "prepared" || o.status === "queued" ? "Në radhë" : o.status === "sending" ? "Duke dërguar" : o.status === "sent" ? "Pranuar nga kanali" : o.status === "uncertain" ? "Dërgim i pakonfirmuar — mos e ridërgo" : "Dështoi"}</small>{o.error && <p role="alert">{o.error}</p>}{o.status === "failed" && !o.accepted && <button type="button" onClick={()=>outbox.retry(o.requestId)}>Provo përsëri</button>}</div>)}
-      </div>
-      <ThreadOutbound.Provider value={outboundIds}>{props.waitPanel}</ThreadOutbound.Provider>
-      <form
-        className="chat-composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (replyWindow !== "closed" && text.trim() && outbox.enqueue(text.trim())) setText("");
-        }}
-      >
-        <div className="composer-label">
-          <Icon name="inbox" size={16} />
-          {t("Përgjigje manuale")}</div>
-        {replyWindow === "human_agent" && <p className="muted-copy" role="status">{t("Pas 24 orëve lejohet vetëm përgjigje njerëzore për kërkesën e klientit, deri në 7 ditë. Kërkohet leja Human Agent nga Meta.")}</p>}
-        {replyWindow === "closed" && <p className="muted-copy" role="status">{t("Afati i përgjigjes ka përfunduar. Klienti duhet të shkruajë përsëri.")}</p>}
+        {props.status === "paused" && props.pauseReason && (
+          <p className="chat-pause-note" role="status">
+            {t(pauseReasonText[props.pauseReason])}{" "}
+            <button type="button" disabled={pending} onClick={() => void request("resume")}>{t("Rifillo Agjentin AI")}</button>
+          </p>
+        )}
         {replyWindow !== "closed" && (
           <ReplySuggestionControl
             businessId={props.businessId}
@@ -456,25 +451,36 @@ export function ThreadClient(props: {
             onDraft={setText}
           />
         )}
-        <label className="sr-only" htmlFor="reply">
-          {t("Shkruaj një mesazh")}</label>
-        <textarea
-          id="reply"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("Shkruaj një mesazh…")}
-          rows={3}
-          maxLength={props.channel === "whatsapp" ? 4096 : 20000}
-        />
-        <div className="composer-footer">
-          <span>{t("Mesazhi dërgohet në")} {props.channel === "whatsapp" ? "WhatsApp" : "Instagram"}</span>
+      </div>
+      <ThreadOutbound.Provider value={outboundIds}>{props.waitPanel}</ThreadOutbound.Provider>
+      <form
+        className="chat-composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (replyWindow !== "closed" && text.trim() && outbox.enqueue(text.trim())) setText("");
+        }}
+      >
+        {replyWindow === "human_agent" && <p className="muted-copy" role="status">{t("Pas 24 orëve lejohet vetëm përgjigje njerëzore për kërkesën e klientit, deri në 7 ditë. Kërkohet leja Human Agent nga Meta.")}</p>}
+        {replyWindow === "closed" && <p className="muted-copy" role="status">{t("Afati i përgjigjes ka përfunduar. Klienti duhet të shkruajë përsëri.")}</p>}
+        <div className="composer-box">
+          <label className="sr-only" htmlFor="reply">
+            {t("Shkruaj një mesazh")}</label>
+          <textarea
+            id="reply"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t("Shkruaj një mesazh…")}
+            rows={1}
+            maxLength={props.channel === "whatsapp" ? 4096 : 20000}
+          />
           <button
-            className="btn btn-primary"
+            className="composer-send"
             type="submit"
+            aria-label={t("Dërgo")}
+            title={t("Dërgo")}
             disabled={!text.trim() || replyWindow === "closed"}
           >
-            {t("Dërgo")}
-            <Icon name="arrow" size={16} />
+            <Icon name="arrow" size={18} />
           </button>
         </div>
         {(error || outbox.error) && (
@@ -483,10 +489,10 @@ export function ThreadClient(props: {
           </p>
         )}
       </form>
-      <details className="chat-logs">
+      {props.logs.length > 0 && <details className="chat-logs">
         <summary>{t("Aktiviteti i integrimit të biznesit")}</summary>
         <IntegrationActivity logs={props.logs} />
-      </details>
+      </details>}
     </section>
   );
 }

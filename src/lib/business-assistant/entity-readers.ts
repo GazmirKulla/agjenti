@@ -12,7 +12,6 @@ import { albanianDate } from "@/lib/dates/albanian-date";
 import { customerPriceText, priceMode } from "@/lib/products/pricing";
 import { readOtherPrices } from "@/lib/currency/other-prices";
 import { profileKeys } from "@/lib/workflows/context";
-import { statusLabels as LEAD_LABELS, type LeadStatus } from "@/lib/leads/model";
 import { automaticProcessPreview, AUTOMATIC_CAPABILITY_LABELS } from "@/lib/orchestration/automatic-process";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import type { VisualGraphV2, VisualNodeKind } from "@/lib/workflows/visual/types";
@@ -78,7 +77,7 @@ export async function readProductDetail(scope: Scope, productId: string): Promis
 }
 
 type CustomerRow = { id: string; display_name: string | null; username: string | null; phone: string | null; created_at: string; archived_at: string | null };
-type ConversationRow = { id: string; channel: string | null; last_message_at: string | null; lead_status: string | null; lead_at: string | null; instagram_participant_id: string | null; whatsapp_participant_id: string | null };
+type ConversationRow = { id: string; channel: string | null; last_message_at: string | null; instagram_participant_id: string | null; whatsapp_participant_id: string | null };
 
 export async function readCustomerDetail(scope: Scope, customerId: string): Promise<ReaderOutput> {
   const db = createServiceSupabase();
@@ -86,7 +85,7 @@ export async function readCustomerDetail(scope: Scope, customerId: string): Prom
   if (found.error) throw new Error("reader_unavailable");
   const row = found.data as CustomerRow | null;
   if (!row) return off("not_found");
-  const conversations = await db.from("conversations").select("id,channel,last_message_at,lead_status,lead_at,instagram_participant_id,whatsapp_participant_id")
+  const conversations = await db.from("conversations").select("id,channel,last_message_at,instagram_participant_id,whatsapp_participant_id")
     .eq("business_id", scope.businessId).eq("customer_id", row.id).order("last_message_at", { ascending: false, nullsFirst: false }).limit(20);
   if (conversations.error) throw new Error("reader_unavailable");
   const convs = (conversations.data ?? []) as ConversationRow[];
@@ -110,10 +109,6 @@ export async function readCustomerDetail(scope: Scope, customerId: string): Prom
       if (given.size) facts.push({ class: "customer_declared", standing: "current", at, cite, values: { declaredFields: profileKeys.filter(k => given.has(k)) } });
     }
   }
-  // The agent's latest reading of buying interest per conversation: an interpretation, the latest only.
-  const lead = convs.filter(c => c.lead_status && c.lead_at).sort((a, b) => (b.lead_at ?? "").localeCompare(a.lead_at ?? ""))[0];
-  if (lead) facts.push({ class: "ai_interpretation", standing: "current", at: lead.lead_at, cite,
-    values: { latestInterest: LEAD_LABELS[lead.lead_status as LeadStatus] ?? lead.lead_status, interestAt: albanianDate(lead.lead_at), interestOn: lead.lead_at, meaning: "the agent's latest reading; not a sale" } });
   // Orders placed by this customer over the last year, from the analytics catalog (per currency, never added).
   const orders = await metric(scope, { metric: "orders.value", ...LAST_YEAR, customer_id: row.id } as AnalyticsArgs);
   if ("missing" in orders) return { status: "read", complete: false, reason: `orders:${orders.missing}`.slice(0, 120), facts };

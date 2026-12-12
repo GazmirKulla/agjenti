@@ -26,13 +26,13 @@ export const SORTS = ["value_desc", "value_asc"] as const;
 export const MAX_DAYS = 366, MAX_LIMIT = 20, DEFAULT_LIMIT = 10;
 
 /** Ways to group a metric. Time buckets are calendar days, ISO weeks (Monday) and months in the business time zone. */
-export const DIMENSIONS = ["day", "week", "month", "status", "product", "customer", "channel", "currency", "customer_kind", "question_status", "booking_status", "question", "lead_status"] as const;
+export const DIMENSIONS = ["day", "week", "month", "status", "product", "customer", "channel", "currency", "customer_kind", "question_status", "booking_status", "question"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 export const TIME_DIMENSIONS = ["day", "week", "month"] as const satisfies readonly Dimension[];
 export const isTimeDimension = (d: Dimension | undefined): d is (typeof TIME_DIMENSIONS)[number] => (TIME_DIMENSIONS as readonly string[]).includes(d ?? "");
 
 /** Filters a query may carry, each with one value checked by the server (an id must belong to this business). */
-export const FILTERS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status", "lead_status"] as const;
+export const FILTERS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"] as const;
 export type Filter = (typeof FILTERS)[number];
 
 /** Order statuses an analytics query may name (orders.status, src/lib/orders/status.ts). draft and failed are never orders placed. */
@@ -41,8 +41,6 @@ export const ORDER_STATUS_FILTER = ["confirmed", "submitted", "pending_reconcili
 export const CHANNELS = ["instagram", "whatsapp", "panel", "none"] as const;
 export const QUESTION_STATUSES = ["open", "answered", "dismissed"] as const;
 export const BOOKING_STATUSES = ["pending", "confirmed", "cancelled"] as const;
-/** What followed a conversation's buying interest (conversations.lead_status, src/lib/leads/model.ts). */
-export const LEAD_STATUSES = ["new", "contacted", "won", "lost"] as const;
 
 /**
  * count: a number of records. money: an amount in one currency, never added across currencies.
@@ -155,14 +153,6 @@ export const METRICS = {
     dimensions: [...TIME, "question", "question_status", "channel"], filters: ["question_status", "channel"], evidence: "records",
     completeness: "Recorded since questions are kept (coveredFrom). A new conversation is joined to an open question by the customer agent's reading, so the same need can also appear as separate questions (especially after one is answered); status is the current one.",
     exclusions: "Questions the agent answered from the business's knowledge (they are not recorded as questions).",
-  },
-  "interest.customers": {
-    status: "available", label: "Klientë me interes blerjeje", module: "inbox", unit: "count", aggregation: "distinct", additive: false,
-    about: "Distinct customers whose conversation the customer agent last marked as showing buying interest (price, availability, how to order) in the period, with lead_status for what followed: won (an order or booking was placed for that conversation or customer), new and contacted (none yet), lost. The agent's reading, not a sale, and not tied to a product.",
-    source: "conversations.lead_at (latest buying interest) in the period and lead_status now; a customer is the conversation's customer, else its channel participant.",
-    dimensions: [...TIME, "lead_status", "channel"], filters: ["lead_status", "channel"], evidence: "ai_reading",
-    completeness: "Only each conversation's latest interest is kept, so a past period misses conversations that showed interest again later (a lower bound). Read by the model since coveredFrom; earlier periods are not covered. won says an order or booking followed, not that the interest caused it.",
-    exclusions: "Archived customers; conversations never marked with interest.",
   },
   "bookings.created": {
     status: "available", label: "Rezervime të bëra", module: "bookings", unit: "count", aggregation: "count", additive: true,

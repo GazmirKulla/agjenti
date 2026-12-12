@@ -45,7 +45,7 @@ function inferModules(signals: DashboardSignals): ModuleId[] {
     includesAny(useCases, ["booking"]) ||
     caps.includes("handle_bookings") ||
     /appointment|booking|service-request|service-or-product/i.test(workflow);
-  const leadFlow =
+  const requestFlow =
     includesAny(useCases, ["leads"]) ||
     caps.includes("qualify_leads") ||
     /quote|lead|demo/i.test(workflow);
@@ -55,9 +55,9 @@ function inferModules(signals: DashboardSignals): ModuleId[] {
     /product-order|variant-order|personalized-order/i.test(workflow);
   const catalogFlow =
     !!catalogContext.trim() ||
-    (!products && leadFlow && !bookingFlow) ||
+    (!products && requestFlow && !bookingFlow) ||
     /catalog/i.test(workflow) ||
-    businessType === "other" && leadFlow && !products;
+    businessType === "other" && requestFlow && !products;
 
   const enabled = new Set<ModuleId>([
     "dashboard",
@@ -101,11 +101,10 @@ function inferModules(signals: DashboardSignals): ModuleId[] {
   }
 
 
-  if (leadFlow) enabled.add("leads");
-  // Lead-oriented businesses without products or services also get catalogs.
+  // Businesses that collect requests without products or services also get catalogs.
   if (catalogFlow) {
     enabled.add("catalogs");
-  } else if (leadFlow) {
+  } else if (requestFlow) {
     if (!products && !services) enabled.add("catalogs");
   }
 
@@ -142,7 +141,6 @@ function inferModules(signals: DashboardSignals): ModuleId[] {
 
 function resolveWidgets(
   enabled: ReadonlySet<ModuleId>,
-  signals: DashboardSignals,
 ): DashboardWidget[] {
   if (enabled.has("bookings") || enabled.has("calendar")) {
     return [
@@ -179,41 +177,6 @@ function resolveWidgets(
     ];
   }
 
-  if (enabled.has("catalogs") || (enabled.has("leads") && !enabled.has("products"))) {
-    return [
-      {
-        id: "new_leads",
-        label: "Lead të reja",
-        hint: "Kërkesa të hapura",
-        icon: "customers",
-        stat: "customers",
-      },
-      {
-        id: "catalog_requests",
-        label: "Biseda",
-        hint: "Biseda me interes",
-        icon: "inbox",
-        stat: "conversations",
-      },
-      {
-        id: "qualified",
-        label: "Të kualifikuara",
-        hint: "Lead të përpunuara",
-        icon: "spark",
-        tone: "blue",
-        stat: "agents",
-      },
-      {
-        id: "handoffs",
-        label: "Handoff",
-        hint: "Biseda të pauzuara",
-        icon: "businesses",
-        tone: "pink",
-        stat: "paused",
-      },
-    ];
-  }
-
   if (enabled.has("orders") || enabled.has("products")) {
     return [
       {
@@ -245,42 +208,6 @@ function resolveWidgets(
         icon: "instagram",
         tone: "pink",
         stat: "connections",
-      },
-    ];
-  }
-
-  // Lead / messaging default for service request without calendar.
-  if (enabled.has("leads") || signals.selectedUseCases.includes("leads")) {
-    return [
-      {
-        id: "new_leads",
-        label: "Lead të reja",
-        hint: "Kërkesa të hapura",
-        icon: "customers",
-        stat: "customers",
-      },
-      {
-        id: "conversations",
-        label: "Biseda",
-        hint: "Mesazhe në rrjedhë",
-        icon: "inbox",
-        stat: "conversations",
-      },
-      {
-        id: "qualified",
-        label: "Të kualifikuara",
-        hint: "Lead të përpunuara",
-        icon: "spark",
-        tone: "blue",
-        stat: "agents",
-      },
-      {
-        id: "handoffs",
-        label: "Handoff",
-        hint: "Biseda të pauzuara",
-        icon: "businesses",
-        tone: "pink",
-        stat: "paused",
       },
     ];
   }
@@ -354,14 +281,6 @@ function resolvePrimaryActions(
       icon: "knowledge",
     });
   }
-  if (enabled.has("leads") && !enabled.has("bookings")) {
-    actions.push({
-      id: "new_lead",
-      label: "Lead / kërkesë",
-      href: "leads",
-      icon: "customers",
-    });
-  }
   if (!actions.length) {
     actions.push({
       id: "open_inbox",
@@ -415,7 +334,7 @@ export function generateDashboardProfile(
     hiddenModules: toggleableModules.filter((id) => !enabled.has(id)),
     navigationItems: buildNavigation(enabledModules),
     mobileNavigationItems: buildMobileNavigation(enabledModules),
-    widgets: resolveWidgets(enabled, signals),
+    widgets: resolveWidgets(enabled),
     primaryActions: resolvePrimaryActions(enabled),
     signals,
   };
@@ -439,7 +358,7 @@ export function rebuildProfileFromModules(
     enabledModules: normalized,
     navigationItems: buildNavigation(normalized),
     mobileNavigationItems: buildMobileNavigation(normalized),
-    widgets: resolveWidgets(enabled, fallbackSignals),
+    widgets: resolveWidgets(enabled),
     primaryActions: resolvePrimaryActions(enabled),
     signals: fallbackSignals,
   };

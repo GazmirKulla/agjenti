@@ -12,6 +12,9 @@ import type { SurfaceIssue } from "@/lib/presentation/validate";
 import { formatNumber } from "@/lib/presentation/format";
 import { PresentationSurface } from "@/components/business-assistant/presentation-surface";
 import "@/components/dashboard/workspace-standard.css";
+import { ActionProvider } from "@/components/business-assistant/action-adapter";
+import { labActions } from "./lab-actions-adapter";
+import type { ActionScript } from "./lab-actions";
 import "./lab.css";
 
 export type LabCase = { key: string; title: string; note: string; bytes: number } & ({ surface: Surface; text: string } | { surface?: undefined; issues: SurfaceIssue[] });
@@ -43,7 +46,7 @@ function ReplyCase({ r, answers }: { r: LabReplyCase; answers?: Record<string, R
       <AssistantMessageBody content={r.message} blocks={r.blocks} slug="lab" />
     </div>
     {answers && <p className="presentation-lab-fact" role="status" data-active-view={next ? "set" : "none"}>{next
-      ? <>Pyetja e radhës mbart pamjen e ndryshuar: <code>{JSON.stringify({ dataset: next.dataset, args: next.query.args, change: next.change })}</code> (serveri e verifikon dhe rilexon vlerat).</>
+      ? <>Pyetja e radhës mbart pamjen e ndryshuar: <code>{JSON.stringify("query" in next ? { dataset: next.dataset, args: next.query.args, change: next.change } : { dataset: next.dataset, inputs: next.inputs })}</code> (serveri e verifikon dhe rilexon vlerat).</>
       : "Pyetja e radhës nuk mbart asnjë pamje të ndryshuar."}</p>}
     {(answers || r.stored) && <details className="presentation-lab-stored"><summary>Përgjigjja e ruajtur (historiku dhe kopjimi)</summary><pre>{r.message}</pre></details>}
   </div>;
@@ -52,6 +55,29 @@ function ReplyCase({ r, answers }: { r: LabReplyCase; answers?: Record<string, R
     {adapter ? <ViewReporter report={report}><InteractionProvider slug="lab" adapter={adapter}>{body}</InteractionProvider></ViewReporter> : body}
   </article>;
 }
+/** Phase 4b: a reply whose actions answer from the lab's mock adapter (SINTETIK), live or read back from history. */
+function ActionReplyCase({ r }: { r: LabActionCase }) {
+  const adapter = useMemo(() => labActions(r.script, r.calculations), [r.script, r.calculations]);
+  // What the next message would carry after the calculator changed, through the panel's own rules (active-view.ts).
+  const [active, dispatch] = useReducer(nextActiveView, null);
+  const report = useCallback<ViewReport>(event => dispatch(event.type === "applied" ? { ...event, scope: "lab" } : event), []);
+  const next = withActiveView({ page: "home", entryPoint: "home" }, active, "lab").activeView;
+  return <article className="presentation-lab-case" id={r.key}>
+    <header><h2>{r.title}</h2><p>{r.note}</p><small>{r.key} · {r.outcome} · {r.script.live ? "përgjigje aktive" : "nga historiku"}</small></header>
+    <div className="presentation-lab-conversation">
+      <p className="presentation-lab-question">{r.question}</p>
+      <div className="presentation-lab-message assistant-message assistant-message-assistant">
+        <ViewReporter report={report}><ActionProvider slug="lab" adapter={adapter} live={r.script.live}>
+          <AssistantMessageBody content={r.message} blocks={r.blocks} slug="lab" /></ActionProvider></ViewReporter>
+      </div>
+      {Object.keys(r.calculations).length > 0 && <p className="presentation-lab-fact" role="status" data-active-view={next ? "set" : "none"}>{next && "inputs" in next
+        ? <>Mesazhi i radhës mbart llogaritjen e ndryshuar: <code>{JSON.stringify({ dataset: next.dataset, inputs: next.inputs })}</code> (serveri verifikon nënshkrimin dhe e rillogarit).</>
+        : "Mesazhi i radhës nuk mbart asnjë llogaritje të ndryshuar."}</p>}
+      <details className="presentation-lab-stored"><summary>Përgjigjja e ruajtur (historiku dhe kopjimi)</summary><pre>{r.message}</pre></details>
+    </div>
+  </article>;
+}
+type LabActionCase = LabReplyCase & { script: ActionScript; calculations: Record<string, Record<string, unknown>> };
 type Attack = { key: string; tries: string; refused: boolean; codes: string[] };
 
 function Case({ item }: { item: LabCase }) {
@@ -66,9 +92,9 @@ function Case({ item }: { item: LabCase }) {
 }
 
 /** The isolated lab: synthetic surfaces through the Assistant's renderer, with the checks that guard them. */
-export function PresentationLab({ only, rich, replies, interactiveReplies, answers, answerSchemaBytes, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
+export function PresentationLab({ only, actions, rich, replies, interactiveReplies, answers, answerSchemaBytes, assistant, scenarios, composed, compatibility, attacks, escape, contract }: {
   /** Show one case alone (?case=key), for screenshots. */
-  only: string | null; rich: LabReplyCase[]; replies: LabReplyCase[]; interactiveReplies: LabReplyCase[]; answers: Record<string, Record<string, Dataset[]>>; answerSchemaBytes: number; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
+  only: string | null; actions: LabActionCase[]; rich: LabReplyCase[]; replies: LabReplyCase[]; interactiveReplies: LabReplyCase[]; answers: Record<string, Record<string, Dataset[]>>; answerSchemaBytes: number; assistant: { message: string; blocks: unknown[] } | null; scenarios: LabCase[]; composed: LabCase; escape: LabCase; attacks: Attack[];
   compatibility: { v1: DataBlock[]; upcast: LabCase | null; readsSurfaces: boolean };
   contract: { schemaBytes: number; literalRejected: boolean };
 }) {
@@ -77,6 +103,9 @@ export function PresentationLab({ only, rich, replies, interactiveReplies, answe
     <p className="presentation-lab-banner" role="note"><strong>SINTETIKE.</strong> Prototip i izoluar i prezantimit (vetëm në zhvillim). Të dhënat janë të shpikura; asnjë biznes, model apo shkrim në databazë.</p>
     {!only && <h1>Presentation lab</h1>}
     {!only && <nav aria-label="Rastet">{[...scenarios, composed].map(s => <a key={s.key} href={`#${s.key}`}>{s.title}</a>)}<a href="#assistant">Në Asistent</a><a href="#compat">Përputhshmëria v1</a><a href="#checks">Kontrollet</a></nav>}
+    {!only && <h2 className="presentation-lab-part">Llogaritje dhe formularë (Phase 4b)</h2>}
+    {!only && <p className="presentation-lab-fact">Llogaritësit dhe formularët përmes composedSurface, formatOwnerReply dhe AssistantMessageBody. Përgatitja, konfirmimi dhe llogaritësit këtu janë një përshtatës SINTETIK: asgjë nuk përgatitet, ruhet apo zbatohet. Dialogu është ConfirmationDialog i Asistentit.</p>}
+    {actions.filter(r => show(r.key)).map(r => <ActionReplyCase key={r.key} r={r} />)}
     {!only && <h2 className="presentation-lab-part">Komponentë të pasur (Phase 4a)</h2>}
     {!only && <p className="presentation-lab-fact">Kartat e entiteteve, koleksionet, unaza, lista e kontrollit, progresi dhe diagramet, nga të dhëna sintetike përmes composedSurface, formatOwnerReply dhe AssistantMessageBody. Blloqet lexohen pas një qarkullimi JSON, si pas ringarkimit të historikut; teksti i ruajtur është ai që kopjohet.</p>}
     {rich.filter(r => show(r.key)).map(r => <ReplyCase key={r.key} r={r} />)}

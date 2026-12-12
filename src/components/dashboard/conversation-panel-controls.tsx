@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import { productCurrencyLabel } from "@/lib/products/currencies";
-import type { LeadStatus } from "@/lib/leads/model";
 
 async function post(url: string, body: object) {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -168,49 +167,6 @@ export function SaveCustomerForm(props: { businessId: string; conversationId: st
       </button>
       {error && <p role="alert" className="smart-form-error">{t(error)}</p>}
     </form>
-  );
-}
-
-const leadOptions: { value: LeadStatus; label: string }[] = [
-  { value: "new", label: "I ri" },
-  { value: "contacted", label: "Në kontakt" },
-  { value: "won", label: "U bë klient" },
-  { value: "lost", label: "Humbur" },
-];
-
-/** The conversation's lead status; without one, the owner can mark the conversation as a lead. */
-export function LeadStatusControl(props: { businessId: string; conversationId: string; status: LeadStatus | null }) {
-  const t = useDashboardTranslator();
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div className="conversation-form">
-      <label>
-        {t("Statusi i kontaktit")}
-        <select
-          className="field"
-          value={props.status ?? ""}
-          disabled={pending}
-          onChange={async (event) => {
-            setPending(true);
-            setError(null);
-            try {
-              await post(`/api/businesses/${props.businessId}/conversations/${props.conversationId}/lead`, { status: event.target.value });
-              router.refresh();
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "Statusi nuk u ndryshua. Provo përsëri.");
-            } finally {
-              setPending(false);
-            }
-          }}
-        >
-          {!props.status && <option value="" disabled>{t("Nuk është lead")}</option>}
-          {leadOptions.map((option) => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
-        </select>
-      </label>
-      {error && <p role="alert" className="muted-copy text-red-600">{t(error)}</p>}
-    </div>
   );
 }
 

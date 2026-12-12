@@ -4,6 +4,10 @@ import { conversationNoticeHref } from "./notice-subject";
 const reasons: Record<string, string> = {
   dissatisfied: "Klienti duket i pakënaqur", complaint: "Klienti ka një ankesë", not_helped: "Agjenti nuk po e ndihmon klientin",
 };
+// With a customer the bell and Njoftimet show only the title, so a hand-off's title says that the Agent stopped and why.
+const handoffTitles: Record<string, string> = {
+  dissatisfied: "Agjenti u ndal: klienti duket i pakënaqur", complaint: "Agjenti u ndal: klienti ka një ankesë", not_helped: "Agjenti u ndal: nuk po e ndihmonte klientin",
+};
 
 /**
  * A notice to the business's owners in the panel (Kreu, attention events), with a link to the conversation, once per
@@ -35,19 +39,29 @@ async function noticeOwners(businessId: string, conversationId: string | null, s
  */
 export async function notifyStaffOfUnhappyCustomer(businessId: string, conversationId: string, escalation: { reason: string; action: "handoff" | "notify" }) {
   await noticeOwners(businessId, conversationId, `escalation:${conversationId}:${new Date().toISOString().slice(0, 10)}`, {
-    title: reasons[escalation.reason] ?? "Klientit i duhet një person",
+    title: escalation.action === "handoff" ? handoffTitles[escalation.reason] ?? "Agjenti u ndal: klientit i duhet një person"
+      : reasons[escalation.reason] ?? "Klientit i duhet një person",
     detail: escalation.action === "handoff" ? "Agjenti ia kaloi bisedën stafit dhe nuk përgjigjet më derisa ta rifillosh." : "Agjenti vazhdon të përgjigjet; shiko bisedën.",
   });
 }
 
 /**
  * Tells the business's owners that a customer's message got no reply after every attempt (MF-65), so the customer
- * is not left waiting with no one aware. One notice per message; the Agent answers the customer's next message.
+ * is not left waiting with no one aware. One notice per message. The database pauses that conversation with the
+ * failure (pause_exhausted_workflow_conversation), so the Agent stays silent until staff resume it.
  */
 export async function notifyStaffOfUnansweredCustomer(businessId: string, conversationId: string | null, jobId: number | string) {
   return noticeOwners(businessId, conversationId, `reply_failed:${jobId}`, {
-    title: "Agjenti nuk arriti t'i përgjigjet klientit",
-    detail: "Përgjigjja dështoi pas disa përpjekjeve. Shkruaji vetë klientit; Agjenti i përgjigjet mesazhit të tij të ardhshëm.",
+    title: "Agjenti u ndal: nuk arriti t'i përgjigjet klientit",
+    detail: "Përgjigjja dështoi pas disa përpjekjeve. Shkruaji vetë klientit; Agjenti nuk përgjigjet më në këtë bisedë derisa ta rifillosh.",
+  });
+}
+
+/** Tells the owners that a reply's delivery was not confirmed: the conversation is paused with that receipt. Once per message. */
+export async function notifyStaffOfUnconfirmedReply(businessId: string, conversationId: string | null, jobId: number | string) {
+  return noticeOwners(businessId, conversationId, `send_failed:${jobId}`, {
+    title: "Agjenti u ndal: dërgimi i përgjigjes nuk u konfirmua",
+    detail: "Kontrollo nëse klienti e mori përgjigjen. Agjenti nuk përgjigjet më në këtë bisedë derisa ta rifillosh.",
   });
 }
 

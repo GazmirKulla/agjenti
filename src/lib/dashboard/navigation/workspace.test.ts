@@ -15,7 +15,7 @@ it("retains a reachable destination and search result for every existing module"
     if (item.id !== "knowledge") expect(destinations.some(destination => destination.path === item.path || destination.also?.includes(item.path)), item.id).toBe(true);
     expect(navigation.search.some(destination => destination.path === item.path && destination.label === item.label), item.id).toBe(true);
   }
-  expect(navigation.primary.map(item => item.label)).toEqual(["Kreu", "Asistenti", "Bisedat", "Produkte", "Shërbime", "Porosi", "Leads", "Klientë", "Agjenti i klientëve", "Kanalet", "Aktiviteti", "Raportet", "Cilësimet"]);
+  expect(navigation.primary.map(item => item.label)).toEqual(["Kreu", "Asistenti", "Bisedat", "Produkte", "Shërbime", "Porosi", "Klientë", "Agjenti i klientëve", "Kanalet", "Aktiviteti", "Raportet", "Cilësimet"]);
 });
 
 it("groups workflow and its deep links under the agent while keeping the original URL", () => {
@@ -74,7 +74,7 @@ it("keeps manual offers, knowledge, channels, behavior and operations in task gr
   expect(groups.map(group => group.id)).toEqual(["offer", "knowledge", "channels", "behavior", "operations"]);
   const paths = groups.flatMap(group => group.items.map(item => item.path));
   expect(new Set(paths).size).toBe(paths.length);
-  for (const path of ["products", "services", "catalogs", "agents/learn", "integrations", "agents/process", "agents/test", "orders", "bookings", "leads"])
+  for (const path of ["products", "services", "catalogs", "agents/learn", "integrations", "agents/process", "agents/test", "orders", "bookings"])
     expect(paths).toContain(path);
   expect(paths).not.toContain("calendar"); // A tab of Rezervimet; /calendar redirects there.
   expect(paths).not.toContain("workflows"); // Still reachable in Advanced, never removed.
@@ -95,7 +95,7 @@ it("keeps Instagram and WhatsApp in the one Kanalet section, old pages included"
 });
 
 it("keeps standalone business modules out of nested navigation and selects their detail routes", () => {
-  for (const id of ["products", "services", "orders", "leads", "customers"]) {
+  for (const id of ["products", "services", "orders", "customers"]) {
     expect(navigation.business.some(item => item.id === id)).toBe(false);
     expect(navigation.groups.flatMap(group => group.items).some(item => item.id === id)).toBe(false);
     expect(workspaceSection(`/b/shop/${id}/record`, "/b/shop", navigation)).toBe(id);
@@ -103,7 +103,7 @@ it("keeps standalone business modules out of nested navigation and selects their
 });
 
 it("provides direct management links without mixing agent configuration into operations", () => {
-  for (const path of ["products", "services", "catalogs", "orders", "bookings", "leads"])
+  for (const path of ["products", "services", "catalogs", "orders", "bookings"])
     expect(navigation.management.some(item => item.path === path)).toBe(true);
   for (const path of ["agents", "knowledge", "workflows", "sources", "instagram", "whatsapp"])
     expect(navigation.management.some(item => item.path === path)).toBe(false);

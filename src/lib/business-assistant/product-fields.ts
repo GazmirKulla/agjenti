@@ -107,6 +107,16 @@ export function compactProduct(row: Row, schema: ProductSchema, variants?: Varia
 }
 
 /** Keeps rows in order until their serialized size reaches the budget. */
+/** A catalog entry the planner finds a product by: who it is and whether it sells, never its price, photo or variants.
+ * Those come only from reading the product (product_detail, a product search), so an answer never takes one product's
+ * details for another's from a list it was only meant to find it in. */
+export function catalogEntry(row: Row): Row {
+  const entry: Row = {};
+  for (const key of ["id", "name", "sku", "item_kind", "is_active", "archived_at", "availability"])
+    if (row[key] !== undefined && row[key] !== null) entry[key] = row[key];
+  return entry;
+}
+
 export function fitRows<T>(rows: T[], budget: number): { rows: T[]; cut: boolean } {
   let size = 0;
   const kept: T[] = [];

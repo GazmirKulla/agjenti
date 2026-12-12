@@ -191,7 +191,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const startState = structuredClone(state);
   // The interpretation's reading that this customer needs a person, and what the business wants then.
   let escalation: import("./contracts").Escalation | undefined;
-  // The interpretation's reading that the customer shows buying interest: the conversation's lead.
+  // The interpretation's reading that the customer shows buying interest, kept beside the products of the turn (product interest).
   let interest: import("./contracts").Interest | undefined;
   const behaviorRead = loadAgentBehavior(params.businessId);
   // The questions already waiting for the owner, read once: the reading gets those of this customer as context, the
@@ -301,7 +301,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   }
   // A turn that hands over asks nothing else: the other processes pause with their progress kept.
   if (notices.some(n => n.kind === "handoff")) notices = pauseForHandoff(state, notices);
-  const lead = interest && quoted(interest.evidence) ? { kind: interest.kind, summary: interest.summary } : undefined;
+  const shownInterest = interest && quoted(interest.evidence) ? { kind: interest.kind, summary: interest.summary } : undefined;
   let handoff = notices.some(n => n.kind === "handoff");
   if (handoff && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
   if (handoff && mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
@@ -353,7 +353,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     return [];
   });
   if (liveFacts.length) trace?.({ stage: "context", label: "Live values for the reply", data: { facts: liveFacts.map(fact => ({ id: fact.id, knowledgeId: fact.knowledgeId, status: fact.status, sourceDate: fact.sourceDate })) } });
-  const mayRemainSilent = Boolean(state.pendingTurn?.closure && !notices.length && !handoff && !unhappy && !lead && !resume
+  const mayRemainSilent = Boolean(state.pendingTurn?.closure && !notices.length && !handoff && !unhappy && !shownInterest && !resume
     && !params.hasPhoto && !params.attachmentContext && requests && !requests.waitingHere
     && !state.handoffRequested && !Object.keys(state.offers).length
     && Object.values(state.instances).every(instance => ["completed", "cancelled", "failed"].includes(instance.status)
@@ -431,7 +431,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   diagnostic?.capture("composed", composed.reply);
   return turnResult({ businessId: params.businessId, mode, state, env, versions, current, composed, conversationId: transport?.conversationId ?? diagnostic?.mediaConversationId,
     checkpoint: transport ? { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } : undefined,
-    capabilityEvents, escalation: unhappy, interest: lead, knowledgeGap, suspended, handoff, traversed, editorStep, communication: agent?.communication,
+    capabilityEvents, escalation: unhappy, interest: shownInterest, knowledgeGap, suspended, handoff, traversed, editorStep, communication: agent?.communication,
     resume: resume ? { linkId: resume.linkId, answered: resumeAnswered } : undefined, started,
     debug: { model: modelUsed ?? modelFor("customer"), source: "ai", fallbackReason: null, agentConfigured: !!agent?.instructions, knowledgeCount: grounding.knowledge.records.length,
       knowledgeTitles: grounding.knowledge.records.map(record => record.title).slice(0, 12),

@@ -22,10 +22,11 @@ import {
   contextLabel,
   type AssistantUIContext,
 } from "@/lib/business-assistant/context";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AssistantMessageBody } from "./message-blocks";
+import { ActionProvider, prepareOperation, registryCalculate, type ActionAdapter, type ConfirmResult } from "./action-adapter";
 import { ViewReporter, type ViewReport } from "./interaction-adapter";
 import { nextActiveView, withActiveView } from "./active-view";
 import { parseBlocks, type MessageBlock } from "@/lib/business-assistant/blocks";
@@ -69,6 +70,10 @@ function MessageCopy({ text }: { text: string }) {
   );
 }
 type Result = {
+  /** Phase 4b: the live reply's signed calculations and form (never stored; history shows their datasets read-only). */
+  calculations?: Record<string, Record<string, unknown>>;
+  form?: Record<string, unknown>;
+  outcome?: { status?: string };
   /** The change was saved in a section the owner hid from the menu. */
   moduleHint?: { id: string; label: string };
   configuration?: import("@/lib/business-assistant/service").PlanResult["configuration"];
@@ -198,6 +203,8 @@ export function BusinessAssistant({
   // Profile questions are answered in the "Gati për klientët" card; an older
   // onboarding conversation still shows its quick replies here.
   const [result, setResult] = useState<Result | null>(null);
+  /** Phase 4b: the one reply whose calculator and form may act (its request id), with its signed descriptors. */
+  const [liveActions, setLiveActions] = useState<{ requestId: string; calculations?: Result["calculations"]; form?: Result["form"]; settled?: boolean } | null>(null);
   useEffect(() => { setModuleShown(null); }, [result]);
   const [recovered, setRecovered] = useState(false);
   const sendAttempt = useRef<SendAttempt | null>(null);
@@ -299,18 +306,24 @@ export function BusinessAssistant({
   }, [visible, mobile, inline]);
   useEffect(() => {
     if (visible) {
-      const plan = result?.actionPlan ? dialog.current?.querySelector(".action-plan") : null;
-      const body = plan?.closest<HTMLElement>(".assistant-body");
+      const body = end.current?.closest<HTMLElement>(".assistant-body");
+      if (!body) return;
+      const plan = result?.actionPlan ? body.querySelector(".action-plan") : null;
       const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-      if (plan && body) {
-        // Scroll the conversation, not Home behind its sticky mobile header.
-        body.scrollTo({
-          top: body.scrollTop + plan.getBoundingClientRect().top - body.getBoundingClientRect().top - parseFloat(getComputedStyle(body).paddingTop),
-          behavior,
-        });
-      } else end.current?.scrollIntoView({ block: "nearest", behavior });
+      // Scroll the conversation, not Home behind its sticky mobile header.
+      const topOf = (element: Element) =>
+        body.scrollTop + element.getBoundingClientRect().top - body.getBoundingClientRect().top - parseFloat(getComputedStyle(body).paddingTop);
+      const bottom = body.scrollHeight - body.clientHeight;
+      // An answer taller than the panel opens below its question, which stays in view; the rest is one scroll away.
+      const question = !outgoing && !error && lastMessage?.role === "assistant" ? [...body.querySelectorAll(".assistant-message-user")].at(-1) : null;
+      const asked = question ? topOf(question) : 0;
+      // Already near the top: nothing moves when the answer arrives.
+      if (!plan && question && asked >= body.scrollTop && asked - body.scrollTop < body.clientHeight / 3) return;
+      const top = plan ? topOf(plan) : question ? Math.min(bottom, asked) : bottom;
+      if (Math.abs(top - body.scrollTop) > 1) body.scrollTo({ top, behavior });
     }
-  }, [history, result, visible, outgoing, busy]);
+  // The last message, not the whole history: older messages loaded above do not move the reader to the end.
+  }, [lastMessage, result, visible, outgoing, error]);
   function returnToConversation() {
     setWorkOpen(false);
     requestAnimationFrame(() => workTrigger.current?.focus());
@@ -334,7 +347,7 @@ export function BusinessAssistant({
     if (!response.ok) {
       if (data.publication) setResult(previous => previous ? { ...previous, token: undefined, publication: data.publication,
         workflow: previous.workflow ? { ...previous.workflow, publication: data.publication } : undefined } : { publication: data.publication });
-      throw new Error(data.error || "Kërkesa nuk përfundoi.");
+      throw Object.assign(new Error(data.error || "Kërkesa nuk përfundoi."), { outcome: data.outcome?.status });
     }
     if (data.persistence) archive.accept(data.persistence, Boolean(data.recovered));
     return data;
@@ -411,6 +424,9 @@ export function BusinessAssistant({
         ...(!bookingSelection && lastContext.current === contextKey && (result?.workflow?.proposed || result?.editableFlow) && result.token ? { pendingToken: result.token } : {}),
       });
       if (generation !== requestGeneration.current) return;
+      // Only the newest reply's actions are live; a reply without any ends the previous one's.
+      if (!data.briefing) setLiveActions(data.persistence && (data.calculations || data.form) && sendAttempt.current
+        ? { requestId: sendAttempt.current.id, calculations: data.calculations, form: data.form } : null);
       if (!data.briefing) previousMaterials.current = { context: materialContext, tokens: materialTokens, links: materialLinks };
       workflowRequest.current = data.briefing ? workflowRequest.current : effectiveContext.page === "workflows" && effectiveContext.workflowSelection && continuesWorkflowRequest(data) ? {
         scope: contextKey, context: effectiveContext,
@@ -527,6 +543,54 @@ export function BusinessAssistant({
       setSending(false);
     }
   }
+  /**
+   * Phase 4b: confirms a change prepared from a reply's form or calculation, through the same durable confirm turn as
+   * the proposal card (one request id per ticket: a repeated click or a lost answer never runs it twice). The outcome is
+   * the server's code; without one it is uncertain, never a success read from text.
+   */
+  async function confirmInline(token: string): Promise<ConfirmResult> {
+    if (locked.current) return { status: "failed", message: "Prit sa të përfundojë kërkesa tjetër, pastaj përgatite përsëri." };
+    locked.current = true;
+    archive.inFlight.current = true;
+    setSending(true);
+    setError("");
+    try {
+      const conversation = await archive.ensureConversation();
+      const key = `confirm:${conversation.id}:${token}`;
+      if (sendAttempt.current?.key !== key) sendAttempt.current = { key, id: crypto.randomUUID() };
+      const data = await request({ mode: "confirm", token, conversationId: conversation.id, revision: conversation.revision, requestId: sendAttempt.current.id });
+      sendAttempt.current = null;
+      router.refresh();
+      // Done (or already done): this reply's actions do not prepare again.
+      setLiveActions(current => current ? { ...current, settled: true } : current);
+      return data.recovered && !data.saved ? { status: "uncertain", message: data.message } : { status: "completed", message: data.message };
+    } catch (e) {
+      const code = (e as { outcome?: unknown }).outcome;
+      if (code !== "failed" && code !== "expired") setLiveActions(current => current ? { ...current, settled: true } : current);
+      if (archive.view) void archive.selectThread(archive.view.conversation);
+      return { status: code === "failed" || code === "expired" ? code : "uncertain", message: e instanceof Error ? e.message : null };
+    } finally {
+      locked.current = false;
+      archive.inFlight.current = false;
+      setSending(false);
+    }
+  }
+  const actionAdapter = useMemo<ActionAdapter>(() => ({
+    calculate: registryCalculate,
+    calculations: liveActions?.calculations,
+    prepare: async (_slug, req) => {
+      if (!liveActions || liveActions.settled) return { ok: false, message: "Ky veprim përfundoi. Kërkoje përsëri te Asistenti për një ndryshim të ri." };
+      const descriptor = req.kind === "form" ? liveActions.form : liveActions.calculations?.[req.dataset];
+      if (!descriptor) return { ok: false, message: "Ky veprim nuk është më i disponueshëm. Kërkoje përsëri te Asistenti." };
+      // Only the owner's own inputs: the calculation's verified values are the server's, read again there.
+      const inputs = (descriptor as { inputs?: Record<string, { editable?: boolean }> }).inputs ?? {};
+      const body = req.kind === "form" ? { form: descriptor, values: req.input }
+        : { calculation: descriptor, inputs: Object.fromEntries(Object.entries(req.values).filter(([k]) => inputs[k]?.editable)) };
+      return prepareOperation(slug, body);
+    },
+    confirm: (_slug, prepared) => confirmInline(prepared.token),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [liveActions, slug]);
   async function transcribe(file: File) {
     if (locked.current) return;
     locked.current = true;
@@ -660,7 +724,7 @@ export function BusinessAssistant({
             />
           </label>
         )}
-        <div className={`assistant-body ${!history.length && !result && !error ? "is-empty" : ""}`} aria-busy={Boolean(busy)}>
+        <div className={`assistant-body ${!history.length && !outgoing && !result && !error ? "is-empty" : ""}`} aria-busy={Boolean(busy)}>
           <div className="assistant-context-status" aria-label="Konteksti i kërkesës" role="status">
             <span>{businessName} · {inline ? "Asistenti" : contextLabel(context)}{selectionLabel ? ` · ${selectionLabel}` : context.entityId ? ` · Elementi ${context.entityId.slice(0, 8)}` : ""}</span>
             {!!history.length && lastContext.current !== assistantContextKey(slug, context) && <p>Faqja ose zgjedhja ndryshoi. {agentName} përdor historikun e autorizuar të kësaj bisede dhe kontekstin e faqes; objektivi i një plani të hapur nuk ndryshon nga navigimi.</p>}
@@ -668,14 +732,14 @@ export function BusinessAssistant({
             {context.workflowSelection?.dirty && <p>Ka ndryshime të paruajtura në editor. Ruaji ose anuloji atje përpara se të aplikosh një ndryshim me {agentName}.</p>}
             {(result?.preview || result?.actionPlan) && requestContext && assistantContextKey(slug, requestContext) !== assistantContextKey(slug, context) && <p>Propozimi i hapur i përket: {contextLabel(requestContext)}{requestLabel ? ` · ${requestLabel}` : ""}. Navigimi nuk e ndryshon objektivin e tij.</p>}
           </div>
-          {archive.loading && <p role="status">Po ngarkohet biseda…</p>}
+          {archive.loading && !history.length && <p role="status">Po ngarkohet biseda…</p>}
           {archive.warning && <p role="alert">{archive.warning}</p>}
           {archive.view?.conversation.pending_request && !busy && <p role="status">Ka një kërkesë pa përgjigje të konfirmuar. Mund të jetë në përpunim ose e ndërprerë; asnjë veprim nuk përsëritet automatikisht.</p>}
           {recovered && <div className="assistant-recovery" role="status"><strong>Plan i rikthyer — jo autorizim për ekzekutim</strong><p>{archive.view?.recovery?.message || "Gatishmëria e mëparshme është historike. Rishqyrto përpara çdo veprimi."}</p>
             <button type="button" disabled={Boolean(busy)} onClick={() => { setText(`Rishqyrto planin e ruajtur dhe përgatit propozim të ri, pa ekzekutuar ose publikuar: ${archive.view?.plan?.snapshot.request ?? ""}`); composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus(); }}>Rishqyrto me {agentName}</button></div>}
           {archive.view?.before && <button type="button" disabled={Boolean(busy)} onClick={() => void archive.olderMessages()}>Mesazhe më të vjetra</button>}
-          <AssistantFollowUps key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen && !busy} onResume={resumeAttentionThread} />
-          {mode === "text" && !history.length && !result && (
+          <AssistantFollowUps key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen} paused={Boolean(busy)} onResume={resumeAttentionThread} />
+          {mode === "text" && !history.length && !outgoing && !result && (
             <div className="assistant-welcome">
               {archive.previous && !archive.loading && <button type="button" className="assistant-continue" disabled={Boolean(busy)}
                 onClick={() => { if (locked.current) return; reset(); void archive.continuePrevious(); }}>
@@ -720,12 +784,15 @@ export function BusinessAssistant({
                 className={`assistant-message assistant-message-${message.role}`}
               >
                 {message.role === "assistant"
-                  ? <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug} />
+                  ? <ActionProvider slug={slug} adapter={actionAdapter}
+                      live={Boolean(liveActions && message.request_id === liveActions.requestId && message.role === "assistant" && message.kind !== "interrupted")}>
+                      <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug} /></ActionProvider>
                   : <p>{message.content}</p>}
                 {message.kind === "backend_outcome" && <small>Njoftim historik i backend-it · jo miratim për veprim të ri</small>}
                 {message.kind === "interrupted" && (message.outcome?.status === "read_failed"
                   ? i === history.length - 1 && retryText(message) && <div className="assistant-retry"><button type="button" className="btn btn-ghost" disabled={Boolean(busy)}
                       onClick={() => void analyze(undefined, retryText(message), undefined, undefined, true)}>Pyet përsëri</button></div>
+                  : message.outcome?.status === "failed" || message.outcome?.status === "expired" ? null
                   : <small>Rezultat i pakonfirmuar. Kontrollo gjendjen para se ta përsëritësh.</small>)}
                 {message.kind === "notice" && <Link className="btn btn-ghost assistant-notice-link" href={`/b/${slug}/billing`}>Shiko paketat</Link>}
                 {message.materials?.length ? <div className="unified-attachments">{message.materials.map((item, index) => <FileCard key={index} item={item}/>)}</div> : null}

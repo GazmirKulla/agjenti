@@ -111,7 +111,7 @@ test('inbox rejects foreign customer links without hiding owned conversations or
   const client = createClient(keys.api, keys.anon, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
     sql(`update public.businesses set dashboard_profile=${json({ ...originalProfile,
-      enabledModules: [...new Set([...originalProfile.enabledModules, 'customers', 'leads'])] })} where id=${quote(t.id)};
+      enabledModules: [...new Set([...originalProfile.enabledModules, 'customers'])] })} where id=${quote(t.id)};
       insert into public.customers(id,business_id,display_name,phone,instagram_user_id) values
       (${quote(ownCustomer)},${quote(t.id)},'AUDIT_OWN_CUSTOMER','+355690001111',${quote(ownCustomer)}),
       (${quote(foreignCustomer)},${quote(other.id)},'AUDIT_FOREIGN_CUSTOMER','+355690009999',null);`);
@@ -140,11 +140,6 @@ test('inbox rejects foreign customer links without hiding owned conversations or
     await expect(page.locator('body')).toContainText('+355690001111');
     await page.goto(`/b/${t.slug}/customers`);
     await expect(page.getByText('AUDIT_OWN_CUSTOMER', { exact: true }).first()).toBeVisible();
-    await expect(page.locator('body')).not.toContainText('AUDIT_FOREIGN_CUSTOMER');
-    await page.goto(`/b/${t.slug}/leads`);
-    // Leads currently uses the module placeholder/activation page, not a CRM list.
-    await expect(page).toHaveURL(`http://localhost:3103/b/${t.slug}/leads`);
-    await expect(page.getByRole('heading', { name: 'Leads', exact: true }).first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText('AUDIT_FOREIGN_CUSTOMER');
   } finally {
     sql(`begin; update public.businesses set dashboard_profile=${json(originalProfile)} where id=${quote(t.id)};

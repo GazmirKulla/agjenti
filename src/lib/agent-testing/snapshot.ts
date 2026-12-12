@@ -20,7 +20,7 @@ export const TABLES: Record<string, Table> = {
   businesses: { columns: {
     id: "id", name: "text", slug: drop("public address: the test business gets its own"), catalog_source: "value", auto_reply: "value", timezone: "value",
     created_at: time, updated_at: time, dashboard_profile: "json", allow_multiple_agents: "value", agent_collection_policy: "json", ai_reactions_enabled: "value",
-    billing_user_id: drop("person: the synthetic owner"), model_tier: "value", lead_settings: "json", item_kind: "value", item_plural: "text", item_singular: "text",
+    billing_user_id: drop("person: the synthetic owner"), model_tier: "value", item_kind: "value", item_plural: "text", item_singular: "text",
     instagram_username: drop("real account"), product_fields: "json", product_import_plans: drop("import history, not behaviour"), optional_customer_fields: "value",
     stock_settings: "json", agent_behavior: "json", logo_url: drop("remote file"), logo_source: drop("remote file"), logo_checked_at: drop("remote file"),
     public_profile: "json", public_profile_updated_at: time,

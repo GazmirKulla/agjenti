@@ -54,3 +54,13 @@ export const changeKey = (change: QueryChange) => JSON.stringify(Object.keys(cha
 /** A view of a stored reply as the owner changed it: the signed query, its dataset and the change applied (untrusted). */
 export const InteractionView = z.strictObject({ dataset: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/), query: QueryDescriptor, change: QueryChange });
 export type InteractionView = z.infer<typeof InteractionView>;
+/**
+ * Phase 4b: a calculation the owner changed in the live reply: the server's signed calculation and the owner's values
+ * for its editable inputs (untrusted; the server verifies the signature and recomputes, interaction-view.ts).
+ */
+export const CalculationView = z.strictObject({ dataset: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/),
+  calculation: z.record(z.string().max(40), z.unknown()), inputs: z.record(z.string().max(40), z.number().finite().nullable()) });
+export type CalculationView = z.infer<typeof CalculationView>;
+/** What the next message may carry: a changed analytics view or a changed calculation. */
+export const ActiveViewInput = z.union([InteractionView, CalculationView]);
+export type ActiveViewInput = z.infer<typeof ActiveViewInput>;

@@ -37,7 +37,7 @@ export const useCaseDescriptions: Record<string, string> = {
   sales: "Kupton nevojat dhe ndihmon në zgjedhjen e ofertës së duhur.",
   orders: "E udhëzon klientin deri te përgatitja e porosisë për konfirmim.",
   booking: "Mbledh shërbimin, orarin e dëshiruar dhe kontaktin për konfirmim.",
-  leads: "Ruan interesin dhe kontaktin e klientit për ndjekje ose ofertë.",
+  leads: "Ruan kontaktin e klientit për ndjekje ose ofertë.",
 };
 // Keep historical IDs valid in saved profiles, without exposing duplicate goals.
 export const supportedUseCaseChoices: readonly Choice[] = [

@@ -72,9 +72,7 @@ function step1cDatasets(): Record<string, Dataset> {
   const [valueAll, valueEur] = at("orders.value", {}, { totals: [{ currency: "ALL", n: 20, total: 56950, value: 56950 }, { currency: "EUR", n: 11, total: 363, value: 363 }] });
   const [itemsAll] = at("items.value", {}, { totals: [{ currency: "ALL", n: 19, total: 45300, value: 45300 }], gaps: { linesInAnotherCurrency: 11 } });
   const [covered] = at("orders.count", { compare: "previous_period" }, { totals: [{ currency: null, n: 31, total: 31, value: 31 }], coveredFrom: "2026-12-05T00:00:00Z" } as Partial<RpcResult>);
-  const [interest] = at("interest.customers", { group_by: "lead_status" }, { totals: [{ currency: null, n: 9, total: 9, value: 9 }],
-    groups: [{ key: "new", currency: null, n: 6, total: 6, value: 6 }, { key: "won", currency: null, n: 4, total: 4, value: 4 }], groupCounts: { "": 2 } });
-  return Object.fromEntries(Object.entries({ value_all: valueAll, value_eur: valueEur, items_all: itemsAll, covered, interest }).filter(([, d]) => d)) as Record<string, Dataset>;
+  return Object.fromEntries(Object.entries({ value_all: valueAll, value_eur: valueEur, items_all: itemsAll, covered }).filter(([, d]) => d)) as Record<string, Dataset>;
 }
 
 /** The offer and descriptors for the scenarios: each dataset under a stable lab id. */
@@ -142,15 +140,14 @@ export const INTERACTIVE_REPLIES: InteractiveReply[] = [
     message: "Produktet më të shitura.", composition: { root: "root", components: [
       stack(["p1", "pl"]), { id: "p1", type: "prose", text: "Produktet më të shitura:" },
       { id: "pl", type: "plot", data: "ranking", mark: "bar", category: "name", value: "value", adjust: ["limit", "period"] }] } },
-  { key: "i9_step1c", title: "I9 · Para, mbulim dhe interes (Step 1c, sintetike)", question: "Si shkoi muaji me shitjet dhe interesin?",
-    note: "Dy monedha pa i mbledhur; vlera e artikujve e paplotë (rreshta në monedhë tjetër); muaj i mbuluar pjesërisht, pa përqindje; interesi si interpretim i AI, jo pjesë e një tërësie.",
-    message: "Vlera e porosive të muajit, sipas monedhës, dhe interesi i klientëve.", composition: { root: "root", components: [
-      stack(["p1", "row", "p2", "items", "cov", "int"]), { id: "p1", type: "prose", text: "Vlera e porosive këtë muaj, në secilën monedhë veç:" },
+  { key: "i9_step1c", title: "I9 · Para dhe mbulim (Step 1c, sintetike)", question: "Si shkoi muaji me shitjet?",
+    note: "Dy monedha pa i mbledhur; vlera e artikujve e paplotë (rreshta në monedhë tjetër); muaj i mbuluar pjesërisht, pa përqindje.",
+    message: "Vlera e porosive të muajit, sipas monedhës.", composition: { root: "root", components: [
+      stack(["p1", "row", "p2", "items", "cov"]), { id: "p1", type: "prose", text: "Vlera e porosive këtë muaj, në secilën monedhë veç:" },
       { id: "row", type: "grid", columns: 2, children: ["va", "ve"] },
       { id: "va", type: "metric", data: "value_all", delta: false }, { id: "ve", type: "metric", data: "value_eur", delta: false },
       { id: "p2", type: "prose", text: "Vlera e artikujve dhe porositë, me mbulimin që kanë:" },
-      { id: "items", type: "metric", data: "items_all", delta: false }, { id: "cov", type: "metric", data: "covered", delta: true },
-      { id: "int", type: "chart", data: "interest", kind: "bar" }] } },
+      { id: "items", type: "metric", data: "items_all", delta: false }, { id: "cov", type: "metric", data: "covered", delta: true }] } },
   { key: "i8_error", title: "I8 · Gabim dhe provo përsëri (sintetike)", question: "Si kanë ecur porositë?", note: "Leximi i parë dështon me qëllim; “Provo përsëri” e lexon sërish.", failFirst: true,
     message: "Porositë e 14 ditëve të fundit.", composition: { root: "root", components: [
       stack(["p1", "ch"]), { id: "p1", type: "prose", text: "Porositë e 14 ditëve të fundit:" },

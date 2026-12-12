@@ -133,3 +133,17 @@ const scenarios: [string, () => Promise<unknown>][] = [
 it.each(scenarios)("%s", async (_name, scenario) => {
   expect(await scenario()).toMatchSnapshot();
 });
+
+it("only the selected product reaches the model in full; the others are catalog entries to find a product by", async () => {
+  const details = { price_amount: 2200, currency: "ALL", price_mode: "from", image_url: "https://example.test/p.png", description: "Me personazhe." };
+  m.tables.products = (m.tables.products as Row[]).map(row => ({ ...row, ...details, is_active: true }));
+  await run([answer("clarify")], { context: { page: "products", entryPoint: "contextual", entityType: "product", entityId: other } });
+  const input = JSON.parse(m.model.mock.calls[0][0].input) as Call;
+  const rows = (input.data.product as { rows: Row[]; details: string }).rows;
+  const listed = rows.find(row => row.id === product)!, chosen = rows.find(row => row.id === other)!;
+  expect(listed).toEqual({ id: product, name: "Bluza", is_active: true });
+  // The selected product goes through describeProducts (stubbed here to id and name), the full description the model reads.
+  expect(chosen).toEqual({ id: other, name: "Kapele" });
+  expect(m.model.mock.calls.length).toBe(1);
+  expect((input.data.product as { details: string }).details).toBeTruthy();
+});

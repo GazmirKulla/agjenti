@@ -63,7 +63,7 @@ li[data-mark="bar"] .presentation-stem { top: 2px; height: 10px; border-radius: 
 /* A figure keeps a readable scale: at most 720px wide, and on a narrow screen it scrolls instead of shrinking. */
 .presentation-figure-scroll { overflow-x: auto; }
 .presentation-figure-block svg { max-width: 720px; min-width: 520px; margin-inline: auto; }
-.presentation-diagram svg { max-height: 420px; }
+.presentation-diagram svg { max-height: 420px; margin-inline: auto; }
 .presentation-node-label { font-size: 12.5px; fill: var(--ink); }
 .presentation-edge-label { font-size: 11px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
 .presentation-figure-text { font-size: 2px; fill: var(--ink); }

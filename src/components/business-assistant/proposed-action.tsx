@@ -1,4 +1,5 @@
 "use client";
+import { OUTCOME_TEXT } from "@/lib/presentation/action-lifecycle";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/dashboard/icon";
 import { ActionOutcome } from "./action-outcome";
@@ -16,8 +17,7 @@ const STAGES: { stage: ActionStage; label: string }[] = [
   { stage: "executed", label: "Kryer" }, { stage: "verified", label: "Rezultat i verifikuar" },
 ];
 const STATE_TEXT: Partial<Record<OwnerAction["state"], string>> = {
-  rejected: "E refuzove; nuk u bë asgjë.", expired: "Skadoi pa vendim; nuk u bë asgjë.",
-  failed: "Nuk u krye. Asgjë nuk ndryshoi.", uncertain: "Nuk dihet nëse u krye: kontrolloje te faqja përkatëse para se ta provosh sërish.",
+  rejected: "E refuzove; nuk u bë asgjë.", expired: OUTCOME_TEXT.expired, failed: OUTCOME_TEXT.failed, uncertain: OUTCOME_TEXT.uncertain,
 };
 const RESULT_TEXT: Record<string, string> = {
   no_action: "Sipas Asistentit nuk ka nevojë për veprim.", not_supported: "Asnjë nga veprimet që biznesi mund të bëjë nga këtu nuk e zgjidh këtë.",

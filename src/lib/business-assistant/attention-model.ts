@@ -1,5 +1,4 @@
 export const detectorLabels = {
-  waiting_lead: "Interesuar, pa përgjigje",
   unanswered_customer: "Klient pa përgjigje",
   stalled_order: "Porosi pa ndryshim",
 } as const;
@@ -33,8 +32,6 @@ export type AttentionSubject = {
   conversationId?: string;
   /** The conversation's latest message, as the Inbox shows it. */
   preview?: string;
-  /** What the customer is interested in, as already recorded on the conversation. */
-  interest?: string;
   /** The order the item is about, or the customer's latest order. */
   order?: { id: string; number: number; status: string; total: number | null; currency: string | null; items: number };
 };

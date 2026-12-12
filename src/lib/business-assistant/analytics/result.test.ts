@@ -219,7 +219,7 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(zero.datasets[0].dataset).toMatchObject({ value: 4, previous: 0 });
   });
 
-  it("customer questions and buying interest: distinct customers, records of questions, interest marked as the agent's reading", () => {
+  it("customer questions: distinct customers, records of questions", () => {
     const q = build({ metric: "questions.customers", period: "this_month", group_by: "question", sort: "value_desc" }, { coveredFrom: "2026-11-30T23:00:00Z",
       totals: [{ currency: null, n: 4, total: 2, value: 2 }], groupCounts: { "": 2 },
       groups: [{ key: P1, label: "A e keni në të kuqe?", currency: null, n: 3, total: 2, value: 2 }, { key: P2, label: "Sa kushton dërgesa?", currency: null, n: 1, total: 1, value: 1 }] });
@@ -229,15 +229,6 @@ describe("the result the planner reads and the datasets presentation binds", () 
     // Not additive (one customer can ask both): no shares, no "others", no distribution.
     expect(JSON.stringify(q.fact)).not.toContain("share");
     expect(q.datasets[0].dataset).toMatchObject({ shape: "records", entity: "knowledge", rows: [{ id: P1, values: { name: "A e keni në të kuqe?", value: 2 } }, { id: P2 }] });
-    const i = build({ metric: "interest.customers", period: "this_month", group_by: "lead_status", sort: "value_desc" }, { coveredFrom: "2026-11-21T23:00:00Z",
-      totals: [{ currency: null, n: 4, total: 3, value: 3 }], groupCounts: { "": 3 },
-      groups: [{ key: "contacted", currency: null, n: 2, total: 2, value: 2 }, { key: "new", currency: null, n: 1, total: 1, value: 1 }, { key: "won", currency: null, n: 1, total: 1, value: 1 }] });
-    expect(i.fact).toMatchObject({ total: 3, evidence: expect.stringContaining("ai_reading") });
-    expect(i.datasets[0].dataset).toMatchObject({ shape: "series", categories: [{ key: "contacted", label: "Në kontakt" }, { key: "new", label: "I ri" }, { key: "won", label: "U bë klient" }] });
-    expect(i.datasets.every(d => Dataset.safeParse(d.dataset).success)).toBe(true);
-    // Interest read before the model began reading it is not covered.
-    const old = build({ metric: "interest.customers", period: "range", from: "2026-11-01", to: "2026-11-15" }, { coveredFrom: "2026-11-21T23:00:00Z", totals: [] });
-    expect(old.fact).toMatchObject({ total: null, coverage: { current: "none", recordsFrom: "2026-11-22" } });
   });
 
   it("reads a metric whose recording has not begun (coveredFrom infinity) as unknown, never zero, without failing", () => {
