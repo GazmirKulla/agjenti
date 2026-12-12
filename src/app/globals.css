@@ -2346,47 +2346,96 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   padding: 13px;
   border-top: 1px solid var(--line);
 }
-.composer-label {
+/* One field: the message grows with its text, the send button stays at its corner. */
+.composer-box {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-card-radius);
+  background: var(--surface);
+}
+.composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer-box textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: var(--ui-control-h);
+  max-height: 160px;
   padding: 8px 10px;
-  font-size: 11px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 6px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--ui-text);
+  line-height: 22px;
 }
-.chat-composer textarea {
-  width: 100%;
-  outline-color: var(--accent);
-  resize: vertical;
-  padding: 13px 5px;
-  font-size: 12px;
+.composer-send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ui-control-h);
+  height: var(--ui-control-h);
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  cursor: pointer;
 }
-.composer-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.composer-send:disabled { background: var(--accent-soft); color: var(--accent); opacity: 0.6; cursor: default; }
+.composer-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* "Sugjerim nga Agjenti": the agent's draft and next action, at the end of the messages. */
+.reply-suggestion { display: flex; flex-direction: column; align-items: flex-end; align-self: flex-end; flex-shrink: 0; gap: 6px; max-width: 88%; }
+/* Why the agent is silent: one quiet line, with the way back. */
+.chat-pause-note { flex-shrink: 0; margin: 8px 0 0; text-align: center; font-size: var(--ui-text-xs); line-height: 1.5; color: var(--ink-muted); }
+.chat-pause-note button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.chat-pause-note button:hover { text-decoration: underline; }
+.chat-contact-name { display: flex; align-items: center; gap: 6px; }
+.chat-contact-channel { display: inline-flex; color: var(--ink-muted); }
+/* The inbox thread reads calmly: filled bubbles without frames; the reaction button shows on the message in use. */
+.chat-panel .chat-messages { gap: 10px; }
+.chat-panel .chat-message { padding: 9px 13px; border-color: transparent; border-radius: 16px 16px 16px 5px; font-size: var(--ui-text-sm); }
+.chat-panel .chat-message.inbound { background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+.chat-panel .chat-message.outbound { border-radius: 16px 16px 5px 16px; }
+.chat-panel .chat-message { position: relative; }
+.chat-panel .chat-message-footer { margin-top: 0; }
+.chat-panel .chat-message .chat-message-footer > small { margin-top: 3px; font-size: 11px; }
+.chat-panel .chat-message.inbound .chat-message-footer { justify-content: flex-start; }
+.chat-panel .chat-reply-context-text { border-color: transparent; }
+/* The time is written once per group; a message's own date shows while it is pointed at (or tapped). */
+.chat-panel .chat-date-separator { justify-content: center; padding: 10px 0 2px; }
+.chat-panel .chat-date-separator::before, .chat-panel .chat-date-separator::after { display: none; }
+.chat-message-when {
+  position: absolute; top: calc(100% + 3px); left: 0; z-index: 2; padding: 3px 8px; border-radius: 8px;
+  background: var(--ink); color: var(--surface); font-size: 11px; line-height: 1.4; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .12s .25s;
 }
-.composer-footer span {
-  color: var(--ink-muted);
-  font-size: 10px;
+.chat-message.outbound > .chat-message-when { left: auto; right: 0; }
+.chat-message:hover > .chat-message-when { opacity: 1; }
+/* The reaction button stands beside the bubble, so it leaves no gap inside it; its choices open inside. */
+.chat-panel .chat-messages > .chat-message.inbound, .chat-panel .chat-reply-group:not(.outbound) { max-width: min(88%, calc(100% - 40px)); }
+.chat-panel .chat-reply-group > .chat-message { max-width: 100%; }
+.chat-panel .chat-message-footer details:not([open]) { position: absolute; left: calc(100% + 4px); bottom: 0; z-index: 1; }
+.chat-panel .chat-message-footer summary { border: 0; width: 28px; min-height: 28px; color: var(--ink-muted); }
+@media (hover: hover) {
+  /* Bridges the gap, so the button stays while the pointer moves to it. */
+  .chat-panel .chat-message.inbound::after { content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 34px; }
+  .chat-panel .chat-message:not(:hover, :focus-within) .chat-message-footer details:not([open]) > summary { opacity: 0; }
 }
-.composer-footer .btn {
-  padding: 9px 12px;
-  font-size: 12px;
-}
-/* "Sugjerim nga Agjenti": the agent's draft and next action above the manual reply. */
-.reply-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0 8px; }
+@media (pointer: coarse) { .chat-panel .chat-message-footer summary { width: 36px; min-height: 36px; } }
+.reply-suggestion .chat-typing { margin: 0; border-radius: 12px 12px 3px 12px; background: var(--accent-soft); }
+.reply-suggestion .chat-typing i { background: var(--accent); }
 .reply-suggestion-start {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-  border: 1px dashed var(--accent); background: var(--surface); color: var(--accent);
+  border: 0; background: var(--accent-soft); color: var(--accent);
   font-size: 12px; font-weight: 600; cursor: pointer;
 }
-.reply-suggestion-start:hover:not(:disabled) { background: var(--accent-soft); }
+.reply-suggestion-start:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
 .reply-suggestion-start:disabled { opacity: 0.55; cursor: default; }
-.reply-suggestion-result { flex-basis: 100%; display: grid; gap: 8px; min-width: 0; }
+.reply-suggestion-result { display: grid; gap: 8px; min-width: 0; }
 .reply-suggestion-note { margin: 0; font-size: 12px; color: var(--ink); }
 .reply-suggestion-note small, .reply-suggestion-action small { display: block; color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
 .reply-suggestion-action {
@@ -3892,32 +3941,14 @@ html.drawer-scroll-lock body {
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   }
   .chat-composer .muted-copy,
-  .chat-composer [role="alert"],
-  .chat-composer .reply-suggestion {
+  .chat-composer [role="alert"] {
     grid-column: 1 / -1;
   }
-  .chat-composer .composer-label,
   .chat-logs {
     display: none;
   }
-  .chat-composer textarea {
-    min-height: 48px;
-    max-height: 112px;
-    resize: none;
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    background: var(--surface);
-    color: var(--ink);
-    padding: 12px;
-    font-size: 16px;
-  }
-  .composer-footer {
-    justify-content: flex-end;
-    margin-top: 0;
-  }
-  .composer-footer span {
-    display: none;
-  }
+  .composer-box { grid-column: 1 / -1; }
+  .composer-box textarea { max-height: 112px; padding-block: 11px; font-size: 16px; }
   /* The customer view replaces the chat on phones (it also has .has-selection). */
   .inbox-workspace.has-selection.is-mobile-customer .chat-panel {
     display: none;
@@ -4886,22 +4917,11 @@ html:has(.native-business-content:has(.inbox-workspace)) body.min-h-screen {
   padding: 10px 12px calc(12px + var(--keyboard-inset, 0px));
   background: var(--paper);
 }
-.native-business-content .chat-composer .composer-label,
 .native-business-content .chat-composer .muted-copy,
 .native-business-content .chat-composer [role="alert"] {
   grid-column: 1 / -1;
 }
-.native-business-content .chat-composer textarea {
-  grid-column: 1;
-  min-height: 48px;
-  max-height: 120px;
-  resize: none;
-  border-radius: 24px;
-}
-.native-business-content .composer-footer {
-  grid-column: 2;
-  margin: 0;
-}
+.native-business-content .composer-box { grid-column: 1 / -1; }
 .native-business-content .inbox-workspace.is-mobile-customer .chat-panel {
   display: none;
 }

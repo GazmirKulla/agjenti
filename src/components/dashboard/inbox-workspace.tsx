@@ -31,7 +31,7 @@ export async function InboxWorkspace({
   const user = await getSessionUser();
   if (!user) notFound();
   const selected = conversationId;
-  const [{ instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult }, waitingList, waitingHere] = await Promise.all([
+  const [{ instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, pauseReason }, waitingList, waitingHere] = await Promise.all([
     readInboxWorkspace(businessId, selected, lead),
     // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
     waitingConversations(businessId).catch(() => new Map<string, string | null>()),
@@ -135,6 +135,7 @@ export async function InboxWorkspace({
           canBook={Boolean(contextResult.data?.forms.booking.enabled && contextResult.data.forms.booking.services.length)}
           logs={logResult.data ?? []}
           escalations={escalations}
+          pauseReason={pauseReason}
           waitPanel={<KnowledgeWait slug={slug} conversationId={conversationId} waits={waits} />}
         />
         <aside className="inbox-customer">

@@ -27,9 +27,8 @@ describe("Scoped dashboard language", () => {
     const thread = h(ThreadClient, { userId: "synthetic-user", businessId: "test", conversationId: "thread", slug: "test", status: "paused", channel: "whatsapp", customerName: "Klienti", logs: [], messages: [{ id: "1", direction: "inbound", source: "customer", body: "Shkruaj një mesazh", media: null, created_at: "2026-10-12T10:00:00Z", delivery_status: null, delivery_error: null }] });
     const english = render("en", thread);
     expect(english).toContain("Conversation options");
-    expect(english).toContain("Manual reply");
-    expect(english).toContain("Message will be sent on");
-    expect(english).toContain("WhatsApp");
+    expect(english).toContain("Write a message…");
+    expect(english).toContain('aria-label="WhatsApp"');
     expect(english).toContain("<p>Shkruaj një mesazh</p>");
     expect(english).toContain("Klienti");
     expect(render("sq", thread)).toContain("Opsionet e bisedës");

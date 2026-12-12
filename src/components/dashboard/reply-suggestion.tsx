@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import type { ReplySuggestion } from "@/lib/conversations/reply-suggestion";
 
@@ -11,7 +11,7 @@ const actionLinks = {
 } as const;
 
 /**
- * "Sugjerim nga Agjenti" above the manual reply: the agent's draft goes into the message box for the owner to edit
+ * "Sugjerim nga Agjenti" at the end of the messages, on the side where the Agent's replies appear: the agent's draft goes into the message box for the owner to edit
  * and send; a suggested action opens its form, filled from the conversation. Nothing is sent or created here.
  */
 export function ReplySuggestionControl(props: {
@@ -26,6 +26,12 @@ export function ReplySuggestionControl(props: {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<ReplySuggestion | null>(null);
+
+  // What the Agent is doing, and what it found, stays in view at the end of the messages.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pending || suggestion || error) root.current?.scrollIntoView({ block: "nearest" });
+  }, [pending, suggestion, error]);
 
   async function ask() {
     if (pending) return;
@@ -48,7 +54,8 @@ export function ReplySuggestionControl(props: {
   const stale = suggestion && suggestion.basedOn !== props.latestMessageId;
   const link = suggestion?.action ? actionLinks[suggestion.action.kind] : null;
   return (
-    <div className="reply-suggestion">
+    <div className="reply-suggestion" ref={root}>
+      {pending && <div className="chat-typing" aria-hidden="true"><i /><i /><i /></div>}
       <button
         type="button"
         className="reply-suggestion-start"

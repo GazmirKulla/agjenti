@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[], record: vi.fn(), notify: vi.fn() }));
-vi.mock("./escalation", () => ({ notifyStaffOfUnansweredCustomer: m.notify }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), handle: vi.fn(), send: vi.fn(), sendImage: vi.fn(), writes: [] as unknown[], filters: [] as unknown[], record: vi.fn(), notify: vi.fn(), notifySend: vi.fn() }));
+vi.mock("./escalation", () => ({ notifyStaffOfUnansweredCustomer: m.notify, notifyStaffOfUnconfirmedReply: m.notifySend }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: m.from }) }));
 vi.mock("./handle-inbound", () => ({ handleInboundMessage: m.handle }));
 vi.mock("@/lib/tracking/events", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/tracking/events")>()), recordCapabilityEvents: m.record }));
@@ -16,6 +16,7 @@ const business = "00000000-0000-4000-8000-000000004101";
 const job = { process_runtime: true, id: 1, business_id: business, connection_id: "connection", participant_id: "person", lease_token: "lease", reply: "Saved answer", status: "prepared", payload: { channel: "instagram", timestamp: new Date().toISOString() } };
 beforeEach(() => {
     vi.clearAllMocks();
+    m.notifySend.mockResolvedValue(true);
     m.writes = [];
     m.filters = [];
     
@@ -98,6 +99,9 @@ it("pauses ambiguous delivery via the atomic completion RPC instead of resending
     await runWorkflowQueue();
     expect(m.send).toHaveBeenCalledTimes(1);
     expect(m.rpc).toHaveBeenCalledWith("finish_workflow_send", expect.objectContaining({ p_ok: false, p_error: "timeout" }));
+    // That receipt pauses the conversation, so the owners are told why the Agent stopped.
+    expect(m.notifySend).toHaveBeenCalledOnce();
+    expect(m.notify).not.toHaveBeenCalled();
 });
 it("does not expose a reply as prepared if the atomic commit fails", async () => {
     const queued = { ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage };

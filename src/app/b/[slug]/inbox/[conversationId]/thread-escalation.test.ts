@@ -22,3 +22,10 @@ it("marks the customer message where the agent understood that the customer need
 it("shows nothing extra without an escalation", () => {
   expect(render()).not.toContain("chat-escalation");
 });
+
+it("says why the agent is silent in a paused conversation, and nothing while it is active", () => {
+  const thread = (status: string) => renderToStaticMarkup(h(DashboardLanguageProvider, { language: "sq", children:
+    h(ThreadClient, { userId: "u", businessId: "b", conversationId: "c", slug: "s", status, channel: "instagram", customerName: "Klienti", logs: [], messages: [], pauseReason: "reply_failed" }) }));
+  expect(thread("paused")).toContain("Agjenti u ndal sepse nuk arriti ta përgatisë përgjigjen");
+  expect(thread("active")).not.toContain("Agjenti u ndal");
+});

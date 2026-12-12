@@ -20,7 +20,7 @@ import { fragmentKind, testInputBatch } from "./message-batch";
 import { handleInboundMessage } from "./handle-inbound";
 import { handleKnowledgeResume } from "./knowledge-resume";
 import { replyMedia, type WorkflowJob } from "./workflow-reply";
-import { notifyStaffOfUnansweredCustomer } from "./escalation";
+import { notifyStaffOfUnansweredCustomer, notifyStaffOfUnconfirmedReply } from "./escalation";
 
 /**
  * How long the customer waited: from their message (the first one of a batch) to the provider's receipt of the reply,
@@ -110,6 +110,8 @@ async function sendPrepared(job: WorkflowJob) {
                 if (job.operation_kind !== "staff") await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", mode: "live",
                     point: confirmed ? "sent" : "failed", reason: confirmed ? undefined : !allowed ? "window_closed" : sent.ok ? "receipt_missing" : tokenRejected ? "token_rejected" : "provider_error",
                     conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}`, durationMs: replyLatency(job) }]);
+                // The stored receipt of an unconfirmed reply paused the conversation: the owners are told.
+                if (job.operation_kind !== "staff" && !confirmed) await tellOwners(job, "send_failed", notifyStaffOfUnconfirmedReply);
                 return;
             }
         } catch { /* Retry receipt persistence only; sending is never replayed. */ }
@@ -121,6 +123,12 @@ const MAX_ATTEMPTS = 3;
 /** This failed attempt was the last one for a customer's message: the next claim marks it failed. */
 export const finalAttempt = (job: Pick<WorkflowJob, "attempts" | "operation_kind">) =>
     (job.operation_kind ?? "inbound") === "inbound" && (job.attempts ?? 0) >= MAX_ATTEMPTS;
+/** Tells the owners in the panel that the Agent stopped in this conversation, and records whether they were told. */
+async function tellOwners(job: WorkflowJob, reason: "reply_failed" | "send_failed", notify: typeof notifyStaffOfUnansweredCustomer) {
+    const told = await notify(job.business_id, job.conversation_id ?? null, job.id).then(owners => owners ? "notified" : "no_owner", () => "notify_failed" as const);
+    await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.escalation", mode: "live", conversationId: job.conversation_id ?? undefined, ref: `job:${job.id}`,
+        point: told === "notified" ? "notified" : "notify_failed", reason: told === "notified" ? reason : told }]);
+}
 /**
  * MF-65: a customer's message that got no reply after every attempt is recorded as failed with its cause, and the
  * owners are told in the panel, so the customer is never left unanswered with no one aware.
@@ -128,9 +136,7 @@ export const finalAttempt = (job: Pick<WorkflowJob, "attempts" | "operation_kind
 async function reportUnanswered(job: WorkflowJob, cause: string) {
     const conversationId = job.conversation_id ?? undefined;
     await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "failed", mode: "live", reason: cause, conversationId, ref: `job:${job.id}` }]);
-    const told = await notifyStaffOfUnansweredCustomer(job.business_id, job.conversation_id ?? null, job.id).then(owners => owners ? "notified" : "no_owner", () => "notify_failed" as const);
-    await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.escalation", mode: "live", conversationId, ref: `job:${job.id}`,
-        point: told === "notified" ? "notified" : "notify_failed", reason: told === "notified" ? "reply_failed" : told }]);
+    await tellOwners(job, "reply_failed", notifyStaffOfUnansweredCustomer);
 }
 export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: string; userId: string; streamId: string }) {
     const db = createServiceSupabase();
