@@ -1610,3 +1610,39 @@ week check now computes the begun weeks from now(), plus two checks (days ahead 
 ahead counted); both new checks fail on the old function. Real-schema container: golden 81/81, interest 27/27, switch
 25/25, monetary 28/28; rollback (re-apply 20261219130000) equals production's function exactly. Applied in production:
 Zana this month by day: 10 Dec 3, 11 Dec 1 (partial), 12–31 Dec null; total 31 unchanged; no client grants.
+
+### 19.23 Acceptance remediation: every currency, covered comparisons, planner for number questions (2026-12-12) [V by tests and deploy; not re-evaluated with the real model]
+
+**Source.** The owner-level visual acceptance at Zana Store (38 requests, 11–12 December; numbers matched SQL): 17 visual
+replies, 11 clarifications instead of an answer, one false refusal (customer table), and B3 showed 56 950 ALL with no
+trace of 363 EUR. Main `b0001a50`, deployed by Coolify. No switch changed; no paid model call in this milestone.
+
+**Fixed (deterministic, tested):**
+- *Currency completeness.* The parts of one analytics reading enter the offer together; the server adds a part a
+  composition leaves out (`completeParts`, fallback layout if it no longer fits); a text-only or refused answer, or a
+  surface missing a part, gets "Vlerat sipas monedhës" from the server's totals, stored in history and in the copied
+  text; a re-read card shows the other currencies of the new read. A requested subset is named in the label.
+- *Coverage.* The legacy order report compares only periods the records cover (from the business's creation, as the
+  analytics reader); days before have no value. Both paths say "unknown, not zero" also where imported history exists
+  (Zana: 4 183 inbound messages from March–November, with no import marker).
+- *Comparison dates.* Each compared point names the earlier date; today is "deri tani", days to come "ende pa ardhur".
+- *Evidence.* Counts of the agent's readings (interest) are cited as AI interpretation, not verified fact.
+- *Routing.* With surfaces and analytics on, period and chart questions go to the planner (two utility calls fewer per
+  message); off, unchanged.
+- *UX.* Order path in time order with the current state last; dates and read time in the business's zone; singular
+  row labels; "Shiko të gjitha" only when every row is in the reply.
+
+**Changed by prompt, not yet measured:** a default period and a bounded overview instead of clarifying; explicit forms
+(table, chart, side by side) followed when the data holds them; the catalog says customers are listed by
+`orders.count` grouped by customer and money is always split by currency.
+
+**Found:** the "unexpected" message during the run was a platform-admin click on a Home starter from another browser,
+seen only through a business-wide SQL listing; owner history is per owner. `deps:check` fails only in worktrees whose
+`node_modules` is a symlink (the known `transcription.ts` → OpenAI edge resolves to another path); a clean checkout
+has no violations. Moving transcription behind `src/lib/ai` is separate work.
+
+**Open:** owner-level validation through normal use (clarifications, B14/B20 refusals, choice of comparison, ranking
+bars and sections); the model's own text is not checked for a currency it omits (the server block covers it); a chart
+question at Zana now takes the planner's calls instead of the shortcut (latency not measured).
+
+**Next:** Phase 4 not started.
