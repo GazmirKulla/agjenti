@@ -53,8 +53,10 @@ const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency
  * none (they began after it). Missing coverage is unknown, never zero, and only complete periods are compared.
  */
 export type Coverage = "complete" | "partial" | "none";
-export const coverageOf = (coveredFrom: string, from: string, to: string): Coverage =>
-  Date.parse(coveredFrom) <= Date.parse(from) ? "complete" : Date.parse(coveredFrom) >= Date.parse(to) ? "none" : "partial";
+// A start that is not an instant (the database's "infinity": recording has not begun) covers nothing.
+const started = (coveredFrom: string) => Number.isFinite(Date.parse(coveredFrom));
+export const coverageOf = (coveredFrom: string, from: string, to: string): Coverage => !started(coveredFrom) ? "none"
+  : Date.parse(coveredFrom) <= Date.parse(from) ? "complete" : Date.parse(coveredFrom) >= Date.parse(to) ? "none" : "partial";
 const dayIn = (instant: string, timezone: string) => Temporal.Instant.from(instant).toZonedDateTimeISO(timezone).toPlainDate().toString();
 const dayLabel = (day: string) => { const [y, m, d] = day.split("-"); return `${Number(d)} ${albanianMonths[Number(m) - 1]} ${y}`; };
 const monthLabel = (day: string) => { const [y, m] = day.split("-"); return `${albanianMonths[Number(m) - 1]} ${y}`; };
@@ -204,9 +206,9 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
     ...(pending ? { awaitingReconciliation: { ...pending, meaning: "sent without a clear answer; not in the total" } } : {}),
     ...(excluded ? { excluded: { ...excluded, meaning: "draft and failed are not orders placed" } } : {}),
     ...(Object.keys(gaps).length ? { gaps } : {}),
-    ...(currentCoverage !== "complete" || (previousCoverage && previousCoverage !== "complete") ? { coverage: { recordsFrom: dayIn(coveredFrom, current.timezone), current: currentCoverage,
+    ...(currentCoverage !== "complete" || (previousCoverage && previousCoverage !== "complete") ? { coverage: { recordsFrom: started(coveredFrom) ? dayIn(coveredFrom, current.timezone) : null, current: currentCoverage,
       ...(previousCoverage ? { previous: previousCoverage } : {}),
-      meaning: "recordsFrom is when the records are known to be complete (the business's start on Agjenti, or later for what this metric reads); before it a value is unknown, not zero, even where history imported from a channel exists, since that history may be partial; a period not covered whole is never compared" } } : {}),
+      meaning: "recordsFrom is when the records are known to be complete (null: not recorded yet, so every value is unknown); otherwise the business's start on Agjenti, or later for what this metric reads); before it a value is unknown, not zero, even where history imported from a channel exists, since that history may be partial; a period not covered whole is never compared" } } : {}),
   };
 
   // Only a comparable period before reaches the datasets: a change shown from an uncovered or partly covered period would mislead.

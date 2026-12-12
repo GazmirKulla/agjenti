@@ -240,6 +240,19 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(old.fact).toMatchObject({ total: null, coverage: { current: "none", recordsFrom: "2026-11-22" } });
   });
 
+  it("reads a metric whose recording has not begun (coveredFrom infinity) as unknown, never zero, without failing", () => {
+    // Product interest before its first recorded turn: the database answers coveredFrom "infinity".
+    for (const metric of ["products.presented", "products.referenced", "products.requested"]) {
+      const r = build({ metric, period: "last_n_days", days: 30, product_id: P1 } as AnalyticsArgs, { coveredFrom: "infinity", totals: [] });
+      expect(r.fact).toMatchObject({ total: null, coverage: { current: "none", recordsFrom: null } });
+      expect(r.complete).toBe(false);
+      expect(r.datasets.every(d => Dataset.safeParse(d.dataset).success)).toBe(true);
+      const ranked = build({ metric, period: "this_month", group_by: "product", sort: "value_desc" } as AnalyticsArgs, { coveredFrom: "infinity", totals: [], groups: [] },
+        { coveredFrom: "infinity", totals: [] });
+      expect(ranked.fact).toMatchObject({ coverage: { current: "none", recordsFrom: null } });
+    }
+  });
+
   it("labels a period in progress up to today, and a finished period by its whole span", () => {
     const now = build({ metric: "orders.count", period: "this_month" }, { totals: [{ currency: null, n: 3, total: 3, value: 3 }] });
     expect(now.datasets[0].dataset.label).toBe("Porosi të bëra, 1 dhjetor 2026 – 11 dhjetor 2026");
