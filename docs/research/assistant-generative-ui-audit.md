@@ -1798,3 +1798,50 @@ the code going live read as not recorded, never as recorded with nothing in them
 - Product-interest coverage had no row after deploy (no write yet), so it reads as not recorded.
 - Switches unchanged.
 
+
+### 19.27 Phase 4b: calculations, forms and prepared operations on the existing operation path (2026-12-12) [V by tests; branch only]
+
+**Base:** branch `feat/assistant-action-foundation` from main `b11bce37`. Reuse assessment:
+`docs/research/assistant-phase4b-reuse-assessment.md`. Contract for Desktop:
+`docs/research/assistant-phase4b-interaction-contract.md`.
+
+**No new engine, planner, memory, switch or migration.** Every mutation still runs the existing path:
+- `prepareOperation`, using the editors' parsers;
+- the encrypted ticket (10 minutes, user and business);
+- `executeTicket` → `executeOperation` (idempotent claim, `updated_at` stale check, `uncertain` state).
+
+**New:**
+- **Calculators:** `lib/calculations` holds four pure calculators on exact decimals.
+- **Reader `calculation`:**
+  - verified inputs come from the server: the stored product price, and this month's orders through `runAnalytics`;
+  - hypothetical inputs are marked as such;
+  - the output is scalar datasets plus a signed descriptor.
+- **Form metadata:** `operation-forms.ts` covers product.create, product.edit and knowledge.save.
+- **Planner:** an operation proposal can take `form: "true"` and gets a signed form instead of preparing incomplete
+  input.
+- **`operationTicket()`:** factored out of the planner.
+- **Prepare-only route:** `POST /api/business-assistant/operation`. A calculation apply is recomputed on the server,
+  and a changed stored price is answered as stale.
+
+**When it is active:** with composed answers (`assistant_surfaces`) and `ASSISTANT_INTERACTIONS`. Off, the Assistant is
+unchanged.
+
+**Cost per planner call:** +608 prompt characters and +1110 catalog characters, about 430 tokens.
+
+**Tests:**
+
+| Area | Tests |
+|---|---|
+| Calculators | 6 |
+| Reader, forms and signing | 8 |
+| Prepare route, through the real ticket, `openTicket` and `executeTicket` | 8 |
+| Planner form path | 4 |
+
+- **Characterization:** identical to main with `input.readers` removed.
+- **Registry snapshot:** only `assistant.operation_form` was added.
+
+**Not done:**
+- **Desktop:** rendering, and the protocol home for the descriptors.
+- **Continuity:** calculator state does not reach follow-up messages.
+- **Storage:** descriptors are not stored (a reload shows the values).
+- **Evaluation:** no real-model evaluation.
