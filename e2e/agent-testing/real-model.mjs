@@ -60,8 +60,8 @@ export function realModel({ key, maxUsd, maxCalls, upstream = 'https://api.opena
         // A used-up account and a momentary limit have the same status; the provider's code tells them apart.
         if (response.status === 401 || response.status === 403 || response.status === 429) stop(body.error?.code === 'key_missing' ? 'provider_key_missing' : ['insufficient_quota', 'credit_balance_exhausted'].includes(body.error?.code) ? 'provider_no_credit' : `provider_${response.status}`);
         // The provider's error text may repeat a part of the key, so only its code goes on.
-        return response.ok ? { status: 200, body } : { status: response.status, body: { error: { code: body.error?.code ?? null, message: 'provider_error' } } };
-      } catch { call.ms = Date.now() - started; call.status = 'no_answer'; return { status: 502, body: { error: { message: 'provider_unreachable' } } }; }
+        return response.ok ? { status: 200, body, usd } : { status: response.status, usd, body: { error: { code: body.error?.code ?? null, message: 'provider_error' } } };
+      } catch { call.ms = Date.now() - started; call.status = 'no_answer'; return { status: 502, usd: ceiling, body: { error: { message: 'provider_unreachable' } } }; }
     },
   });
 }

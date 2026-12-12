@@ -23,7 +23,7 @@
     "e2e:app": "node e2e/local.mjs app",
     "e2e:test": "playwright test --config e2e/playwright.config.mjs",
     "e2e:isolation": "node --test e2e/*.test.mjs",
-    "e2e:agent-testing": "node --no-warnings --test e2e/agent-testing/*.test.mjs",
+    "e2e:agent-testing": "node --no-warnings --test --test-concurrency=1 e2e/agent-testing/*.test.mjs",
     "e2e:agent-testing:real": "node --no-warnings e2e/agent-testing/real-conversations.mjs",
     "e2e:agent-testing:runner": "node --no-warnings e2e/agent-testing/runner.mjs",
     "e2e:agent-testing:judge": "node --no-warnings e2e/agent-testing/judge-calibration.mjs",

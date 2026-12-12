@@ -609,4 +609,8 @@ Evidenca: 60 teste të testuesit pa kosto, ku testi i plotë kalon nga porta; dr
 
 **Testi i parë i plotë në server (13 dhjetor 2026, Barriera, “Porosi me të gjitha të dhënat”).** Porosia u ruajt saktë (1 porosi, 3,700 ALL, pritej e njëjta), kostoja 0.02 USD, rreth një minutë. Gjykimi i bisedës doli “lexoje vetë”, sepse gjykatësi ishte i pasigurt për gjuhën e klientit. Një faqe e hapur para një publikimi jepte “unavailable”; tani dritarja thotë që duhet rifreskuar.
 
+**Tri biseda njëkohësisht dhe mesazhet drejtpërdrejt (13 dhjetor 2026).** Testuesi kryen deri në 3 biseda njëherësh; kur stoku i gjurmuar është më i vogël se numri i bisedave, një nga një. Kostoja e klientit të sajuar dhe e vlerësuesit matet për çdo bisedë; thirrjet e agjentit i vihen bisedës që përmban fjalët e klientit, përndryshe ndahen. Dritarja tregon mesazhet ndërsa shkruhen (`agent_test_runs.live`, migrimi `20261225120000`, aplikohet para publikimit). Kur agjenti hesht, rezultati thotë shkakun dhe pyetjen që iu la pronarit.
+
+**Pse heshti agjenti te Barriera.** Cilësimi fillestar për informacionin që mungon është “Pret përgjigjen tënde”: agjenti hesht dhe njofton pronarin. Te pagesa nuk ka asnjë mënyrë pagese të vendosur. Te çmimi në euro, udhëzimi “vetëm çmimin aktual në katalog” bie ndesh me njohurinë “38 euro”: 6 nga 7 herë pa përgjigje; pa atë fjali, 4 nga 4 morën “38 euro”.
+
 Ky dokument është plan implementimi. Asnjë nga fazat e sistemit të ri nuk pretendohet e implementuar vetëm nga ekzistenca e tij.

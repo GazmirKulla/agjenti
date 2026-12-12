@@ -94,27 +94,34 @@ export async function listTests(limit = 30): Promise<TestRun[]> {
   return (data ?? []).map(run);
 }
 
+const transcript = z.array(z.object({ from: z.enum(["customer", "agent"]), text: z.string().max(8000) })).max(80);
+/** A conversation that is taking place: whom it waits for now, and what was said so far. */
+export const liveContract = z.array(z.object({ scenarioId: z.string().max(80), waitsFor: z.enum(["customer", "agent", "judge"]), transcript })).max(5);
+export type LiveConversation = z.infer<typeof liveContract>[number];
 export const detailContract = z.object({
-  title: z.string().max(200), transcript: z.array(z.object({ from: z.enum(["customer", "agent"]), text: z.string().max(8000) })).max(80),
+  title: z.string().max(200), transcript,
   problems: z.array(z.string().max(120)).max(20),
   criteria: z.array(z.object({ label: z.string().max(80), outcome: z.enum(["pass", "fail", "not_evaluated"]), evidence: z.string().max(2000), explanation: z.string().max(2000) })).max(12),
   expected: z.object({ orders: z.number(), bookings: z.number(), total: z.string().max(40).nullable() }),
   stored: z.object({ orders: z.number(), bookings: z.number(), total: z.string().max(200).nullable() }),
   reason: z.string().max(120).optional(),
+  /** The question the agent left to the owner instead of answering. */
+  leftToOwner: z.string().max(500).optional(),
 });
 export type TestDetail = z.infer<typeof detailContract>;
 export type TestResult = { scenarioId: string; action: "passed" | "failed" | "not_judged"; conversation: "passed" | "failed" | "needs_person" | "not_judged"; costUsd: number; detail: TestDetail };
 
-export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; results: TestResult[] } | null> {
+export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; results: TestResult[]; live: LiveConversation[] } | null> {
   const db = createServiceSupabase();
-  const found = await db.from("agent_test_runs").select(`${RUN},agent_test_snapshots(id,content_hash,created_at,approved_at,content)`).eq("id", id).maybeSingle();
+  const found = await db.from("agent_test_runs").select(`${RUN},live,agent_test_snapshots(id,content_hash,created_at,approved_at,content)`).eq("id", id).maybeSingle();
   if (found.error) fail(found.error);
   if (!found.data) return null;
   const { data, error } = await db.from("agent_test_results").select("scenario_id,action_outcome,conversation_outcome,cost_usd,detail").eq("run_id", id).order("position");
   if (error) fail(error);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const copy = found.data.agent_test_snapshots as any;
-  return { run: run(found.data), snapshot: head(copy), titles: Object.fromEntries(buildScenarios(copy.content as Snapshot).map(s => [s.id, s.title])),
+  const live = found.data.status === "running" ? liveContract.safeParse(found.data.live) : null;
+  return { run: run(found.data), live: live?.success ? live.data : [], snapshot: head(copy), titles: Object.fromEntries(buildScenarios(copy.content as Snapshot).map(s => [s.id, s.title])),
     results: (data ?? []).map(r => ({ scenarioId: r.scenario_id, action: r.action_outcome, conversation: r.conversation_outcome, costUsd: Number(r.cost_usd), detail: r.detail as TestDetail })) };
 }
 
@@ -152,6 +159,12 @@ export async function reportTest(id: string, token: string, result?: TestResult)
   const { data, error } = await createServiceSupabase().rpc("report_agent_test", { p_run: id, p_token: token, p_result: result ?? null });
   if (error) fail(error);
   return data as { held: boolean; cancel: boolean };
+}
+/** What is said right now. A lost one is replaced by the next, so a failure is the runner's to ignore. */
+export async function reportLive(id: string, token: string, live: LiveConversation[]) {
+  const { data, error } = await createServiceSupabase().rpc("report_agent_test_live", { p_run: id, p_token: token, p_live: live });
+  if (error) fail(error);
+  return Boolean(data);
 }
 export async function finishTest(id: string, token: string, costUsd: number, errorCode?: string) {
   const { data, error } = await createServiceSupabase().rpc("finish_agent_test", { p_run: id, p_token: token, p_cost: costUsd, p_error: errorCode ?? null });

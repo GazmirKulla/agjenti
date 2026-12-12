@@ -3,6 +3,7 @@ import http from 'node:http';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildScenarios, businessFacts } from '../../src/lib/agent-testing/scenarios.ts';
+import { atOnce } from './business-run.mjs';
 import { query } from './environment.mjs';
 import { gate } from './gate.mjs';
 import { ADMIN, SECOND_ADMIN, startPanel } from './panel.mjs';
@@ -30,6 +31,13 @@ test('the configuration decides the conversations and the right amount', () => {
   const without = { tables: { ...snapshot.tables, products: [], booking_services: [], knowledge_entries: [] } };
   assert.deepEqual(buildScenarios(without), []);
   assert.ok(businessFacts(snapshot).products.length);
+});
+test('conversations take place together only while the stock is enough for all of them', () => {
+  const with_ = (product, variant) => ({ tables: { products: [{ is_active: true, ...product }], product_variants: variant ? [{ is_active: true, ...variant }] : [] } });
+  assert.equal(atOnce(with_({ stock_mode: 'off', stock_quantity: 1 }), 12), 3);
+  assert.equal(atOnce(with_({ stock_mode: 'off' }), 2), 2);
+  assert.equal(atOnce(with_({ stock_mode: 'track', stock_quantity: 5 }), 12), 1);
+  assert.equal(atOnce(with_({ stock_mode: 'track', stock_quantity: 50 }, { stock_quantity: 2 }), 12), 1);
 });
 test('nothing starts before a person approved the copy, and only an admin may ask', () => {
   assert.throws(() => ask(['porosi-e-plote'], 1), /agent_test_snapshot_not_approved/);
@@ -126,13 +134,26 @@ test('from the request to the page: a whole test, with a customer, the real agen
   const address = `http://127.0.0.1:${door.address().port}`;
   try {
     const asked = ask(['porosi-hap-pas-hapi', 'vetem-cmimi'], 1);
-    assert.equal(await takeOne(panelClient({ url: address, token: 'held-by-the-gate'.repeat(2) }), { key: 'held-by-the-gate', upstream: address, commit: 'prove' }), true);
+    const client = panelClient({ url: address, token: 'held-by-the-gate'.repeat(2) }), shown = [];
+    let during;
+    const call = async body => {
+      const answer = await client(body);
+      if (body.op === 'live') { assert.equal(answer.held, true); shown.push(body.conversations); if (body.conversations.some(item => item.transcript.length)) during ??= await (await open(`/admin/intelligence-lab/business/${asked.id}`)).text(); }
+      return answer;
+    };
+    assert.equal(await takeOne(call, { key: 'held-by-the-gate', upstream: address, commit: 'prove' }), true);
+    assert.ok(shown.some(conversations => conversations.length === 2), 'both at the same time');
+    assert.match(during, /Dua një bluzë|Sa kushton bluza/);
+    assert.deepEqual(shown.at(-1), []);
+    assert.deepEqual(await running.call({ op: 'live', run: asked.id, token: copy, conversations: [] }), { held: false });
     const run = JSON.parse(sql(`select to_jsonb(r) from agent_test_runs r where id='${asked.id}';`));
     assert.equal(run.status, 'completed', run.error_code);
     assert.ok(run.cost_usd > 0 && run.cost_usd < 0.1);
     const [order, price] = JSON.parse(sql(`select jsonb_agg(to_jsonb(r) order by position) from agent_test_results r where run_id='${asked.id}';`));
     assert.deepEqual([order.action_outcome, order.detail.problems, order.detail.stored], ['passed', [], { orders: 1, bookings: 0, total: '23.00 EUR' }]);
     assert.equal(price.action_outcome, 'passed');
+    assert.ok(order.cost_usd > price.cost_usd && price.cost_usd > 0);
+    assert.ok(Math.abs(order.cost_usd + price.cost_usd - run.cost_usd) < 0.00001, 'each conversation has its own cost and nothing is lost');
     assert.equal(order.conversation_outcome, 'failed', 'a good action does not hide a bad conversation');
     const page = await (await open(`/admin/intelligence-lab/business/${asked.id}`)).text();
     assert.match(page, /Përgjigjet pyetjeve/);
@@ -146,7 +167,7 @@ test('an empty test account stops the run and blames nobody', async () => {
     const asked = ask(['porosi-hap-pas-hapi', 'vetem-cmimi'], 1);
     await takeOne(running.call, { key: 'sk-prove', upstream: `http://127.0.0.1:${server.address().port}`, commit: 'prove' });
     assert.equal(sql(`select status||':'||error_code from agent_test_runs where id='${asked.id}';`), 'failed:provider_no_credit');
-    assert.equal(sql(`select string_agg(action_outcome||conversation_outcome||(detail->>'problems'),',') from agent_test_results where run_id='${asked.id}';`), 'not_judgednot_judged[]');
+    assert.equal(sql(`select string_agg(action_outcome||conversation_outcome||(detail->>'problems'),',') from agent_test_results where run_id='${asked.id}';`), 'not_judgednot_judged[],not_judgednot_judged[]', 'both had begun');
   } finally { server.close(); }
 }, { timeout: 120000 });
 test('the page is for a platform admin', async () => {

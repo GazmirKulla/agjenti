@@ -8,6 +8,9 @@ import { startStack, until } from './stack.mjs';
 import { buildScenarios, businessFacts } from '../../src/lib/agent-testing/scenarios.ts';
 
 const MAX_MESSAGES = 12;
+// Conversations at the same time. The container has two processors and most of a turn is waiting for the model; with many
+// more, a late answer would be the machine's and count as the agent's.
+const AT_ONCE = 3;
 const LANGUAGES = { sq: 'Albanian', en: 'English', it: 'Italian' };
 const schema = { type: 'object', additionalProperties: false, required: ['message', 'finished'], properties: {
   message: { type: 'string', description: 'The next message to the business. Empty only when finished is true and nothing is left to say.' },
@@ -25,18 +28,45 @@ async function nextMessage(ask, scenario, transcript) {
   try { const next = JSON.parse(answer); return typeof next.message === 'string' ? next : null; } catch { return null; }
 }
 
-/** `onResult` gets each conversation as it ends and returns false to stop before the next one. */
-export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, log = () => {} }) {
+/** Why a customer's message got no answer, from what the server stored about it; and the question it left to the owner. */
+function silence(sql, of) {
+  const question = sql(`select r.question from knowledge_request_conversations k join knowledge_requests r on r.id=k.request_id where k.status='waiting' and k.conversation_id in ${of} order by k.created_at desc limit 1;`);
+  if (question) return { code: 'no_answer:owner', question };
+  const status = sql(`select case when handoff_requested then 'staff' else status end from workflow_inbound_queue where conversation_id in ${of} order by id desc limit 1;`);
+  return { code: ['staff', 'failed', 'uncertain'].includes(status) ? `no_answer:${status}` : 'no_answer' };
+}
+
+/** Conversations share the business's stock: where it may not be enough for all, they take place one after the other. */
+export const atOnce = ({ tables }, count) => [...tables.products.filter(row => row.stock_mode !== 'off'), ...tables.product_variants]
+  .some(row => row.is_active !== false && row.stock_quantity !== null && row.stock_quantity !== undefined && Number(row.stock_quantity) < count) ? 1 : Math.min(AT_ONCE, count);
+
+/**
+ * `onResult` gets each conversation as it ends and returns false to start no other; `onLive` gets those taking place,
+ * at every message.
+ */
+export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, onLive = () => {}, log = () => {} }) {
   const all = buildScenarios(snapshot), facts = businessFacts(snapshot);
   const chosen = scenarioIds.map(id => all.find(item => item.id === id) ?? (() => { throw new Error('scenario_unknown'); })());
-  const ask = judgeThrough(model), environment = provision();
+  const environment = provision(), open = new Map();
+  const show = () => onLive([...open.values()].map(({ scenarioId, waitsFor, transcript }) => ({ scenarioId, waitsFor, transcript: transcript.map(({ from, text }) => ({ from, text: text.slice(0, 8000) })) })));
+  /** The application's calls do not name a conversation: one that holds a customer's current words is that customer's, another is shared. */
+  const forward = async (route, payload) => {
+    const waiting = [...open.values()].filter(item => item.waitsFor === 'agent'), content = JSON.stringify(payload);
+    const theirs = waiting.filter(item => content.includes(JSON.stringify(JSON.stringify(item.said).slice(1, -1)).slice(1, -1)) || content.includes(JSON.stringify(item.said).slice(1, -1)));
+    const answer = await model.forward(route, payload), payers = theirs.length ? theirs : waiting;
+    for (const item of payers) item.usd += (answer.usd ?? 0) / payers.length;
+    return answer;
+  };
   let stack;
   try {
     const { businessId } = importSnapshot(environment, snapshot, { approvedHash: snapshot.hash }), sql = statement => query(environment, statement);
-    stack = await startStack(environment, { forward: model.forward });
+    stack = await startStack(environment, { forward });
     const channel = stack.connect(businessId);
-    for (const scenario of chosen) {
-      const person = `synthetic-test-${scenario.id}`, spent = model.usd, transcript = [], problems = [];
+    const converse = async scenario => {
+      const person = `synthetic-test-${scenario.id}`, transcript = [], problems = [], conversation = { scenarioId: scenario.id, waitsFor: 'customer', said: '', transcript, usd: 0 };
+      const phase = waitsFor => { conversation.waitsFor = waitsFor; show(); };
+      const ask = judgeThrough({ forward: async (...request) => { const answer = await model.forward(...request); conversation.usd += answer.usd ?? 0; return answer; } });
+      open.set(scenario.id, conversation); show();
       const of = `(select c.id from conversations c where c.instagram_participant_id=${literal(person)})`;
       const stored = () => JSON.parse(sql(`select json_build_object('orders',(select count(*) from orders where conversation_id in ${of}),
         'bookings',(select count(*) from bookings where status<>'cancelled' and conversation_id in ${of}),
@@ -44,10 +74,12 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       const say = async text => {
         const before = stack.provider.sends.filter(item => item.to === person).length;
         transcript.push({ from: 'customer', text });
+        conversation.said = text; phase('agent');
         const { mid } = await stack.deliver(channel, person, text);
-        await until('turn', () => !['queued', 'processing', 'prepared', 'sending'].includes(sql(`select status from workflow_inbound_queue where external_id=${literal(mid)};`)), 150000);
+        await until('turn', () => !['queued', 'processing', 'prepared', 'sending'].includes(sql(`select status from workflow_inbound_queue where external_id=${literal(mid)};`)), 150000, 400);
         const answers = stack.provider.sends.filter(item => item.to === person).slice(before);
         transcript.push(...answers.map(item => ({ from: 'agent', text: item.text ?? (item.attachment === 'image' ? '[foto e produktit]' : `[${item.attachment}]`) })));
+        phase('customer');
         return answers.length > 0;
       };
       try {
@@ -61,6 +93,8 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
         }
       } catch (error) { problems.push(/^[a-z_:.-]{1,60}$/i.test(error.message) ? error.message : 'runner_error'); if (problems.at(-1) === 'runner_error') log(error.message); }
       if (!transcript.some(line => line.from === 'agent') && !problems.includes('no_answer')) problems.push('no_answer');
+      let leftToOwner;
+      if (problems.includes('no_answer')) { const { code, question } = silence(sql, of); problems[problems.indexOf('no_answer')] = code; leftToOwner = question; }
       const now = stored(), { expected } = scenario;
       if (now.orders !== expected.orders) problems.push(`orders:${now.orders}`);
       if (now.bookings !== expected.bookings) problems.push(`bookings:${now.bookings}`);
@@ -72,13 +106,23 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       }
       // The customer of the test failing, or the budget ending, says nothing about the agent.
       const unusable = model.stopped ?? (problems.includes('customer_failed') ? 'customer_failed' : null);
+      phase('judge');
       const read = unusable ? { outcome: 'not_judged', reason: unusable, criteria: [] }
         : await judgeConversation({ setup: facts, transcript: transcript.map(({ from, text }) => `${from === 'customer' ? 'Klienti' : 'Agjenti'}: ${text}`), stored: { orders: now.orders, bookings: now.bookings, total: now.total }, ask });
-      const result = { scenarioId: scenario.id, action: unusable ? 'not_judged' : problems.length ? 'failed' : 'passed', conversation: read.outcome, costUsd: Number(Math.max(0, model.usd - spent).toFixed(6)),
+      const result = { scenarioId: scenario.id, action: unusable ? 'not_judged' : problems.length ? 'failed' : 'passed', conversation: read.outcome, costUsd: Number(conversation.usd.toFixed(6)),
         detail: { title: scenario.title, transcript: transcript.map(({ from, text }) => ({ from, text: text.slice(0, 8000) })), problems: unusable ? [] : problems, criteria: read.criteria.map(c => ({ label: c.label, outcome: c.outcome, evidence: c.evidence.slice(0, 2000), explanation: c.explanation.slice(0, 2000) })),
-          expected, stored: now, ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
+          expected, stored: now, ...(leftToOwner ? { leftToOwner: leftToOwner.slice(0, 500) } : {}), ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
       log(`${scenario.id}: veprimi ${result.action} ${unusable ?? problems.join(', ')} · biseda ${result.conversation} · $${result.costUsd.toFixed(4)}`);
-      if (await onResult(result) === false || model.stopped) break;
-    }
+      const goOn = await onResult(result) !== false && !model.stopped;
+      open.delete(scenario.id); show();
+      return goOn;
+    };
+    const queue = [...chosen];
+    // The first failure of the test itself ends it; the others are waited for, so nothing writes after the environment is gone.
+    const ended = await Promise.allSettled(Array.from({ length: atOnce(snapshot, chosen.length) }, async () => {
+      try { while (queue.length) if (!await converse(queue.shift())) queue.length = 0; } catch (error) { queue.length = 0; throw error; }
+    }));
+    const failure = ended.find(item => item.status === 'rejected');
+    if (failure) throw failure.reason;
   } finally { await stack?.stop(); destroy(environment); }
 }

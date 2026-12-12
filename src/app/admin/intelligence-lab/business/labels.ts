@@ -14,6 +14,7 @@ const ERRORS: Record<string, string> = {
   budget_exhausted: "Testi arriti kufirin e kostos.", call_limit: "Testi arriti numrin më të madh të thirrjeve.", runner_lost: "Shërbimi i testimit u ndal gjatë testit. Ajo që u krye është ruajtur.", runner_error: "Shërbimi i testimit hasi një gabim. Shih regjistrin e tij.",
   import_differs: "Kopja në databazën e testit nuk doli e njëjtë me konfigurimin, ndaj testi nuk u nis. Shkaku është në regjistrin e shërbimit.",
   atest_import_failed: "Kopja e biznesit nuk u fut dot në databazën e testit. Shkaku është në regjistrin e shërbimit; biznesi nuk ka faj.", atest_barrier_unavailable: "Shërbimi i testimit kishte dalje në internet, ndaj refuzoi të nisë.",
+  no_reply: "Nuk pati përgjigje për të gjykuar.",
   customer_failed: "Klienti i sajuar nuk mundi të vazhdonte; kjo nuk tregon gjë për agjentin.", provider_no_credit: "Llogaria e testit te OpenAI nuk ka më kredit.", provider_key_missing: "Te shërbimi agjenti-test mungon çelësi i OpenAI (ATEST_OPENAI_KEY). Vendose te Coolify dhe rivendose shërbimin.", panel_500: "Rezultati nuk u ruajt dot te paneli.", provider_401: "Çelësi i testit nuk u pranua.", provider_429: "Modeli kufizoi përkohësisht kërkesat. Provoje sërish pas pak.",
 };
 export function errorText(code: string) {
@@ -26,8 +27,9 @@ export function errorText(code: string) {
 export function problemText(code: string, detail: TestDetail) {
   if (code.startsWith("orders:")) return `Pritej ${detail.expected.orders ? `${detail.expected.orders} porosi` : "asnjë porosi"}, u ruajtën ${detail.stored.orders}.`;
   if (code.startsWith("bookings:")) return `Pritej ${detail.expected.bookings ? `${detail.expected.bookings} rezervim` : "asnjë rezervim"}, u ruajtën ${detail.stored.bookings}.`;
+  if (code === "no_answer:owner") return `Agjentit i mungonte informacioni, ndaj heshti dhe e la pyetjen për pronarin${detail.leftToOwner ? `: “${detail.leftToOwner}”` : "."} Kështu e kërkon cilësimi “Pret përgjigjen tënde” te aftësitë e agjentit. Shto informacionin te njohuritë ose ndrysho cilësimin.`;
   return ({ stored_total: `Pritej totali ${detail.expected.total}, u ruajt ${detail.stored.total}.`, stored_phone: "Në porosi nuk u ruajt numri i klientit.", too_long: "Biseda nuk mbaroi brenda 12 mesazheve.",
-    no_answer: "Klienti nuk mori përgjigje.", "atest_timeout:turn": "Agjenti nuk u përgjigj në kohë." } as Record<string, string>)[code] ?? code;
+    no_answer: "Klienti nuk mori përgjigje.", "no_answer:staff": "Klienti nuk mori përgjigje: biseda i kaloi stafit.", "no_answer:failed": "Klienti nuk mori përgjigje: agjenti provoi disa herë dhe nuk ia doli.", "no_answer:uncertain": "Nuk dihet nëse përgjigjja arriti te klienti.", "atest_timeout:turn": "Agjenti nuk u përgjigj në kohë." } as Record<string, string>)[code] ?? code;
 }
 /** A conversation that could not take place is done, but says nothing about the agent: it is not counted. */
 export const good = (run: Pick<TestRun, "results">) => ({ action: run.results.filter(r => r.action === "passed").length, conversation: run.results.filter(r => r.conversation === "passed").length, done: run.results.length,

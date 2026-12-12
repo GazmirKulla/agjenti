@@ -38,7 +38,7 @@ function TestWindow({ business }: { business: string }) {
   useEffect(() => {
     if (!running) return;
     // A failed reading is tried again: the test itself goes on without this window.
-    const timer = setInterval(() => { if (document.visibilityState === "visible") readTestInWindow(running).then(next => { if (shown.current && next.step === "test") setState(now => now?.step === "test" && now.view.run.id === running ? next : now); }, error => { if (shown.current && isOldPage(error)) setState(failed(error)); }); }, 4000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") readTestInWindow(running).then(next => { if (shown.current && next.step === "test") setState(now => now?.step === "test" && now.view.run.id === running ? next : now); }, error => { if (shown.current && isOldPage(error)) setState(failed(error)); }); }, 2000);
     return () => clearInterval(timer);
   }, [running]);
 

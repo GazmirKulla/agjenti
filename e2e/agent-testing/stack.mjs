@@ -12,8 +12,8 @@ const PROVIDER = 55325; // With the two below, the only ports e2e/network-guard.
 const TOKEN = 'synthetic-transport-local-only'; // The only credential the guard forwards to the simulator.
 const postgrest = process.env.ATEST_POSTGREST ?? ['/opt/homebrew/bin/postgrest', '/usr/local/bin/postgrest'].find(existsSync);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-export async function until(what, probe, timeoutMs = 60000) {
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await wait(100)) { const value = await probe(); if (value) return value; }
+export async function until(what, probe, timeoutMs = 60000, everyMs = 100) {
+  for (const end = Date.now() + timeoutMs; Date.now() < end; await wait(everyMs)) { const value = await probe(); if (value) return value; }
   throw new Error(`atest_timeout:${what}`);
 }
 const listen = (handler, port) => new Promise((resolve, reject) => {

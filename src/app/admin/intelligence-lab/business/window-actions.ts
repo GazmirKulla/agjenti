@@ -9,7 +9,7 @@ import type { WindowState } from "./window-state";
 
 const uuid = z.string().uuid();
 const guarded = async (read: () => Promise<WindowState>): Promise<WindowState> => { const result = await available(read); return result.ok ? result.data : { step: "error", code: result.code }; };
-const view = async (id: string): Promise<WindowState> => { const test = await loadTest(id); return test ? { step: "test", view: { run: test.run, titles: test.titles, results: test.results } } : { step: "error", code: "unavailable" }; };
+const view = async (id: string): Promise<WindowState> => { const test = await loadTest(id); return test ? { step: "test", view: { run: test.run, titles: test.titles, results: test.results, live: test.live } } : { step: "error", code: "unavailable" }; };
 
 async function ready(business: string, userId: string): Promise<WindowState> {
   const runs = (await listTests()).filter(run => run.businessId === business), open = runs.find(run => OPEN.includes(run.status));
