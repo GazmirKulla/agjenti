@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { reportChartQuestion, orderChartReply } from "./report-chart";
+import { composedAnswersOn } from "./report-surface";
 import { isIndependentRequest } from "./request-relation";
 import { resolveMaterials, linksInText, type AssistantMaterial } from "./materials";
 import { parseUIContext, type AssistantUIContext } from "./context";
@@ -122,9 +123,12 @@ async function answerMessage(req: AssistantRequest, body: Body) {
   if (answered) return answered;
   await assertAllowance(req.access);
   if (body.bookingSelection !== undefined) return counted(req.access, reviewBookingSelection(req, body, context));
-  const briefingPeriod = await briefingQuestion(body.text);
+  // With composed answers on (surfaces and analytics), number questions go to the planner and its readers: the fixed
+  // shortcuts below would bypass the owner's presentation wishes, the coverage rules and the controls. Off, as before.
+  const composed = await composedAnswersOn(req.access.businessId);
+  const briefingPeriod = composed ? null : await briefingQuestion(body.text);
   if (briefingPeriod && !body.attachments?.length && !body.links?.length) return counted(req.access, answerBriefing(req, body, context, briefingPeriod));
-  return planMessage(req, body, history, context);
+  return planMessage(req, body, history, context, composed);
 }
 
 /**
@@ -171,26 +175,26 @@ async function answerBriefing({ slug, request, access }: AssistantRequest, body:
     async (_history, prior) => ({ ...await atStage("briefing", answer), recoveryContext: prior?.context ?? context })));
 }
 
-async function planMessage(req: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined) {
+async function planMessage(req: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined, composed = false) {
   const assistantName = body.assistantName === undefined ? undefined : readPersonalAssistantName(body.assistantName);
   if (assistantName === null) throw new AssistantError("Emri i asistentit duhet të ketë 1–32 karaktere në një rresht.");
   if (body.pendingToken !== undefined && (typeof body.pendingToken !== "string" || body.pendingToken.length > 300000)) throw new AssistantError("Propozim i pavlefshëm.");
   if (body.links !== undefined && !Array.isArray(body.links)) throw new AssistantError("Linke të pavlefshme.");
   const links = [...new Set([...(body.links ?? []), ...linksInText(body.text)])];
   const materials = await resolveMaterials(body.attachments ?? [], links, req.access.userId, req.access.businessId);
-  if (body.conversationId) return counted(req.access, planInConversation(req, body, context, links, materials, assistantName));
-  return planWithoutConversation(req, body, history, context, materials, assistantName);
+  if (body.conversationId) return counted(req.access, planInConversation(req, body, context, links, materials, assistantName, composed));
+  return planWithoutConversation(req, body, history, context, materials, assistantName, composed);
 }
 
 type Prior = Parameters<Parameters<typeof persistedTurn>[3]>[1];
 type Preferences = Parameters<Parameters<typeof persistedTurn>[3]>[2];
 
-async function planInConversation({ slug, request, access }: AssistantRequest, body: Body, context: AssistantUIContext | undefined, links: string[], materials: AssistantMaterial[], assistantName: string | undefined) {
+async function planInConversation({ slug, request, access }: AssistantRequest, body: Body, context: AssistantUIContext | undefined, links: string[], materials: AssistantMaterial[], assistantName: string | undefined, composed = false) {
   return remindOnboarding(access, body.conversationId, await persistedTurn(access, body, {
     content: body.text.trim(), context, mode: "plan", readsUntilMarked: true,
     fingerprintData: [body.attachments ?? [], links],
   }, async (history, prior, preferences) => {
-    if (!materials.length && !body.pendingToken) {
+    if (!materials.length && !body.pendingToken && !composed) {
       const chart = await atStage("chart", () => reportChartQuestion(body.text.trim(), history));
       if (chart) return { ...await atStage("chart", () => orderChartReply(slug, chart, request)), recoveryContext: prior?.context ?? context };
     }
@@ -226,9 +230,9 @@ async function continuePriorPlan(access: Access, stored: NonNullable<Prior>, con
   return { prior, context: priorIds.length && !nextIds.length ? retainedContext : context };
 }
 
-async function planWithoutConversation({ slug, request, access }: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined, materials: AssistantMaterial[], assistantName: string | undefined) {
+async function planWithoutConversation({ slug, request, access }: AssistantRequest, body: Body, history: History, context: AssistantUIContext | undefined, materials: AssistantMaterial[], assistantName: string | undefined, composed = false) {
   const text = body.text.trim();
-  if (!materials.length && !body.pendingToken) {
+  if (!materials.length && !body.pendingToken && !composed) {
     const chart = await reportChartQuestion(text, history);
     if (chart) return counted(access, orderChartReply(slug, chart, request));
   }

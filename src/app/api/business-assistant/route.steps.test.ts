@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({
   plan: vi.fn(), execute: vi.fn(), ticket: vi.fn(), booking: vi.fn(),
   persisted: vi.fn(), reassess: vi.fn(), history: [] as unknown[], prior: undefined as unknown,
   onboarding: vi.fn(), remind: vi.fn(), usage: vi.fn(), consume: vi.fn(), revalidate: vi.fn(),
-  chart: vi.fn(), chartReply: vi.fn(), independent: vi.fn(), briefingPeriod: vi.fn(), briefing: vi.fn(), briefingReply: vi.fn(),
+  chart: vi.fn(), chartReply: vi.fn(), independent: vi.fn(), briefingPeriod: vi.fn(), briefing: vi.fn(), briefingReply: vi.fn(), composed: vi.fn(),
 }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidate }));
@@ -29,6 +29,7 @@ vi.mock("@/lib/business-assistant/persistence", async importOriginal => ({
 vi.mock("@/lib/onboarding/assistant-chat", () => ({ onboardingTurn: m.onboarding, remindOnboarding: m.remind }));
 vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: m.usage, consumeAssistantMessage: m.consume }));
 vi.mock("@/lib/business-assistant/report-chart", () => ({ reportChartQuestion: m.chart, orderChartReply: m.chartReply }));
+vi.mock("@/lib/business-assistant/report-surface", () => ({ composedAnswersOn: m.composed }));
 vi.mock("@/lib/business-assistant/request-relation", () => ({ isIndependentRequest: m.independent }));
 vi.mock("@/lib/business-assistant/briefing-intent", () => ({ briefingQuestion: m.briefingPeriod }));
 vi.mock("@/lib/business-assistant/briefing-model", () => ({ briefingReply: m.briefingReply }));
@@ -58,6 +59,7 @@ beforeEach(() => {
   m.usage.mockResolvedValue({ available: 5 });
   m.consume.mockResolvedValue(true);
   m.chart.mockResolvedValue(null);
+  m.composed.mockResolvedValue(false);
   m.independent.mockResolvedValue(false);
   m.briefingPeriod.mockResolvedValue(null);
 });
@@ -226,6 +228,19 @@ it("answers a chart question outside a conversation as one charged message", asy
   expect(m.chart).toHaveBeenCalledWith("Porositë e javës", []);
   expect(m.chartReply).toHaveBeenCalledWith("demo", { range: 7, kind: "line" }, request);
   expect(m.consume).toHaveBeenCalledTimes(1); expect(m.plan).not.toHaveBeenCalled();
+});
+
+it("with composed answers on, a period or chart question goes to the planner: no shortcut and no shortcut model call", async () => {
+  // The shortcuts would answer as they would with everything off (no presentation wish, no coverage, no controls).
+  m.composed.mockResolvedValue(true);
+  m.briefingPeriod.mockResolvedValue("today");
+  m.chart.mockResolvedValue({ range: 30, kind: "line" });
+  await send({ mode: "plan", text: "Si shkoi sot, pa grafik?", conversationId: "chat" });
+  await send({ mode: "plan", text: "Porositë e 30 ditëve" });
+  expect(m.briefingPeriod).not.toHaveBeenCalled(); expect(m.chart).not.toHaveBeenCalled();
+  expect(m.briefing).not.toHaveBeenCalled(); expect(m.chartReply).not.toHaveBeenCalled();
+  expect(m.plan).toHaveBeenCalledTimes(2);
+  expect(m.composed).toHaveBeenCalledWith("business");
 });
 
 it("keeps only the last eight history messages", async () => {

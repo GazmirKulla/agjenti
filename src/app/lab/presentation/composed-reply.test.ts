@@ -10,6 +10,7 @@ import { LAB_BUSINESS, OTHER_BUSINESS } from "@/lib/presentation/lab";
 import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import type { Dataset, Surface } from "@/lib/presentation/protocol";
 import { collectDatasets, describeOffer } from "@/lib/business-assistant/reader-datasets";
+import { matching, otherCurrencies } from "@/components/business-assistant/presentation-surface";
 
 const reply = (key: string) => LAB_REPLIES.find(r => r.key === key)!;
 const compose = (key: string) => { const r = reply(key); return composedSurface(r.composition, r.offer ?? LAB_OFFER, LAB_BUSINESS); };
@@ -100,13 +101,14 @@ describe("Step 1a reader datasets", () => {
     expect(steps.map(s => s.state)).toEqual(["done", "done", "done", "current"]);
   });
 
-  it("keeps the order's state as now when a change was recorded after it, and names who recorded it", () => {
+  it("keeps the order's state as now when a change was recorded after it: history first in time order, the current state last", () => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("order_detail", { status: "read", complete: true, facts: [
       { class: "verified", at: null, cite, values: { number: 1060, items: [], createdAt: "2026-12-10T16:58:00Z", websiteStatus: { label: "Në printim", at: "2026-12-10T16:59:00Z" } } },
       { class: "verified", at: "2026-12-10T18:32:00Z", cite, values: { change: "accepted", by: "website", fields: [] } }] }, LAB_BUSINESS, offer);
     const steps = (offer.order1060_timeline as Extract<Dataset, { shape: "steps" }>).steps;
-    expect(steps.map(s => [s.label.split(" · ")[0], s.state])).toEqual([["Krijuar", "done"], ["Në faqen e biznesit: Në printim", "current"], ["Ndryshim nga faqja e biznesit", "done"]]);
+    // B11 (2026-12-12): the change recorded after the status was shown below the current step, as if it came later.
+    expect(steps.map(s => [s.label.split(" · ")[0], s.state])).toEqual([["Krijuar", "done"], ["Ndryshim nga faqja e biznesit", "done"], ["Në faqen e biznesit: Në printim", "current"]]);
     expect(Object.values(offer).every(d => d.provenance.businessId === LAB_BUSINESS && !d.provenance.partial)).toBe(true);
   });
 
@@ -166,4 +168,89 @@ it("takes the one uncontained component as the root when the named root is missi
   expect(one.ok && one.surface.root).toBe("m");
   const two = composedSurface({ root: "missing", components: [{ id: "p", type: "prose", text: "Muaji." }, { id: "m", type: "metric", data: "month_orders", delta: true }] }, LAB_OFFER, LAB_BUSINESS);
   expect(two.ok && two.surface.components[0]).toEqual({ id: "root_stack", type: "stack", direction: "vertical", children: ["p", "m"] });
+});
+
+describe("acceptance remediation (2026-12-12): every part of a result, order path and labels", () => {
+  const scalar = (currency: string, value: number): Dataset => ({ shape: "scalar", provenance: { reader: "assistant.reader.analytics", businessId: LAB_BUSINESS, generatedAt: "2026-12-12T00:39:00Z", timezone: "Europe/Tirane", partial: false },
+    label: "Vlera e porosive, 1 dhjetor 2026 – 12 dhjetor 2026", unit: "money", currency, value });
+  const ranking = (currency: string): Dataset => ({ shape: "records", provenance: { reader: "assistant.reader.analytics", businessId: LAB_BUSINESS, generatedAt: "2026-12-12T00:39:00Z", partial: false },
+    label: "Vlera e produkteve", entity: "product", total: 2, fields: [{ key: "name", label: "Produkti", type: "text" }, { key: "value", label: "Vlera", type: "money", currency }],
+    rows: [1, 2].map(n => ({ handle: `r${n}`, id: `5e7e7e7e-0000-4000-8000-0000000003${currency === "ALL" ? 1 : 2}${n}`, values: { name: n === 1 ? "A" : "B", value: 15 - 5 * n } })) });
+  const offer = { an_all: scalar("ALL", 56950), an_eur: scalar("EUR", 363), rk_all: ranking("ALL"), rk_eur: ranking("EUR") };
+  const parts = { an_all: ["an_eur"], an_eur: ["an_all"], rk_all: ["rk_eur"], rk_eur: ["rk_all"] };
+  const composition = (root: string, components: Record<string, unknown>[]) => ({ root, components });
+
+  it("a metric bound alone at the root becomes a stack of every part; the result says which were added", () => {
+    const made = composedSurface(composition("v", [{ id: "v", type: "metric", data: "an_all", delta: false }]), offer, LAB_BUSINESS, t => t, {}, parts);
+    if (!made.ok) throw new Error(JSON.stringify(made.issues));
+    expect(Object.keys(made.surface.data).sort()).toEqual(["an_all", "an_eur"]);
+    expect(made.completed).toEqual(["an_eur"]);
+    expect(made.surface.components.find(c => c.id === made.surface.root)).toMatchObject({ type: "stack" });
+  });
+
+  it("a ranking of one currency gets the other's ranking with its own rows, never the first one's handles", () => {
+    const made = composedSurface(composition("root", [{ id: "root", type: "stack", direction: "vertical", children: ["t"] },
+      { id: "t", type: "comparison", data: "rk_all", rows: ["r1", "r2"], fields: ["value"] }]), offer, LAB_BUSINESS, t => t, {}, parts);
+    if (!made.ok) throw new Error(JSON.stringify(made.issues));
+    const copy = made.surface.components.find(c => "data" in c && c.data === "rk_eur") as { type: string; rows: string[] };
+    expect(copy).toMatchObject({ type: "comparison", rows: ["r1", "r2"] });
+    expect(made.surface.data.rk_eur).toBeDefined();
+  });
+
+  it("with no room beside it, the bound part and the added one share one stack in its place", () => {
+    const children = Array.from({ length: 12 }, (_, i) => `p${i}`);
+    const made = composedSurface(composition("root", [{ id: "root", type: "stack", direction: "vertical", children: [...children.slice(0, 11), "v"] },
+      ...children.slice(0, 11).map(id => ({ id, type: "prose", text: "Tekst." })), { id: "v", type: "metric", data: "an_eur", delta: false }]), offer, LAB_BUSINESS, t => t, {}, parts);
+    if (!made.ok) throw new Error(JSON.stringify(made.issues));
+    const root = made.surface.components.find(c => c.id === "root") as { children: string[] };
+    expect(root.children).toHaveLength(12);
+    expect(made.surface.components.find(c => c.id === root.children[11])).toMatchObject({ type: "stack", children: ["v", expect.any(String)] });
+    expect(Object.keys(made.surface.data).sort()).toEqual(["an_all", "an_eur"]);
+  });
+
+  it("history and copy text keep every part, the coverage notes and the incomplete mark", () => {
+    const uncovered: Dataset = { ...scalar("ALL", 56950), previousNote: "Pa krahasim: periudha e mëparshme nuk mbulohet nga të dhënat (e panjohur, jo zero).",
+      note: "Të dhënat nisin brenda periudhës.", provenance: { ...scalar("ALL", 0).provenance, partial: true } } as Dataset;
+    const made = composedSurface(composition("v", [{ id: "v", type: "metric", data: "an_all", delta: true }]), { ...offer, an_all: uncovered }, LAB_BUSINESS, t => t, {}, parts);
+    if (!made.ok) throw new Error(JSON.stringify(made.issues));
+    const stored = parseBlocks(JSON.parse(JSON.stringify([made.surface])));
+    expect(stored).toHaveLength(1);
+    const text = formatOwnerReply("Vlera.", stored as Parameters<typeof formatOwnerReply>[1], LAB_BUSINESS).message;
+    expect(text).toMatch(/56[^\n]*ALL[^\n]*nisin brenda periudhës[^\n]*Pa krahasim/);
+    expect(text).toMatch(/363[^\n]*EUR/);
+    expect(text).toContain("Të dhëna të paplota.");
+  });
+
+  it("a changed period read again shows every currency of the new read, never one as the whole", () => {
+    const read = [scalar("ALL", 1), scalar("EUR", 2), scalar("USD", 3), ranking("EUR")];
+    expect(matching(offer.an_all, read)).toBe(read[0]);
+    expect(otherCurrencies(offer.an_all, read)).toEqual([read[1], read[2]]);
+    expect(otherCurrencies({ ...offer.an_all, currency: undefined } as Dataset, read)).toEqual([]);
+  });
+
+  it("offers the parts of one analytics reading together or not at all, and records them", () => {
+    const into: Record<string, Dataset> = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`x${i}`, scalar("ALL", i)]));
+    const turn = { parts: {} as Record<string, string[]> };
+    const read = { status: "read" as const, complete: true, facts: [{ class: "verified" as const, at: null }], datasets: { an_all: offer.an_all, an_eur: offer.an_eur } };
+    collectDatasets("analytics", read, LAB_BUSINESS, into, undefined, turn);
+    expect(Object.keys(into)).toHaveLength(7); // one more would fit, two do not: neither is offered alone
+    const room: Record<string, Dataset> = {};
+    collectDatasets("analytics", read, LAB_BUSINESS, room, undefined, turn);
+    expect(Object.keys(room).sort()).toEqual(["an_all", "an_eur"]);
+    expect(turn.parts).toEqual({ an_all: ["an_eur"], an_eur: ["an_all"] });
+    expect(describeOffer(room, new Set(), turn.parts)).toEqual([expect.objectContaining({ id: "an_all", currency: "ALL", partsWith: ["an_eur"] }), expect.objectContaining({ id: "an_eur", currency: "EUR", partsWith: ["an_all"] })]);
+  });
+
+  it("orders the path by the moment itself, whatever its written form, and dates it in the business's zone (B11)", () => {
+    const cite = { type: "order", id: "5e7e7e7e-0000-4000-8000-000000000207", label: "Porosia #7" };
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("order_detail", { status: "read", complete: true, facts: [
+      // Created late on 10 December in Tirana (23:30 UTC is 00:30 on the 11th there); the change is written as PostgreSQL writes it.
+      { class: "verified", at: null, cite, values: { number: 7, items: [], createdAt: "2026-12-10T23:30:00Z", websiteStatus: { label: "Në printim", at: "2026-12-11T09:00:00+00:00" } } },
+      { class: "verified", at: "2026-12-11 08:00:00+00", cite, values: { change: "accepted", by: "website", fields: [] } }] }, LAB_BUSINESS, offer, undefined, { timezone: "Europe/Tirane" });
+    const timeline = offer.order7_timeline as Extract<Dataset, { shape: "steps" }>;
+    expect(timeline.steps.map(s => [s.label, s.state])).toEqual([["Krijuar · 11 dhjetor 2026", "done"], [expect.stringContaining("Ndryshim nga faqja e biznesit"), "done"],
+      [expect.stringContaining("Në printim"), "current"]]);
+    expect(timeline.provenance.timezone).toBe("Europe/Tirane");
+  });
 });

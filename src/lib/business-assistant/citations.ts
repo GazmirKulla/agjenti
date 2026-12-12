@@ -1,6 +1,7 @@
 import type { MetricsBlock } from "./blocks";
 import { MAX_METRICS } from "./blocks";
 import type { EvidenceClass, ReaderTurn } from "./readers";
+import { formatValue } from "@/lib/presentation/format";
 
 /** How each evidence class is named to the owner beside its source. Display labels only. */
 const CLASS_LABEL: Record<EvidenceClass, string> = {
@@ -54,4 +55,18 @@ export function applyCitations(message: string, turn: ReaderTurn, shown: string[
   const read = [...turn.citations.values()].slice(0, MAX_METRICS);
   return { message: text, shown: resolvedShown, block: read.length ? { type: "metrics", version: 1, title: "Burimet e lexuara", note: "Të lexuara për këtë përgjigje, jo të lidhura me fjali të veçanta.", items: read.map(item) } : null,
     cited: 0, fabricated, quoted };
+}
+
+/**
+ * Every currency of a result split by currency, from the server's own totals, for a reply that does not show them all:
+ * a text-only answer (by choice, a refused composition or surfaces off) or a surface that left a part out. Deterministic:
+ * nothing reads the reply's words, so a currency the text did not name is still in the reply, its history and its copy.
+ */
+export function currencyPartsBlock(turn: Pick<ReaderTurn, "readings">, bound: ReadonlySet<string>): MetricsBlock | null {
+  const missing = turn.readings.filter(r => !r.ids.length || r.ids.some(id => !bound.has(id)));
+  if (!missing.length) return null;
+  const items = missing.flatMap(r => r.totals.map(t => ({ label: `${r.label} · ${t.currency}`.slice(0, 200), value: null, note: formatValue(t.value, "money", t.currency) })))
+    .slice(0, MAX_METRICS);
+  return { type: "metrics", version: 1, title: "Vlerat sipas monedhës", items,
+    note: `Monedhat mbahen veç dhe nuk mblidhen.${missing.some(r => !r.complete) ? " Të dhëna të paplota: shih shënimet e përgjigjes." : ""}` };
 }

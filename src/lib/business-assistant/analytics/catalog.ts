@@ -94,7 +94,7 @@ export const METRICS = {
   },
   "orders.value": {
     status: "available", label: "Vlera e porosive", module: "orders", unit: "money", aggregation: "sum", additive: true,
-    about: "Sum of the stated totals of orders placed in the period, separately per currency (with delivery fee, after discount, as the order states). Order value, not money collected and not realized revenue.",
+    about: "Sum of the stated totals of orders placed in the period, separately per currency (every result is already split by currency, one part each; with delivery fee, after discount, as the order states). Order value, not money collected and not realized revenue.",
     source: "orders.total_amount per orders.currency, same orders as orders.count.",
     dimensions: [...TIME, "status", "customer", "channel"], filters: ["status", "customer_id", "channel", "currency"],
     evidence: "records", completeness: "Orders without a stated total are counted as without value and left out of the sum; in-progress period.", exclusions: ORDER_EXCLUSIONS,
@@ -115,7 +115,7 @@ export const METRICS = {
   },
   "items.value": {
     status: "available", label: "Vlera e produkteve në porosi", module: "orders", unit: "money", aggregation: "sum", additive: true,
-    about: "Value of the order lines per product (quantity × the unit price recorded on the line when it was written) in orders placed in the period, per currency. Before order discounts and without delivery fees, so it does not add up to order value; an order's discount or delivery is never spread over its products. Not money collected.",
+    about: "Value of the order lines per product (quantity × the unit price recorded on the line when it was written) in orders placed in the period, per currency (every result is already split by currency, one part each). Before order discounts and without delivery fees, so it does not add up to order value; an order's discount or delivery is never spread over its products. Not money collected.",
     source: "order_items.quantity * order_items.unit_amount, only for lines whose amount is in the order's currency (order_items.unit_currency, or for older lines no currency switch by the website); same lines as items.units. Never converted between currencies; today's catalog prices are not read.",
     dimensions: [...TIME, "product"], filters: ["status", "product_id", "customer_id", "channel", "currency"],
     evidence: "records", completeness: "Orders without recorded lines, lines without a unit price and lines priced in another currency than their order (the website priced the order again) are counted apart and left out: the value is then a lower bound, and the units of those lines are still in items.units.", exclusions: ORDER_EXCLUSIONS,
@@ -129,7 +129,7 @@ export const METRICS = {
   },
   "customers.ordering": {
     status: "available", label: "Klientë me porosi", module: "orders", unit: "count", aggregation: "distinct", additive: true,
-    about: "Distinct customers who placed an order in the period; customer_kind splits them into first_time (no earlier order placed) and returning (an order placed before the period).",
+    about: "Distinct customers who placed an order in the period; customer_kind splits them into first_time (no earlier order placed) and returning (an order placed before the period). The customers themselves, by name with their orders, are orders.count grouped by customer.",
     source: "distinct orders.customer_id of the orders counted by orders.count; returning when the customer has a counted order before the period start.",
     dimensions: ["customer_kind"], filters: ["status", "channel", "currency"],
     evidence: "records", completeness: "Orders without a customer are reported apart; a customer counts once however many orders.", exclusions: ORDER_EXCLUSIONS,

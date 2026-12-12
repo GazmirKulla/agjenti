@@ -69,10 +69,10 @@ describe("coverage", () => {
       { totals: [{ currency: null, n: 31, total: 31, value: 31 }], coveredFrom: "2026-12-05T00:00:00Z" } as Partial<RpcResult>, { totals: [] });
     const d = r.datasets[0].dataset as Extract<Dataset, { shape: "scalar" }>;
     expect(d.previous).toBeUndefined();
-    expect(d.note).toBe("Të dhënat nisin brenda periudhës.");
+    expect(d.note).toBe("Regjistrimet e plota nisin brenda periudhës.");
     const html = render(d, { type: "metric", delta: true });
     expect(html).not.toContain("%");
-    expect(html).toContain("Të dhënat nisin brenda periudhës.");
+    expect(html).toContain("Regjistrimet e plota nisin brenda periudhës.");
   });
 });
 

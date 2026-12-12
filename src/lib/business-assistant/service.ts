@@ -57,12 +57,12 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations } from "./citations";
+import { applyCitations, currencyPartsBlock } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer } from "./reader-datasets";
 import { interactionsOn, signQuery } from "./interaction-descriptor";
 import type { Surface } from "@/lib/presentation/protocol";
-import { surfacesEnabled } from "./report-surface";
+import { assistantDisplay } from "./report-surface";
 import {
   actions,
   fields,
@@ -252,9 +252,11 @@ type Planning = {
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
  * sent only on attempts that offer datasets.
  */
-const PRESENTATION_GUIDE = "Decide from the shape of the data you read, not from the wording: a value over time (series) reads best as a chart, a ranking or list of records as a table or ranked bars, parts of a whole as a status, several related totals as metrics side by side, an order's path as a timeline; show those with the matching component and short prose around it. "
+const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read: a value over time (series) reads best as a chart; a ranking as ranked bars (plot) or, with several fields, a table; two to four records compared on the same fields as a comparison; parts of a whole as a status; several related totals as metrics side by side; an order's path as a timeline; secondary detail in a collapsed section. "
+  + "When the owner asks for a form (a table, a chart, a list, side by side), use it if the data you read can hold it, and say so in prose when it cannot; never refuse a form the data supports. "
   + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
+  + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
   + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows.";
 
@@ -475,7 +477,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         uiContext: ui ? {...ui, selectedEntity: planning.selectedForModel} : undefined,
         history: planning.history,
         request: text,
-        ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : [])),
+        ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
           guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
         materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
         attemptsRemaining: 4 - attempt,
@@ -560,7 +562,7 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
     ...result,
     ...(reply
       ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
   };
 }
@@ -570,6 +572,14 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
  * then keeps its text and sources). Cite markers are resolved later with the message, so the check here runs on the
  * prose as written; any marker left unresolved is dropped by applyCitations, never shown.
  */
+/** The currency parts a reply would otherwise not show (citations.ts currencyPartsBlock). */
+function currencyParts(planning: Planning, surface: Surface | null) {
+  // A surface whose prose the references emptied is dropped when stored: then nothing of it counts as shown.
+  const kept = surface && surface.components.every(c => c.type !== "prose" || c.text);
+  const block = currencyPartsBlock(planning.readers, new Set(kept ? Object.keys(surface.data) : []));
+  return block ? [block] : [];
+}
+
 function composeReply(planning: Planning, proposal: Proposal): Surface | null {
   const raw = (proposal as { presentation?: unknown }).presentation;
   if (!planning.offered?.length) return null;
@@ -581,10 +591,11 @@ function composeReply(planning: Planning, proposal: Proposal): Surface | null {
     const signed = signQuery(planning.access.businessId, id, q.args);
     return signed ? [[id, signed]] : [];
   }));
-  const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId, t => t, queries);
+  const made = composedSurface(raw, planning.readers.datasets, planning.access.businessId, t => t, queries, planning.readers.parts);
   if (!made.ok) { // The first issue and where it is (a component path, never text), in the event's code alphabet.
     track("rejected", [made.issues[0].code, made.issues[0].at].filter(Boolean).join(":").replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80)); return null; }
-  track("composed");
+  // completed: the server added parts of a result the composition left out (codes only: how many, and whether the layout fell back).
+  track("composed", made.completed?.length ? `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` : undefined);
   return made.surface;
 }
 
@@ -851,7 +862,11 @@ export async function planRequest(
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
     readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
-    surfaces: await surfacesEnabled(createServiceSupabase(), access.businessId) };
+    surfaces: false };
+  const display = await assistantDisplay(createServiceSupabase(), access.businessId);
+  planning.surfaces = display.surfaces;
+  // Dates and read times of the datasets in the business's zone (the turn's planning zone follows the calendar).
+  planning.readers.timezone = display.timezone;
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
     timeout: 45_000,

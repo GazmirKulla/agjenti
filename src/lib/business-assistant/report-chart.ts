@@ -54,19 +54,20 @@ export async function orderChartReply(slug: string, query: ReportChartRequest, r
   try {
     const verify = async () => {
       const [business, reports, orders] = await Promise.all([
-        identity.db.from("businesses").select("id,timezone").eq("id", businessId).maybeSingle(),
+        identity.db.from("businesses").select("id,timezone,created_at").eq("id", businessId).maybeSingle(),
         identity.db.rpc("current_user_module_allowed", { p_business: businessId, p_module: "reports" }),
         identity.db.rpc("current_user_module_allowed", { p_business: businessId, p_module: "orders" }),
       ]);
       if (business.error || !business.data || reports.error || reports.data !== true || orders.error || orders.data !== true)
         throw new AssistantError("Raportet dhe porositë duhet të jenë aktive dhe të autorizuara për këtë biznes.");
-      return business.data.timezone;
+      return business.data as { timezone: string; created_at?: string | null };
     };
-    const timezone = await verify();
+    const business = await verify();
+    const timezone = business.timezone;
     let report;
     try { report = await loadBusinessReport(businessId, query.range); }
     catch { throw new AssistantError("Raporti nuk u ngarkua. Provo përsëri."); }
-    if (await verify() !== timezone || report.timezone !== timezone || !report.generatedAt)
+    if ((await verify()).timezone !== timezone || report.timezone !== timezone || !report.generatedAt)
       throw new AssistantError("Raporti nuk mund të verifikohet për zonën kohore të biznesit. Rifresko dhe provo përsëri.");
     const summary = summarize(report.days, query.range, "orders");
     const chart = metricChart(summary, "Porosi të krijuara", report.timezone, query.kind);
@@ -74,7 +75,9 @@ export async function orderChartReply(slug: string, query: ReportChartRequest, r
     const text = `${summary.total} porosi të krijuara në ${query.range} ditët e fundit. Kontrolluar: ${shortDateTime(report.generatedAt, report.timezone)}. Mund ta shohësh edhe për ${others} ditë.`;
     // With the business's switch on, the composed report (totals against the period before, then the chart); off,
     // and for any surface that does not validate, the version 1 chart.
-    const surface = await surfacesEnabled(identity.db, businessId) ? orderReportSurface(businessId, { ...report, generatedAt: report.generatedAt }, query.range, query.kind) : null;
+    // Coverage as the analytics reader has it: the business's records begin when it was created (messages imported from
+    // before that are not counted against a period the business did not exist in).
+    const surface = await surfacesEnabled(identity.db, businessId) ? orderReportSurface(businessId, { ...report, generatedAt: report.generatedAt, coveredFrom: business.created_at ?? null }, query.range, query.kind) : null;
     if (surface) {
       const reply = blockReply(text, [surface], businessId);
       if (reply.blocks.length) return { reportChart: true, ...reply };

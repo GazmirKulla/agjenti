@@ -67,6 +67,29 @@ export function countedPeriodLabel(period: ResolvedPeriod) {
 }
 const bucketLabel = (group: string, key: string) => group === "month" ? monthLabel(key) : group === "week" ? `java e ${dayLabel(key)}` : dayLabel(key);
 
+/**
+ * The subset a query counted, said in its label: a filter the owner asked for (a currency, a status, a channel …) is
+ * part of what the number means, so a total "in ALL" or "of confirmed orders" never reads as the whole. Codes are shown
+ * as the server keeps them; a customer or product filter says only that it is one.
+ */
+export function scopeLabel(args: AnalyticsArgs): string {
+  const parts = [args.currency && `vetëm ${args.currency}`, args.status && `statusi ${args.status}`, args.channel && `kanali ${args.channel}`,
+    args.customer_id && "një klient", args.product_id && "një produkt", args.question_status && `pyetjet ${args.question_status}`,
+    args.booking_status && `rezervimet ${args.booking_status}`, args.lead_status && `interesi ${args.lead_status}`].filter(Boolean);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
+
+/**
+ * A time bucket as it is shown beside its period's other buckets. Compared with the period before, each position
+ * names both dates, since the earlier value belongs to its own date, not to this one; a bucket still under way says
+ * "deri tani" and one not reached yet says so, so a future date is never read as observed.
+ */
+function seriesCategoryLabel(group: string, key: string, at: { previousKey?: string; partial?: boolean; future?: boolean }) {
+  const label = bucketLabel(group, key);
+  const state = at.future ? " (ende pa ardhur)" : at.partial ? " (deri tani)" : "";
+  return `${label}${state}${at.previousKey ? ` · më parë ${bucketLabel(group, at.previousKey)}` : ""}`.slice(0, 200);
+}
+
 const datasetId = (parts: unknown) => `an_${createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 16)}`;
 const protocolUnit = (def: AvailableMetric) => def.unit === "money" || def.unit === "money_average" ? "money" as const : "count" as const;
 const isMoney = (def: AvailableMetric) => protocolUnit(def) === "money";
@@ -183,22 +206,26 @@ export function buildResult(input: { metric: MetricKey; def: AvailableMetric; ar
     ...(Object.keys(gaps).length ? { gaps } : {}),
     ...(currentCoverage !== "complete" || (previousCoverage && previousCoverage !== "complete") ? { coverage: { recordsFrom: dayIn(coveredFrom, current.timezone), current: currentCoverage,
       ...(previousCoverage ? { previous: previousCoverage } : {}),
-      meaning: "before recordsFrom nothing is recorded: unknown, not zero; a partly covered period counts only its covered days" } } : {}),
+      meaning: "recordsFrom is when the records are known to be complete (the business's start on Agjenti, or later for what this metric reads); before it a value is unknown, not zero, even where history imported from a channel exists, since that history may be partial; a period not covered whole is never compared" } } : {}),
   };
 
   // Only a comparable period before reaches the datasets: a change shown from an uncovered or partly covered period would mislead.
   const datasets = buildDatasets({ metric, def, args, period, current, previous: comparable ? previous : undefined, currentCoverage, businessId, ranked,
+    ...(previous && period.previous && !comparable && currentCoverage !== "none" ? { uncompared: previousCoverage !== "complete" ? previousCoverage : "complete" as Coverage } : {}),
     complete: !reasons.some(r => r.startsWith("gap:")) && currentCoverage === "complete" });
   return { fact, complete: !reasons.length, reasons, datasets, mainId: datasets[0]?.id ?? datasetId([businessId, args, period.current.from]) };
 }
 
 function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: AnalyticsArgs; period: ResolvedPeriod; current: RpcResult; previous?: RpcResult; currentCoverage: Coverage; businessId: string;
-  ranked: Map<string | null, { shown: Ranked[]; tieAtCut: boolean; of: number }>; complete: boolean }): AnalyticsDataset[] {
+  ranked: Map<string | null, { shown: Ranked[]; tieAtCut: boolean; of: number }>; complete: boolean; uncompared?: Coverage }): AnalyticsDataset[] {
   const { def, args, period, current, businessId, ranked, previous } = input;
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
   const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete };
   // A metric read by the model from conversations says so wherever it is shown, not only in the fact.
-  const title = `${def.label}${def.evidence === "ai_reading" ? " (interpretim i AI)" : ""}, ${countedPeriodLabel(period)}`.slice(0, 200);
+  const title = `${def.label}${def.evidence === "ai_reading" ? " (interpretim i AI)" : ""}${scopeLabel(args)}, ${countedPeriodLabel(period)}`.slice(0, 200);
+  // Asked to compare, but the records do not cover both periods: the reason goes with the number, and there is no change.
+  const uncompared = input.uncompared ? { previousNote: input.uncompared === "none" ? "Pa krahasim: periudha e mëparshme është para regjistrimeve të plota (e panjohur, jo zero)."
+    : input.uncompared === "partial" ? "Pa krahasim: regjistrimet e plota mbulojnë vetëm një pjesë të periudhës së mëparshme." : "Pa krahasim: regjistrimet e plota nisin brenda kësaj periudhe." } : {};
   const out: AnalyticsDataset[] = [];
   const push = (currency: string | null, dataset: unknown) => {
     const parsed = Dataset.safeParse(dataset);
@@ -208,15 +235,15 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   const currencies = money ? [...new Set([...current.totals.map(t => t.currency), ...(previous?.totals.map(t => t.currency) ?? [])])].sort() : [null];
   if (!group) {
     if (input.currentCoverage === "none") {
-      push(null, { shape: "scalar", provenance, label: title, unit, value: null, note: "Nuk ka të dhëna të regjistruara për këtë periudhë." });
+      push(null, { shape: "scalar", provenance, label: title, unit, value: null, note: "Para regjistrimeve të plota të biznesit: vlera nuk dihet (jo zero)." });
       return out;
     }
     if (!currencies.length) push(null, { shape: "scalar", provenance, label: title, unit, value: null, note: "Asnjë vlerë në këtë periudhë." });
     for (const currency of currencies) {
       const value = money ? current.totals.find(t => t.currency === currency)?.value ?? null : current.totals[0]?.value ?? 0;
       const prev = previous ? (money ? previous.totals.find(t => t.currency === currency)?.value ?? null : previous.totals[0]?.value ?? 0) : undefined;
-      push(currency, { shape: "scalar", provenance, label: title, unit, ...(currency ? { currency } : {}), value, ...(prev !== undefined ? { previous: prev } : {}),
-        ...(input.currentCoverage === "partial" ? { note: "Të dhënat nisin brenda periudhës." } : {}) });
+      push(currency, { shape: "scalar", provenance, label: title, unit, ...(currency ? { currency } : {}), value, ...(prev !== undefined ? { previous: prev } : uncompared),
+        ...(input.currentCoverage === "partial" ? { note: "Regjistrimet e plota nisin brenda periudhës." } : {}) });
     }
     return out;
   }
@@ -226,8 +253,12 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
       const prevRows = previous?.groups?.filter(r => r.currency === currency) ?? [];
       const prevValues = rows.map((_, i) => prevRows[i]?.value ?? null);
       if (rows.some(r => r.value !== null && r.value < 0) || prevValues.some(v => v !== null && v < 0)) continue;
+      // Buckets after the bucket in progress have not happened yet (the SQL gives them no value).
+      const today = Temporal.Instant.from(period.now).toZonedDateTimeISO(period.timezone).toPlainDate().toString();
       push(currency, { shape: "series", provenance, label: title, unit, ...(currency ? { currency } : {}),
-        categories: rows.map(r => ({ key: `d${(r.key ?? "").replaceAll("-", "")}`, label: bucketLabel(group, r.key ?? "") })),
+        categories: rows.map((r, i) => ({ key: `d${(r.key ?? "").replaceAll("-", "")}`, label: seriesCategoryLabel(group, r.key ?? "", {
+          partial: r.partial === true, future: r.value === null && (r.key ?? "") > today,
+          ...(previous && prevRows[i]?.key ? { previousKey: prevRows[i].key ?? undefined } : {}) }) })),
         series: [{ key: "current", label: countedPeriodLabel(period), values: rows.map(r => r.value) },
           ...(previous && period.previous ? [{ key: "previous", label: periodLabel(period.previous.firstDay, period.previous.lastDay), tone: "muted", values: prevValues }] : [])] });
     }

@@ -103,9 +103,40 @@ describe("the result the planner reads and the datasets presentation binds", () 
       { totals: [{ currency: null, n: 4, total: 4, value: 4 }], groups: [day("2026-12-06", 4), day("2026-12-07", 0), day("2026-12-08", 0)] });
     expect(r.fact.groups).toMatchObject({ step: "day", buckets: 3, first: "2026-12-09", last: "2026-12-11", series: [{ values: [1, 0, 2], previous: [4, 0, 0] }], previousFirst: "2026-12-06" });
     const series = r.datasets[0].dataset;
-    expect(series).toMatchObject({ shape: "series", categories: [{ key: "d20261209", label: "9 dhjetor 2026" }, { key: "d20261210" }, { key: "d20261211" }],
+    expect(series).toMatchObject({ shape: "series", categories: [{ key: "d20261209", label: "9 dhjetor 2026 · më parë 6 dhjetor 2026" }, { key: "d20261210" }, { key: "d20261211" }],
       series: [{ key: "current", values: [1, 0, 2] }, { key: "previous", tone: "muted", values: [4, 0, 0] }] });
     expect(Dataset.safeParse(series).success).toBe(true);
+  });
+
+  it("a week compared with the last: future days say they have not come, today says so far, and each point names the earlier date (B17)", () => {
+    // Friday 11 December: Saturday and Sunday have not come; the SQL gives them no value.
+    const day = (key: string, value: number | null, partial = false) => ({ key, currency: null, n: value ?? 0, total: value, value, partial });
+    const r = build({ metric: "orders.count", period: "this_week", group_by: "day", compare: "previous_period" },
+      { totals: [{ currency: null, n: 21, total: 21, value: 21 }], groups: [day("2026-12-07", 3), day("2026-12-08", 7), day("2026-12-09", 7), day("2026-12-10", 3),
+        day("2026-12-11", 1, true), day("2026-12-12", null), day("2026-12-13", null)] },
+      { totals: [{ currency: null, n: 12, total: 12, value: 12 }], groups: ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"].map(k => day(k, 2)) });
+    const series = r.datasets[0].dataset as { categories: { label: string }[]; series: { key: string; values: (number | null)[] }[] };
+    expect(series.categories.map(c => c.label)).toEqual([
+      "7 dhjetor 2026 · më parë 30 nëntor 2026", "8 dhjetor 2026 · më parë 1 dhjetor 2026", "9 dhjetor 2026 · më parë 2 dhjetor 2026", "10 dhjetor 2026 · më parë 3 dhjetor 2026",
+      "11 dhjetor 2026 (deri tani) · më parë 4 dhjetor 2026", "12 dhjetor 2026 (ende pa ardhur) · më parë 5 dhjetor 2026", "13 dhjetor 2026 (ende pa ardhur) · më parë 6 dhjetor 2026"]);
+    // A future day is never drawn as observed: it has no current value.
+    expect(series.series[0].values.slice(5)).toEqual([null, null]);
+    expect(Dataset.safeParse(series).success).toBe(true);
+  });
+
+  it("asked to compare with a period the records do not cover: no previous value, the reason in its place", () => {
+    const r = build({ metric: "orders.count", period: "this_month", compare: "previous_period" },
+      { totals: [{ currency: null, n: 31, total: 31, value: 31 }] }, { totals: [{ currency: null, n: 0, total: 0, value: 0 }] }, "2026-11-15T11:58:00Z");
+    const scalar = r.datasets[0].dataset as { previous?: number; previousNote?: string };
+    expect(scalar.previous).toBeUndefined();
+    expect(scalar.previousNote).toContain("vetëm një pjesë");
+  });
+
+  it("names the subset a filter counted in the label, so it never reads as the whole", () => {
+    const r = build({ metric: "orders.value", period: "this_month", currency: "ALL", status: "confirmed" }, { totals: [{ currency: "ALL", n: 3, total: 4000, value: 4000 }] });
+    expect((r.datasets[0].dataset as { label: string }).label).toMatch(/^Vlera e porosive \(vetëm ALL, statusi confirmed\), /);
+    const whole = build({ metric: "orders.value", period: "this_month" }, { totals: [{ currency: "ALL", n: 3, total: 4000, value: 4000 }] });
+    expect((whole.datasets[0].dataset as { label: string }).label).toMatch(/^Vlera e porosive, /);
   });
 
   it("a money series is one dataset per currency", () => {
@@ -145,7 +176,7 @@ describe("the result the planner reads and the datasets presentation binds", () 
     const none = build({ metric: "orders.count", period: "last_month" }, { totals: [] }, undefined, "2026-12-05T10:00:00Z");
     expect(none.reasons).toEqual(["coverage_none"]);
     expect(none.fact).toMatchObject({ total: null, coverage: { recordsFrom: "2026-12-05", current: "none" } });
-    expect(none.datasets[0].dataset).toMatchObject({ shape: "scalar", value: null, note: expect.stringContaining("Nuk ka të dhëna") });
+    expect(none.datasets[0].dataset).toMatchObject({ shape: "scalar", value: null, note: expect.stringContaining("nuk dihet (jo zero)") });
     expect(none.datasets[0].dataset.provenance.partial).toBe(true);
     // A previous period wholly before the records: unknown total, no change.
     const before = build({ metric: "orders.count", period: "this_month", compare: "previous_period" }, { totals: [{ currency: null, n: 3, total: 3, value: 3 }] }, { totals: [] }, "2026-11-30T23:00:00Z");

@@ -164,16 +164,94 @@ function withOptionalFields(raw: unknown): unknown {
 /** The answer call's contract: the primitives that bind data and lay out prose, without free figures. */
 export const answerContract = (offer: Offer) => compositionContract(offer, { figure: false });
 
+/** The component a dataset is shown with when the server places it itself (a part the composition left out, or the
+ * fallback): the one primitive that holds its shape whole. */
+export function defaultComponent(id: string, data: string, dataset: Dataset): Component {
+  switch (dataset.shape) {
+    case "scalar": return { id, type: "metric", data, delta: dataset.previous !== undefined && dataset.previous !== null };
+    case "series": return { id, type: "chart", data, kind: "line" };
+    case "distribution": return { id, type: "status", data };
+    case "records": return { id, type: "table", data, fields: dataset.fields.map(f => f.key) };
+    case "steps": return { id, type: "timeline", data };
+    case "graph": return { id, type: "diagram", data };
+  }
+}
+
+/**
+ * Completeness (deterministic, no model): the parts of one result (an analytics reading split by currency) are shown
+ * together. For each component bound to a part whose other parts nothing binds, the same component is added beside it
+ * for each missing part, so "56 950 ALL" is never shown alone as the whole when the result also holds "363 EUR". A
+ * subset is legitimate only when it was read as one (the query's own filter, e.g. currency ALL, which yields no other
+ * parts and says so in the dataset's label). Row handles belong to one dataset, so a copy shows the part's own rows.
+ * Returns the components and the parts it added.
+ */
+export function completeParts(root: string, components: Component[], offer: Offer, parts: Record<string, string[]>): { root: string; components: Component[]; added: string[] } {
+  const out = components.map(c => ({ ...c })) as Component[];
+  const bound = new Set(out.flatMap(c => "data" in c ? [c.data] : []));
+  const ids = new Set(out.map(c => c.id));
+  const fresh = (base: string) => { let k = base.slice(0, 44), n = 2; while (ids.has(k)) k = `${base.slice(0, 40)}_${n++}`; ids.add(k); return k; };
+  const added: string[] = [];
+  let top = root;
+  for (const c of [...out]) {
+    if (!("data" in c)) continue;
+    const missing = (parts[c.data] ?? []).filter(p => !bound.has(p) && offer[p] && offer[p].shape === offer[c.data]?.shape);
+    if (!missing.length) continue;
+    const copies = missing.map(p => {
+      bound.add(p); added.push(p);
+      const id = fresh(`${c.id}_part`);
+      const d = offer[p];
+      // The part's own leading rows, as many as the original compares (its handles name the other part's records).
+      if (c.type === "comparison") return d.shape === "records" && d.rows.length >= 2 ? { ...c, id, data: p, rows: d.rows.slice(0, Math.max(2, c.rows.length)).map(r => r.handle) }
+        : defaultComponent(id, p, d);
+      if (c.type === "table" || c.type === "plot") { const { rows: _rows, ...rest } = c; void _rows; return { ...rest, id, data: p }; }
+      return { ...c, id, data: p };
+    }) as Component[];
+    out.push(...copies);
+    const group = [c.id, ...copies.map(x => x.id)];
+    const parent = out.find(x => "children" in x && x.children.includes(c.id)) as Extract<Component, { children: string[] }> | undefined;
+    if (parent && parent.children.length + copies.length <= LIMITS.children) {
+      const at = parent.children.indexOf(c.id);
+      parent.children = [...parent.children.slice(0, at + 1), ...copies.map(x => x.id), ...parent.children.slice(at + 1)];
+    } else {
+      // No room beside it (or it is the root): it and its parts become one vertical stack in its place.
+      const stack = { id: fresh(`${c.id}_parts`), type: "stack", direction: "vertical", children: group } as Component;
+      out.push(stack);
+      if (parent) parent.children = parent.children.map(x => x === c.id ? stack.id : x);
+      else if (top === c.id) top = stack.id;
+    }
+  }
+  return { root: top, components: out, added };
+}
+
 /**
  * A model's composition on the answer call, made into a surface for this business. The raw output is untrusted: it
  * is checked against this turn's contract, given only the datasets it binds, marked narrative when it carries prose,
  * and passes readSurface whole or not at all. `prose` lets the caller turn cite markers into references first.
  */
-export function composedSurface(raw: unknown, offer: Offer, businessId: string, prose: (texts: string[]) => string[] = t => t, queries: Record<string, QueryDescriptor> = {}):
-  { ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] } {
+export function composedSurface(raw: unknown, offer: Offer, businessId: string, prose: (texts: string[]) => string[] = t => t, queries: Record<string, QueryDescriptor> = {},
+  parts: Record<string, string[]> = {}):
+  ({ ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] }) & { completed?: string[]; fallback?: boolean } {
   const parsed = answerContract(offer).safeParse(withOptionalFields(raw));
   if (!parsed.success) return { ok: false, issues: [{ code: "contract" }] };
-  const candidate = surfaceFromComposition(normalizeLayout(parsed.data as { root: string; components: Record<string, unknown>[] }), offer);
+  const laid = surfaceFromComposition(normalizeLayout(parsed.data as { root: string; components: Record<string, unknown>[] }), offer);
+  const complete = completeParts(laid.root, laid.components, offer, parts);
+  const candidate: Surface = { ...laid, root: complete.root, components: complete.components };
+  const made = finishSurface(candidate, offer, businessId, prose, queries);
+  if (made.ok || !complete.added.length) return { ...made, ...(complete.added.length ? { completed: complete.added } : {}) };
+  // The parts added made the layout invalid (too many components, too deep): the same prose and every bound part, each
+  // with its own primitive, in one stack. Accurate, and still no model call; failing that, the reply keeps its text.
+  const bound = [...new Set(complete.components.flatMap(c => "data" in c ? [c.data] : []))];
+  const texts = laid.components.filter((c): c is Extract<Component, { type: "prose" }> => c.type === "prose");
+  const fallback: Surface = { ...laid, root: "root", components: [
+    { id: "root", type: "stack", direction: "vertical", children: [...texts.map((_, i) => `p${i + 1}`), ...bound.map((_, i) => `d${i + 1}`)] },
+    ...texts.map((t, i) => ({ id: `p${i + 1}`, type: "prose" as const, text: t.text })),
+    ...bound.map((data, i) => defaultComponent(`d${i + 1}`, data, offer[data])),
+  ] };
+  return { ...finishSurface(fallback, offer, businessId, prose, {}), completed: complete.added, fallback: true };
+}
+
+function finishSurface(candidate: Surface, offer: Offer, businessId: string, prose: (texts: string[]) => string[], queries: Record<string, QueryDescriptor>):
+  { ok: true; surface: Surface } | { ok: false; issues: SurfaceIssue[] } {
   const proseAt = candidate.components.flatMap((c, i) => c.type === "prose" ? [i] : []);
   const texts = prose(proseAt.map(i => (candidate.components[i] as { text: string }).text));
   proseAt.forEach((at, n) => { (candidate.components[at] as { text: string }).text = texts[n]; });

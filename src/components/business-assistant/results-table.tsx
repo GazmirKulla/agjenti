@@ -21,17 +21,25 @@ function Rows({ block, rows }: { block: TableBlock; rows: TableRow[] }) {
   </div>;
 }
 
+/** A count with its noun in the right number ("1 rresht", "2 rreshta"): display labels only. */
+const rows = (n: number) => `${n} ${n === 1 ? "rresht" : "rreshta"}`;
+const results = (n: number) => `${n} ${n === 1 ? "rezultat" : "rezultate"}`;
+
+/** The header count: shown rows against all matches ("10 nga 28"), never a count that reads as the whole. */
+export function resultsCount(shown: number, total: number | null) {
+  return total === null ? rows(shown) : total > shown ? `${shown} nga ${total}` : results(total);
+}
+
 export function Results({ block }: { block: TableBlock }) {
   const [expanded, setExpanded] = useState(false);
-  // Shown rows against all matches: "10 nga 28" when fewer are shown than exist, never a count that reads as the whole.
-  const count = block.total === null ? `${block.rows.length} rreshta` : block.total > block.rows.length ? `${block.rows.length} nga ${block.total}` : `${block.total} rezultate`;
+  const count = resultsCount(block.rows.length, block.total);
   const remainder = block.partial || (block.total !== null && block.total > block.rows.length);
-  const note = [remainder && `Në këtë përgjigje janë përfshirë ${block.rows.length} rreshta.`, block.note].filter(Boolean).join(" ");
+  const note = [remainder && `Në këtë përgjigje ${block.rows.length === 1 ? "është përfshirë 1 rresht" : `janë përfshirë ${block.rows.length} rreshta`}.`, block.note].filter(Boolean).join(" ");
   return <section className="assistant-block" aria-label={block.title}>
     <header><h3>{block.title}</h3><small>{count}</small></header>
     {block.rows.length > 0 && <Rows block={block} rows={block.rows.slice(0, 5)} />}
     {note && <small>{note}</small>}
-    {block.rows.length > 5 && <button type="button" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Shiko të gjitha ({block.rows.length}) →</button>}
+    {block.rows.length > 5 && <button type="button" aria-haspopup="dialog" onClick={() => setExpanded(true)}>{block.total !== null && block.total > block.rows.length ? `Shiko të ${block.rows.length} rreshtat e përfshirë` : `Shiko të gjitha (${block.rows.length})`} →</button>}
     {expanded && <Modal title={block.title} subtitle={count} onClose={() => setExpanded(false)}>
       <Rows block={block} rows={block.rows} />{note && <p>{note}</p>}
     </Modal>}

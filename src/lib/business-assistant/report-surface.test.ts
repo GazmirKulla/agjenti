@@ -65,3 +65,30 @@ it("renders in the Assistant's message with the shared chart, and the caption wi
   expect(html).toContain("+100%");
   expect(html).not.toContain("Mesazhe hyrëse (7 ditë): 35");
 });
+
+it("compares only periods the records cover: a business created inside them gets no change, and days before it no value (Zana, 2026-12-12: +7938.7%)", () => {
+  // 14 days from 12 Nov; the business exists from 20 Nov 10:00 UTC (11:00 in Tirana), inside the current 7 days.
+  const created = { ...report, coveredFrom: "2026-11-20T10:00:00Z" };
+  const surface = orderReportSurface(business, created, 7, "line")!;
+  expect(surface).not.toBeNull();
+  const orders = surface.data.orders as { previous?: number; note?: string; value: number | null; provenance: { partial: boolean } };
+  expect(orders.previous).toBeUndefined();
+  expect(orders.note).toContain("20 nëntor 2026");
+  expect(orders.provenance.partial).toBe(true);
+  expect(surface.components.filter(c => c.type === "metric").every(c => (c as { delta: boolean }).delta === false)).toBe(true);
+  // Days 19.11 and before (the first one of the current 7 is 19.11) are unknown, not 0.
+  const series = surface.data.daily_orders as { series: { values: (number | null)[] }[] };
+  expect(series.series[0].values[0]).toBeNull();
+  expect(series.series[0].values.slice(1).every(v => v === 2)).toBe(true);
+  const reply = blockReply("Porositë.", [surface], business);
+  expect(reply.message).not.toContain("nga periudha e mëparshme");
+  expect(reply.message).toContain("nuk dihen (nuk janë zero), edhe kur ka histori të importuar");
+});
+
+it("a business that existed through both periods is compared as before; with no records in the period the value is unknown", () => {
+  const old = orderReportSurface(business, { ...report, coveredFrom: "2026-01-01T00:00:00Z" }, 7, "line")!;
+  expect((old.data.orders as { previous?: number }).previous).toBe(7);
+  const none = orderReportSurface(business, { ...report, coveredFrom: "2026-12-01T00:00:00Z" }, 7, "line")!;
+  expect((none.data.orders as { value: number | null }).value).toBeNull();
+  expect((none.data.daily_orders as { series: { values: (number | null)[] }[] }).series[0].values.every(v => v === null)).toBe(true);
+});

@@ -52,6 +52,7 @@ vi.mock("@/lib/actions/operations/access", () => ({
 }));
 
 import { planRequest } from "../service";
+import { parseBlocks, storableBlocks } from "../blocks";
 import { newReaderTurn, runReader } from "../readers";
 import type { Access } from "../ticket";
 
@@ -283,6 +284,88 @@ describe("analytics datasets in the presentation offer", () => {
     const surface = result.blocks!.find(b => b.type === "surface") as { data: Record<string, { shape: string; value: number; previous: number; provenance: { reader: string } }> };
     expect(Object.values(surface.data)).toEqual([expect.objectContaining({ shape: "scalar", value: 5, previous: 4, provenance: expect.objectContaining({ reader: "assistant.reader.analytics" }) })]);
   });
+  it("shows every currency of one result even when the composition binds only one (B3, 2026-12-12: 363 EUR was left out)", async () => {
+    m.business = { timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, product_fields: [] };
+    m.rpcResult.mockImplementation(() => rpc({ totals: [{ currency: "ALL", n: 29, total: 56950, value: 56950 }, { currency: "EUR", n: 2, total: 363, value: 363 }] }));
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.value", period: "this_month" }));
+    m.model.mockImplementationOnce(async (request: { input: string }) => {
+      const offer = JSON.parse(request.input).presentation.datasets as { id: string; currency?: string; partsWith?: string[] }[];
+      // The model is told which datasets are parts of one result.
+      expect(offer).toHaveLength(2);
+      const all = offer.find(d => d.currency === "ALL")!, eur = offer.find(d => d.currency === "EUR")!;
+      expect(all.partsWith).toEqual([eur.id]); expect(eur.partsWith).toEqual([all.id]);
+      return compose({ root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["p", "g"] },
+        { id: "p", type: "prose", text: "Vlera e porosive këtë muaj [c1]." }, { id: "g", type: "grid", columns: 2, children: ["v"] },
+        { id: "v", type: "metric", data: all.id, delta: false }] });
+    });
+    const result = await planRequest(access(), "Më trego në karta vlerën e porosive këtë muaj.", []);
+    const surface = result.blocks!.find(b => b.type === "surface") as { components: { id: string; type: string; data?: string; children?: string[] }[]; data: Record<string, { value: number; currency: string }> };
+    expect(Object.values(surface.data).map(d => [d.currency, d.value]).sort()).toEqual([["ALL", 56950], ["EUR", 363]]);
+    // The EUR card sits beside the ALL card, in the same grid.
+    expect(surface.components.find(c => c.id === "g")!.children).toHaveLength(2);
+    expect(surface.components.filter(c => c.type === "metric")).toHaveLength(2);
+  });
+
+  it("keeps every currency in a text-only answer, a refused composition, the stored reply and its copy text", async () => {
+    m.business = { timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, product_fields: [] };
+    m.rpcResult.mockImplementation(() => rpc({ totals: [{ currency: "ALL", n: 29, total: 56950, value: 56950 }, { currency: "EUR", n: 2, total: 363, value: 363 }] }));
+    const parts = (blocks: unknown[] | undefined) => (blocks ?? []).find(b => (b as { title?: string }).title === "Vlerat sipas monedhës") as { items: { label: string; note: string }[] } | undefined;
+    // 1. The model answers in text and names only ALL.
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.value", period: "this_month" })).mockResolvedValueOnce(answer("Këtë muaj vlera ishte 56 950 ALL [c1]."));
+    const text = await planRequest(access(), "Sa është vlera e porosive?", []);
+    expect(parts(text.blocks)!.items.map(i => i.note)).toEqual([expect.stringContaining("ALL"), expect.stringContaining("EUR")]);
+    expect(text.message).toMatch(/363[^\n]*EUR/);
+    // What history stores and reads back, and what the copy button copies (the message), still hold EUR.
+    expect(parseBlocks(JSON.parse(JSON.stringify(storableBlocks(text.blocks, BUSINESS))))).toContainEqual(expect.objectContaining({ title: "Vlerat sipas monedhës" }));
+    // 2. The composition is refused: the plain answer keeps both.
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.value", period: "this_month" }))
+      .mockResolvedValueOnce(compose({ root: "root", components: [{ id: "root", type: "metric", data: "an_0000000000000000", delta: false }] }));
+    const refused = await planRequest(access(), "Ma trego në kartë.", []);
+    expect(refused.blocks?.some(b => b.type === "surface")).toBe(false);
+    expect(parts(refused.blocks)!.items).toHaveLength(2);
+    // 3. A surface that shows both needs no summary.
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.value", period: "this_month" }));
+    m.model.mockImplementationOnce(async (request: { input: string }) => {
+      const offer = JSON.parse(request.input).presentation.datasets as { id: string }[];
+      return compose({ root: "v", components: [{ id: "v", type: "metric", data: offer[0].id, delta: false }] });
+    });
+    const shown = await planRequest(access(), "Ma trego në kartë.", []);
+    expect(shown.blocks?.some(b => b.type === "surface")).toBe(true);
+    expect(parts(shown.blocks)).toBeUndefined();
+    expect(shown.message).toMatch(/363[^\n]*EUR/);
+  });
+
+  it("an explicit subset is shown as one, with its scope in the label: no other currency is added", async () => {
+    m.business = { timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, product_fields: [] };
+    m.rpcResult.mockImplementation(() => rpc({ totals: [{ currency: "ALL", n: 29, total: 56950, value: 56950 }] }));
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.value", period: "this_month", currency: "ALL" }));
+    m.model.mockImplementationOnce(async (request: { input: string }) => {
+      const offer = JSON.parse(request.input).presentation.datasets as { id: string; label: string; partsWith?: string[] }[];
+      expect(offer).toEqual([expect.objectContaining({ label: expect.stringContaining("(vetëm ALL)") })]);
+      expect(offer[0].partsWith).toBeUndefined();
+      return compose({ root: "v", components: [{ id: "v", type: "metric", data: offer[0].id, delta: false }] });
+    });
+    const result = await planRequest(access(), "Sa është vlera vetëm në lekë?", []);
+    const surface = result.blocks!.find(b => b.type === "surface") as { data: Record<string, { label: string; currency: string }> };
+    expect(Object.values(surface.data)).toEqual([expect.objectContaining({ currency: "ALL", label: expect.stringContaining("vetëm ALL") })]);
+  });
+
+  it("cites a count of the agent's readings as an AI interpretation, never as a verified fact", async () => {
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "interest.customers", period: "this_month" })).mockResolvedValueOnce(answer("5 klientë treguan interes [c1]."));
+    const interest = await planRequest(access(), "sa klientë treguan interes?", []);
+    expect(interest.blocks).toContainEqual(expect.objectContaining({ type: "metrics", items: [expect.objectContaining({ note: "Interpretim i AI-së" })] }));
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(search({ metric: "orders.count", period: "this_month" })).mockResolvedValueOnce(answer("5 porosi [c1]."));
+    const orders = await planRequest(access(), "sa porosi?", []);
+    expect(orders.blocks).toContainEqual(expect.objectContaining({ type: "metrics", items: [expect.objectContaining({ note: "Fakt i verifikuar" })] }));
+  });
+
   it("refuses a composition bound to an id that was not offered, and keeps the plain answer", async () => {
     m.business = { timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, product_fields: [] };
     m.model.mockReset();

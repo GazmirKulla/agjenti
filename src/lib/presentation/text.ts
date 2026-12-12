@@ -27,7 +27,9 @@ function componentText(component: Component, surface: Surface, out: string[], go
     case "metric": {
       const d = data as DatasetOf<"scalar">;
       const delta = component.delta ? formatChange(change(d.value, d.previous)) : null;
-      return void out.push(`${d.label}: ${d.value === null && d.note ? d.note : formatValue(d.value, d.unit, d.currency)}${delta ? ` (${delta} nga periudha e mëparshme)` : ""}`);
+      // The notes go with the number, as on the card: a coverage limit or why there is no comparison.
+      const notes = [d.value !== null && d.note, !delta && d.previousNote].filter(Boolean).join(" ");
+      return void out.push(`${d.label}: ${d.value === null && d.note ? d.note : formatValue(d.value, d.unit, d.currency)}${delta ? ` (${delta} nga periudha e mëparshme)` : ""}${notes ? ` (${notes})` : ""}`);
     }
     case "chart": {
       const d = data as DatasetOf<"series">;
@@ -91,6 +93,8 @@ export function surfaceText(surface: Surface): string {
   const out: string[] = [];
   const go = (id: string) => { const component = byId.get(id); if (component) componentText(component, surface, out, go); };
   go(surface.root);
+  // As the panel's source line says it.
+  if (Object.values(surface.data).some(d => d.provenance.partial)) out.push("Të dhëna të paplota.");
   // Cut only between lines, never inside a value, and say that something was left out.
   let text = "";
   for (const line of out) {

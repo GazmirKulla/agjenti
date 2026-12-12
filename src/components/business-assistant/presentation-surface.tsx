@@ -262,6 +262,12 @@ export function matching(original: Dataset, read: Dataset[]): Dataset | null {
   return currency(original) ? same.find(d => currency(d) === currency(original)) ?? null : same.find(d => !currency(d)) ?? same[0] ?? null;
 }
 
+/** The other currencies of the same read: a money result is split by currency, and a change never shows one as the whole. */
+export function otherCurrencies(original: Dataset, read: Dataset[]): Dataset[] {
+  const currency = (d: Dataset) => "currency" in d ? d.currency : undefined;
+  return currency(original) ? read.filter(d => d.shape === original.shape && currency(d) && currency(d) !== currency(original)) : [];
+}
+
 /**
  * Period, comparison and limit for an analytics dataset (Phase 3, read only). A change is read by the server with the
  * reply's own signed query; the result replaces the component's data here only. The stored reply, its text and what
@@ -271,7 +277,7 @@ export function matching(original: Dataset, read: Dataset[]): Dataset | null {
 function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s: Surface; query: QueryDescriptor; render: (c: C, s: Surface) => ReactNode }) {
   const { slug, adapter } = useInteraction();
   const [change, setChange] = useState<QueryChange>({});
-  const [state, setState] = useState<{ status: "idle" | "loading" | "error" | "empty" | "shown"; dataset?: Dataset; message?: string }>({ status: "idle" });
+  const [state, setState] = useState<{ status: "idle" | "loading" | "error" | "empty" | "shown"; dataset?: Dataset; others?: Dataset[]; message?: string }>({ status: "idle" });
   const gate = useRef(latestOnly());
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -286,10 +292,11 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
     adapter(slug, { dataset: c.data, query, change: next }, controller.current.signal).then(result => {
       if (!current()) return; // a newer change is on its way: this answer is stale
       const found = result.status === "read" ? matching(original, result.datasets) : null;
-      setState(found ? { status: "shown", dataset: found }
+      const others = result.status === "read" ? otherCurrencies(original, result.datasets) : [];
+      setState(found ? { status: "shown", dataset: found, others }
         : { status: "empty", message: result.status === "read" || result.status === "empty"
           ? ("currency" in original && original.currency ? `Asnjë vlerë në ${original.currency} për këtë zgjedhje.` : "Asnjë e dhënë për këtë zgjedhje.")
-          : "Kjo e dhënë nuk lexohet dot tani." });
+          : "Kjo e dhënë nuk lexohet dot tani.", others });
     }).catch((error: unknown) => {
       if (!current() || (error as { name?: string })?.name === "AbortError") return;
       setState({ status: "error", message: error instanceof Error ? error.message : "Nuk u lexua. Provo përsëri." });
@@ -318,6 +325,11 @@ function AdjustableView<C extends Adjustable>({ c, s, query, render }: { c: C; s
     {state.status === "empty" && <p role="status" className="presentation-note">{state.message}</p>}
     {state.status === "shown" && <p className="presentation-note presentation-changed">Pamje e ndryshuar këtu: teksti i përgjigjes i përket zgjedhjes origjinale, dhe përgjigjja e ruajtur nuk ndryshon. <button type="button" onClick={() => read({})}>Kthe origjinalin</button></p>}
     {state.status === "empty" ? null : render(component as C, shown)}
+    {/* The same read in its other currencies, each with the same component: its own rows, never the first one's. */}
+    {(state.status === "shown" || state.status === "empty") && state.others?.map((d, i) => {
+      const key = `${c.data}_other${i}`.slice(0, 48);
+      return <div key={key}>{render({ ...c, data: key, ...("rows" in c ? { rows: undefined } : {}) } as C, { ...s, data: { ...s.data, [key]: d } })}</div>;
+    })}
   </div>;
 }
 
