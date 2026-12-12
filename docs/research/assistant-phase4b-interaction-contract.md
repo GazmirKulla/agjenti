@@ -37,7 +37,9 @@ currency conversion: a calculation has exactly one currency.
 
 Names stay exact: gross profit is never net profit, and an order value is never realized revenue.
 
-**Descriptor** (on the reader's turn as `turn.calculations[datasetId]`, signed for the business):
+**Descriptor**, on the reader's turn as `turn.calculations[datasetId]`. The planner reply carries it signed as
+`calculations: { [datasetId]: descriptor }`. This happens only with composed answers and interactions on, and the descriptor
+is not stored with the reply.
 ```json
 {
   "kind": "calculation", "calculator": "discount", "currency": "ALL",
@@ -58,7 +60,9 @@ Names stay exact: gross profit is never net profit, and an order value is never 
 
 ## 3. Forms
 
-Offered when the planner proposes `operation` with `form: "true"` (several inputs missing) for an allowed operation.
+Offered when the planner proposes `operation` with `form: "true"` (several inputs missing) for an allowed operation. The
+planner reply carries it signed as `form`, with `message` and no `token`: nothing is prepared yet. Without composed
+answers and interactions, the proposal is prepared exactly as before.
 The descriptor is built by the server from `operationCatalog` (fields) plus `operation-forms.ts` (input type, required
 and options), never from the model. The model may only suggest values for catalog fields.
 ```json
@@ -134,7 +138,7 @@ HTTP: 403 for denied or a tampered signature, 404 for off, 400 for invalid.
 
 | State | Where it lives | On reload |
 |---|---|---|
-| Calculator inputs | panel only | the original descriptor |
+| Calculator inputs | panel only | the stored values (datasets), without controls: descriptors are not stored |
 | Form draft | panel only | the empty or suggested form, never submitted |
 | Prepared operation | token in the panel (10 minutes) | gone; a new prepare is needed |
 | Confirmed or executed | confirm turn stored; receipt `completed` | completed, never runnable again |
@@ -151,3 +155,16 @@ prepared input, confirming an old token can only apply the values its preview sh
 - Recompute with `calculate()` from `@/lib/calculations`.
 - Call the prepare route; show `preview` with the existing confirmation card; confirm with the existing confirm mode.
 - Drop the token on any change and on expiry.
+
+## 8. Implementation status on this branch
+
+All of the above is implemented:
+- `lib/calculations`;
+- `calculation-reader.ts` and the `calculation` reader;
+- `operation-forms.ts`;
+- the form branch in the planner (`offeredForm`);
+- `operationTicket` (factored out of the planner);
+- `POST /api/business-assistant/operation`;
+- signing through `signDescriptor` / `verifyDescriptor`.
+
+Tracking: `assistant.operation_form` (offered, prepared, off, invalid, stale, denied).

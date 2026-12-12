@@ -62,3 +62,20 @@ export function sum(values: (number | string)[]): number {
   }
   return Number(`${total.units < B0 ? "-" : ""}${toText(total.units < B0 ? -total.units : total.units, total.scale)}`);
 }
+
+/** a × b, rounded half away from zero to `decimals` (calculations: a price times a quantity or a rate). */
+export function multiply(a: number | string, b: number | string, decimals: number): number {
+  const x = parse(a), y = parse(b);
+  return divide(x.units * y.units, B10 ** BigInt(x.scale + y.scale), decimals);
+}
+/** a / b rounded half away from zero to `decimals`; null when b is zero. */
+export function quotient(a: number | string, b: number | string, decimals: number): number | null {
+  const [x, y] = align(parse(a), parse(b));
+  return y === B0 ? null : divide(x, y, decimals);
+}
+/** The smallest whole number n with n × b ≥ a, for a ≥ 0 and b > 0 (how many orders or units reach a target); null when b ≤ 0. */
+export function ceilQuotient(a: number | string, b: number | string): number | null {
+  const [x, y] = align(parse(a), parse(b));
+  if (y <= B0 || x < B0) return null;
+  return Number(x / y + (x % y === B0 ? B0 : B1));
+}
