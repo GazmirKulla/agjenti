@@ -3,7 +3,7 @@ import { ReplyUnavailable } from "@/lib/orchestration/reading-failure";
 import { classifyError } from "./host/errors";
 import { benchmarkFetch, ReplayMismatch, resolveRequestRefs, withTransport, type TransportScope } from "./host/transport";
 import { emptyWorld, withWorld, worldClient } from "./host/world";
-import { settleVerdicts, quoted } from "./judge";
+import { settleVerdicts, quoted } from "./verdicts";
 import { costOf } from "./prices";
 import { runnable } from "./runner";
 import { draftsFrom } from "./generate";

@@ -70,6 +70,27 @@ export function migrationSql(payload) {
   const statements = payload.replace(/^\s*--[^\n]*$/gm, '').trimStart();
   return /^begin\s*;/i.test(statements) ? payload : `begin;\n${payload}\ncommit;`;
 }
+/**
+ * What two historical migrations need on a database built from nothing, returned as SQL to run before them in the
+ * same session. `execute` runs SQL in that database and throws on failure. The migrations themselves stay unedited.
+ */
+export function migrationPreflight(name, payload, execute) {
+  if (name === '20261014140000_order_write_boundary.sql') {
+    // A brand-new private stack has no deployed apps, customers or legacy writers.
+    assert.equal(execute(`select (select count(*) from auth.users)+(select count(*) from public.orders)+(select count(*) from public.order_submissions)+(select count(*) from public.workflow_inbound_queue)+(select count(*) from public.integrations);`), '0');
+    // Prove the existing guard refuses an unreviewed attempt, without changes.
+    assert.throws(() => execute(payload), /w0b_dependency_review_required/);
+    return "set agjenti.w0b_dependencies_verified='on';\n";
+  }
+  if (name === '20261109130000_multiple_businesses_per_user.sql') {
+    // It drops business_onboarding's primary key on user_id, which onboarding_audio_attempts (20261006090000) still
+    // references, so the chain cannot be replayed without this. A foreign key to user_id cannot exist afterwards:
+    // user_id is no longer unique. Only an empty table may be changed this way.
+    assert.equal(execute('select count(*) from public.onboarding_audio_attempts;'), '0');
+    return 'alter table public.onboarding_audio_attempts drop constraint onboarding_audio_attempts_user_id_fkey;\n';
+  }
+  return '';
+}
 function replay(applyPending = false) {
   const files = readdirSync(path.join(root, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort();
   const current = files.map(name => ({ name, sha256: hash(readFileSync(path.join(root, 'supabase/migrations', name))) }));
@@ -83,17 +104,12 @@ function replay(applyPending = false) {
   verifyContainers();
   for (const file of pending) {
     const payload = readFileSync(path.join(root, 'supabase/migrations', file.name), 'utf8');
-    let preflight = '';
     if (file.name === '20261014140000_order_write_boundary.sql') {
       verifyContainers();
-      // A brand-new private stack has no deployed apps, customers or legacy writers.
-      assert.equal(sql(`select (select count(*) from auth.users)+(select count(*) from public.orders)+(select count(*) from public.order_submissions)+(select count(*) from public.workflow_inbound_queue)+(select count(*) from public.integrations);`), '0');
       const acl = sql(readFileSync(path.join(root, 'supabase/operations/order_write_boundary_snapshot.sql'), 'utf8'));
       writeFileSync(path.join(work, 'w0b-local-acl.json'), acl, { mode: 0o600 });
-      // Prove the existing guard refuses an unreviewed attempt, without changes.
-      assert.throws(() => sql(payload), /w0b_dependency_review_required/);
-      preflight = "set agjenti.w0b_dependencies_verified='on';\n";
     }
+    const preflight = migrationPreflight(file.name, payload, sql);
     try { sql(`set lock_timeout='5s'; set statement_timeout='60s';\n${preflight}${migrationSql(payload)}`); }
     catch (error) {
       writeFileSync(path.join(work, 'migration-blocker.txt'), `${file.name}\n${error.message}\n`);

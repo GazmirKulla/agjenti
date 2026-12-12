@@ -214,6 +214,8 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { not_closed: "failure" }, emittedBy: ["src/lib/ai/budget.ts"] },
   "system.mobile_push": { agent: "system", module: "integrations", label: "Njoftimi në celular", entry: null,
     exits: { delivered: "success", expired: "neutral", step_failed: "failure" }, emittedBy: ["src/lib/mobile/notifications.ts"] },
+  "system.agent_test": { agent: "system", module: "jobs", label: "Testimi i agjentit të një biznesi (kopja, radha dhe rezultatet)", entry: null,
+    exits: { completed: "success", step_failed: "failure" }, emittedBy: ["src/lib/agent-testing/store.ts", systemEvents] },
   ...scheduledCapabilities,
 };
 

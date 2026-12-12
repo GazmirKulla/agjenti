@@ -4,6 +4,7 @@ import s from "./lab.module.css";
 const tabs = [
   { id: "overview", href: "/admin/intelligence-lab", label: "Përmbledhja" },
   { id: "runs", href: "/admin/intelligence-lab/runs", label: "Ekzekutimet" },
+  { id: "business", href: "/admin/intelligence-lab/business", label: "Testimi i bizneseve" },
   { id: "scenarios", href: "/admin/intelligence-lab/scenarios", label: "Skenarët" },
   { id: "compare", href: "/admin/intelligence-lab/compare", label: "Krahasimi" },
   { id: "regressions", href: "/admin/intelligence-lab/regressions", label: "Regresionet" },

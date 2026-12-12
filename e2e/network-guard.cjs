@@ -5,7 +5,7 @@ const tls = require('node:tls');
 const dgram = require('node:dgram');
 const { syncBuiltinESMExports } = require('node:module');
 function check(host, port) {
-  const allowedPorts = process.env.E2E_R3_PROVIDER === 'synthetic' ? [3103, 55321, 55325] : [3103, 55321];
+  const allowedPorts = process.env.E2E_PANEL === 'synthetic' ? [3113, 55331] : process.env.E2E_R3_PROVIDER === 'synthetic' ? [3103, 55321, 55325] : [3103, 55321];
   if (!['127.0.0.1', 'localhost', '::1'].includes(host) || !allowedPorts.includes(Number(port)))
     throw new Error('E2E_OUTBOUND_BLOCKED');
 }
@@ -34,6 +34,12 @@ globalThis.fetch = (input, init) => {
       url.hostname === 'graph.facebook.com' && /^\/v\d+\.\d+\/999000000000001\/messages$/.test(url.pathname)) &&
     new Headers(init?.headers).get('Authorization') === 'Bearer synthetic-transport-local-only' && init?.method === 'POST') {
     return originalFetch(`http://127.0.0.1:55325/meta/${url.hostname === 'graph.instagram.com' ? 'instagram' : 'whatsapp'}`, init);
+  }
+  // The same for the calendar: the synthetic credential only, and only the Calendar API's own path.
+  if (process.env.E2E_TRANSPORT_PROVIDER === 'synthetic' && process.env.E2E_R3_PROVIDER === 'synthetic' &&
+    url.origin === 'https://www.googleapis.com' && url.pathname.startsWith('/calendar/v3/') &&
+    new Headers(init?.headers).get('Authorization') === 'Bearer synthetic-transport-local-only') {
+    return originalFetch(`http://127.0.0.1:55325/google${url.pathname}${url.search}`, init);
   }
   if (url.protocol !== 'http:') throw new Error('E2E_PROTOCOL_BLOCKED');
   check(url.hostname, url.port);

@@ -6,6 +6,8 @@
  * morePhotos (only when the business sends product photos) names the catalog product whose further photos the
  * customer asked for; the server checks it against the products it supplied and decides which photos are sent.
  *
+ * replyLanguage makes the model settle the customer's language before it writes; nothing is decided from it.
+ *
  * The answer and the prompts are required: a reply without them is refused whole. The other fields are read
  * tolerantly by respond.ts (a malformed label falls back to the field's own label, a malformed reading is
  * dropped), so the contract only describes them to the model and does not check them.
@@ -25,6 +27,8 @@ export type ReplySpec = {
   /** A separate question must be grounded in the current message on process-prompt-only turns. */
   separateAnswer?: boolean;
   mayRemainSilent?: boolean;
+  /** The reply follows the customer's language: the model settles which one, with their words, before it writes. */
+  customerLanguage?: boolean;
 };
 
 const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
@@ -36,6 +40,8 @@ const requiredPart = (spec: ReplySpec) => ({
 
 function replyContract(spec: ReplySpec) {
   return z.object({
+    // First, because the model fills the fields in order.
+    ...(spec.customerLanguage ? { replyLanguage: z.object({ customerWords: z.string().nullable(), language: z.string() }) } : {}),
     ...(spec.resume ? { stillRelevant: z.boolean() } : {}),
     ...(spec.photos ? { morePhotos: z.union([z.null(), z.string()]) } : {}),
     ...(spec.missing ? { unanswered: z.union([z.null(), z.object({

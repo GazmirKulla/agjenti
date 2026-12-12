@@ -58,3 +58,11 @@ test('transport opt-in cannot forward a real account or a non-synthetic credenti
     assert.notEqual(result.status,0);assert.match(result.stderr,/E2E_PROTOCOL_BLOCKED/);
   }
 });
+test('calendar opt-in cannot forward a real credential, another Google service or run without the opt-in',()=>{
+  const synthetic={...safeEnv(),E2E_R3_PROVIDER:'synthetic',E2E_TRANSPORT_PROVIDER:'synthetic'};
+  for(const [address,token,env] of [['https://www.googleapis.com/calendar/v3/freeBusy','ya29.real',synthetic],['https://www.googleapis.com/drive/v3/files','synthetic-transport-local-only',synthetic],
+    ['https://oauth2.googleapis.com/token','synthetic-transport-local-only',synthetic],['https://www.googleapis.com/calendar/v3/freeBusy','synthetic-transport-local-only',safeEnv()]]){
+    const result=spawnSync(process.execPath,['--require',path.join(root,'e2e/network-guard.cjs'),'-e',`fetch('${address}',{headers:{Authorization:'Bearer ${token}'}})`],{encoding:'utf8',env});
+    assert.notEqual(result.status,0);assert.match(result.stderr,/E2E_PROTOCOL_BLOCKED/);
+  }
+});

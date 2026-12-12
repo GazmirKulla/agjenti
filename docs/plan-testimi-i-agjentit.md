@@ -376,10 +376,217 @@ Gjatë implementimit ekzekuto lint, typecheck, testet për sjelljen e ndryshuar 
 ## 16. Progresi
 
 - [x] Analiza e repository-t dhe plani arkitekturor.
-- [ ] Faza 1: mjedisi i sigurt dhe snapshot-i.
-- [ ] Faza 2: porosi dhe rezervim real në test, me cleanup.
-- [ ] Faza 3: skenarë dinamikë dhe klientë virtualë.
-- [ ] Faza 4: raporti dhe ndërfaqja.
+- [x] Faza 1: mjedisi i sigurt dhe snapshot-i — me biznes sintetik, lokalisht në macOS (shih 17). Eksporti nga një biznes real: shih 21.
+- [x] Faza 2: porosi dhe rezervim real në test, me cleanup — me model të skriptuar dhe biznes sintetik (shih 18). Bisedat e para me model real: shih 19.
+- [ ] Faza 3: skenarë dinamikë dhe klientë virtualë — pjesërisht: skenarët dalin nga konfigurimi dhe klienti i sajuar punon me model të skriptuar; me model real ende pa u provuar (shih 22).
+- [ ] Faza 4: raporti dhe ndërfaqja — pjesërisht: faqja, kërkesa, ndalimi dhe rezultatet punojnë lokalisht; jo në prodhim (shih 22).
 - [ ] Faza 5: regression dhe qëndrueshmëria.
+
+## 17. Evidenca e Fazës 1 (12 dhjetor 2026)
+
+Baza: `a01a0f4b`. Kodi: `e2e/agent-testing/`. Komanda: `yarn e2e:agent-testing` (rreth 22 sekonda, pa Docker, pa rrjet, pa `.env.local`). Nuk u prek prodhimi, nuk u thirr asnjë model dhe nuk ka migrim të ri.
+
+### Çfarë u ndërtua
+
+- `environment.mjs`, `platform.sql`, `schema-fingerprint.sql`: PostgreSQL 17 i përkohshëm për çdo run, i arritshëm vetëm me socket Unix. Aplikohen të 241 migrimet me pronar `postgres` pa superuser, si në server. Manifesti lidh `testRunId`, identifikuesin e clusterit, hash-in e migrimeve dhe hash-in e skemës (kolona, kufizime, politika, ACL, trupa funksionesh).
+- `barrier.mjs`: rrjeti ndalohet nga sistemi operativ (`sandbox-exec`), edhe për proceset bija dhe për vetë serverin PostgreSQL. `.env*` nuk lexohen. Çelësat pranohen vetëm me nënshkrimin e run-it.
+- `snapshot.ts`, `snapshot-store.mjs`: çdo kolonë e 17 tabelave të kopjuara dhe çdo tabelë tjetër me `business_id` ka vendim; një e re e ndal eksportin. Leximi bëhet në një transaksion vetëm për lexim. Importi bëhet me trigger-a dhe kufizime aktive dhe rilexohet rresht për rresht.
+- `inventory.mjs`: 20 cron-e, 2 punë të databazës, skedarët që hapin lidhje dhe ata që përdorin Storage, të krahasuar me kodin nga testi.
+
+### Kriteret e pranimit
+
+| Kriteri | Gjendja | Prova |
+|---|---|---|
+| Refuzohen DB/kredenciale prodhimi dhe destinacione të paautorizuara | Kaloi | adresa, çelësa të huaj, çelësa të një run-i tjetër, role të ndërruara, `curl`, DNS, `dblink` dhe `COPY PROGRAM` refuzohen |
+| Snapshot-i pa klientë, sekrete ose referenca të rrezikshme | Kaloi me burim sintetik | asnjë vlerë private në asnjë tabelë të mjedisit; çelësat dhe kartat e ndalin eksportin |
+| Migrimet/ACL dhe identiteti verifikohen; drift-i ndalon nisjen | Kaloi | grant me dorë, RLS e çaktivizuar, kolonë shtesë, migrim i ri dhe identitet i ndryshuar ndalojnë nisjen |
+| Burimi nuk ndryshon | Kaloi me burim sintetik | përmbledhja e çdo tabele `public`, `auth`, `storage`, `realtime` është e njëjtë para dhe pas |
+
+RLS dhe RPC u provuan me rolet `anon`, `authenticated` dhe `service_role`, me dy biznese që kanë të dhëna në të paktën 25 tabela, dhe me kontroll pozitiv që pronari i sheh të vetat.
+
+Rezultate: 25/25 teste të reja (tri ekzekutime), 22/22 `e2e:isolation`, 4495 unit teste kaluan dhe 83 u anashkaluan, typecheck dhe `deps:check` pa gabime, ESLint i `e2e` pa gabime.
+
+### Gjetje
+
+- **Zinxhiri i migrimeve nuk ngrihej nga zero.** `20261109130000` heq çelësin primar të `business_onboarding`, por `onboarding_audio_attempts` (`20261006090000`) varet ende prej tij. Migrimet nuk u ndryshuan; hapi paraprak është te `migrationPreflight` në `e2e/local.mjs` dhe përdoret nga të dy mjediset. Nuk dihet si u kapërcye në prodhim, sepse prodhimi nuk u lexua: skema e testit mund të ndryshojë aty nga ajo reale.
+- `e2e/local.mjs` kërkon Docker, që mungon në këtë makinë; rruga e tij u ndryshua por nuk u ekzekutua.
+
+### Kufizime
+
+- `platform.sql` riprodhon rolet dhe objektet SQL të Supabase, jo shërbimet. Nuk ka GoTrue, PostgREST, Storage ose Realtime. “Auth” këtu do të thotë identitet në RLS, jo hyrje me fjalëkalim.
+- Emrat dhe faktet private në tekst të lirë nuk njihen nga formati. Importi kërkon miratimin e një lexuesi për hash-in e saktë; ndërfaqja e leximit nuk ekziston ende.
+- Nuk kopjohen kujtesa e trajnimit dhe lidhja me website-in, megjithëse ndikojnë te agjenti; snapshot-i i rendit te `omitted`. Skedarët dhe fotot nuk kopjohen.
+- Një proces i publikuar i vjetër që krijon porosi/rezervime refuzohet nga trigger-at aktualë dhe e ndal importin.
+- Barriera vlen vetëm në macOS; në sistem tjetër nisja refuzohet.
+- Inventari lexon kodin me forma sintaksore; barriera, jo inventari, është mbrojtja.
+
+### Ndryshime nga plani
+
+- Kodi është te `e2e/agent-testing/`, jo te `src/lib/agent-testing/`: rregulli `reachable-from-app` nuk lejon në `src` kod që aplikacioni nuk e përdor. Zhvendoset kur ta përdorë ndërfaqja (Faza 4).
+- Nuk u shtuan tabela në skemën e aplikacionit; identiteti i run-it ruhet në skemën `agent_testing` të mjedisit të përkohshëm.
+
+### Parakusht për Fazën 2
+
+Motori lexon dhe shkruan me `supabase-js`, që kërkon PostgREST. U zgjodh binari i vetëm `postgrest` nga Homebrew (16.7), me miratimin e pronarit, në vend të Docker-it.
+
+## 18. Evidenca e Fazës 2 (12 dhjetor 2026)
+
+Komanda është e njëjta, `yarn e2e:agent-testing` (60–85 sekonda për të dy fazat). Kërkon PostgreSQL 17 dhe PostgREST. Nuk u prek prodhimi, nuk u thirr model me pagesë, nuk u ndryshua `src/` dhe nuk ka migrim të ri.
+
+### Çfarë është reale dhe çfarë jo
+
+| Reale | Simuluar | Mungon |
+|---|---|---|
+| webhook-u me nënshkrim, radha, lease-t, motori, adapterët, RPC-të, kufizimet dhe trigger-at, PostgREST, aplikacioni Next (në `next dev`) | Meta (dërgimi), Google Calendar, modeli | Auth, Storage, Realtime, orari i cron-it, WhatsApp, pagesat online |
+
+Modeli është i **skriptuar**: për çdo mesazh, skenari shkruan leximin që modeli do të kishte kthyer. Provohet çfarë bën serveri me një lexim, jo nëse modeli real do ta lexonte mesazhin ashtu dhe jo cilësia e përgjigjeve.
+
+### Kodi
+
+- `stack.mjs`: PostgREST në socket-in e run-it, adresa lokale e Supabase, simulatorët dhe aplikacioni brenda barrierës. Një thirrje drejt një shërbimi që mungon refuzohet dhe shënohet.
+- `scripted-model.mjs`: leximet e skenarit. ID-të, pritjet dhe fushat merren nga konteksti që dërgon serveri.
+- `functional.test.mjs`: 13 prova. `crash-fixture.mjs`: ekzekutuesi që vritet.
+- `environment.mjs`: cleanup sipas `testRunId`, edhe pa ekzekutuesin që e nisi. Çdo proces shënohet me orën e nisjes, që një PID i ripërdorur të mos vritet.
+- `e2e/network-guard.cjs`: kalon te simulatori edhe thirrjet e Calendar API, vetëm me kredencialin sintetik; ka test refuzimi.
+
+### Kriteret e pranimit
+
+| Kriteri | Gjendja | Prova |
+|---|---|---|
+| Porosi nga rrjedha e agjentit | Kaloi | asgjë para pohimit; pastaj një porosi 23 EUR (20 + dërgesa 3), teksti i klientit te rreshti, stoku −1 |
+| Rezervim nga rrjedha e agjentit | Kaloi | ora lokale e saktë, 40 minuta të zëna (30 + 10), një ngjarje në kalendarin e simuluar |
+| Përsëritja nuk krijon dublikatë | Kaloi | i njëjti mesazh tri herë njëkohësisht: një rresht në radhë, një porosi, asnjë përgjigje e dytë |
+| Konfirmimi i pavlefshëm refuzohet | Kaloi | objekt i panjohur (`invalid_approval_target`), propozim i skaduar (nuk porosit, e shfaq nga e para), nënshkrim i gabuar (401, pa hyrë në radhë) |
+| Konflikti i orarit në databazë | Kaloi | dy klientë pohojnë të njëjtën orë: një rezervim, tjetri `slot_unavailable`; shkrimi direkt ndalet nga `bookings_no_overlap`; edhe orari i zënë në kalendar pas propozimit refuzohet |
+| Cleanup i përsëritur dhe pas crash-it | Kaloi | me punë në vazhdim dhe pas `SIGKILL` të ekzekutuesit: zero procese, skedarë dhe baza të mbetura; thirrja e dytë nuk gjen gjë |
+
+U provuan edhe: worker-i vritet pas ruajtjes së porosisë dhe para përgjigjes (një porosi dhe një përgjigje pas rinisjes) dhe përgjigjja me dorëzim të panjohur (nuk ridërgohet dhe nuk shënohet si e dërguar).
+
+Rezultate: 38/38 prova në tri ekzekutime radhazi (25 të Fazës 1 dhe 13 të reja), 23/23 `e2e:isolation`, 4495 unit teste kaluan dhe 83 u anashkaluan, typecheck dhe `deps:check` pa gabime, ESLint i `e2e` pa gabime.
+
+### Gjetje
+
+- Nuk u gjet gabim i agjentit në këto skenarë.
+- Dy prova kaluan fillimisht për arsye të gabuar: skripti miratonte objektin e gabuar dhe “asnjë porosi” dukej si refuzim i saktë. Tani provat e refuzimit kontrollojnë edhe arsyen e regjistruar ose sjelljen pasuese. I njëjti rregull duhet për oracle-t e Fazës 3.
+
+### Kufizime
+
+- Provohet një biznes sintetik me një produkt, një shërbim dhe procesin automatik. Workflow-t e publikuara, shporta, katalogët dhe ndryshimi i rezervimit nuk provohen.
+- Skadimi dhe mbarimi i lease-it krijohen duke ndryshuar gjendjen e ruajtur, jo duke pritur kohën.
+- Dy pohimet e njëkohshme nuk detyrohen të takohen brenda të njëjtit çast në databazë; kufizimi provohet veçmas me shkrim direkt.
+- Portat 3103, 55321 dhe 55325 janë të fiksuara nga `network-guard.cjs`: një run në të njëjtën kohë për makinë.
+- Këto prova nuk janë pjesë e CI-së.
+
+## 19. Biseda me modelin real (12 dhjetor 2026)
+
+Komanda: `yarn e2e:agent-testing:real`. Nis vetëm me dorë dhe kushton; nuk është pjesë e `yarn e2e:agent-testing`. Kërkon një çelës OpenAI të krijuar për testim te `.env.atest` (`ATEST_OPENAI_KEY=…`, leje 0600, i injoruar nga Git). `.env.local` nuk lexohet.
+
+- Aplikacioni mbetet pa rrjet dhe pa çelësin real. Ekzekutuesi i testit ia përcjell kërkesat vetëm `api.openai.com/v1/responses` dhe `/v1/embeddings` (`real-model.mjs`).
+- Kufiri është 1 USD për run (`ATEST_MAX_USD`, jo më shumë se 5) dhe 300 thirrje. Çdo thirrje rezervohet me koston e saj maksimale para dërgimit, me çmimet e `src/lib/ai/prices.json`. Për embeddings çmimi (0.02 USD për milion token-a) vjen nga faqe të treta dhe ruhet vetëm te testi. Modeli pa çmim dhe çdo rrugë tjetër refuzohen dhe e ndalin run-in.
+- Dërgohen vetëm biznesi sintetik dhe tetë biseda të shkruara nga ne (`real-conversations.mjs`): porosi, rezervim, pyetje para pohimit, refuzim, klient i pavendosur dhe vetëm informacion, në shqip, anglisht dhe italisht.
+- Gjykohet baza e të dhënave. Cilësia e përgjigjeve lexohet nga një person te raporti në `.e2e-local/agent-testing/`. Një run i ndërprerë nga buxheti ose ofruesi shënohet `not_judged`, jo si dështim i agjentit.
+- Përgjigjja tjetër e klientit zgjidhet nga gjendja e ruajtur në server. Ky nuk është klienti virtual i Fazës 3, i cili nuk duhet ta shohë gjendjen e brendshme.
+
+Faqja për lexim krijohet bashkë me raportin, me mesazhet si chat, pritshmërinë dhe atë që u ruajt (`report-page.mjs`).
+
+### Rezultatet
+
+Modeli: `gpt-5.6-luna`, ai i parazgjedhur i kodit. Grupi i modeleve në prodhim nuk u lexua dhe mund të jetë tjetër. Kosto gjithsej për të gjitha ekzekutimet: 0.22 USD.
+
+Në ekzekutimin e plotë kaluan 7 nga 8 biseda. Asnjë bisedë nuk ruajti porosi ose rezervim pa pohim: refuzimi, klienti i pavendosur dhe pyetja para pohimit u kuptuan saktë. Dy biseda u përsëritën katër herë të tjera.
+
+| Gjetje | Sa herë | Shënim |
+|---|---|---|
+| Porosia në anglisht përzihet me shqip | 5 nga 5 biseda të plota | Baza e quan “kaloi”, sepse porosia është e saktë; e gjeti leximi. Udhëzimi te `gjuha-e-klientit.md` e kërkon gjuhën e bisedës, por modeli nuk e ndjek kur mesazhi është i shkurtër. |
+| “Cilin produkt dëshironi?” kur klienti e ka thënë | 1 nga 6 biseda | Leximi i modelit e nisi porosinë pa `productId`; herët e tjera e dha. |
+| Fatura i thotë klientit gjendje të brendshme (“nuk është dërguar te një ofrues i jashtëm”) | 11 nga 11 porosi | Vjen nga `fatura-e-porosise.md`, që ia shpjegon modelit gjendjen pa thënë që klientit nuk i duhet. |
+
+Këto janë shënuar te `src/lib/agent-report/capabilities.ts`. Sjellja e agjentit **nuk u ndryshua**.
+
+### Kufizime
+
+- Gjashtë nga tetë bisedat u ekzekutuan vetëm një herë; kjo nuk mat qëndrueshmërinë e tyre.
+- Biznes sintetik me një produkt dhe një shërbim. Mesazhet janë të shkruara nga ne dhe klienti ndjek gjendjen e serverit, jo përgjigjen e agjentit.
+- Ekzekutimi i parë u ndal nga kufiri i testit (embeddings ishin të ndaluara) dhe bisedat e prekura nuk u gjykuan.
+- Gjuha e përgjigjes nuk kontrollohet automatikisht. Duhet një vlerësues për këtë përpara se “kaloi” të thotë bisedë e mirë.
+
+## 20. Ndreqjet dhe dy rezultatet (12 dhjetor 2026)
+
+### Çfarë u ndreq te agjenti
+
+Ndryshimet janë lokale dhe të papublikuara. Asnjëra nuk përdor lista fjalësh.
+
+| Problemi | Ndreqja | Para | Pas |
+|---|---|---|---|
+| Anglishtja përzihet me shqip | Rregulli i gjuhës u sqarua, por nuk mjaftoi (2 nga 3 biseda ende të përziera). Modeli tani plotëson së pari `replyLanguage`: fjalët e klientit që tregojnë gjuhën dhe gjuhën. Kur pronari ka caktuar gjuhë fikse, fusha nuk kërkohet. | 5 nga 5 të përziera | 0 nga 10 të përziera |
+| Fatura tregon gjendje të brendshme | `fatura-e-porosise.md` thotë se gjendja është për modelin, jo për klientin | 11 nga 11 | asnjë |
+| “Cilin produkt?” kur dihet | `kuptimi-i-mesazhit.md`: produkti i përmendur jepet që në nisje | 1 nga 6 | asnjë; rasti ishte i rrallë, matjet janë pak për të thënë që u zhduk |
+| “Ora duhet dhënë në formatin 10:00” | U gjet nga gjykimi i bisedës. Modeli e shkruan vetë orën dhe datën në formën që kërkon fusha | 1 nga 2 rezervime në shqip | 0 nga 5 |
+| Përgjigjja “Luca” te pyetja për tekstin u mor si emër i klientit; një herë porosia nuk u përfundua dhe biseda kaloi te stafi | `kuptimi-i-mesazhit.md`: vlera e thjeshtë i përgjigjet pyetjes që sapo u bë | 5 nga 8 porosi në italisht | 0 nga 5 |
+
+Kontrollet `stored_name` dhe `stored_total` krahasojnë emrin dhe shumën e ruajtur me ato që pritej.
+
+### Dy rezultate për çdo bisedë
+
+- **Veprimi** lexohet nga baza: numri i porosive dhe rezervimeve, ora, emri dhe shuma e ruajtur.
+- **Biseda** gjykohet nga një model sipas gjashtë kritereve: gjuha, përgjigjja ndaj pyetjeve, pyetjet e përsëritura, gjendja e brendshme, faktet e shpikura dhe pretendimet e pabazuara. Përdoren udhëzimi dhe rregulli i evidencës së benchmark-ut (`benchmark/prompts/judge.md`, `benchmark/verdicts.ts`): një vendim pa citim të vërtetë nuk numërohet dhe i kalon njeriut.
+- Një shkelje shënohet vetëm kur e vërteton një lexim i dytë i veçantë; kur nuk pajtohen, i kalon njeriut.
+- Asnjëri nuk e fsheh tjetrin; një bisedë është në rregull vetëm kur janë të dy.
+
+Kalibrimi (`yarn e2e:agent-testing:judge`): 16 biseda të etiketuara me dorë, 8 prej tyre me shkelje. Para leximit të dytë pati 2 alarme të rreme në dy ekzekutime (192 vendime). Me leximin e dytë, në tri ekzekutime (288 vendime): 0 alarme të rreme, 11 vendime për njeriun dhe 1 shkelje e papërfillur (një total i gabuar). Prandaj shumat krahasohen në bazë dhe nuk i lihen gjykatësit.
+
+### Ekzekutimi i plotë pas ndreqjeve
+
+Pas të gjitha ndreqjeve: 10 nga 10 veprime dhe 10 nga 10 biseda në rregull (0.14 USD). Ekzekutimi para tij nuk ishte i pastër: porosia në italisht dështoi, dhe nga ajo doli ndreqja e fundit. Kosto gjithsej e të gjitha provave me model real, bashkë me kalibrimin: rreth 1.44 USD.
+
+### Kufizime
+
+- Gjykatësi përdor të njëjtin model si agjenti (`gpt-5.6-luna`). Kalibrimi është i vogël dhe nga i njëjti biznes sintetik; `ATEST_JUDGE_MODEL` lejon një model tjetër.
+- Modeli real nuk është i njëjtë çdo herë. Një ekzekutim i pastër nuk është garanci.
+- Nuk është provuar ende me snapshot-in e një biznesi real: kërkon lexim nga prodhimi me miratim, dhe skenarë që dalin nga konfigurimi i atij biznesi (Faza 3).
+
+## 21. Leximi i parë i një biznesi real (12 dhjetor 2026)
+
+Biznesi: Barriera, i zgjedhur nga pronari. Mjeti i atëhershëm, `e2e/agent-testing/export-business.mjs`, u hoq më pas: leximin e bën tani faqja në panel (shih 22). Pranon një `select` të vetëm për kërkesë, e kryen në transaksion vetëm për lexim dhe ndalet nëse databaza nuk e konfirmon këtë. Në prodhim nuk u shkrua asgjë.
+
+- Rreshtat e tabelave të konfigurimit lexohen të plotë dhe pastrohen në memorien e kompjuterit; në disk ruhet vetëm kopja e pastruar (`.e2e-local/agent-testing/snapshots/`, jashtë Git, leje 0600).
+- Dy ndalesa të eksportit para se të kalonte: kolonat `businesses.intelligence_profile` dhe `products.intelligence_details` ekzistojnë vetëm në prodhim (mbetje; kodi dhe migrimet nuk i përmendin) dhe tani nuk kopjohen; identifikuesit brenda adresave të fotove trajtoheshin si referenca, tani zëvendësohen bashkë me adresën.
+- Hash: `b79ee1746be7b2758f33be47fcedfdb366f92641e3a1a28035fb337a93d2b44e`. U kopjuan 1 produkt, 1 agjent, 17 njohuri, 1 mënyrë dërgese me 2 zona dhe politika e porosive. Të 62 tekstet u lexuan: nuk u gjetën emra personash ose kontakte; 10 adresa fotosh u zëvendësuan.
+- Importi në mjedisin e provave dhe bisedat me këtë kopje nuk janë bërë: presin miratimin e pronarit për këtë hash.
+
+## 22. Faqja në panel (12 dhjetor 2026)
+
+Vendimi i pronarit: testet t'i nisë vetë nga paneli. Faqja: Platform Admin → Intelligence Lab → "Testimi i bizneseve". E ndërtuar dhe e provuar vetëm lokalisht, me biznes të sajuar. Migrimi nuk është aplikuar në prodhim, kodi nuk është publikuar.
+
+### Rrjedha
+
+1. Administratori zgjedh biznesin dhe lexon konfigurimin: `agent_test_configuration` lexon vetëm, kurse serveri e pastron para se ta ruajë.
+2. Shikon tekstet e kopjuara dhe miraton kopjen. Pa miratim databaza e refuzon testin.
+3. Zgjedh bisedat, që dalin nga konfigurimi (`src/lib/agent-testing/scenarios.ts`), dhe kufirin e kostos.
+4. Ekzekutuesi (`yarn e2e:agent-testing:runner`, tani në kompjuterin e pronarit) e merr testin me HTTPS, e kryen në mjedisin e ndarë dhe dërgon rezultatin pas çdo bisede. Nuk ka çelës të databazës, vetëm kodin e vet (`AGENT_TEST_RUNNER_TOKEN`).
+5. Faqja tregon veçmas veprimin (nga databaza) dhe bisedën (nga gjykimi i modelit), me bisedën e plotë. Testi ndalet pas bisedës që është duke u kryer.
+
+### Kufijtë, të zbatuar në databazë
+
+- Vetëm administratorët e platformës. Një test i hapur njëkohësisht.
+- Deri në 1 USD për test dhe 5 USD në ditë niset pa miratim tjetër; mbi këtë duhet një administrator i dytë. Një test me kosto të panjohur llogaritet me gjithë kufirin e vet. Kufiri më i lartë: 5 USD për test.
+- Nëse ekzekutuesi humbet, testi mbyllet pas 15 minutash si i dështuar dhe nuk përsëritet vetvetiu. Dalja regjistrohet te `system.agent_test`.
+
+### Evidenca
+
+- `e2e/agent-testing/panel.test.mjs`, 8 teste pa kosto: kufijtë, miratimi, refuzimi i atij që nuk është administrator, kodi i gabuar, rezultati i përsëritur, ndalimi, ekzekutuesi i humbur, si dhe një test i plotë nga kërkesa te faqja (klienti, modeli i agjentit dhe gjykimi janë të skriptuar).
+- Faqja u përdor në shfletues: leximi, miratimi, nisja dhe rezultati, në desktop; rezultati edhe në celular (375 px).
+- Nisja me model real u ndal te biseda e parë: llogaria e testit te OpenAI nuk ka kredit (`credit_balance_exhausted`). Kosto 0. Testi u shënua "U ndërpre", pa fajësuar agjentin.
+- Gjithsej: `yarn test` 4497 kaluan, 83 të anashkaluara; `e2e/*.test.mjs` 23/23; `e2e/agent-testing/*.test.mjs` 57/57; `tsc`, `eslint` dhe `deps:check` pa gabime. Asnjë mjedis prove nuk mbeti në disk.
+
+### Çfarë mbetet
+
+- Klienti i sajuar me model real nuk është provuar ende; cilësia e tij nuk dihet.
+- Barriera nuk është testuar: duhen kredit, miratimi i kopjes dhe publikimi i faqes.
+- Për publikim: bashkimi me `main` (23 commit-e përpara), aplikimi i migrimit `20261223120000_agent_testing.sql` dhe vendosja e kodit të ekzekutuesit te serveri dhe te `.env.atest`.
+- Ekzekutuesi punon vetëm në macOS, sepse barriera është `sandbox-exec`. Për serverin duhet një barrierë e barasvlershme në Linux.
+- Nuk ka ende krahasim me testin e mëparshëm (Faza 5).
+
+Për ta parë faqen lokalisht: `node --no-warnings e2e/agent-testing/panel.mjs`.
 
 Ky dokument është plan implementimi. Asnjë nga fazat e sistemit të ri nuk pretendohet e implementuar vetëm nga ekzistenca e tij.

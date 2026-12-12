@@ -67,6 +67,7 @@ const ROUTES: Record<string, Entry> = {
   "api/admin/businesses/[id]/members": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/businesses": { kind: "admin", checks: ["isPlatformAdmin"] },
   "api/admin/intelligence-lab/runs": { kind: "admin", checks: ["isPlatformAdmin"] },
+  "api/agent-testing/runner": { kind: "signed", checks: ["timingSafeEqual"] },
   "api/agent-real/turns": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/agent-test/turns": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/agent-test/upload": { kind: "business", checks: ["requireBusinessAccess"] },
