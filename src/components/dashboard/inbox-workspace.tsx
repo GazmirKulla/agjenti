@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { InboxRow, ThreadConversation } from "@/lib/conversations/inbox-read";
 import { readInboxWorkspace } from "@/lib/conversations/inbox-workspace-reads";
+import { loadInboxFilters } from "@/lib/conversations/inbox-filters";
+import { createServiceSupabase } from "@/lib/supabase/service";
 import { waitingConversations, waitingInConversation } from "@/lib/knowledge/requests";
 import { ThreadClient } from "@/app/b/[slug]/inbox/[conversationId]/thread-client";
 import { getSessionUser } from "@/lib/tenant/access";
@@ -27,11 +29,12 @@ export async function InboxWorkspace({
   const user = await getSessionUser();
   if (!user) notFound();
   const selected = conversationId;
-  const [{ instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, pauseReason }, waitingList, waitingHere] = await Promise.all([
+  const [{ instagram, whatsapp, rowsResult, conversationResult, messageResult, contextResult, logResult, versionResult, escalationResult, pauseReason }, waitingList, waitingHere, filters] = await Promise.all([
     readInboxWorkspace(businessId, selected),
     // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
     waitingConversations(businessId).catch(() => new Map<string, string | null>()),
     selected ? waitingInConversation(businessId, selected).catch(() => []) : Promise.resolve([]),
+    loadInboxFilters(createServiceSupabase(), businessId),
   ]);
   const waiting = [...waitingList.keys()];
   const waits = waitingHere.map(wait => ({ id: wait.id, question: wait.question, deadline: wait.chat.deadline }));
@@ -64,7 +67,7 @@ export async function InboxWorkspace({
         {heading}
         <InboxRefresh title="Bisedat" businessId={businessId} version={version} />
         <div className="inbox-workspace inbox-list-home">
-          <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} waiting={waiting} />
+          <InboxList rows={inboxRows} next={nextRows} slug={slug} channels={channels} waiting={waiting} filters={filters} />
           <section className="panel chat-panel">
             <EmptyState
               title={t(inboxRows.length ? "Zgjidh një bisedë" : "Inbox-i yt është gati")}
@@ -110,6 +113,7 @@ export async function InboxWorkspace({
           selected={selected}
           rows={inboxRows}
           waiting={waiting}
+          filters={filters}
         />
         <ThreadClient
           key={`${user.id}:${selected}`}

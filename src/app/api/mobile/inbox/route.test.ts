@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ identity: vi.fn(), access: vi.fn(), rpc: vi.fn(), rows: vi.fn(), conversation: vi.fn(), messages: vi.fn(), orders: vi.fn() }));
+const m = vi.hoisted(() => ({ identity: vi.fn(), access: vi.fn(), rpc: vi.fn(), rows: vi.fn(), conversation: vi.fn(), messages: vi.fn(), orders: vi.fn(), used: vi.fn(), waiting: vi.fn() }));
+vi.mock("@/lib/knowledge/requests", () => ({ waitingConversations: m.waiting }));
 vi.mock("@/lib/auth/read-client", () => ({ authenticatedReadClient: m.identity }));
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess: m.access }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ service: true }) }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ service: true, rpc: m.used }) }));
 vi.mock("@/lib/conversations/inbox-read", async (original) => ({
   ...await original<typeof import("@/lib/conversations/inbox-read")>(),
   loadInboxPage: m.rows, loadThreadConversation: m.conversation, loadThreadPage: m.messages, loadCustomerOrders: m.orders,
@@ -25,16 +26,18 @@ beforeEach(() => {
   m.conversation.mockResolvedValue({ id: conversationId, name: "Ana", handle: "@ana", status: "active", channel: "whatsapp", last_inbound_at: null, customer: null });
   m.messages.mockResolvedValue({ messages: [], older: null });
   m.orders.mockResolvedValue([]);
+  m.used.mockResolvedValue({ data: ["products", "knowledge"], error: null });
+  m.waiting.mockResolvedValue(new Map([[conversationId, null]]));
 });
 
 describe("native inbox access", () => {
   it("reads the list for the verified member of the requested business only", async () => {
     const response = await list(req());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ businessId: business, conversations: [{ id: conversationId, name: "Ana" }], next: null });
+    expect(await response.json()).toEqual({ businessId: business, conversations: [{ id: conversationId, name: "Ana" }], next: null, filters: ["awaiting", "orders"] });
     expect(m.access).toHaveBeenCalledWith("user", "shop");
     expect(m.rpc).toHaveBeenCalledWith("current_user_module_allowed", { p_business: business, p_module: "inbox" });
-    expect(m.rows).toHaveBeenCalledWith({ service: true }, business, { before: null, limit: undefined, query: null });
+    expect(m.rows).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });
   });
   it("refuses missing identity, foreign businesses and a disabled inbox module before reading", async () => {
     m.identity.mockResolvedValueOnce(null);
@@ -59,12 +62,27 @@ describe("native inbox access", () => {
     const cursor = `2026-11-13T10:00:00.000Z|${conversationId}`;
     m.rows.mockResolvedValueOnce({ rows: [], next: null });
     await list(req(`/api/mobile/inbox?slug=shop&before=${encodeURIComponent(cursor)}`));
-    expect(m.rows).toHaveBeenCalledWith({ service: true }, business, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: undefined, query: null });
+    expect(m.rows).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: undefined, query: null });
     await thread(req(`/api/mobile/inbox/${conversationId}?slug=shop&before=${encodeURIComponent(cursor)}&limit=20`), ctx());
-    expect(m.messages).toHaveBeenLastCalledWith({ service: true }, business, conversationId, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: 20 });
+    expect(m.messages).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, conversationId, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: 20 });
     // A malformed cursor reads the first page instead of reaching the query.
     await list(req("/api/mobile/inbox?slug=shop&before=x),or(id.neq.0"));
-    expect(m.rows).toHaveBeenLastCalledWith({ service: true }, business, { before: null, limit: undefined, query: null });
+    expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });
+  });
+  it("narrows by a known filter and channel, and ignores anything else", async () => {
+    await list(req("/api/mobile/inbox?slug=shop&filter=orders&channel=whatsapp"));
+    expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null, filter: "orders", channel: "whatsapp" });
+    await list(req("/api/mobile/inbox?slug=shop&filter=owner"));
+    expect(m.waiting).toHaveBeenCalledWith(business);
+    expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null, filter: "owner", ids: [conversationId] });
+    await list(req("/api/mobile/inbox?slug=shop&filter=completed&channel=x),or(id.neq.0"));
+    expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });
+  });
+  it("still lists conversations when what the business sells cannot be read", async () => {
+    m.used.mockResolvedValueOnce({ data: null, error: { message: "down" } });
+    const response = await list(req());
+    expect(response.status).toBe(200);
+    expect((await response.json()).filters).toEqual(["awaiting", "contact"]);
   });
   it("reports a controlled failure when reads fail", async () => {
     m.rows.mockRejectedValueOnce(new InboxReadError("list_unavailable"));
@@ -82,14 +100,14 @@ describe("native inbox access", () => {
       // The app labels shared items by the channel's own type.
       { kind: "share", url: "https://cdn.test/reel.mp4", filename: null, caption: null, type: "ig_reel" },
     ]);
-    expect(m.messages).toHaveBeenCalledWith({ service: true }, business, conversationId, { before: null, limit: undefined });
+    expect(m.messages).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, conversationId, { before: null, limit: undefined });
   });
   it("shares customer details and orders only for a customer of this business", async () => {
     m.conversation.mockResolvedValueOnce({ id: conversationId, name: "Ana", handle: "@ana", status: "active", channel: "whatsapp", last_inbound_at: null, customer_id: "c1", participant_display_name: "Ana P",
       customer: { business_id: business, display_name: "Ana Kola", username: "ana", phone: "+355 69", created_at: "2026-01-02T00:00:00Z" } });
     m.orders.mockResolvedValueOnce([{ id: "o1", status: "confirmed", total_amount: 20, currency: "EUR", created_at: "2026-11-01T00:00:00Z" }]);
     const body = await (await thread(req(), ctx())).json();
-    expect(m.orders).toHaveBeenCalledWith({ service: true }, business, "c1");
+    expect(m.orders).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, "c1");
     expect(body.customer).toEqual({ linked: true, name: "Ana Kola", phone: "+355 69", since: "2026-01-02T00:00:00Z" });
     expect(body.orders).toEqual([{ id: "o1", status: "confirmed", total: 20, currency: "EUR", createdAt: "2026-11-01T00:00:00Z" }]);
     m.conversation.mockResolvedValueOnce({ id: conversationId, name: "Ana", handle: "@ana", status: "active", channel: "whatsapp", last_inbound_at: null, customer_id: null, participant_display_name: "Ana P", customer: null });

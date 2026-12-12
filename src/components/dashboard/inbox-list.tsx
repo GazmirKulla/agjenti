@@ -1,7 +1,8 @@
 "use client";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { InboxFilter } from "@/lib/conversations/inbox-filters";
 import { Icon } from "./icon";
 import { ParticipantAvatar } from "./participant-avatar";
 import "@/components/learn/waiting.css";
@@ -22,6 +23,14 @@ export type InboxRow = {
   awaitingReply?: boolean | null;
   signals?: InboxSignals | null;
   avatarUrl?: string | null;
+};
+
+type Page = { rows: InboxRow[]; next: string | null };
+const filterView: Record<InboxFilter, { label: string; icon: string }> = {
+  owner: { label: "Pret ty", icon: "clock" },
+  awaiting: { label: "Pa përgjigje", icon: "reply" },
+  orders: { label: "Me porosi", icon: "cart" },
+  contact: { label: "Me kontakt", icon: "phone" },
 };
 
 /** Compact, server-computed markers of what the business already has from this conversation. */
@@ -52,7 +61,10 @@ export function InboxList({
   selected,
   channels,
   waiting = [],
+  filters = ["awaiting"],
 }: {
+  /** The filters that fit what this business sells. */
+  filters?: InboxFilter[];
   /** Conversations whose customer waits for the owner's answer to a question the Agent did not know. */
   waiting?: string[];
   rows: InboxRow[];
@@ -63,44 +75,64 @@ export function InboxList({
   channels: { channel: "instagram" | "whatsapp"; connected: boolean; status: string }[];
 }) {
   const t = useDashboardTranslator();
-  // Older pages the owner loaded; the first page refreshes from the server on its own.
-  const [more, setMore] = useState<{ rows: InboxRow[]; next: string | null } | null>(null);
+  const [channel, setChannel] = useState<"instagram" | "whatsapp" | null>(null);
+  const [filter, setFilter] = useState<InboxFilter | null>(null);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim().length >= 2 ? query.trim() : ""), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+  // The server narrows all conversations, not only the loaded ones; with nothing chosen the page's own rows show.
+  const view = new URLSearchParams({ ...(filter ? { filter } : {}), ...(channel ? { channel } : {}), ...(search ? { q: search } : {}) }).toString();
+  const [narrowed, setNarrowed] = useState<({ view: string } & (Page | { failed: true })) | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  async function read(params: string): Promise<Page> {
+    const res = await fetch(`/api/mobile/inbox?slug=${encodeURIComponent(slug)}&${params}`);
+    const json = (await res.json()) as { conversations?: InboxRow[]; next?: string | null };
+    if (!res.ok || !Array.isArray(json.conversations)) throw new Error("load");
+    return { rows: json.conversations, next: json.next ?? null };
+  }
+  // Read again when the server sends new rows (a message arrived), so a filtered list stays current too.
+  useEffect(() => {
+    if (!view) return;
+    let stale = false;
+    read(view).then(
+      page => { if (!stale) setNarrowed({ view, ...page }); },
+      () => { if (!stale) setNarrowed(current => current?.view === view && "rows" in current ? current : { view, failed: true }); },
+    );
+    return () => { stale = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read depends only on the slug
+  }, [view, firstPage, slug, attempt]);
+  const shown = !view ? { rows: firstPage, next: firstNext } : narrowed?.view === view ? narrowed : null;
+  const failed = shown !== null && "failed" in shown;
+  const first: Page = shown && "rows" in shown ? shown : { rows: [], next: null };
+  // Older pages the owner loaded for this view; its first page refreshes on its own.
+  const [older, setOlder] = useState<({ view: string } & Page) | null>(null);
+  const more = older?.view === view ? older : null;
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState(false);
-  const known = new Set(firstPage.map((row) => row.id));
-  const rows = [...firstPage, ...(more?.rows ?? []).filter((row) => !known.has(row.id))];
-  const next = more ? more.next : firstNext;
+  const known = new Set(first.rows.map((row) => row.id));
+  const rows = [...first.rows, ...(more?.rows ?? []).filter((row) => !known.has(row.id))];
+  const next = more ? more.next : first.next;
   async function loadMore() {
     if (!next || loadingMore) return;
     setLoadingMore(true);
     setMoreError(false);
     try {
-      const res = await fetch(`/api/mobile/inbox?slug=${encodeURIComponent(slug)}&before=${encodeURIComponent(next)}`);
-      const json = (await res.json()) as { conversations?: InboxRow[]; next?: string | null };
-      if (!res.ok || !Array.isArray(json.conversations)) throw new Error("load");
-      setMore((current) => ({ rows: [...(current?.rows ?? []), ...json.conversations!], next: json.next ?? null }));
+      const page = await read(`${view ? `${view}&` : ""}before=${encodeURIComponent(next)}`);
+      setOlder((current) => ({ view, rows: [...(current?.view === view ? current.rows : []), ...page.rows], next: page.next }));
     } catch {
       setMoreError(true);
     } finally {
       setLoadingMore(false);
     }
   }
-  // Older servers (or a failed signals read) give no reply state: fall back to the unread count.
-  const awaiting = (row: InboxRow) => row.awaitingReply ?? row.unread > 0;
-  const [channel, setChannel] = useState<"instagram" | "whatsapp" | null>(null);
-  const channelRows = channel === null ? rows : rows.filter(row => (row.channel ?? "instagram") === channel);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
   const waits = new Set(waiting);
-  const waitingCount = channelRows.filter(row => waits.has(row.id)).length;
-  const filtered = channelRows.filter(
-    (r) =>
-      (filter === "all" ||
-        (filter === "owner" ? waits.has(r.id) : filter === "awaiting" ? awaiting(r) : r.status === filter)) &&
-      `${r.name} ${r.preview ?? ""}`
-        .toLocaleLowerCase()
-        .includes(query.toLocaleLowerCase()),
-  );
+  const options: { id: InboxFilter | null; label: string; icon: string; count?: number }[] = [
+    { id: null, label: "Të gjitha", icon: "inbox" },
+    ...[...(waiting.length || filter === "owner" ? ["owner" as const] : []), ...filters].map(id => ({ id, ...filterView[id], ...(id === "owner" ? { count: waiting.length } : {}) })),
+  ];
   return (
     <aside className="panel inbox-list">
       <nav className="inbox-channels" aria-label={t("Filtro bisedat sipas kanalit")}>
@@ -115,21 +147,11 @@ export function InboxList({
               className="inbox-channel inactive" aria-label={`${label}. ${t("Hap integrimet")}`} title={`${label}. ${t("Hap integrimet")}`}>{content}</Link>;
         })}
       </nav>
-      <div className="inbox-filters">
-        {[
-          ["all", t("Të gjitha")],
-          ...(waitingCount ? [["owner", `${t("Pret ty")} · ${waitingCount}`]] : []),
-          ["awaiting", t("Pa përgjigje")],
-          ["active", t("Në proces")],
-          ["completed", t("Të mbyllura")],
-        ].map(([id, label]) => (
-          <button
-            type="button"
-            key={id}
-            aria-pressed={filter === id}
-            onClick={() => setFilter(id)}
-          >
-            {label}
+      <div className="inbox-filters" role="group" aria-label={t("Filtro bisedat")}>
+        {options.map((option) => (
+          <button type="button" key={option.id ?? "all"} aria-pressed={filter === option.id} onClick={() => setFilter(option.id)}>
+            <Icon name={option.icon} size={16} />
+            <span>{t(option.label)}{option.count ? ` · ${option.count}` : ""}</span>
           </button>
         ))}
       </div>
@@ -142,8 +164,8 @@ export function InboxList({
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="inbox-rows">
-        {filtered.map((r) => (
+      <div className="inbox-rows" aria-busy={shown === null}>
+        {rows.map((r) => (
           <div key={r.id} className={`inbox-row ${selected === r.id ? "selected" : ""}`}>
             <ParticipantAvatar name={r.name} src={r.avatarUrl} size={35} />
             <Link
@@ -169,8 +191,13 @@ export function InboxList({
             </Link>
           </div>
         ))}
-        {!filtered.length && (
-          <p className="muted-copy p-5">{t("Nuk ka biseda për këtë filtër.")}</p>
+        {failed ? (
+          <div className="p-5">
+            <p className="muted-copy mb-3" role="alert">{t("Bisedat nuk u ngarkuan.")}</p>
+            <button type="button" className="btn btn-ghost" onClick={() => { setNarrowed(null); setAttempt(n => n + 1); }}>{t("Provo përsëri")}</button>
+          </div>
+        ) : !rows.length && (
+          <p className="muted-copy p-5" role="status">{t(shown === null ? "Duke ngarkuar…" : !view ? "Nuk ka ende biseda." : next ? "Asnjë në bisedat e fundit. Kërko edhe te më të vjetrat." : "Nuk ka biseda për këtë filtër.")}</p>
         )}
         {next && (
           <button type="button" className="btn btn-ghost inbox-load-more" onClick={() => void loadMore()} disabled={loadingMore}>
@@ -178,7 +205,7 @@ export function InboxList({
           </button>
         )}
       </div>
-      <p className="inbox-list-foot">{channelRows.length} {t("biseda të fundit")}</p>
+      <p className="inbox-list-foot">{rows.length} {t(rows.length === 1 ? "bisedë e shfaqur" : "biseda të shfaqura")}</p>
     </aside>
   );
 }

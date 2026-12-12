@@ -3,6 +3,7 @@ import { conversationDisplayName } from "./ensure-customer";
 import { participantAvatarUrl } from "./participant-avatar";
 import { loadReplyQuotes } from "./reply-target";
 import { loadSharedPosts, type SharedPosts } from "./shared-posts";
+import type { InboxFilter } from "./inbox-filters";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
 
 /** Shared by the web Inbox and the native app, so both read the same rows and tenant filters. */
@@ -106,7 +107,6 @@ export const THREAD_PAGE = 50;
 const pageSize = (value: number | undefined, fallback: number, max: number) =>
   Number.isInteger(value) && value! > 0 ? Math.min(value!, max) : fallback;
 
-/** One page of the Inbox, newest first; `next` reads the page after it. */
 /** A search text safe inside a PostgREST filter: letters, digits, spaces and + - . @ _ ' only, at most 60 characters. */
 export function inboxQuery(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -114,12 +114,9 @@ export function inboxQuery(raw: unknown): string | null {
   return text.length >= 2 ? text : null;
 }
 
-export async function loadInboxPage(
-  db: SupabaseClient,
-  businessId: string,
-  options: { before?: PageCursor | null; limit?: number; query?: string | null } = {},
-): Promise<{ rows: InboxRow[]; next: string | null }> {
-  const limit = pageSize(options.limit, INBOX_PAGE, 100);
+type InboxScope = { query?: string | null; channel?: "instagram" | "whatsapp" | null; ids?: string[] | null };
+async function readInboxRows(db: SupabaseClient, businessId: string, options: InboxScope & { before?: PageCursor | null; limit: number }) {
+  const { limit } = options;
   // Search: the name or username on the channel, the last message, or the saved customer's name, username or phone.
   const query = inboxQuery(options.query);
   let customerIds: string[] = [];
@@ -137,6 +134,8 @@ export async function loadInboxPage(
     )
     .eq("business_id", businessId)
     .eq("customers.business_id", businessId);
+  if (options.channel) read = read.eq("channel", options.channel);
+  if (options.ids) read = read.in("id", options.ids);
   if (query) {
     const like = `*${query}*`;
     read = read.or([`participant_display_name.ilike.${like}`, `participant_username.ilike.${like}`, `last_message_preview.ilike.${like}`,
@@ -177,6 +176,46 @@ export async function loadInboxPage(
     };
   });
   return { rows, next: (data ?? []).length > limit && last ? cursorOf(last.last_message_at ?? null, last.id) : null };
+}
+
+/** A filtered page reads this many conversations at a time, and at most this many times, before it offers the rest. */
+const FILTER_BATCH = 100, FILTER_BATCHES = 10;
+const matches: Record<Exclude<InboxFilter, "owner">, (row: InboxRow) => boolean> = {
+  awaiting: row => row.awaitingReply === true,
+  orders: row => (row.signals?.orders ?? 0) > 0,
+  contact: row => row.signals?.phone === true || row.signals?.email === true,
+};
+
+/**
+ * One page of the Inbox, newest first; `next` reads the page after it. A filter is applied to the same signals the rows
+ * show, over all conversations and not only the loaded ones, so `next` may follow a page with few or no rows.
+ */
+export async function loadInboxPage(
+  db: SupabaseClient,
+  businessId: string,
+  options: InboxScope & { before?: PageCursor | null; limit?: number; filter?: InboxFilter | null } = {},
+): Promise<{ rows: InboxRow[]; next: string | null }> {
+  const { filter, ...scope } = options;
+  const limit = pageSize(options.limit, INBOX_PAGE, 100);
+  if (filter === "owner" && !scope.ids?.length) return { rows: [], next: null };
+  if (!filter || filter === "owner") return readInboxRows(db, businessId, { ...scope, limit });
+  const found: InboxRow[] = [];
+  let before = options.before ?? null, next: string | null = null;
+  for (let batch = 0; batch < FILTER_BATCHES; batch++) {
+    const page = await readInboxRows(db, businessId, { ...scope, before, limit: FILTER_BATCH });
+    // Without its signals a conversation cannot be told apart: an empty list would claim there are none.
+    if (page.rows.some(row => !row.signals)) throw new InboxReadError("list_unavailable");
+    for (const row of page.rows) {
+      if (!matches[filter](row)) continue;
+      const last = found.at(-1);
+      if (found.length === limit) return { rows: found, next: cursorOf(last!.updatedAt, last!.id) };
+      found.push(row);
+    }
+    next = page.next;
+    before = parseCursor(next);
+    if (!before) break;
+  }
+  return { rows: found, next };
 }
 
 /** The first page of the Inbox. */
