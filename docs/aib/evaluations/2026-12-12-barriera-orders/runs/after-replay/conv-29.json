@@ -1,0 +1,396 @@
+{
+  "i": 29,
+  "persona": {
+    "style": "i moshuar, shkruan ngadale, me pikesime te pazakonta, pyet gjera te thjeshta dy here",
+    "provocation": "jep te dhenat e gabuara ne fillim (numer pa shifra te mjaftueshme) dhe i korrigjon",
+    "flow": "pyet per dergesen ne qytetin e vet para se te porosise",
+    "name": "Anisa Gjoni",
+    "phone": "069 229 2073",
+    "city": "Berat",
+    "address": "Rruga Myslym Shyri, pallati 32",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"328e8574-7683-4c6e-9bd1-e51c49d53918\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+      "name": "Anisa Gjoni",
+      "phone": "069 229 2073",
+      "city": "Berat",
+      "address": "Berat, Rruga Myslym Shyri, pallati 32",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Berat\",\"address\":\"Berat, Rruga Myslym Shyri, pallati 32\"},\"place\":{\"id\":\"AL/berat/berat\",\"name\":\"Berat\",\"municipality\":\"Berat\",\"country\":\"AL\"}}",
+      "_actionId": "e4192ec6-ad85-422a-80c8-14d6a791c0ec",
+      "_approvedBy": "9e861603-3bf9-492d-85e2-18f81639bfdd"
+    }
+  ],
+  "turns": [
+    {
+      "customer": "Përshëndetje... sa kushton barriera e parkimit?",
+      "reply": "Përshëndetje!\n\nBarrierë Parkimi kushton *3500 ALL për Cope*.\n\nKa 2 telekomanda, bateri të rikarikueshme dhe kontroll përmes aplikacionit.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Klienti pyet për çmimin e Barrierës së Parkimit.",
+          "evidence": "sa kushton barriera e parkimit?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0a5d30d7262844af016b1ca2a8332887d291ac285757b1e041",
+        "usage": {
+          "input_tokens": 12078,
+          "output_tokens": 161
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.927
+    },
+    {
+      "customer": "Mirë... po për në Berat a bëni dërgesa, sa shkon transporti?",
+      "reply": "Po, për në Berat transporti me Postë Elite kushton 300 ALL.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "availability",
+          "summary": "Pyet nëse bëni dërgesa në Berat dhe sa kushton transporti.",
+          "evidence": "po për në Berat a bëni dërgesa, sa shkon transporti?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0939a6df8005c936016b1ca2ae7ed887d29ea4e89e5d5bb26f",
+        "usage": {
+          "input_tokens": 12226,
+          "output_tokens": 215
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9152
+    },
+    {
+      "customer": "Mirë... dua 2 copë, për Berat... Anisa Gjoni, telefoni 069229... adresa Rruga Myslym Shyri, pallati 32.",
+      "reply": "Numri i telefonit që dërguat është i paplotë.\n\nCili është numri juaj i plotë i telefonit?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [
+        "refused:invalid_value"
+      ],
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "Mirë... dua 2 copë, për Berat...",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "barriera e parkimit"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 2,
+                "evidence": "dua 2 copë"
+              },
+              {
+                "fieldId": "customer_name",
+                "value": "Anisa Gjoni",
+                "evidence": "Anisa Gjoni"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069229...",
+                "evidence": "telefoni 069229..."
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/berat/berat",
+                "evidence": "për Berat"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Rruga Myslym Shyri, pallati 32",
+                "evidence": "adresa Rruga Myslym Shyri, pallati 32"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të blejë 2 barriera parkimi për Berat.",
+          "evidence": "dua 2 copë, për Berat"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0a7cb0410defdf2a016b1ca2b314a087d287f9319d0653b721",
+        "usage": {
+          "input_tokens": 12267,
+          "output_tokens": 725
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8973
+    },
+    {
+      "customer": "Telefoni 069229... adresa Berat, Rruga Myslym Shyri, pallati 32... kështu është?",
+      "reply": "Numri i telefonit që dërguat është i paplotë.\n\nCili është numri juaj i plotë i telefonit?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [
+        "refused:invalid_value"
+      ],
+      "observation": {
+        "revision": 4,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "faec3e2b-6758-42b0-9299-318a75a4de29",
+            "values": [
+              {
+                "fieldId": "customer_phone",
+                "value": "069229...",
+                "evidence": "Telefoni 069229..."
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/berat/berat",
+                "evidence": "adresa Berat"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Berat, Rruga Myslym Shyri, pallati 32",
+                "evidence": "adresa Berat, Rruga Myslym Shyri, pallati 32"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_01e49232eff98b44016b1ca2c64d7087d29f2e0b0ea0b4b1f8",
+        "usage": {
+          "input_tokens": 14841,
+          "output_tokens": 711
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8643
+    },
+    {
+      "customer": "Po... numri i plotë është 069 229 2073... Berat, Rruga Myslym Shyri, pallati 32.",
+      "reply": "Produkti Barrierë Parkimi: Barrierë Parkimi\nSasia e barrierave: 2\nÇmimi total: 7000 ALL\nTransporti: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 229 2073\nQyteti: Berat\nAdresa: Berat, Rruga Myslym Shyri, pallati 32\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 6,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "faec3e2b-6758-42b0-9299-318a75a4de29",
+            "values": [
+              {
+                "fieldId": "customer_phone",
+                "value": "069 229 2073",
+                "evidence": "069 229 2073"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/berat/berat",
+                "evidence": "Berat"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Berat, Rruga Myslym Shyri, pallati 32",
+                "evidence": "Berat, Rruga Myslym Shyri, pallati 32"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "contact",
+          "summary": "Po jep numrin e plotë të telefonit për porosinë.",
+          "evidence": "069 229 2073"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0cfab8ff26bdd096016b1ca2d0b06487d29ae7bb0b8e42a25d",
+        "usage": {
+          "input_tokens": 14983,
+          "output_tokens": 630
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_approval",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8594
+    },
+    {
+      "customer": "Po, tamam janë... bëjeni porosinë, 2 copë... faleminderit.",
+      "reply": "Konfirmimi u simulua në testim; porosia nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [
+        {
+          "lines": "[{\"instanceId\":\"328e8574-7683-4c6e-9bd1-e51c49d53918\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+          "name": "Anisa Gjoni",
+          "phone": "069 229 2073",
+          "city": "Berat",
+          "address": "Berat, Rruga Myslym Shyri, pallati 32",
+          "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Berat\",\"address\":\"Berat, Rruga Myslym Shyri, pallati 32\"},\"place\":{\"id\":\"AL/berat/berat\",\"name\":\"Berat\",\"municipality\":\"Berat\",\"country\":\"AL\"}}",
+          "_actionId": "e4192ec6-ad85-422a-80c8-14d6a791c0ec",
+          "_approvedBy": "9e861603-3bf9-492d-85e2-18f81639bfdd"
+        }
+      ],
+      "refused": [],
+      "observation": {
+        "revision": 8,
+        "commands": [
+          {
+            "kind": "approve",
+            "instanceId": "faec3e2b-6758-42b0-9299-318a75a4de29",
+            "waitId": "06d33dba-707c-49d7-89d9-fd91679981b8",
+            "evidence": "Po, tamam janë... bëjeni porosinë, 2 copë... faleminderit."
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të porosisë 2 copë Barrierë Parkimi.",
+          "evidence": "bëjeni porosinë, 2 copë"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_08966600cf5d16f0016b1ca2dcb45087d29cf1169864c92016",
+        "usage": {
+          "input_tokens": 16323,
+          "output_tokens": 219
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "completed",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "completed",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8315
+    }
+  ]
+}

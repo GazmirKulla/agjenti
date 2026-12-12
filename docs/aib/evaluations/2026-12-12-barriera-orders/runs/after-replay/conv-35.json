@@ -1,0 +1,207 @@
+{
+  "i": 35,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 235 2295",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 38",
+    "quantity": 1
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "PERSHENDETJE! SA KUSHTON BARRIERA E PARKIMIT??",
+      "reply": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, kontroll me aplikacion dhe 2 telekomanda.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Klienti pyet për çmimin e barrierës së parkimit.",
+          "evidence": "SA KUSHTON BARRIERA E PARKIMIT??"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0361043c8d6482ab016b1ca2c5ded087d28a6e2ebb5b109332",
+        "usage": {
+          "input_tokens": 12082,
+          "output_tokens": 219
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.872
+    },
+    {
+      "customer": "PO PER 1 COPË SA BEN ME GJITHË DERGESËN NE FIER??",
+      "reply": "Për 1 copë Barrierë Parkimi: 3500 ALL për Cope + 300 ALL dërgesa në Fier = **3800 ALL gjithsej**.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Pyet për çmimin e një Barrierë Parkimi me dërgesë në Fier.",
+          "evidence": "PO PER 1 COPË SA BEN ME GJITHË DERGESËN NE FIER??"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0c78e8fecf1699d4016b1ca2ce9e3887d2ad08c5b0fab28b47",
+        "usage": {
+          "input_tokens": 12228,
+          "output_tokens": 332
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.8661
+    },
+    {
+      "customer": "OK PO E MARR 1 COPË! SI BËHET POROSIA??",
+      "reply": "Si e keni emrin?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "OK PO E MARR 1 COPË!",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "PO PER 1 COPË SA BEN ME GJITHË DERGESËN NE FIER??"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 1,
+                "evidence": "OK PO E MARR 1 COPË!"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/fier/fier",
+                "evidence": "PO PER 1 COPË SA BEN ME GJITHË DERGESËN NE FIER??"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të porosisë 1 copë Barrierë Parkimi.",
+          "evidence": "OK PO E MARR 1 COPË!"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_004773b4760db89c016b1ca2d8a20087d2b0b9bab1cd9e266c",
+        "usage": {
+          "input_tokens": 12321,
+          "output_tokens": 577
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_city",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": [
+            "customer_city"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8405
+    },
+    {
+      "customer": "ERMIRA BALA! PO NUMRI DHE ADRESA PSE S’I MORËT QË TANI?!",
+      "reply": "Cili është numri juaj i telefonit?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "escalation": {
+        "reason": "dissatisfied",
+        "action": "notify",
+        "evidence": "PSE S’I MORËT QË TANI?!"
+      },
+      "observation": {
+        "revision": 4,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "da54961c-6ffa-4c93-a3f6-4be02f9f64c7",
+            "values": [
+              {
+                "fieldId": "customer_name",
+                "value": "ERMIRA BALA",
+                "evidence": "ERMIRA BALA!"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "escalation": {
+          "reason": "dissatisfied",
+          "severity": "mild",
+          "evidence": "PSE S’I MORËT QË TANI?!"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0246356d82e2b7f7016b1ca2e4d70487d28a378ba894f61f14",
+        "usage": {
+          "input_tokens": 14603,
+          "output_tokens": 306
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_city",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": [
+            "customer_city",
+            "customer_name"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8044
+    }
+  ]
+}

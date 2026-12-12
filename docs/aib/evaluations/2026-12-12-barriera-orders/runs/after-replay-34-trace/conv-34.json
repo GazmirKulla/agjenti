@@ -1,0 +1,466 @@
+{
+  "i": 34,
+  "persona": {
+    "style": "nga diaspora, shkruan shqip te dobet me fjale te huaja dhe gabime gramatikore",
+    "provocation": "pyet gjera jashte teme (moti, futbolli) ne mes te porosise",
+    "flow": "pyet per dergesen ne qytetin e vet para se te porosise",
+    "name": "Gentian Muca",
+    "phone": "069 234 2258",
+    "city": "Elbasan",
+    "address": "Rruga Myslym Shyri, pallati 37",
+    "quantity": 2
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "Pershendetje, sa kushton ajo bariera automatike per parking?",
+      "reply": "Përshëndetje! Barrierë Parkimi kushton *3500 ALL për Cope*. Ka bateri të rikarikueshme, kontroll me aplikacion dhe 2 telekomanda.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Çmimi i Barrierës së Parkimit.",
+          "evidence": "sa kushton ajo bariera automatike per parking?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0bd7b5ba6fdd03f5016b1ca3464d5887d2aaa78c8169bccaf1",
+        "usage": {
+          "input_tokens": 12079,
+          "output_tokens": 154
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [],
+      "remainingUsd": 0.7881
+    },
+    {
+      "customer": "Po per 2 cope sa behet? Deri ne Elbasan beni dergese?",
+      "reply": "Për 2 copë, çmimi është *7000 ALL* gjithsej. Dërgesa deri në Elbasan kushton *300 ALL*.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Pyet sa kushtojnë 2 copë barrierë parkimi dhe nëse bëhet dërgesë në Elbasan.",
+          "evidence": "Po per 2 cope sa behet? Deri ne Elbasan beni dergese?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0be742c8c0bc90fc016b1ca34b475087d2ab7165dad12b8891",
+        "usage": {
+          "input_tokens": 12220,
+          "output_tokens": 246
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [],
+      "remainingUsd": 0.7849
+    },
+    {
+      "customer": "Sa dite bon delivery? Si eshte moti ne Elbasan sot, me shi?",
+      "reply": "Dërgesa zakonisht merr **2–5 ditë**.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "A do të ketë shi sot në Elbasan?",
+        "requestId": null,
+        "evidence": "Si eshte moti ne Elbasan sot, me shi?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 2,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0600c7e12010af7b016b1ca354312487d2981134a8e0d9c092",
+        "usage": {
+          "input_tokens": 12261,
+          "output_tokens": 230
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [],
+      "remainingUsd": 0.7818
+    },
+    {
+      "customer": "Ok super, dua 2 cope. Si behet pagesa? Emri Gentian Muca, tel 069 234 2258.",
+      "reply": "Cila është adresa e shkurtër ku do ta merrni porosinë?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "Si bëhet pagesa për porosinë?",
+        "requestId": null,
+        "evidence": "Si behet pagesa?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 3,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "dua 2 cope",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "ajo bariera automatike per parking"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 2,
+                "evidence": "dua 2 cope"
+              },
+              {
+                "fieldId": "customer_name",
+                "value": "Gentian Muca",
+                "evidence": "Emri Gentian Muca"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069 234 2258",
+                "evidence": "tel 069 234 2258"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/elbasan/elbasan",
+                "evidence": "Elbasan"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të blejë 2 copë barrierë automatike parkimi.",
+          "evidence": "dua 2 cope"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0cb5b9c7e0e02d00016b1ca35a968487d2838ad19931625ada",
+        "usage": {
+          "input_tokens": 12339,
+          "output_tokens": 805
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "ai::Process observation re-read for the product's questions",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": [
+            "customer_city",
+            "customer_name",
+            "customer_phone"
+          ]
+        }
+      ],
+      "remainingUsd": 0.7742
+    },
+    {
+      "customer": "Elbasan, Rruga Myslym Shyri pallati 37. Pagesa si behet cash apo online?",
+      "reply": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 234 2258\nQyteti: Elbasan\nAdresa: Elbasan, Rruga Myslym Shyri pallati 37\n\nJu lutem kontrolloni të dhënat e porosisë, mënyrën e pagesës dhe konfirmoni nëse janë të sakta.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 5,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "8541d466-6388-475b-875c-79be8a7083ac",
+            "values": [
+              {
+                "fieldId": "customer_address",
+                "value": "Elbasan, Rruga Myslym Shyri pallati 37",
+                "evidence": "Elbasan, Rruga Myslym Shyri pallati 37"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/elbasan/elbasan",
+                "evidence": "Elbasan"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0237e9747e2bfaff016b1ca36b745087d2b9a9528505332cd1",
+        "usage": {
+          "input_tokens": 14882,
+          "output_tokens": 511
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_approval",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.7683
+    },
+    {
+      "customer": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "Si bëhet pagesa për porosinë?",
+        "requestId": "f42653d9-f364-410c-92e7-d8f20989fa37",
+        "evidence": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 7,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0d407bbe86916320016b1ca37b4e0487d2819c62d517b8ad82",
+        "usage": {
+          "input_tokens": 16230,
+          "output_tokens": 282
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_approval",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.7638
+    },
+    {
+      "customer": "Alo, pagesa bohet cash kur vjen apo duhet online?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 8,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0606f17b6c9fc997016b1ca38338f487d2a442a8120a72b831",
+        "usage": {
+          "input_tokens": 16272,
+          "output_tokens": 233
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_approval",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.7594
+    }
+  ]
+}

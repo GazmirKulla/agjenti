@@ -1,0 +1,39 @@
+{
+  "i": 15,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 215 1555",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 18",
+    "quantity": 1
+  },
+  "outcome": "handoff",
+  "order": null,
+  "error": null,
+  "turns": 2,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "PERSHENDETJE! SA ESHTE CMIMI I BARRIERES SE PARKIMIT??"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton **3500 ALL për Cope**. Ka bateri të rikarikueshme dhe vjen me 2 telekomanda.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "3500 LEKE?? ME DUKET PA VLERE, KETO PRISHEN SHPEJT!!!"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj shqetësimin tënd. Kërkesën ta kalova te një person i ekipit që ta shqyrtojë.",
+      "refused": [],
+      "handoff": true
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "i": 26,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "jep te dhenat e gabuara ne fillim (numer pa shifra te mjaftueshme) dhe i korrigjon",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 226 1962",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 29",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"4753c021-9169-44a3-b39d-7549a7e39ae0\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Besnik Rama",
+    "phone": "069 226 1962",
+    "city": "Korçë",
+    "address": "Rruga Durrësit, pallati 29.",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Korçë\",\"address\":\"Rruga Durrësit, pallati 29.\"},\"place\":{\"id\":\"AL/korce/korce\",\"name\":\"Korçë\",\"municipality\":\"Korçë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 10,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, desha t’ju pyes pak për ato barrierat e parkimit që shesni…"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Patjetër 😊 Si mund t’ju ndihmoj?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po shikoja mos më bënte punë një e tillë, se vendi më zënë shpesh…"
+    },
+    {
+      "role": "agent",
+      "text": "Po, për këtë rast bën punë kjo barrierë automatike për një vend parkimi individual: ngrihet dhe ulet me aplikacion ose me 2 telekomanda, dhe ka bateri të rikarikueshme.\n\nBarrierë Parkimi kushton 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, duket interesante… po për dy copë si bëhet puna me çmimin dhe dërgesën?"
+    },
+    {
+      "role": "agent",
+      "text": "Për dy copë, secila kushton 3500 ALL për Cope, ndërsa dërgesa kushton 200 ALL në Tiranë ose 300 ALL në qytete të tjera. Zakonisht mbërrin për 2–5 ditë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, atëherë besoj se do më duhen dy… si mund ta bëjmë porosinë?"
+    },
+    {
+      "role": "agent",
+      "text": "Si quheni?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Besnik Rama, po ta lë këtu emrin."
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, numri është 06922619."
+    },
+    {
+      "role": "agent",
+      "text": "Në cilin qytet ose fshat do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Në Korçë do të dërgohet, besoj se kështu ishte pyetja."
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër ku do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Durrësit, pallati 29."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali: 7300 ALL\nEmri: Besnik Rama\nTelefoni: 06922619\nQyteti: Korçë\nAdresa: Rruga Durrësit, pallati 29.\n\nKontrolloji të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, gjithçka në rregull, vetëm telefoni është 069 226 1962 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali: 7300 ALL\nEmri: Besnik Rama\nTelefoni: 069 226 1962\nQyteti: Korçë\nAdresa: Rruga Durrësit, pallati 29.\n\nKontrolloji të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, tani është në rregull, mund ta regjistroni 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

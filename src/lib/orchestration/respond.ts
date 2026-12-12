@@ -192,7 +192,10 @@ export async function composeProcessReply(input: {
     throw new ReplyUnavailable("invalid_reply_output");
   }
   const resumeRelevant = input.resume ? parsed.stillRelevant === true : undefined;
-  if (!noReply && !parts.length && !unanswered && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
+  // While a question of this customer waits for the owner, a reply with nothing new to say is for the server to settle:
+  // it keeps waiting when nothing else is to be said, and is refused there otherwise (barriera 34, 2026-12-12).
+  const waitingHere = Boolean(input.missing?.requests.some(request => request.waitingHere));
+  if (!noReply && !parts.length && !unanswered && !waitingHere && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));

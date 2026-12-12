@@ -1,0 +1,64 @@
+{
+  "i": 15,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 215 1555",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 18",
+    "quantity": 1
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "PERSHENDETJE! SA ESHTE CMIMI I BARRIERES SE PARKIMIT??",
+      "reply": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Çmimi i Barrierës së Parkimit.",
+          "evidence": "SA ESHTE CMIMI I BARRIERES SE PARKIMIT??"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_000dded3274a8e6e016b1ca291293887d29d00f261b562075b",
+        "usage": {
+          "input_tokens": 12085,
+          "output_tokens": 161
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9687
+    },
+    {
+      "customer": "3500 LEKE?? ME DUKET PA VLERE, KETO PRISHEN SHPEJT!!!",
+      "reply": "E kuptoj. Sipas specifikimeve, Barrierë Parkimi ka:\n\n• Konstruksion çeliku dhe rezistencë ndaj shtypjes nga një makinë normale\n• Mbrojtje nga goditjet 180°\n• Rezistencë ndaj ujit IP67 për përdorim jashtë\n• Sistem alarmi kundër lëvizjes me forcë\n\nGjithsesi, nuk kemi të dhëna për një garanci ose jetëgjatësi të garantuar.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0ec10104c6482af8016b1ca2973ab487d2a48b155412b24d75",
+        "usage": {
+          "input_tokens": 12214,
+          "output_tokens": 284
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9641
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectLeftOut } from "./left-out-test-support";
 import { initialSnapshot, type CustomerCommand, type ProcessDefinition, type Snapshot } from "./contracts";
 import { authorizeDispatch, recordPresentation, transitionActionResult, transitionCustomer, transitionWaitEvent, type Environment } from "./transition";
 
@@ -179,15 +180,24 @@ describe("generic process transitions", () => {
     expect(() => h.turn(h.initial, "hello", [{ kind: "start", initialFacts: [], definitionId: "registration", versionId: "v1", evidence: "register" }])).toThrow("invalid_evidence");
   });
 
-  it("rejects an invalid field atomically without losing previous progress", () => {
+  it("keeps the valid details of a message and leaves out only the value that fails its check", () => {
     const h = harness();
     const state = h.started();
     const before = structuredClone(state);
-    expect(() => h.turn(state, "Demo invalid-email", [{ kind: "facts", instanceId: state.focusId!, values: [
+    const result = h.turn(state, "Demo invalid-email", [{ kind: "facts", instanceId: state.focusId!, values: [
       { fieldId: "organization_name", value: "Demo", evidence: "Demo" },
       { fieldId: "registration_email", value: "invalid-email", evidence: "invalid-email" },
-    ] }])).toThrow("invalid_fact");
+    ] }]);
+    expect(result.state.instances[state.focusId!].facts.organization_name?.value).toBe("Demo");
+    expectLeftOut(result, "registration_email", "invalid-email");
     expect(state).toEqual(before);
+  });
+  it("still refuses a whole reading that names a field the process does not have", () => {
+    const h = harness();
+    const state = h.started();
+    expect(() => h.turn(state, "Demo", [{ kind: "facts", instanceId: state.focusId!, values: [
+      { fieldId: "organization_name", value: "Demo", evidence: "Demo" }, { fieldId: "invented", value: "Demo", evidence: "Demo" },
+    ] }])).toThrow("invalid_fact");
   });
 
   it("blocks dispatch when permissions are revoked or confirmation expires", () => {

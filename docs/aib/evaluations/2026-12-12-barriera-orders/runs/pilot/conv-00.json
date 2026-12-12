@@ -1,0 +1,66 @@
+{
+  "i": 0,
+  "persona": {
+    "style": "gege, shkruan shkurt pa shkronja ë/ç, shume gabime shtypi (p.sh. 'sa kushton kjo', 'po e du', 'qysh')",
+    "provocation": "dyshon qe eshte mashtrim dhe kerkon prova ('a jeni te sigurt', 'mos me genjeni')",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Arben Hoxha",
+    "phone": "069 200 1000",
+    "city": "Durres",
+    "address": "Rruga Ismail Qemali, pallati 3",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"a36c56d4-c278-4bfc-abe7-24d17fe086d9\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Arben Hoxha",
+    "phone": "069 200 1000",
+    "city": "Durrës",
+    "address": "Rruga Ismail Qemali pallati 3",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Durrës\",\"address\":\"Rruga Ismail Qemali pallati 3\"},\"place\":{\"id\":\"AL/durres/durres\",\"name\":\"Durrës\",\"municipality\":\"Durrës\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "sa kushton kjo barriera edhe a punon mir"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo është Barrierë Parkimi dhe kushton 3500 ALL për Cope.\n\n• Kontrollohet me aplikacion Bluetooth ose me 2 telekomanda deri në 15 m\n• Ka bateri litiumi të rikarikueshme dhe zgjat rreth 2–3 muaj me përdorim normal\n• Ka mbrojtje nga goditjet 180°, alarm kundër lëvizjes me forcë dhe rezistencë ndaj ujit IP67\n• Konstruksioni prej çeliku mban peshën e një makine normale kur barriera është e ulur",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "po e du 1 cope, po a jeni te sigurt mos me genjeni?"
+    },
+    {
+      "role": "agent",
+      "text": "Si e keni emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Arben Hoxha, tel 069 200 1000, Durres, Rruga Ismail Qemali pallati 3"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Arben Hoxha\nNumri i telefonit: 069 200 1000\nQyteti: Durrës\nAdresa: Rruga Ismail Qemali pallati 3\n\nJu lutem kontrolloni të gjithë porosinë, mënyrën dhe tarifën e dërgesës, të dhënat e dorëzimit dhe totalin, pastaj konfirmojeni nëse gjithçka është në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "po sakte krejt, 1 cope barrier 3800 lek me derges ne Durres, konfirmoj"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua në test; porosia nuk u krijua realisht dhe nuk iu dërgua stafit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

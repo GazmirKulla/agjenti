@@ -1,0 +1,66 @@
+{
+  "i": 42,
+  "persona": {
+    "style": "shkruan me mesazhe shume te shkurtra njera pas tjetres, nganjehere vetem nje fjale ('ok', 'mire', 'po', 'sa?')",
+    "provocation": "pyet nje pyetje teknike te ngaterruar (bateria, uji, telekomanda) me gabime shtypi para se te porosise",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Fatjon Dervishi",
+    "phone": "069 242 2554",
+    "city": "Shkoder",
+    "address": "Rruga Kavajes, pallati 45",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"5f58e8c8-6aae-4ed2-993e-10fbe8e9f8f3\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Fatjon Dervishi",
+    "phone": "069 242 2554",
+    "city": "Shkodër",
+    "address": "Rruga Kavajes, pallati 45",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Shkodër\",\"address\":\"Rruga Kavajes, pallati 45\"},\"place\":{\"id\":\"AL/shkoder/shkoder\",\"name\":\"Shkodër\",\"municipality\":\"Shkodër\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, sa kushton barriera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope. Përfshin bateri të rikarikueshme dhe 2 telekomanda.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Bateria kur laget prishet apo telekomanda karikohet?"
+    },
+    {
+      "role": "agent",
+      "text": "Bateria është e rikarikueshme dhe barriera është rezistente ndaj ujit, me mbrojtje IP67.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Ok, dua 1 cope. Fatjon Dervishi, 069 242 2554, Shkoder, Rruga Kavajes, pallati 45."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nKostoja e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Fatjon Dervishi\nNumri i telefonit: 069 242 2554\nQyteti: Shkodër\nAdresa: Rruga Kavajes, pallati 45\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, saktë është. Konfirmoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u krye në mënyrë të simuluar; porosia nuk u krijua dhe nuk u dërgua realisht.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,0 +1,263 @@
+{
+  "i": 27,
+  "persona": {
+    "style": "perdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel', 'adr')",
+    "provocation": "jep te dhenat e gabuara ne fillim (numer pa shifra te mjaftueshme) dhe i korrigjon",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Elira Kola",
+    "phone": "069 227 1999",
+    "city": "Kavaje",
+    "address": "Rruga Kavajes, pallati 30",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"ffd32f81-06bf-4a65-ab82-78b28d46d597\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Elira Kola",
+      "phone": "069 227 1999",
+      "city": "Kavajë",
+      "address": "Rruga Kavajës pallati 30",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Rruga Kavajës pallati 30\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}",
+      "_actionId": "ca3b2b42-ed50-4446-8c1f-fbbd8e5becad",
+      "_approvedBy": "6f0fbe7b-b2a2-4fff-a42c-708dae635c9e"
+    }
+  ],
+  "turns": [
+    {
+      "customer": "Përshëndetje 😊 dua 1 barrierë parkimi pls. Elira Kola, Kavajë, Rruga Kavajës pallati 30, tel 069227 📦",
+      "reply": "Numri i telefonit është shumë i shkurtër. Dërgo një numër të plotë, të lutem.\n\nCili është numri yt i plotë i telefonit?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [
+        "refused:invalid_value"
+      ],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "dua 1 barrierë parkimi pls",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "1 barrierë parkimi"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 1,
+                "evidence": "1 barrierë"
+              },
+              {
+                "fieldId": "customer_name",
+                "value": "Elira Kola",
+                "evidence": "Elira Kola"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069227",
+                "evidence": "tel 069227"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/kavaje/kavaje",
+                "evidence": "Kavajë"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Rruga Kavajës pallati 30",
+                "evidence": "Rruga Kavajës pallati 30"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Klientja dëshiron të porosisë një barrierë parkimi.",
+          "evidence": "dua 1 barrierë parkimi pls"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0af2add5c52ad435016b1ca2a3461087d286d7ca01e8d7a527",
+        "usage": {
+          "input_tokens": 12105,
+          "output_tokens": 517
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_input",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name"
+          ]
+        }
+      ],
+      "remainingUsd": 0.9254
+    },
+    {
+      "customer": "Po pls 😊 tel i saktë 069 227 1999, adr: Kavajë, Rruga Kavajës pallati 30 📦",
+      "reply": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elira Kola\nTelefoni: 069 227 1999\nQyteti: Kavajë\nAdresa: Rruga Kavajës pallati 30\n\nKontrollo të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "ee143502-798c-43ea-a697-4544e2abd516",
+            "values": [
+              {
+                "fieldId": "customer_phone",
+                "value": "069 227 1999",
+                "evidence": "tel i saktë 069 227 1999"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Po vazhdon porosinë e një barriere parkimi duke dhënë numrin e saktë të telefonit.",
+          "evidence": "tel i saktë 069 227 1999"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0d5e27e7e3525652016b1ca2aec28887d2b899e69815a83ec6",
+        "usage": {
+          "input_tokens": 14699,
+          "output_tokens": 687
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_event",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "waiting_approval",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.9019
+    },
+    {
+      "customer": "Po, saktë janë 😊 konfirmoj porosinë 1 copë, flm 📦",
+      "reply": "Konfirmimi u simulua; porosi reale nuk u krijua dhe nuk u dërgua.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [
+        {
+          "lines": "[{\"instanceId\":\"ffd32f81-06bf-4a65-ab82-78b28d46d597\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+          "name": "Elira Kola",
+          "phone": "069 227 1999",
+          "city": "Kavajë",
+          "address": "Rruga Kavajës pallati 30",
+          "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Rruga Kavajës pallati 30\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}",
+          "_actionId": "ca3b2b42-ed50-4446-8c1f-fbbd8e5becad",
+          "_approvedBy": "6f0fbe7b-b2a2-4fff-a42c-708dae635c9e"
+        }
+      ],
+      "refused": [],
+      "observation": {
+        "revision": 4,
+        "commands": [
+          {
+            "kind": "approve",
+            "instanceId": "ee143502-798c-43ea-a697-4544e2abd516",
+            "waitId": "9deda8bb-c959-45da-99b6-f902e3388fab",
+            "evidence": "Po, saktë janë 😊 konfirmoj porosinë 1 copë, flm 📦"
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Konfirmon porosinë e 1 barre parkimi.",
+          "evidence": "konfirmoj porosinë 1 copë"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_01281f9601d04073016b1ca2bd08d487d2b4e7bb1d0f93e75d",
+        "usage": {
+          "input_tokens": 16026,
+          "output_tokens": 211
+        }
+      },
+      "runtime": [
+        {
+          "definitionId": "auto_order",
+          "status": "completed",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "order_e6695765390bfcbd_currency",
+            "order_e6695765390bfcbd_options",
+            "order_e6695765390bfcbd_productId",
+            "order_e6695765390bfcbd_productName",
+            "order_e6695765390bfcbd_quantity",
+            "order_e6695765390bfcbd_unitAmount",
+            "order_quantity"
+          ]
+        },
+        {
+          "definitionId": "auto_order",
+          "status": "completed",
+          "fields": [
+            "customer_address",
+            "customer_city",
+            "customer_name",
+            "customer_phone",
+            "order_e6695765390bfcbd_fulfillment",
+            "order_e6695765390bfcbd_fulfillmentFee",
+            "order_e6695765390bfcbd_lines"
+          ]
+        }
+      ],
+      "remainingUsd": 0.8761
+    }
+  ]
+}

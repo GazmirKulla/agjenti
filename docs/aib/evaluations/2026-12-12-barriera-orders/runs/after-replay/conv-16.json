@@ -1,0 +1,134 @@
+{
+  "i": 16,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 216 1592",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 19",
+    "quantity": 2
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "Përshëndetje, desha të pyesja pak për ato barrierat e parkimit, si funksionojnë?",
+      "reply": "Barrierë Parkimi funksionon me:\n\n• Aplikacion në celular përmes Bluetooth\n• 2 telekomanda me distancë deri në 15 m\n• Çelës për hapje manuale në rast nevoje\n\nKa bateri litiumi të rikarikueshme dhe nuk kërkon lidhje me rrymë gjatë përdorimit. Kur vjen, e ulni barrierën; kur largoheni, e ngrini për të mbajtur vendin e parkimit të rezervuar.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_05d5c739e49bf054016b1ca290fe5c87d2a04b080db5a99054",
+        "usage": {
+          "input_tokens": 12089,
+          "output_tokens": 152
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9863
+    },
+    {
+      "customer": "Po këto duken interesante, por sa e keni copën dhe sa të sigurta janë në përdorim?",
+      "reply": "Barrierë Parkimi kushton 3500 ALL për Cope për copë.\n\nËshtë e sigurt për përdorim normal: ka konstruksion çeliku, mbrojtje nga goditjet 180°, rezistencë ndaj ujit IP67, alarm kundër lëvizjes me forcë dhe mban peshën e një makine normale; nuk është për kamionë.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Klienti pyet për çmimin për copë të Barrierës së Parkimit.",
+          "evidence": "sa e keni copën"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0d7689fa32872253016b1ca2980c2487d2abceb367abc03be6",
+        "usage": {
+          "input_tokens": 12314,
+          "output_tokens": 209
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9641
+    },
+    {
+      "customer": "Mirë, po 3500 lekë nuk janë pak nëse prishen shpejt… çfarë garancie kanë?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "Çfarë garancie ka barriera e parkimit?",
+        "requestId": null,
+        "evidence": "çfarë garancie kanë?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 2,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0e156658eb1af6cd016b1ca2a0570c87d2bd856c5454ab721f",
+        "usage": {
+          "input_tokens": 12471,
+          "output_tokens": 182
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9419
+    },
+    {
+      "customer": "Po garancia sa është, se këto zakonisht duken bukur dhe prishen shpejt?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 3,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0a2eaff4bd1370a4016b1ca2aa1cc087d2b626183ffd813fa3",
+        "usage": {
+          "input_tokens": 12482,
+          "output_tokens": 211
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.9072
+    },
+    {
+      "customer": "Më falni, po për garancinë a mund të më sqaroni pak, se nuk dua të blej diçka që prishet shpejt?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 4,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_08d2b735b03c0564016b1ca2b0044487d2b91751a437250d1e",
+        "usage": {
+          "input_tokens": 12548,
+          "output_tokens": 209
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.8954
+    }
+  ]
+}

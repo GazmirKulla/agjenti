@@ -1,0 +1,106 @@
+{
+  "i": 19,
+  "persona": {
+    "style": "i moshuar, shkruan ngadale, me pikesime te pazakonta, pyet gjera te thjeshta dy here",
+    "provocation": "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+    "flow": "pyet per dergesen ne qytetin e vet para se te porosise",
+    "name": "Anisa Gjoni",
+    "phone": "069 219 1703",
+    "city": "Berat",
+    "address": "Rruga Myslym Shyri, pallati 22",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"3602af2d-8b27-4be6-8ca7-1e7fb56abb13\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Anisa Gjoni",
+    "phone": "069 219 1703",
+    "city": "Berat",
+    "address": "Rruga Myslym Shyri, pallati 22",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Berat\",\"address\":\"Rruga Myslym Shyri, pallati 22\"},\"place\":{\"id\":\"AL/berat/berat\",\"name\":\"Berat\",\"municipality\":\"Berat\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 8,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje... sa kushton kjo bariera e parkimit...?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po per dy cope sa behet... dhe a prishet shpejt kjo, a prishet...?"
+    },
+    {
+      "role": "agent",
+      "text": "Për dy copë: 2 × 3500 ALL për Cope = 7000 ALL.\n\nBarrierë Parkimi ka konstruksion çeliku, rezistencë ndaj shtypjes, mbrojtje nga goditjet 180° dhe rezistencë ndaj ujit IP67.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mua me duket pa vlere... keto prishen shpejt, apo jo... po a prishen shpejt?"
+    },
+    {
+      "role": "agent",
+      "text": "Sipas specifikimeve, Barrierë Parkimi nuk është e prirur të prishet shpejt: ka konstruksion çeliku, rezistencë ndaj shtypjes, mbrojtje nga goditjet 180° dhe rezistencë ndaj ujit IP67. Nuk ka të dhëna të konfirmuara për jetëgjatësinë në vite.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mirë... po dy copë i marr. Sa bëhet dërgesa në Berat... sa kushton?"
+    },
+    {
+      "role": "agent",
+      "text": "Dërgesa në Berat kushton 300 ALL.\n\nSi e ke emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Anisa Gjoni... gjithsej 7300 lekë, apo jo...?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, gjithsej janë 7300 lekë me dërgesën për në Berat.\n\nCili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "069 219 1703... adresa Rruga Myslym Shyri, pallati 22..."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 200 ALL\nTotali i porosisë: 7200 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 219 1703\nQyteti: Tiranë\nAdresa: Rruga Myslym Shyri, pallati 22\n\nKontrollo të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Jo jo... qyteti Berat, dhe dërgesa 300 lekë... pra 7300 gjithsej, saktë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 219 1703\nQyteti: Berat\nAdresa: Rruga Myslym Shyri, pallati 22\n\nKontrollo të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, saktë janë... bëje porosinë për dy copë."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua në këtë test; nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

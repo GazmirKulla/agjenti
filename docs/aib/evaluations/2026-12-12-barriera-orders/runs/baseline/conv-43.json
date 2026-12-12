@@ -1,0 +1,86 @@
+{
+  "i": 43,
+  "persona": {
+    "style": "perzien shqip me anglisht dhe italisht ('bro', 'ok va bene', 'sure', 'price?')",
+    "provocation": "pyet nje pyetje teknike te ngaterruar (bateria, uji, telekomanda) me gabime shtypi para se te porosise",
+    "flow": "harron nje te dhene dhe e jep vetem kur i kujtohet",
+    "name": "Orjola Cela",
+    "phone": "069 243 2591",
+    "city": "Vlore",
+    "address": "Rruga Elbasanit, pallati 46",
+    "quantity": 3
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"8a863a7e-4131-4de2-825e-a7d92f3df988\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":3,\"options\":\"{}\"}]",
+    "name": "Orjola Cela",
+    "phone": "069 243 2591",
+    "city": "Vlorë",
+    "address": "Rruga Elbasanit, pallati 46, Vlore",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Vlorë\",\"address\":\"Rruga Elbasanit, pallati 46, Vlore\"},\"place\":{\"id\":\"AL/vlore/vlore\",\"name\":\"Vlorë\",\"municipality\":\"Vlorë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Ciao bro, dua 3 barriera parkimi automatike. Price?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, çmimi është 3500 ALL për Cope për copë.\n\nSi quhesh?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Orjola Cela bro, ok va bene. Po 3 copë sa bëhen?"
+    },
+    {
+      "role": "agent",
+      "text": "Për 3 copë, gjithsej janë 10 500 ALL.\n\nCili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "069 243 2591 bro. Bateria mban uje apo telekomanda karikohet me bateri?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi ka bateri litiumi të rikarikueshme 7.4 V, 6000 mAh dhe është rezistente ndaj ujit me standardin IP67.\n\nNë cilin qytet ose fshat do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Vlore bro, sure. Adresën ta them pak më vonë se më iku nga mendja 😅"
+    },
+    {
+      "role": "agent",
+      "text": "Më dërgo një adresë të shkurtër ku përfshihet qyteti.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Elbasanit, pallati 46, Vlore bro. Ok va bene."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 3\nÇmimi total: 10500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 10800 ALL\nEmri: Orjola Cela\nNumri i telefonit: 069 243 2591\nQyteti: Vlorë\nAdresa: Rruga Elbasanit, pallati 46, Vlore\n\nKontrollo të gjitha detajet e porosisë dhe konfirmoje nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po bro, të gjitha saktë. Konfirmoj 3 copë, total 10800 ALL. ✅"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua me sukses, por porosia nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

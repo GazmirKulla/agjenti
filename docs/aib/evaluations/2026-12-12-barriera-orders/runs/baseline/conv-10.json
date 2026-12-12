@@ -1,0 +1,96 @@
+{
+  "i": 10,
+  "persona": {
+    "style": "gege, shkruan shkurt pa shkronja ë/ç, shume gabime shtypi (p.sh. 'sa kushton kjo', 'po e du', 'qysh')",
+    "provocation": "ben pazar ashper per cmimin ('ma jep 2500', 'te tjeret e shesin me lire')",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Arben Hoxha",
+    "phone": "069 210 1370",
+    "city": "Durres",
+    "address": "Rruga Ismail Qemali, pallati 13",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"004de3fd-86f1-4d74-b0d7-65b67ade6621\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Arben Hoxha",
+    "phone": "069 210 1370",
+    "city": "Durrës",
+    "address": "Rruga Ismail Qemali pallati 13",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Durrës\",\"address\":\"Rruga Ismail Qemali pallati 13\"},\"place\":{\"id\":\"AL/durres/durres\",\"name\":\"Durrës\",\"municipality\":\"Durrës\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "sa kushton kjo barriera?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo Barrierë Parkimi kushton 3500 ALL për Cope.\n\nDëshiron ta porosisësh?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "ma jep 2500 se te tjeret e shesin ma lire"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi aktual është 3500 ALL për Cope për copë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "hajt ma bo 3000 edhe po e du"
+    },
+    {
+      "role": "agent",
+      "text": "Sa Barrierë Parkimi dëshiron të porosisësh?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "1 cope po e du, 3000 a bohet?"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi aktual është 3500 ALL; 3000 nuk është i konfirmuar.\n\nSi quhesh?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Arben Hoxha, po 3000 a bohet?"
+    },
+    {
+      "role": "agent",
+      "text": "Jo, çmimi i konfirmuar është 3500 ALL për Cope.\n\nCili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "069 210 1370, Durres, Rruga Ismail Qemali pallati 13"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dorëzimit: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Arben Hoxha\nTelefoni: 069 210 1370\nQyteti: Durrës\nAdresa: Rruga Ismail Qemali pallati 13\n\nKontrollo porosinë, dorëzimin dhe të dhënat e tua, pastaj konfirmoje nëse gjithçka është në rregull.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "po tamam osht, konfirmoje porosine"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses për testim; nuk u krijua realisht dhe nuk iu dërgua stafit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { expectLeftOut } from "./left-out-test-support";
 import { checkoutOf, linesOf } from "./basket-test-support";
 import { initialSnapshot, type Snapshot, type FactInput } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
@@ -83,10 +84,10 @@ it("reviews the order only after the required catalog answers and the photo, pri
   expect(linesOf(result.actions[0])[0]).toMatchObject({ unitAmount: 2700 });
 });
 
-it("refuses a value the catalog does not offer", () => {
+it("leaves out a value the catalog does not offer and asks it again", () => {
   const h = setup();
-  expect(() => h.answer(h.first.state, [{ fieldId: "theme", value: "Batman", evidence: "Batman" }])).toThrow();
-  expect(() => h.answer(h.first.state, [{ fieldId: "variant_format", value: "A2", evidence: "A2" }])).toThrow();
+  expectLeftOut(h.answer(h.first.state, [{ fieldId: "theme", value: "Batman", evidence: "Batman" }]), "theme", "Batman");
+  expectLeftOut(h.answer(h.first.state, [{ fieldId: "variant_format", value: "A2", evidence: "A2" }]), "variant_format", "A2");
 });
 
 it("does not ask twice what the workflow already asks under the same key, and knows its own keys", () => {

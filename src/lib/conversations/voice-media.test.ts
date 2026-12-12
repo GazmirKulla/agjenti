@@ -16,12 +16,21 @@ describe("voice messages and videos the customer sends", () => {
 describe("a customer who needs a person", () => {
   const base = { revision: 1, commands: [], needsClarification: false };
   it("counts only a reading with a reason and a quote", () => {
-    expect(parseObservation({ ...base, escalation: { needed: true, reason: "complaint", evidence: "Më erdhi i thyer" } }).escalation)
-      .toEqual({ reason: "complaint", evidence: "Më erdhi i thyer" });
-    expect(parseObservation({ ...base, escalation: { needed: false, reason: "none", evidence: "" } }).escalation).toBeUndefined();
-    expect(parseObservation({ ...base, escalation: { needed: true, reason: "dissatisfied", evidence: "" } }).escalation).toBeUndefined();
+    expect(parseObservation({ ...base, escalation: { needed: true, reason: "complaint", severity: "serious", evidence: "Më erdhi i thyer" } }).escalation)
+      .toEqual({ reason: "complaint", severity: "serious", evidence: "Më erdhi i thyer" });
+    expect(parseObservation({ ...base, escalation: { needed: false, reason: "none", severity: "mild", evidence: "" } }).escalation).toBeUndefined();
+    expect(parseObservation({ ...base, escalation: { needed: true, reason: "dissatisfied", severity: "mild", evidence: "" } }).escalation).toBeUndefined();
     expect(parseObservation(base).escalation).toBeUndefined();
-    expect(() => parseObservation({ ...base, escalation: { needed: true, reason: "approve_order", evidence: "x" } })).toThrow();
+    expect(() => parseObservation({ ...base, escalation: { needed: true, reason: "approve_order", severity: "mild", evidence: "x" } })).toThrow();
+    // A concern (doubt before buying, haggling, asking who they talk to) is the agent's to answer, never a person's.
+    expect(parseObservation({ ...base, escalation: { needed: true, reason: "concern", severity: "mild", evidence: "Mos jeni mashtrues?" } }).escalation).toBeUndefined();
+    expect(() => parseObservation({ ...base, escalation: { needed: true, reason: "complaint", evidence: "x" } })).toThrow();
+  });
+  it("reads a staff need only with a kind and a quote", () => {
+    expect(parseObservation({ ...base, staffNeed: { kind: "person_requested", evidence: "dua të flas me dikë" } }).staffNeed)
+      .toEqual({ kind: "person_requested", evidence: "dua të flas me dikë" });
+    expect(parseObservation({ ...base, staffNeed: { kind: "none", evidence: "" } }).staffNeed).toBeUndefined();
+    expect(parseObservation({ ...base, staffNeed: { kind: "staff_action", evidence: "" } }).staffNeed).toBeUndefined();
   });
   it("hands off by default, reads voice by default, waits for the owner by default, and keeps only allowed values", () => {
     expect(readAgentBehavior({})).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true, nameFromChannel: true });

@@ -1,0 +1,98 @@
+{
+  "i": 25,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "jep te dhenat e gabuara ne fillim (numer pa shifra te mjaftueshme) dhe i korrigjon",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 225 1925",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 28",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"eeee798d-3731-4567-a893-2da38f14d4c9\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "ERMIRA BALA",
+    "phone": "069 225 1925",
+    "city": "Fier",
+    "address": "RRUGA ISMAIL QEMALI, PALLATI 28",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Fier\",\"address\":\"RRUGA ISMAIL QEMALI, PALLATI 28\"},\"place\":{\"id\":\"AL/fier/fier\",\"name\":\"Fier\",\"municipality\":\"Fier\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "PERSHENDETJE! SA ESHTE CMIMI I BARRIERES SE PARKIMIT??"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "OK E DUA NJE!! A BEHET DOREZIMI NE FIER??"
+    },
+    {
+      "role": "agent",
+      "text": "Po, bëhet dorëzim në Fier me Postë Elite. Kostoja e dërgesës është 300 ALL.\n\nSi e keni emrin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "ERMIRA BALA!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "0692251!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Ju lutem dërgoni numrin e plotë të telefonit.",
+      "refused": [
+        "refused:invalid_fact"
+      ],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "NUMRI I SAKTË ËSHTË 069 225 1925!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër e dorëzimit, duke përfshirë qytetin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "ERMIRA BALA, 069 225 1925, FIER, RRUGA ISMAIL QEMALI, PALLATI 28!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nDërgesa: 300 ALL\nTotali: 3800 ALL\nEmri: ERMIRA BALA\nTelefoni: 069 225 1925\nQyteti: Fier\nAdresa: RRUGA ISMAIL QEMALI, PALLATI 28\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta për ta dërguar.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "PO, TE GJITHA SAKTË!!! DËRGOJENI!!!"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua, por porosia nuk u krijua dhe nuk u dërgua realisht.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

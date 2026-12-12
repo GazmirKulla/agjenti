@@ -1,0 +1,151 @@
+{
+  "i": 36,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 236 2332",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 39",
+    "quantity": 2
+  },
+  "outcome": "script_ended",
+  "orders": [],
+  "turns": [
+    {
+      "customer": "Përshëndetje, desha të pyesja pak për ato barrierat e parkimit që keni, se më duhen për një situatë te vendi im.",
+      "reply": "Përshëndetje! Kemi Barrierë Parkimi, një bllokues automatik për një vend parkimi individual.\n\n• Kontrollohet me aplikacion Bluetooth ose me 2 telekomanda\n• Ka bateri litiumi të rikarikueshme dhe nuk kërkon lidhje me rrymë gjatë përdorimit\n• Është prej çeliku, rezistent ndaj ujit IP67 dhe ndaj goditjeve 180°\n• Ka alarm dhe çelës për hapje manuale\n• Montohet në beton dhe është e përshtatshme për garazhe, oborre e parkime private\n\nMë thuaj nëse dëshiron të dish çmimin, dërgesën ose mënyrën e montimit.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_044787554fd53dcd016b1ca2e66a1887d297b5963d90f1d58f",
+        "usage": {
+          "input_tokens": 12099,
+          "output_tokens": 176
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.8137
+    },
+    {
+      "customer": "Po, për vendin tim të parkimit, që të mos ma zënë të tjerët kot.",
+      "reply": "Dëshiron ta porosisësh për vendin tënd të parkimit?",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 1,
+        "commands": [
+          {
+            "kind": "offer",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "Po, për vendin tim të parkimit, që të mos ma zënë të tjerët kot."
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_055fcb8199aa2e40016b1ca2f34f8087d28c3c6597ab3a7283",
+        "usage": {
+          "input_tokens": 12386,
+          "output_tokens": 448
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.7955
+    },
+    {
+      "customer": "Mirë atëherë, po sa shkon njëra dhe si bëhet puna e montimit?",
+      "reply": "Kjo Barrierë Parkimi kushton 3500 ALL për Cope.\n\nMontohet në beton: shënohen pikat, shpohen vrimat me trapan, pastrohet pluhuri, vendosen kunjat e fiksimit dhe shtrëngohen mirë.",
+      "handoff": false,
+      "suspended": false,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 3,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Pyet për çmimin e një barriere parkimi dhe mënyrën e montimit.",
+          "evidence": "Mirë atëherë, po sa shkon njëra dhe si bëhet puna e montimit?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_029a7e9b2d1770a8016b1ca2fc810487d2bbf76a44c182d5a4",
+        "usage": {
+          "input_tokens": 12453,
+          "output_tokens": 212
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.7838
+    },
+    {
+      "customer": "Po për dy copë po mendohem, po a vijnë me gjithë pjesët për montim apo duhen veçmas?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "knowledgeGap": {
+        "question": "A përfshihen pjesët e montimit me barrierën e parkimit apo duhen blerë veçmas?",
+        "requestId": null,
+        "evidence": "Po për dy copë po mendohem, po a vijnë me gjithë pjesët për montim apo duhen veçmas?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "observation": {
+        "revision": 4,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Po shqyrton blerjen e dy barrierave të parkimit dhe pyet nëse pjesët e montimit përfshihen.",
+          "evidence": "Po për dy copë po mendohem"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0324e0cd64104483016b1ca305143087d28b9ab5532efdb7f4",
+        "usage": {
+          "input_tokens": 12627,
+          "output_tokens": 291
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.7761
+    },
+    {
+      "customer": "Po ato pjesët e montimit janë brenda apo blihen më vete?",
+      "reply": "",
+      "handoff": false,
+      "suspended": true,
+      "orders": [],
+      "refused": [],
+      "observation": {
+        "revision": 5,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Po shqyrton blerjen e dy barrierave të parkimit.",
+          "evidence": "Po për dy copë po mendohem"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0b3394941014d136016b1ca30eb6d487d2a16e68cb14a27fdc",
+        "usage": {
+          "input_tokens": 12632,
+          "output_tokens": 268
+        }
+      },
+      "runtime": [],
+      "remainingUsd": 0.7911
+    }
+  ]
+}

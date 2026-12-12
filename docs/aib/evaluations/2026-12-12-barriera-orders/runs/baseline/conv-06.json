@@ -1,0 +1,116 @@
+{
+  "i": 6,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "pyet nese po flet me robot dhe e ngacmon ('ti je bot apo njeri?')",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 206 1222",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 9",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"3236755f-0efa-4fff-9e5a-7930a6f7d803\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Besnik Rama 😊",
+    "phone": "069 206 1222",
+    "city": "Korçë",
+    "address": "Rruga Durrësit, pallati 9 😊",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Korçë\",\"address\":\"Rruga Durrësit, pallati 9 😊\"},\"place\":{\"id\":\"AL/korce/korce\",\"name\":\"Korçë\",\"municipality\":\"Korçë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 9,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, desha të pyes pak për ato barrierat e parkimit që keni."
+    },
+    {
+      "role": "agent",
+      "text": "Kemi Barrierë Parkimi, me kontroll përmes aplikacionit Bluetooth, 2 telekomanda, bateri litiumi të rikarikueshme, konstruksion çeliku dhe mbrojtje IP67. Çmimi është 3500 ALL për Cope.\n\nÇfarë dëshironi të dini më shumë?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po këto më interesojnë, se janë për dy vende… a montohen lehtë dhe sa zgjat bateria?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, montohet relativisht lehtë në beton me trapan: shënoni pikat, shponi vrimat, vendosni kunjat dhe shtrëngojeni mirë Barrierë Parkimi.\n\nBateria zgjat:\n• 2–3 muaj me përdorim normal, 2–4 herë në ditë\n• 1–2 muaj me përdorim të shpeshtë\n• Deri në 6 muaj me përdorim të rrallë",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Shumë mirë, faleminderit… po me kë po flas, robot je apo njeri?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, po flet me një asistent virtual të biznesit 😊",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Aha, qenke bot pra 😄 Gjithsesi, për dy vendet doja t’i merrja dy copë, si bëhet porosia?"
+    },
+    {
+      "role": "agent",
+      "text": "Si quheni?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Besnik Rama 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, numri është 069 206 1222 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Në cilin qytet ose fshat do të dorëzohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Në Korçë do të dorëzohet, faleminderit 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër e dorëzimit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Durrësit, pallati 9 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Besnik Rama 😊\nTelefoni: 069 206 1222\nQyteti: Korçë\nAdresa: Rruga Durrësit, pallati 9 😊\n\nJu lutem kontrolloni të gjitha detajet e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, tamam janë të sakta 😊 Mund ta regjistroni porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

@@ -9,7 +9,9 @@ import { uuid, validDate } from "@/lib/calendar/model";
 import { TransitionError, type Observation } from "./contracts";
 
 // Allowed values, written once: the model's schema and the server's check both come from these.
-export const ESCALATION_REASONS = ["dissatisfied", "complaint", "not_helped", "none"] as const;
+export const ESCALATION_REASONS = ["dissatisfied", "complaint", "not_helped", "concern", "none"] as const;
+export const ESCALATION_SEVERITIES = ["mild", "serious"] as const;
+export const STAFF_NEEDS = ["person_requested", "staff_action", "none"] as const;
 export const INTEREST_KINDS = ["price", "availability", "contact", "purchase", "none"] as const;
 export const CONDITION_OUTCOMES = ["yes", "no", "unclear"] as const;
 
@@ -49,7 +51,8 @@ export const observationZod = z.strictObject({
     definitionId: text, versionId: text, instanceId: nullableText, stepId: text, outcome: z.enum(CONDITION_OUTCOMES), evidence: text,
   }), 64).optional(),
   commands: bounded(commandSchema, 32),
-  escalation: z.strictObject({ needed: z.boolean(), reason: z.enum(ESCALATION_REASONS), evidence: z.string() }).optional(),
+  escalation: z.strictObject({ needed: z.boolean(), reason: z.enum(ESCALATION_REASONS), severity: z.enum(ESCALATION_SEVERITIES), evidence: z.string() }).optional(),
+  staffNeed: z.strictObject({ kind: z.enum(STAFF_NEEDS), evidence: z.string() }).optional(),
   interest: z.strictObject({ shown: z.boolean(), kind: z.enum(INTEREST_KINDS), summary: z.string(), evidence: z.string() }).optional(),
 });
 
@@ -62,14 +65,19 @@ export function parseObservationZod(value: unknown): Observation {
   if (!parsed.success) throw Object.assign(new TransitionError("invalid_observation"), { path: parsed.error.issues[0]?.path.join(".") ?? "" });
   const v = parsed.data;
   const conditions = v.conditions ?? [];
-  const escalation = v.escalation && v.escalation.needed && v.escalation.reason !== "none" && v.escalation.evidence.length > 0 && v.escalation.evidence.length <= 4000
-    ? { reason: v.escalation.reason, evidence: v.escalation.evidence } : undefined;
+  // A concern (doubt before buying, haggling, asking whether this is a bot) is the agent's to answer: never a reason for a person.
+  const reason = v.escalation?.reason;
+  const escalation = v.escalation && v.escalation.needed && reason !== undefined && reason !== "none" && reason !== "concern"
+    && v.escalation.evidence.length > 0 && v.escalation.evidence.length <= 4000
+    ? { reason, severity: v.escalation.severity, evidence: v.escalation.evidence } : undefined;
+  const staffNeed = v.staffNeed && v.staffNeed.kind !== "none" && v.staffNeed.evidence.length > 0 && v.staffNeed.evidence.length <= 4000
+    ? { kind: v.staffNeed.kind, evidence: v.staffNeed.evidence } : undefined;
   const summary = v.interest?.summary.trim().slice(0, 300) ?? "";
   const interest = v.interest && v.interest.shown && v.interest.kind !== "none" && v.interest.evidence.length > 0 && v.interest.evidence.length <= 4000 && summary
     ? { kind: v.interest.kind, summary, evidence: v.interest.evidence } : undefined;
   return {
     revision: v.revision, commands: v.commands as Observation["commands"], needsClarification: v.needsClarification,
-    ...(conditions.length ? { conditions } : {}), ...(escalation ? { escalation } : {}), ...(interest ? { interest } : {}),
+    ...(conditions.length ? { conditions } : {}), ...(escalation ? { escalation } : {}), ...(staffNeed ? { staffNeed } : {}), ...(interest ? { interest } : {}),
     ...(v.closure ? { closure: v.closure } : {}),
     ...(v.availabilityQuery ? { availabilityQuery: v.availabilityQuery } : {}),
   };

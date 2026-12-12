@@ -1,0 +1,116 @@
+{
+  "i": 21,
+  "persona": {
+    "style": "tosk tironsi, zhargon: 'o vlla', 'kqyr', 'ça bën', 'bo muhabet', shkruan me 'q' ne vend te 'ç'",
+    "provocation": "ndryshon mendje per sasine dy here (fillimisht 3, pastaj 1, pastaj 2)",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Klodiana Leka",
+    "phone": "069 221 1777",
+    "city": "Tirane",
+    "address": "Rruga Durresit, pallati 24",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"f130a5bc-8094-452c-a5dd-4268a9fb41cd\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Klodiana Leka",
+    "phone": "069 221 1777",
+    "city": "Tiranë",
+    "address": "Rruga Durresit, pallati 24, o vlla.",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga Durresit, pallati 24, o vlla.\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 9,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "O vlla, sa bo ajo barriera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo Barrierë Parkimi kushton 3500 ALL për Cope. Ka 2 telekomanda dhe bateri të rikarikueshme.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po 3 cope sa ma bon, o vlla?"
+    },
+    {
+      "role": "agent",
+      "text": "Për 3 copë, llogaria është 3 × 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Kqyr se u ngaterrova, boje 1 cope per momentin o vlla."
+    },
+    {
+      "role": "agent",
+      "text": "Si quhesh?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Klodiana Leka, o vlla."
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri yt i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "069 221 1777, o vlla"
+    },
+    {
+      "role": "agent",
+      "text": "Në cilin qytet ose fshat do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Tirane, o vlla."
+    },
+    {
+      "role": "agent",
+      "text": "Cila është adresa e shkurtër ku do të dërgohet porosia?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Durresit, pallati 24, o vlla."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nDërgesa: 200 ALL\nTotali i porosisë: 3700 ALL\nEmri: Klodiana Leka\nTelefoni: 069 221 1777\nQyteti: Tiranë\nAdresa: Rruga Durresit, pallati 24, o vlla.\n\nTë lutem kontrollo të gjitha të dhënat dhe konfirmo porosinë.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "O vlla, boji 2 cope, kqyr totalin e ri e ma konfirmo."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 200 ALL\nTotali i porosisë: 7200 ALL\nEmri: Klodiana Leka\nTelefoni: 069 221 1777\nQyteti: Tiranë\nAdresa: Rruga Durresit, pallati 24, o vlla.\n\nTë lutem kontrollo të gjitha të dhënat e porosisë dhe konfirmoje.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po o vlla, tamam jan kto t’dhana. Konfirmoje porosine."
+    },
+    {
+      "role": "agent",
+      "text": "Në këtë testim, konfirmimi u simulua; porosia nuk u krijua dhe nuk u dërgua.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

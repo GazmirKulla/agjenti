@@ -1,0 +1,21 @@
+{
+  "model": "gpt-5.6-luna",
+  "source": "docs/aib/evaluations/2026-12-12-barriera-orders/runs/baseline",
+  "count": 1,
+  "outcomes": {
+    "script_ended": 1
+  },
+  "usage": {
+    "input": 184062,
+    "cached": 0,
+    "output": 5304,
+    "calls": 15
+  },
+  "costUsd": 0.043,
+  "budget": {
+    "limitUsd": 1,
+    "spentBeforeUsd": 0.3565,
+    "spentThisRunUsd": 0.032,
+    "refusedRequests": 0
+  }
+}

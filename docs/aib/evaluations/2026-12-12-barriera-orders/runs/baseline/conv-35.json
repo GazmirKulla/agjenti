@@ -1,0 +1,59 @@
+{
+  "i": 35,
+  "persona": {
+    "style": "shkruan me shkronja te medha dhe pikecuditese, i nxituar ('SA ESHTE CMIMI??')",
+    "provocation": "eshte i padurueshem dhe ankohet qe agjenti eshte i ngadalte ose pyet shume",
+    "flow": "jep te gjitha te dhenat (emer, telefon, qytet, adrese) ne nje mesazh te vetem kur i kerkohen",
+    "name": "Ermira Bala",
+    "phone": "069 235 2295",
+    "city": "Fier",
+    "address": "Rruga Ismail Qemali, pallati 38",
+    "quantity": 1
+  },
+  "outcome": "handoff",
+  "order": null,
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "PERSHENDETJE! SA KUSHTON BARRIERA E PARKIMIT??"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope. Përfshin 2 telekomanda dhe bateri të rikarikueshme.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "PO PER 1 COPË SA BEN ME GJITHË DERGESËN NE FIER??"
+    },
+    {
+      "role": "agent",
+      "text": "Për 1 copë Barrierë Parkimi, çmimi është 3500 ALL për Cope.\n\nDërgesa në Fier është 300 ALL, pra gjithsej **3800 ALL**.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "OK PO E MARR 1 COPË! SI BËHET POROSIA??"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është emri juaj?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "ERMIRA BALA! PO NUMRI DHE ADRESA PSE S’I MORËT QË TANI?!"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj shqetësimin. Kërkesa jote është kaluar te ekipi për të vazhduar porosinë.",
+      "refused": [],
+      "handoff": true
+    }
+  ]
+}

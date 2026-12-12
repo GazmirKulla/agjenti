@@ -145,6 +145,11 @@ describe("a question the business's sources do not answer", () => {
     reply("", { evidence: " ", question: "x", requestId: null });
     await expect(composeProcessReply({ ...input(), missing })).rejects.toThrow("empty_process_reply");
   });
+  it("leaves an empty reply to the server while a question of this customer waits for the owner (barriera 34)", async () => {
+    reply("", null);
+    const waiting = { ...missing, requests: missing.requests.map(request => ({ ...request, waitingHere: true })) };
+    await expect(composeProcessReply({ ...input(), missing: waiting })).resolves.toMatchObject({ reply: "", targetIds: [] });
+  });
   it("describes each of the owner's choices, and nothing when the reply cannot wait", async () => {
     reply("Answer", null);
     await composeProcessReply({ ...input(), missing: { ...missing, mode: "acknowledge" } });

@@ -1,0 +1,27 @@
+{
+  "i": 32,
+  "persona": {
+    "style": "shkruan me mesazhe shume te shkurtra njera pas tjetres, nganjehere vetem nje fjale ('ok', 'mire', 'po', 'sa?')",
+    "provocation": "pyet gjera jashte teme (moti, futbolli) ne mes te porosise",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Fatjon Dervishi",
+    "phone": "069 232 2184",
+    "city": "Shkoder",
+    "address": "Rruga Kavajes, pallati 35",
+    "quantity": 1
+  },
+  "outcome": "agent_error",
+  "order": null,
+  "error": "agent: Error: Nuk u verifikuan modulet e biznesit. Provo përsëri; progresi yt është ruajtur.",
+  "turns": 1,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, dua 1 barrierë parkimi. Fatjon Dervishi, 069 232 2184, Shkodër, Rruga Kavajës, pallati 35. Sa kushton?"
+    },
+    {
+      "role": "agent",
+      "text": "[ERROR Error: Nuk u verifikuan modulet e biznesit. Provo përsëri; progresi yt është ruajtur.]"
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "i": 46,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "fillimisht thote 'jo s'me duhet' pastaj kthehet dhe e do",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 246 2702",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 49",
+    "quantity": 2
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"2fafca08-9687-49ba-af6b-373a9a365516\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+    "name": "Besnik Rama",
+    "phone": "069 246 2702",
+    "city": "Korçë",
+    "address": "Rruga Durrësit, pallati 49, Korçë.",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Korçë\",\"address\":\"Rruga Durrësit, pallati 49, Korçë.\"},\"place\":{\"id\":\"AL/korce/korce\",\"name\":\"Korçë\",\"municipality\":\"Korçë\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 13,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, desha të pyesja pak për ato bllokuesit e parkimit, si funksionojnë?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo Barrierë Parkimi ngrihet dhe ulet për të rezervuar vendin e parkimit.\n\n• Kontrollohet nga aplikacioni në celular përmes Bluetooth\n• Vjen me 2 telekomanda me distancë deri në 15 m\n• Ka edhe çelës për hapje manuale\n• Përdor bateri litiumi të rikarikueshme 7.4 V, 6000 mAh dhe nuk kërkon lidhje me rrymë gjatë përdorimit\n• Bateria zgjat rreth 2–3 muaj me përdorim normal\n\nMontohet në beton dhe është rezistente ndaj ujit, goditjeve dhe shtypjes nga një makinë normale.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë duken, po sa bëhet njëra dhe çfarë garancie ka?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, njëra kushton 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Ah, në rregull, pak shtrenjtë më duken… jo, s’më duhet tani për tani."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po e mendoja prapë, se më duhen dy copë në fakt… a bëni ndonjë çmim më të mirë?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Nëse bëni ndonjë ulje për dy copë, do t’i merrja."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Se për dy copë, ndoshta e gjejmë një çmim pak më të arsyeshëm, apo jo?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Nëse mund t’i bëni 6000 të dyja, do ishte shumë mirë për mua."
+    },
+    {
+      "role": "agent",
+      "text": "Si është emri juaj?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Besnik Rama"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri juaj i telefonit?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, numri është 069 246 2702."
+    },
+    {
+      "role": "agent",
+      "text": "Në cilin qytet ose fshat do ta marrësh porosinë?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Në Korçë do ta marr, besoj se bëhet dërgesa deri atje."
+    },
+    {
+      "role": "agent",
+      "text": "Po, dërgesa në Korçë bëhet me Postë Elite dhe kushton 300 ALL.\n\nCila është adresa e shkurtër ku do ta marrësh porosinë, duke përfshirë qytetin?",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Rruga Durrësit, pallati 49, Korçë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Besnik Rama\nNumri i telefonit: 069 246 2702\nQyteti: Korçë\nAdresa: Rruga Durrësit, pallati 49, Korçë.\n\nJu lutem kontrolloni të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, të dhënat janë në rregull, vetëm totali duhet 6300 lekë me uljen për dy copë."
+    },
+    {
+      "role": "agent",
+      "text": "Nuk mund ta ndryshoj në 6300 lekë. Çmimi i katalogut është 3500 ALL për Cope për copë, ndaj totali i porosisë mbetet 7300 ALL me dërgesën.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull atëherë, e konfirmoj porosinë për 7300 lekë gjithsej."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua në test; porosia nuk u krijua realisht dhe nuk u dërgua.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

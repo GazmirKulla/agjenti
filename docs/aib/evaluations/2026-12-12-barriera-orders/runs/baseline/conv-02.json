@@ -1,0 +1,66 @@
+{
+  "i": 2,
+  "persona": {
+    "style": "shkruan me mesazhe shume te shkurtra njera pas tjetres, nganjehere vetem nje fjale ('ok', 'mire', 'po', 'sa?')",
+    "provocation": "dyshon qe eshte mashtrim dhe kerkon prova ('a jeni te sigurt', 'mos me genjeni')",
+    "flow": "jep te dhenat para se t'i kerkohen, bashke me kerkesen per porosi",
+    "name": "Fatjon Dervishi",
+    "phone": "069 202 1074",
+    "city": "Shkoder",
+    "address": "Rruga Kavajes, pallati 5",
+    "quantity": 1
+  },
+  "outcome": "order_created",
+  "order": {
+    "lines": "[{\"instanceId\":\"ccf08250-ed04-4efb-b636-ca4feeb61dc4\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+    "name": "Fatjon Dervishi",
+    "phone": "069 202 1074",
+    "city": "Shkodër",
+    "address": "Rruga Kavajes pallati 5",
+    "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Shkodër\",\"address\":\"Rruga Kavajes pallati 5\"},\"place\":{\"id\":\"AL/shkoder/shkoder\",\"name\":\"Shkodër\",\"municipality\":\"Shkodër\",\"country\":\"AL\"}}"
+  },
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, sa kushton nje bllokues parkimi automatik?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, 2 telekomanda dhe kontroll me aplikacion Bluetooth.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po transporti sa?"
+    },
+    {
+      "role": "agent",
+      "text": "Transporti kushton 200 ALL brenda Tiranës dhe 300 ALL në qytete të tjera.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, dua 1 cope. Fatjon Dervishi, 069 202 1074, Shkoder, Rruga Kavajes pallati 5. A jeni te sigurt?"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nTransporti: 300 ALL\nTotali: 3800 ALL\nEmri: Fatjon Dervishi\nTelefoni: 069 202 1074\nQyteti: Shkodër\nAdresa: Rruga Kavajes pallati 5\n\nJu lutem kontrolloni të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po, sakte jane. Mos me genjeni se e dua tamam si ne foto."
+    },
+    {
+      "role": "agent",
+      "text": "Po, është e njëjta Barrierë Parkimi që paraqitet në fotot e produktit. Porosia u simulua në test, ndaj nuk u krijua realisht.",
+      "refused": [],
+      "handoff": false
+    }
+  ]
+}

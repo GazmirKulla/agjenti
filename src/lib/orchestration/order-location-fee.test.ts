@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectLeftOut } from "./left-out-test-support";
 import { compileVisualProcesses } from "./visual-definition";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
 import { initialSnapshot, type CustomerCommand as Command, type Snapshot } from "./contracts";
@@ -130,9 +131,27 @@ describe("delivery fee by destination", () => {
     expect(checkoutOf(result.state)!.facts.customer_city?.value).toBe("MK/cair-shkup");
   });
 
-  it("refuses a value that is not a place of the list", () => {
+  // Baseline 2026-12-12, conversation 29 (docs/aib/evaluations/2026-12-12-barriera-orders): a short phone number refused
+  // the whole reading and the agent asked again for the city and address the customer had just given.
+  it("keeps the name, city and address given with a phone number too short, and asks only the phone again", () => {
+    const h = setup();
+    const state = h.start("Dua një bluzë").state;
+    const message = "Mirë... dua 2 copë, për Berat... Anisa Gjoni, telefoni 069229... adresa Rruga Myslym Shyri, pallati 32.";
+    const result = h.answer(state, message, { customer_name: "Anisa Gjoni", customer_phone: "069229", customer_city: "AL/berat/berat", customer_address: "Rruga Myslym Shyri, pallati 32" });
+    const checkout = checkoutOf(result.state)!;
+    expect(checkout.facts.customer_name?.value).toBe("Anisa Gjoni");
+    expect(checkout.facts.customer_city?.value).toBe("AL/berat/berat");
+    expect(checkout.facts.customer_address?.value).toBe("Rruga Myslym Shyri, pallati 32");
+    expectLeftOut(result, "customer_phone", "069229");
+    expect(checkout.wait?.fieldId).toBe("customer_phone");
+    // The corrected number completes the details; nothing else is asked again.
+    const fixed = h.answer(result.state, "0692291234", { customer_phone: "0692291234" });
+    expect(checkoutOf(fixed.state)!.facts.customer_phone?.value).toBe("0692291234");
+    expect(fixed.notices.some(n => n.reason === "invalid_value")).toBe(false);
+  });
+  it("leaves out a value that is not a place of the list, keeping the rest", () => {
     const h = setup();
     const state = h.answer(h.start("Dua një bluzë").state, "Ana, +355691234567", name).state;
-    expect(() => h.answer(state, "Tirane", { customer_city: "Tirane" })).toThrow("invalid_fact");
+    expectLeftOut(h.answer(state, "Tirane", { customer_city: "Tirane" }), "customer_city", "Tirane");
   });
 });

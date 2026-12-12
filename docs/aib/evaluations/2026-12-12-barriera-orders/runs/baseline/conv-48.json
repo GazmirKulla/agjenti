@@ -1,0 +1,59 @@
+{
+  "i": 48,
+  "persona": {
+    "style": "kosovar, dialekt ('a e keni', 'qysh', 'mire po', 'ku po e qoni')",
+    "provocation": "fillimisht thote 'jo s'me duhet' pastaj kthehet dhe e do",
+    "flow": "harron nje te dhene dhe e jep vetem kur i kujtohet",
+    "name": "Dritan Shehu",
+    "phone": "069 248 2776",
+    "city": "Lushnje",
+    "address": "Rruga Elbasanit, pallati 51",
+    "quantity": 3
+  },
+  "outcome": "handoff",
+  "order": null,
+  "error": null,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, a e keni hala ate bllokuesin e parkingut?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi e kemi në gjendje. Ka 2 telekomanda, kontroll me aplikacion dhe bateri të rikarikueshme.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Sa kushton njona, a ma boni edhe montimin?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, çmimi është 3500 ALL për Cope.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Jo s'me duhet tash, veç deshta me ditë çmimin."
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull 😊",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mire po, tash m’u kujtu, po i marr 3 cope. A ma boni montimin?"
+    },
+    {
+      "role": "agent",
+      "text": "Për montimin, ia kalova kërkesën ekipit; do të të shkruajë së shpejti.\n\nSi e ke emrin?",
+      "refused": [],
+      "handoff": true
+    }
+  ]
+}

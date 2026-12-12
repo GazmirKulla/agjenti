@@ -1,0 +1,67 @@
+{
+  "i": 16,
+  "persona": {
+    "style": "shume i sjellshem por i paqarte, flet rrotull e rrotull para se te thote cfare do",
+    "provocation": "e quan produktin pa vlere dhe thote qe prishet shpejt, pastaj e merr gjithsesi",
+    "flow": "jep te dhenat nje nga nje, vetem kur pyetet",
+    "name": "Besnik Rama",
+    "phone": "069 216 1592",
+    "city": "Korce",
+    "address": "Rruga Durresit, pallati 19",
+    "quantity": 2
+  },
+  "outcome": "agent_error",
+  "order": null,
+  "error": "agent: Error: empty_process_reply",
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, desha të pyesja pak për ato barrierat e parkimit, si funksionojnë?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi është bllokues automatik për një vend parkimi individual.\n\n• Ngritet dhe ulet me aplikacion në celular përmes Bluetooth-it\n• Vjen me 2 telekomanda me rreze deri në 15 m\n• Ka çelës për hapje manuale në rast nevoje\n• Punon me bateri litiumi të rikarikueshme, pa lidhje me rrymë gjatë përdorimit\n• Ka mbrojtje nga goditjet 180°, alarm dhe rezistencë ndaj ujit IP67\n\nMontohet në beton me kunja fiksimi dhe trapan.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po këto duken interesante, por sa e keni copën dhe sa të sigurta janë në përdorim?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, kjo është Barrierë Parkimi dhe kushton **3500 ALL për Cope për copë**.\n\nPër përdorim të sigurt ka:\n• Konstruksion çeliku që përballon kalimin e një makine normale kur barriera është e ulur\n• Mbrojtje nga goditjet 180°\n• Alarm nëse tentohet të lëvizet ose ulet me forcë\n• Rezistencë ndaj ujit IP67 për përdorim jashtë\n• Certifikata CE dhe FCC\n\nKamioni nuk rekomandohet mbi të.",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, po 3500 lekë nuk janë pak nëse prishen shpejt… çfarë garancie kanë?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Po garancia sa është, se këto zakonisht duken bukur dhe prishen shpejt?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "refused": [],
+      "handoff": false
+    },
+    {
+      "role": "customer",
+      "text": "Më falni, po për garancinë a mund të më sqaroni pak, se nuk dua të blej diçka që prishet shpejt?"
+    },
+    {
+      "role": "agent",
+      "text": "[ERROR Error: empty_process_reply]"
+    }
+  ]
+}
