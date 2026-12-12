@@ -44,7 +44,7 @@ Dataset keys follow `[a-z][a-z0-9_]{0,47}` and are stable for the same read: `pr
 |---|---|---|
 | Product search (Step 1a `search` kind `product`) | adapter | `products`: records, entity `product`: name, price (money when one currency, else text), status |
 | Customer search (`search` kind `customer`) | adapter | `customers`: records, entity `customer`: name, first recorded |
-| Order search (`search` kind `order`) | adapter | `orders`: records, entity `order`: number, status, total (money per currency), date |
+| Order search (`search` kind `order`) | adapter | `orders`: records, entity `order`: number, status, total (money when one currency, else text), date |
 | `product_detail` (new reader) | reader | product record; units ordered and customers who ordered (verified); product interest by evidence class (section 5) |
 | `customer_detail` (new reader) | reader | customer record (verified); orders placed and value per currency (verified); declared contact fields present (declared); buying interest (AI reading) |
 | `order_detail` (exists) | reader | items, total, path (`steps`) as today |
@@ -223,3 +223,11 @@ The server accepts the view the owner is looking at with the next message, in th
 through the same catalog, checks the analytics contract and gives the planner only the checked arguments; it never
 takes a value from the client. **Desktop:** when a view is changed, keep `{dataset, query, change}` of the latest
 changed view in the panel and send it with the next message; clear it when the view is reset to the original.
+
+## 8. Implementation status on this branch (2026-12-12)
+
+- **Implemented:** the readers and adapters of §3, the product-interest recording and metrics of §5, and the server
+  side of §7. Dataset keys are as in §2. Customer and product detail metrics come from `runAnalytics`, so they are
+  missing (`reason`), never zero, when the analytics switch or a module is off.
+- **For Desktop:** P1–P5 (§4) and the client side of §7. Nothing on this branch depends on them. Until they land,
+  images and navigation targets are not sent, and the evidence class is written in labels.
