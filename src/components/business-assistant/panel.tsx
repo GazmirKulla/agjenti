@@ -306,18 +306,24 @@ export function BusinessAssistant({
   }, [visible, mobile, inline]);
   useEffect(() => {
     if (visible) {
-      const plan = result?.actionPlan ? dialog.current?.querySelector(".action-plan") : null;
-      const body = plan?.closest<HTMLElement>(".assistant-body");
+      const body = end.current?.closest<HTMLElement>(".assistant-body");
+      if (!body) return;
+      const plan = result?.actionPlan ? body.querySelector(".action-plan") : null;
       const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-      if (plan && body) {
-        // Scroll the conversation, not Home behind its sticky mobile header.
-        body.scrollTo({
-          top: body.scrollTop + plan.getBoundingClientRect().top - body.getBoundingClientRect().top - parseFloat(getComputedStyle(body).paddingTop),
-          behavior,
-        });
-      } else end.current?.scrollIntoView({ block: "nearest", behavior });
+      // Scroll the conversation, not Home behind its sticky mobile header.
+      const topOf = (element: Element) =>
+        body.scrollTop + element.getBoundingClientRect().top - body.getBoundingClientRect().top - parseFloat(getComputedStyle(body).paddingTop);
+      const bottom = body.scrollHeight - body.clientHeight;
+      // An answer taller than the panel opens below its question, which stays in view; the rest is one scroll away.
+      const question = !outgoing && !error && lastMessage?.role === "assistant" ? [...body.querySelectorAll(".assistant-message-user")].at(-1) : null;
+      const asked = question ? topOf(question) : 0;
+      // Already near the top: nothing moves when the answer arrives.
+      if (!plan && question && asked >= body.scrollTop && asked - body.scrollTop < body.clientHeight / 3) return;
+      const top = plan ? topOf(plan) : question ? Math.min(bottom, asked) : bottom;
+      if (Math.abs(top - body.scrollTop) > 1) body.scrollTo({ top, behavior });
     }
-  }, [history, result, visible, outgoing, busy]);
+  // The last message, not the whole history: older messages loaded above do not move the reader to the end.
+  }, [lastMessage, result, visible, outgoing, error]);
   function returnToConversation() {
     setWorkOpen(false);
     requestAnimationFrame(() => workTrigger.current?.focus());
@@ -718,7 +724,7 @@ export function BusinessAssistant({
             />
           </label>
         )}
-        <div className={`assistant-body ${!history.length && !result && !error ? "is-empty" : ""}`} aria-busy={Boolean(busy)}>
+        <div className={`assistant-body ${!history.length && !outgoing && !result && !error ? "is-empty" : ""}`} aria-busy={Boolean(busy)}>
           <div className="assistant-context-status" aria-label="Konteksti i kërkesës" role="status">
             <span>{businessName} · {inline ? "Asistenti" : contextLabel(context)}{selectionLabel ? ` · ${selectionLabel}` : context.entityId ? ` · Elementi ${context.entityId.slice(0, 8)}` : ""}</span>
             {!!history.length && lastContext.current !== assistantContextKey(slug, context) && <p>Faqja ose zgjedhja ndryshoi. {agentName} përdor historikun e autorizuar të kësaj bisede dhe kontekstin e faqes; objektivi i një plani të hapur nuk ndryshon nga navigimi.</p>}
@@ -726,14 +732,14 @@ export function BusinessAssistant({
             {context.workflowSelection?.dirty && <p>Ka ndryshime të paruajtura në editor. Ruaji ose anuloji atje përpara se të aplikosh një ndryshim me {agentName}.</p>}
             {(result?.preview || result?.actionPlan) && requestContext && assistantContextKey(slug, requestContext) !== assistantContextKey(slug, context) && <p>Propozimi i hapur i përket: {contextLabel(requestContext)}{requestLabel ? ` · ${requestLabel}` : ""}. Navigimi nuk e ndryshon objektivin e tij.</p>}
           </div>
-          {archive.loading && <p role="status">Po ngarkohet biseda…</p>}
+          {archive.loading && !history.length && <p role="status">Po ngarkohet biseda…</p>}
           {archive.warning && <p role="alert">{archive.warning}</p>}
           {archive.view?.conversation.pending_request && !busy && <p role="status">Ka një kërkesë pa përgjigje të konfirmuar. Mund të jetë në përpunim ose e ndërprerë; asnjë veprim nuk përsëritet automatikisht.</p>}
           {recovered && <div className="assistant-recovery" role="status"><strong>Plan i rikthyer — jo autorizim për ekzekutim</strong><p>{archive.view?.recovery?.message || "Gatishmëria e mëparshme është historike. Rishqyrto përpara çdo veprimi."}</p>
             <button type="button" disabled={Boolean(busy)} onClick={() => { setText(`Rishqyrto planin e ruajtur dhe përgatit propozim të ri, pa ekzekutuar ose publikuar: ${archive.view?.plan?.snapshot.request ?? ""}`); composerRegion.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus(); }}>Rishqyrto me {agentName}</button></div>}
           {archive.view?.before && <button type="button" disabled={Boolean(busy)} onClick={() => void archive.olderMessages()}>Mesazhe më të vjetra</button>}
-          <AssistantFollowUps key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen && !busy} onResume={resumeAttentionThread} />
-          {mode === "text" && !history.length && !result && (
+          <AssistantFollowUps key={`attention:${userId}:${slug}`} slug={slug} active={visible && mode === "text" && !historyOpen} paused={Boolean(busy)} onResume={resumeAttentionThread} />
+          {mode === "text" && !history.length && !outgoing && !result && (
             <div className="assistant-welcome">
               {archive.previous && !archive.loading && <button type="button" className="assistant-continue" disabled={Boolean(busy)}
                 onClick={() => { if (locked.current) return; reset(); void archive.continuePrevious(); }}>

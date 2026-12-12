@@ -94,9 +94,10 @@ export function followUpSummary(snapshot: Pick<AttentionSnapshot, "items" | "mor
  * The Assistant: its own unfinished plans to resume, and one line for the rest, which opens the list on Aktiviteti.
  * Nothing is recorded here: impressions and choices belong to the list where the items are gone through.
  */
-export function AssistantFollowUps({ slug, active, onResume }: { slug: string; active: boolean; onResume: (conversationId: string) => void }) {
+/** `paused` (a question is being answered) stops new reads but keeps the list: it stands above the messages, so removing it would move them. */
+export function AssistantFollowUps({ slug, active, paused = false, onResume }: { slug: string; active: boolean; paused?: boolean; onResume: (conversationId: string) => void }) {
   const [snapshot, setSnapshot] = useState<{ slug: string; data: AttentionSnapshot } | null>(null);
-  useAttentionReads(slug, active, 0, data => { if (data) setSnapshot({ slug, data }); });
+  useAttentionReads(slug, active && !paused, 0, data => { if (data) setSnapshot({ slug, data }); });
   const data = active && snapshot?.slug === slug ? snapshot.data : null;
   if (!data) return null;
   const own = data.items.filter(item => ownKinds.includes(item.kind));

@@ -64,7 +64,8 @@ export function useAssistantHistory(userId: string, slug: string) {
   const load = useCallback(async (id: string) => {
     const g = ++generation.current;
     setLoading(true);
-    current.current = null; setView(null); setHistory([]); setRestoration(n => n + 1);
+    // Reading the open conversation again (after a failed request) keeps it on screen until the new copy replaces it.
+    if (current.current?.conversation.id !== id) { current.current = null; setView(null); setHistory([]); setRestoration(n => n + 1); }
     try {
       const data = await request(`&id=${encodeURIComponent(id)}&assess=1`);
       if (g === generation.current) accept(data, true);
