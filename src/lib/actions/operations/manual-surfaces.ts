@@ -152,6 +152,7 @@ export const manualSurfaces = {
   "src/app/api/business-assistant/capability-activation/route.ts#POST": {"exception": "Existing reviewed activation pipeline; does not grant platform privileges."},
   "src/app/api/business-assistant/conversations/route.ts#POST": {"exception": "Private assistant chat lifecycle and revisions."},
   "src/app/api/business-assistant/interaction/route.ts#POST": { exception: "Read only (Phase 3): a control in a stored Assistant reply reads its analytics dataset again with another period, comparison or ranking limit, through the analytics reader with the server's signed query. It writes nothing and changes no stored reply, so there is nothing for the Assistant to perform." },
+  "src/app/api/business-assistant/operation/route.ts#POST": { exception: "Prepare only (Phase 4b): a form or calculation apply the Assistant offered becomes the same confirmation ticket as a planner proposal (operationTicket → prepareOperation). It writes nothing; the registered operation runs only through the Assistant's confirm mode." },
   "src/app/api/business-assistant/route.ts#POST": {"exception": "Owner assistant dispatcher for reviewed capabilities."},
   "src/app/api/business-assistant/upload/route.ts#POST": {"exception": "User-selected attachment intake."},
   "src/app/api/business-discovery/route.ts#POST": {"exception": "Onboarding source analysis and reviewed discovery draft."},

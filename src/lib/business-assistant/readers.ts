@@ -22,6 +22,7 @@ import { METRICS, isAvailable, type MetricKey } from "./analytics/catalog";
 import { runAnalytics } from "./analytics/executor";
 import { countedPeriodLabel } from "./analytics/result";
 import { collectDatasets } from "./reader-datasets";
+import { readCalculation, type CalculationArgs, type CalculationDescriptor } from "./calculation-reader";
 import { readCustomerDetail, readProductDetail, readReadiness, readWorkflow } from "./entity-readers";
 import type { Dataset } from "@/lib/presentation/protocol";
 
@@ -50,7 +51,9 @@ export type Fact = { class: EvidenceClass; standing: Standing; at: string | null
 export type ReaderStatus = "read" | "empty" | "switched_off" | "module_off" | "denied" | "not_found" | "unavailable" | "not_recorded" | "invalid";
 /** datasets: the same result in the presentation protocol's shapes, by stable id, kept on the turn for presentation, never sent to the model. */
 /** media: what only the presentation shows (a product's own photo link), never sent to the model either. */
-export type ReaderOutput = { status: ReaderStatus; complete: boolean; reason?: string; facts: Fact[]; datasets?: Record<string, Dataset>; media?: { image?: string } };
+export type ReaderOutput = { status: ReaderStatus; complete: boolean; reason?: string; facts: Fact[]; datasets?: Record<string, Dataset>; media?: { image?: string };
+  /** Phase 4b: a calculation's recomputable descriptor (calculation-reader.ts), kept on the turn, never sent to the model. */
+  calculation?: CalculationDescriptor };
 
 /** The authorized scope a reader runs in: from the route and the panel's own checks, never from the model. */
 type Scope = { businessId: string; userId: string; slug: string; request: Request; access: Access; owner?: OwnerAccess };
@@ -327,7 +330,15 @@ const readinessReader: Reader<Record<string, never>> = {
   read: (scope) => readReadiness(entityScope(scope)),
 };
 
-const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, productDetail, customerDetail, workflowReader, readinessReader] as Reader<unknown>[];
+const calculation: Reader<CalculationArgs> = {
+  kind: "calculation", module: READER_CONTRACTS.calculation.module, authorize: "operation", args: READER_CONTRACTS.calculation.args as z.ZodType<CalculationArgs>, about: READER_CONTRACTS.calculation.about,
+  // Only the product's price needs a module; the target's numbers go through the analytics reader's own checks.
+  moduleFor: args => args.product_id ? "products" : null,
+  read: (scope, args) => readCalculation({ businessId: scope.businessId, userId: scope.userId, accessToken: scope.access.accessToken, modules: scope.access.modules,
+    slug: scope.slug, catalogSource: scope.access.catalogSource }, args),
+};
+
+const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, calculation, productDetail, customerDetail, workflowReader, readinessReader] as Reader<unknown>[];
 const byKind = new Map(readers.map(r => [r.kind, r]));
 export const READER_KINDS = readers.map(r => r.kind);
 export { isReaderKind };
@@ -374,6 +385,8 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
   queries: Record<string, { kind: string; args: Record<string, unknown> }>;
   /** The other parts of the same analytics result (one per currency) by dataset id: shown together or the server adds them. */
   parts: Record<string, string[]>;
+  /** Phase 4b: each calculation's descriptor by its first dataset id (server-side; signed before it reaches the panel). */
+  calculations: Record<string, CalculationDescriptor>;
   /** The business's time zone, for the dates and read times of the datasets built here (set by the service). */
   timezone?: string;
   /** Analytics readings whose result is split by currency: their dataset ids and the server's totals, so a reply that does
@@ -383,7 +396,7 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
   repeated: number; limited: number; cited: number; fabricated: number; quoted: number;
   /** Every kind this turn searched, in order (operational kinds and readers): codes only. */
   kinds: string[] };
-export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, queries: {}, parts: {}, readings: [], repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
+export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, queries: {}, parts: {}, calculations: {}, readings: [], repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
 
 /** The checked arguments, or the reason the model is told. */
 /** field: the first argument the contract refused (its key, or "arguments"), for tracking; never its value. */
@@ -408,6 +421,11 @@ export async function runReader(access: Access, kind: string, args: unknown, tur
   const fitted = fit(output, turn);
   // Datasets only for a result whose fact reached the model: what is shown never says more than the evidence.
   if (fitted.facts.length) collectDatasets(kind, output, access.businessId, turn.datasets, { args, into: turn.queries }, turn);
+  // A calculation whose result reached the model keeps its descriptor beside its first dataset that entered the offer.
+  if (fitted.facts.length && output.calculation) {
+    const first = Object.keys(output.datasets ?? {}).find(id => id in turn.datasets);
+    if (first) turn.calculations[first] = output.calculation;
+  }
   // Only a reading whose fact reached the model (fitted), with the server's own values and record (output).
   const fact = fitted.facts.length ? output.facts[0] : undefined;
   const totals = fact?.values?.total;

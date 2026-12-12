@@ -1932,6 +1932,24 @@
         "src/lib/business-assistant/interaction-view.ts"
       ]
     },
+    "assistant.operation_form": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Formular ose zbatim llogaritjeje i përgatitur si veprim për konfirmim (pa ndryshim para konfirmimit)",
+      "entry": null,
+      "exits": {
+        "offered": "success",
+        "prepared": "success",
+        "off": "neutral",
+        "invalid": "neutral",
+        "stale": "neutral",
+        "denied": "failure"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/service.ts",
+        "src/app/api/business-assistant/operation/route.ts"
+      ]
+    },
     "assistant.presentation": {
       "agent": "assistant",
       "module": "assistant",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CALCULATOR_SPECS, CALCULATORS } from "@/lib/calculations";
 import { BOOKING_STATUSES, CHANNELS, COMPARES, DIMENSIONS, FILTERS, MAX_DAYS, MAX_LIMIT, METRIC_KEYS, METRICS, ORDER_STATUS_FILTER, PERIODS, QUESTION_STATUSES, SORTS } from "./analytics/catalog";
 
 /**
@@ -47,6 +48,17 @@ const analyticsArgs = z.strictObject(analyticsFields).superRefine((a, ctx) => {
   for (const filter of FILTERS) if (a[filter] !== undefined && !(def.filters as readonly string[]).includes(filter)) issue(filter, `${a.metric} filters by ${def.filters.join("|") || "nothing"}`);
 });
 
+/** Phase 4b calculation reader (calculation-reader.ts, lib/calculations): a closed calculator list and typed numbers. */
+const calcNumber = z.coerce.number().finite().optional();
+const calculationArgs = z.strictObject({ calculator: z.enum(CALCULATORS), product_id: optionalUuid, currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  price: calcNumber, percent: calcNumber, cost: calcNumber, target: calcNumber, achieved: calcNumber, average_order: calcNumber, unit_price: calcNumber, quantity: calcNumber })
+  .superRefine((a, ctx) => {
+    const allowed = Object.keys(CALCULATOR_SPECS[a.calculator].inputs);
+    for (const key of ["price", "percent", "cost", "target", "achieved", "average_order", "unit_price", "quantity"] as const)
+      if (a[key] !== undefined && !allowed.includes(key)) ctx.addIssue({ code: "custom", path: [key], message: `${a.calculator} takes ${allowed.join("|")}` });
+    if (a.product_id && !(allowed.includes("price") || allowed.includes("unit_price"))) ctx.addIssue({ code: "custom", path: ["product_id"], message: `${a.calculator} has no price to read` });
+  });
+
 export const READER_CONTRACTS = {
   follow_up: { module: "inbox", about: "What needs the owner's attention now, as the Home follow-ups show it: waiting customers, stalled orders, unanswered questions, drafts to review; each with since when.",
     args: z.strictObject({}) },
@@ -71,6 +83,8 @@ export const READER_CONTRACTS = {
     args: z.strictObject({ flow: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/).optional() }) },
   readiness: { module: "agents", about: "What the automatic process can do for customers now (take orders, tell order status, book, change bookings, hand off to staff), each ready or not and what is missing in the business's own words.",
     args: z.strictObject({}) },
+  calculation: { module: "*", about: "A hypothetical business calculation computed exactly by the server, never by you: discount (price, percent: discount amount and discounted price), margin (price, cost: gross profit per unit and gross margin, not net), target (target, optionally achieved, average_order, unit_price: what remains and how many more orders or units), quote (quantity, unit_price, optional percent: subtotal, discount, total). With product_id the product's stored price is used (never a number you type for it); a target reads this month's order value itself. Give the owner's own numbers and one currency; a cost or target the owner did not give is asked for, never assumed. Nothing is changed by a calculation.",
+    args: calculationArgs },
   analytics: { module: "*", about: "Exact business numbers over a period, computed by the server from all records: counts, sums per currency, averages, time series, groups, rankings and the change against an earlier period. Choose one metric from the analytics metrics list (what it means, how it may be grouped and filtered) and one period; a metric marked unavailable is not recorded and has no proxy.",
     args: analyticsArgs },
 } as const satisfies Record<string, { module: string; about: string; args: z.ZodType<object> & { shape?: Record<string, unknown> } }>;

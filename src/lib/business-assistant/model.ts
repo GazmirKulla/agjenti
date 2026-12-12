@@ -33,7 +33,7 @@ export type Preview = {
 };
 export { AssistantError };
 export const fields: Record<string, string[]> = {
-  operation: ["key", "input"],
+  operation: ["key", "input", "form"],
   workflow: ["operations", "version_id"],
   search: ["kind", "query", "offset", "customer_id", "status", "filters", "group_by", "sort"],
   product: ["name", "description", "sku", "price_amount", "currency"],
