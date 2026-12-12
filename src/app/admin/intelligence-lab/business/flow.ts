@@ -1,4 +1,3 @@
-import "server-only";
 import { buildScenarios } from "@/lib/agent-testing/scenarios";
 import { AgentTestUnavailable, keepApproval, latestSnapshot, readConfiguration, requestTest } from "@/lib/agent-testing/store";
 

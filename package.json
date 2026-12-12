@@ -5,7 +5,8 @@
   "packageManager": "yarn@1.22.22",
   "scripts": {
     "dev": "next dev --turbopack --port 3003",
-    "build": "yarn test && yarn aib:smoke && yarn deps:check && next build",
+    "build": "next build",
+    "build:checked": "yarn test && yarn aib:smoke && yarn deps:check && next build",
     "start": "next start --port 3003",
     "lint": "eslint",
     "aib": "vitest run --config benchmark/vitest.config.ts benchmark/run.aib.ts",

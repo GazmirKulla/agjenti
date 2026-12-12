@@ -37,7 +37,7 @@ function boundaries(root: string): string[] {
 it("requires every manual action or mutating HTTP boundary to declare assistant coverage or a concrete exception", () => {
   expect(boundaries(join(process.cwd(), "src"))).toEqual(Object.keys(manualSurfaces).sort());
   for (const entry of Object.values(manualSurfaces)) if ("exception" in entry) expect(entry.exception.length).toBeGreaterThan(25);
-});
+}, 60_000); // Parses all of src: a busy server needs longer than the default 5 s.
 it("exposes every registered operation to the owner with confirmation and rejects undeclared fields", () => {
   const available = assistantOperationCatalog();
   expect(available.map(op => op.key)).toEqual(Object.keys(operationCatalog));

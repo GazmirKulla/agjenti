@@ -94,7 +94,7 @@ Planet/faturimi, Facebook/WhatsApp, statistikat e Instagram-it, transporti/pages
 
 Fontet Figtree dhe Syne ruhen në `src/app/fonts` bashkë me licencat OFL, pa shkarkim gjatë build-it.
 
-Kontrolle: `yarn lint`, `yarn test`, `yarn build`.
+Kontrolle: `yarn lint`, `yarn build:checked` (testet, `aib:smoke`, `deps:check`, ndërtimi). Që nga 12 dhjetori 2026, me vendim të pronarit dhe përkohësisht, serveri ndërton me `yarn build`, pa teste: ekzekuto `yarn build:checked` para çdo publikimi.
 
 ## Onboarding self-service
 
