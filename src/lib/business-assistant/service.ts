@@ -60,7 +60,7 @@ import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, rea
 import { applyCitations, currencyPartsBlock } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
-import { activeViewContext } from "./interaction-view";
+import { activeViewContext, viewNotice } from "./interaction-view";
 const withoutView = <T extends { activeView?: unknown }>(ui: T): Omit<T, "activeView"> => { const { activeView: _view, ...rest } = ui; void _view; return rest; };
 import { LIMITS } from "@/lib/presentation/protocol";
 import { interactionsOn, signQuery } from "./interaction-descriptor";
@@ -484,10 +484,11 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         data: context,
         // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
         readers: readerCatalog(access),
-        // The changed view is given as activeView, next to the request, once verified; its signed query never reaches the
-        // model. Inside data it lost to the earlier answer in history (live at Zana Store, 2026-12-12).
+        // The changed view is given as activeView, next to the request, and as the last event of the history, once
+        // verified; its signed query never reaches the model. As a field alone it lost to the earlier answer in the history
+        // and the recovered plan (live at Zana Store, 2026-12-12).
         uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
-        history: planning.history,
+        history: planning.activeView ? [...planning.history, viewNotice(planning.activeView)] : planning.history,
         ...(planning.activeView ? { activeView: planning.activeView } : {}),
         request: text,
         ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),

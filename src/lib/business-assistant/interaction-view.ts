@@ -40,3 +40,13 @@ export async function activeViewContext(businessId: string, view: InteractionVie
   return { reader: "analytics", args: checked.args,
     note: "The owner changed an earlier answer's view to these analytics arguments and is looking at it now; the stored answer did not change. A follow-up that refers to what is shown (it, this, the period before, more rows) means this view: read analytics with these arguments plus the change asked. The view holds no values here; never state a number from it without reading." };
 }
+
+/**
+ * The same verified view as the latest event of the conversation the planner reads: one fixed server line after the
+ * history, with the checked arguments only. Given only as a field, the view lost to the earlier answer, which reaches the
+ * planner through the history and the recovered plan (live at Zana Store, 2026-12-12). Never stored or shown.
+ */
+export function viewNotice(view: Record<string, unknown>): { role: "assistant"; content: string } {
+  return { role: "assistant", content: `Njoftim i panelit (jo mesazh i pronarit, pa vlera): pronari ndryshoi pamjen e përgjigjes së mësipërme dhe tani sheh ${String(view.reader)} me ${JSON.stringify(view.args)}; kjo zëvendëson argumentet e asaj përgjigjeje.` };
+}
+

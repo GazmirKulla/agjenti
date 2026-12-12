@@ -184,11 +184,15 @@ it("gives the planner the verified changed view next to the request, not inside 
     expect(JSON.stringify(input)).not.toContain(query.signature);
     const keys = Object.keys(input);
     expect(keys.indexOf("activeView")).toBe(keys.indexOf("request") - 1);
+    // And as the last event of the conversation: one fixed server line with the checked arguments, after the history.
+    expect(input.history.at(-1)).toEqual({ role: "assistant", content: expect.stringContaining('"period":"last_month"') });
+    expect(input.history.at(-1).content).not.toContain(query.signature);
     // Without a view nothing is added.
     m.model.mockReset();
     m.model.mockResolvedValueOnce(answer("ok"));
     await planRequest(access(), "Cila ditë pati më shumë porosi?", [], { page: "home", entryPoint: "home" } as never);
     expect(inputOf(0).activeView).toBeUndefined();
+    expect(inputOf(0).history).toEqual([]);
   } finally { vi.unstubAllEnvs(); }
 });
 
