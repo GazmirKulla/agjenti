@@ -205,12 +205,17 @@ export async function persistedTurn(
     const readOnly = !turn.effect;
     // A confirmation the server knows changed nothing (refused before writing, or expired) says so; anything else is unknown.
     const known = outcomeOf(error);
-    try { await writeConversation(access, id, "fail", null, requestId, readOnly
+    const failed: { content: string; outcome?: { status: string } } = readOnly
       ? { content: "Përgjigjja nuk u përfundua. Asgjë nuk u ndryshua; mund ta pyesësh përsëri.", outcome: { status: "read_failed" } }
       : known === "failed" || known === "expired"
         ? { content: known === "expired" ? "Konfirmimi skadoi: asgjë nuk ndryshoi. Përgatite ndryshimin përsëri."
           : `Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.${refusal(error)}`, outcome: { status: known } }
-        : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+        : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." };
+    try { await writeConversation(access, id, "fail", null, requestId, failed); }
+    catch {
+      // The stored conversation may not yet take an outcome on an interrupted message: keep the turn closed with its text.
+      if (failed.outcome) try { await writeConversation(access, id, "fail", null, requestId, { content: failed.content }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+    }
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
     // A failure the code did not expect also names its step (search, planner, storage…), since its cause is otherwise only in the server log.

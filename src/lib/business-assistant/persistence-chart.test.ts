@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-const m=vi.hoisted(()=>({revision:1,titleGenerated:undefined as boolean | undefined,failFinish:false,title:vi.fn(),write:vi.fn(),events:vi.fn()}));
+const m=vi.hoisted(()=>({revision:1,titleGenerated:undefined as boolean | undefined,failFinish:false,rejectOutcome:false,title:vi.fn(),write:vi.fn(),events:vi.fn()}));
 vi.mock("@/lib/conversations/semantic-title",()=>({semanticConversationTitle:m.title}));
 vi.mock("@/lib/business-assistant/service",()=>({openTicket:vi.fn(),loadSelectedContext:vi.fn()}));
 vi.mock("@/lib/tracking/events",()=>({recordCapabilityEvents:m.events}));
 vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
- m.write(args);if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
+ m.write(args);if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="fail"&&m.rejectOutcome&&args.p_payload.outcome)return {data:null,error:{code:"23514",message:"assistant_messages_check"}};if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
 }})}));
 vi.mock("@/lib/supabase/server",()=>({createServerSupabase:async()=>({from:(table:string)=>{
  const result=()=>({error:null,data:table==="assistant_conversations"?{revision:m.revision,plan_revision:4,title_generated:m.titleGenerated}:table==="assistant_messages"?[]:{revision:4,snapshot:{version:1,request:"Change product",preview:{title:"Pending review",fields:[]}},preferences:{}}});
@@ -87,6 +87,12 @@ it("tells a failed turn that only read (safe to ask again) from one that may hav
  expect(m.write.mock.calls.find(([args]) => args.p_operation === "fail")![0].p_payload.content).toBe("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi. Ky katalog menaxhohet nga burimi i jashtëm.");
  await fail({}, async () => { throw withOutcome(new TypeError("secret internals"), "failed"); });
  expect(m.write.mock.calls.find(([args]) => args.p_operation === "fail")![0].p_payload.content).toBe("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.");
+ // Production refuses an outcome on an interrupted message (a check on assistant_messages): the turn is still closed, with its text.
+ m.rejectOutcome = true;
+ await fail({}, async () => { throw withOutcome(new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.", "check_failed"), "failed"); });
+ const writes = m.write.mock.calls.filter(([args]) => args.p_operation === "fail").map(([args]) => args.p_payload);
+ expect(writes).toEqual([expect.objectContaining({ outcome: { status: "failed" } }), { content: "Ndryshimi nuk u zbatua: asgjë nuk ndryshoi. Ky katalog menaxhohet nga burimi i jashtëm." }]);
+ m.rejectOutcome = false;
  expect((await fail({}, async () => { throw withOutcome(new Error("x"), "expired"); })).outcome).toEqual({ status: "expired" });
  expect((await fail({}, async () => { throw withOutcome(new Error("Ndryshimi nuk u zbatua: asgjë nuk ndryshoi"), "uncertain"); })).outcome).toBeUndefined();
 });

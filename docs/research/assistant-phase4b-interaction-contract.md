@@ -196,7 +196,10 @@ same datasets render without controls. Once a change from it is completed or unc
 
 The confirm route returns `{error, outcome:{status}}`; the stored interrupted message carries `outcome.status`
 `failed`/`expired` with neutral text, and otherwise stays "not confirmed". An untagged error is uncertain. Success is
-never read from text. No migration: `outcome` is already free JSON (as `read_failed`).
+never read from text. The live check at Zana showed that the database accepted an `outcome` only on
+`backend_outcome` messages. So these writes were refused (as `read_failed` always had been), and the turn stayed unconfirmed.
+The server now stores the text without the outcome when that happens; migration `20261222120000_interrupted_message_outcome`
+allows the outcome on interrupted messages.
 
 **Continuity.** A changed calculator reports `{dataset, calculation (signed), inputs (editable only)}` as the active view.
 The server (`checkCalculationView`) does four things:
