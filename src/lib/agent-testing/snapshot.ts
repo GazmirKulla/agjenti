@@ -116,11 +116,12 @@ export class SnapshotRefused extends Error {
   constructor(code: string, at: string[]) { super(`${code}: ${at.join(", ")}`); this.code = code; this.at = at; }
 }
 
-// A key or a card number has no safe replacement: its presence in configuration is itself the finding.
+// A key has no safe replacement: its presence in configuration is itself the finding.
 const SECRETS = [
   /\b(?:sk|pk|rk)[-_](?:live|test|proj|svcacct|ant)?[-_]?[A-Za-z0-9_-]{20,}/, /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/, /\bEAA[A-Za-z0-9]{30,}/, /\bIGQ?[A-Za-z0-9_-]{40,}/,
   /\bAIza[A-Za-z0-9_-]{30,}/, /\bya29\.[A-Za-z0-9_-]{20,}/, /\bgh[pousr]_[A-Za-z0-9]{30,}/, /\bsbp?_[A-Za-z0-9]{30,}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bBearer\s+[A-Za-z0-9._-]{20,}/i,
 ];
+// Digits alone do not prove a card: one barcode in ten passes the same checksum. The number is replaced, not refused.
 const CARD = /(?<![\d.-])\d(?:[ -]?\d){12,18}(?![\d.-])/g;
 const luhn = (value: string) => [...value.replace(/\D/g, "")].reverse().reduce((sum, d, i) => sum + (i % 2 ? (Number(d) * 2 > 9 ? Number(d) * 2 - 9 : Number(d) * 2) : Number(d)), 0) % 10 === 0;
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
@@ -140,9 +141,11 @@ const SAFE_EMAIL = /^contact-\d+@snapshot\.invalid$/;
 const SAFE_PHONE = /^\+000 \d{8}$/;
 const SAFE_IBAN = "IBAN-TEST";
 
-function findSecret(value: string) {
-  return SECRETS.some(pattern => pattern.test(value)) || [...value.matchAll(CARD)].some(match => luhn(match[0]));
-}
+/** Outside links, which are replaced whole: a page address can hold "sk-" and a long name. */
+const findSecret = (value: string) => { const text = value.replace(LINK, " "); return SECRETS.some(pattern => pattern.test(text)); };
+const findCard = (value: string) => [...value.matchAll(CARD)].some(match => luhn(match[0]));
+/** Without what this module itself wrote: about one random id in 400 has digits that pass for a card number. */
+const withoutOwn = (value: string) => value.replace(UUID, "|").replace(/https:\/\/snapshot\.invalid\/\d+|contact-\d+@snapshot\.invalid|\+000 \d{8}|number-\d+/g, "|");
 /** Replacements are numbered in order of appearance. A hash of a phone number could be reversed by trying them all. */
 class Replacements {
   private readonly seen = new Map<string, number>();
@@ -156,7 +159,8 @@ class Replacements {
     const text = value
       .replace(LINK, link => `https://snapshot.invalid/${this.number("link", link)}`)
       .replace(EMAIL, email => `contact-${this.number("email", email.toLowerCase())}@snapshot.invalid`)
-      .replace(IBAN, SAFE_IBAN);
+      .replace(IBAN, SAFE_IBAN)
+      .replace(CARD, digits => luhn(digits) ? `number-${this.number("card", digits.replace(/\D/g, ""))}` : digits);
     return replacePhones(text, phone => `+000 ${String(this.number("phone", phone.replace(/\D/g, ""))).padStart(8, "0")}`);
   }
 }
@@ -302,6 +306,7 @@ export function verifySnapshot(snapshot: Snapshot, sourceIds: string[] = []) {
     if (all.some(value => [...value.matchAll(pattern)].some(match => !safe?.test(match[0])))) found.push(name);
   if (all.some(value => replacePhones(value, phone => SAFE_PHONE.test(phone) ? phone : "") !== value)) found.push("phone");
   if (all.some(findSecret)) found.push("secret");
+  if (all.some(value => findCard(withoutOwn(value)))) found.push("card");
   const lower = all.join("\n").toLowerCase();
   if (sourceIds.some(id => lower.includes(id.toLowerCase()))) found.push("source_id");
   if (found.length) throw new SnapshotRefused("sanitisation_unverified", found);

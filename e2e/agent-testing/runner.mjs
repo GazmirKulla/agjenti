@@ -45,7 +45,7 @@ export async function takeOne(call, { key, upstream, commit = 'local' }) {
   try {
     await runBusinessTest({ snapshot: run.snapshot, scenarioIds: run.scenarioIds, model, log, onResult: async result => !(await keep(call, { op: 'report', ...held, result })).cancel });
     if (model.stopped) error = model.stopped;
-  } catch (failure) { log(failure.message); error = /^(atest_[a-z_]+|panel_\d+|scenario_unknown)/.exec(failure.message)?.[0] ?? 'runner_error'; }
+  } catch (failure) { log(failure.message); error = /^(atest_[a-z_]+|import_differs|panel_\d+|scenario_unknown)/.exec(failure.message)?.[0] ?? 'runner_error'; }
   finally { clearInterval(beat); }
   await keep(call, { op: 'finish', ...held, costUsd: Number(model.usd.toFixed(6)), ...(error ? { error: error.replace(/[^a-z0-9_:.-]/gi, '_').slice(0, 60) } : {}) });
   log(`Mbaroi: $${model.usd.toFixed(4)}${error ? `, ${error}` : ''}`);

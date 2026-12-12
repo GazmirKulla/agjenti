@@ -35,9 +35,29 @@ test('facts the agent answers with stay exactly as written', () => {
     'Hapur 09.30-17.30', 'Pushim 05.01.2027 - 08.01.2027', 'Nga 01/02/2027 09.00', '2026-12-12T14:15:09.012345+01:00', '2026-12-12 14:15:09.012345+01'])
     assert.equal(body(text), text);
 });
-test('keys and card numbers are a reason to stop, not to replace', () => {
-  for (const secret of [`sk-proj-${'a1B2'.repeat(8)}`, `EAA${'bC3d'.repeat(10)}`, `eyJ${'x'.repeat(20)}.${'y'.repeat(20)}.${'z'.repeat(20)}`, '4111 1111 1111 1111'])
+test('keys are a reason to stop, not to replace', () => {
+  for (const secret of [`sk-proj-${'a1B2'.repeat(8)}`, `EAA${'bC3d'.repeat(10)}`, `eyJ${'x'.repeat(20)}.${'y'.repeat(20)}.${'z'.repeat(20)}`]) {
     refuses('secret_found', () => body(`Përdor ${secret} këtu`));
+    refuses('sanitisation_unverified', () => verifySnapshot({ ...build(), tables: { products: [{ name: secret }] } }));
+  }
+  assert.match(body(`Shih https://dyqani.al/sk-${'bluze-pambuku-'.repeat(3)}x`), /^Shih https:\/\/snapshot\.invalid\/\d+$/);
+});
+test('a card number, or a barcode that passes for one, is replaced and the copy goes on', () => {
+  for (const digits of ['4111 1111 1111 1111', '4111-1111-1111-1111', '4006381333900']) {
+    const text = body(`Kodi ${digits} këtu`);
+    if (digits.startsWith('4111')) assert.match(text, /^Kodi number-\d+ këtu$/);
+    assert.ok(text);
+  }
+  const barcodes = Array.from({ length: 400 }, (_, n) => ({ id: id(100 + n), business_id: id(1), name: `P${n}`, sku: String(5300000000000 + n * 7919) }));
+  const { products } = build({ products: barcodes }).tables;
+  assert.equal(new Set(products.map(p => p.sku)).size, 400, 'different codes stay different');
+  assert.throws(() => verifySnapshot({ ...build(), tables: { products: [{ name: '4111 1111 1111 1111' }] } }), /sanitisation_unverified.*card/);
+});
+test('a large business is copied: the ids and contacts written here never pass for a card number', () => {
+  const products = Array.from({ length: 6000 }, (_, n) => ({ id: id(1000 + n), business_id: id(1), name: `Tel 069 ${String(1000000 + n * 137)} 100 cope`, description: 'x' }));
+  const graph = { nodes: products.slice(0, 2000).map(p => ({ id: `${p.id}-next`, product: p.id })) };
+  const snapshot = build({ products, visual_workflows: [{ business_id: id(1), published_version_id: id(5) }], visual_workflow_versions: [{ id: id(5), business_id: id(1), graph }] });
+  assert.equal(snapshot.tables.products.length, 6000);
 });
 test('a reference to something that is not copied stops the export with its place', () => {
   refuses('dangling_reference', () => build({ products: [{ id: id(3), business_id: id(1), name: 'P', fulfillment_method_ids: [id(77)] }] }));

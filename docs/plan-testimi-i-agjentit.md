@@ -601,4 +601,8 @@ Vendimi i pronarit: testet nuk duhet të varen nga kompjuteri i tij. “Agjenti 
 
 Evidenca: 60 teste të testuesit pa kosto, ku testi i plotë kalon nga porta; dritarja u përdor në shfletues. Klienti i sajuar me model real u provua për herë të parë te biznesi i sajuar: 4 nga 10 biseda para se pronari ta ndalte, 0.10 USD, 2 nga 4 veprime dhe 1 nga 4 biseda në rregull. Shkaqet janë te `src/lib/agent-report/capabilities.ts`; ndreqja u la për më vonë nga pronari. Imazhi i Linux-it nuk u provua lokalisht, sepse këtu nuk ka Docker.
 
+**Kopja e parë e Zana Store u ndal pa arsye (`sanitisation_unverified: secret`).** Kontrolli i dytë i kopjes kërkonte numra kartash edhe te kodet që krijon vetë; rreth 1 në 400 kode të rastësishme e kalon atë kontroll, pra te 2,000 produkte e variante gabimi ishte pothuajse i sigurt. Biznesi i sajuar ishte shumë i vogël për ta zbuluar. Tani kodet tona përjashtohen nga kërkimi i kartave. Një numër që ngjan me kartë zëvendësohet dhe kopja vazhdon, sepse edhe 1 në 10 barkode duket si i tillë; një çelës i vërtetë vazhdon ta ndalë kopjen. Provohet me 6,000 produkte të sajuara.
+
+**Testi i parë i Barriera-s në server u ndal para bisedës së parë (0 USD).** Barriera, databaza dhe migrimet punuan; futja e kopjes dështoi, sepse prodhimi nuk ka vlerë te `businesses.allow_multiple_agents`, ndërsa migrimi e kërkon me “Jo” si vlerë fillestare. Tani futja përdor vlerën fillestare të migrimit kudo që mungon një e tillë, dhe e ruan tekstin e njohurive të shërbimeve siç është te burimi. Prova e boshatis çdo fushë të tillë (përveç `stock_mode`). Vetë dallimi mes prodhimit dhe migrimeve mbetet për t'u parë veçmas.
+
 Ky dokument është plan implementimi. Asnjë nga fazat e sistemit të ri nuk pretendohet e implementuar vetëm nga ekzistenca e tij.

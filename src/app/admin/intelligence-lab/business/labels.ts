@@ -11,11 +11,14 @@ const ERRORS: Record<string, string> = {
   snapshot_changed: "Konfigurimi ndryshoi ndërkohë. Lexoje sërish para se ta miratosh.", agent_test_snapshot_not_approved: "Kopja e konfigurimit duhet miratuar para testit.",
   agent_test_already_open: "Ky biznes ka tashmë një test të hapur. Prit të mbarojë ose ndale.", no_scenario: "Zgjidh të paktën një bisedë.", invalid_limit: "Kufiri duhet të jetë nga 0.10 deri në 5 USD.",
   budget_exhausted: "Testi arriti kufirin e kostos.", call_limit: "Testi arriti numrin më të madh të thirrjeve.", runner_lost: "Shërbimi i testimit u ndal gjatë testit. Ajo që u krye është ruajtur.", runner_error: "Shërbimi i testimit hasi një gabim. Shih regjistrin e tij.",
+  import_differs: "Kopja në databazën e testit nuk doli e njëjtë me konfigurimin, ndaj testi nuk u nis. Shkaku është në regjistrin e shërbimit.",
+  atest_import_failed: "Kopja e biznesit nuk u fut dot në databazën e testit. Shkaku është në regjistrin e shërbimit; biznesi nuk ka faj.", atest_barrier_unavailable: "Shërbimi i testimit kishte dalje në internet, ndaj refuzoi të nisë.",
   customer_failed: "Klienti i sajuar nuk mundi të vazhdonte; kjo nuk tregon gjë për agjentin.", provider_no_credit: "Llogaria e testit te OpenAI nuk ka më kredit.", provider_401: "Çelësi i testit nuk u pranua.", provider_429: "Modeli kufizoi përkohësisht kërkesat. Provoje sërish pas pak.",
 };
 export function errorText(code: string) {
   if (code.startsWith("unclassified_column") || code.startsWith("undecided_table")) return `Baza ka të dhëna të reja pa vendim nëse kopjohen, ndaj kopja u ndal (${code}). Duhet një vendim në kod.`;
-  if (code.startsWith("secret_found")) return `U gjet një çelës ose numër karte në konfigurim (${code}). Hiqe nga konfigurimi dhe lexoje sërish.`;
+  if (code.startsWith("secret_found")) return `Në tekstet e biznesit ka një çelës sekret (te: ${[...new Set(code.split(": ").slice(1).join(": ").split(", ").map(at => PLACES[at.split("/")[0]] ?? at.split("/")[0]))].join(", ")}). Hiqe që andej dhe hape testin sërish.`;
+  if (/^(sanitisation_unverified|dangling_reference|unsafe_value|foreign_row|missing_table)/.test(code)) return `Kopja e konfigurimit u ndal nga një kontroll yni; biznesi nuk ka faj dhe asgjë nuk u dërgua. Na dërgo këtë kod: ${code}`;
   return ERRORS[code] ?? `Nuk u krye (${code}).`;
 }
 /** The runner's codes as sentences; a code without one is shown as it is. */

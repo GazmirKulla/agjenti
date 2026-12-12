@@ -7,6 +7,7 @@ import { root } from '../local.mjs';
 import { TEMP, applicationEnv, barrierProfile, runInside, runKey } from './barrier.mjs';
 import { destroy, migrationFiles, provision, query, verify } from './environment.mjs';
 import { exportSnapshot, importSnapshot, readConfiguration, undecidedTables } from './snapshot-store.mjs';
+import { TABLES } from '../../src/lib/agent-testing/snapshot.ts';
 import { PRIVATE, SOURCE, digest, seedSource } from './synthetic-source.mjs';
 
 const files = migrationFiles();
@@ -172,4 +173,22 @@ test('a failed migration stops the start and leaves nothing behind', () => {
   let message = '';
   try { provision({ files: [{ name: '1_broken.sql', payload: 'select * from missing_table;' }] }); } catch (error) { message = error.message; }
   assert.match(message, /atest_migration_failed:1_broken\.sql/);
+});
+
+// Production held no value in a column that its migration makes mandatory, and the first test there stopped on it.
+test('a source behind its migrations is imported: a missing mandatory value gets the default of the migration', () => {
+  const behind = provision({ files }), empty = provision({ files });
+  try {
+    seedSource(behind);
+    const run = sql => query(behind, sql, { user: 'postgres' });
+    const mandatory = JSON.parse(run(`select json_agg(json_build_array(table_name,column_name)) from information_schema.columns
+      where table_schema='public' and is_nullable='NO' and column_default is not null and is_generated='NEVER';`))
+      .filter(([table, column]) => ['value', 'json', 'text'].includes(TABLES[table]?.columns[column]) && !(TABLES[table].key ?? ['id']).includes(column) && column !== 'stock_mode'); // 'off' beside a counted stock is not a state any database holds.
+    assert.ok(mandatory.length > 40 && mandatory.some(([table, column]) => `${table}.${column}` === 'businesses.allow_multiple_agents'));
+    const checks = JSON.parse(run(`select json_agg(format('alter table %s drop constraint %I;', conrelid::regclass, conname)) from pg_constraint where contype='c' and connamespace='public'::regnamespace;`));
+    query(behind, `set session_replication_role=replica;\n${checks.join('\n')}\n${mandatory.map(([table, column]) => `alter table public.${table} alter column ${column} drop not null; update public.${table} set ${column}=null;`).join('\n')}`);
+    const snapshot = exportSnapshot(run, SOURCE.business);
+    const { businessId } = importSnapshot(empty, snapshot, { approvedHash: snapshot.hash });
+    assert.equal(query(empty, `select allow_multiple_agents from businesses where id='${businessId}';`), 'f');
+  } finally { destroy(behind); destroy(empty); }
 });
