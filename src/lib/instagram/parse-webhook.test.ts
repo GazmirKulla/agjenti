@@ -88,4 +88,23 @@ describe("parseInstagramWebhookPayload", () => {
 			metaDashboardTest: false,
 		});
 	});
+
+	describe("the contact card Instagram adds under a phone number", () => {
+		const parse = (...sent: Record<string, unknown>[]) => parseInstagramWebhookPayload({ object: "instagram", entry: [{ id: "17841400008460056", time: 1797081322030,
+			messaging: sent.map((message, i) => ({ sender: { id: "1089304595302911" }, recipient: { id: "17841400008460056" }, timestamp: 1797081322030 + i, message: { mid: `m${i}`, ...message } })) }] } as InstagramWebhookPayload);
+		const card = (elements: unknown[] = []) => ({ attachments: [{ type: "template", payload: { generic: { elements } } }] });
+
+		it("keeps the customer's number and never makes a turn of the card", () => {
+			const { messages, ignored } = parse({ text: "069 832 9822" }, card());
+			expect(messages.map((m) => m.text)).toEqual(["069 832 9822"]);
+			expect(ignored).toEqual([expect.objectContaining({ reason: "generated_card", externalMessageId: "m1" })]);
+		});
+
+		it("keeps a template that carries anything of the customer's", () => {
+			expect(parse({ ...card(), text: "Sa kushton?" }).messages).toHaveLength(1);
+			expect(parse({ ...card(), reply_to: { mid: "earlier" } }).messages).toHaveLength(1);
+			expect(parse(card([{ title: "Produkti" }])).messages).toHaveLength(1);
+			expect(parse({ attachments: [...card().attachments, { type: "image", payload: { url: "https://example.com/a.jpg" } }] }).messages).toHaveLength(1);
+		});
+	});
 });

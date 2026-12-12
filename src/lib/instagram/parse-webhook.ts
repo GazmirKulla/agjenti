@@ -10,7 +10,9 @@ import type {
 export type InstagramWebhookAttachment = {
 	type?: string;
 	/** Shared posts/reels also carry the caption (`title`) and the media id. */
-	payload?: { url?: string; title?: string; reel_video_id?: string | number; ig_post_media_id?: string | number };
+	payload?: { url?: string; title?: string; reel_video_id?: string | number; ig_post_media_id?: string | number;
+		/** A template's cards; Instagram's own contact card arrives with none. */
+		generic?: { elements?: unknown[] } };
 };
 
 export type InstagramWebhookMessage = {
@@ -278,6 +280,20 @@ function normalizeEcho(
 	};
 }
 
+/**
+ * The card Instagram itself adds under a message with a phone number ("Phone number · WhatsApp message · Call"): a
+ * second event from the customer, only a template with no cards and nothing else. The customer did not write it and the
+ * number is in their own message, so it is not a turn (barriera, 2026-12-12: it failed three times and paused the
+ * Agent in the middle of an order). A template with text, a quote, a button or any card stays a message.
+ */
+function isGeneratedCard(msg: InstagramWebhookMessage | undefined): boolean {
+	if (!msg?.attachments?.length || msg.text?.trim() || msg.quick_reply || msg.reply_to || msg.referral) return false;
+	return msg.attachments.every((attachment) => {
+		const elements = attachment.type === "template" ? attachment.payload?.generic?.elements : undefined;
+		return Array.isArray(elements) && elements.length === 0;
+	});
+}
+
 function normalizeMessagingEvent(
 	accountId: string,
 	event: InstagramWebhookMessagingEvent,
@@ -321,6 +337,10 @@ function normalizeMessagingEvent(
 	}
 	if (msg?.is_unsupported === true) {
 		return { ignored: ignore("unsupported", mid || undefined) };
+	}
+
+	if (!event.postback && !event.referral && isGeneratedCard(msg)) {
+		return { ignored: ignore("generated_card", mid || undefined) };
 	}
 
 	const { attachments, onlyEphemeral, unknownTypes } = buildAttachments(msg?.attachments);
