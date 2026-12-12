@@ -60,6 +60,8 @@ import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, rea
 import { applyCitations, currencyPartsBlock } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
+import { activeViewContext } from "./interaction-view";
+const withoutView = <T extends { activeView?: unknown }>(ui: T): Omit<T, "activeView"> => { const { activeView: _view, ...rest } = ui; void _view; return rest; };
 import { LIMITS } from "@/lib/presentation/protocol";
 import { interactionsOn, signQuery } from "./interaction-descriptor";
 import type { Surface } from "@/lib/presentation/protocol";
@@ -411,6 +413,9 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
   const selected = await loadSelectedContext(access, ui);
   const context: Record<string, unknown> = {};
   plannerGuides(context, recoveredPlan, planningPreferences);
+  // The view of an earlier reply the owner changed (Phase 3), verified; only its checked arguments reach the planner.
+  const activeView = ui?.activeView ? await activeViewContext(access.businessId, ui.activeView) : null;
+  if (activeView) context.activeView = activeView;
   await readCapabilities(access, context);
   let pendingWorkflow: Ticket | undefined;
   if (pendingToken) {
@@ -475,7 +480,8 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         data: context,
         // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
         readers: readerCatalog(access),
-        uiContext: ui ? {...ui, selectedEntity: planning.selectedForModel} : undefined,
+        // The changed view is given as data.activeView once verified; its signed query never reaches the model.
+        uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
         history: planning.history,
         request: text,
         ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),

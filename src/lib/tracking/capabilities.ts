@@ -234,7 +234,7 @@ export const capabilities: Record<string, CapabilitySpec> = {
       denied: "failure", unavailable: "failure" }, emittedBy: ["src/lib/business-assistant/analytics/executor.ts", "src/lib/business-assistant/readers.ts"] },
   "assistant.interaction": { agent: "assistant", module: "assistant", label: "Ndryshimi i periudhës, krahasimit ose kufirit në një përgjigje të kompozuar (vetëm lexim)", entry: null,
     exits: { read: "success", empty: "success", invalid: "neutral", off: "neutral", denied: "failure", switched_off: "neutral", module_off: "neutral", not_found: "neutral",
-      unavailable: "failure", not_recorded: "neutral" }, emittedBy: ["src/app/api/business-assistant/interaction/route.ts"] },
+      unavailable: "failure", not_recorded: "neutral", view: "success" }, emittedBy: ["src/app/api/business-assistant/interaction/route.ts", "src/lib/business-assistant/interaction-view.ts"] },
   "assistant.presentation": { agent: "assistant", module: "assistant", label: "Kompozimi i përgjigjes së Asistentit me metrika, grafikë ose tabela nga të dhënat e lexuara", entry: null,
     exits: { composed: "success", declined: "neutral", rejected: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,
