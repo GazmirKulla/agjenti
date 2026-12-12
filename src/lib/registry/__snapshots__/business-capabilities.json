@@ -1924,10 +1924,12 @@
         "module_off": "neutral",
         "not_found": "neutral",
         "unavailable": "failure",
-        "not_recorded": "neutral"
+        "not_recorded": "neutral",
+        "view": "success"
       },
       "emittedBy": [
-        "src/app/api/business-assistant/interaction/route.ts"
+        "src/app/api/business-assistant/interaction/route.ts",
+        "src/lib/business-assistant/interaction-view.ts"
       ]
     },
     "assistant.presentation": {
