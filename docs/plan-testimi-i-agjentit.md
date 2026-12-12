@@ -589,4 +589,16 @@ Vendimi i pronarit: testet t'i nisë vetë nga paneli. Faqja: Platform Admin →
 
 Për ta parë faqen lokalisht: `node --no-warnings e2e/agent-testing/panel.mjs`.
 
+## 23. Shërbimi në server dhe dritarja te Bizneset (12 dhjetor 2026)
+
+Vendimi i pronarit: testet nuk duhet të varen nga kompjuteri i tij. “Agjenti Test” punon në server, në Coolify, pa adresë publike.
+
+- `docker-compose.agent-test.yml`, dy shërbime nga i njëjti imazh (`Dockerfile.agent-test`). `tester` ka aplikacionin, databazën dhe klientët e sajuar, pa asnjë çelës dhe pa dalje në internet. `gate` (`e2e/agent-testing/gate.mjs`) mban dy çelësat dhe njeh vetëm tri rrugë: dy te OpenAI dhe një te paneli.
+- Barriera në Linux është rrjeti `internal` i Docker-it. Testuesi e kontrollon vetë te `/proc/net`: nëse sheh një rrugë për jashtë, refuzon të punojë (`atest_barrier_unavailable`). Prandaj në Coolify duhet “Raw Compose Deployment”; përndryshe Coolify e lidh shërbimin me rrjetin e vet.
+- Databaza krijohet bosh për çdo test dhe fshihet pas tij. Aplikacioni niset në mënyrën e zhvillimit, si në provat lokale; kështu publikimi nuk kërkon ndërtim të dytë. Kufijtë: 3 GB memorie dhe 2 bërthama.
+- Nisja lexon gjithmonë konfigurimin e tanishëm. Miratimi kërkohet vetëm kur ka tekst të ri; ndryshimi i çmimit ose i stokut e ruan miratimin.
+- Platform Admin → Bizneset → biznesi → “Testo agjentin” hap një dritare me të njëjtën rrjedhë dhe të njëjtin progres si faqja e Lab-it.
+
+Evidenca: 60 teste të testuesit pa kosto, ku testi i plotë kalon nga porta; dritarja u përdor në shfletues. Klienti i sajuar me model real u provua për herë të parë te biznesi i sajuar: 4 nga 10 biseda para se pronari ta ndalte, 0.10 USD, 2 nga 4 veprime dhe 1 nga 4 biseda në rregull. Shkaqet janë te `src/lib/agent-report/capabilities.ts`; ndreqja u la për më vonë nga pronari. Imazhi i Linux-it nuk u provua lokalisht, sepse këtu nuk ka Docker.
+
 Ky dokument është plan implementimi. Asnjë nga fazat e sistemit të ri nuk pretendohet e implementuar vetëm nga ekzistenca e tij.

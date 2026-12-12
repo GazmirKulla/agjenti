@@ -9,12 +9,12 @@ import { ROOT } from "../presentation";
 import { panel } from "../visuals";
 import { approveSnapshotAction, approveTestAction, cancelTestAction, readConfigurationAction, startTestAction } from "./actions";
 import { BusinessPicker, KeepFresh, Submit } from "./client";
-import { OPEN, STATUS, available, errorText, good, usd } from "./labels";
+import { available } from "./flow";
+import { OPEN, STATUS, errorText, good, textsByPlace, usd } from "./labels";
 import s from "../lab.module.css";
 
 export const metadata = { title: "Testimi i bizneseve | Intelligence Lab" };
 const COPIED: [string, string][] = [["products", "Produkte"], ["product_variants", "Variante"], ["knowledge_entries", "Njohuri"], ["booking_services", "Shërbime"], ["fulfillment_methods", "Mënyra dërgese"], ["fulfillment_zones", "Zona dërgese"], ["payment_methods", "Mënyra pagese"], ["catalogs", "Katalogë"]];
-const PLACES: Record<string, string> = { businesses: "Biznesi", ai_agents: "Agjenti", knowledge_entries: "Njohuritë", products: "Produktet", product_variants: "Variantet", booking_services: "Shërbimet", fulfillment_methods: "Dërgesa", fulfillment_zones: "Zonat e dërgesës", payment_methods: "Pagesat", catalogs: "Katalogët", catalog_sections: "Katalogët", visual_workflow_versions: "Procesi i publikuar" };
 
 export default async function BusinessTestsPage({ searchParams }: { searchParams: Promise<{ business?: string; error?: string }> }) {
   const user = await requireLabAdmin();
@@ -29,18 +29,18 @@ export default async function BusinessTestsPage({ searchParams }: { searchParams
   const online = Boolean(seen && Date.now() - Date.parse(seen) < 3 * 60_000) || runs.some(run => run.status === "running");
   const open = business && runs.find(run => run.businessId === business.id && OPEN.includes(run.status));
   const scenarios = snapshot?.approvedAt ? buildScenarios(snapshot.content) : [];
-  const texts = snapshot ? Object.entries(Object.groupBy(snapshot.content.freeText, item => PLACES[item.at.split("/")[0]] ?? item.at.split("/")[0])) : [];
+  const texts = snapshot ? textsByPlace(snapshot.content.freeText) : [];
   return <div className={s.page}>
     {heading}
     {runs.some(run => OPEN.includes(run.status)) && <KeepFresh />}
     {query.error && <div className={s.notice} role="alert"><strong>{errorText(query.error)}</strong></div>}
     <section className={panel}>
-      <div className={s.sectionHead}><h2>Nis një test</h2><span className={`${s.status} ${online ? s.pass : s.none}`}>{online ? "Ekzekutuesi është gati" : "Ekzekutuesi është i mbyllur"}</span></div>
+      <div className={s.sectionHead}><h2>Nis një test</h2><span className={`${s.status} ${online ? s.pass : s.none}`}>{online ? "Gati për test" : "Shërbimi i testimit nuk përgjigjet"}</span></div>
       <form className={s.filters} action={`${ROOT}/business`}>
         <label>Biznesi<BusinessPicker businesses={businesses.map(({ id, name }) => ({ id, name }))} current={business?.id} /></label>
         <noscript><button className="btn" type="submit">Hap</button></noscript>
       </form>
-      {!online && <p className={s.muted}>Testi do të presë në radhë derisa të hapet ekzekutuesi në Mac: <code>yarn e2e:agent-testing:runner</code>.</p>}
+      {!online && <p className={s.muted}>Testi do të presë në radhë derisa të niset shërbimi “Agjenti Test” në server.</p>}
       {business && !snapshot && <form action={readConfigurationAction} className={s.form}>
         <input type="hidden" name="business" value={business.id} />
         <p className={s.muted}>Së pari lexohet konfigurimi i biznesit: produktet, njohuritë, dërgesa dhe udhëzimet. Pa klientë, biseda ose porosi.</p>
@@ -56,15 +56,15 @@ export default async function BusinessTestsPage({ searchParams }: { searchParams
         {texts.map(([place, items]) => <div key={place} className={s.evidence}><strong>{place}</strong>{items!.map((item, i) => <p key={`${item.at}-${i}`} style={{ whiteSpace: "pre-wrap", margin: 0 }}>{item.text}</p>)}</div>)}
       </details>
       <details className={s.disclosure}><summary>Çfarë nuk u kopjua ({snapshot.content.omitted.length})</summary><ul className={s.items}>{snapshot.content.omitted.map(item => <li key={item.at}><code>{item.at}</code> <span className={s.muted}>{item.reason}</span></li>)}</ul></details>
-      {!snapshot.approvedAt && <form action={approveSnapshotAction}><input type="hidden" name="business" value={business.id} /><input type="hidden" name="snapshot" value={snapshot.id} /><input type="hidden" name="hash" value={snapshot.hash} /><Submit primary busy="Po ruhet…">Mirato kopjen</Submit></form>}
+      {!snapshot.approvedAt && <form action={approveSnapshotAction}><input type="hidden" name="business" value={business.id} /><input type="hidden" name="snapshot" value={snapshot.id} /><input type="hidden" name="hash" value={snapshot.hash} /><Submit primary busy="Po ruhet…">Mirato dhe vazhdo</Submit></form>}
     </section>}
     {business && snapshot?.approvedAt && !open && <section className={panel}><h2>Bisedat e testit</h2>
       {scenarios.length ? <form action={startTestAction} className={s.form}>
-        <input type="hidden" name="business" value={business.id} /><input type="hidden" name="snapshot" value={snapshot.id} />
+        <input type="hidden" name="business" value={business.id} />
         <fieldset className={s.form}><legend className={s.muted}>Dalin nga konfigurimi i biznesit. Hiq ato që nuk të duhen.</legend>
           {scenarios.map(item => <label key={item.id} style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" name="scenario" value={item.id} defaultChecked /> {item.title}</label>)}</fieldset>
         <label>Kufiri i kostos (USD)<input className="field" name="limit" type="number" min="0.1" max="5" step="0.1" defaultValue={MAX_OWN_USD} required /></label>
-        <p className={s.muted}>Deri në {usd(MAX_OWN_USD)} për test dhe {usd(DAILY_USD)} në ditë niset menjëherë. Mbi këto e miraton një administrator tjetër.</p>
+        <p className={s.muted}>Deri në {usd(MAX_OWN_USD)} për test dhe {usd(DAILY_USD)} në ditë niset menjëherë, me të dhënat e tanishme të biznesit. Mbi këto e miraton një administrator tjetër.</p>
         <div><Submit primary busy="Po niset…">Nise testin</Submit></div>
       </form> : <p className={s.muted}>Nga ky konfigurim nuk del asnjë bisedë: biznesi nuk ka produkt të shitshëm, shërbim ose njohuri aktive.</p>}
     </section>}

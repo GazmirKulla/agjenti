@@ -1,4 +1,6 @@
-// Takes the tests that were started from the panel and runs them on this machine:  yarn e2e:agent-testing:runner
+// Takes the tests that were started from the panel and runs them. On the server it is the service of
+// docker-compose.agent-test.yml, which reaches the panel and OpenAI only through gate.mjs and holds no key. For
+// development it also runs on this machine:  yarn e2e:agent-testing:runner
 // It asks the panel for work; the panel never reaches this machine. `.env.atest` holds its three settings:
 //   ATEST_OPENAI_KEY (a test key), ATEST_PANEL_URL (the panel's address), ATEST_RUNNER_TOKEN (the same as the panel's
 //   AGENT_TEST_RUNNER_TOKEN). The token can only take an approved test and return results; no database key is here.
@@ -9,11 +11,12 @@ import { leftovers, destroyRun } from './environment.mjs';
 import { runBusinessTest } from './business-run.mjs';
 import { KEY_FILE, realModel, testKey } from './real-model.mjs';
 
+const GATE = 'http://gate:8080'; // The only name the container's network knows.
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const log = message => console.log(`${new Date().toLocaleTimeString('sq-AL')} ${message}`);
 
 export function panel({ url, token }) {
-  const address = new URL(url), local = ['127.0.0.1', 'localhost'].includes(address.hostname);
+  const address = new URL(url), local = ['127.0.0.1', 'localhost'].includes(address.hostname) || url === GATE;
   if (address.protocol !== 'https:' && !(local && address.protocol === 'http:')) throw new Error('atest_panel_address_refused');
   if (!token || token.length < 32) throw new Error('atest_runner_token_missing');
   return async body => {
@@ -50,14 +53,15 @@ export async function takeOne(call, { key, upstream, commit = 'local' }) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  const key = testKey(), setting = name => readFileSync(KEY_FILE, 'utf8').match(new RegExp(`^${name}=(\\S+)$`, 'm'))?.[1];
-  const call = panel({ url: setting('ATEST_PANEL_URL') ?? 'https://www.agjenti.app', token: setting('ATEST_RUNNER_TOKEN') });
+  const gate = process.env.ATEST_BARRIER === 'container', setting = name => readFileSync(KEY_FILE, 'utf8').match(new RegExp(`^${name}=(\\S+)$`, 'm'))?.[1];
+  const key = gate ? 'held-by-the-gate' : testKey();
+  const call = gate ? panel({ url: GATE, token: 'held-by-the-gate'.repeat(2) }) : panel({ url: setting('ATEST_PANEL_URL') ?? 'https://www.agjenti.app', token: setting('ATEST_RUNNER_TOKEN') });
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
-  const commit = `${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '+ndryshime' : ''}`;
+  const commit = gate ? (process.env.SOURCE_COMMIT ?? 'server').slice(0, 8) : `${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '+ndryshime' : ''}`;
   for (const { testRunId, orphaned } of leftovers()) if (orphaned) destroyRun(testRunId); // Of a runner that was closed mid-test.
   log(`Gati, kodi ${commit}. Lëre hapur; testet nisen nga paneli. Ctrl+C për ta mbyllur.`);
   for (let quiet = null; ; ) {
-    try { const worked = await takeOne(call, { key, commit }); quiet = null; if (!worked) await wait(10_000); }
+    try { const worked = await takeOne(call, { key, commit, ...(gate ? { upstream: GATE } : {}) }); quiet = null; if (!worked) await wait(10_000); }
     catch (error) { if (quiet !== error.message) log(`Paneli nuk u arrit (${error.message}); provoj sërish.`); quiet = error.message; await wait(30_000); }
   }
 }

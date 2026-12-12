@@ -1,8 +1,0 @@
-.summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 44px; cursor: pointer; }
-.summary h2 { margin: 0; font-size: 18px; }
-.why { margin: 0 0 12px; padding-left: 18px; color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }
-.chat { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.customer, .agent { max-width: 80%; padding: 8px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.customer { align-self: flex-end; background: var(--accent-soft); }
-.agent { align-self: flex-start; background: var(--paper); border: 1px solid var(--line); }
-.customer span, .agent span { display: block; color: var(--ink-muted); font-size: 12px; }

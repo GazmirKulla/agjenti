@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { root } from '../local.mjs';
-import { applicationEnv, barrierProfile, runInside, runKey } from './barrier.mjs';
+import { TEMP, applicationEnv, barrierProfile, runInside, runKey } from './barrier.mjs';
 import { destroy, migrationFiles, provision, query, verify } from './environment.mjs';
 import { exportSnapshot, importSnapshot, readConfiguration, undecidedTables } from './snapshot-store.mjs';
 import { PRIVATE, SOURCE, digest, seedSource } from './synthetic-source.mjs';
@@ -55,7 +55,7 @@ test('a process of the run reaches only its own socket and ports, and no setting
   assert.notEqual(runInside('/bin/sh', ['-c', 'curl -sS -m 5 http://192.0.2.1/'], scope).status, 0);
   const other = runInside('/bin/sh', ['-c', `curl -sS -m 5 --unix-socket ${source.directory}/.s.PGSQL.55443 http://x/`], scope);
   assert.match(other.stderr, /Couldn't connect|Could not connect|Failed to connect/i, "another run's database");
-  const private_ = mkdtempSync('/private/tmp/atest-env-');
+  const private_ = mkdtempSync(`${TEMP}/atest-env-`);
   try {
     for (const name of ['.env', '.env.local', '.env.production']) {
       writeFileSync(path.join(private_, name), 'SECRET=1');
@@ -163,7 +163,7 @@ test('removal belongs to the run that owns the environment and can be repeated',
   const extra = provision({ files: [] });
   assert.throws(() => destroy({ ...extra, testRunId: target.testRunId }), /atest_not_owner/);
   assert.ok(existsSync(extra.directory));
-  assert.throws(() => destroy({ ...extra, directory: '/private/tmp' }), /atest_directory_invalid/);
+  assert.throws(() => destroy({ ...extra, directory: TEMP }), /atest_directory_invalid/);
   assert.deepEqual(destroy(extra), { removed: true });
   assert.deepEqual(destroy(extra), { removed: false });
 });

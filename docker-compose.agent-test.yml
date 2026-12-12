@@ -1,0 +1,43 @@
+# "Agjenti Test" on the server, beside the application and without a public address.
+#   tester  the application under test, its own database and the invented customers. No key, no way out.
+#   gate    the tester's only neighbour: OpenAI (test key) and the panel (runner token), nothing else.
+# In Coolify: Docker Compose, with "Raw Compose Deployment" on. Otherwise Coolify joins every service to its own network;
+# the tester then sees a way out and refuses to run (atest_barrier_unavailable).
+services:
+  tester:
+    build: { context: ., dockerfile: Dockerfile.agent-test }
+    image: agjenti-test
+    environment:
+      SOURCE_COMMIT: ${SOURCE_COMMIT:-server}
+    networks: [closed]
+    depends_on: [gate]
+    init: true
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  gate:
+    build: { context: ., dockerfile: Dockerfile.agent-test }
+    image: agjenti-test
+    command: ["node", "--no-warnings", "e2e/agent-testing/gate.mjs"]
+    environment:
+      AGENT_TEST_RUNNER_TOKEN: ${AGENT_TEST_RUNNER_TOKEN:?the same value as in the application}
+      ATEST_OPENAI_KEY: ${ATEST_OPENAI_KEY:-}
+    networks: [closed, open]
+    init: true
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  closed:
+    internal: true
+    driver_opts:
+      # Not even the server itself is a neighbour (Docker 28 and later).
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  open: {}

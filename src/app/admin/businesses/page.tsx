@@ -14,6 +14,7 @@ import {
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { TestBusiness } from "@/app/admin/intelligence-lab/business/test-window";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { getSessionUser, isPlatformAdmin } from "@/lib/tenant/access";
 
@@ -332,6 +333,7 @@ export default async function AdminBusinessesPage() {
                     </div>
                   </dl>
                   <div className="flex flex-wrap gap-2 mt-3">
+                    <TestBusiness business={b.id} name={b.name} />
                     <Link className="btn btn-ghost" href={`/b/${b.slug}`}>
                       Hap panelin e biznesit →
                     </Link>

@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { approveSnapshot, approveTest, cancelTest, latestSnapshot, readConfiguration, requestTest } from "@/lib/agent-testing/store";
-import { buildScenarios } from "@/lib/agent-testing/scenarios";
+import { approveSnapshot, approveTest, cancelTest, readConfiguration } from "@/lib/agent-testing/store";
 import { requireLabAdmin } from "../shared";
+import { startTest } from "./flow";
 
 const PATH = "/admin/intelligence-lab/business";
 const uuid = (value: FormDataEntryValue | null) => /^[0-9a-f-]{36}$/.test(String(value)) ? String(value) : null;
@@ -23,14 +23,7 @@ export async function approveSnapshotAction(form: FormData) {
 export async function startTestAction(form: FormData) {
   const user = await requireLabAdmin(), business = uuid(form.get("business"));
   if (!business) return;
-  const snapshot = await latestSnapshot(business);
-  if (!snapshot?.approvedAt || snapshot.id !== form.get("snapshot")) return back(business, "agent_test_snapshot_not_approved");
-  const wanted = new Set(form.getAll("scenario").map(String));
-  const scenarioIds = buildScenarios(snapshot.content).map(item => item.id).filter(id => wanted.has(id));
-  const limit = Number(form.get("limit"));
-  if (!scenarioIds.length) return back(business, "no_scenario");
-  if (!(limit > 0 && limit <= 5)) return back(business, "invalid_limit");
-  const result = await requestTest({ snapshotId: snapshot.id, scenarioIds, maxCostUsd: limit }, user.id);
+  const result = await startTest(business, user.id, form.getAll("scenario").map(String), Number(form.get("limit")));
   if (!result.ok) return back(business, result.code);
   redirect(`${PATH}/${result.id}`);
 }

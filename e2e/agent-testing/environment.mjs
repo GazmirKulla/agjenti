@@ -6,10 +6,10 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rea
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrationPreflight, migrationSql, root, safeEnv } from '../local.mjs';
-import { runInside } from './barrier.mjs';
+import { DIRECTORY, TEMP, runInside } from './barrier.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const bin = process.env.ATEST_PG_BIN ?? ['/opt/homebrew/opt/postgresql@17/bin', '/usr/local/opt/postgresql@17/bin'].find(existsSync);
+const bin = process.env.ATEST_PG_BIN ?? ['/opt/homebrew/opt/postgresql@17/bin', '/usr/local/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].find(existsSync);
 const PORT = 55443; // Names the socket file only; listen_addresses is empty.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -41,8 +41,7 @@ const manifestPath = environment => path.join(environment.directory, 'environmen
 export function provision({ testRunId = randomUUID(), files = migrationFiles() } = {}) {
   if (!UUID.test(testRunId)) fail('atest_run_id_invalid');
   if (!bin || !/PostgreSQL\) 17\./.test(spawnSync(path.join(bin, 'postgres'), ['--version'], { encoding: 'utf8' }).stdout ?? '')) fail('atest_postgres_17_required');
-  // Short path: a macOS Unix socket path is limited to 104 bytes.
-  const directory = mkdtempSync('/private/tmp/agjenti-atest-');
+  const directory = mkdtempSync(`${TEMP}/agjenti-atest-`);
   const environment = { testRunId, directory, data: path.join(directory, 'data'), secret: randomBytes(32).toString('hex'), owner: { pid: process.pid, started: startedAt(process.pid) } };
   try {
     // Ownership is on disk before anything exists, so a crash during provisioning can still be cleaned by run id.
@@ -81,7 +80,7 @@ export function verify(environment, files = migrationFiles()) {
 
 function readManifest(environment) {
   const directory = environment.directory;
-  if (!/^\/private\/tmp\/agjenti-atest-[A-Za-z0-9]{6}$/.test(directory ?? '') || !existsSync(directory) || realpathSync(directory) !== directory) fail('atest_directory_invalid');
+  if (!DIRECTORY.test(directory ?? '') || !existsSync(directory) || realpathSync(directory) !== directory) fail('atest_directory_invalid');
   if (!existsSync(manifestPath(environment))) fail('atest_manifest_missing');
   return JSON.parse(readFileSync(manifestPath(environment), 'utf8'));
 }
@@ -105,14 +104,14 @@ function endProcesses(directory) {
   }
 }
 /** Process ids that still work in the directory or hold one of its files, whoever started them. */
-export const usersOf = directory => [...new Set((spawnSync('/usr/sbin/lsof', ['-t', '+D', directory], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number))];
+export const usersOf = directory => [...new Set((spawnSync(process.platform === 'darwin' ? '/usr/sbin/lsof' : '/usr/bin/lsof', ['-t', '+D', directory], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number))];
 
 /**
  * Removes a run's environment: writers first, then the database, then the files. Safe to repeat and to run after a
  * crash of the runner. It refuses another run's directory, and keeps everything when a process cannot be ended.
  */
 export function destroy(environment) {
-  if (!/^\/private\/tmp\/agjenti-atest-[A-Za-z0-9]{6}$/.test(environment.directory ?? '')) fail('atest_directory_invalid');
+  if (!DIRECTORY.test(environment.directory ?? '')) fail('atest_directory_invalid');
   if (!existsSync(environment.directory)) return { removed: false };
   if (readManifest(environment).testRunId !== environment.testRunId) fail('atest_not_owner');
   const data = path.join(environment.directory, 'data');
@@ -129,8 +128,8 @@ export function destroy(environment) {
 
 /** Environments on this machine that were not removed, read from their own manifests. `orphaned`: their runner is gone. */
 export function leftovers() {
-  return readdirSync('/private/tmp').filter(name => /^agjenti-atest-[A-Za-z0-9]{6}$/.test(name)).map(name => {
-    const directory = `/private/tmp/${name}`;
+  return readdirSync(TEMP).filter(name => /^agjenti-atest-[A-Za-z0-9]{6}$/.test(name)).map(name => {
+    const directory = `${TEMP}/${name}`;
     try {
       const { testRunId, owner } = JSON.parse(readFileSync(path.join(directory, 'environment.json'), 'utf8'));
       return { directory, testRunId, orphaned: Boolean(owner) && startedAt(owner.pid) !== owner.started };

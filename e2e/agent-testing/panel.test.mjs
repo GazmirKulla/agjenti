@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildScenarios, businessFacts } from '../../src/lib/agent-testing/scenarios.ts';
 import { query } from './environment.mjs';
+import { gate } from './gate.mjs';
 import { ADMIN, SECOND_ADMIN, startPanel } from './panel.mjs';
 import { panel as panelClient, takeOne } from './runner.mjs';
 import { scriptedModel, steps } from './scripted-model.mjs';
@@ -113,9 +114,13 @@ test('from the request to the page: a whole test, with a customer, the real agen
     const lines = facts.name ? messages.order : messages.price, said = conversation.filter(line => line.from === 'you').length;
     return { message: lines[said] ?? '', finished: said >= lines.length - 1 };
   }, id => id === 'answered' ? 'fail' : 'pass');
+  // As on the server: the runner holds no key and knows only the gate.
+  const door = gate({ openaiKey: 'sk-prove', runnerToken: running.runnerToken, panel: running.stack.address, openai: openai.upstream });
+  await new Promise(resolve => door.listen(0, '127.0.0.1', resolve));
+  const address = `http://127.0.0.1:${door.address().port}`;
   try {
     const asked = ask(['porosi-hap-pas-hapi', 'vetem-cmimi'], 1);
-    assert.equal(await takeOne(running.call, { key: 'sk-prove', upstream: openai.upstream, commit: 'prove' }), true);
+    assert.equal(await takeOne(panelClient({ url: address, token: 'held-by-the-gate'.repeat(2) }), { key: 'held-by-the-gate', upstream: address, commit: 'prove' }), true);
     const run = JSON.parse(sql(`select to_jsonb(r) from agent_test_runs r where id='${asked.id}';`));
     assert.equal(run.status, 'completed', run.error_code);
     assert.ok(run.cost_usd > 0 && run.cost_usd < 0.1);
@@ -126,7 +131,7 @@ test('from the request to the page: a whole test, with a customer, the real agen
     const page = await (await open(`/admin/intelligence-lab/business/${asked.id}`)).text();
     assert.match(page, /Përgjigjet pyetjeve/);
     assert.equal(sql('select count(*) from orders;'), before, "nothing of it reached the panel's own database");
-  } finally { openai.close(); }
+  } finally { door.close(); openai.close(); }
 }, { timeout: 240000 });
 test('an empty test account stops the run and blames nobody', async () => {
   const server = http.createServer((request, response) => { request.resume(); response.writeHead(429, { 'content-type': 'application/json' }); response.end('{"error":{"code":"credit_balance_exhausted"}}'); });

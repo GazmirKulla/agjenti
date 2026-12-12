@@ -51,6 +51,23 @@ export async function latestSnapshot(businessId: string): Promise<(SnapshotHead 
   return data ? { ...head(data), content: data.content as Snapshot } : null;
 }
 
+/**
+ * What a person approves is the texts, which are sent to the model. A copy without a new text (a price or a stock
+ * changed) keeps that approval, in the name of the person who starts the test.
+ */
+export async function keepApproval(businessId: string, id: string, userId: string): Promise<boolean> {
+  const db = createServiceSupabase();
+  const fresh = await db.from("agent_test_snapshots").select("content_hash,approved_at,content").eq("id", id).single();
+  if (fresh.error) fail(fresh.error);
+  if (fresh.data.approved_at) return true;
+  const last = await db.from("agent_test_snapshots").select("content").eq("business_id", businessId).not("approved_at", "is", null).order("approved_at", { ascending: false }).limit(1).maybeSingle();
+  if (last.error) fail(last.error);
+  if (!last.data) return false;
+  const known = new Set((last.data.content as Snapshot).freeText.map(item => item.text));
+  if (!(fresh.data.content as Snapshot).freeText.every(item => known.has(item.text))) return false;
+  return approveSnapshot(id, fresh.data.content_hash, userId);
+}
+
 /** The hash is the one the person had on the page: content that changed in between is not approved. */
 export async function approveSnapshot(id: string, hash: string, userId: string) {
   const db = createServiceSupabase();

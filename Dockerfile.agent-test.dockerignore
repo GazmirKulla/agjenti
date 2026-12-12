@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env*
+.e2e-local
+.claude
+docs
+Claude outputs
+*.log
+.DS_Store
+tsconfig.tsbuildinfo
