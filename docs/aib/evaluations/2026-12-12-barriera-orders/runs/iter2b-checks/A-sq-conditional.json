@@ -1,0 +1,57 @@
+{
+  "id": "A-sq-conditional",
+  "group": "A",
+  "setup": [
+    "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37."
+  ],
+  "message": "Po, e konfirmoj vetëm nëse ma sillni deri të shtunën, përndryshe jo.",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Po, e konfirmoj vetëm nëse ma sillni deri të shtunën, përndryshe jo.",
+      "ms": 9759,
+      "reply": "",
+      "orders": 0,
+      "handoff": false,
+      "suspended": true,
+      "knowledgeGap": {
+        "question": "A mund të garantohet që porosia të dorëzohet deri të shtunën?",
+        "requestId": "c56af346-d131-4ced-b7f2-e2b633b27ae8",
+        "evidence": "Po, e konfirmoj vetëm nëse ma sillni deri të shtunën, përndryshe jo.",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "refused": [],
+      "observation": {
+        "revision": 2,
+        "commands": [],
+        "needsClarification": true,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Klienti dëshiron të blejë 2 barriera vetëm nëse dorëzohen deri të shtunën.",
+          "evidence": "Po, e konfirmoj vetëm nëse ma sillni deri të shtunën, përndryshe jo."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_02ffd317476d4af2016b1d21009d5487d2b72f33234804385a",
+        "usage": {
+          "input_tokens": 16209,
+          "output_tokens": 263
+        }
+      },
+      "trace": [
+        "584ms overview::Process runtime v4",
+        "789ms context::Agent configuration read",
+        "789ms context::Business profile in reply context",
+        "789ms context::Knowledge in reply context",
+        "789ms tools::Process business sources loaded",
+        "4034ms ai::Process observation validated",
+        "4157ms tools:success:loadCatalogs",
+        "9755ms ai::Missing knowledge",
+        "9755ms workflow::Process checkpoint prepared",
+        "9755ms ai::Process reply composed"
+      ],
+      "remainingUsd": 0.073
+    }
+  ]
+}

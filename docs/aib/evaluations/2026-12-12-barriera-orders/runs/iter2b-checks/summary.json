@@ -1,0 +1,43 @@
+{
+  "model": "gpt-5.6-luna",
+  "results": [
+    {
+      "id": "A-sq-case34",
+      "outcome": "fail",
+      "failures": [
+        "agent_error: Error: empty_process_reply",
+        "orders_0_not_1"
+      ]
+    },
+    {
+      "id": "A-en-question",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "A-sq-conditional",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "A-sq-correction",
+      "outcome": "pass",
+      "failures": []
+    }
+  ],
+  "stopped": null,
+  "usage": {
+    "input": 204475,
+    "cached": 0,
+    "output": 5005,
+    "calls": 15
+  },
+  "costUsd": 0.047,
+  "budget": {
+    "limitUsd": 0.25,
+    "spentBeforeUsd": 0.1454,
+    "spentThisRunUsd": 0.0414,
+    "unmeasuredRequests": 0,
+    "refusedRequests": 0
+  }
+}

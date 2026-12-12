@@ -23,7 +23,7 @@ vi.mock("./run-turn", async original => { const actual = await original<typeof i
 vi.mock("@/lib/workflows/visual/store", () => ({ loadVisualVersion: load }));
 vi.mock("./version-store", async original => ({ ...await original<object>(), loadCurrentLinearVersions: async () => [], readCheckoutFulfillment: async () => null }));
 vi.mock("./interpret", () => ({ interpretCustomer: interpret }));
-vi.mock("./staff-records-read", () => ({ readStaffRecords: staffRecords }));
+vi.mock("./staff-records-read", () => ({ readStaffRecords: staffRecords, staffRecordAfterApproval: async () => null }));
 vi.mock("./training-context", () => ({ processTrainingContext: async () => ({ rules: [] }) }));
 vi.mock("./persistence", () => ({
   commitProcessCheckpoint: async (input: { transition: { state: unknown } }) => ({ state: input.transition.state, replayed: false }),

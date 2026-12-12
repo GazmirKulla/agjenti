@@ -1,0 +1,107 @@
+{
+  "id": "A-sq-correction",
+  "group": "A",
+  "setup": [
+    "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37."
+  ],
+  "message": "Po, por adresa është Rruga Elbasanit pallati 9, jo ajo.",
+  "then": "Po, tani është në rregull.",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Po, por adresa është Rruga Elbasanit pallati 9, jo ajo.",
+      "ms": 7724,
+      "reply": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 234 2258\nQyteti: Elbasan\nAdresa: Rruga Elbasanit pallati 9\n\nJu lutem kontrolloni të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "5d212be9-03ae-43f5-934b-6ec097a0cb80",
+            "values": [
+              {
+                "fieldId": "customer_address",
+                "value": "Rruga Elbasanit pallati 9",
+                "evidence": "Po, por adresa është Rruga Elbasanit pallati 9, jo ajo."
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0aaed22b4a9acfa7016b1d210b8f9c87d29afb68970515b458",
+        "usage": {
+          "input_tokens": 16205,
+          "output_tokens": 238
+        }
+      },
+      "trace": [
+        "833ms overview::Process runtime v4",
+        "1009ms context::Agent configuration read",
+        "1009ms context::Business profile in reply context",
+        "1009ms context::Knowledge in reply context",
+        "1009ms tools::Process business sources loaded",
+        "4852ms ai::Process observation validated",
+        "4853ms workflow::Process step evaluated",
+        "4853ms workflow::Process step evaluated",
+        "4854ms workflow::Process step evaluated",
+        "4854ms workflow::Process step evaluated",
+        "4855ms workflow::Process step evaluated",
+        "4856ms workflow::Process step evaluated",
+        "4974ms tools:success:loadCatalogs",
+        "7722ms ai::Missing knowledge",
+        "7722ms workflow::Process checkpoint prepared",
+        "7722ms ai::Process reply composed"
+      ],
+      "remainingUsd": 0.0674
+    },
+    {
+      "customer": "Po, tani është në rregull.",
+      "ms": 9225,
+      "reply": "Të dhënat u konfirmuan në testim, por porosia nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "orders": 1,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 4,
+        "commands": [
+          {
+            "kind": "approve",
+            "instanceId": "5d212be9-03ae-43f5-934b-6ec097a0cb80",
+            "waitId": "3038b87a-3ca0-44d3-8358-17d32387f856",
+            "evidence": "Po, tani është në rregull."
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0bb079cd76db724d016b1d2114f85c87d28054608bc4e96bdf",
+        "usage": {
+          "input_tokens": 16390,
+          "output_tokens": 237
+        }
+      },
+      "trace": [
+        "596ms overview::Process runtime v4",
+        "3590ms context::Agent configuration read",
+        "3590ms context::Business profile in reply context",
+        "3590ms context::Knowledge in reply context",
+        "3590ms tools::Process business sources loaded",
+        "6956ms ai::Process observation validated",
+        "6958ms workflow::Process step evaluated",
+        "6960ms workflow::Process step evaluated",
+        "6960ms workflow::Process step evaluated",
+        "7078ms tools:success:loadCatalogs",
+        "9222ms ai::Missing knowledge",
+        "9223ms workflow::Process checkpoint prepared",
+        "9223ms ai::Process reply composed"
+      ],
+      "remainingUsd": 0.0632
+    }
+  ]
+}

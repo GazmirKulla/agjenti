@@ -8,6 +8,7 @@ import { readOrderStock, readOrderTerms } from "./order-context";
 import type { ToolAdapter, EffectResult } from "./execute";
 import type { ProcessLease } from "./persistence";
 import { agentOrderFiles } from "@/lib/orders/agent-photos";
+import { staffRecordAfterApproval } from "./staff-records-read";
 /** The basket's lines as the server wrote them into the order (JSON text of one object per item), or null for one product. */
 function readLines(value: unknown): Record<string, import("./contracts").Value>[] | null {
   if (value === undefined) return null;
@@ -64,6 +65,9 @@ export function orderAdapter(scope?: { businessId: string; conversationId: strin
         if (!lines) files = photos.files;
         else files = { ...(files ?? {}), [item.instance!.id]: photos.files };
       }
+      // A person may have recorded this order by hand since the customer approved the review: never a second one.
+      const staffCode = await staffRecordAfterApproval(scope.businessId, scope.conversationId, action);
+      if (staffCode) return { status: "failed", output: { code: staffCode } };
       if (context.signal.aborted) return { status: "failed", output: { code: "dispatch_cancelled" } };
       const result = await createServiceSupabase().rpc("submit_process_order", { p_business: scope.businessId, p_conversation: scope.conversationId,
         p_revision: context.revision, p_action: action.id, p_user: null, p_job: scope.lease.jobId, p_token: scope.lease.leaseToken, p_files: files });

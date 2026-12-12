@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { initialSnapshot, type ProcessDefinition, type Snapshot } from "./contracts";
 import { recordPresentation, transitionCustomer, type Environment } from "./transition";
-import { staffRecordsFor, type StaffRecord } from "./staff-records";
+import { staffRecordsFor, unseenStaffRecords, type StaffRecord } from "./staff-records";
 
 // An order and a booking process as any business may publish them: details, a review, then the effect.
 const flow = (id: string, tool: string): ProcessDefinition => ({ id, versionId: "v1", businessId: "b", name: id, purpose: id, offerPolicy: "on_request", entry: "name",
@@ -97,4 +97,18 @@ describe("what the staff recorded by hand, at the agent's review", () => {
     expect(staffRecordsFor(records, order, instance, "name")).toEqual([]);
     expect(staffRecordsFor(undefined, order, instance, "review")).toEqual([]);
   });
+
+  it("the approval carries what its review showed, so the dispatch can tell a staff record made since then", () => {
+    const h = harness();
+    h.env.staffRecords = [staffOrder("s8", 1000)];
+    const { id, state } = h.reviewed();
+    const done = h.approve(state, id);
+    const approval = done.actions[0].approval!;
+    expect(approval).toMatchObject({ staffSince: 1000, staffRecords: ["s8"] });
+    expect(unseenStaffRecords([staffOrder("s8", 1000)], "order.create", approval)).toEqual([]);
+    expect(unseenStaffRecords([staffOrder("s8", 1000), staffOrder("s9", 1500)], "order.create", approval).map(r => r.id)).toEqual(["s9"]);
+    expect(unseenStaffRecords([{ kind: "booking", id: "b2", createdAt: 1500, summary: "" }], "order.create", approval)).toEqual([]);
+    expect(unseenStaffRecords([staffOrder("s9", 1500)], "order.create", { ...approval, staffSince: undefined })).toEqual([]);
+  });
 });
+

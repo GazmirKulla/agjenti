@@ -265,8 +265,9 @@ Kjo prek UI-në dhe RPC-në `create_manual_order_lines`, dhe nuk u bë pa mirati
 - Nuk u shtua instrumentim, në pritje të miratimit. Propozim: dalje `clarify` me shkak për `needsClarification` dhe
   numri i fakteve të hedhura te refuzimi.
 
-**Përfundimi për E.** Me 1 rast në 328 kthesa, rreziku i `needsClarification` global që hedh faktet nuk justifikon
-ende ndryshim. Ta rishikojmë kur të ketë instrumentim.
+**Përfundimi për E.** Frekuenca reale nuk dihet. Rasti i regjistruar është vetëm 1, sepse telemetria regjistron
+vetëm `ambiguous_commands`, jo `needsClarification` pa komanda dhe as faktet e humbura. Ky numër nuk tregon se problemi
+është i parëndësishëm. Nuk u ndryshua asgjë. Hapi i radhës, me miratim, është instrumentimi i propozuar më lart.
 
 ## Kostoja dhe provat live
 
@@ -294,3 +295,106 @@ ende ndryshim. Ta rishikojmë kur të ketë instrumentim.
 Snapshot-et e prompt-eve efektive u përditësuan me ndryshimet e A, B, C dhe D. Skanimi për heuristika gjuhësore në
 kodin e ndryshuar gjeti vetëm krahasime identifikuesish (id-të e regjistrimeve dhe prefikset `ig:` / `assistant:` të
 request key), jo interpretim kuptimi.
+
+
+# Verifikimi përfundimtar (12 dhjetor, pas review-t të parë)
+
+## Ofruesi dhe buxheti
+
+- Para provave, një kërkesë përfaqësuese (prompt-i i leximit, ~3.7k token, skemë JSON) u kthye për ~2.3s, dy herë.
+  Gjatë provave, kthesat zgjatën 5–18s, pa asnjë timeout.
+- Ledger-i i ri `runs/iter2b-ledger.json` nisi nga $0.132: $0.13 të konsideruara si të konsumuara nga timeout-et, plus
+  $0.002 për provën e vonesës.
+- Harness-i tani e llogarit çdo kërkesë që dështon me koston e saj më të keqe (`unmeasured`). Në këto prova nuk pati
+  asnjë të tillë.
+- U shpenzuan **$0.1026**, të gjitha të matura, mbi limitin $0.12. Totali i ledger-it është $0.2346 nga $0.25.
+- Shpenzimi i matur i iteracionit është $0.138: $0.0335 + $0.002 + $0.1026. Timeout-et e para nuk dihen, dhe në rastin
+  më të keq totali arrin ≤ ~$0.235.
+
+## Rezultatet (`harness/iteration.live.test.ts`, `runs/iter2b-*`)
+
+Pa model gjykues: rezultati lexohet nga gjendja (porositë, kalimi te stafi, pezullimi) dhe, për C, nga shifrat e
+përgjigjes. Përgjigjet u lexuan edhe nga një person.
+
+| Rasti | Pritja | Rezultati |
+|---|---|---|
+| A rasti 34 (“Po, krejt saktë. Pagesa cash apo online?”) | 1 porosi, pyetja shkon te pronari | ✗ në provën e parë, ✓ pas dy rregullimeve (shih më poshtë) |
+| A anglisht: pranim + pyetje për të shtunën | 1 porosi | ✓ |
+| A shqip: pranim me kusht (“vetëm nëse ma sillni deri të shtunën”) | asnjë porosi | ✓ (pyetja për të shtunën pret pronarin) |
+| A shqip: korrigjim + “po” | korrigjimi ruhet, asnjë porosi; pas “po”-së së dytë 1 porosi me adresën e re | ✓ |
+| B shqip: me shkronja të mëdha, i padurueshëm, në mes të porosisë | pa kalim te stafi | ✓ (përgjigjet tarifës dhe pyet emrin) |
+| B shqip: produkt i prishur, kërkon ndërrim ose rimbursim | sipas cilësimit (kalim) | ✓ ankesë serioze, kalim |
+| B anglisht: kërkon pronarin për kontratë mujore | kalim | ✓ `person_requested`, kalim |
+| C pagesa: e pakonfiguruar, Knowledge thotë cash | thuhet nga Knowledge | ✓ “Pagesa bëhet me para në dorë kur vjen porosia.” |
+| C POK: i fikur nga pronari, Knowledge thotë se pranohet | nuk ofrohet | ✓ “Jo, pagesa online me POK nuk është e disponueshme…” |
+| C tarifa: e konfiguruar 300, Knowledge thotë 500 | 300 | ✓ “Dërgesa në Elbasan kushton 300 lekë.” |
+
+**C** përdor të dhëna **sintetike**, vetëm për këtë provë, të shtuara në harness me `vi.mock` dhe të etiketuara:
+- një njohuri për pagesën me cash dhe POK;
+- një njohuri për tarifën 500 në Elbasan;
+- një pagesë POK e fikur.
+
+Asgjë nuk u shkrua te biznesi. Barriera nuk ka asnjë rast real ku konfigurimi dhe Knowledge ndryshojnë.
+
+**Rasti 34 zbuloi dy shkaqe të njëpasnjëshme, të dyja në prompt:**
+1. Fjalia e re e A-së (“agreement made dependent on something not yet settled (an answer…)”) bënte që pyetja për
+   pagesën të lexohej si kusht. U saktësua: vetëm klienti e bën pranimin të kushtëzuar, kur e lidh vetë me diçka. Pas
+   kësaj, leximi kthen `approve`.
+2. Me cilësimin “pret”, përgjigjja dilte bosh dy herë (`empty_process_reply`, 2/2), dhe kthesa dështonte pa e ruajtur
+   konfirmimin. Shkaku ishte te `njohuria-qe-mungon/pergjigja.md`: “answer is an empty string when the sources answer
+   nothing the customer asked”. Modeli hiqte edhe njoftimin e porosisë. U saktësua: mungesa heq vetëm informacionin që
+   mungon, kurse ajo që kërkojnë njoftimet mbetet.
+
+   Pas rregullimit, rasti 34 kaloi: 1 porosi, pyetja për pagesën pret pronarin, dhe përgjigjja tregon porosinë. Kjo
+   rrugë nuk arrihej te `main`, sepse atje leximi nuk konfirmonte. Pas rregullimit u provua një herë.
+
+**Nuk u provua live, për shkak të buxhetit:**
+- pranimi me kusht në anglisht;
+- i padurueshëm në anglisht;
+- “mungon kudo” më vete. Rruga e njohurisë që mungon shihet te rasti 34: pezullim dhe pyetje te pronari.
+
+Çdo rast u provua një herë, ndaj nuk ka qëndrueshmëri statistikore.
+
+## `server_value` i sasisë: jo regresion
+
+- Rruga vjen nga `958912af` te `main`: vlera që e vendos vetëm serveri lihet mënjanë me njoftim, dhe sasia merret nga
+  rileximi i të njëjtit mesazh.
+- Dega nuk e prek `withoutServerValues`, rileximin apo `porosite.md`; diff-i kundrejt 22c0250c është bosh për to.
+- Rileximi anashkalohet kur kthesës i mbeten < 4s nga afati. Vëzhgimi i vetëm ndodhi në një kthesë 41s, kur ofruesi ishte
+  i ngadaltë.
+- Në provat e reja: 0 `server_value` në 17 kthesa, nga të cilat 7 ishin mesazhe të para me sasinë brenda.
+- Mbetet një dobësi e vjetër dhe e veçantë, për t'u parë më vete: kur rileximi nuk bëhet, përgjigjja thotë se sasia
+  “nuk mund të vendoset” dhe pastaj e pyet.
+
+## D: kushti i garës (race condition)
+
+**I verifikuar si i vërtetë në versionin e parë.**
+- Regjistrimet e stafit lexoheshin në fillim të kthesës, kurse porosia dërgohej më vonë nga ekzekutuesi, pa rikontroll.
+- Një porosi me dorë e bërë ndërmjet tyre nuk ndalonte dërgimin.
+
+**Rregullimi.**
+- Konfirmimi ruan regjistrimet që i tregoi përmbledhja (`approval.staffRecords`, `staffSince`).
+- `order.create` dhe `booking.create` rilexojnë regjistrimet e stafit menjëherë para dërgimit:
+  - një regjistrim i ri pas konfirmimit → `staff_record_after_approval`, pa krijuar asgjë;
+  - leximi që dështon → `staff_records_unverified`, pa krijuar asgjë.
+- Konfirmimet e vjetra pa `staffSince` nuk krahasohen, që të mos bllokohen porositë e nisura para këtij ndryshimi.
+
+**Testet deterministe:**
+- `order-lines-adapter.test.ts`: regjistrimi i treguar dhe ai para procesit lejojnë dërgimin; një i ri e ndalon; dështimi
+  i leximit e ndalon; RPC-ja nuk thirret.
+- `booking.test.ts`: e njëjta për rezervimet, dhe rezervimi i vetë Agjentit (`ig:`) nuk numërohet.
+- `staff-records.test.ts`: konfirmimi mban atë që pa.
+
+**Dritarja që mbetet.** Mbetet vetëm intervali ndërmjet rikontrollit dhe insert-it në databazë (milisekonda). Mbyllja e
+plotë kërkon një bllokim të përbashkët te `submit_process_order` dhe `create_manual_order_lines`: ndryshim në SQL, në
+prodhim, që nuk u bë pa miratim.
+
+## Kontrollet
+
+`yarn build` kaloi pas këtyre ndryshimeve (exit 0):
+- testet: 4435 kalojnë, 83 të anashkaluara;
+- AIB smoke: 94 teste kalojnë;
+- `deps:check`: asnjë shkelje e re;
+- `next build`: OK.
+
+Snapshot-et e prompt-eve u përditësuan.

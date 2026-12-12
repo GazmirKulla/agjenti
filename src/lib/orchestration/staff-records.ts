@@ -10,7 +10,7 @@ import type { Instance, ProcessDefinition } from "./contracts";
 export type StaffRecord = { kind: "order" | "booking"; id: string; createdAt: number; summary: string };
 
 /** The effects a staff record of each kind may duplicate. */
-const RECORD_KIND: Readonly<Record<string, StaffRecord["kind"]>> = { "order.create": "order", "booking.create": "booking" };
+export const RECORD_KIND: Readonly<Record<string, StaffRecord["kind"]>> = { "order.create": "order", "booking.create": "booking" };
 
 /** The staff records a confirm step must show: those of the kind its effect creates, made since the process started. */
 export function staffRecordsFor(records: readonly StaffRecord[] | undefined, definition: ProcessDefinition, instance: Instance, stepId: string) {
@@ -26,4 +26,15 @@ export function staffRecordsFor(records: readonly StaffRecord[] | undefined, def
   if (!kind) return [];
   // An instance from before startedAt existed is compared with every record of the conversation: shown, never hidden.
   return records.filter(record => record.kind === kind && (instance.startedAt === undefined || record.createdAt >= instance.startedAt));
+}
+
+/**
+ * The staff's records the approved review did not show: made since the process started, of the kind its effect
+ * creates. Checked again right before the effect is dispatched, since a person may record one between the agent's turn
+ * and the dispatch. An approval from before this check existed (no staffSince) is not compared.
+ */
+export function unseenStaffRecords(records: readonly StaffRecord[], tool: string, approval: { staffRecords?: string[]; staffSince?: number } | undefined) {
+  const kind = RECORD_KIND[tool];
+  if (!kind || approval?.staffSince === undefined) return [];
+  return records.filter(record => record.kind === kind && record.createdAt >= approval.staffSince! && !approval.staffRecords?.includes(record.id));
 }

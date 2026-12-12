@@ -1,0 +1,42 @@
+{
+  "id": "C-payment-from-knowledge",
+  "group": "C",
+  "message": "Si bëhet pagesa?",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Si bëhet pagesa?",
+      "ms": 8076,
+      "reply": "Pagesa bëhet me para në dorë kur vjen porosia.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_079102fd8a008a84016b1d2166369087d2ab768656273a6347",
+        "usage": {
+          "input_tokens": 12323,
+          "output_tokens": 146
+        }
+      },
+      "trace": [
+        "3108ms overview::Process runtime v4",
+        "3300ms context::Agent configuration read",
+        "3300ms context::Business profile in reply context",
+        "3300ms context::Knowledge in reply context",
+        "3300ms tools::Process business sources loaded",
+        "6024ms ai::Process observation validated",
+        "6153ms tools:success:loadCatalogs",
+        "8075ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "8075ms workflow::Process checkpoint prepared",
+        "8075ms ai::Process reply composed {\"responseId\":\"resp_0d018069f8f29314016b1d2168dbec87d2a3cbe5f76ede4515\",\"usage\":{\"input_tokens\":9658,\"output_tokens\":105,\"total_tokens\":9763}}"
+      ],
+      "remainingUsd": 0.0472
+    }
+  ]
+}

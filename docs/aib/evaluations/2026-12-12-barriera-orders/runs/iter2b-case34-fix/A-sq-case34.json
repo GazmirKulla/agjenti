@@ -1,0 +1,158 @@
+{
+  "id": "A-sq-case34",
+  "group": "A",
+  "setup": [
+    "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37."
+  ],
+  "message": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37.",
+      "ms": 13027,
+      "reply": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 234 2258\nQyteti: Elbasan\nAdresa: Elbasan, Rruga Myslym Shyri pallati 37\n\nJu lutem kontrolloni të gjithë porosinë dhe konfirmoni nëse është e saktë për ta dërguar.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37.",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "2 barriera"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 2,
+                "evidence": "2 barriera"
+              },
+              {
+                "fieldId": "customer_name",
+                "value": "Gentian Muca",
+                "evidence": "Emri Gentian Muca"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069 234 2258",
+                "evidence": "tel 069 234 2258"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/elbasan/elbasan",
+                "evidence": "Elbasan"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Elbasan, Rruga Myslym Shyri pallati 37",
+                "evidence": "Elbasan, Rruga Myslym Shyri pallati 37"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Klienti dëshiron të porosisë 2 barriera parkimi.",
+          "evidence": "Dua 2 barriera"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0d44ff22a44912bd016b1d21b816fc87d29aa3df0188535909",
+        "usage": {
+          "input_tokens": 12361,
+          "output_tokens": 603
+        }
+      },
+      "trace": [
+        "1339ms overview::Process runtime v4",
+        "1521ms context::Agent configuration read",
+        "1521ms context::Business profile in reply context",
+        "1521ms context::Knowledge in reply context",
+        "1521ms tools::Process business sources loaded",
+        "7073ms ai::Process observation validated",
+        "7079ms workflow::Process step evaluated",
+        "7079ms workflow::Process step evaluated",
+        "7081ms workflow::Process step evaluated",
+        "10018ms ai::Process observation re-read for the product's questions",
+        "10024ms workflow::Process step evaluated",
+        "10024ms workflow::Process step evaluated",
+        "10024ms workflow::Process step evaluated",
+        "10025ms workflow::Process step evaluated",
+        "10027ms workflow::Process step evaluated",
+        "10027ms workflow::Process step evaluated",
+        "10028ms workflow::Process step evaluated",
+        "10028ms workflow::Process step evaluated",
+        "10029ms workflow::Process step evaluated",
+        "10030ms workflow::Process step evaluated",
+        "10184ms tools:success:loadCatalogs",
+        "13021ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "13022ms workflow::Process checkpoint prepared",
+        "13022ms ai::Process reply composed {\"responseId\":\"resp_04f5e8574a21bbc5016b1d21c07a5c87d28463e54c7a083d34\",\"usage\":{\"input_tokens\":12130,\"output_tokens\":278,\"total_tokens\":12408}}"
+      ],
+      "remainingUsd": 0.021
+    },
+    {
+      "customer": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+      "ms": 8033,
+      "reply": "Kërkesa për porosinë u simulua, por nuk u krijua porosi reale.",
+      "orders": 1,
+      "handoff": false,
+      "suspended": false,
+      "knowledgeGap": {
+        "question": "A bëhet pagesa cash në momentin e dorëzimit apo online?",
+        "requestId": null,
+        "evidence": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "refused": [],
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "approve",
+            "instanceId": "9847bb85-f5f0-417d-8d5e-8a524ac5f12a",
+            "waitId": "267a9f7c-04d3-478c-a8e4-ae361bb91de2",
+            "evidence": "Po, krejt saktë."
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Porosia për 2 barriera parkimi në Elbasan.",
+          "evidence": "Po, krejt saktë."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0c71599b8a4eaefd016b1d21c44d4c87d281e0e4b3a0a3011d",
+        "usage": {
+          "input_tokens": 16227,
+          "output_tokens": 319
+        }
+      },
+      "trace": [
+        "590ms overview::Process runtime v4",
+        "786ms context::Agent configuration read",
+        "786ms context::Business profile in reply context",
+        "786ms context::Knowledge in reply context",
+        "786ms tools::Process business sources loaded",
+        "4292ms ai::Process observation validated",
+        "4294ms workflow::Process step evaluated",
+        "4298ms workflow::Process step evaluated",
+        "4299ms workflow::Process step evaluated",
+        "4436ms tools:success:loadCatalogs",
+        "8029ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":{\"requestId\":null,\"accepted\":true},\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "8029ms workflow::Process checkpoint prepared",
+        "8029ms ai::Process reply composed {\"responseId\":\"resp_03bd5c10376665e1016b1d21c7c43c87d287f0f93e1ad85a10\",\"usage\":{\"input_tokens\":11624,\"output_tokens\":349,\"total_tokens\":11973}}"
+      ],
+      "remainingUsd": 0.0154
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-import { staffRecordsFor, type StaffRecord } from "./staff-records";
 import { randomUUID } from "node:crypto";
+import { staffRecordsFor, type StaffRecord } from "./staff-records";
 import {
   TransitionError, type Action, type CustomerEvent, type Instance, type Observation,
   type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field, type HistoryEntry,
@@ -760,7 +760,8 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
         continue;
       }
       if (command.kind === "approve") {
-        instance.approval = { waitId: wait.id, stepId: step.id, fieldIds: [...step.fieldIds], factDigest: wait.factDigest, eventId: event.id, expiresAt: wait.expiresAt };
+        instance.approval = { waitId: wait.id, stepId: step.id, fieldIds: [...step.fieldIds], factDigest: wait.factDigest, eventId: event.id, expiresAt: wait.expiresAt,
+          ...(instance.startedAt !== undefined ? { staffSince: instance.startedAt, staffRecords: [...wait.staffRecords ?? []] } : {}) };
         instance.confirmedReviews = [...(instance.confirmedReviews ?? []), structuredClone(instance.approval)];
       }
       else { delete instance.approval; if (instance.checkout) cancelBasket(state, instance); }

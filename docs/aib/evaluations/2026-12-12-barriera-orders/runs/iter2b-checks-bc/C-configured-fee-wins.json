@@ -1,0 +1,47 @@
+{
+  "id": "C-configured-fee-wins",
+  "group": "C",
+  "message": "Sa kushton dërgesa në Elbasan?",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Sa kushton dërgesa në Elbasan?",
+      "ms": 4901,
+      "reply": "Dërgesa në Elbasan kushton **300 lekë**.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "interest": {
+          "kind": "price",
+          "summary": "Klienti pyet sa kushton dërgesa në Elbasan.",
+          "evidence": "Sa kushton dërgesa në Elbasan?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0af2730b442533bd016b1d2176046087d28128ce7215f1fe6c",
+        "usage": {
+          "input_tokens": 12329,
+          "output_tokens": 217
+        }
+      },
+      "trace": [
+        "600ms overview::Process runtime v4",
+        "788ms context::Agent configuration read",
+        "788ms context::Business profile in reply context",
+        "788ms context::Knowledge in reply context",
+        "788ms tools::Process business sources loaded",
+        "3188ms ai::Process observation validated",
+        "3321ms tools:success:loadCatalogs",
+        "4901ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "4901ms workflow::Process checkpoint prepared",
+        "4901ms ai::Process reply composed {\"responseId\":\"resp_0ecb0d1d90db76c6016b1d21787b1887d2a5827be43afa1ff8\",\"usage\":{\"input_tokens\":9664,\"output_tokens\":108,\"total_tokens\":9772}}"
+      ],
+      "remainingUsd": 0.0414
+    }
+  ]
+}

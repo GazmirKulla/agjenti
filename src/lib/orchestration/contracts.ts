@@ -61,7 +61,9 @@ export type Wait = {
   /** The staff's records (staff-records.ts) this review showed; an agreement counts only if it showed all there are. */
   staffRecords?: string[];
 };
-export type Approval = { waitId: string; stepId: string; fieldIds: string[]; factDigest: string; eventId: string; expiresAt: number };
+export type Approval = { waitId: string; stepId: string; fieldIds: string[]; factDigest: string; eventId: string; expiresAt: number;
+  /** The staff's records the approved review showed, and since when records count (staff-records.ts): rechecked before dispatch. */
+  staffRecords?: string[]; staffSince?: number };
 export type Instance = {
   productWorkflow?: { productId: string; workflowId: string | null; versionId: string | null };
   policyKey?: string;

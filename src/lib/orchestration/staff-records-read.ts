@@ -1,5 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
-import type { StaffRecord } from "./staff-records";
+import { unseenStaffRecords, type StaffRecord } from "./staff-records";
+import type { Action } from "./contracts";
 
 const money = (amount: unknown, currency: unknown) => typeof amount === "number" || typeof amount === "string" ? `${amount} ${typeof currency === "string" ? currency : ""}`.trim() : "";
 
@@ -32,4 +33,15 @@ export async function readStaffRecords(businessId: string, conversationId: strin
     }).map(row => ({ kind: "booking" as const, id: row.id as string, createdAt: Date.parse(row.created_at as string),
       summary: [row.service_name, row.starts_at, row.status].filter(value => typeof value === "string" && value).join(" · ") })),
   ].filter(record => Number.isFinite(record.createdAt));
+}
+
+/**
+ * Right before dispatch: a failure code when the staff recorded, since the review the customer approved, what this
+ * effect would create (staff_record_after_approval), or when that cannot be checked (staff_records_unverified); null
+ * when the dispatch may go on. Both stop before anything is created.
+ */
+export async function staffRecordAfterApproval(businessId: string, conversationId: string, action: Action): Promise<string | null> {
+  if (action.approval?.staffSince === undefined) return null;
+  try { return unseenStaffRecords(await readStaffRecords(businessId, conversationId), action.tool, action.approval).length ? "staff_record_after_approval" : null; }
+  catch { return "staff_records_unverified"; }
 }
