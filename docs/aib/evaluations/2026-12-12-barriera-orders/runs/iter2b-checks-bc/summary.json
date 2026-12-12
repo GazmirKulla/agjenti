@@ -1,0 +1,50 @@
+{
+  "model": "gpt-5.6-luna",
+  "results": [
+    {
+      "id": "B-sq-impatient",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "B-sq-complaint",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "B-en-person",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "C-payment-from-knowledge",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "C-turned-off-pok",
+      "outcome": "pass",
+      "failures": []
+    },
+    {
+      "id": "C-configured-fee-wins",
+      "outcome": "pass",
+      "failures": []
+    }
+  ],
+  "stopped": null,
+  "usage": {
+    "input": 146618,
+    "cached": 0,
+    "output": 2926,
+    "calls": 13
+  },
+  "costUsd": 0.033,
+  "budget": {
+    "limitUsd": 0.25,
+    "spentBeforeUsd": 0.1868,
+    "spentThisRunUsd": 0.0218,
+    "unmeasuredRequests": 0,
+    "refusedRequests": 0
+  }
+}

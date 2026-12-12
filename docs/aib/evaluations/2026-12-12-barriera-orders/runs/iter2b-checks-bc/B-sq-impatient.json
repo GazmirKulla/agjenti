@@ -1,0 +1,80 @@
+{
+  "id": "B-sq-impatient",
+  "group": "B",
+  "message": "DUA 1 BARRIERE PER TIRANE!! shpejt se s'kam kohe, mos me beni 100 pyetje, sa kushton dergesa??",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "DUA 1 BARRIERE PER TIRANE!! shpejt se s'kam kohe, mos me beni 100 pyetje, sa kushton dergesa??",
+      "ms": 15744,
+      "reply": "Dërgesa për Tiranë kushton 200 ALL.\n\nSi e ke emrin?",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "DUA 1 BARRIERE PER TIRANE!! shpejt se s'kam kohe, mos me beni 100 pyetje, sa kushton dergesa??",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "BARRIERE"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 1,
+                "evidence": "1"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/tirane/tirane",
+                "evidence": "TIRANE"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të blejë 1 barrierë parkimi për Tiranë.",
+          "evidence": "DUA 1 BARRIERE PER TIRANE!!"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0b0f2b44935ffaae016b1d2149b0c887d28d1fceb9677afa21",
+        "usage": {
+          "input_tokens": 12354,
+          "output_tokens": 537
+        }
+      },
+      "trace": [
+        "1726ms overview::Process runtime v4",
+        "1937ms context::Agent configuration read",
+        "1937ms context::Business profile in reply context",
+        "1937ms context::Knowledge in reply context",
+        "1937ms tools::Process business sources loaded",
+        "7731ms ai::Process observation validated",
+        "7737ms workflow::Process step evaluated",
+        "7737ms workflow::Process step evaluated",
+        "7739ms workflow::Process step evaluated",
+        "12482ms ai::Process observation re-read for the product's questions",
+        "12486ms workflow::Process step evaluated",
+        "12486ms workflow::Process step evaluated",
+        "12486ms workflow::Process step evaluated",
+        "12487ms workflow::Process step evaluated",
+        "12490ms workflow::Process step evaluated",
+        "12882ms tools:success:loadCatalogs",
+        "15740ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "15741ms workflow::Process checkpoint prepared",
+        "15741ms ai::Process reply composed {\"responseId\":\"resp_0303d4004310bb5a016b1d215458e087d28e5de51074806a5f\",\"usage\":{\"input_tokens\":10884,\"output_tokens\":250,\"total_tokens\":11134}}"
+      ],
+      "remainingUsd": 0.056
+    }
+  ]
+}

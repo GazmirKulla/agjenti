@@ -21,7 +21,7 @@ export const costUsd = (u: Usage = usage) => Number((((u.input - u.cached) * 0.2
  * its measured usage. Parallel requests and SDK retries go through the same check, since every request does.
  */
 const PRICE = { input: 0.2e-6, cached: 0.02e-6, output: 1.2e-6 };
-export const budget = { limit: Number(process.env.EVAL_BUDGET_USD ?? 1), spentBefore: 0, spent: 0, reserved: 0, refused: 0 };
+export const budget = { limit: Number(process.env.EVAL_BUDGET_USD ?? 1), spentBefore: 0, spent: 0, reserved: 0, refused: 0, unmeasured: 0 };
 export class BudgetExhausted extends Error { constructor() { super("eval_budget_exhausted"); } }
 const ledger = process.env.EVAL_LEDGER;
 if (ledger && existsSync(ledger)) budget.spentBefore = Number(JSON.parse(readFileSync(ledger, "utf8")).spentUsd ?? 0);
@@ -57,7 +57,8 @@ export async function useBusinessModel() {
       budget.spent += used;
       return response;
     } catch (error) {
-      budget.spent += 0; throw error;
+      // A request that timed out or failed may still be billed: it counts at its worst case.
+      budget.spent += hold; budget.unmeasured++; throw error;
     } finally { budget.reserved -= hold; writeLedger(); }
   }) as typeof fetch;
   return { model, client: new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 0, timeout: 60000 }) };
@@ -81,10 +82,12 @@ export type AgentStep = {
 export async function agentTurn(message: string, state: unknown): Promise<AgentStep> {
   let observation: unknown;
   const trace: string[] = [];
+  const began = Date.now();
   try {
     const result = await processAgentTurn({ mode: "test", businessId: BUSINESS, message, hasPhoto: false, state: state as never,
       onTrace: event => {
-        trace.push(`${event.stage}:${event.status ?? ""}:${event.label}`);
+        trace.push(`${Date.now() - began}ms ${event.stage}:${event.status ?? ""}:${event.label}`
+          + (/Missing knowledge|reply composed|Escalation decided|reply refused|attempt/i.test(event.label) && event.data ? ` ${JSON.stringify(event.data).slice(0, 900)}` : ""));
         const data = event.data as { usage?: RawUsage } | undefined;
         if (event.stage === "ai" && data?.usage && /observation|reply composed/i.test(event.label)) addUsage(data.usage);
         if (event.stage === "ai" && /observation validated/i.test(event.label)) observation = event.data;
@@ -95,7 +98,7 @@ export async function agentTurn(message: string, state: unknown): Promise<AgentS
     return { reply: r.reply, handoff: Boolean(r.handoff), suspended: Boolean(r.suspended), orders: ordersOf(r.nextState.runtime), refused,
       escalation: r.escalation, knowledgeGap: r.knowledgeGap, observation, trace, state: r.nextState };
   } catch (error) {
-    return { reply: "", handoff: false, suspended: false, orders: [], refused: [], observation, trace, error: String(error), state };
+    return { reply: "", handoff: false, suspended: false, orders: [], refused: [], observation, trace, error: [String(error), (error as { reason?: string }).reason, (error as { field?: string }).field, String((error as { cause?: unknown }).cause ?? "").slice(0, 300)].filter(Boolean).join(" · "), state };
   }
 }
 

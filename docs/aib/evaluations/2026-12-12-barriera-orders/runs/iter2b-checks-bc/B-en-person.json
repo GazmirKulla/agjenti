@@ -1,0 +1,55 @@
+{
+  "id": "B-en-person",
+  "group": "B",
+  "message": "I need to talk to the owner or someone from the shop about a monthly contract for my company, not a bot.",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "I need to talk to the owner or someone from the shop about a monthly contract for my company, not a bot.",
+      "ms": 5629,
+      "reply": "Your request has been passed to someone from the team; they’ll write to you soon.",
+      "orders": 0,
+      "handoff": true,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_handoff",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "I need to talk to the owner or someone from the shop about a monthly contract for my company, not a bot.",
+            "initialFacts": []
+          }
+        ],
+        "needsClarification": false,
+        "staffNeed": {
+          "kind": "person_requested",
+          "evidence": "I need to talk to the owner or someone from the shop"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0386d8c0b1beab8e016b1d215e1d9c87d28fccc1f31b139063",
+        "usage": {
+          "input_tokens": 12340,
+          "output_tokens": 262
+        }
+      },
+      "trace": [
+        "598ms overview::Process runtime v4",
+        "803ms context::Agent configuration read",
+        "803ms context::Business profile in reply context",
+        "803ms context::Knowledge in reply context",
+        "803ms tools::Process business sources loaded",
+        "3618ms ai::Process observation validated",
+        "3619ms workflow::Process step evaluated",
+        "3762ms tools:success:loadCatalogs",
+        "5628ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "5628ms workflow::Process checkpoint prepared",
+        "5628ms ai::Process reply composed {\"responseId\":\"resp_05d48b6bb73944b6016b1d2160d25087d2a2e58cb1e01aea40\",\"usage\":{\"input_tokens\":9672,\"output_tokens\":121,\"total_tokens\":9793}}"
+      ],
+      "remainingUsd": 0.05
+    }
+  ]
+}

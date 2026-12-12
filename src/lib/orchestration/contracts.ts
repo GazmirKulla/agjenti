@@ -58,8 +58,12 @@ export type Wait = {
   /** Confirmed by transport, never inferred from prose or proposed by the model. */
   presentedAt?: number;
   factDigest: string;
+  /** The staff's records (staff-records.ts) this review showed; an agreement counts only if it showed all there are. */
+  staffRecords?: string[];
 };
-export type Approval = { waitId: string; stepId: string; fieldIds: string[]; factDigest: string; eventId: string; expiresAt: number };
+export type Approval = { waitId: string; stepId: string; fieldIds: string[]; factDigest: string; eventId: string; expiresAt: number;
+  /** The staff's records the approved review showed, and since when records count (staff-records.ts): rechecked before dispatch. */
+  staffRecords?: string[]; staffSince?: number };
 export type Instance = {
   productWorkflow?: { productId: string; workflowId: string | null; versionId: string | null };
   policyKey?: string;
@@ -72,6 +76,8 @@ export type Instance = {
   suspendedStatus?: InstanceStatus;
   /** Which this instance was, counting the conversation's instances as they were started (1, 2, …). */
   started?: number;
+  /** When it was started (ms), for the staff's records made since (staff-records.ts). */
+  startedAt?: number;
   facts: Record<string, Fact>;
   visited?: string[];
   skippedFields?: Record<string, { eventId: string; evidence: string }>;
@@ -126,8 +132,6 @@ export type Snapshot = {
   /** The customer's messages in a row whose reading the server refused, and the last refusal's code; cleared by a
    * reading it accepts. Several in a row mean the agent cannot move this conversation on by itself. */
   refusedReadings?: { count: number; reason: string };
-  /** The customer's turns in a row read as mildly unhappy (handoff-policy.ts); cleared by a turn without it or a handoff. */
-  mildUnhappiness?: { count: number; reason: Escalation["reason"] };
   /** Test mode only: the questions this test conversation left for the owner, as a live chat links them in the
    * database (knowledge_request_conversations). Nothing is written and no owner is told. */
   simulatedKnowledgeRequests?: { id: string; question: string; acknowledged: boolean }[];

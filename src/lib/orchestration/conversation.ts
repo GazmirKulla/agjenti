@@ -9,7 +9,8 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/ai/model-roles";
-import { decideEscalation, pauseForHandoff, refusedReadingsHandoff, screenStaffStarts } from "./handoff-policy";
+import { readStaffRecords } from "./staff-records-read";
+import { conversationProgress, decideEscalation, pauseForHandoff, refusedReadingsHandoff, screenStaffStarts } from "./handoff-policy";
 import { initialSnapshot, TransitionError, type InstanceStatus, type RuntimeNotice, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
@@ -159,7 +160,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     const row = (groundedContext.products.records as { id: string; name?: unknown }[]).find(record => record.id === id);
     return typeof row?.name === "string" ? row.name : null;
   } };
-  const env: Environment = { mode, now: Date.now(), definitions, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
+  // What the staff recorded by hand in this live chat, so a review of the agent's own process shows it (staff-records.ts).
+  // A test conversation has no staff records.
+  const staffRecords = mode === "live" && transport ? await readStaffRecords(params.businessId, transport.conversationId) : undefined;
+  const env: Environment = { mode, now: Date.now(), definitions, staffRecords, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
     bindDependencies: (instance, eventId) => { for (const domain of domains) domain.bindDependencies?.(instance, eventId); },
     resolveDefinition: (definition, instance) => domains.reduce((resolved, domain) => domain.resolveDefinition?.(resolved, instance) ?? resolved, definition),
     serverFacts: (definition, instance) => Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), photoReceived: params.hasPhoto, photoIds: params.photoIds,
@@ -190,12 +194,20 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The interpretation's reading that the customer shows buying interest: the conversation's lead.
   let interest: import("./contracts").Interest | undefined;
   const behaviorRead = loadAgentBehavior(params.businessId);
+  // The questions already waiting for the owner, read once: the reading gets those of this customer as context, the
+  // reply waits with them. Unreadable (null), the reply cannot wait for the owner.
+  const requestsRead = params.knowledgeResume ? Promise.resolve(null) : openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
   // Counted only when its quote is in what the customer wrote (or said, transcribed); then the business's choice applies.
   const quoted = (quote: string) => params.message.toLocaleLowerCase().replace(/\s+/g, " ").includes(quote.toLocaleLowerCase().replace(/\s+/g, " ").trim());
   let staffStartsLeftOut = 0;
+  const openRequests = await requestsRead;
+  const waitingForOwner = [...(mode === "test" ? (state.simulatedKnowledgeRequests ?? []).map(request => request.question) : []),
+    ...(openRequests?.offers ?? []).filter(offer => offer.waitingHere).map(offer => offer.question)];
   const observationExtras = (current: Snapshot) => {
     const presented = visibleCatalogPresentation(current, env.now, params.deliveredReply);
     return {
+      // How the conversation is going, as the server recorded it: context for reading the customer's unhappiness.
+      progress: conversationProgress(current, waitingForOwner),
       catalog: presented ? { kind: presented.kind, entities: presented.entities.map(entity => {
         const row = presented.kind === "product" ? context.products.records.find(item => item.id === entity.id) : context.services.records.find(item => item.id === entity.id);
         return { id: entity.id, displayOrder: entity.displayOrder, available: Boolean(row), ...(row ? { name: row.name } : {}) };
@@ -272,11 +284,13 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   let handoffWording: string | undefined;
   try { handoffWording = agent?.communication ? parseCommunicationPolicy(agent.communication).handoffMessage : undefined; } catch { handoffWording = undefined; }
   const inbox = !modules || modules.includes("inbox");
-  // The owner's choice for an unhappy customer, in proportion (handoff-policy.ts): a process that already handed over wins.
-  const decision = decideEscalation(state, { escalation, quoted, setting: behavior.escalation, inbox });
+  // The owner's choice for a customer who needs a person (handoff-policy.ts): a process that already handed over wins.
+  const decision = decideEscalation({ escalation, quoted, setting: behavior.escalation, inbox });
+  // Mild unhappiness is the reply's to answer: recorded, never sent to the owner.
+  if (decision.cause === "agent_answers") capabilityEvents.push({ capability: "customer.escalation", conversationId: state.conversationId, ref: event.id, point: "agent_answers", reason: decision.reason });
   const unhappy = decision.action !== "none" && !notices.some(n => n.kind === "handoff")
     ? { reason: decision.reason!, action: decision.action, evidence: decision.evidence } : undefined;
-  if (decision.action !== "none") trace?.({ stage: "workflow", label: "Escalation decided", data: { action: decision.action, cause: decision.cause, reason: decision.reason } });
+  if (decision.cause) trace?.({ stage: "workflow", label: "Escalation decided", data: { action: decision.action, cause: decision.cause, reason: decision.reason } });
   if (unhappy?.action === "handoff")
     notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer needs a person: ${unhappy.reason}. Acknowledge how they feel briefly, without arguing.)` });
   // The server refused the reading of several messages in a row (barriera, 2026-12-11: the same question six times):
@@ -311,13 +325,18 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       ? { capability: "customer.references", conversationId: state.conversationId, ref: event.id, point: "candidate_held" }
       : notice.reason === "invalid_value"
         ? { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "value_left_out", reason: notice.field?.type ?? "unknown" }
+        // A correction with an agreement: the correction kept, the agreement waits for the updated review.
+        : notice.reason === "approval_after_correction"
+          ? { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "approval_after_correction" }
+          // What the staff recorded by hand, shown with the agent's own review (staff-records.ts).
+          : notice.reason === "staff_record_exists"
+            ? { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "staff_record_shown" }
         : { capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "refused", reason: notice.reason });
   if (training.examplesUnavailable) {
     trace?.({ stage: "ai", label: "Training examples unavailable; reply composed without them", status: "error" });
     capabilityEvents.push({ capability: "customer.training", conversationId: state.conversationId, ref: event.id, point: "unavailable" });
   }
-  // The questions already waiting for the owner; unreadable, the reply cannot wait for the owner.
-  const stored = params.knowledgeResume ? null : await openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
+  const stored = openRequests;
   // A test conversation keeps the questions it left for the owner in its own state, as a live chat links them in the
   // database, so a repeated question or an “ok” keeps waiting there too instead of failing (nothing is written).
   const simulated = mode === "test" ? state.simulatedKnowledgeRequests ?? [] : [];

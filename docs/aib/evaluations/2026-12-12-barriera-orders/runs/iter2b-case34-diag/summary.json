@@ -1,0 +1,28 @@
+{
+  "model": "gpt-5.6-luna",
+  "results": [
+    {
+      "id": "A-sq-case34",
+      "outcome": "fail",
+      "failures": [
+        "agent_error: Error: empty_process_reply",
+        "orders_0_not_1"
+      ]
+    }
+  ],
+  "stopped": null,
+  "usage": {
+    "input": 54103,
+    "cached": 0,
+    "output": 1393,
+    "calls": 4
+  },
+  "costUsd": 0.012,
+  "budget": {
+    "limitUsd": 0.25,
+    "spentBeforeUsd": 0.2086,
+    "spentThisRunUsd": 0.013,
+    "unmeasuredRequests": 0,
+    "refusedRequests": 0
+  }
+}

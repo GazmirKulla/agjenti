@@ -10,7 +10,7 @@ vi.mock("./visual-definition", () => ({ compileVisualProcesses: m.compile }));
 vi.mock("@/lib/calendar/service", async original => ({ ...await original<object>(), availableSlots: m.slots, persistBooking: m.persist }));
 vi.mock("@/lib/capabilities/enforcement", () => ({ requireRuntimeModules: m.modules }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: (table: string) => {
-  const query = { select: () => query, eq: () => query, maybeSingle: () => m.read(table) }; return query;
+  const query = { select: () => query, eq: () => query, order: () => query, limit: () => m.read(table), maybeSingle: () => m.read(table) }; return query;
 } }) }));
 const terms = { serviceId: "service", serviceName: "Consultation", durationMinutes: 30, bufferMinutes: 10, timezone: "UTC", confirmationMode: "manual" };
 const action: Action = { id: "action", instanceId: "instance", stepId: bookingFields("book").key("create"), tool: "booking.create", toolVersion: 1, inputDigest: "digest", status: "prepared",
@@ -68,4 +68,27 @@ it("rechecks the published workflow service binding before the write", async () 
 it("reports a concurrent booking rejection without leaving the conversation in an uncertain write", async () => {
   m.persist.mockRejectedValue(new BookingSlotConflict("slot taken"));
   expect(await adapter().execute(action, context)).toEqual({ status: "failed", output: { code: "slot_unavailable" } });
+});
+
+// A person may book by hand between the customer's approval and this write (iteration 2026-12-12, item D).
+it("does not book when the staff booked by hand after the review the customer approved, nor when that cannot be checked", async () => {
+  const approved: Action = { ...action, approval: { waitId: "w", stepId: action.stepId, fieldIds: [], factDigest: "d", eventId: "e", expiresAt: Date.now() + 60000,
+    staffSince: Date.parse("2026-12-01T09:00:00Z"), staffRecords: ["shown"] } };
+  const staff = (rows: Record<string, unknown>[]) => m.read.mockImplementation((table: string) => Promise.resolve(table === "bookings" ? { error: null, data: rows }
+    : table === "orders" ? { error: null, data: [] } : { error: null, data: table === "booking_services"
+      ? { id: terms.serviceId, name: terms.serviceName, duration_minutes: terms.durationMinutes, buffer_minutes: terms.bufferMinutes }
+      : { timezone: terms.timezone, confirmation_mode: terms.confirmationMode, agent_booking_enabled: true } }));
+  // Shown at the review, made before the process, or made by the agent itself: the booking goes on.
+  staff([{ id: "shown", service_name: "Consultation", created_at: "2026-12-01T09:30:00Z", request_key: "panel:conversation:1" },
+    { id: "older", service_name: "Consultation", created_at: "2026-12-01T08:00:00Z", request_key: "panel:conversation:2" },
+    { id: "agent", service_name: "Consultation", created_at: "2026-12-01T09:40:00Z", request_key: "ig:conversation:other" }]);
+  expect(await adapter().execute(approved, context)).toMatchObject({ status: "succeeded" });
+  m.persist.mockClear();
+  staff([{ id: "new", service_name: "Consultation", created_at: "2026-12-01T09:45:00Z", request_key: "panel:conversation:3" }]);
+  expect(await adapter().execute(approved, context)).toEqual({ status: "failed", output: { code: "staff_record_after_approval" } });
+  m.read.mockImplementation((table: string) => Promise.resolve(table === "bookings" ? { error: { message: "down" }, data: null } : table === "orders" ? { error: null, data: [] }
+    : { error: null, data: table === "booking_services" ? { id: terms.serviceId, name: terms.serviceName, duration_minutes: terms.durationMinutes, buffer_minutes: terms.bufferMinutes }
+      : { timezone: terms.timezone, confirmation_mode: terms.confirmationMode, agent_booking_enabled: true } }));
+  expect(await adapter().execute(approved, context)).toEqual({ status: "failed", output: { code: "staff_records_unverified" } });
+  expect(m.persist).not.toHaveBeenCalled();
 });

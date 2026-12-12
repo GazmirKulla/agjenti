@@ -1,38 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { initialSnapshot, type Escalation, type Instance, type Observation, type ProcessDefinition, type RuntimeNotice, type Snapshot } from "./contracts";
-import { decideEscalation, MILD_UNHAPPINESS_TURNS, pauseForHandoff, screenStaffStarts, staffOnly } from "./handoff-policy";
+import { conversationProgress, decideEscalation, pauseForHandoff, screenStaffStarts, staffOnly } from "./handoff-policy";
 
 // The decisions are the server's, from structured readings: the messages below are test data, never runtime logic.
 const message = "PSE S'I MORËT QË TANI?! jam i lodhur";
 const quoted = (quote: string) => message.toLowerCase().includes(quote.toLowerCase());
-const unhappy = (severity: Escalation["severity"], reason: Escalation["reason"] = "dissatisfied"): Escalation => ({ reason, severity, evidence: "PSE S'I MORËT QË TANI?!" });
-const decide = (state: Snapshot, escalation: Escalation | undefined, setting: "handoff" | "notify" | "off" = "handoff", inbox = true) =>
-  decideEscalation(state, { escalation, quoted, setting, inbox });
+const reading = (severity: Escalation["severity"], reason: Escalation["reason"] = "dissatisfied"): Escalation => ({ reason, severity, evidence: "PSE S'I MORËT QË TANI?!" });
+const decide = (escalation: Escalation | undefined, setting: "handoff" | "notify" | "off" = "handoff", inbox = true) =>
+  decideEscalation({ escalation, quoted, setting, inbox });
 
-describe("an unhappy customer, in proportion", () => {
-  it("tells the owner the first time a customer is mildly unhappy and keeps helping; the owner's choice applies when it lasts", () => {
-    const state = initialSnapshot("b", "c", "test");
-    expect(decide(state, unhappy("mild"))).toMatchObject({ action: "notify", cause: "mild" });
-    expect(state.mildUnhappiness).toEqual({ count: 1, reason: "dissatisfied" });
-    expect(MILD_UNHAPPINESS_TURNS).toBe(2);
-    expect(decide(state, unhappy("mild"))).toMatchObject({ action: "handoff", cause: "repeated" });
+describe("a customer who needs a person, as the owner chose", () => {
+  it("leaves mild unhappiness to the agent: no handoff and no notice to the owner, however often it is read", () => {
+    for (let turn = 0; turn < 4; turn++) expect(decide(reading("mild"))).toEqual({ action: "none", cause: "agent_answers", reason: "dissatisfied", evidence: "PSE S'I MORËT QË TANI?!" });
+    expect(decide(reading("mild"), "notify").action).toBe("none");
   });
-  it("starts the count over after a turn without unhappiness", () => {
-    const state = initialSnapshot("b", "c", "test");
-    decide(state, unhappy("mild"));
-    expect(decide(state, undefined)).toEqual({ action: "none" });
-    expect(state.mildUnhappiness).toBeUndefined();
-    expect(decide(state, unhappy("mild"))).toMatchObject({ action: "notify" });
-  });
-  it("applies the owner's choice at once for serious unhappiness and for a complaint, whatever its severity", () => {
-    expect(decide(initialSnapshot("b", "c", "test"), unhappy("serious"))).toMatchObject({ action: "handoff", cause: "serious" });
-    expect(decide(initialSnapshot("b", "c", "test"), unhappy("mild", "complaint"))).toMatchObject({ action: "handoff", cause: "complaint" });
-    expect(decide(initialSnapshot("b", "c", "test"), unhappy("serious"), "notify")).toMatchObject({ action: "notify" });
+  it("applies the owner's choice at once, as the setting says, for a complaint, the agent not helping and serious unhappiness", () => {
+    expect(decide(reading("serious"))).toMatchObject({ action: "handoff", cause: "serious" });
+    expect(decide(reading("mild", "complaint"))).toMatchObject({ action: "handoff", cause: "complaint" });
+    expect(decide(reading("mild", "not_helped"))).toMatchObject({ action: "handoff", cause: "not_helped" });
+    expect(decide(reading("serious"), "notify")).toMatchObject({ action: "notify", cause: "serious" });
+    expect(decide(reading("mild", "complaint"), "notify")).toMatchObject({ action: "notify" });
   });
   it("never escalates when the owner turned it off, without the inbox, or without the customer's own words", () => {
-    expect(decide(initialSnapshot("b", "c", "test"), unhappy("serious"), "off")).toEqual({ action: "none" });
-    expect(decide(initialSnapshot("b", "c", "test"), unhappy("serious"), "handoff", false)).toEqual({ action: "none" });
-    expect(decide(initialSnapshot("b", "c", "test"), { reason: "dissatisfied", severity: "serious", evidence: "words the agent wrote" })).toEqual({ action: "none" });
+    expect(decide(reading("serious"), "off")).toEqual({ action: "none" });
+    expect(decide(reading("serious"), "handoff", false)).toEqual({ action: "none" });
+    expect(decide({ reason: "dissatisfied", severity: "serious", evidence: "words the agent wrote" })).toEqual({ action: "none" });
+  });
+  it("gives the reading the conversation's progress as evidence, not as a threshold", () => {
+    expect(conversationProgress({}, [])).toEqual({ refusedReadingsInARow: 0, questionsWaitingForOwner: [] });
+    expect(conversationProgress({ refusedReadings: { count: 2, reason: "invalid_fact" } }, ["A ka garanci?"]))
+      .toEqual({ refusedReadingsInARow: 2, lastRefusal: "invalid_fact", questionsWaitingForOwner: ["A ka garanci?"] });
+    expect(conversationProgress({}, ["1", "2", "3", "4", "5", "6"]).questionsWaitingForOwner).toHaveLength(5);
   });
 });
 
@@ -69,7 +67,7 @@ describe("a turn that hands over", () => {
   it("pauses every process still asking, keeps an item waiting in the basket, and leaves no question, review or offer in the reply", () => {
     const state: Snapshot = { ...initialSnapshot("b", "c", "test"), focusId: "asking",
       instances: { asking: instance("asking", "waiting_input"), review: instance("review", "waiting_approval"), ready: instance("ready", "waiting_event"), done: instance("done", "completed") },
-      mildUnhappiness: { count: 1, reason: "dissatisfied" }, refusedReadings: { count: 2, reason: "invalid_fact" } };
+      refusedReadings: { count: 2, reason: "invalid_fact" } };
     const notices: RuntimeNotice[] = [{ kind: "question", instanceId: "asking", targetId: "w1" }, { kind: "approval", instanceId: "review", targetId: "w2" },
       { kind: "offer", targetId: "o1" }, { kind: "clarify", instanceId: "asking", reason: "invalid_value" }, { kind: "handoff", text: "A person will reply" }, { kind: "completed", instanceId: "done" }];
     const kept = pauseForHandoff(state, notices);
@@ -78,7 +76,6 @@ describe("a turn that hands over", () => {
     expect(state.instances.review).toMatchObject({ status: "suspended", suspendedStatus: "waiting_approval" });
     expect(state.instances.ready.status).toBe("waiting_event");
     expect(state.focusId).toBeNull();
-    expect(state.mildUnhappiness).toBeUndefined();
     expect(state.refusedReadings).toBeUndefined();
   });
 });

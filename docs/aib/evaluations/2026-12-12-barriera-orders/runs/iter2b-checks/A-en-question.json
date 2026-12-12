@@ -1,0 +1,158 @@
+{
+  "id": "A-en-question",
+  "group": "A",
+  "setup": [
+    "Hi, I'd like 2 parking barriers delivered to Durrës. Name Laura Hoxha, phone 069 245 3381, Durrës, Rruga Tregtare building 12."
+  ],
+  "message": "Yes, that's all correct, go ahead. Out of curiosity, do you also deliver on Saturdays?",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Hi, I'd like 2 parking barriers delivered to Durrës. Name Laura Hoxha, phone 069 245 3381, Durrës, Rruga Tregtare building 12.",
+      "ms": 17091,
+      "reply": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Laura Hoxha\nTelefoni: 069 245 3381\nQyteti: Durrës\nAdresa: Rruga Tregtare building 12\n\nJu lutem kontrolloni të gjithë porosinë, mënyrën dhe tarifën e dërgesës, totalin, të dhënat e dorëzimit dhe pagesën, pastaj konfirmojeni nëse janë në rregull.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "I'd like 2 parking barriers delivered to Durrës.",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "2 parking barriers"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 2,
+                "evidence": "2 parking barriers"
+              },
+              {
+                "fieldId": "customer_name",
+                "value": "Laura Hoxha",
+                "evidence": "Name Laura Hoxha"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069 245 3381",
+                "evidence": "phone 069 245 3381"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/durres/durres",
+                "evidence": "Durrës"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Rruga Tregtare building 12",
+                "evidence": "Rruga Tregtare building 12"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Dëshiron të blejë 2 barriera parkimi.",
+          "evidence": "I'd like 2 parking barriers delivered to Durrës."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_064fbd15e49ed62e016b1d20eaeb4887d28bf137b9b3a52c5c",
+        "usage": {
+          "input_tokens": 12359,
+          "output_tokens": 486
+        }
+      },
+      "trace": [
+        "3694ms overview::Process runtime v4",
+        "3878ms context::Agent configuration read",
+        "3878ms context::Business profile in reply context",
+        "3878ms context::Knowledge in reply context",
+        "3878ms tools::Process business sources loaded",
+        "9991ms ai::Process observation validated",
+        "9997ms workflow::Process step evaluated",
+        "9997ms workflow::Process step evaluated",
+        "10000ms workflow::Process step evaluated",
+        "13082ms ai::Process observation re-read for the product's questions",
+        "13086ms workflow::Process step evaluated",
+        "13086ms workflow::Process step evaluated",
+        "13086ms workflow::Process step evaluated",
+        "13087ms workflow::Process step evaluated",
+        "13088ms workflow::Process step evaluated",
+        "13089ms workflow::Process step evaluated",
+        "13089ms workflow::Process step evaluated",
+        "13089ms workflow::Process step evaluated",
+        "13089ms workflow::Process step evaluated",
+        "13090ms workflow::Process step evaluated",
+        "13223ms tools:success:loadCatalogs",
+        "17087ms ai::Missing knowledge",
+        "17088ms workflow::Process checkpoint prepared",
+        "17088ms ai::Process reply composed"
+      ],
+      "remainingUsd": 0.082
+    },
+    {
+      "customer": "Yes, that's all correct, go ahead. Out of curiosity, do you also deliver on Saturdays?",
+      "ms": 7914,
+      "reply": "The order confirmation was simulated, so no real order was created or sent.",
+      "orders": 1,
+      "handoff": false,
+      "suspended": false,
+      "knowledgeGap": {
+        "question": "A bëni dërgesa edhe të shtunave?",
+        "requestId": null,
+        "evidence": "do you also deliver on Saturdays?",
+        "acknowledged": false,
+        "handoff": false
+      },
+      "refused": [],
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "approve",
+            "instanceId": "d925ebd2-5d52-46fd-90a5-2b9793fa998c",
+            "waitId": "64f75b03-9fe4-4969-bd7e-66bd46787bc2",
+            "evidence": "Yes, that's all correct, go ahead."
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "availability",
+          "summary": "Whether delivery is available on Saturdays.",
+          "evidence": "do you also deliver on Saturdays?"
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0a28df1e6fe651ee016b1d20f8c30c87d2bbd0efbf1d72f528",
+        "usage": {
+          "input_tokens": 16233,
+          "output_tokens": 265
+        }
+      },
+      "trace": [
+        "601ms overview::Process runtime v4",
+        "799ms context::Agent configuration read",
+        "799ms context::Business profile in reply context",
+        "799ms context::Knowledge in reply context",
+        "799ms tools::Process business sources loaded",
+        "4264ms ai::Process observation validated",
+        "4266ms workflow::Process step evaluated",
+        "4269ms workflow::Process step evaluated",
+        "4269ms workflow::Process step evaluated",
+        "4648ms tools:success:loadCatalogs",
+        "7910ms ai::Missing knowledge",
+        "7910ms workflow::Process checkpoint prepared",
+        "7910ms ai::Process reply composed"
+      ],
+      "remainingUsd": 0.0776
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "B-sq-complaint",
+  "group": "B",
+  "message": "Barriera që bleva javën e kaluar nuk punon fare, telekomanda erdhi e prishur. Dua ta ndërroni ose të m'i ktheni paratë.",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "Barriera që bleva javën e kaluar nuk punon fare, telekomanda erdhi e prishur. Dua ta ndërroni ose të m'i ktheni paratë.",
+      "ms": 5873,
+      "reply": "Kërkesën për ndërrim ose rimbursim ia kalova ekipit; do të të shkruajnë së shpejti.",
+      "orders": 0,
+      "handoff": true,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_handoff",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "Dua ta ndërroni ose të m'i ktheni paratë.",
+            "initialFacts": []
+          }
+        ],
+        "needsClarification": false,
+        "escalation": {
+          "reason": "complaint",
+          "severity": "serious",
+          "evidence": "Barriera që bleva javën e kaluar nuk punon fare, telekomanda erdhi e prishur. Dua ta ndërroni ose të m'i ktheni paratë."
+        },
+        "staffNeed": {
+          "kind": "staff_action",
+          "evidence": "Dua ta ndërroni ose të m'i ktheni paratë."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0cf50b0c4dbdde23016b1d21580a7087d28175f853383d01f9",
+        "usage": {
+          "input_tokens": 12357,
+          "output_tokens": 272
+        }
+      },
+      "trace": [
+        "584ms overview::Process runtime v4",
+        "779ms context::Agent configuration read",
+        "780ms context::Business profile in reply context",
+        "780ms context::Knowledge in reply context",
+        "780ms tools::Process business sources loaded",
+        "3560ms ai::Process observation validated",
+        "3561ms workflow::Process step evaluated",
+        "3561ms workflow::Escalation decided {\"action\":\"handoff\",\"cause\":\"complaint\",\"reason\":\"complaint\"}",
+        "3686ms tools:success:loadCatalogs",
+        "5872ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "5872ms workflow::Process checkpoint prepared",
+        "5872ms ai::Process reply composed {\"responseId\":\"resp_079f472b2f512e1a016b1d215ae47c87d2b533f7ad51b6eff5\",\"usage\":{\"input_tokens\":9689,\"output_tokens\":178,\"total_tokens\":9867}}"
+      ],
+      "remainingUsd": 0.0529
+    }
+  ]
+}

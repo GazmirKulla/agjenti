@@ -157,6 +157,26 @@ describe("the delivery configuration", () => {
     expect(quoteFulfillment(none, null, 1000)).toBe(0);
     expect(quoteFulfillment({ ...none, feeMode: "flat", flatFee: 150 }, null, 1000)).toBe(150);
   });
+  // What the agent may say, field by field: configured, not configured, or turned off by the owner.
+  it("tells the agent which parts are configured, which are left to the business's other sources, and which the owner turned off", () => {
+    expect(fulfillmentForAgent(config)).not.toHaveProperty("turnedOff");
+    expect(fulfillmentForAgent(config)?.payments).toEqual([expect.objectContaining({ label: "Cash në dorëzim" }), expect.objectContaining({ label: "Transfertë", instructions: "IBAN AL00" })]);
+    // No payment configured (barriera, 2026-12-12): another source of the business may say how one pays.
+    const noPayments = { ...config, payments: [], methods: config.methods.map(m => ({ ...m, paymentIds: [] })) };
+    expect(fulfillmentForAgent(noPayments)).toMatchObject({ payments: null });
+    expect(fulfillmentForAgent(noPayments)).not.toHaveProperty("turnedOff");
+    // Turned off: never offered, and listed so no other source can offer it.
+    const bankOff = { ...config, payments: config.payments.map(p => p.id === bank ? { ...p, isActive: false } : p) };
+    expect(fulfillmentForAgent(bankOff)).toMatchObject({ payments: [expect.objectContaining({ label: "Cash në dorëzim" })], turnedOff: { payments: ["Transfertë"] } });
+    expect(fulfillmentForAgent(bankOff)?.methods[0].payments).toEqual(["Cash në dorëzim"]);
+    const allOff = { ...config, payments: config.payments.map(p => ({ ...p, isActive: false })) };
+    expect(fulfillmentForAgent(allOff)).toMatchObject({ payments: null, turnedOff: { payments: ["Cash në dorëzim", "Transfertë"] } });
+    // Delivery turned off entirely is a configuration, not an absence.
+    const noDelivery = { ...config, methods: config.methods.map(m => ({ ...m, isActive: false })) };
+    expect(fulfillmentForAgent(noDelivery)).toEqual({ methods: [], payments: null, turnedOff: { methods: ["Postë Elite", "Marrje në dyqan"] } });
+    expect(fulfillmentForAgent(null)).toBeNull();
+    expect(fulfillmentForAgent({ payments: [], methods: [] })).toBeNull();
+  });
   it("a euro order uses the owner's euro fee, never a conversion, and gets none where there is no euro fee", () => {
     const [byZone, none] = config.methods;
     const euro = { ...byZone, otherFees: { EUR: { freeAbove: 50 } }, zones: byZone.zones.map(z => z.id === tirana ? { ...z, otherFees: { EUR: 2 } } : z) };

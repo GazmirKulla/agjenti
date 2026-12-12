@@ -3,9 +3,13 @@ import type { Action, Instance } from "./contracts";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
 
 // The order adapter with the basket's lines: every line is checked against its own item before one call to the database.
-const m = vi.hoisted(() => ({ rpc: vi.fn(), prices: {} as Record<string, number> }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), prices: {} as Record<string, number>, staff: { orders: [] as Record<string, unknown>[], error: null as unknown } }));
 vi.mock("@/lib/runtime/execution-context", () => ({ isIsolatedExecution: () => false, recordExternalAction: () => undefined }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc }) }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: (table: string) => {
+  const query = { select: () => query, eq: () => query, order: () => query,
+    limit: async () => ({ error: m.staff.error, data: m.staff.error ? null : table === "orders" ? m.staff.orders : [] }) };
+  return query;
+} }) }));
 vi.mock("@/lib/orders/number", () => ({ readOrderNumber: async () => 7 }));
 vi.mock("@/lib/orders/agent-photos", () => ({ agentOrderFiles: async (_b: string, _c: string, instance: Instance) => ({ files: instance.facts.photo ? { photo: [`b/c/${instance.id}.jpg`] } : null }) }));
 vi.mock("./order-context", () => ({
@@ -36,6 +40,7 @@ const run = (input: Action["input"]) => orderAdapter({ businessId: "b", conversa
 beforeEach(() => {
   m.rpc.mockReset().mockResolvedValue({ data: { dispatch: false, status: "local_only", orderId: "order-1" }, error: null });
   m.prices = { [shirt]: 25, [mug]: 8 };
+  m.staff = { orders: [], error: null };
   instances = { checkout: { id: "checkout", definitionId: "order", versionId: "v", stepId: effect.id, status: "waiting_effect", facts: {}, checkout: true },
     a: item("a", shirt, true), b: item("b", mug) };
 });
@@ -62,4 +67,24 @@ it("refuses lines together with a single product, an empty basket, or a line wit
   expect(await run({ lines: "not json", name: "Ana" })).toMatchObject({ output: { code: "invalid_order_scope" } });
   expect(await run({ lines: JSON.stringify([line("missing", shirt, 25)]), name: "Ana" })).toMatchObject({ output: { code: "invalid_order_scope" } });
   expect(m.rpc).not.toHaveBeenCalled();
+});
+
+// The race (iteration 2026-12-12, item D): a person records the order by hand between the customer's approval, taken in
+// the agent's turn, and this dispatch. The approval carries the staff records its review showed; anything newer stops it.
+it("does not place the order when the staff recorded one by hand after the approved review, nor when that cannot be checked", async () => {
+  const approval = { waitId: "w", stepId: effect.id, fieldIds: [], factDigest: "d", eventId: "e", expiresAt: Date.now() + 60000, staffSince: Date.parse("2026-12-12T10:00:00Z"), staffRecords: ["shown"] };
+  const approved = () => orderAdapter({ businessId: "b", conversationId: "c", lease: { jobId: 1, leaseToken: "l" }, instance: id => instances[id] })
+    .execute({ id: "action", instanceId: "checkout", stepId: effect.id, tool: "order.create", toolVersion: 1, input: { lines: both(), name: "Ana" }, inputDigest: "d", status: "running", approval },
+      { businessId: "b", conversationId: "c", revision: 3, signal: new AbortController().signal } as never);
+  m.staff.orders = [{ id: "shown", created_at: "2026-12-12T10:05:00Z", payload: {} }, { id: "before", created_at: "2026-12-12T09:00:00Z", payload: {} }];
+  expect(await approved()).toMatchObject({ status: "succeeded" });
+  expect(m.rpc).toHaveBeenCalledTimes(1);
+  m.rpc.mockClear();
+  m.staff.orders = [{ id: "shown", created_at: "2026-12-12T10:05:00Z", payload: {} }, { id: "by-hand", order_number: 12, created_at: "2026-12-12T10:06:00Z", payload: {} }];
+  expect(await approved()).toEqual({ status: "failed", output: { code: "staff_record_after_approval" } });
+  m.staff.error = { message: "down" };
+  expect(await approved()).toEqual({ status: "failed", output: { code: "staff_records_unverified" } });
+  expect(m.rpc).not.toHaveBeenCalled();
+  // An action approved before this check existed is not compared.
+  expect(await run({ lines: both(), name: "Ana" })).toMatchObject({ status: "succeeded" });
 });

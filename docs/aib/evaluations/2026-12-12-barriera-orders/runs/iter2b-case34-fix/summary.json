@@ -1,0 +1,25 @@
+{
+  "model": "gpt-5.6-luna",
+  "results": [
+    {
+      "id": "A-sq-case34",
+      "outcome": "pass",
+      "failures": []
+    }
+  ],
+  "stopped": null,
+  "usage": {
+    "input": 65922,
+    "cached": 0,
+    "output": 1815,
+    "calls": 5
+  },
+  "costUsd": 0.015,
+  "budget": {
+    "limitUsd": 0.25,
+    "spentBeforeUsd": 0.2216,
+    "spentThisRunUsd": 0.013,
+    "unmeasuredRequests": 0,
+    "refusedRequests": 0
+  }
+}

@@ -183,7 +183,8 @@ export function AgentBehaviorSetting({ slug, kind, value }: { slug: string; kind
     ["notify", "Vetëm të njofton", "Agjenti vazhdon të përgjigjet dhe ti merr njoftim te paneli."],
     ["off", "Asgjë", "Agjenti vazhdon si zakonisht."]] as const;
   return <fieldset className="grid gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
-    <legend className="capability-part-title"><Icon name="chat" size={16} />Kur klienti duket i pakënaqur, ankohet ose Agjenti nuk po e ndihmon</legend>
+    <legend className="capability-part-title"><Icon name="chat" size={16} />Kur klienti ankohet, është vërtet i pakënaqur ose Agjenti nuk po e ndihmon</legend>
+    <small className="muted-copy">Padurimin e lehtë dhe dyshimet para blerjes Agjenti i përgjigjet vetë, pa të njoftuar.</small>
     {options.map(([option, title, hint]) => <label key={option} className="form-label" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
       <input type="radio" name="escalation" checked={value === option} disabled={pending} onChange={() => save({ escalation: option })} />
       <span><strong>{title}</strong><br /><small className="muted-copy">{hint}</small></span>

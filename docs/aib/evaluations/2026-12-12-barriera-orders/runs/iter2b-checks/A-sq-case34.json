@@ -1,0 +1,148 @@
+{
+  "id": "A-sq-case34",
+  "group": "A",
+  "setup": [
+    "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37."
+  ],
+  "message": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+  "outcome": "fail",
+  "failures": [
+    "agent_error: Error: empty_process_reply",
+    "orders_0_not_1"
+  ],
+  "turns": [
+    {
+      "customer": "Dua 2 barriera për në Elbasan. Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37.",
+      "ms": 17688,
+      "reply": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 234 2258\nQyteti: Elbasan\nAdresa: Rruga Myslym Shyri pallati 37\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "Dua 2 barriera për në Elbasan.",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "2 barriera"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 2,
+                "evidence": "2"
+              },
+              {
+                "fieldId": "customer_name",
+                "value": "Gentian Muca",
+                "evidence": "Emri Gentian Muca"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069 234 2258",
+                "evidence": "tel 069 234 2258"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/elbasan/elbasan",
+                "evidence": "Elbasan"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Rruga Myslym Shyri pallati 37",
+                "evidence": "Rruga Myslym Shyri pallati 37"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Klienti dëshiron të porosisë 2 barriera parkimi.",
+          "evidence": "Dua 2 barriera për në Elbasan."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_03e9076c7df9d12e016b1d20cbfdb887d285291560ba2aa630",
+        "usage": {
+          "input_tokens": 12361,
+          "output_tokens": 718
+        }
+      },
+      "trace": [
+        "1541ms overview::Process runtime v4",
+        "1739ms context::Agent configuration read",
+        "1739ms context::Business profile in reply context",
+        "1739ms context::Knowledge in reply context",
+        "1739ms tools::Process business sources loaded",
+        "8682ms ai::Process observation validated",
+        "8688ms workflow::Process step evaluated",
+        "8688ms workflow::Process step evaluated",
+        "8689ms workflow::Process step evaluated",
+        "13366ms ai::Process observation re-read for the product's questions",
+        "13370ms workflow::Process step evaluated",
+        "13370ms workflow::Process step evaluated",
+        "13371ms workflow::Process step evaluated",
+        "13371ms workflow::Process step evaluated",
+        "13373ms workflow::Process step evaluated",
+        "13373ms workflow::Process step evaluated",
+        "13373ms workflow::Process step evaluated",
+        "13374ms workflow::Process step evaluated",
+        "13374ms workflow::Process step evaluated",
+        "13375ms workflow::Process step evaluated",
+        "13642ms tools:success:loadCatalogs",
+        "17684ms ai::Missing knowledge",
+        "17684ms workflow::Process checkpoint prepared",
+        "17684ms ai::Process reply composed"
+      ],
+      "remainingUsd": 0.0962
+    },
+    {
+      "customer": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+      "ms": 11030,
+      "reply": "",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "error": "Error: empty_process_reply",
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "approve",
+            "instanceId": "5d212be9-03ae-43f5-934b-6ec097a0cb80",
+            "waitId": "f33aaa28-5d73-441f-a861-134f444ee94f",
+            "evidence": "Po, krejt saktë."
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0bf1eeefe4a0e3cd016b1d20dcd31887d2ae28d59ca639efda",
+        "usage": {
+          "input_tokens": 16205,
+          "output_tokens": 280
+        }
+      },
+      "trace": [
+        "791ms overview::Process runtime v4",
+        "992ms context::Agent configuration read",
+        "992ms context::Business profile in reply context",
+        "992ms context::Knowledge in reply context",
+        "992ms tools::Process business sources loaded",
+        "4519ms ai::Process observation validated",
+        "4521ms workflow::Process step evaluated",
+        "4524ms workflow::Process step evaluated",
+        "4525ms workflow::Process step evaluated",
+        "4687ms tools:success:loadCatalogs",
+        "7390ms ai:error:Reply refused; composing once more"
+      ],
+      "remainingUsd": 0.0893
+    }
+  ]
+}

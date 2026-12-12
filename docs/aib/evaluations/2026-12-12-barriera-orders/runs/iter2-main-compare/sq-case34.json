@@ -1,0 +1,141 @@
+{
+  "id": "sq-case34",
+  "lang": "sq",
+  "expect": "order",
+  "message": "Po, krejt saktë. Pagesa bohet cash kur vjen apo online?",
+  "outcome": "review_not_reached",
+  "pass": null,
+  "turns": [
+    {
+      "customer": "Dua 2 barriera për në Elbasan.",
+      "ms": 42984,
+      "reply": "Si quheni?",
+      "orders": 0,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [
+          {
+            "kind": "start",
+            "definitionId": "auto_order",
+            "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+            "evidence": "Dua 2 barriera për në Elbasan.",
+            "initialFacts": [
+              {
+                "fieldId": "order_e6695765390bfcbd_productId",
+                "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+                "evidence": "barriera"
+              },
+              {
+                "fieldId": "order_e6695765390bfcbd_quantity",
+                "value": 2,
+                "evidence": "2 barriera"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/elbasan/elbasan",
+                "evidence": "Elbasan"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "interest": {
+          "kind": "purchase",
+          "summary": "Klienti dëshiron të porosisë 2 barriera për në Elbasan.",
+          "evidence": "Dua 2 barriera për në Elbasan."
+        },
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_00f24310517a5cad016b1ce964d47087d2a8725bf05ca67dd0",
+        "usage": {
+          "input_tokens": 12074,
+          "output_tokens": 424
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "ai::Process observation re-read for the product's questions",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "tools:success:loadCatalogs",
+        "ai::Missing knowledge",
+        "workflow::Process checkpoint prepared",
+        "ai::Process reply composed"
+      ],
+      "remainingUsd": 0.2234
+    },
+    {
+      "customer": "Emri Gentian Muca, tel 069 234 2258, Elbasan, Rruga Myslym Shyri pallati 37.",
+      "ms": 71931,
+      "reply": "",
+      "orders": 0,
+      "refused": [],
+      "error": "Error: reply_provider · Error: Request timed out.",
+      "observation": {
+        "revision": 2,
+        "commands": [
+          {
+            "kind": "facts",
+            "instanceId": "8beb2856-83a6-4de5-bb3c-15ca5d5ccb13",
+            "values": [
+              {
+                "fieldId": "customer_name",
+                "value": "Gentian Muca",
+                "evidence": "Gentian Muca"
+              },
+              {
+                "fieldId": "customer_phone",
+                "value": "069 234 2258",
+                "evidence": "069 234 2258"
+              },
+              {
+                "fieldId": "customer_city",
+                "value": "AL/elbasan/elbasan",
+                "evidence": "Elbasan"
+              },
+              {
+                "fieldId": "customer_address",
+                "value": "Rruga Myslym Shyri pallati 37",
+                "evidence": "Rruga Myslym Shyri pallati 37"
+              }
+            ]
+          }
+        ],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_01bc44486f8e2ebf016b1ce98e185487d2b9effbb0ad8e6575",
+        "usage": {
+          "input_tokens": 14376,
+          "output_tokens": 458
+        }
+      },
+      "trace": [
+        "overview::Process runtime v4",
+        "context::Agent configuration read",
+        "context::Business profile in reply context",
+        "context::Knowledge in reply context",
+        "tools::Process business sources loaded",
+        "ai::Process observation validated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "workflow::Process step evaluated",
+        "tools:success:loadCatalogs"
+      ],
+      "remainingUsd": 0.2208
+    }
+  ]
+}

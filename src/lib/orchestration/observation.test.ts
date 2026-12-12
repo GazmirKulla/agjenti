@@ -15,6 +15,14 @@ describe("semantic observation boundary", () => {
     expect(() => parseObservation(value)).toThrow("invalid_observation");
   });
 
+  it("shows the conversation's progress record to the reading only when there is something to weigh", () => {
+    const env: Environment = { mode: "test", now: 0, definitions: [], startableVersionIds: new Set(), tools: [], promptTtlMs: 1000, id: () => "i" };
+    const state = initialSnapshot("b", "c", "test");
+    expect(observationContext(state, env, { progress: { refusedReadingsInARow: 0, questionsWaitingForOwner: [] } })).not.toHaveProperty("progress");
+    const progress = { refusedReadingsInARow: 2, lastRefusal: "invalid_fact", questionsWaitingForOwner: [] };
+    expect(observationContext(state, env, { progress })).toMatchObject({ progress });
+    expect(observationContext(state, env, { progress: { refusedReadingsInARow: 0, questionsWaitingForOwner: ["A ka garanci?"] } }).progress?.questionsWaitingForOwner).toEqual(["A ka garanci?"]);
+  });
   it("includes the entire pending custom field schema before any value has been saved", () => {
     const definition: ProcessDefinition = { id: "inquiry", versionId: "v1", businessId: "b", name: "Inquiry", purpose: "Collect a business contact", offerPolicy: "when_relevant",
       entry: "email", fields: [{ id: "email_registration", subject: "organization", label: "Registration email", type: "email", required: true }],

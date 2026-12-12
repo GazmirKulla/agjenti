@@ -1,5 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { availableSlots, BookingSlotConflict, persistBooking } from "@/lib/calendar/service";
+import { staffRecordAfterApproval } from "./staff-records-read";
 import { defaultSettings, localInstant, validDate, validTime } from "@/lib/calendar/model";
 import { requireRuntimeModules } from "@/lib/capabilities/enforcement";
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
@@ -59,6 +60,9 @@ export function bookingAdapter(scope?: { businessId: string; conversationId: str
         const slots = await availableSlots(scope.businessId, serviceId, date);
         if (!slots.some(slot => Date.parse(slot.start) === Date.parse(start))) return { status: "failed", output: { code: "slot_unavailable" } };
       } catch { return { status: "failed", output: { code: "availability_unverified" } }; }
+      // A person may have booked it by hand since the customer approved the review: never a second one.
+      const staffCode = await staffRecordAfterApproval(scope.businessId, scope.conversationId, action);
+      if (staffCode) return { status: "failed", output: { code: staffCode } };
       if (context.signal.aborted) return { status: "failed", output: { code: "dispatch_cancelled" } };
       const result = await persistBooking(scope.businessId, { serviceId, name, contact, start, notes: "",
         status: current.confirmationMode === "automatic" ? "confirmed" : "pending", requestKey: `ig:${scope.conversationId}:${action.id}` },

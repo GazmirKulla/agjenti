@@ -73,6 +73,8 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
   customerBookings?: { id: string; service: string; date: string; time: string; status: string; changeable: boolean }[];
   /** Today in the business's time zone, for relative and partial dates. */
   businessTime?: ReturnType<typeof businessTime>;
+  /** The server's record of how the conversation is going (handoff-policy.ts conversationProgress). */
+  progress?: { refusedReadingsInARow: number; lastRefusal?: string; questionsWaitingForOwner: string[] };
 }, handles: ObservationHandles = sameHandles) {
   const instanceName = (id: string) => handles.short("instance", id), versionName = (id: string) => handles.short("version", id);
   const processes = env.definitions.filter(d => d.businessId === state.businessId && (env.startableVersionIds.has(d.versionId)
@@ -89,6 +91,8 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     catalogPresentation: extras?.catalog ?? null,
     catalog: { products: extras?.products ?? [], services: extras?.services ?? [] },
     ...(extras?.customerBookings ? { customerBookings: extras.customerBookings } : {}),
+    // Only when there is something to weigh: a conversation going normally carries no progress record.
+    ...(extras?.progress && (extras.progress.refusedReadingsInARow || extras.progress.questionsWaitingForOwner.length) ? { progress: extras.progress } : {}),
     ...(placed ? { places: placesForModel() } : {}),
     processes: processes.map(d => ({ id: d.id, versionId: versionName(d.versionId), name: d.name, purpose: d.purpose, offerPolicy: d.offerPolicy,
         canStart: env.startableVersionIds.has(d.versionId), fields: d.fields,

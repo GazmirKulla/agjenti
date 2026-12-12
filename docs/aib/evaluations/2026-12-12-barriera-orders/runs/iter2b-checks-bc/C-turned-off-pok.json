@@ -1,0 +1,42 @@
+{
+  "id": "C-turned-off-pok",
+  "group": "C",
+  "message": "A mund të paguaj online me POK?",
+  "outcome": "pass",
+  "failures": [],
+  "turns": [
+    {
+      "customer": "A mund të paguaj online me POK?",
+      "ms": 10388,
+      "reply": "Jo, pagesa online me POK nuk është e disponueshme. Pagesa bëhet cash kur vjen porosia.",
+      "orders": 0,
+      "handoff": false,
+      "suspended": false,
+      "refused": [],
+      "observation": {
+        "revision": 0,
+        "commands": [],
+        "needsClarification": false,
+        "model": "gpt-5.6-luna",
+        "responseId": "resp_0460dad51f4e9162016b1d2170c36c87d284a2cc11d0fbe564",
+        "usage": {
+          "input_tokens": 12327,
+          "output_tokens": 181
+        }
+      },
+      "trace": [
+        "2992ms overview::Process runtime v4",
+        "5524ms context::Agent configuration read",
+        "5525ms context::Business profile in reply context",
+        "5525ms context::Knowledge in reply context",
+        "5525ms tools::Process business sources loaded",
+        "8149ms ai::Process observation validated",
+        "8503ms tools:success:loadCatalogs",
+        "10387ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+        "10387ms workflow::Process checkpoint prepared",
+        "10387ms ai::Process reply composed {\"responseId\":\"resp_0a0b848890a4632d016b1d2173607087d2bc723f96def913be\",\"usage\":{\"input_tokens\":9662,\"output_tokens\":114,\"total_tokens\":9776}}"
+      ],
+      "remainingUsd": 0.0443
+    }
+  ]
+}
