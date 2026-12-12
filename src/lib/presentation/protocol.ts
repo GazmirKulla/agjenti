@@ -18,6 +18,8 @@ export const LIMITS = {
   collection: 24, checklist: 24,
   graphNodes: 24, graphEdges: 40, shapes: 40, compared: 4,
   heading: 120, caption: 40, prose: 2000, bytes: 65536,
+  /** Phase 4b: inputs and results of one calculation, and fields of one form. */
+  calcInputs: 8, calcOutputs: 8, formFields: 16, options: 50,
 } as const;
 /** The figure's coordinate space: integers, so a shape cannot be placed outside it or with absurd precision. */
 export const FIGURE = { width: 100, height: 60 } as const;
@@ -117,7 +119,42 @@ const Checklist = z.strictObject({ shape: z.literal("checklist"), provenance: Pr
   items: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(120), state: z.enum(CHECK_STATES),
     note: z.string().trim().min(1).max(160).optional() })).min(1).max(LIMITS.checklist) });
 
-export const Dataset = z.discriminatedUnion("shape", [Scalar, Series, Distribution, Records, Graph, Steps, Checklist]);
+/** A registered operation's key as the catalog names it (product.edit, knowledge.save). */
+const operationKey = z.string().regex(/^[a-z]+(\.[a-z_]+)+$/).max(60);
+/**
+ * Where a calculation input comes from (Phase 4b): read from the business's records by the server ("verified"), or a
+ * value the owner or the Assistant supposes ("hypothetical"). Results are as verified as their least verified input.
+ */
+export const INPUT_ORIGINS = ["verified", "hypothetical"] as const;
+const Calculation = z.strictObject({ shape: z.literal("calculation"), provenance: Provenance, label,
+  /** The calculator's id in the shared calculation registry: the only place its formula exists. */
+  calculator: key,
+  inputs: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), ...unitOf, value: amount, origin: z.enum(INPUT_ORIGINS),
+    /** The owner may change it here; bounds and step are the server's, the slider never leaves them. */
+    editable: z.boolean(), min: amount.optional(), max: amount.optional(), step: z.number().finite().positive().optional() })).min(1).max(LIMITS.calcInputs),
+  /** The results the server computed for the inputs as given; null when they cannot be computed (a zero price). */
+  outputs: z.array(z.strictObject({ key, label: z.string().trim().min(1).max(80), ...unitOf, value: amount.nullable() })).min(1).max(LIMITS.calcOutputs),
+  /** The operation the result can become. Choosing it prepares that operation on the server: a preview to confirm, never a change. */
+  action: z.strictObject({ operation: operationKey, label: z.string().trim().min(1).max(60) }).optional(),
+  note: z.string().trim().min(1).max(160).optional() });
+/** Field kinds a form offers (Phase 4b), from the operation's registered field definitions. */
+export const FORM_FIELD_TYPES = ["text", "multiline", "number", "money", "currency", "select", "radio", "checkbox", "date", "date_range", "entity"] as const;
+const FormField = z.strictObject({ key, label: z.string().trim().min(1).max(80), type: z.enum(FORM_FIELD_TYPES), required: z.boolean(),
+  help: z.string().trim().min(1).max(160).optional(),
+  /** The value the form starts with: a stored one (editing) or one the owner already gave. A date range is "from/to". */
+  value: z.union([z.string().max(4000), amount, z.boolean(), z.null()]).optional(),
+  /** Choices for select, radio, currency and entity (the entity's own records, read by the server). */
+  options: z.array(z.strictObject({ value: z.string().min(1).max(120), label: z.string().trim().min(1).max(120) })).max(LIMITS.options).optional(),
+  min: amount.optional(), max: amount.optional(), currency: currency.optional(), maxLength: z.number().int().positive().max(4000).optional() });
+/**
+ * A form for one registered operation (Phase 4b). Submitting it prepares the operation on the server with the
+ * owner's values; the server's own validation decides, and nothing changes before the owner confirms the preview.
+ */
+const Form = z.strictObject({ shape: z.literal("form"), provenance: Provenance, label, operation: operationKey,
+  fields: z.array(FormField).min(1).max(LIMITS.formFields), submit: z.string().trim().min(1).max(60).optional() });
+export type FormField = z.infer<typeof FormField>;
+
+export const Dataset = z.discriminatedUnion("shape", [Scalar, Series, Distribution, Records, Graph, Steps, Checklist, Calculation, Form]);
 export type Dataset = z.infer<typeof Dataset>;
 export type DatasetShape = Dataset["shape"];
 export type DatasetOf<S extends DatasetShape> = Extract<Dataset, { shape: S }>;
@@ -176,6 +213,9 @@ export const Component = z.discriminatedUnion("type", [
   z.strictObject({ id, type: z.literal("diagram"), data: key }),
   /** Free geometry for structure only: positions are layout, never data; labels are bound or digit-free captions. */
   z.strictObject({ id, type: z.literal("figure"), title: noDigits(LIMITS.heading), shapes: z.array(Shape).min(1).max(LIMITS.shapes) }),
+  /** Phase 4b: a calculation the owner can change (its formula is the shared registry's), and a form for one operation. */
+  z.strictObject({ id, type: z.literal("calculator"), data: key }),
+  z.strictObject({ id, type: z.literal("form"), data: key }),
 ]);
 export type Component = z.infer<typeof Component>;
 export type ComponentType = Component["type"];
@@ -206,5 +246,6 @@ export type Surface = z.infer<typeof Surface>;
 export const ACCEPTS: Partial<Record<ComponentType, readonly DatasetShape[]>> = {
   metric: ["scalar"], chart: ["series"], status: ["distribution"], donut: ["distribution"], table: ["records"], comparison: ["records"],
   plot: ["records"], collection: ["records"], entity: ["records"], timeline: ["steps"], diagram: ["graph"], checklist: ["checklist"], progress: ["checklist"],
+  calculator: ["calculation"], form: ["form"],
 };
 export const LAYOUT_TYPES = ["stack", "grid", "section"] as const satisfies readonly ComponentType[];

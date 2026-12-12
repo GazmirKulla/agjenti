@@ -1,5 +1,6 @@
 "use client";
 
+import { Calculator, OperationForm } from "./presentation-actions";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { COMPARE_CHOICES, LIMIT_CHOICES, PERIOD_CHOICES, type QueryChange } from "@/lib/business-assistant/interaction-change";
 import { latestOnly, useInteraction, useViewReport } from "./interaction-adapter";
@@ -377,6 +378,8 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
     case "timeline": return <Timeline c={c} s={s} />;
     case "diagram": return <Diagram c={c} s={s} />;
     case "figure": return <Figure c={c} s={s} />;
+    case "calculator": return <Calculator dataset={s.data[c.data] as DatasetOf<"calculation">} name={c.data} />;
+    case "form": return <OperationForm dataset={s.data[c.data] as DatasetOf<"form">} />;
   }
 }
 

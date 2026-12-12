@@ -15,6 +15,7 @@ import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import { INTERACTIVE_REPLIES, interactiveOffer, syntheticAnswers } from "./lab-interactive";
 import { READINESS_REPLIES, RICH_REPLIES } from "./lab-rich";
 import { integratedReplies } from "./lab-integrated";
+import { ACTION_REPLIES } from "./lab-actions";
 import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 import type { DataBlock } from "@/lib/business-assistant/blocks";
 
@@ -85,7 +86,15 @@ export default async function PresentationLabPage({ searchParams }: { searchPara
     return { key: r.key, title: r.title, question: r.question, note: r.note, message: stored.message, blocks: stored.blocks ?? [],
       outcome: !made ? "declined" : made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, stored: true };
   });
-  return <PresentationLab only={only} rich={rich} replies={replies} interactiveReplies={interactiveReplies} answers={syntheticAnswers()} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
+  // Phase 4b: calculators and forms through the same production path; each case carries the mock adapter's script.
+  const actions = ACTION_REPLIES.map(r => {
+    const made = composedSurface(r.composition, r.offer, LAB_BUSINESS);
+    const reply = formatOwnerReply(r.message, made.ok ? [made.surface] : [], LAB_BUSINESS);
+    const stored = JSON.parse(JSON.stringify(reply)) as typeof reply;
+    return { key: r.key, title: r.title, question: r.question, note: r.note, message: stored.message, blocks: stored.blocks ?? [],
+      outcome: made.ok ? "composed" : `rejected: ${made.issues.map(i => i.code).join(", ")}`, stored: true, script: r.script };
+  });
+  return <PresentationLab only={only} actions={actions} rich={rich} replies={replies} interactiveReplies={interactiveReplies} answers={syntheticAnswers()} answerSchemaBytes={answerSchemaBytes} assistant={assistant} scenarios={scenarios} composed={composed} compatibility={compatibility} attacks={attacks}
     escape={read("escape", "Prozë me markup", "Skripti dhe imazhi shfaqen si tekst.", LAB_ESCAPE)}
     contract={{ schemaBytes: bytes(modelJsonSchema(contract)), literalRejected: !literal }} />;
 }
