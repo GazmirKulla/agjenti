@@ -7,7 +7,7 @@ import { structured } from "@/lib/ai/model";
 import { authenticatedReadClient } from "@/lib/auth/read-client";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { loadBusinessReport } from "@/lib/reports/service";
-import { metricChart, summarize, type ReportRange } from "@/lib/reports/model";
+import { metricChart, ORDERS_LABEL, summarize, type ReportRange } from "@/lib/reports/model";
 import { blockReply } from "./blocks";
 import { orderReportSurface, surfacesEnabled } from "./report-surface";
 import { AssistantError } from "./model";
@@ -70,7 +70,7 @@ export async function orderChartReply(slug: string, query: ReportChartRequest, r
     if ((await verify()).timezone !== timezone || report.timezone !== timezone || !report.generatedAt)
       throw new AssistantError("Raporti nuk mund të verifikohet për zonën kohore të biznesit. Rifresko dhe provo përsëri.");
     const summary = summarize(report.days, query.range, "orders");
-    const chart = metricChart(summary, "Porosi të krijuara", report.timezone, query.kind);
+    const chart = metricChart(summary, ORDERS_LABEL[report.ordersDefinition ?? "recorded"], report.timezone, query.kind);
     const others = CHART_RANGES.filter(range => range !== query.range).join(" ose ");
     const text = `${summary.total} porosi të krijuara në ${query.range} ditët e fundit. Kontrolluar: ${shortDateTime(report.generatedAt, report.timezone)}. Mund ta shohësh edhe për ${others} ditë.`;
     // With the business's switch on, the composed report (totals against the period before, then the chart); off,

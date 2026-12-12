@@ -27,7 +27,7 @@ export type Briefing = {
   unavailableMetrics: MetricId[];
 };
 export const metricLabels: Record<MetricId, string> = {
-  messages: "Mesazhe hyrëse", orders: "Porosi të krijuara",
+  messages: "Mesazhe hyrëse", orders: "Porosi të bëra",
   customers: "Klientë të rinj CRM", bookings: "Rezervime të krijuara",
 };
 export const periodLabels: Record<BriefingPeriod, string> = {

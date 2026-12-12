@@ -79,6 +79,7 @@ export const english: Record<string, string> = {
   "Kjo javë": "This week",
   "Mesazhe hyrëse": "Incoming messages",
   "Porosi të krijuara": "Orders created",
+  "Porosi të bëra": "Orders placed",
   "Klientë të rinj CRM": "New CRM customers",
   "Rezervime të krijuara": "Bookings created",
   "Nuk disponohet për momentin": "Currently unavailable",

@@ -1,4 +1,5 @@
 import { authenticatedReadClient } from "@/lib/auth/read-client";
+import { COUNTED_ORDER_STATUSES } from "./analytics/catalog";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { waitingLeadCriteria } from "@/lib/leads/model";
 import { reportingRange, type Briefing, type BriefingPeriod, type MetricId, type Reading } from "./briefing-model";
@@ -61,7 +62,8 @@ export async function loadBriefing(slug: string, period: BriefingPeriod, now = n
     // Unique channel-connection/external_message_id constraints deduplicate inbound retries.
     // created_at means DB recording time, not the provider's event timestamp.
     read("inbox", "inbox", () => count("messages").eq("direction", "inbound").eq("source", "customer")),
-    read("orders", "orders", () => count("orders")),
+    // Orders placed, the shared definition (analytics orders.count, Raportet): draft, failed and awaiting reconciliation apart.
+    read("orders", "orders", () => count("orders").in("status", [...COUNTED_ORDER_STATUSES])),
     read("customers", "customers", () => count("customers")),
     read("bookings", "bookings", () => count("bookings")),
     // Current ownership snapshot, NOT a count of waiting customers or historical handoff events.

@@ -1,7 +1,19 @@
 import type { ChartData } from "@/lib/charts/model";
-/** Daily numbers of one business, as returned by the business_report function. */
-export type ReportDay = { day: string; inbound: number; aiReplies: number; orders: number; bookings: number; customers: number };
-export type ReportMetric = Exclude<keyof ReportDay, "day">;
+/**
+ * Daily numbers of one business, as returned by the business_report function. `orders` follows the report's
+ * `ordersDefinition`: orders placed (confirmed + submitted, the Assistant analytics' orders.count) once
+ * 20261220120000 is applied, every order record created before it. The other order categories stay apart.
+ */
+export type ReportDay = { day: string; inbound: number; aiReplies: number; orders: number; bookings: number; customers: number;
+  ordersAwaitingReconciliation?: number; ordersNotPlaced?: number };
+export type OrdersDefinition = "placed" | "recorded";
+/** The name of the orders a report counts: one label per definition, the same on every page and reply. */
+export const ORDERS_LABEL: Record<OrdersDefinition, string> = { placed: "Porosi të bëra", recorded: "Porosi të krijuara" };
+export const ORDERS_HINT: Record<OrdersDefinition, string> = {
+  placed: "Porositë e konfirmuara ose të përcjella. Draftet, të dështuarat dhe ato në pritje të verifikimit nuk numërohen.",
+  recorded: "Porositë e krijuara, në çdo status.",
+};
+export type ReportMetric = Exclude<keyof ReportDay, "day" | "ordersAwaitingReconciliation" | "ordersNotPlaced">;
 export type MetricSummary = { metric: ReportMetric; total: number; previous: number; change: number | null; days: { day: string; value: number }[] };
 
 export const REPORT_RANGES = [7, 30, 90] as const;
@@ -42,6 +54,6 @@ export function metricChart(summary: MetricSummary, label: string, timezone?: st
   return { title: label, kind, timezone,
     categories: summary.days.map(d => ({ key: d.day, label: shortDate(d.day) })),
     series: [{ key: summary.metric, label, values: summary.days.map(d => d.value) }],
-    note: summary.days.length ? `${summary.days[0].day} – ${summary.days.at(-1)!.day} · ${groupDigits(summary.total)} gjithsej. Numërohen regjistrimet e krijuara, jo pagesat.` : "Asnjë e dhënë në këtë periudhë.",
+    note: summary.days.length ? `${summary.days[0].day} – ${summary.days.at(-1)!.day} · ${groupDigits(summary.total)} gjithsej. Nuk janë pagesa.` : "Asnjë e dhënë në këtë periudhë.",
   };
 }

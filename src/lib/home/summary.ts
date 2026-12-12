@@ -8,7 +8,9 @@ import { loadVisualVersion } from "@/lib/workflows/visual/store";
 import { automaticStatus } from "@/lib/orchestration/automatic-process";
 import { pendingReviewCount } from "@/lib/knowledge/pending-review";
 import { homeModuleSplit } from "./modules";
-import { added, homeRange, money, periodDays, type HomeCard, type HomeMessages, type HomeModuleLink, type HomePeriod } from "./model";
+import { RpcResult } from "@/lib/business-assistant/analytics/result";
+import { COUNTED_ORDER_STATUSES } from "@/lib/business-assistant/analytics/catalog";
+import { added, homeRange, periodDays, placedOrdersCard, type HomeCard, type HomeMessages, type HomeModuleLink, type HomePeriod } from "./model";
 
 type Count = { count: number | null; error: unknown };
 const n = (result: Count) => (result.error || result.count === null ? 0 : result.count);
@@ -80,13 +82,18 @@ export async function loadHomeModules(
         actions: [{ label: "Shto shërbim", href: `${base}/services` }] } };
   })());
   if (on("orders")) cards.push((async () => {
-    const [{ data: rows }, problems] = await Promise.all([
-      db.from("orders").select("total_amount,currency").eq("business_id", id).gte("created_at", range.from).neq("status", "draft").limit(2000),
+    // Orders placed and their value per currency, from the shared SQL (no row limit); failed and awaiting
+    // reconciliation stay an operational count of their own ("kërkojnë kontroll").
+    const [read, problems] = await Promise.all([
+      settings?.timezone ? db.rpc("assistant_analytics", { p_business: id, p_metric: "orders.value", p_from: range.from, p_to: range.tomorrowFrom,
+        p_timezone: settings.timezone, p_group: null, p_filters: {}, p_sort: null, p_limit: 1 }) : null,
       count("orders").in("status", ["failed", "pending_reconciliation"]),
     ]);
-    const value = money(rows ?? []);
-    return { id: "orders", label: "Porositë", icon: moduleRegistry.orders.icon, href: `${base}/orders`, value: rows?.length ?? 0, caption: "porosi në periudhë",
-      detail: value ? `vlera ${value}` : undefined,
+    const parsed = read && !read.error ? RpcResult.safeParse(read.data) : null;
+    const placed = parsed?.success ? placedOrdersCard(parsed.data)
+      : { count: n(await count("orders").in("status", [...COUNTED_ORDER_STATUSES]).gte("created_at", range.from)), value: "" };
+    return { id: "orders", label: "Porositë", icon: moduleRegistry.orders.icon, href: `${base}/orders`, value: placed.count, caption: "porosi të bëra në periudhë",
+      detail: placed.value ? `vlera ${placed.value}` : undefined,
       attention: n(problems) ? { text: `${n(problems)} kërkojnë kontroll`, href: `${base}/orders`, tone: "danger" } : undefined,
       empty: used.has("orders") ? undefined : { text: "Porositë krijohen nga bisedat me klientët ose shtohen nga ti.",
         actions: [{ label: "Hap porositë", href: `${base}/orders` }] } };

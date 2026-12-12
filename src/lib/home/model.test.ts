@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { added, homePeriod, homeRange, money } from "./model";
+import { describe, expect, it } from "vitest";
+import { added, homePeriod, homeRange, money, placedOrdersCard } from "./model";
 
 it("reads the period from the address, today by default", () => {
   expect(homePeriod("7")).toBe("7");
@@ -22,4 +22,16 @@ it("writes added counts and money only when there is something", () => {
   expect(money([{ total_amount: 120, currency: "EUR" }, { total_amount: "64.4", currency: "eur" }, { total_amount: null, currency: "EUR" }, { total_amount: 20, currency: "USD" }]))
     .toBe("184 € · 20 USD");
   expect(money([])).toBe("");
+});
+
+describe("orders card from the shared definition", () => {
+  it("counts orders placed in the database (no row limit), with and without a stated total, and keeps currencies apart", () => {
+    const card = placedOrdersCard({ totals: [{ currency: "ALL", n: 1200, total: 2640000 }, { currency: "EUR", n: 11, total: 363.5 }], gaps: { ordersWithoutValue: 2 } });
+    expect(card.count).toBe(1213);
+    expect(card.value).toBe(`${(2640000).toLocaleString("sq-AL")} Lekë · ${(363.5).toLocaleString("sq-AL", { maximumFractionDigits: 2 })} €`);
+  });
+  it("is zero with no orders, and never invents a currency", () => {
+    expect(placedOrdersCard({ totals: [], gaps: {} })).toEqual({ count: 0, value: "" });
+    expect(placedOrdersCard({ totals: [{ currency: null, n: 1, total: 50 }], gaps: {} }).value).toBe("");
+  });
 });

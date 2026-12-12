@@ -53,3 +53,16 @@ export function money(rows: { total_amount: number | string | null; currency: st
   return [...totals].sort((a, b) => b[1] - a[1])
     .map(([currency, total]) => `${Math.round(total).toLocaleString("sq-AL")} ${symbol(currency)}`).join(" · ");
 }
+
+/**
+ * The orders card from the shared definition (assistant_analytics orders.value, the SQL every Assistant and report path
+ * reads): orders placed (confirmed + submitted) and their stated value per currency, counted in the database instead of
+ * over fetched rows (a read returns at most 1000). An order without a stated total still counts as placed.
+ */
+export function placedOrdersCard(result: { totals: { currency: string | null; n: number; total: number | null }[]; gaps: Record<string, number> }) {
+  const count = result.totals.reduce((sum, t) => sum + t.n, 0) + (result.gaps.ordersWithoutValue ?? 0);
+  const symbol = (currency: string) => (currency === "EUR" ? "€" : currency === "ALL" ? "Lekë" : currency);
+  const value = [...result.totals].filter(t => t.currency && t.total !== null && t.total > 0).sort((a, b) => (b.total ?? 0) - (a.total ?? 0))
+    .map(t => `${(t.total as number).toLocaleString("sq-AL", { maximumFractionDigits: 2 })} ${symbol(t.currency as string)}`).join(" · ");
+  return { count, value };
+}
