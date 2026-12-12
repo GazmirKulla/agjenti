@@ -6,6 +6,8 @@ import { expect, it } from "vitest";
 // Keep action entry points explicit: Turbopack can reject even type-only
 // re-exports that the production Webpack build accepts.
 function invalidExports(text: string): string[] {
+  // Parsing every file of the project took longer than the test limit on the build server.
+  if (!text.includes("use server")) return [];
   const source = ts.createSourceFile("module.ts", text, ts.ScriptTarget.Latest, true);
   const server = source.statements.some(node => ts.isExpressionStatement(node) && ts.isStringLiteral(node.expression) && node.expression.text === "use server");
   if (!server) return [];
