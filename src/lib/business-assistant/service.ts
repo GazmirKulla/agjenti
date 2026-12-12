@@ -250,6 +250,8 @@ type Planning = {
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
+  /** The verified view of an earlier answer the owner changed (Phase 3): its checked analytics arguments, no values. */
+  activeView?: Record<string, unknown>;
 };
 /**
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
@@ -418,7 +420,6 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
   plannerGuides(context, recoveredPlan, planningPreferences);
   // The view of an earlier reply the owner changed (Phase 3), verified; only its checked arguments reach the planner.
   const activeView = ui?.activeView ? await activeViewContext(access.businessId, ui.activeView) : null;
-  if (activeView) context.activeView = activeView;
   await readCapabilities(access, context);
   let pendingWorkflow: Ticket | undefined;
   if (pendingToken) {
@@ -436,7 +437,7 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
   const timezone = access.modules.includes("bookings")
     ? await timezoneFor(access.businessId)
     : defaultSettings.timezone;
-  return { context, selected, selectedForModel, selectedProducts, productSetup, timezone, pendingWorkflow };
+  return { context, selected, selectedForModel, selectedProducts, productSetup, timezone, pendingWorkflow, ...(activeView ? { activeView } : {}) };
 }
 
 /** A workflow draft that failed its checks goes back to the model with the diagnostic, at most twice. */
@@ -483,9 +484,11 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         data: context,
         // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
         readers: readerCatalog(access),
-        // The changed view is given as data.activeView once verified; its signed query never reaches the model.
+        // The changed view is given as activeView, next to the request, once verified; its signed query never reaches the
+        // model. Inside data it lost to the earlier answer in history (live at Zana Store, 2026-12-12).
         uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
         history: planning.history,
+        ...(planning.activeView ? { activeView: planning.activeView } : {}),
         request: text,
         ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
           guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),

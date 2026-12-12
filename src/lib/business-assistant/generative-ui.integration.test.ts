@@ -64,6 +64,7 @@ vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
 vi.mock("@/lib/couriers/shipments", () => ({ readShipment: m.readShipment }));
 
 import { planRequest } from "./service";
+import { signQuery } from "./interaction-descriptor";
 import type { Access } from "./ticket";
 
 const request = new Request("https://agjenti.app/api/business-assistant?slug=zana");
@@ -167,3 +168,27 @@ it("tells the model how many searches are left, not counting a refused repeat", 
   await planRequest(access(), "pyetje", []);
   expect([inputOf(0).searchesLeft, inputOf(1).searchesLeft, inputOf(2).searchesLeft]).toEqual([3, 2, 2]);
 });
+
+it("gives the planner the verified changed view next to the request, not inside data, and never its signature", async () => {
+  // Live at Zana Store (2026-12-12) the view inside data lost to the earlier answer in history; next to the request it is read.
+  vi.stubEnv("ASSISTANT_INTERACTIONS", "on");
+  try {
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(answer("ok"));
+    const query = signQuery(BUSINESS, "an_1234abcd", { metric: "orders.count", period: "this_month", group_by: "day" })!;
+    await planRequest(access(), "Cila ditë pati më shumë porosi?", [], { page: "home", entryPoint: "home", activeView: { dataset: "an_1234abcd", query, change: { period: "last_month" } } } as never);
+    const input = inputOf(0);
+    expect(input.activeView).toMatchObject({ reader: "analytics", args: { metric: "orders.count", period: "last_month", group_by: "day" } });
+    expect(input.data.activeView).toBeUndefined();
+    expect(input.uiContext.activeView).toBeUndefined();
+    expect(JSON.stringify(input)).not.toContain(query.signature);
+    const keys = Object.keys(input);
+    expect(keys.indexOf("activeView")).toBe(keys.indexOf("request") - 1);
+    // Without a view nothing is added.
+    m.model.mockReset();
+    m.model.mockResolvedValueOnce(answer("ok"));
+    await planRequest(access(), "Cila ditë pati më shumë porosi?", [], { page: "home", entryPoint: "home" } as never);
+    expect(inputOf(0).activeView).toBeUndefined();
+  } finally { vi.unstubAllEnvs(); }
+});
+
