@@ -4,4 +4,4 @@ perdorimi: Pjesë e njohurisë që mungon (pjeset/njohuria-qe-mungon.md): zgjedh
 modeli: customer
 kodi: src/lib/orchestration/respond.ts
 ---
-The business owner chose that the customer is told the business will find out.
+This business tells the customer it will find out.
