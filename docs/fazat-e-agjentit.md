@@ -58,6 +58,8 @@ Vendime të pronarit:
 
 “Si shitet” është publikuar më 14 dhjetor, me migrimin e aplikuar: `src/lib/products/selling.ts`, `src/lib/orchestration/selling-policy.ts`, migrimi `20261227120000_product_selling.sql`. Pa zgjedhje të pronarit asgjë nuk ndryshon.
 
+Prova “Do të blejë” (14 dhjetor, mjedisi i testimit): Filiz dhe Lende Drusore kaluan; te Watchmaster pyetja për çmimin i kaloi stafit pa përgjigje. Shkaku: “Me ofertë” bashkë me udhëzimin e tij “Mos shfaq çmime” (3 nga 4; pa udhëzimin 1 nga 4; me “Në dyqan” 0 nga 4).
+
 Shkaqet në motor:
 1. **Emri i zgjedhjes nuk vjen nga një vend i vetëm.** Zana dërgon emrin “Masa” (`external_spec.options[].label`), por kodi i zgjedhjes është `format` për çdo produkt. `variantName` (`src/lib/products/variants.ts`) dhe `otherCurrencyDetails` (`src/lib/agents/business-grounding.ts`) e kërkojnë emrin vetëm te `businesses.product_fields`, që te Zana është bosh: Agjenti merr “format 2: 1200 ALL” dhe thotë “Formatet 2, 4, 6”. `composeSpecChoices` (`order-context.ts`) dhe `order-products.ts` e lexojnë saktë nga produkti. Prekte çdo produkt të lidhur që ka variante, kur `product_fields` nuk e ka atë emër. **Ndrequr në motor më 13 dhjetor (lokalisht, pa publikuar):** `namedChoiceFields` jep emrin nga produkti për Agjentin, Asistentin, porositë dhe panelin.
 2. **Njohuria nuk lidhet me produktin.** `knowledge_entries` nuk ka lidhje me produktin, ndaj përgjigjja e pronarit për një produkt ruhet si njohuri e përgjithshme dhe askush nuk e krahason me përshkrimin (barriera: përmasat, pesha, montimi, çmimi në euro).
