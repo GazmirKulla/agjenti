@@ -156,6 +156,10 @@ test('from the request to the page: a whole test, with a customer, the real agen
     assert.ok(run.cost_usd > 0 && run.cost_usd < 0.1);
     const [order, price] = JSON.parse(sql(`select jsonb_agg(to_jsonb(r) order by position) from agent_test_results r where run_id='${asked.id}';`));
     assert.deepEqual([order.action_outcome, order.detail.problems, order.detail.stored], ['passed', [], { orders: 1, bookings: 0, total: '23.00 EUR' }]);
+    // What the agent created outlives the test's database: a person opens it as the business's test mode.
+    const [kept] = order.detail.created.orders;
+    assert.deepEqual([order.detail.created.orders.length, kept.total, kept.fee, kept.currency, kept.status, kept.customer.name, kept.customer.phone], [1, 23, 3, 'EUR', 'confirmed', 'Arben Prova', '0691234568']);
+    assert.ok(kept.items[0].choices.some(choice => choice.value === 'Lule') && order.detail.created.actions.some(action => action.capability === 'customer.order' && action.point === 'registered'));
     assert.equal(price.action_outcome, 'passed');
     assert.deepEqual([price.detail.problems, price.detail.unanswered], [[], [{ at: 0, cause: 'owner', question: 'Si paguhet porosia?' }]], 'a question left to the staff is noted, and the customer goes on');
     assert.equal(price.detail.transcript.at(-1).from, 'agent');

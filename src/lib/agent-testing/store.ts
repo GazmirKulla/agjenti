@@ -103,6 +103,19 @@ const transcript = z.array(z.object({ from: z.enum(["customer", "agent"]), text:
 /** A conversation that is taking place: whom it waits for now, and what was said so far. */
 export const liveContract = z.array(z.object({ scenarioId: z.string().max(80), waitsFor: z.enum(["customer", "agent", "judge"]), transcript })).max(5);
 export type LiveConversation = z.infer<typeof liveContract>[number];
+const money = z.number().nullable(), short = z.string().max(200).nullable(), at = z.string().max(40);
+/** What the agent left in the test's own database, kept because that database is destroyed with the test. */
+const createdContract = z.object({
+  timezone: z.string().max(60),
+  orders: z.array(z.object({ number: z.number().nullable(), status: z.string().max(40), at, currency: z.string().max(10), total: money, itemsTotal: money, fee: money,
+    items: z.array(z.object({ name: short, quantity: z.number(), amount: money, choices: z.array(z.object({ label: z.string().max(80), value: z.string().max(500) })).max(40) })).max(20),
+    customer: z.object({ name: short, phone: short }), method: short, payment: short, delivery: z.record(z.string(), z.string().max(500)), note: z.string().max(500).nullable() })).max(10),
+  bookings: z.array(z.object({ service: z.string().max(200), customer: z.string().max(200), contact: short, note: z.string().max(500).nullable(), startsAt: at, endsAt: at, status: z.string().max(40) })).max(10),
+  questions: z.array(z.object({ question: z.string().max(500), status: z.string().max(40), at })).max(20),
+  actions: z.array(z.object({ capability: z.string().max(80), point: z.string().max(40), outcome: z.string().max(20), reason: z.string().max(80).nullable(), at })).max(120),
+});
+export type Created = z.infer<typeof createdContract>;
+
 export const detailContract = z.object({
   title: z.string().max(200), transcript,
   problems: z.array(z.string().max(120)).max(20),
@@ -112,6 +125,8 @@ export const detailContract = z.object({
   reason: z.string().max(120).optional(),
   /** Customer messages without an answer: the place in the transcript, the cause and the question left to the owner. */
   unanswered: z.array(z.object({ at: z.number().int().nonnegative(), cause: z.string().max(40), question: z.string().max(500).optional() })).max(40).optional(),
+  /** Absent in tests run before it was kept. Unreadable records never cost the result of the conversation. */
+  created: createdContract.optional().catch(undefined),
 });
 export type TestDetail = z.infer<typeof detailContract>;
 export type TestResult = { scenarioId: string; action: "passed" | "failed" | "not_judged"; conversation: "passed" | "failed" | "needs_person" | "not_judged"; costUsd: number; detail: TestDetail };
@@ -120,7 +135,7 @@ export type TestResult = { scenarioId: string; action: "passed" | "failed" | "no
 export type Sameness = { model: string | null; differences: Difference[]; otherCode: boolean };
 export const sameness = (content: Snapshot, runnerCommit: string | null = null): Sameness => {
   const published = process.env.SOURCE_COMMIT?.slice(0, 8);
-  return { model: content.models?.customer ?? null, differences: differences(content), otherCode: Boolean(published && runnerCommit && /^[0-9a-f]{8}$/.test(published) && !runnerCommit.startsWith(published)) };
+  return { model: content.models?.customer ?? null, differences: differences(content), otherCode: Boolean(published && runnerCommit && [published, runnerCommit].every(commit => /^[0-9a-f]{8}$/.test(commit)) && runnerCommit !== published) };
 };
 
 export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; groups: Record<string, Group>; results: TestResult[]; live: LiveConversation[]; same: Sameness } | null> {

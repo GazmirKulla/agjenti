@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { LiveConversation, TestResult } from "@/lib/agent-testing/store";
 import type { Group } from "@/lib/agent-testing/scenarios";
 import { ACTION, CONVERSATION, GROUP, GROUP_ORDER, errorText, problemText, usd } from "./labels";
@@ -15,18 +15,17 @@ const effects = (value: { orders: number; bookings: number; total: string | null
 const SILENT: Record<string, string> = { owner: "Pa përgjigje: agjenti pret stafin", staff: "Pa përgjigje: biseda i ka kaluar stafit", failed: "Pa përgjigje: agjenti nuk ia doli", uncertain: "Nuk dihet nëse përgjigjja arriti" };
 
 /** The conversations of a test: on the left by kind, on the right the one that is read. */
-export function Conversations({ entries }: { entries: Entry[] }) {
-  const [picked, setPicked] = useState<string | null>(null);
+export function Conversations({ entries, picked, pick }: { entries: Entry[]; picked: string | null; pick: (id: string | null) => void }) {
   // Until a person picks one: the first that takes place now, then the first that needs reading.
   const shown = entries.find(item => item.id === picked) ?? entries.find(item => item.live?.transcript.length) ?? entries.find(item => item.state === "bad") ?? entries.find(item => item.state === "staff") ?? entries.find(item => item.result) ?? entries[0];
   return <div className={s.frame}><div className={s.split} data-reading={picked ? "true" : undefined}>
     <nav className={s.list} aria-label="Bisedat e testit">{GROUP_ORDER.map(group => {
       const items = entries.filter(item => item.group === group), ended = items.filter(item => item.result);
       return items.length > 0 && <section key={group}><h3 className={s.group}>{GROUP[group]}<small>{ended.length ? `${ended.filter(item => item.state === "good").length} / ${items.length}` : items.length}</small></h3>
-        <ul>{items.map(item => <li key={item.id}><button type="button" className={s.item} aria-current={item.id === shown?.id || undefined} onClick={() => setPicked(item.id)}>
+        <ul>{items.map(item => <li key={item.id}><button type="button" className={s.item} aria-current={item.id === shown?.id || undefined} onClick={() => pick(item.id)}>
           <span className={s.mark} data-state={item.state} aria-hidden="true">{MARK[item.state]}</span><span className={s.title}>{item.title}<small>{item.note}</small></span></button></li>)}</ul></section>;
     })}</nav>
-    {shown && <Reading key={shown.id} entry={shown} back={() => setPicked(null)} />}
+    {shown && <Reading key={shown.id} entry={shown} back={() => pick(null)} />}
   </div></div>;
 }
 

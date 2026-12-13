@@ -52,3 +52,16 @@
   .split[data-reading] .reading { display: flex; }
   .back { display: inline-flex; }
 }
+
+/* The data of a test. */
+.records { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.record { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--ui-control-radius, 10px); background: var(--surface); }
+.record h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.items { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.items li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.items li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.items li > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+.items small { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+.items time { color: var(--ink-muted); font-size: 12px; }
+.items [data-outcome="failure"] small { color: var(--danger); }
+.open { justify-self: start; max-width: 100%; height: auto; white-space: normal; text-align: left; }

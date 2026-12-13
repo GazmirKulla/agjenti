@@ -1,6 +1,7 @@
 // One test of one business: its approved configuration in a disposable environment, the real application, and an
 // invented customer per scenario. The action is compared with the database by code; the conversation is read by the judge.
 import { destroy, literal, provision, query } from './environment.mjs';
+import { createdRecords } from './created-records.mjs';
 import { judgeConversation } from './conversation-judge.mjs';
 import { judgeThrough } from './real-model.mjs';
 import { importSnapshot } from './snapshot-store.mjs';
@@ -74,7 +75,7 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       const stored = () => JSON.parse(sql(`select json_build_object('orders',(select count(*) from orders where conversation_id in ${of}),
         'bookings',(select count(*) from bookings where status<>'cancelled' and conversation_id in ${of}),
         'total',(select string_agg(total_amount::numeric(12,2)||' '||currency,', ') from orders where conversation_id in ${of}));`));
-      const withStaff = () => sql(`select (exists(select 1 from capability_events where capability='customer.escalation' and point in ('handed_off','notified') and conversation_id in ${of}) or exists(select 1 from workflow_inbound_queue where handoff_requested and conversation_id in ${of}))::text;`) === 'true';
+      const withStaff = () => sql(`select (exists(select 1 from capability_events where capability in ('customer.escalation','customer.handoff') and point in ('handed_off','notified') and conversation_id in ${of}) or exists(select 1 from workflow_inbound_queue where handoff_requested and conversation_id in ${of}))::text;`) === 'true';
       const say = async text => {
         const before = stack.provider.sends.filter(item => item.to === person).length;
         transcript.push({ from: 'customer', text });
@@ -122,9 +123,12 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       phase('judge');
       const read = unusable ? { outcome: 'not_judged', reason: unusable, criteria: [] }
         : await judgeConversation({ setup: facts, transcript: transcript.map(({ from, text }) => `${from === 'customer' ? 'Klienti' : 'Agjenti'}: ${text}`), stored: { orders: now.orders, bookings: now.bookings, total: now.total, ...(left.length ? { leftToStaff: left } : {}) }, ask });
+      // Read last: what the server records after its answer is there by now. Without it the conversation still counts.
+      let created;
+      try { created = createdRecords(sql, of); } catch (error) { log(`${scenario.id}: created_unread ${error.message}`); }
       const result = { scenarioId: scenario.id, action: unusable || stopped ? 'not_judged' : problems.length ? 'failed' : 'passed', conversation: read.outcome, costUsd: Number(conversation.usd.toFixed(6)),
         detail: { title: scenario.title, transcript: transcript.map(({ from, text }) => ({ from, text: text.slice(0, 8000) })), problems: unusable ? [] : problems, criteria: read.criteria.map(c => ({ label: c.label, outcome: c.outcome, evidence: c.evidence.slice(0, 2000), explanation: c.explanation.slice(0, 2000) })),
-          expected, stored: now, ...(unanswered.length ? { unanswered } : {}), ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
+          expected, stored: now, ...(created ? { created } : {}), ...(unanswered.length ? { unanswered } : {}), ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
       log(`${scenario.id}: veprimi ${result.action} ${unusable ?? problems.join(', ')}${left.length ? ` ${left.length} për stafin` : ''} · biseda ${result.conversation} · $${result.costUsd.toFixed(4)}`);
       const goOn = await onResult(result) !== false && !model.stopped;
       open.delete(scenario.id); show();

@@ -1,4 +1,5 @@
 import type { Group } from "@/lib/agent-testing/scenarios";
+import { exitLabel } from "@/lib/tracking/labels";
 import type { Difference } from "@/lib/agent-testing/snapshot";
 import type { TestDetail, TestRun, TestStatus } from "@/lib/agent-testing/store";
 
@@ -19,6 +20,16 @@ export const DIFFERENCE: Record<Difference, string> = {
   live_values: "Vlerat që lexohen drejtpërdrejt nga një faqe interneti nuk lexohen gjatë testit.",
   photos: "Fotot e produkteve nuk shfaqen; në bisedë shënohen si “[foto e produktit]”.",
 };
+/** The exits the health page does not name, because there they are only counted. */
+const EXITS: Record<string, string> = {
+  started: "Nisi", registered: "U regjistrua", collected: "U mblodhën të dhënat", closed: "U mbyll pa u kryer", booked: "U rezervua", requested: "U kërkua", sent: "U dërgua", answered: "U përgjigj",
+  cancelled: "U anulua", moved: "U zhvendos", completed: "U krye", available: "Gjeti orare të lira", no_slots: "Nuk kishte orare të lira", no_booking: "Nuk gjeti rezervim", no_reply: "Nuk duhej përgjigje",
+  notified: "U njoftua stafi", agent_answers: "Vazhdon agjenti", recomposed: "Përgjigjja u rishkrua", recorded: "U regjistrua", queued: "Në radhë", applied: "U zbatua", read: "U lexua", not_read: "Nuk u lexua",
+  value_left_out: "Një vlerë u la jashtë", approval_after_correction: "U konfirmua pas një ndryshimi", candidate_held: "Pret sqarim",
+};
+export const actionText = (point: string, reason: string | null) => EXITS[point] && !reason ? EXITS[point] : EXITS[point] ? `${EXITS[point]}${exitLabel("", reason)}` : exitLabel(point, reason);
+/** What became of a question the agent left to the owner. */
+export const questionText = (status: string) => ({ waiting: "Pret përgjigjen e biznesit", handed_off: "Biseda iu kalua stafit", answered_by_staff: "U përgjigj stafi", resumed: "U përgjigj" })[status] ?? "U mbyll";
 const ERRORS: Record<string, string> = {
   old_page: "Sapo u publikua një version i ri i Agjenti.app. Rifresko faqen dhe vazhdo; një test i nisur nuk ndërpritet.", unavailable: "Serveri nuk u përgjigj. Provo përsëri pas pak.",
   texts_changed: "Biznesi ka tekste të reja. Shikoji dhe miratoji, pastaj nise testin.",
@@ -27,6 +38,8 @@ const ERRORS: Record<string, string> = {
   budget_exhausted: "Testi arriti kufirin e kostos.", call_limit: "Testi arriti numrin më të madh të thirrjeve.", runner_lost: "Shërbimi i testimit u ndal gjatë testit. Ajo që u krye është ruajtur.", runner_error: "Shërbimi i testimit hasi një gabim. Shih regjistrin e tij.",
   import_differs: "Kopja në databazën e testit nuk doli e njëjtë me konfigurimin, ndaj testi nuk u nis. Shkaku është në regjistrin e shërbimit.",
   atest_import_failed: "Kopja e biznesit nuk u fut dot në databazën e testit. Shkaku është në regjistrin e shërbimit; biznesi nuk ka faj.", atest_barrier_unavailable: "Shërbimi i testimit kishte dalje në internet, ndaj refuzoi të nisë.",
+  scenario_unknown: "Shërbimi i testimit (agjenti-test) ka ende kodin e vjetër dhe nuk e njeh këtë test. Te Coolify shtyp Redeploy për agjenti-test, prit të mbarojë dhe nise testin sërish.",
+  snapshot_altered: "Shërbimi i testimit (agjenti-test) ka ende kodin e vjetër dhe nuk e njeh këtë test. Te Coolify shtyp Redeploy për agjenti-test, prit të mbarojë dhe nise testin sërish.",
   no_reply: "Nuk pati përgjigje për të gjykuar.",
   customer_failed: "Klienti i sajuar nuk mundi të vazhdonte; kjo nuk tregon gjë për agjentin.", provider_no_credit: "Llogaria e testit te OpenAI nuk ka më kredit.", provider_key_missing: "Te shërbimi agjenti-test mungon çelësi i OpenAI (ATEST_OPENAI_KEY). Vendose te Coolify dhe rivendose shërbimin.", panel_500: "Rezultati nuk u ruajt dot te paneli.", provider_401: "Çelësi i testit nuk u pranua.", provider_429: "Modeli kufizoi përkohësisht kërkesat. Provoje sërish pas pak.",
 };

@@ -1,8 +1,9 @@
 import type { Group } from "@/lib/agent-testing/scenarios";
 import type { LiveConversation, Sameness, TestResult, TestRun } from "@/lib/agent-testing/store";
 import { Elapsed } from "./client";
-import { Conversations, type Entry } from "./conversations";
+import type { Entry } from "./conversations";
 import { SameAgent } from "./same-agent";
+import { TestData } from "./test-data";
 import { OPEN, STATUS, errorText, good, usd } from "./labels";
 import lab from "../lab.module.css";
 import s from "./progress.module.css";
@@ -39,7 +40,7 @@ export function TestProgress({ run, titles, groups, results, live, same, stop }:
       </dl>
       <SameAgent same={same} />
     </section>
-    <section className={panel}><h2>Bisedat</h2><Conversations entries={run.scenarioIds.map((id): Entry => {
+    <section className={panel}><h2>{run.business} · Test mode</h2><TestData open={open} entries={run.scenarioIds.map((id): Entry => {
       const result = results.find(item => item.scenarioId === id), now = live.find(item => item.scenarioId === id);
       const entry = { id, title: result?.detail.title ?? titles[id] ?? id, group: groups[id] ?? "information" }; // Conversations that no longer exist asked one question each.
       if (result) return { ...entry, ...ended(result), result };
