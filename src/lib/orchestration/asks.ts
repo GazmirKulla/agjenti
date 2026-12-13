@@ -63,17 +63,18 @@ export function applyAskReadings(state: Snapshot, readings: readonly AskReading[
   return { events, created };
 }
 
-/** The reply's dispositions applied to the asks it was given; returns the open asks of this turn it left uncovered. */
-export function applyDispositions(state: Snapshot, dispositions: readonly Disposition[], given: readonly string[], now: number): { events: AskEvent[]; uncovered: number } {
+/** The reply's dispositions applied to the open asks (respond.ts keeps only those it gave the reply, of any turn);
+ * returns how many asks of this message (thisTurn) it left without one. */
+export function applyDispositions(state: Snapshot, dispositions: readonly Disposition[], thisTurn: readonly string[], now: number): { events: AskEvent[]; uncovered: number } {
   const events: AskEvent[] = [];
   for (const { askId, kind } of dispositions) {
-    const ask = (state.asks ?? []).find(a => a.id === askId && given.includes(a.id) && isOpen(a));
+    const ask = (state.asks ?? []).find(a => a.id === askId && isOpen(a));
     if (!ask) continue;
     if (kind === "answered" || kind === "derived") { closeAsk(ask, "answered", now); events.push("answered"); }
     else if (ask.status !== "waiting_owner") { ask.status = "waiting_owner"; events.push("waiting_owner"); }
   }
   const covered = new Set(dispositions.map(d => d.askId));
-  return { events, uncovered: given.filter(id => !covered.has(id)).length };
+  return { events, uncovered: thisTurn.filter(id => !covered.has(id)).length };
 }
 
 /**

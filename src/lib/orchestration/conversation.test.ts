@@ -624,3 +624,46 @@ describe("a test conversation with a question waiting for the owner", () => {
     expect(staffRecords).not.toHaveBeenCalled();
   });
 });
+
+it("holds an agreement the customer made conditional, through a later plain yes, until the reply settles the condition", async () => {
+  fixture.enabled = true;
+  const { automaticGraph, automaticReadiness } = await import("./automatic-process");
+  const { bookingFields } = await import("./booking-definition");
+  const { recordPresentation } = await import("./transition");
+  load.mockResolvedValue({ id: "v", businessId: "business", graph: automaticGraph(automaticReadiness({ modules: ["services", "workflows", "bookings"], orderableProducts: false, bookingCalendar: true, bookableServices: true })) });
+  const { key } = bookingFields("auto_booking");
+  const customer = { serviceId: fixture.serviceId, date: "2026-12-01", time: "15:00", name: "Arta", contact: "0690000000" };
+  const values = Object.entries(customer).map(([name, value]) => ({ fieldId: key(name), value, evidence: name === "serviceId" ? "Konsultë" : value }));
+  slots.mockResolvedValue([{ start: "2026-12-01T15:00:00Z" }]);
+  persist.mockResolvedValue({ booking: { id: "saved", status: "pending", starts_at: "2026-12-01T15:00:00Z", service_name: "Konsultë", sync_status: "local" } });
+  let state = emptyState(), jobId = 1;
+  // Messages are test data only; what they mean is given here as the reading's output (a synthetic, mocked model).
+  async function turn(message: string, observation: Record<string, unknown>) {
+    const revision = state.runtime?.revision ?? 0;
+    interpret.mockResolvedValue({ observation: { revision, needsClarification: false, ...observation } });
+    const answer = await processConversation({ ...params(), state, message, mode: "production", processTransport: { jobId: jobId++, conversationId: "conversation", leaseToken: "lease", revision } });
+    state = answer.nextState;
+    return { notices: compose.mock.lastCall![0].notices as import("./contracts").RuntimeNotice[], events: answer.capabilityEvents ?? [], input: compose.mock.lastCall![0] };
+  }
+  const first = await turn("Rezervo Konsultë 2026-12-01 15:00 Arta 0690000000", { commands: [{ kind: "start", definitionId: "auto_booking", versionId: "v", initialFacts: values, evidence: "Rezervo" }] });
+  const waitId = first.notices.find(n => n.kind === "approval")!.targetId!;
+  const instanceId = state.runtime!.focusId!;
+  state.runtime = recordPresentation(state.runtime!, [waitId], Date.now());
+  const conditional = "Konfirmoj, por vetëm nëse mund të paguaj me kartë";
+  const held = await turn(conditional, { commands: [{ kind: "approve", instanceId, waitId, evidence: "Konfirmoj", conditions: ["vetëm nëse mund të paguaj me kartë"] }] });
+  expect(persist).not.toHaveBeenCalled();
+  expect(held.notices).toContainEqual({ kind: "clarify", instanceId, reason: "condition_open" });
+  expect(held.events).toContainEqual(expect.objectContaining({ capability: "customer.reply", point: "condition_held" }));
+  const condition = state.runtime!.asks!.find(ask => ask.kind === "condition")!;
+  expect(condition).toMatchObject({ status: "open", waitId });
+  expect(held.input.asks).toContainEqual(expect.objectContaining({ id: condition.id, kind: "condition" }));
+  // A plain yes later does not run it while the condition is open.
+  await turn("Ok", { commands: [{ kind: "approve", instanceId, waitId, evidence: "Ok", conditions: [] }] });
+  expect(persist).not.toHaveBeenCalled();
+  // The reply settles the condition (answered from the business's sources); the next yes runs the booking.
+  compose.mockResolvedValueOnce({ reply: "Po, pranojmë kartë.", targetIds: [], responseId: "r", inputTokens: 1, outputTokens: 1, dispositions: [{ askId: condition.id, kind: "answered" }] });
+  await turn("A pranoni kartë?", { commands: [] });
+  expect(state.runtime!.asks!.find(ask => ask.id === condition.id)!.status).toBe("answered");
+  await turn("Atëherë po", { commands: [{ kind: "approve", instanceId, waitId, evidence: "po", conditions: [] }] });
+  expect(persist).toHaveBeenCalledTimes(1);
+});

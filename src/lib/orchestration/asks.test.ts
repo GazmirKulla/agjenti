@@ -66,8 +66,11 @@ describe("asks lifecycle", () => {
     const state = withWait();
     apply(state, [reading({}), reading({ question: "Ngjyra?", evidence: "Confermo l'ordine" })]);
     const result = applyDispositions(state, [{ askId: "ask_t1_1", kind: "answered" }, { askId: "ask_other", kind: "answered" }], ["ask_t1_1", "ask_t1_2"], 2);
+    // An open ask of an earlier turn is closed too; it is not counted as this message's.
+    apply(state, [reading({ question: "Later", evidence: "Confermo" })], 3, "t9");
+    expect(applyDispositions(state, [{ askId: "ask_t1_2", kind: "answered" }], ["ask_t9_1"], 4)).toEqual({ events: ["answered"], uncovered: 1 });
     expect(result).toEqual({ events: ["answered"], uncovered: 1 });
-    expect(applyDispositions(state, [{ askId: "ask_t1_2", kind: "unknown" }], ["ask_t1_2"], 3).events).toEqual(["waiting_owner"]);
+    expect(applyDispositions(state, [{ askId: "ask_t9_1", kind: "unknown" }], ["ask_t9_1"], 5).events).toEqual(["waiting_owner"]);
   });
 
   it("keeps the number of asks bounded", () => {
