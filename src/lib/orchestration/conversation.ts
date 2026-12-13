@@ -312,6 +312,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // Stock questions of this message answered from the count (enough / not enough), at most three, never the count.
   const stockChecks = await Promise.all((state.asks ?? []).filter(ask => turnAskIds.includes(ask.id) && ask.stock).slice(0, 3)
     .map(async ask => ({ askId: ask.id, ...ask.stock!, result: await readStockCheck(params.businessId, ask.stock!.productId, ask.stock!.quantity).catch(() => "unverified" as const) })));
+  if (stockChecks.length) trace?.({ stage: "workflow", label: "Stock checks", data: { results: stockChecks.map(check => check.result) } });
   const capabilityEvents = processCapabilityEvents(startState, state, notices, instance => { try { return definitionFor(state, instance, env); } catch { return undefined; } });
   if (staffStartsLeftOut) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "staff_start_left_out", reason: "no_staff_need" });
   const behavior = await behaviorRead;

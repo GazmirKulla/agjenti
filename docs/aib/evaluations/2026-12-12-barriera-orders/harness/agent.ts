@@ -96,7 +96,7 @@ export async function agentTurn(message: string, state: unknown): Promise<AgentS
       replyDiagnostic: { capture: (stage, value) => { replyDiagnostic.push({ stage, value }); } },
       onTrace: event => {
         trace.push(`${Date.now() - began}ms ${event.stage}:${event.status ?? ""}:${event.label}`
-          + (/Missing knowledge|reply composed|Escalation decided|reply refused|attempt/i.test(event.label) && event.data ? ` ${JSON.stringify(event.data).slice(0, 900)}` : ""));
+          + (/Missing knowledge|reply composed|Escalation decided|reply refused|attempt|Stock checks/i.test(event.label) && event.data ? ` ${JSON.stringify(event.data).slice(0, 900)}` : ""));
         const data = event.data as { usage?: RawUsage } | undefined;
         if (event.stage === "ai" && data?.usage && /observation|reply composed/i.test(event.label)) addUsage(data.usage);
         if (event.stage === "ai" && /observation validated/i.test(event.label)) observation = event.data;
