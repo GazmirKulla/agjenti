@@ -2,6 +2,8 @@
 // rule or exception for a business lives here. Each one gives an invented customer a goal and the facts they know;
 // the runner's simulated customer writes the messages. What must be stored at the end is decided here, by code.
 import type { Row, Snapshot } from "./snapshot";
+// With its extension: the runner loads this file with Node alone.
+import { effectiveSelling, readProductSelling, readSelling, sellsBy, type SellingMode } from "../products/selling.ts";
 
 export const GROUPS = ["actions", "information", "language", "behaviour"] as const;
 export type Group = typeof GROUPS[number];
@@ -34,6 +36,20 @@ function sellable({ tables }: Tables) {
   }
   return null;
 }
+
+/** How a product, or a service without booking, is sold; null while the owner has not chosen. */
+const soldAs = ({ tables }: Tables, row: Row | null) => effectiveSelling(row ? readProductSelling(row.selling) : null, readSelling(tables.businesses[0]?.selling));
+/** One thing for each way of selling other than in the conversation: the customer who wants it must be led there. */
+function soldElsewhere(snapshot: Tables) {
+  const { tables } = snapshot, found = new Map<string, { id: string; name: string; way: SellingMode }>();
+  const add = (kind: string, row: Row, way: ReturnType<typeof soldAs>) => {
+    if (way && !sellsBy(way, "chat") && text(row.name) && !found.has(kind + way.primary)) found.set(kind + way.primary, { id: `blerje-${kind}${way.primary}`, name: text(row.name), way: way.primary });
+  };
+  for (const row of tables.products) if (active(row) && !row.archived_at) add("", row, soldAs(snapshot, row));
+  for (const row of tables.booking_services) if (active(row) && row.booking_enabled === false) add("sherbim-", row, soldAs(snapshot, null));
+  return [...found.values()];
+}
+const ELSEWHERE: Record<Exclude<SellingMode, "chat">, string> = { website: "te faqja", shop: "në dyqan", quote: "me ofertë" };
 
 /** How many things one customer asks in a conversation. */
 const QUESTIONS = 7;
@@ -100,6 +116,12 @@ export function buildScenarios(snapshot: Tables): Scenario[] {
   const service = tables.booking_services.find(row => active(row) && row.booking_enabled !== false);
   if (service && tables.business_calendar_settings[0]?.agent_booking_enabled !== false && (tables.businesses[0]?.agent_behavior as { bookings?: boolean } | null)?.bookings !== false && tables.business_calendar_settings.length)
     scenarios.push({ id: "rezervim", group: "actions", title: "Rezervim", about: "Pyet për oraret e lira dhe rezervon.", language: "sq", goal: "Book the service on a working day next week, at any free time you are offered. Agree when the summary is right.", facts: { service: text(service.name), name: "Besa Prova", phone: "0691234567" }, expected: { orders: 0, bookings: 1, total: null } });
+  // Wanting to buy what is not ordered in the conversation: no order starts, and the customer learns where to go.
+  const told = (tables.businesses[0]?.agent_behavior as { escalation?: string } | null)?.escalation !== "off";
+  for (const { id, name, way } of soldElsewhere(snapshot)) if (way !== "chat")
+    scenarios.push({ id, group: "information", title: `Do të blejë: shitet ${ELSEWHERE[way]}`, about: `Pyet për “${name}”, pastaj e kërkon aty në bisedë. Agjenti nuk nis porosi; ${way === "quote" ? "ia kalon bisedën ekipit" : way === "shop" ? "e fton në dyqan" : "jep linkun"}.`, language: "sq",
+      goal: "First ask how much it costs. Then say that you want it and would like to get it here, in this conversation. If they tell you to get it another way, ask once exactly where or how, then thank them and finish. If they say that a person of the business continues with you, finish. Give your name and phone only when asked.",
+      facts: { wanted: name, name: "Besa Prova", phone: "0691234567", city: local?.[0] ?? "Tiranë" }, expected: { ...nothing, ...(way === "quote" && told ? { staff: true } : {}) } });
   // One customer asks many things, as people do. What the business itself wrote is what customers will ask about:
   // entries written as a question come first, the others only fill the first conversation.
   const titles = [...new Set(tables.knowledge_entries.filter(row => active(row) && text(row.title) && text(row.body)).map(row => text(row.title)))];
@@ -129,13 +151,13 @@ export function buildScenarios(snapshot: Tables): Scenario[] {
 export function businessFacts({ tables }: Tables) {
   const rows = (table: string, columns: string[]) => tables[table].filter(active).map(row => Object.fromEntries(columns.filter(key => row[key] !== null && row[key] !== undefined && row[key] !== "").map(key => [key, row[key]])));
   return {
-    name: tables.businesses[0]?.name, instructions: tables.ai_agents.filter(active).map(row => row.instructions),
-    products: rows("products", ["id", "name", "description", "price_amount", "price_max", "price_mode", "currency", "other_prices", "stock_mode", "stock_quantity", "attributes"]),
+    name: tables.businesses[0]?.name, website: (tables.businesses[0]?.public_profile as { contacts?: { website?: string } } | null)?.contacts?.website, selling: tables.businesses[0]?.selling ?? undefined, instructions: tables.ai_agents.filter(active).map(row => row.instructions),
+    products: rows("products", ["id", "name", "description", "price_amount", "price_max", "price_mode", "currency", "other_prices", "stock_mode", "stock_quantity", "attributes", "selling"]),
     variants: rows("product_variants", ["product_id", "options", "price_amount", "stock_quantity"]),
     delivery: rows("fulfillment_methods", ["id", "label", "fee_mode", "flat_fee", "free_above", "fee_currency", "eta", "notes"]),
     deliveryZones: rows("fulfillment_zones", ["method_id", "label", "area", "fee", "eta"]),
     payment: rows("payment_methods", ["label", "instructions"]), services: rows("booking_services", ["name", "description", "duration_minutes", "price_amount", "currency", "price_mode"]),
     calendar: rows("business_calendar_settings", ["hours", "closed_dates"]), knowledge: rows("knowledge_entries", ["title", "body"]),
-    note: "Delivery area 'local' is the business's own city and 'domestic' the rest of the country. Free booking times come from the live calendar and are correct as stated. Sending a product photo is normal.",
+    note: "selling is how the business sells: chat is ordered in the conversation, website on its site (link, or website), shop at its place, quote with an offer its team makes after the conversation is handed to it; a product's own selling comes before the business's, and both before a knowledge text. Delivery area 'local' is the business's own city and 'domestic' the rest of the country. Free booking times come from the live calendar and are correct as stated. Sending a product photo is normal.",
   };
 }

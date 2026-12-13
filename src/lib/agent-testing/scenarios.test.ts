@@ -14,3 +14,14 @@ it("compares nothing when there is one product, and leaves out what is not on sa
   expect(explaining([{ id: "a", name: "Dërrasa", price_mode: "request" }, { id: "b", name: "E vjetër", is_active: false }])!.facts.topics).not.toContain("differs");
   expect(explaining([])).toBeUndefined();
 });
+it("sends a customer who wants to buy what is not ordered in the conversation, once for each way it is sold", () => {
+  const test = (business: Record<string, unknown>, products: Record<string, unknown>[], services: Record<string, unknown>[] = []) => {
+    const all = tables(products) as { tables: Record<string, unknown[]> };
+    return buildScenarios({ tables: { ...all.tables, businesses: [business], booking_services: services } } as never).filter(item => item.id.startsWith("blerje-"));
+  };
+  const products = [{ id: "a", name: "Dërrasa" }, { id: "b", name: "Tavolina" }, { id: "c", name: "Porta", selling: { primary: "quote" } }, { id: "d", name: "Llaku", selling: { primary: "chat" } }];
+  expect(test({ selling: { primary: "shop" } }, products).map(item => [item.id, item.facts.wanted, item.expected.orders, item.expected.staff])).toEqual([["blerje-shop", "Dërrasa", 0, undefined], ["blerje-quote", "Porta", 0, true]]);
+  expect(test({ selling: { primary: "quote" }, agent_behavior: { escalation: "off" } }, [], [{ id: "s", name: "Riparim", booking_enabled: false }, { id: "t", name: "Takim" }]).map(item => [item.id, item.expected.staff])).toEqual([["blerje-sherbim-quote", undefined]]);
+  expect(test({ selling: { primary: "website", secondary: "chat" } }, [{ id: "a", name: "Dërrasa" }])).toEqual([]);
+  expect(test({}, [{ id: "a", name: "Dërrasa" }])).toEqual([]);
+});
