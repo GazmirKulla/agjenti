@@ -1,6 +1,6 @@
 # HANDOVER — Agent Core: përmirësimi inkremental (Alt 1)
 
-Përditësuar: 2026-12-13, checkpoint 6 (Final Engineering Review; konsumi javor 94%). Branch-i: `d3bd6684`.
+Përditësuar: 2026-12-13, checkpoint 7 (analiza e feature flag-ut; konsumi javor 94%). Branch-i: `d3bd6684`.
 
 ## Objektivi
 Agent Core sipas Alt 1 (05): lexim → tranzicion determinist → përgjigje; pa thirrje LLM të reja; pa heuristika
@@ -79,6 +79,35 @@ gjuhësore; parazgjedhjet e bizneseve të pandryshuara. P2 kërkon miratim.
   30 729 (+9.9%), skenari `reply.agent-core-p1` te `effective-prompts`. Output-i i modelit shton `asks`,
   `conditions`, `claims`, `dispositions` (pa matje tokenash).
 - **UI:** s'u verifikua vizualisht (faqja kërkon sesion dhe databazë); build-i dhe typecheck kalojnë.
+
+## Analiza: feature flag për integrimin në main (13.12, pa implementim)
+**Përfundimi:** i realizueshëm pastër, pa dy arkitektura: e njëjta rrjedhë, me pjesë kontrate/prompt-i që ngarkohen
+vetëm kur flag-u është ON. **Kërkon një migrim** (s'u bë: jashtë autorizimit të kësaj kërkese) dhe ≈ 1 sesion pune.
+
+**Ruajtja e flag-ut (pa redeploy):** modeli ekzistues i çelësave për biznes (`reference-features.ts`,
+`20261216120000_instagram_references.sql`): kolonë `businesses.agent_core_v2 boolean not null default false`, trigger
+roje që lejon ndryshimin vetëm nga funksioni admin, funksion admin që regjistron ndryshimin, kartë te Bizneset → Lejet
+(`feature-switches.ts`). Leximi që dështon = OFF. Rikthimi: admini e fik; efekt nga mesazhi i radhës.
+Alternativa pa migrim (lista biznesesh në env) kërkon redeploy → s'plotëson kërkesën.
+
+**Çfarë duhet të mbulojë flag-u (të gjitha ndryshimet model-facing të branch-it):**
+| Ndryshimi | OFF (si main sot) | ON |
+|---|---|---|
+| P0-4 projeksioni i fushave | `fields: d.fields`, fjalia e vjetër te leximi | `readOnlyFields` + fjalia e re |
+| P0-1 tekstet e njohurisë që mungon | `prit/njofto/pergjigja` të vjetra | variantet e reja (3 skedarë të vegjël, të përkohshëm) |
+| P1-1/P1-2 `asks`, `approve.conditions`, `stock` | skema e leximit pa këto fusha (`observationZod` bazë) | `observationZod.extend(...)` si `visualRequestZod`; paragrafi i asks si pjesë prompt-i |
+| P0-5 `turnOutcome`/`claims` | s'kalohen te përgjigjja | kalohen (`AGENT_ENFORCE_CLAIMS` mbetet i veçantë) |
+| `today`, `stockChecks`, `openAsks` te përgjigjja | s'kalohen | kalohen |
+| P1-3/P1-4 `answerPolicy` | s'kalohet; kartat e cilësimeve të fshehura | kalohet; kartat shfaqen |
+| P1-5 `staff_unconfirmed` | s'shtohet | shtohet |
+| P1-6 fokusi, `p_gap.more` | joaktive (pa asks) | aktive |
+
+Logjika e serverit (`asks.ts`, `turn-outcome.ts`, mbajtja me kusht) mbetet e përbashkët; pa asks është joaktive.
+**Kontrolli i pajtueshmërisë me OFF:** `effective-prompts` me OFF duhet të japë manifestin identik me main-in aktual
+(hash për hash) → provë deterministe që instruksionet dhe skema e modelit s'ndryshojnë; me ON, skenarët e P1.
+**Contract (më vonë):** pas provës live, ON bëhet parazgjedhje, pastaj hiqen variantet e vjetra dhe kolona.
+
+**Për ta nisur:** miratim për migrimin e kolonës/trigger-it/funksionit admin dhe një sesion me kuotë.
 
 ## Hapi i saktë i radhës
 1. Verifiko deploy-in në Vercel.
