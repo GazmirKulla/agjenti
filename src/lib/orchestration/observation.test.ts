@@ -23,6 +23,25 @@ describe("semantic observation boundary", () => {
     expect(observationContext(state, env, { progress })).toMatchObject({ progress });
     expect(observationContext(state, env, { progress: { refusedReadingsInARow: 0, questionsWaitingForOwner: ["A ka garanci?"] } }).progress?.questionsWaitingForOwner).toEqual(["A ka garanci?"]);
   });
+  it("shows the business's own fields to the reading as read-only, apart from the fields the customer fills", () => {
+    // An order with two fields labelled alike: the line's quantity is the server's, the customer's answer is order_quantity.
+    const definition: ProcessDefinition = { id: "order", versionId: "v1", businessId: "b", name: "Order", purpose: "Order a product", offerPolicy: "on_request",
+      entry: "qty", fields: [
+        { id: "line_quantity", source: "server", subject: "order", label: "Quantity", type: "number", required: true },
+        { id: "order_quantity", subject: "order", label: "Quantity", type: "number", required: true }],
+      steps: [{ id: "qty", kind: "collect", fieldId: "order_quantity", next: "done" }, { id: "done", kind: "end", label: "Saved" }] };
+    const env: Environment = { mode: "test", now: 0, definitions: [definition], startableVersionIds: new Set(["v1"]), tools: [], promptTtlMs: 1000, id: () => "instance" };
+    const context = observationContext(initialSnapshot("b", "c", "test"), env);
+    expect(context.processes[0].fields.map(field => field.id)).toEqual(["order_quantity"]);
+    expect(context.processes[0].readOnlyFields).toEqual([{ id: "line_quantity", label: "Quantity", type: "number" }]);
+    const started = transitionCustomer(initialSnapshot("b", "c", "test"), { id: "e", businessId: "b", conversationId: "c", actor: "customer", message: "I want to order" }, parseObservation({
+      revision: 0, needsClarification: false, commands: [{ kind: "start", definitionId: "order", versionId: "v1", evidence: "I want to order", initialFacts: [] }],
+    }), env);
+    const instance = observationContext(started.state, env).instances[0] as { fields: { id: string }[]; readOnlyFields?: unknown };
+    expect(instance.fields.map(field => field.id)).toEqual(["order_quantity"]);
+    expect(instance.readOnlyFields).toEqual([{ id: "line_quantity", label: "Quantity", type: "number" }]);
+  });
+
   it("includes the entire pending custom field schema before any value has been saved", () => {
     const definition: ProcessDefinition = { id: "inquiry", versionId: "v1", businessId: "b", name: "Inquiry", purpose: "Collect a business contact", offerPolicy: "when_relevant",
       entry: "email", fields: [{ id: "email_registration", subject: "organization", label: "Registration email", type: "email", required: true }],
