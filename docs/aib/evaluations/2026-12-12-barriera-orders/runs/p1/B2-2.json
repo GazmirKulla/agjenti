@@ -1,0 +1,185 @@
+{
+ "case": {
+  "id": "B2-2",
+  "group": "B2",
+  "lang": "en",
+  "turns": [
+   {
+    "message": "Do you have 50 of them?",
+    "gold": {
+     "asks": [
+      "info"
+     ],
+     "stock": "not_enough"
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "Do you have 50 of them?",
+   "step": {
+    "reply": "Përshëndetje!\n\nNuk ka 50 copë në dispozicion për Barrierë Parkimi.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [],
+    "refused": [],
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": false,
+     "interest": {
+      "kind": "availability",
+      "summary": "Interested in the availability of 50 Barrierë Parkimi units.",
+      "evidence": "Do you have 50 of them?"
+     },
+     "asks": [
+      {
+       "kind": "info",
+       "question": "Whether 50 Barrierë Parkimi units are available",
+       "evidence": "Do you have 50 of them?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": {
+        "productId": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+        "quantity": 50
+       }
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_00d8c3ec8f8d9bb1016b1e55f0e1f487d2b01fd718e457a999",
+     "usage": {
+      "input_tokens": 12923,
+      "output_tokens": 329
+     }
+    },
+    "trace": [
+     "2693ms overview::Process runtime v4",
+     "2893ms context::Agent configuration read",
+     "2894ms context::Business profile in reply context",
+     "2894ms context::Knowledge in reply context",
+     "2894ms tools::Process business sources loaded",
+     "6209ms ai::Process observation validated",
+     "6273ms workflow::Stock checks {\"results\":[\"not_enough\"]}",
+     "6377ms tools:success:loadCatalogs",
+     "9803ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "9803ms workflow::Process checkpoint prepared",
+     "9803ms ai::Process reply composed {\"responseId\":\"resp_088c4eaf887bd3f6016b1e55f4549087d2bc3dfbda3b8d8af3\",\"usage\":{\"input_tokens\":11021,\"output_tokens\":326,\"total_tokens\":11347}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "77848204-6623-4d04-89f4-a6db19468015",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "Do you have 50 of them?",
+        "at": 1797150199637
+       },
+       {
+        "role": "assistant",
+        "content": "Përshëndetje!\n\nNuk ka 50 copë në dispozicion për Barrierë Parkimi.",
+        "at": 1797150199637
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_2a9adc64-ae9a-4178-bf22-51033e60a2d3_1",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150192728,
+        "stock": {
+         "productId": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "quantity": 50
+        },
+        "closedAt": 1797150192728
+       }
+      ],
+      "catalogPresentation": {
+       "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+       "kind": "product",
+       "sourceTurn": "8f62a723-e1f3-4717-85bb-c8b44256a9db",
+       "expiresAt": 1797151099637,
+       "replyDigest": "e2ffcb1bc8171343c21901534a62662c7d843170a466b1a2b31f6ce62ca7287d",
+       "entities": [
+        {
+         "id": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "displayOrder": 1
+        }
+       ]
+      },
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "Do you have 50 of them?",
+       "at": 1797150199637
+      },
+      {
+       "role": "assistant",
+       "content": "Përshëndetje!\n\nNuk ka 50 copë në dispozicion për Barrierë Parkimi.",
+       "at": 1797150199637
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"Do you have 50 of them?\",\"language\":\"Anglisht\"},\"morePhotos\":null,\"unanswered\":null,\"greeting\":\"Përshëndetje!\",\"answer\":\"Nuk ka 50 copë në dispozicion për [[product:b04dd0a4-43c1-497e-84b9-cff937cba676]].\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_2a9adc64-ae9a-4178-bf22-51033e60a2d3_1\",\"kind\":\"answered\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "Do you have 50 of them?",
+        "language": "Anglisht"
+       },
+       "morePhotos": null,
+       "unanswered": null,
+       "greeting": "Përshëndetje!",
+       "answer": "Nuk ka 50 copë në dispozicion për [[product:b04dd0a4-43c1-497e-84b9-cff937cba676]].",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_2a9adc64-ae9a-4178-bf22-51033e60a2d3_1",
+         "kind": "answered"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "Përshëndetje!\n\nNuk ka 50 copë në dispozicion për Barrierë Parkimi."
+     }
+    ],
+    "events": [],
+    "usage": {
+     "calls": 2,
+     "input": 23944,
+     "cached": 0,
+     "output": 655,
+     "ms": 9871
+    }
+   }
+  }
+ ]
+}

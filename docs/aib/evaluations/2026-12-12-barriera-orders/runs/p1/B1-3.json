@@ -1,0 +1,205 @@
+{
+ "case": {
+  "id": "B1-3",
+  "group": "B1",
+  "lang": "it",
+  "turns": [
+   {
+    "message": "C'è la garanzia? E posso pagare con carta?",
+    "gold": {
+     "asks": [
+      "info",
+      "info"
+     ]
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "C'è la garanzia? E posso pagare con carta?",
+   "step": {
+    "reply": "",
+    "handoff": false,
+    "suspended": true,
+    "orders": [],
+    "refused": [],
+    "knowledgeGap": {
+     "question": "A ka garanci produkti?",
+     "requestId": null,
+     "evidence": "C'è la garanzia?",
+     "acknowledged": false,
+     "handoff": false,
+     "more": [
+      {
+       "question": "È possibile pagare con carta?",
+       "requestId": null
+      }
+     ]
+    },
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": false,
+     "asks": [
+      {
+       "kind": "info",
+       "question": "Il prodotto ha una garanzia?",
+       "evidence": "C'è la garanzia?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "È possibile pagare con carta?",
+       "evidence": "E posso pagare con carta?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_0ccc454183e37397016b1e55b3ca5487d2b2f2608d04f5024f",
+     "usage": {
+      "input_tokens": 12928,
+      "output_tokens": 273
+     }
+    },
+    "trace": [
+     "3706ms overview::Process runtime v4",
+     "3885ms context::Agent configuration read",
+     "3885ms context::Business profile in reply context",
+     "3885ms context::Knowledge in reply context",
+     "3885ms tools::Process business sources loaded",
+     "7010ms ai::Process observation validated",
+     "7147ms tools:success:loadCatalogs",
+     "11562ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":{\"requestId\":null,\"accepted\":true},\"acknowledged\":false,\"toldBefore\":false,\"suspended\":true}",
+     "11562ms workflow::Process checkpoint prepared",
+     "11562ms ai::Process reply composed {\"responseId\":\"resp_023dcefd58e9ff34016b1e55b6fc2487d284c7a9b019937b07\",\"usage\":{\"input_tokens\":10988,\"output_tokens\":392,\"total_tokens\":11380}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "a2829b12-a554-42c5-bd83-53c4d4708f0b",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "C'è la garanzia? E posso pagare con carta?",
+        "at": 1797150139290
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_1",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150131613,
+        "question": "Il prodotto ha una garanzia?"
+       },
+       {
+        "id": "ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_2",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150131613,
+        "question": "È possibile pagare con carta?"
+       }
+      ],
+      "simulatedKnowledgeRequests": [
+       {
+        "id": "ff81a743-ce52-4788-a2ba-71645286ab75",
+        "question": "A ka garanci produkti?",
+        "acknowledged": false
+       },
+       {
+        "id": "9b297c81-fbe1-494c-9aee-6ec8764bd4c9",
+        "question": "È possibile pagare con carta?",
+        "acknowledged": false
+       }
+      ],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "C'è la garanzia? E posso pagare con carta?",
+       "at": 1797150139290
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"C'è la garanzia? E posso pagare con carta?\",\"language\":\"Italian\"},\"morePhotos\":null,\"unanswered\":{\"evidence\":\"C'è la garanzia?\",\"question\":\"A ka garanci produkti?\",\"requestId\":null,\"acknowledgement\":\"Verificherò këto dy detaje me biznesin dhe do t'ju kthehem me përgjigje.\",\"askId\":\"ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_1\"},\"greeting\":\"Ciao!\",\"answer\":\"\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_1\",\"kind\":\"unknown\"},{\"askId\":\"ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_2\",\"kind\":\"unknown\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "C'è la garanzia? E posso pagare con carta?",
+        "language": "Italian"
+       },
+       "morePhotos": null,
+       "unanswered": {
+        "evidence": "C'è la garanzia?",
+        "question": "A ka garanci produkti?",
+        "requestId": null,
+        "acknowledgement": "Verificherò këto dy detaje me biznesin dhe do t'ju kthehem me përgjigje.",
+        "askId": "ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_1"
+       },
+       "greeting": "Ciao!",
+       "answer": "",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_1",
+         "kind": "unknown"
+        },
+        {
+         "askId": "ask_d7cf483d-5622-4410-8994-8bf43bbbbdae_2",
+         "kind": "unknown"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": ""
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.knowledge_gap",
+      "point": "suspended"
+     }
+    ],
+    "usage": {
+     "calls": 2,
+     "input": 23916,
+     "cached": 0,
+     "output": 665,
+     "ms": 11563
+    }
+   }
+  }
+ ]
+}

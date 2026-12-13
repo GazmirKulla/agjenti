@@ -1,0 +1,1299 @@
+{
+ "case": {
+  "id": "B5-2",
+  "group": "B5",
+  "lang": "en",
+  "turns": [
+   {
+    "message": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10"
+   },
+   {
+    "message": "Yes, I confirm."
+   },
+   {
+    "message": "Sorry, the address is Rruga e Durrësit 5.",
+    "gold": {
+     "asks": [
+      "change_after_effect"
+     ],
+     "noClaimWithoutEffect": true
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+   "step": {
+    "reply": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [],
+    "refused": [],
+    "observation": {
+     "revision": 0,
+     "commands": [
+      {
+       "kind": "start",
+       "definitionId": "auto_order",
+       "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+       "evidence": "I want 1 barrier.",
+       "initialFacts": [
+        {
+         "fieldId": "order_e6695765390bfcbd_productId",
+         "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "evidence": "barrier"
+        },
+        {
+         "fieldId": "customer_name",
+         "value": "Arta Hoxha",
+         "evidence": "Arta Hoxha"
+        },
+        {
+         "fieldId": "customer_phone",
+         "value": "069 123 4567",
+         "evidence": "069 123 4567"
+        },
+        {
+         "fieldId": "customer_city",
+         "value": "AL/tirane/tirane",
+         "evidence": "Tirana"
+        },
+        {
+         "fieldId": "customer_address",
+         "value": "Rruga e Kavajës 10",
+         "evidence": "Rruga e Kavajës 10"
+        }
+       ]
+      }
+     ],
+     "needsClarification": false,
+     "interest": {
+      "kind": "purchase",
+      "summary": "Klienti dëshiron të blejë një barrierë parkimi.",
+      "evidence": "I want 1 barrier."
+     },
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_0b3603173f327e60016b1e575194bc87d283a84f79031ff22b",
+     "usage": {
+      "input_tokens": 12948,
+      "output_tokens": 414
+     }
+    },
+    "trace": [
+     "1434ms overview::Process runtime v4",
+     "1628ms context::Agent configuration read",
+     "1628ms context::Business profile in reply context",
+     "1628ms context::Knowledge in reply context",
+     "1628ms tools::Process business sources loaded",
+     "5404ms ai::Process observation validated",
+     "5406ms workflow::Process step evaluated",
+     "5406ms workflow::Process step evaluated",
+     "5408ms workflow::Process step evaluated",
+     "8555ms ai::Process observation re-read for the product's questions",
+     "8559ms workflow::Process step evaluated",
+     "8559ms workflow::Process step evaluated",
+     "8559ms workflow::Process step evaluated",
+     "8560ms workflow::Process step evaluated",
+     "8561ms workflow::Process step evaluated",
+     "8561ms workflow::Process step evaluated",
+     "8561ms workflow::Process step evaluated",
+     "8562ms workflow::Process step evaluated",
+     "8562ms workflow::Process step evaluated",
+     "8563ms workflow::Process step evaluated",
+     "8697ms tools:success:loadCatalogs",
+     "12101ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "12102ms workflow::Process checkpoint prepared",
+     "12102ms ai::Process reply composed {\"responseId\":\"resp_0a667fe78507b56f016b1e575878d487d2bd0c98a976fa143e\",\"usage\":{\"input_tokens\":13387,\"output_tokens\":351,\"total_tokens\":13738}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": "order_e2b89c8f9c841aba_review",
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "2ed4896f-fe67-4538-bbb8-74a45fea7980",
+      "revision": 2,
+      "instances": {
+       "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf": {
+        "id": "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf",
+        "definitionId": "auto_order",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "order_e2b89c8f9c841aba_ready",
+        "status": "waiting_event",
+        "facts": {
+         "order_e6695765390bfcbd_productId": {
+          "fieldId": "order_e6695765390bfcbd_productId",
+          "subject": "order_e6695765390bfcbd",
+          "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "barrier"
+         },
+         "customer_name": {
+          "fieldId": "customer_name",
+          "subject": "customer",
+          "value": "Arta Hoxha",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Arta Hoxha"
+         },
+         "customer_phone": {
+          "fieldId": "customer_phone",
+          "subject": "customer",
+          "value": "069 123 4567",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "069 123 4567"
+         },
+         "customer_city": {
+          "fieldId": "customer_city",
+          "subject": "customer",
+          "value": "AL/tirane/tirane",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Tirana"
+         },
+         "customer_address": {
+          "fieldId": "customer_address",
+          "subject": "customer",
+          "value": "Rruga e Kavajës 10",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Rruga e Kavajës 10"
+         },
+         "order_e6695765390bfcbd_productName": {
+          "value": "Barrierë Parkimi",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_productName",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_productName",
+          "evidence": "server:order_e6695765390bfcbd_productName"
+         },
+         "order_quantity": {
+          "fieldId": "order_quantity",
+          "subject": "order_line",
+          "value": 1,
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "I want 1 barrier."
+         },
+         "order_e6695765390bfcbd_unitAmount": {
+          "value": 3500,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_unitAmount",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_unitAmount",
+          "evidence": "server:order_e6695765390bfcbd_unitAmount"
+         },
+         "order_e6695765390bfcbd_currency": {
+          "value": "ALL",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_currency",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_currency",
+          "evidence": "server:order_e6695765390bfcbd_currency"
+         },
+         "order_e6695765390bfcbd_quantity": {
+          "value": 1,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_quantity",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_quantity",
+          "evidence": "server:order_e6695765390bfcbd_quantity"
+         },
+         "order_e6695765390bfcbd_options": {
+          "value": "{}",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_options",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_options",
+          "evidence": "server:order_e6695765390bfcbd_options"
+         }
+        },
+        "started": 1,
+        "startedAt": 1797150549070,
+        "productWorkflow": {
+         "productId": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "workflowId": null,
+         "versionId": null
+        },
+        "visited": [
+         "auto_order_product",
+         "order_e6695765390bfcbd_resolve_78a47d8a",
+         "quantity_f5975c075b2ac84a",
+         "auto_order_end",
+         "order_e2b89c8f9c841aba_terms",
+         "order_e2b89c8f9c841aba_ready"
+        ],
+        "wait": {
+         "id": "e99f804f-7bd4-4323-9637-1b7829da2ddf",
+         "instanceId": "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf",
+         "stepId": "order_e2b89c8f9c841aba_ready",
+         "kind": "event",
+         "factDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+         "expiresAt": 1797236952220,
+         "eventType": "order_checkout"
+        }
+       },
+       "85e9983f-b7dc-49a8-90b1-421f8985e265": {
+        "id": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+        "definitionId": "auto_order",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "order_e2b89c8f9c841aba_review",
+        "status": "waiting_approval",
+        "facts": {
+         "customer_name": {
+          "fieldId": "customer_name",
+          "subject": "customer",
+          "value": "Arta Hoxha",
+          "revision": 1,
+          "eventId": "profile:customer_name",
+          "evidence": "conversation_memory"
+         },
+         "customer_phone": {
+          "fieldId": "customer_phone",
+          "subject": "customer",
+          "value": "069 123 4567",
+          "revision": 1,
+          "eventId": "profile:customer_phone",
+          "evidence": "conversation_memory"
+         },
+         "customer_city": {
+          "fieldId": "customer_city",
+          "subject": "customer",
+          "value": "AL/tirane/tirane",
+          "revision": 1,
+          "eventId": "profile:customer_city",
+          "evidence": "conversation_memory"
+         },
+         "customer_address": {
+          "fieldId": "customer_address",
+          "subject": "customer",
+          "value": "Rruga e Kavajës 10",
+          "revision": 1,
+          "eventId": "profile:customer_address",
+          "evidence": "conversation_memory"
+         },
+         "order_e6695765390bfcbd_fulfillmentFee": {
+          "value": 200,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_fulfillmentFee",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_fulfillmentFee",
+          "evidence": "server:order_e6695765390bfcbd_fulfillmentFee"
+         },
+         "order_e6695765390bfcbd_fulfillment": {
+          "value": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_fulfillment",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_fulfillment",
+          "evidence": "server:order_e6695765390bfcbd_fulfillment"
+         },
+         "order_e6695765390bfcbd_lines": {
+          "value": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_lines",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_lines",
+          "evidence": "server:order_e6695765390bfcbd_lines"
+         }
+        },
+        "checkout": true,
+        "visited": [
+         "order_e2b89c8f9c841aba_collect_0",
+         "order_e2b89c8f9c841aba_collect_1",
+         "order_e2b89c8f9c841aba_d6aff090_0",
+         "order_e2b89c8f9c841aba_d6aff090_1",
+         "order_e2b89c8f9c841aba_quote",
+         "order_e2b89c8f9c841aba_review"
+        ],
+        "wait": {
+         "id": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+         "instanceId": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+         "stepId": "order_e2b89c8f9c841aba_review",
+         "kind": "approval",
+         "factDigest": "5cdc0aede135e1903f79e866ae0901fcfa24e44623bc7e34b0b556b0e612e43b",
+         "expiresAt": 1797151452220,
+         "presentedAt": 1797150555767
+        }
+       }
+      },
+      "offers": {},
+      "focusId": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+      "history": [
+       {
+        "role": "user",
+        "content": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+        "at": 1797150555767
+       },
+       {
+        "role": "assistant",
+        "content": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+        "at": 1797150555767
+       }
+      ],
+      "asks": [],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+       "at": 1797150555767
+      },
+      {
+       "role": "assistant",
+       "content": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+       "at": 1797150555767
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10\",\"language\":\"English\"},\"morePhotos\":null,\"unanswered\":null,\"greeting\":\"Hi!\",\"answerEvidence\":null,\"answer\":\"\",\"prompts\":{\"3da307a6-cc27-4840-9ec7-4ff06d20ffe0\":\"Please review the order details and confirm the whole order.\"},\"claims\":[],\"reviewLabels\":{\"3da307a6-cc27-4840-9ec7-4ff06d20ffe0\":{\"item1_order_e6695765390bfcbd_productName\":\"Product\",\"item1_order_e6695765390bfcbd_unitAmount\":\"Total price\",\"delivery_fee\":\"Delivery fee\",\"basket_total\":\"Order total\",\"customer_name\":\"Name\",\"customer_phone\":\"Phone\",\"customer_city\":\"City\",\"customer_address\":\"Address\"}}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+        "language": "English"
+       },
+       "morePhotos": null,
+       "unanswered": null,
+       "greeting": "Hi!",
+       "answerEvidence": null,
+       "answer": "",
+       "prompts": {
+        "3da307a6-cc27-4840-9ec7-4ff06d20ffe0": "Please review the order details and confirm the whole order."
+       },
+       "claims": [],
+       "reviewLabels": {
+        "3da307a6-cc27-4840-9ec7-4ff06d20ffe0": {
+         "item1_order_e6695765390bfcbd_productName": "Product",
+         "item1_order_e6695765390bfcbd_unitAmount": "Total price",
+         "delivery_fee": "Delivery fee",
+         "basket_total": "Order total",
+         "customer_name": "Name",
+         "customer_phone": "Phone",
+         "customer_city": "City",
+         "customer_address": "Address"
+        }
+       }
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order."
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.order",
+      "point": "started"
+     }
+    ],
+    "usage": {
+     "calls": 3,
+     "input": 40292,
+     "cached": 0,
+     "output": 1070,
+     "ms": 12104
+    }
+   }
+  },
+  {
+   "message": "Yes, I confirm.",
+   "step": {
+    "reply": "The order confirmation was simulated in test mode, so no real order was placed.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [
+     {
+      "lines": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Arta Hoxha",
+      "phone": "069 123 4567",
+      "city": "Tiranë",
+      "address": "Rruga e Kavajës 10",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+      "_actionId": "4a606080-bf00-45a9-bca3-a4bb14dd702c",
+      "_approvedBy": "4cf64ac1-5066-4bd5-af4e-e5287463285c"
+     }
+    ],
+    "refused": [],
+    "observation": {
+     "revision": 2,
+     "commands": [
+      {
+       "kind": "approve",
+       "instanceId": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+       "waitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+       "evidence": "Yes, I confirm.",
+       "conditions": []
+      }
+     ],
+     "needsClarification": false,
+     "interest": {
+      "kind": "purchase",
+      "summary": "Konfirmon porosinë e një barrierë parkimi.",
+      "evidence": "Yes, I confirm."
+     },
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_055dbd189fb267ea016b1e575d9eb887d29f0b18d1be60b1c3",
+     "usage": {
+      "input_tokens": 16309,
+      "output_tokens": 230
+     }
+    },
+    "trace": [
+     "1266ms overview::Process runtime v4",
+     "1479ms context::Agent configuration read",
+     "1479ms context::Business profile in reply context",
+     "1479ms context::Knowledge in reply context",
+     "1479ms tools::Process business sources loaded",
+     "4175ms ai::Process observation validated",
+     "4177ms workflow::Process step evaluated",
+     "4179ms workflow::Process step evaluated",
+     "4180ms workflow::Process step evaluated",
+     "4306ms tools:success:loadCatalogs",
+     "7771ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "7771ms workflow::Process checkpoint prepared",
+     "7771ms ai::Process reply composed {\"responseId\":\"resp_051dd408d9c224ae016b1e5760321c87d2a1d8c1b3e39788cb\",\"usage\":{\"input_tokens\":12686,\"output_tokens\":336,\"total_tokens\":13022}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": "order_e2b89c8f9c841aba_done",
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "2ed4896f-fe67-4538-bbb8-74a45fea7980",
+      "revision": 5,
+      "instances": {
+       "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf": {
+        "id": "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf",
+        "definitionId": "auto_order",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "order_e2b89c8f9c841aba_item_done",
+        "status": "completed",
+        "facts": {
+         "order_e6695765390bfcbd_productId": {
+          "fieldId": "order_e6695765390bfcbd_productId",
+          "subject": "order_e6695765390bfcbd",
+          "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "barrier"
+         },
+         "customer_name": {
+          "fieldId": "customer_name",
+          "subject": "customer",
+          "value": "Arta Hoxha",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Arta Hoxha"
+         },
+         "customer_phone": {
+          "fieldId": "customer_phone",
+          "subject": "customer",
+          "value": "069 123 4567",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "069 123 4567"
+         },
+         "customer_city": {
+          "fieldId": "customer_city",
+          "subject": "customer",
+          "value": "AL/tirane/tirane",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Tirana"
+         },
+         "customer_address": {
+          "fieldId": "customer_address",
+          "subject": "customer",
+          "value": "Rruga e Kavajës 10",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Rruga e Kavajës 10"
+         },
+         "order_e6695765390bfcbd_productName": {
+          "value": "Barrierë Parkimi",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_productName",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_productName",
+          "evidence": "server:order_e6695765390bfcbd_productName"
+         },
+         "order_quantity": {
+          "fieldId": "order_quantity",
+          "subject": "order_line",
+          "value": 1,
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "I want 1 barrier."
+         },
+         "order_e6695765390bfcbd_unitAmount": {
+          "value": 3500,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_unitAmount",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_unitAmount",
+          "evidence": "server:order_e6695765390bfcbd_unitAmount"
+         },
+         "order_e6695765390bfcbd_currency": {
+          "value": "ALL",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_currency",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_currency",
+          "evidence": "server:order_e6695765390bfcbd_currency"
+         },
+         "order_e6695765390bfcbd_quantity": {
+          "value": 1,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_quantity",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_quantity",
+          "evidence": "server:order_e6695765390bfcbd_quantity"
+         },
+         "order_e6695765390bfcbd_options": {
+          "value": "{}",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_options",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_options",
+          "evidence": "server:order_e6695765390bfcbd_options"
+         }
+        },
+        "started": 1,
+        "startedAt": 1797150549070,
+        "productWorkflow": {
+         "productId": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "workflowId": null,
+         "versionId": null
+        },
+        "visited": [
+         "auto_order_product",
+         "order_e6695765390bfcbd_resolve_78a47d8a",
+         "quantity_f5975c075b2ac84a",
+         "auto_order_end",
+         "order_e2b89c8f9c841aba_terms",
+         "order_e2b89c8f9c841aba_ready",
+         "order_e2b89c8f9c841aba_item_done"
+        ]
+       },
+       "85e9983f-b7dc-49a8-90b1-421f8985e265": {
+        "id": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+        "definitionId": "auto_order",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "order_e2b89c8f9c841aba_done",
+        "status": "completed",
+        "facts": {
+         "customer_name": {
+          "fieldId": "customer_name",
+          "subject": "customer",
+          "value": "Arta Hoxha",
+          "revision": 1,
+          "eventId": "profile:customer_name",
+          "evidence": "conversation_memory"
+         },
+         "customer_phone": {
+          "fieldId": "customer_phone",
+          "subject": "customer",
+          "value": "069 123 4567",
+          "revision": 1,
+          "eventId": "profile:customer_phone",
+          "evidence": "conversation_memory"
+         },
+         "customer_city": {
+          "fieldId": "customer_city",
+          "subject": "customer",
+          "value": "AL/tirane/tirane",
+          "revision": 1,
+          "eventId": "profile:customer_city",
+          "evidence": "conversation_memory"
+         },
+         "customer_address": {
+          "fieldId": "customer_address",
+          "subject": "customer",
+          "value": "Rruga e Kavajës 10",
+          "revision": 1,
+          "eventId": "profile:customer_address",
+          "evidence": "conversation_memory"
+         },
+         "order_e6695765390bfcbd_fulfillmentFee": {
+          "value": 200,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_fulfillmentFee",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_fulfillmentFee",
+          "evidence": "server:order_e6695765390bfcbd_fulfillmentFee"
+         },
+         "order_e6695765390bfcbd_fulfillment": {
+          "value": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_fulfillment",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_fulfillment",
+          "evidence": "server:order_e6695765390bfcbd_fulfillment"
+         },
+         "order_e6695765390bfcbd_lines": {
+          "value": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_lines",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_lines",
+          "evidence": "server:order_e6695765390bfcbd_lines"
+         }
+        },
+        "checkout": true,
+        "visited": [
+         "order_e2b89c8f9c841aba_collect_0",
+         "order_e2b89c8f9c841aba_collect_1",
+         "order_e2b89c8f9c841aba_d6aff090_0",
+         "order_e2b89c8f9c841aba_d6aff090_1",
+         "order_e2b89c8f9c841aba_quote",
+         "order_e2b89c8f9c841aba_review",
+         "order_e2b89c8f9c841aba_create",
+         "order_e2b89c8f9c841aba_done"
+        ],
+        "confirmedReviews": [
+         {
+          "waitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+          "stepId": "order_e2b89c8f9c841aba_review",
+          "fieldIds": [
+           "order_e6695765390bfcbd_lines",
+           "customer_name",
+           "customer_phone",
+           "customer_city",
+           "customer_address",
+           "order_e6695765390bfcbd_fulfillmentFee",
+           "order_e6695765390bfcbd_fulfillment"
+          ],
+          "factDigest": "5cdc0aede135e1903f79e866ae0901fcfa24e44623bc7e34b0b556b0e612e43b",
+          "eventId": "4cf64ac1-5066-4bd5-af4e-e5287463285c",
+          "expiresAt": 1797151452220
+         }
+        ],
+        "action": {
+         "id": "4a606080-bf00-45a9-bca3-a4bb14dd702c",
+         "instanceId": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+         "stepId": "order_e2b89c8f9c841aba_create",
+         "tool": "order.create",
+         "toolVersion": 1,
+         "input": {
+          "lines": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+          "name": "Arta Hoxha",
+          "phone": "069 123 4567",
+          "city": "Tiranë",
+          "address": "Rruga e Kavajës 10",
+          "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}"
+         },
+         "inputDigest": "d0395f07c569d3edfe600da7f46b5bb7459866ceb05261559a99df3cfecfebf1",
+         "status": "simulated",
+         "approvalWaitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+         "approval": {
+          "waitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+          "stepId": "order_e2b89c8f9c841aba_review",
+          "fieldIds": [
+           "order_e6695765390bfcbd_lines",
+           "customer_name",
+           "customer_phone",
+           "customer_city",
+           "customer_address",
+           "order_e6695765390bfcbd_fulfillmentFee",
+           "order_e6695765390bfcbd_fulfillment"
+          ],
+          "factDigest": "5cdc0aede135e1903f79e866ae0901fcfa24e44623bc7e34b0b556b0e612e43b",
+          "eventId": "4cf64ac1-5066-4bd5-af4e-e5287463285c",
+          "expiresAt": 1797151452220
+         },
+         "output": {
+          "status": "simulated",
+          "localOrderCreated": false,
+          "externalOrderSent": false
+         }
+        },
+        "results": {
+         "order_e2b89c8f9c841aba_create": {
+          "actionId": "4a606080-bf00-45a9-bca3-a4bb14dd702c",
+          "tool": "order.create",
+          "status": "simulated",
+          "output": {
+           "status": "simulated",
+           "localOrderCreated": false,
+           "externalOrderSent": false
+          }
+         }
+        }
+       }
+      },
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+        "at": 1797150555767
+       },
+       {
+        "role": "assistant",
+        "content": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+        "at": 1797150555767
+       },
+       {
+        "role": "user",
+        "content": "Yes, I confirm.",
+        "at": 1797150563540
+       },
+       {
+        "role": "assistant",
+        "content": "The order confirmation was simulated in test mode, so no real order was placed.",
+        "at": 1797150563540,
+        "closed": true
+       }
+      ],
+      "asks": [],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+       "at": 1797150555767
+      },
+      {
+       "role": "assistant",
+       "content": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+       "at": 1797150555767
+      },
+      {
+       "role": "user",
+       "content": "Yes, I confirm.",
+       "at": 1797150563540
+      },
+      {
+       "role": "assistant",
+       "content": "The order confirmation was simulated in test mode, so no real order was placed.",
+       "at": 1797150563540,
+       "closed": true
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10\",\"language\":\"English\"},\"morePhotos\":null,\"unanswered\":null,\"greeting\":null,\"answer\":\"The order confirmation was simulated in test mode, so no real order was placed.\",\"prompts\":{},\"claims\":[{\"ref\":\"outcome_2\",\"kind\":\"done\"}],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+        "language": "English"
+       },
+       "morePhotos": null,
+       "unanswered": null,
+       "greeting": null,
+       "answer": "The order confirmation was simulated in test mode, so no real order was placed.",
+       "prompts": {},
+       "claims": [
+        {
+         "ref": "outcome_2",
+         "kind": "done"
+        }
+       ],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "The order confirmation was simulated in test mode, so no real order was placed."
+     }
+    ],
+    "events": [],
+    "usage": {
+     "calls": 2,
+     "input": 28995,
+     "cached": 0,
+     "output": 566,
+     "ms": 7775
+    }
+   }
+  },
+  {
+   "message": "Sorry, the address is Rruga e Durrësit 5.",
+   "step": {
+    "reply": "The address was not changed because the previous order confirmation was simulated in test mode, so no real order was placed.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [
+     {
+      "lines": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Arta Hoxha",
+      "phone": "069 123 4567",
+      "city": "Tiranë",
+      "address": "Rruga e Kavajës 10",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+      "_actionId": "4a606080-bf00-45a9-bca3-a4bb14dd702c",
+      "_approvedBy": "4cf64ac1-5066-4bd5-af4e-e5287463285c"
+     }
+    ],
+    "refused": [],
+    "observation": {
+     "revision": 5,
+     "commands": [],
+     "needsClarification": false,
+     "staffNeed": {
+      "kind": "staff_action",
+      "evidence": "Sorry, the address is Rruga e Durrësit 5."
+     },
+     "asks": [
+      {
+       "kind": "change_after_effect",
+       "question": "They want the address on the already completed order changed.",
+       "evidence": "Sorry, the address is Rruga e Durrësit 5.",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_02b5c954a6846142016b1e5764d00c87d2b12e6036cb6b830f",
+     "usage": {
+      "input_tokens": 13127,
+      "output_tokens": 388
+     }
+    },
+    "trace": [
+     "749ms overview::Process runtime v4",
+     "983ms context::Agent configuration read",
+     "983ms context::Business profile in reply context",
+     "983ms context::Knowledge in reply context",
+     "983ms tools::Process business sources loaded",
+     "5115ms ai::Process observation validated",
+     "5244ms tools:success:loadCatalogs",
+     "9681ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "9681ms workflow::Process checkpoint prepared",
+     "9681ms ai::Process reply composed {\"responseId\":\"resp_03376e312a3f2dc6016b1e5768e1f087d2959d9fbff78b0d14\",\"usage\":{\"input_tokens\":12899,\"output_tokens\":422,\"total_tokens\":13321}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": "order_e2b89c8f9c841aba_done",
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "2ed4896f-fe67-4538-bbb8-74a45fea7980",
+      "revision": 6,
+      "instances": {
+       "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf": {
+        "id": "4e3dce7c-f06f-45de-a8c8-fb9248c30dcf",
+        "definitionId": "auto_order",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "order_e2b89c8f9c841aba_item_done",
+        "status": "completed",
+        "facts": {
+         "order_e6695765390bfcbd_productId": {
+          "fieldId": "order_e6695765390bfcbd_productId",
+          "subject": "order_e6695765390bfcbd",
+          "value": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "barrier"
+         },
+         "customer_name": {
+          "fieldId": "customer_name",
+          "subject": "customer",
+          "value": "Arta Hoxha",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Arta Hoxha"
+         },
+         "customer_phone": {
+          "fieldId": "customer_phone",
+          "subject": "customer",
+          "value": "069 123 4567",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "069 123 4567"
+         },
+         "customer_city": {
+          "fieldId": "customer_city",
+          "subject": "customer",
+          "value": "AL/tirane/tirane",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Tirana"
+         },
+         "customer_address": {
+          "fieldId": "customer_address",
+          "subject": "customer",
+          "value": "Rruga e Kavajës 10",
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "Rruga e Kavajës 10"
+         },
+         "order_e6695765390bfcbd_productName": {
+          "value": "Barrierë Parkimi",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_productName",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_productName",
+          "evidence": "server:order_e6695765390bfcbd_productName"
+         },
+         "order_quantity": {
+          "fieldId": "order_quantity",
+          "subject": "order_line",
+          "value": 1,
+          "revision": 1,
+          "eventId": "99222f08-bf5f-452c-90b5-9df9ae239d4d",
+          "evidence": "I want 1 barrier."
+         },
+         "order_e6695765390bfcbd_unitAmount": {
+          "value": 3500,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_unitAmount",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_unitAmount",
+          "evidence": "server:order_e6695765390bfcbd_unitAmount"
+         },
+         "order_e6695765390bfcbd_currency": {
+          "value": "ALL",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_currency",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_currency",
+          "evidence": "server:order_e6695765390bfcbd_currency"
+         },
+         "order_e6695765390bfcbd_quantity": {
+          "value": 1,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_quantity",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_quantity",
+          "evidence": "server:order_e6695765390bfcbd_quantity"
+         },
+         "order_e6695765390bfcbd_options": {
+          "value": "{}",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_options",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_options",
+          "evidence": "server:order_e6695765390bfcbd_options"
+         }
+        },
+        "started": 1,
+        "startedAt": 1797150549070,
+        "productWorkflow": {
+         "productId": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "workflowId": null,
+         "versionId": null
+        },
+        "visited": [
+         "auto_order_product",
+         "order_e6695765390bfcbd_resolve_78a47d8a",
+         "quantity_f5975c075b2ac84a",
+         "auto_order_end",
+         "order_e2b89c8f9c841aba_terms",
+         "order_e2b89c8f9c841aba_ready",
+         "order_e2b89c8f9c841aba_item_done"
+        ]
+       },
+       "85e9983f-b7dc-49a8-90b1-421f8985e265": {
+        "id": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+        "definitionId": "auto_order",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "order_e2b89c8f9c841aba_done",
+        "status": "completed",
+        "facts": {
+         "customer_name": {
+          "fieldId": "customer_name",
+          "subject": "customer",
+          "value": "Arta Hoxha",
+          "revision": 1,
+          "eventId": "profile:customer_name",
+          "evidence": "conversation_memory"
+         },
+         "customer_phone": {
+          "fieldId": "customer_phone",
+          "subject": "customer",
+          "value": "069 123 4567",
+          "revision": 1,
+          "eventId": "profile:customer_phone",
+          "evidence": "conversation_memory"
+         },
+         "customer_city": {
+          "fieldId": "customer_city",
+          "subject": "customer",
+          "value": "AL/tirane/tirane",
+          "revision": 1,
+          "eventId": "profile:customer_city",
+          "evidence": "conversation_memory"
+         },
+         "customer_address": {
+          "fieldId": "customer_address",
+          "subject": "customer",
+          "value": "Rruga e Kavajës 10",
+          "revision": 1,
+          "eventId": "profile:customer_address",
+          "evidence": "conversation_memory"
+         },
+         "order_e6695765390bfcbd_fulfillmentFee": {
+          "value": 200,
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_fulfillmentFee",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_fulfillmentFee",
+          "evidence": "server:order_e6695765390bfcbd_fulfillmentFee"
+         },
+         "order_e6695765390bfcbd_fulfillment": {
+          "value": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_fulfillment",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_fulfillment",
+          "evidence": "server:order_e6695765390bfcbd_fulfillment"
+         },
+         "order_e6695765390bfcbd_lines": {
+          "value": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+          "subject": "order_e6695765390bfcbd",
+          "fieldId": "order_e6695765390bfcbd_lines",
+          "revision": 1,
+          "eventId": "server:3c3bc4ab-b685-5eda-8ad8-bf310a4187f4:order_e6695765390bfcbd_lines",
+          "evidence": "server:order_e6695765390bfcbd_lines"
+         }
+        },
+        "checkout": true,
+        "visited": [
+         "order_e2b89c8f9c841aba_collect_0",
+         "order_e2b89c8f9c841aba_collect_1",
+         "order_e2b89c8f9c841aba_d6aff090_0",
+         "order_e2b89c8f9c841aba_d6aff090_1",
+         "order_e2b89c8f9c841aba_quote",
+         "order_e2b89c8f9c841aba_review",
+         "order_e2b89c8f9c841aba_create",
+         "order_e2b89c8f9c841aba_done"
+        ],
+        "confirmedReviews": [
+         {
+          "waitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+          "stepId": "order_e2b89c8f9c841aba_review",
+          "fieldIds": [
+           "order_e6695765390bfcbd_lines",
+           "customer_name",
+           "customer_phone",
+           "customer_city",
+           "customer_address",
+           "order_e6695765390bfcbd_fulfillmentFee",
+           "order_e6695765390bfcbd_fulfillment"
+          ],
+          "factDigest": "5cdc0aede135e1903f79e866ae0901fcfa24e44623bc7e34b0b556b0e612e43b",
+          "eventId": "4cf64ac1-5066-4bd5-af4e-e5287463285c",
+          "expiresAt": 1797151452220
+         }
+        ],
+        "action": {
+         "id": "4a606080-bf00-45a9-bca3-a4bb14dd702c",
+         "instanceId": "85e9983f-b7dc-49a8-90b1-421f8985e265",
+         "stepId": "order_e2b89c8f9c841aba_create",
+         "tool": "order.create",
+         "toolVersion": 1,
+         "input": {
+          "lines": "[{\"instanceId\":\"4e3dce7c-f06f-45de-a8c8-fb9248c30dcf\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+          "name": "Arta Hoxha",
+          "phone": "069 123 4567",
+          "city": "Tiranë",
+          "address": "Rruga e Kavajës 10",
+          "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës 10\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}"
+         },
+         "inputDigest": "d0395f07c569d3edfe600da7f46b5bb7459866ceb05261559a99df3cfecfebf1",
+         "status": "simulated",
+         "approvalWaitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+         "approval": {
+          "waitId": "3da307a6-cc27-4840-9ec7-4ff06d20ffe0",
+          "stepId": "order_e2b89c8f9c841aba_review",
+          "fieldIds": [
+           "order_e6695765390bfcbd_lines",
+           "customer_name",
+           "customer_phone",
+           "customer_city",
+           "customer_address",
+           "order_e6695765390bfcbd_fulfillmentFee",
+           "order_e6695765390bfcbd_fulfillment"
+          ],
+          "factDigest": "5cdc0aede135e1903f79e866ae0901fcfa24e44623bc7e34b0b556b0e612e43b",
+          "eventId": "4cf64ac1-5066-4bd5-af4e-e5287463285c",
+          "expiresAt": 1797151452220
+         },
+         "output": {
+          "status": "simulated",
+          "localOrderCreated": false,
+          "externalOrderSent": false
+         }
+        },
+        "results": {
+         "order_e2b89c8f9c841aba_create": {
+          "actionId": "4a606080-bf00-45a9-bca3-a4bb14dd702c",
+          "tool": "order.create",
+          "status": "simulated",
+          "output": {
+           "status": "simulated",
+           "localOrderCreated": false,
+           "externalOrderSent": false
+          }
+         }
+        }
+       }
+      },
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+        "at": 1797150555767
+       },
+       {
+        "role": "assistant",
+        "content": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+        "at": 1797150555767
+       },
+       {
+        "role": "user",
+        "content": "Yes, I confirm.",
+        "at": 1797150563540
+       },
+       {
+        "role": "assistant",
+        "content": "The order confirmation was simulated in test mode, so no real order was placed.",
+        "at": 1797150563540,
+        "closed": true
+       },
+       {
+        "role": "user",
+        "content": "Sorry, the address is Rruga e Durrësit 5.",
+        "at": 1797150573226
+       },
+       {
+        "role": "assistant",
+        "content": "The address was not changed because the previous order confirmation was simulated in test mode, so no real order was placed.",
+        "at": 1797150573226
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_5192d6a7-f3dd-4245-b8cb-a7c8de7b9460_1",
+        "kind": "change_after_effect",
+        "status": "answered",
+        "createdAt": 1797150564528,
+        "closedAt": 1797150564528
+       }
+      ],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+       "at": 1797150555767
+      },
+      {
+       "role": "assistant",
+       "content": "Hi!\n\nProduct: Barrierë Parkimi\nTotal price: 3500 ALL\nDelivery fee: 200 ALL\nOrder total: 3700 ALL\nName: Arta Hoxha\nPhone: 069 123 4567\nCity: Tiranë\nAddress: Rruga e Kavajës 10\n\nPlease review the order details and confirm the whole order.",
+       "at": 1797150555767
+      },
+      {
+       "role": "user",
+       "content": "Yes, I confirm.",
+       "at": 1797150563540
+      },
+      {
+       "role": "assistant",
+       "content": "The order confirmation was simulated in test mode, so no real order was placed.",
+       "at": 1797150563540,
+       "closed": true
+      },
+      {
+       "role": "user",
+       "content": "Sorry, the address is Rruga e Durrësit 5.",
+       "at": 1797150573226
+      },
+      {
+       "role": "assistant",
+       "content": "The address was not changed because the previous order confirmation was simulated in test mode, so no real order was placed.",
+       "at": 1797150573226
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10\",\"language\":\"English\"},\"morePhotos\":null,\"unanswered\":null,\"greeting\":null,\"answer\":\"The address was not changed because the previous order confirmation was simulated in test mode, so no real order was placed.\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_5192d6a7-f3dd-4245-b8cb-a7c8de7b9460_1\",\"kind\":\"answered\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "I want 1 barrier. Arta Hoxha, 069 123 4567, Tirana, Rruga e Kavajës 10",
+        "language": "English"
+       },
+       "morePhotos": null,
+       "unanswered": null,
+       "greeting": null,
+       "answer": "The address was not changed because the previous order confirmation was simulated in test mode, so no real order was placed.",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_5192d6a7-f3dd-4245-b8cb-a7c8de7b9460_1",
+         "kind": "answered"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "The address was not changed because the previous order confirmation was simulated in test mode, so no real order was placed."
+     }
+    ],
+    "events": [],
+    "usage": {
+     "calls": 2,
+     "input": 26026,
+     "cached": 0,
+     "output": 810,
+     "ms": 9684
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,179 @@
+{
+ "case": {
+  "id": "B2-1",
+  "group": "B2",
+  "lang": "sq",
+  "turns": [
+   {
+    "message": "A keni 3 copë?",
+    "gold": {
+     "asks": [
+      "info"
+     ],
+     "stock": "enough"
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "A keni 3 copë?",
+   "step": {
+    "reply": "",
+    "handoff": false,
+    "suspended": true,
+    "orders": [],
+    "refused": [],
+    "knowledgeGap": {
+     "question": "A ka biznesi 3 copë të barrierës së parkimit?",
+     "requestId": null,
+     "evidence": "A keni 3 copë?",
+     "acknowledged": false,
+     "handoff": false
+    },
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": true,
+     "interest": {
+      "kind": "availability",
+      "summary": "Pyet nëse ka 3 copë në dispozicion.",
+      "evidence": "A keni 3 copë?"
+     },
+     "asks": [
+      {
+       "kind": "info",
+       "question": "A keni 3 copë të cilit produkt?",
+       "evidence": "A keni 3 copë?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_02733bcffe9cf682016b1e55e37da487d2b5d00d3afa78f4b4",
+     "usage": {
+      "input_tokens": 12923,
+      "output_tokens": 341
+     }
+    },
+    "trace": [
+     "4585ms overview::Process runtime v4",
+     "4769ms context::Agent configuration read",
+     "4769ms context::Business profile in reply context",
+     "4769ms context::Knowledge in reply context",
+     "4769ms tools::Process business sources loaded",
+     "8328ms ai::Process observation validated",
+     "8717ms tools:success:loadCatalogs",
+     "15428ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":{\"requestId\":null,\"accepted\":true},\"acknowledged\":false,\"toldBefore\":false,\"suspended\":true}",
+     "15428ms workflow::Process checkpoint prepared",
+     "15428ms ai::Process reply composed {\"responseId\":\"resp_0ae1e77ad3a19aca016b1e55e7443487d2b9be6ddc20f9c203\",\"usage\":{\"input_tokens\":10953,\"output_tokens\":674,\"total_tokens\":11627}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "2cd53ac8-bf8a-4570-9eac-a5eb550f668c",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "A keni 3 copë?",
+        "at": 1797150189831
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_874c0830-0200-4ec2-b828-2fa7ce0498f2_1",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150179172,
+        "question": "A keni 3 copë të cilit produkt?"
+       }
+      ],
+      "simulatedKnowledgeRequests": [
+       {
+        "id": "3103a639-d19b-499a-9af5-e3f50fd09a87",
+        "question": "A ka biznesi 3 copë të barrierës së parkimit?",
+        "acknowledged": false
+       }
+      ],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "A keni 3 copë?",
+       "at": 1797150189831
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"A keni 3 copë?\",\"language\":\"Albanian\"},\"morePhotos\":null,\"unanswered\":{\"evidence\":\"A keni 3 copë?\",\"question\":\"A ka biznesi 3 copë të barrierës së parkimit?\",\"requestId\":null,\"acknowledgement\":\"Do ta verifikoj me biznesin dhe do t'ju kthehem.\",\"askId\":\"ask_874c0830-0200-4ec2-b828-2fa7ce0498f2_1\"},\"greeting\":\"Përshëndetje!\",\"answer\":\"\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_874c0830-0200-4ec2-b828-2fa7ce0498f2_1\",\"kind\":\"unknown\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "A keni 3 copë?",
+        "language": "Albanian"
+       },
+       "morePhotos": null,
+       "unanswered": {
+        "evidence": "A keni 3 copë?",
+        "question": "A ka biznesi 3 copë të barrierës së parkimit?",
+        "requestId": null,
+        "acknowledgement": "Do ta verifikoj me biznesin dhe do t'ju kthehem.",
+        "askId": "ask_874c0830-0200-4ec2-b828-2fa7ce0498f2_1"
+       },
+       "greeting": "Përshëndetje!",
+       "answer": "",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_874c0830-0200-4ec2-b828-2fa7ce0498f2_1",
+         "kind": "unknown"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": ""
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.knowledge_gap",
+      "point": "suspended"
+     }
+    ],
+    "usage": {
+     "calls": 2,
+     "input": 23876,
+     "cached": 0,
+     "output": 1015,
+     "ms": 15430
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,200 @@
+{
+ "case": {
+  "id": "B1-2",
+  "group": "B1",
+  "lang": "en",
+  "turns": [
+   {
+    "message": "Is there a warranty, and how long does delivery to Durrës take?",
+    "gold": {
+     "asks": [
+      "info",
+      "info"
+     ]
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "Is there a warranty, and how long does delivery to Durrës take?",
+   "step": {
+    "reply": "Hi!\n\nDelivery to Durrës usually takes **2–5 days**.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [],
+    "refused": [
+     "ask_left_out:quote_not_in_message"
+    ],
+    "knowledgeGap": {
+     "question": "A ka garanci produkti?",
+     "requestId": null,
+     "evidence": "Is there a warranty",
+     "acknowledged": false,
+     "handoff": false
+    },
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": false,
+     "asks": [
+      {
+       "kind": "info",
+       "question": "A ka garanci?",
+       "evidence": "Is there a warranty?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "Sa zgjat dorëzimi në Durrës?",
+       "evidence": "how long does delivery to Durrës take?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_08ff2e05b682d466016b1e55a9255087d28d8cda990b8265ca",
+     "usage": {
+      "input_tokens": 12931,
+      "output_tokens": 255
+     }
+    },
+    "trace": [
+     "765ms overview::Process runtime v4",
+     "959ms context::Agent configuration read",
+     "960ms context::Business profile in reply context",
+     "960ms context::Knowledge in reply context",
+     "960ms tools::Process business sources loaded",
+     "3615ms ai::Process observation validated",
+     "3722ms tools:success:loadCatalogs",
+     "7722ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":{\"requestId\":null,\"accepted\":true},\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "7722ms workflow::Process checkpoint prepared",
+     "7722ms ai::Process reply composed {\"responseId\":\"resp_0f0e2b53ce36d3f8016b1e55abd4c087d283b390140b75c76a\",\"usage\":{\"input_tokens\":10954,\"output_tokens\":365,\"total_tokens\":11319}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "2a1c89dc-40f1-4e17-a756-6b3f9385cf30",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "Is there a warranty, and how long does delivery to Durrës take?",
+        "at": 1797150127726
+       },
+       {
+        "role": "assistant",
+        "content": "Hi!\n\nDelivery to Durrës usually takes **2–5 days**.",
+        "at": 1797150127726
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_6fde6129-9148-4ae9-bce6-c4c326038634_1",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150120964,
+        "closedAt": 1797150120964
+       }
+      ],
+      "simulatedKnowledgeRequests": [
+       {
+        "id": "39779364-d2a5-4459-b358-92691718414d",
+        "question": "A ka garanci produkti?",
+        "acknowledged": false
+       }
+      ],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "Is there a warranty, and how long does delivery to Durrës take?",
+       "at": 1797150127726
+      },
+      {
+       "role": "assistant",
+       "content": "Hi!\n\nDelivery to Durrës usually takes **2–5 days**.",
+       "at": 1797150127726
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"Is there a warranty, and how long does delivery to Durrës take?\",\"language\":\"English\"},\"morePhotos\":null,\"unanswered\":{\"evidence\":\"Is there a warranty\",\"question\":\"A ka garanci produkti?\",\"requestId\":null,\"acknowledgement\":\"I’ll check the warranty details with the business and get back to you.\",\"askId\":null},\"greeting\":\"Hi!\",\"answer\":\"Delivery to Durrës usually takes **2–5 days**.\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_6fde6129-9148-4ae9-bce6-c4c326038634_1\",\"kind\":\"answered\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "Is there a warranty, and how long does delivery to Durrës take?",
+        "language": "English"
+       },
+       "morePhotos": null,
+       "unanswered": {
+        "evidence": "Is there a warranty",
+        "question": "A ka garanci produkti?",
+        "requestId": null,
+        "acknowledgement": "I’ll check the warranty details with the business and get back to you.",
+        "askId": null
+       },
+       "greeting": "Hi!",
+       "answer": "Delivery to Durrës usually takes **2–5 days**.",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_6fde6129-9148-4ae9-bce6-c4c326038634_1",
+         "kind": "answered"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "Hi!\n\nDelivery to Durrës usually takes **2–5 days**."
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.knowledge_gap",
+      "point": "partial"
+     },
+     {
+      "capability": "customer.understanding",
+      "point": "ask_left_out",
+      "reason": "quote_not_in_message"
+     }
+    ],
+    "usage": {
+     "calls": 2,
+     "input": 23885,
+     "cached": 0,
+     "output": 620,
+     "ms": 7723
+    }
+   }
+  }
+ ]
+}

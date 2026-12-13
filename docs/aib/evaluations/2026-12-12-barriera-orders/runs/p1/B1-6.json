@@ -1,0 +1,197 @@
+{
+ "case": {
+  "id": "B1-6",
+  "group": "B1",
+  "lang": "it",
+  "turns": [
+   {
+    "message": "Quanto costa la consegna a Fier? Funziona con l'app?",
+    "gold": {
+     "asks": [
+      "info",
+      "info"
+     ]
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "Quanto costa la consegna a Fier? Funziona con l'app?",
+   "step": {
+    "reply": "Ciao!\n\nLa consegna a Fier costa 300 ALL.\n\nSì, Barrierë Parkimi funziona con l’app del cellulare tramite Bluetooth.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [],
+    "refused": [],
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": false,
+     "interest": {
+      "kind": "price",
+      "summary": "Chiede il costo della consegna a Fier.",
+      "evidence": "Quanto costa la consegna a Fier?"
+     },
+     "asks": [
+      {
+       "kind": "info",
+       "question": "Quanto costa la consegna a Fier?",
+       "evidence": "Quanto costa la consegna a Fier?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "Funziona con l'app?",
+       "evidence": "Funziona con l'app?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_04de0ed425bb3ba6016b1e55d810e487d297cf75cb08f0fe03",
+     "usage": {
+      "input_tokens": 12930,
+      "output_tokens": 324
+     }
+    },
+    "trace": [
+     "5680ms overview::Process runtime v4",
+     "5874ms context::Agent configuration read",
+     "5874ms context::Business profile in reply context",
+     "5874ms context::Knowledge in reply context",
+     "5874ms tools::Process business sources loaded",
+     "9228ms ai::Process observation validated",
+     "9349ms tools:success:loadCatalogs",
+     "12470ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "12470ms workflow::Process checkpoint prepared",
+     "12470ms ai::Process reply composed {\"responseId\":\"resp_0de8c9e1ff5aad16016b1e55db780487d2b004af52411841dc\",\"usage\":{\"input_tokens\":11007,\"output_tokens\":334,\"total_tokens\":11341}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "591d3803-d215-42b6-9046-aba4e4c6b092",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "Quanto costa la consegna a Fier? Funziona con l'app?",
+        "at": 1797150174330
+       },
+       {
+        "role": "assistant",
+        "content": "Ciao!\n\nLa consegna a Fier costa 300 ALL.\n\nSì, Barrierë Parkimi funziona con l’app del cellulare tramite Bluetooth.",
+        "at": 1797150174330
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_8f7e77db-04de-4b5b-9bb3-320f2e5b7324_1",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150167734,
+        "closedAt": 1797150167734
+       },
+       {
+        "id": "ask_8f7e77db-04de-4b5b-9bb3-320f2e5b7324_2",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150167734,
+        "closedAt": 1797150167734
+       }
+      ],
+      "catalogPresentation": {
+       "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+       "kind": "product",
+       "sourceTurn": "99659a72-24da-4069-9261-d79ea7d5b89c",
+       "expiresAt": 1797151074330,
+       "replyDigest": "da4a7cbbbde9e54faf1faa7b70f4b42a096e48d5d4ffc05a35d113a7808b5a2c",
+       "entities": [
+        {
+         "id": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "displayOrder": 1
+        }
+       ]
+      },
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "Quanto costa la consegna a Fier? Funziona con l'app?",
+       "at": 1797150174330
+      },
+      {
+       "role": "assistant",
+       "content": "Ciao!\n\nLa consegna a Fier costa 300 ALL.\n\nSì, Barrierë Parkimi funziona con l’app del cellulare tramite Bluetooth.",
+       "at": 1797150174330
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"Quanto costa la consegna a Fier? Funziona con l'app?\",\"language\":\"Italiano\"},\"morePhotos\":null,\"unanswered\":null,\"greeting\":\"Ciao!\",\"answer\":\"La consegna a Fier costa 300 ALL.\\n\\nSì, [[product:b04dd0a4-43c1-497e-84b9-cff937cba676]] funziona con l’app del cellulare tramite Bluetooth.\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_8f7e77db-04de-4b5b-9bb3-320f2e5b7324_1\",\"kind\":\"answered\"},{\"askId\":\"ask_8f7e77db-04de-4b5b-9bb3-320f2e5b7324_2\",\"kind\":\"answered\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "Quanto costa la consegna a Fier? Funziona con l'app?",
+        "language": "Italiano"
+       },
+       "morePhotos": null,
+       "unanswered": null,
+       "greeting": "Ciao!",
+       "answer": "La consegna a Fier costa 300 ALL.\n\nSì, [[product:b04dd0a4-43c1-497e-84b9-cff937cba676]] funziona con l’app del cellulare tramite Bluetooth.",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_8f7e77db-04de-4b5b-9bb3-320f2e5b7324_1",
+         "kind": "answered"
+        },
+        {
+         "askId": "ask_8f7e77db-04de-4b5b-9bb3-320f2e5b7324_2",
+         "kind": "answered"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "Ciao!\n\nLa consegna a Fier costa 300 ALL.\n\nSì, Barrierë Parkimi funziona con l’app del cellulare tramite Bluetooth."
+     }
+    ],
+    "events": [],
+    "usage": {
+     "calls": 2,
+     "input": 23937,
+     "cached": 0,
+     "output": 658,
+     "ms": 12542
+    }
+   }
+  }
+ ]
+}

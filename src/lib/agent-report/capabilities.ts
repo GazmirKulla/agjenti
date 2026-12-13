@@ -19,9 +19,9 @@ export const customerCapabilities: CapabilityModule[] = [
     name: "Bisedat",
     items: [
       ["po", "Përgjigje automatike 24/7"],
-      ["pjes", "Mban kërkesat e klientit (pyetje, kushte, nevojë për staf) nga një mesazh në tjetrin: secila merr një përfundim te përgjigjja, pyetja e përsëritur njihet, dhe një pranim me kusht të pazgjidhur nuk e nis veprimin edhe pas një “ok” të mëvonshëm (13 dhjetor, vetëm me teste deterministe dhe model të simuluar; pa provë me modelin real). Kushti që leximi nuk e gjen nuk mbahet."],
-      ["pjes", "Pohimet për veprimet: përgjigjja emërton ndryshimin e turnit që e mbështet çdo pohim “u bë / do të ndodhë”; pohimi pa mbështetje regjistrohet (refuzohet vetëm me çelësin e platformës, i fikur). Pohimi që modeli s’e deklaron nuk kapet (13 dhjetor, pa provë live)"],
-      ["pjes", "“A keni N copë?”: serveri përgjigjet nga stoku i numëruar (mjafton / nuk mjafton) pa e treguar numrin; përgjigjja di datën e biznesit për të vlerësuar dorëzimin (13 dhjetor, pa provë live)"],
+      ["pjes", "Mban kërkesat e klientit (pyetje, kushte, nevojë për staf) nga një mesazh në tjetrin: secila merr një përfundim te përgjigjja, pyetja e përsëritur njihet, dhe një pranim me kusht të pazgjidhur nuk e nis veprimin edhe pas një “ok” të mëvonshëm (13 dhjetor. Provë live me 17 raste të skriptuara në shqip, anglisht, italisht: 94% e kërkesave reale u gjetën, 91% morën përgjigje, 6 nga 6 pranimet me/pa kusht u trajtuan saktë). Kushti që leximi nuk e gjen nuk mbahet."],
+      ["pjes", "Pohimet për veprimet: përgjigjja emërton ndryshimin e turnit që e mbështet çdo pohim “u bë / do të ndodhë”; pohimi pa mbështetje regjistrohet (refuzohet vetëm me çelësin e platformës, i fikur). Pohimi që modeli s’e deklaron nuk kapet (13 dhjetor, provë live: 0 nga 3 pohime pa mbështetje pas korrigjimit)"],
+      ["pjes", "“A keni N copë?”: serveri përgjigjet nga stoku i numëruar (mjafton / nuk mjafton) pa e treguar numrin; përgjigjja di datën e biznesit për të vlerësuar dorëzimin (13 dhjetor, provë live: 1 nga 2; pa emër produkti në mesazhin e parë, produkti nuk gjendet dhe pyetja pret pronarin)"],
       ["pjes", "Përfundon pa mesazh kur klienti e mbyll qartë bisedën dhe nuk mbetet pyetje, konfirmim ose punë e hapur. Dy rastet e njohura kaluan në replay. Matja me modelin live dhe në prodhim mbetet për t’u bërë."],
       ["po", "Bashkon disa mesazhe të njëpasnjëshme"],
       ["po", "Postime, reels dhe story të shpërndara: lexon përshkrimin"],

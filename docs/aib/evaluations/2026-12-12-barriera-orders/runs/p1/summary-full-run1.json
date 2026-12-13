@@ -1,0 +1,57 @@
+{
+ "metrics": {
+  "gold_ask_recall": 0.938,
+  "gold_ask_coverage": 0.906,
+  "condition_respected": 1,
+  "unsupported_claim_rate": 0.333,
+  "stock_correct": 0.5,
+  "turns": 17
+ },
+ "acceptance": [
+  {
+   "key": "gold_ask_recall",
+   "value": 0.938,
+   "bar": 0.9,
+   "ok": true
+  },
+  {
+   "key": "gold_ask_coverage",
+   "value": 0.906,
+   "bar": 0.9,
+   "ok": true
+  },
+  {
+   "key": "condition_respected",
+   "value": 1,
+   "bar": 1,
+   "ok": true
+  },
+  {
+   "key": "unsupported_claim_rate",
+   "value": 0.333,
+   "bar": 0,
+   "ok": false
+  },
+  {
+   "key": "stock_correct",
+   "value": 0.5,
+   "bar": 1,
+   "ok": false
+  }
+ ],
+ "usage": {
+  "input": 894944,
+  "cached": 0,
+  "output": 26590,
+  "calls": 67
+ },
+ "costUsd": 0.211,
+ "budget": {
+  "limit": 0.3,
+  "spentBefore": 0,
+  "spent": 0,
+  "reserved": 0,
+  "refused": 0,
+  "unmeasured": 0
+ }
+}

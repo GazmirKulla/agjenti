@@ -1,0 +1,249 @@
+{
+ "case": {
+  "id": "B1-4",
+  "group": "B1",
+  "lang": "sq",
+  "turns": [
+   {
+    "message": "Sa kushton? Dhe a mund të flas me pronarin?",
+    "gold": {
+     "asks": [
+      "info",
+      "staff"
+     ]
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "Sa kushton? Dhe a mund të flas me pronarin?",
+   "step": {
+    "reply": "Përshëndetje!\n\nBarrierë Parkimi kushton 3500 ALL për Cope.\n\nKërkesa jote për të folur me pronarin iu kalua një personi nga ekipi; do të të shkruajë së shpejti.",
+    "handoff": true,
+    "suspended": false,
+    "orders": [],
+    "refused": [],
+    "observation": {
+     "revision": 0,
+     "commands": [
+      {
+       "kind": "start",
+       "definitionId": "auto_handoff",
+       "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+       "evidence": "a mund të flas me pronarin?",
+       "initialFacts": []
+      }
+     ],
+     "needsClarification": false,
+     "staffNeed": {
+      "kind": "person_requested",
+      "evidence": "a mund të flas me pronarin?"
+     },
+     "interest": {
+      "kind": "price",
+      "summary": "Pyet për çmimin e produktit.",
+      "evidence": "Sa kushton?"
+     },
+     "asks": [
+      {
+       "kind": "info",
+       "question": "Sa kushton?",
+       "evidence": "Sa kushton?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "staff",
+       "question": "Të flasë me pronarin",
+       "evidence": "a mund të flas me pronarin?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_01342643b361a377016b1e55bc987487d29646dcfc5b1960ca",
+     "usage": {
+      "input_tokens": 12929,
+      "output_tokens": 376
+     }
+    },
+    "trace": [
+     "833ms overview::Process runtime v4",
+     "1025ms context::Agent configuration read",
+     "1025ms context::Business profile in reply context",
+     "1025ms context::Knowledge in reply context",
+     "1025ms tools::Process business sources loaded",
+     "4661ms ai::Process observation validated",
+     "4662ms workflow::Process step evaluated",
+     "4793ms tools:success:loadCatalogs",
+     "11000ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":null,\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "11001ms workflow::Process checkpoint prepared",
+     "11001ms ai::Process reply composed {\"responseId\":\"resp_0f60fda312890d28016b1e55c02c7487d2b621d4bb29c51d98\",\"usage\":{\"input_tokens\":11194,\"output_tokens\":677,\"total_tokens\":11871}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": "auto_handoff",
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "a1649e87-bc44-4567-b40a-96ad1941fa3c",
+      "revision": 1,
+      "instances": {
+       "e48d7442-fa52-410e-956d-3b00f548cf43": {
+        "id": "e48d7442-fa52-410e-956d-3b00f548cf43",
+        "definitionId": "auto_handoff",
+        "versionId": "3c3bc4ab-b685-5eda-8ad8-bf310a4187f4",
+        "stepId": "auto_handoff",
+        "status": "handoff",
+        "facts": {},
+        "started": 1,
+        "startedAt": 1797150143953,
+        "visited": [
+         "auto_handoff"
+        ]
+       }
+      },
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "Sa kushton? Dhe a mund të flas me pronarin?",
+        "at": 1797150150293
+       },
+       {
+        "role": "assistant",
+        "content": "Përshëndetje!\n\nBarrierë Parkimi kushton 3500 ALL për Cope.\n\nKërkesa jote për të folur me pronarin iu kalua një personi nga ekipi; do të të shkruajë së shpejti.",
+        "at": 1797150150293,
+        "closed": true
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_9ce71825-a5c2-4560-b8dc-a01c0329ecfc_1",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150140317,
+        "closedAt": 1797150140317
+       },
+       {
+        "id": "ask_9ce71825-a5c2-4560-b8dc-a01c0329ecfc_2",
+        "kind": "staff",
+        "status": "answered",
+        "createdAt": 1797150140317,
+        "closedAt": 1797150140317
+       }
+      ],
+      "catalogPresentation": {
+       "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+       "kind": "product",
+       "sourceTurn": "a706df59-c7b4-426a-b142-6ac5d62af42d",
+       "expiresAt": 1797151050292,
+       "replyDigest": "29d3df6ed4bbce13ea3c9f0d4eb1f22e457fec045eb47119f3e4dddc95434a9f",
+       "entities": [
+        {
+         "id": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "displayOrder": 1
+        }
+       ]
+      },
+      "handoffRequested": true
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "Sa kushton? Dhe a mund të flas me pronarin?",
+       "at": 1797150150293
+      },
+      {
+       "role": "assistant",
+       "content": "Përshëndetje!\n\nBarrierë Parkimi kushton 3500 ALL për Cope.\n\nKërkesa jote për të folur me pronarin iu kalua një personi nga ekipi; do të të shkruajë së shpejti.",
+       "at": 1797150150293,
+       "closed": true
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"Sa kushton? Dhe a mund të flas me pronarin?\",\"language\":\"Albanian\"},\"morePhotos\":null,\"unanswered\":null,\"greeting\":\"Përshëndetje!\",\"answer\":\"[[product:b04dd0a4-43c1-497e-84b9-cff937cba676]] kushton [[price:b04dd0a4-43c1-497e-84b9-cff937cba676]].\\n\\nKërkesa jote për të folur me pronarin iu kalua një personi nga ekipi; do të të shkruajë së shpejti.\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_9ce71825-a5c2-4560-b8dc-a01c0329ecfc_1\",\"kind\":\"answered\"},{\"askId\":\"ask_9ce71825-a5c2-4560-b8dc-a01c0329ecfc_2\",\"kind\":\"answered\"}],\"claims\":[{\"ref\":\"outcome_1\",\"kind\":\"done\"},{\"ref\":\"outcome_1\",\"kind\":\"will_happen\"}],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "Sa kushton? Dhe a mund të flas me pronarin?",
+        "language": "Albanian"
+       },
+       "morePhotos": null,
+       "unanswered": null,
+       "greeting": "Përshëndetje!",
+       "answer": "[[product:b04dd0a4-43c1-497e-84b9-cff937cba676]] kushton [[price:b04dd0a4-43c1-497e-84b9-cff937cba676]].\n\nKërkesa jote për të folur me pronarin iu kalua një personi nga ekipi; do të të shkruajë së shpejti.",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_9ce71825-a5c2-4560-b8dc-a01c0329ecfc_1",
+         "kind": "answered"
+        },
+        {
+         "askId": "ask_9ce71825-a5c2-4560-b8dc-a01c0329ecfc_2",
+         "kind": "answered"
+        }
+       ],
+       "claims": [
+        {
+         "ref": "outcome_1",
+         "kind": "done"
+        },
+        {
+         "ref": "outcome_1",
+         "kind": "will_happen"
+        }
+       ],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "Përshëndetje!\n\nBarrierë Parkimi kushton 3500 ALL për Cope.\n\nKërkesa jote për të folur me pronarin iu kalua një personi nga ekipi; do të të shkruajë së shpejti."
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.handoff",
+      "point": "started"
+     },
+     {
+      "capability": "customer.handoff",
+      "point": "handed_off"
+     },
+     {
+      "capability": "customer.reply",
+      "point": "claim_unsupported",
+      "reason": "no_turn_outcome"
+     }
+    ],
+    "usage": {
+     "calls": 2,
+     "input": 24123,
+     "cached": 0,
+     "output": 1053,
+     "ms": 11210
+    }
+   }
+  }
+ ]
+}

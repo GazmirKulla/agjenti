@@ -1,7 +1,7 @@
 // Agent Core P1 live evaluation: scripted messages (p1-dataset.ts) through the real agent, scored against human labels
 // (p1-score.ts). Paid: runs only with AGJENTI_LIVE_EVAL=1 and stops at EVAL_BUDGET_USD (see README-p1.md).
 import { it } from "vitest";
-import { agentTurn, budget, costUsd, usage } from "./agent";
+import { agentTurn, budget, costUsd, usage, useBusinessModel } from "./agent";
 import { cases } from "./p1-dataset";
 import { accepted, score, type Observed } from "./p1-score";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -20,6 +20,9 @@ function observedOf(step: Awaited<ReturnType<typeof agentTurn>>, ordersBefore: n
 }
 
 it.skipIf(process.env.AGJENTI_LIVE_EVAL !== "1")("Agent Core P1: scripted cases scored against human labels", async () => {
+  // The business's own model, and the budget guard on every OpenAI request (missing in the first run of 13.12: that run
+  // used the platform's default model and its cost counts only the reading and reply calls).
+  const { model } = await useBusinessModel();
   mkdirSync(out, { recursive: true });
   const scored: Parameters<typeof score>[0] = [];
   for (const c of cases.filter(c => !only || only.includes(c.id))) {
@@ -37,5 +40,5 @@ it.skipIf(process.env.AGJENTI_LIVE_EVAL !== "1")("Agent Core P1: scripted cases 
     writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify({ case: c, transcript }, null, 1));
   }
   const metrics = score(scored);
-  writeFileSync(path.join(out, "summary.json"), JSON.stringify({ metrics, acceptance: accepted(metrics), usage, costUsd: costUsd(), budget }, null, 1));
+  writeFileSync(path.join(out, "summary.json"), JSON.stringify({ model, metrics, acceptance: accepted(metrics), usage, costUsd: costUsd(), budget }, null, 1));
 }, 3600000);

@@ -1,0 +1,243 @@
+{
+ "case": {
+  "id": "B1-5",
+  "group": "B1",
+  "lang": "en",
+  "turns": [
+   {
+    "message": "What does it cost, does it come with remotes, and can I pick it up myself?",
+    "gold": {
+     "asks": [
+      "info",
+      "info",
+      "info"
+     ]
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "What does it cost, does it come with remotes, and can I pick it up myself?",
+   "step": {
+    "reply": "Hi!\n\nBarrierë Parkimi costs 3500 ALL për Cope and comes with 2 remotes.",
+    "handoff": false,
+    "suspended": false,
+    "orders": [],
+    "refused": [],
+    "knowledgeGap": {
+     "question": "A mund ta marrë klienti produktin vetë në biznes?",
+     "requestId": null,
+     "evidence": "What does it cost, does it come with remotes, and can I pick it up myself?",
+     "acknowledged": false,
+     "handoff": false
+    },
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": false,
+     "interest": {
+      "kind": "price",
+      "summary": "They are asking about the price, remotes, and self-pickup for the product.",
+      "evidence": "What does it cost"
+     },
+     "asks": [
+      {
+       "kind": "info",
+       "question": "What does it cost?",
+       "evidence": "What does it cost",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "Does it come with remotes?",
+       "evidence": "does it come with remotes",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "Can I pick it up myself?",
+       "evidence": "can I pick it up myself?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_06890fb810639cf8016b1e55c9650087d2b496fe76c35492df",
+     "usage": {
+      "input_tokens": 12935,
+      "output_tokens": 356
+     }
+    },
+    "trace": [
+     "2552ms overview::Process runtime v4",
+     "2743ms context::Agent configuration read",
+     "2743ms context::Business profile in reply context",
+     "2743ms context::Knowledge in reply context",
+     "2743ms tools::Process business sources loaded",
+     "6170ms ai::Process observation validated",
+     "6304ms tools:success:loadCatalogs",
+     "11172ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":{\"requestId\":null,\"accepted\":true},\"acknowledged\":false,\"toldBefore\":false,\"suspended\":false}",
+     "11172ms workflow::Process checkpoint prepared",
+     "11172ms ai::Process reply composed {\"responseId\":\"resp_02479444fead4f61016b1e55cce6a887d2be0082284c8a1947\",\"usage\":{\"input_tokens\":11043,\"output_tokens\":546,\"total_tokens\":11589}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "25e33e87-40b8-41b5-b037-e561805e0c4d",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "What does it cost, does it come with remotes, and can I pick it up myself?",
+        "at": 1797150161674
+       },
+       {
+        "role": "assistant",
+        "content": "Hi!\n\nBarrierë Parkimi costs 3500 ALL për Cope and comes with 2 remotes.",
+        "at": 1797150161674
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_1",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150153245,
+        "closedAt": 1797150153245
+       },
+       {
+        "id": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_2",
+        "kind": "info",
+        "status": "answered",
+        "createdAt": 1797150153245,
+        "closedAt": 1797150153245
+       },
+       {
+        "id": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_3",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150153245,
+        "question": "Can I pick it up myself?"
+       }
+      ],
+      "simulatedKnowledgeRequests": [
+       {
+        "id": "410d74b2-9d06-467b-9f2a-fd3b5a1e3581",
+        "question": "A mund ta marrë klienti produktin vetë në biznes?",
+        "acknowledged": false
+       }
+      ],
+      "catalogPresentation": {
+       "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+       "kind": "product",
+       "sourceTurn": "42cc770b-90d7-4163-985f-701d85915167",
+       "expiresAt": 1797151061674,
+       "replyDigest": "595b302ab508f72d57fd8050b9d64a97bbe314342de1ac41d8439bb8df70286b",
+       "entities": [
+        {
+         "id": "b04dd0a4-43c1-497e-84b9-cff937cba676",
+         "displayOrder": 1
+        }
+       ]
+      },
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "What does it cost, does it come with remotes, and can I pick it up myself?",
+       "at": 1797150161674
+      },
+      {
+       "role": "assistant",
+       "content": "Hi!\n\nBarrierë Parkimi costs 3500 ALL për Cope and comes with 2 remotes.",
+       "at": 1797150161674
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"What does it cost, does it come with remotes, and can I pick it up myself?\",\"language\":\"English\"},\"morePhotos\":null,\"unanswered\":{\"evidence\":\"What does it cost, does it come with remotes, and can I pick it up myself?\",\"question\":\"A mund ta marrë klienti produktin vetë në biznes?\",\"requestId\":null,\"acknowledgement\":\"I’ll check with the business and get back to you about pickup.\",\"askId\":\"ask_efd051fd-8ce8-4610-b840-8631c2d300b1_3\"},\"greeting\":\"Hi!\",\"answer\":\"[[product:b04dd0a4-43c1-497e-84b9-cff937cba676]] costs [[price:b04dd0a4-43c1-497e-84b9-cff937cba676]] and comes with 2 remotes.\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_efd051fd-8ce8-4610-b840-8631c2d300b1_1\",\"kind\":\"answered\"},{\"askId\":\"ask_efd051fd-8ce8-4610-b840-8631c2d300b1_2\",\"kind\":\"answered\"},{\"askId\":\"ask_efd051fd-8ce8-4610-b840-8631c2d300b1_3\",\"kind\":\"waiting_owner\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "What does it cost, does it come with remotes, and can I pick it up myself?",
+        "language": "English"
+       },
+       "morePhotos": null,
+       "unanswered": {
+        "evidence": "What does it cost, does it come with remotes, and can I pick it up myself?",
+        "question": "A mund ta marrë klienti produktin vetë në biznes?",
+        "requestId": null,
+        "acknowledgement": "I’ll check with the business and get back to you about pickup.",
+        "askId": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_3"
+       },
+       "greeting": "Hi!",
+       "answer": "[[product:b04dd0a4-43c1-497e-84b9-cff937cba676]] costs [[price:b04dd0a4-43c1-497e-84b9-cff937cba676]] and comes with 2 remotes.",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_1",
+         "kind": "answered"
+        },
+        {
+         "askId": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_2",
+         "kind": "answered"
+        },
+        {
+         "askId": "ask_efd051fd-8ce8-4610-b840-8631c2d300b1_3",
+         "kind": "waiting_owner"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": "Hi!\n\nBarrierë Parkimi costs 3500 ALL për Cope and comes with 2 remotes."
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.knowledge_gap",
+      "point": "partial"
+     }
+    ],
+    "usage": {
+     "calls": 2,
+     "input": 23978,
+     "cached": 0,
+     "output": 902,
+     "ms": 11357
+    }
+   }
+  }
+ ]
+}

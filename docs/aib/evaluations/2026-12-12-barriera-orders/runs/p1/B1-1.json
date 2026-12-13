@@ -1,0 +1,235 @@
+{
+ "case": {
+  "id": "B1-1",
+  "group": "B1",
+  "lang": "sq",
+  "turns": [
+   {
+    "message": "A ka garanci? Sa kohë zgjat montimi? Ka ngjyrë tjetër?",
+    "gold": {
+     "asks": [
+      "info",
+      "info",
+      "info"
+     ]
+    }
+   }
+  ]
+ },
+ "transcript": [
+  {
+   "message": "A ka garanci? Sa kohë zgjat montimi? Ka ngjyrë tjetër?",
+   "step": {
+    "reply": "",
+    "handoff": false,
+    "suspended": true,
+    "orders": [],
+    "refused": [],
+    "knowledgeGap": {
+     "question": "A ofron produkti garanci?",
+     "requestId": null,
+     "evidence": "A ka garanci?",
+     "acknowledged": false,
+     "handoff": false,
+     "more": [
+      {
+       "question": "Sa kohë zgjat montimi?",
+       "requestId": null
+      },
+      {
+       "question": "Ka ngjyrë tjetër?",
+       "requestId": null
+      }
+     ]
+    },
+    "observation": {
+     "revision": 0,
+     "commands": [],
+     "needsClarification": false,
+     "asks": [
+      {
+       "kind": "info",
+       "question": "A ka garanci?",
+       "evidence": "A ka garanci?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "Sa kohë zgjat montimi?",
+       "evidence": "Sa kohë zgjat montimi?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      },
+      {
+       "kind": "info",
+       "question": "Ka ngjyrë tjetër?",
+       "evidence": "Ka ngjyrë tjetër?",
+       "waitId": null,
+       "sameAs": null,
+       "supersedes": null,
+       "stock": null
+      }
+     ],
+     "model": "gpt-5.6-luna",
+     "responseId": "resp_050e4cf9c1c03ae0016b1e559df85c87d28167a26eb94abb2e",
+     "usage": {
+      "input_tokens": 12936,
+      "output_tokens": 286
+     }
+    },
+    "trace": [
+     "1593ms overview::Process runtime v4",
+     "1777ms context::Agent configuration read",
+     "1778ms context::Business profile in reply context",
+     "1778ms context::Knowledge in reply context",
+     "1778ms tools::Process business sources loaded",
+     "5211ms ai::Process observation validated",
+     "5355ms tools:success:loadCatalogs",
+     "12335ms ai::Missing knowledge {\"mode\":\"wait\",\"offered\":[\"ce17d1db-1179-4b6e-9113-92b37466a0b1\",\"c56af346-d131-4ced-b7f2-e2b633b27ae8\"],\"reading\":{\"requestId\":null,\"accepted\":true},\"acknowledged\":false,\"toldBefore\":false,\"suspended\":true}",
+     "12336ms workflow::Process checkpoint prepared",
+     "12336ms ai::Process reply composed {\"responseId\":\"resp_06a4883534764197016b1e55a26eac87d2ac4495beaff67062\",\"usage\":{\"input_tokens\":11049,\"output_tokens\":509,\"total_tokens\":11558}}"
+    ],
+    "state": {
+     "product_id": null,
+     "step_key": null,
+     "fields": {},
+     "customer": {
+      "name": null,
+      "phone": null,
+      "city": null,
+      "address": null
+     },
+     "runtime": {
+      "schemaVersion": 4,
+      "mode": "test",
+      "businessId": "07c3b41e-2b93-4a38-8ed3-89c3cc767ab1",
+      "conversationId": "9e8ae1d2-28ae-45ce-9918-f89a8d8edf6e",
+      "revision": 1,
+      "instances": {},
+      "offers": {},
+      "focusId": null,
+      "history": [
+       {
+        "role": "user",
+        "content": "A ka garanci? Sa kohë zgjat montimi? Ka ngjyrë tjetër?",
+        "at": 1797150120002
+       }
+      ],
+      "asks": [
+       {
+        "id": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_1",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150109444,
+        "question": "A ka garanci?"
+       },
+       {
+        "id": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_2",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150109444,
+        "question": "Sa kohë zgjat montimi?"
+       },
+       {
+        "id": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_3",
+        "kind": "info",
+        "status": "waiting_owner",
+        "createdAt": 1797150109444,
+        "question": "Ka ngjyrë tjetër?"
+       }
+      ],
+      "simulatedKnowledgeRequests": [
+       {
+        "id": "707a332b-26fc-4294-9655-4704d1b3113d",
+        "question": "A ofron produkti garanci?",
+        "acknowledged": false
+       },
+       {
+        "id": "336eddf2-0fd6-4b69-a2ea-f9230db8b015",
+        "question": "Sa kohë zgjat montimi?",
+        "acknowledged": false
+       },
+       {
+        "id": "58f29f08-b5cf-4aa2-9719-0040cd84abab",
+        "question": "Ka ngjyrë tjetër?",
+        "acknowledged": false
+       }
+      ],
+      "handoffRequested": false
+     },
+     "recentMessages": [
+      {
+       "role": "user",
+       "content": "A ka garanci? Sa kohë zgjat montimi? Ka ngjyrë tjetër?",
+       "at": 1797150120002
+      }
+     ]
+    },
+    "replyDiagnostic": [
+     {
+      "stage": "raw",
+      "value": "{\"replyLanguage\":{\"customerWords\":\"A ka garanci? Sa kohë zgjat montimi? Ka ngjyrë tjetër?\",\"language\":\"Albanian\"},\"morePhotos\":null,\"unanswered\":{\"evidence\":\"A ka garanci?\",\"question\":\"A ofron produkti garanci?\",\"requestId\":null,\"acknowledgement\":\"Do ta verifikoj me biznesin dhe do t’ju kthehem.\",\"askId\":\"ask_1191c955-5ee7-4f97-88db-597b68358cfe_1\"},\"greeting\":\"Përshëndetje!\",\"answer\":\"\",\"prompts\":{},\"dispositions\":[{\"askId\":\"ask_1191c955-5ee7-4f97-88db-597b68358cfe_1\",\"kind\":\"unknown\"},{\"askId\":\"ask_1191c955-5ee7-4f97-88db-597b68358cfe_2\",\"kind\":\"unknown\"},{\"askId\":\"ask_1191c955-5ee7-4f97-88db-597b68358cfe_3\",\"kind\":\"unknown\"}],\"claims\":[],\"reviewLabels\":{}}"
+     },
+     {
+      "stage": "validated",
+      "value": {
+       "replyLanguage": {
+        "customerWords": "A ka garanci? Sa kohë zgjat montimi? Ka ngjyrë tjetër?",
+        "language": "Albanian"
+       },
+       "morePhotos": null,
+       "unanswered": {
+        "evidence": "A ka garanci?",
+        "question": "A ofron produkti garanci?",
+        "requestId": null,
+        "acknowledgement": "Do ta verifikoj me biznesin dhe do t’ju kthehem.",
+        "askId": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_1"
+       },
+       "greeting": "Përshëndetje!",
+       "answer": "",
+       "prompts": {},
+       "dispositions": [
+        {
+         "askId": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_1",
+         "kind": "unknown"
+        },
+        {
+         "askId": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_2",
+         "kind": "unknown"
+        },
+        {
+         "askId": "ask_1191c955-5ee7-4f97-88db-597b68358cfe_3",
+         "kind": "unknown"
+        }
+       ],
+       "claims": [],
+       "reviewLabels": {}
+      }
+     },
+     {
+      "stage": "composed",
+      "value": ""
+     }
+    ],
+    "events": [
+     {
+      "capability": "customer.knowledge_gap",
+      "point": "suspended"
+     }
+    ],
+    "usage": {
+     "calls": 2,
+     "input": 23985,
+     "cached": 0,
+     "output": 795,
+     "ms": 12338
+    }
+   }
+  }
+ ]
+}
