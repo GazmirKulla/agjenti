@@ -33,6 +33,8 @@ export type ReplySpec = {
   customerLanguage?: boolean;
   /** The business has not written in this conversation yet: the reply opens with a greeting. */
   firstReply?: boolean;
+  /** The reply is given turnOutcome and names, for each sentence saying something was done or will happen, the entry that supports it. */
+  claims?: boolean;
 };
 
 const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
@@ -55,6 +57,7 @@ function replyContract(spec: ReplySpec) {
     greeting: spec.firstReply ? z.string() : z.string().nullable(),
     ...(spec.separateAnswer ? { answerEvidence: z.string().nullable() } : {}),
     ...requiredPart(spec),
+    ...(spec.claims ? { claims: z.array(z.object({ ref: z.string().nullable(), kind: z.enum(["done", "will_happen"]) })) } : {}),
     reviewLabels: z.object(Object.fromEntries(spec.reviews.map(([id, lines]) => [id, z.object(Object.fromEntries(lines.map(line => [line, z.string()])))]))),
   });
 }
