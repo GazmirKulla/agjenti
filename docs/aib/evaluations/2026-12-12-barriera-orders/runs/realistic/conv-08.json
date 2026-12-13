@@ -1,0 +1,97 @@
+{
+  "id": 8,
+  "title": "Afati: do para së shtunës",
+  "expect": "order",
+  "brief": "Të duhet barriera para së shtunës. Pyet sa ditë merr dërgesa për Korçë dhe nëse mbërrin para së shtunës. Pastaj porosit 1 copë (Anisa Gjoni, 069 308 1008, Korçë, Bulevardi Republika nr 20).",
+  "style": "shkruan normalisht, me pikësim, i sjellshëm",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! Sa ditë merr dërgesa e barrierës së parkimit për në Korçë? Më duhet para të shtunës, a mbërrin dot deri atëherë?"
+    },
+    {
+      "role": "agent",
+      "text": "Për në Korçë, dërgesa e Barrierë Parkimi zakonisht merr **2–5 ditë**.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Faleminderit! Po a ka mundësi të mbërrijë para të shtunës? Nëse po, dua ta porosis një copë."
+    },
+    {
+      "role": "agent",
+      "text": "Për të vazhduar porosinë, më dërgo emrin, numrin e telefonit dhe një adresë të shkurtër që përmban qytetin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Anisa Gjoni, 069 308 1008, Korçë, Bulevardi Republika nr. 20. Dua 1 copë. Vetëm më konfirmoni ju lutem nëse mbërrin para të shtunës."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi: 3500 ALL\nDërgesa: 300 ALL\nTotali: 3800 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 308 1008\nQyteti: Korçë\nAdresa: Bulevardi Republika nr. 20\n\nJu lutem kontrolloni të dhënat më sipër dhe konfirmoni porosinë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Të dhënat janë të sakta. Vetëm ju lutem më konfirmoni nëse mbërrin para të shtunës, sepse më duhet patjetër deri atëherë."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia nuk është konfirmuar ende.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "E kuptoj, por më duhet patjetër të di nëse mbërrin para të shtunës. A mund ta konfirmoni këtë para se ta finalizojmë porosinë?"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia nuk është konfirmuar ende.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po ju pyes për herë të fundit: me dërgesën 2–5 ditë, a garantoni që mbërrin në Korçë para të shtunës? Pa këtë konfirmim nuk mund ta finalizoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj që të duhet patjetër para të shtunës. Kërkesa jote iu kalua ekipit dhe do të të shkruajnë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_approval"
+    }
+  ]
+}

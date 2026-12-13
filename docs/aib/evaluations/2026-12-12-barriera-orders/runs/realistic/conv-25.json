@@ -1,0 +1,118 @@
+{
+  "id": 25,
+  "title": "Do ta marrë vetë në dyqan",
+  "expect": "any",
+  "brief": "Pyet ku e keni dyqanin dhe nëse mund ta marrësh vetë, pa dërgesë. Nëse s'ka mundësi, pranon dërgesën dhe porosit 1 (Klodiana Leka, 069 325 1025, Tiranë, Rruga Bardhyl 14).",
+  "style": "dërgon disa mesazhe shumë të shkurtra radhazi, nganjëherë një fjalë",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 8,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, ku e keni dyqanin?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Jemi në Tiranë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po adresa e saktë ku është?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ku saktësisht në Tiranë?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po adresën e saktë ma jepni dot?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po adresën e saktë ma jepni, se dua ta marr vetë pa dërgesë."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A ka mundësi ta marr vetë apo jo?"
+    },
+    {
+      "role": "agent",
+      "text": "Aktualisht kam të konfiguruar vetëm dërgesën me Postë Elite.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull, ma sillni me postë atëherë.\n\nDua 1 copë.\n\nKlodiana Leka\n069 325 1025\nTiranë, Rruga Bardhyl 14"
+    },
+    {
+      "role": "agent",
+      "text": "Dërgesa me Postë Elite për Tiranë kushton 200 lekë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull, pra 3700 lekë gjithsej. Konfirmoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Sasia mbetet ajo që shfaqet në porosi.\n\nA dëshironi të porosisni Barrierë Parkimi?",
+      "handoff": false,
+      "refused": [
+        "refused:server_value"
+      ],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_input"
+    }
+  ]
+}

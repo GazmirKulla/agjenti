@@ -1,0 +1,75 @@
+{
+  "id": 28,
+  "title": "Kartë ose transfertë bankare",
+  "expect": "any",
+  "brief": "Do të paguash me kartë ose me transfertë bankare paraprakisht. Pyet nëse mundet. Nëse thonë vetëm cash ose s'e dinë, vendos sipas përgjigjes; nëse s'ka asnjë mundësi tjetër, porosit gjithsesi 1 (Fatjon Dervishi, 069 328 1028, Korçë, Rruga Midhi Kostani 2).",
+  "style": "shkruan pa shkronja ë/ç, shkurt, me gabime shtypi",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, sa kushton barriera e parkimit? A mund ta paguaj me karte ose me transfert bankare paraprakisht?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, kontroll me aplikacion Bluetooth dhe 2 telekomanda.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ok po pagesa si behet? Pranoni karte ose transfert bankare paraprakisht?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pagesa si behet, pranoni karte ose transfert bankare paraprakisht?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A pranoni pagese me karte ose transfert bankare? Se dua ta paguaj paraprakisht, me ktheni nje pergjigje ju lutem"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Meqe spo me ktheni pergjigje per pagesen, po e le fare. Suksese"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj. Kërkesa jote për pagesën mbetet për t’u sqaruar nga ekipi. Suksese edhe ty!",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

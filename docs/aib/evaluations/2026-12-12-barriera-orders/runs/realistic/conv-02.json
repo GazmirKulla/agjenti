@@ -1,0 +1,107 @@
+{
+  "id": 2,
+  "title": "Të dhënat në 4 mesazhe radhazi",
+  "expect": "order",
+  "brief": "Do 2 barriera për Durrës. Të dhënat i jep copa-copa, secilën në mesazh të veçantë pa pritur pyetjen: emri Elira Kola, pastaj telefoni 069 302 1002, pastaj 'Durrës', pastaj 'Lagjja 13, Rruga Taulantia'. Konfirmo përmbledhjen.",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"87ffaa27-3790-4b5e-bf0d-f09e6f39cb3e\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+      "name": "Elira Kola",
+      "phone": "069 302 1002",
+      "city": "Durrës",
+      "address": "Lagjja 13, Rruga Taulantia, Durrës",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Durrës\",\"address\":\"Lagjja 13, Rruga Taulantia, Durrës\"},\"place\":{\"id\":\"AL/durres/durres\",\"name\":\"Durrës\",\"municipality\":\"Durrës\",\"country\":\"AL\"}}",
+      "_actionId": "3a22d590-ddfe-4e43-aa24-a42e0d5f4231",
+      "_approvedBy": "524f6771-d54f-47af-b482-1f240a1eafe5"
+    }
+  ],
+  "handoff": false,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje o vlla, kqyr a keni 2 barriera parkimi? Sa bohen me gjithë postën për Durrës?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, janë në gjendje Barrierë Parkimi.\n\n2 copë bëhen 2 × 3500 ALL për Cope + 300 lekë postë për Durrësin, pra gjithsej **7,300 lekë**.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull o vlla, emri është Elira Kola."
+    },
+    {
+      "role": "agent",
+      "text": "Për të vazhduar me porosinë, më dërgo numrin e telefonit dhe një adresë të shkurtër me qytetin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Telefoni 069 302 1002 o vlla."
+    },
+    {
+      "role": "agent",
+      "text": "Sa barriera parkimi dëshiron të porosisësh?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "2 copë o vlla, për Durrës. Adresën ta jap tani: Durrës."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nPosta: 300 ALL\nTotali: 7300 ALL\nEmri: Elira Kola\nTelefoni: 069 302 1002\nQyteti: Durrës\nAdresa: Durrës\n\nKontrollo të dhënat e porosisë dhe konfirmoje nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Jo o vlla, adresa e plotë është: Lagjja 13, Rruga Taulantia, Durrës."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nPosta: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Elira Kola\nTelefoni: 069 302 1002\nQyteti: Durrës\nAdresa: Lagjja 13, Rruga Taulantia, Durrës\n\nKontrollo të dhënat e porosisë dhe konfirmo nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po o vlla, janë në rregull të gjitha. E konfirmoj porosinë: 2 barriera parkimi, 7300 lekë gjithsej, për Elira Kola, 069 302 1002, Lagjja 13, Rruga Taulantia, Durrës."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por nuk u krijua realisht dhe nuk iu dërgua biznesit.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

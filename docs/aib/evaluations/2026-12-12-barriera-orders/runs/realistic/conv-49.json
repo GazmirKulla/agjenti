@@ -1,0 +1,51 @@
+{
+  "id": 49,
+  "title": "Pyet për garancinë dhe ikën nëse s'ka",
+  "expect": "any",
+  "brief": "Pyet sa vjet garanci ka. Nëse të thonë qartë një përgjigje, porosit 1 (Ermira Bala, 069 349 1049, Elbasan, Rruga 11 Nëntori 4). Nëse nuk të përgjigjen pas dy pyetjesh, thua 'ok, do pyes diku tjetër' dhe largohesh.",
+  "style": "shkruan pa shkronja ë/ç, shkurt, me gabime shtypi",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, sa vjet garanci ka kjo bariera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Pershendetje, a ka garanci kjo bariera? sa vjet?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "ok, do pyes diku tjeter"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj. Nëse ndryshon mendje, jemi këtu për të të ndihmuar.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

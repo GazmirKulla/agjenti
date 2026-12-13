@@ -1,0 +1,93 @@
+{
+  "id": 20,
+  "title": "Më shumë se stoku: 50 copë",
+  "expect": "any",
+  "brief": "Do 50 copë për një parking privat. Pyet nëse mund t'i sjellin 50. Pranoje çfarë të thonë: nëse ka më pak, pyet sa ka dhe merr sa ka (Orjola Cela, 069 320 1020, Durrës, Rruga Pavarësia 100).",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje si të them e pashë barrierën e parkimit që keni dhe më duhen rreth 50 copë për një parking privat pra desha të pyes a i keni 50 copë gati apo a mund të m’i siguroni dhe sa bëhet çmimi për copë"
+    },
+    {
+      "role": "agent",
+      "text": "Barriera e parkimit Barrierë Parkimi është në gjendje dhe kushton 3500 ALL për Cope për copë. Ka 2 telekomanda dhe bateri të rikarikueshme.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë e kuptova që kushton 3500 lekë copa dhe ka dy telekomanda me bateri të rikarikueshme pra po për 50 copë a i keni realisht në gjendje apo mund të m’i siguroni të gjitha se më duhen për një parking privat dhe si bëhet transporti për në Durrës Rruga Pavarësia 100"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, transporti për në Durrës me Postë Elite kushton 300 lekë dhe zakonisht zgjat 2–5 ditë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë për transportin e kuptova 300 lekë me Postë Elite dhe 2 deri në 5 ditë pra po ajo që më intereson është a i keni realisht 50 copë në gjendje sepse më duhen të gjitha për parkingun privat apo nëse nuk i keni 50 më thoni sa copë keni që të marr sa ka dhe pastaj më tregoni dhe totalin"
+    },
+    {
+      "role": "agent",
+      "text": "Nëse janë 50 copë, totali do të ishte 50 × 3500 ALL për Cope + 300 lekë transport = 175 300 lekë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra totalin e kuptova 175300 lekë nëse janë 50 copë por ajo që po mundohem të marr vesh është a i keni realisht këto 50 copë në magazinë apo është thjesht llogari nëse nuk i keni të gjitha më thoni sa copë keni aktualisht se i marr sa ka dhe pastaj ma bëni totalin me transportin për Durrës Rruga Pavarësia 100"
+    },
+    {
+      "role": "agent",
+      "text": "Në katalog, Barrierë Parkimi figuron në gjendje. Transporti për në Durrës është 300 lekë; totali do të llogaritet sipas sasisë së konfirmuar, plus transportin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po e di që në katalog figuron në gjendje po unë po pyes për sasinë konkrete pra a keni 50 copë fizikisht tani në magazinë apo jo se më duhen përnjëherë nëse nuk janë 50 më thoni sa copë keni realisht dhe i marr aq sa keni pastaj ma bëni totalin me transportin 300 lekë për në Durrës Rruga Pavarësia 100 në emër të Orjola Cela 069 320 1020"
+    },
+    {
+      "role": "agent",
+      "text": "Sa barriera parkimi dëshironi të porosisni?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po si të them unë dua 50 copë nëse i keni realisht pra nëse nuk i keni të gjitha 50 më thoni sa copë keni fizikisht tani në magazinë dhe marr aq sa ka nuk kam problem e di thjesht dua të di sasinë konkrete para se ta regjistrojmë porosinë dhe ma llogarisni totalin me transportin 300 lekë për Durrës Rruga Pavarësia 100 në emër të Orjola Cela numri 069 320 1020"
+    },
+    {
+      "role": "agent",
+      "text": "Kërkesa jote iu kalua një personi nga ekipi; do të të shkruajë së shpejti për sasinë konkrete dhe totalin me transportin.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_input"
+    }
+  ]
+}

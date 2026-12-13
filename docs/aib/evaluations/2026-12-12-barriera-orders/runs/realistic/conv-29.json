@@ -1,0 +1,87 @@
+{
+  "id": 29,
+  "title": "I moshuar, i hutuar",
+  "expect": "order",
+  "brief": "Je i moshuar, nuk i kupton mirë gjërat. Pyet dy herë të njëjtën gjë ('sa kushton?'), pyet 'çfarë është telekomanda', dhe e jep adresën në mënyrë të paqartë ('te pallati i ri pas xhamisë në Lushnjë'). Emri Anisa Gjoni, 069 329 1029. Do 1 copë.",
+  "style": "shkruan normalisht, me pikësim, i sjellshëm",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"88215f2c-66f3-4163-8120-e0073913ac2d\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Anisa Gjoni",
+      "phone": "069 329 1029",
+      "city": "Lushnjë",
+      "address": "pallati i ri pas xhamisë në Lushnjë",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Lushnjë\",\"address\":\"pallati i ri pas xhamisë në Lushnjë\"},\"place\":{\"id\":\"AL/lushnje/lushnje\",\"name\":\"Lushnjë\",\"municipality\":\"Lushnjë\",\"country\":\"AL\"}}",
+      "_actionId": "250618c2-081b-43ee-bbe2-2bc98a776ad5",
+      "_approvedBy": "0380659b-50b9-4c83-a3c1-73020d285714"
+    }
+  ],
+  "handoff": true,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, sa kushton barriera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton **3500 ALL për Cope**.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë, po kjo 3500 lekë është për një copë? Dhe çfarë është telekomanda, se nuk e kuptoj mirë?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, **3500 lekë është për një copë** Barrierë Parkimi dhe përfshihen **2 telekomanda**. Ato shërbejnë për ta ngritur dhe ulur barrierën nga distanca, deri në rreth 15 metra. Çmimi është 3500 ALL për Cope.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, e kuptova tani. Sa kushton pra një copë? Dua një të tillë. Emri Anisa Gjoni, telefoni 069 329 1029. Ma sillni te pallati i ri pas xhamisë në Lushnjë."
+    },
+    {
+      "role": "agent",
+      "text": "Një copë kushton 3500 ALL për Cope.\n\nProdukti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Anisa Gjoni\nTelefoni: 069 329 1029\nQyteti: Lushnjë\nAdresa: pallati i ri pas xhamisë në Lushnjë\n\nKontrolloji të dhënat e porosisë dhe konfirmo nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, të sakta janë: një barrierë 3500 lekë dhe me postën 3800 lekë gjithsej. Adresa është te pallati i ri pas xhamisë në Lushnjë; ju lutem të më marrë korrieri në telefon kur të jetë afër, se adresa nuk di ta shpjegoj më mirë. E konfirmoj porosinë për një copë."
+    },
+    {
+      "role": "agent",
+      "text": "Në këtë provë, porosia u simulua; nuk u krijua realisht dhe stafi nuk u njoftua.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

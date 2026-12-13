@@ -1,0 +1,71 @@
+{
+  "id": 11,
+  "title": "Klient i kthyer",
+  "expect": "order",
+  "brief": "E ke blerë një herë më parë dhe je i kënaqur. Do edhe 1 tjetër, me të njëjtat të dhëna si herën e kaluar. Kur të pyesin, jep të dhënat: Arben Hoxha, 069 301 1001, Tiranë, Rruga e Kavajës pallati 12.",
+  "style": "dërgon disa mesazhe shumë të shkurtra radhazi, nganjëherë një fjalë",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"b6442482-68f8-499a-8272-ebbaed67fa07\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Arben Hoxha",
+      "phone": "069 301 1001",
+      "city": "Tiranë",
+      "address": "Rruga e Kavajës pallati 12",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Kavajës pallati 12\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+      "_actionId": "ca4c50cd-6059-4c14-8b91-f62928f911ca",
+      "_approvedBy": "8d45087a-bf0b-4497-9211-8ff5d073c67f"
+    }
+  ],
+  "handoff": false,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, dua edhe një barrierë parkimi si herën e kaluar."
+    },
+    {
+      "role": "agent",
+      "text": "Si quhesh, cili është numri i telefonit dhe cila është adresa e shkurtër me qytetin ku do të dërgohet porosia?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Arben Hoxha\n069 301 1001\nTiranë, Rruga e Kavajës pallati 12"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dërgesës: 200 ALL\nTotali i porosisë: 3700 ALL\nEmri: Arben Hoxha\nNumri i telefonit: 069 301 1001\nQyteti: Tiranë\nAdresa: Rruga e Kavajës pallati 12\n\nJu lutem kontrolloni të gjitha detajet e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, janë të sakta. Faleminderit!"
+    },
+    {
+      "role": "agent",
+      "text": "Në testim, porosia u simulua; nuk u krijua realisht dhe nuk u dërgua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

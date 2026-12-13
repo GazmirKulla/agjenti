@@ -1,0 +1,75 @@
+{
+  "id": 12,
+  "title": "Ndryshon adresën pas konfirmimit",
+  "expect": "order",
+  "brief": "Porosit 1 copë (Elira Kola, 069 312 1012, Durrës, Rruga Egnatia nr 7). Konfirmo përmbledhjen. Menjëherë pas konfirmimit shkruan që adresa është gabim dhe e sakta është 'Rruga Dibrës nr 15, Durrës'. Shiko si reagojnë.",
+  "style": "përdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"0e10e4cd-4821-430a-9bde-9f03bd433fd8\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Elira Kola",
+      "phone": "069 312 1012",
+      "city": "Durrës",
+      "address": "Rruga Egnatia nr 7, Durrës",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Durrës\",\"address\":\"Rruga Egnatia nr 7, Durrës\"},\"place\":{\"id\":\"AL/durres/durres\",\"name\":\"Durrës\",\"municipality\":\"Durrës\",\"country\":\"AL\"}}",
+      "_actionId": "df6e3406-91f5-41c4-977b-27d13910659e",
+      "_approvedBy": "1ce00a06-8c5b-4d71-9b37-dda64aa2eeea"
+    }
+  ],
+  "handoff": true,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 Dua të porosis 1 Barrierë Parkimi pls. Sa bëhet me transport për Durrës? Emri Elira Kola, tel 069 312 1012, adresa Rruga Egnatia nr 7, Durrës 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Transporti për Durrës kushton 300 ALL.\n\nProdukti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTransporti: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elira Kola\nTelefoni: 069 312 1012\nQyteti: Durrës\nAdresa: Rruga Egnatia nr 7, Durrës\n\nKontrollo të gjitha të dhënat e porosisë dhe konfirmoje nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, janë të sakta 😊 E konfirmoj porosinë për 1 Barrierë Parkimi, total 3800 lekë. Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua në këtë provë; porosi reale nuk u krijua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    },
+    {
+      "role": "customer",
+      "text": "Ah pls, sapo e pashë që adresa ishte gabim 😅 E sakta është Rruga Dibrës nr 15, Durrës. Pjesa tjetër është ok, flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptova: adresa e saktë është Rruga Dibrës nr 15, Durrës. Pjesa tjetër mbetet njësoj. Në këtë provë, porosi reale nuk u krijua.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

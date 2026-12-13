@@ -1,0 +1,19 @@
+{
+  "model": "gpt-5.6-luna",
+  "count": 50,
+  "endings": {
+    "customer_done": 21,
+    "customer_gave_up": 3,
+    "handoff": 25,
+    "agent_error": 1
+  },
+  "withOrder": 20,
+  "budget": {
+    "limitUsd": 1.5,
+    "spentBeforeUsd": 0,
+    "spentThisRunUsd": 1.1585,
+    "refusedRequests": 0,
+    "unmeasured": 0,
+    "remainingUsd": 0.3415
+  }
+}

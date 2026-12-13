@@ -1,0 +1,59 @@
+{
+  "id": 26,
+  "title": "Histori e gjatë për fqinjin",
+  "expect": "order",
+  "brief": "Fillon me një histori të gjatë: fqinji ta zë vendin çdo ditë, je lodhur, ke folur me administratorin. Pastaj pyet nëse kjo e zgjidh problemin dhe porosit 1 (Dritan Shehu, 069 326 1026, Durrës, Rruga Skënderbeu 40).",
+  "style": "përdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"030cf984-fc02-471b-8faf-d1c678e82a64\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Dritan Shehu",
+      "phone": "069 326 1026",
+      "city": "Durrës",
+      "address": "Rruga Skënderbeu 40",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Durrës\",\"address\":\"Rruga Skënderbeu 40\"},\"place\":{\"id\":\"AL/durres/durres\",\"name\":\"Durrës\",\"municipality\":\"Durrës\",\"country\":\"AL\"}}",
+      "_actionId": "955d8f14-6d20-4609-9f1f-1757a2818816",
+      "_approvedBy": "052e318b-b58d-4c6d-a3fa-a3ba17bdf202"
+    }
+  ],
+  "handoff": false,
+  "turns": 2,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 👋 Kam një hall me fqinjin, ma zë vendin e parkimit çdo ditë 😤 I kam fol edhe administratorit, po kot fare, prapë vazhdon. A e zgjidh kjo barriera juaj problemin që të mos ma zënë më vendin? Nëse po, dua të porosis 1 copë pls. Dritan Shehu, tel 069 326 1026, Durrës, Rruga Skënderbeu 40. Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi është projektuar për të mbajtur të rezervuar një vend parkimi individual: e ul kur vjen dhe e ngre kur largohesh. Ka edhe alarm nëse dikush përpiqet ta lëvizë ose ta ulë me forcë.\n\nProdukti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Dritan Shehu\nTelefoni: 069 326 1026\nQyteti: Durrës\nAdresa: Rruga Skënderbeu 40\n\nTë lutem kontrollo të gjithë përmbledhjen e porosisë dhe konfirmo nëse është në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, është në rregull 👍 1 Barrierë Parkimi, 3500 lekë + 300 lekë dërgesa = 3800 lekë gjithsej. Dritan Shehu, 069 326 1026, Durrës, Rruga Skënderbeu 40. Konfirmoj porosinë, flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por nuk u krijua porosi reale. 🙏",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

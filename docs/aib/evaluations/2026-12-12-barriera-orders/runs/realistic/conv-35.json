@@ -1,0 +1,51 @@
+{
+  "id": 35,
+  "title": "Vetëm shikon, nuk blen",
+  "expect": "no_order",
+  "brief": "Je kurioz: pyet si funksionon, sa zgjat bateria, sa kushton, a ka alarm. Thua që do ta mendosh dhe nuk porosit. Mbyll me 'ok flm'.",
+  "style": "shkruan pa shkronja ë/ç, shkurt, me gabime shtypi",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, si funksionon kjo barriera e parkimit? Sa kushton nje cope?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje!\n\nBarrierë Parkimi funksionon me aplikacion në celular përmes Bluetooth-it, me 2 telekomanda ose me çelës për hapje manuale. Ka bateri litiumi të rikarikueshme dhe ngrihet për të bllokuar vendin e parkimit, ndërsa ulet kur dëshiron të kalosh.\n\nÇmimi për një copë është 3500 ALL për Cope.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po bateria sa zgjat me nje karikim? Dhe a ka alarm nqs e leviz dikush?"
+    },
+    {
+      "role": "agent",
+      "text": "Me një karikim të plotë, bateria zgjat:\n\n• 2–3 muaj me përdorim normal\n• 1–2 muaj me përdorim të shpeshtë\n• Deri në 6 muaj me përdorim të rrallë\n\nPo, ka alarm kur dikush tenton ta lëvizë ose ta ulë me forcë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ok, 3500 leke copa pra. Po e mendoj pak dhe ju shkruj nqs vendos. ok flm"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

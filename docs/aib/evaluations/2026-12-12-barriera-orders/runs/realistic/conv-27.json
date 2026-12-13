@@ -1,0 +1,83 @@
+{
+  "id": 27,
+  "title": "Qyteti i gabuar te përmbledhja, korrigjon",
+  "expect": "order",
+  "brief": "Porosit 2 copë. Si qytet thua fillimisht 'Tiranë', por kur sheh përmbledhjen kujtohesh që e do në Kamëz dhe e korrigjon: 'Kamëz, Rruga Blu nr 3'. Emri Ermira Bala, 069 327 1027. Konfirmo kur është sakt.",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"0eec3ff3-c10c-4480-a52d-0896eea67686\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+      "name": "Ermira Bala",
+      "phone": "069 327 1027",
+      "city": "Kamëz",
+      "address": "Rruga Blu numër 3",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kamëz\",\"address\":\"Rruga Blu numër 3\"},\"place\":{\"id\":\"AL/kamez/kamez\",\"name\":\"Kamëz\",\"municipality\":\"Kamëz\",\"country\":\"AL\"}}",
+      "_actionId": "6fdb778a-a7f1-4399-bf71-a3d74a9d7fa3",
+      "_approvedBy": "52f636c2-526a-4297-88e5-a22655c62b21"
+    }
+  ],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje si të them e pashë atë barrierën e parkimit dhe më duhen 2 copë pra sa bëhen të dyja bashkë dhe a bëni dot dërgesë në Tiranë"
+    },
+    {
+      "role": "agent",
+      "text": "Për 2 copë të Barrierë Parkimi, çmimi është 2 × 3500 ALL për Cope.\n\nDërgesa në Tiranë bëhet me Postë Elite dhe kushton **200 ALL**.\n\nMë dërgo numrin e telefonit dhe një adresë të shkurtër në Tiranë për dorëzimin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra bëhen 7000 lekë të dyja dhe me postën 7200 lekë gjithsej e di unë jam Ermira Bala numri 069 327 1027 dhe adresën për momentin vendoseni Tiranë se po e shikoj tamam ku do ma sillni"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 200 ALL\nTotali i porosisë: 7200 ALL\nEmri: Ermira Bala\nTelefoni: 069 327 1027\nQyteti: Tiranë\nAdresa: Tiranë\n\nKontrollo të dhënat e shfaqura dhe konfirmo porosinë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra e pashë tani përmbledhjen dhe në fakt jo Tiranë si adresë tamam se u ngatërrova pak do ma sillni në Kamëz Rruga Blu numër 3 pra emri Ermira Bala numri 069 327 1027 janë 2 copë dhe totali 7200 lekë me postën kështu është saktë e di mund ta konfirmoni porosinë"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Ermira Bala\nTelefoni: 069 327 1027\nQyteti: Kamëz\nAdresa: Rruga Blu numër 3\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra tani është saktë e pashë Ermira Bala 069 327 1027 Kamëz Rruga Blu numër 3 2 copë Barrierë Parkimi dhe me postën 300 lekë totali bëhet 7300 lekë kështu që e konfirmoj porosinë e di"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua; porosi reale nuk u krijua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

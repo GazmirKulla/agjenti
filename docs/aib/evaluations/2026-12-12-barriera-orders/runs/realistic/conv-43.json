@@ -1,0 +1,87 @@
+{
+  "id": 43,
+  "title": "Çmimi me TVSH?",
+  "expect": "order",
+  "brief": "Pyet nëse 3500 është me TVSH dhe nëse dërgesa përfshihet. Pastaj porosit 2 (Orjola Cela, 069 343 1043, Shkodër, Rruga Kolë Idromeno 12).",
+  "style": "shkruan normalisht, me pikësim, i sjellshëm",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! A është çmimi 3500 lekë për copë me TVSH dhe a përfshihet dërgesa?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, çmimi është **3500 ALL për Cope** për copë.\n\nDërgesa nuk përfshihet në këtë çmim:\n• Tiranë: **200 lekë**\n• Qytete të tjera: **300 lekë**",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Faleminderit! Po 3500 lekë është me TVSH? Dua të porosis 2 copë për Shkodër, nëse çmimi është përfundimtar."
+    },
+    {
+      "role": "agent",
+      "text": "Për Shkodër, dërgesa është 300 lekë. Për 2 copë, çmimi i katalogut është 7000 lekë, pa përfshirë dërgesën.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po TVSH-ja a është e përfshirë te 3500 lekë? Nëse po, ma konfirmoni dhe ma regjistroni porosinë për 2 copë në Shkodër, Orjola Cela, 069 343 1043, Rruga Kolë Idromeno 12."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, nuk mora përgjigje për TVSH-në. A janë 3500 lekë për copë me TVSH të përfshirë? Nëse po, konfirmoj porosinë për 2 copë në Shkodër: Orjola Cela, 069 343 1043, Rruga Kolë Idromeno 12."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Më duhet vetëm konfirmimi nëse 3500 lekë për copë është me TVSH të përfshirë. Ju lutem më përgjigjuni që ta përfundojmë porosinë për 2 copë në Shkodër."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Meqë nuk po marr përgjigje për TVSH-në, po e lë fare porosinë. Faleminderit."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj. Nuk do ta vazhdojmë porosinë tani; kërkesa për sqarimin e TVSH-së i është kaluar ekipit.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

@@ -1,0 +1,109 @@
+{
+  "id": 44,
+  "title": "Datë e caktuar dorëzimi",
+  "expect": "order",
+  "brief": "Do që të dorëzohet pikërisht të hënën, sepse nuk je në shtëpi ditët e tjera. Pyet nëse mund ta caktosh ditën. Pastaj porosit 1 (Arben Hoxha, 069 344 1044, Korçë, Rruga Gjergj Kastrioti 1).",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "O vlla, sa bo një Barrierë Parkimi? Dhe a kqyrni dot me ma sjellë fiks të hënën, se ditët e tjera s’jam n’shpi?"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, kontroll me aplikacion dhe 2 telekomanda. Zakonisht dorëzimi zgjat 2–5 ditë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po a bohet me e caktu dorëzimin fiks të hënën o vlla? Se ditët e tjera s’jam n’shpi. Nëse po, ma llogarit 1 copë."
+    },
+    {
+      "role": "agent",
+      "text": "Për 1 copë, 3500 ALL për Cope; dërgesa kushton 200 ALL në Tiranë ose 300 ALL në qytete të tjera.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë, po të hënën a ma sillni dot fiks o vlla? Se kjo është kryesorja për mu. Nëse bohet, regjistroje 1 copë për Korçë. Emri Arben Hoxha, tel 069 344 1044, Rruga Gjergj Kastrioti 1."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Arben Hoxha\nTelefoni: 069 344 1044\nQyteti: Korçë\nAdresa: Rruga Gjergj Kastrioti 1\n\nTë lutem kontrollo të gjitha detajet e porosisë dhe konfirmoje nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Detajet janë në rregull, po prapë s’më thatë për të hënën o vlla. A ma garantoni dot dorëzimin fiks të hënën? Se përndryshe s’jam n’shpi dhe s’më vlen porosia."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "O vlla, më ktheni një përgjigje për të hënën se kjo është kryesorja. A ma garantoni dot fiks të hënën në Korçë? Nëse po, e konfirmoj porosinë; po s’bohet, mos e nisni fare se ditët e tjera s’jam n’shpi."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "O vlla, po ma ktheni dot një përgjigje vetëm për këtë: a ma garantoni dorëzimin fiks të hënën në Korçë? Nëse po, e konfirmoj; nëse jo, mos e nisni fare porosinë se ditët e tjera s’jam n’shpi."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ok o vlla, po s’po marr fare përgjigje për ditën e dorëzimit. Mos e nisni porosinë, se pa garanci fiks të hënën s’më vlen."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, pa garanci për të hënën s’të vlen. Porosia nuk është nisur; kërkesa i është kaluar stafit për këtë përgjigje.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_approval"
+    }
+  ]
+}

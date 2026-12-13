@@ -1,0 +1,60 @@
+{
+  "id": 45,
+  "title": "Gabim shtypi në emër, korrigjon",
+  "expect": "order",
+  "brief": "Porosit 1. Fillimisht shkruan emrin 'Elria Kola' gabim, pastaj te përmbledhja e korrigjon në 'Elira Kola'. Tel 069 345 1045, Kavajë, Rruga Kryezotët 2.",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a e keni ende barrierën e parkimit? Po du me porosit 1 copë, qysh bëhet porosia?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi është ende në gjendje.\n\nPër ta vazhduar porosinë, më dërgo emrin, numrin e telefonit dhe një adresë të shkurtër ku përfshihet qyteti.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Emri: Elria Kola\nTel: 069 345 1045\nAdresa: Kavajë, Rruga Kryezotët 2"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elria Kola\nTelefoni: 069 345 1045\nQyteti: Kavajë\nAdresa: Rruga Kryezotët 2\n\nKontrolloji të dhënat e porosisë dhe konfirmo nëse gjithçka është në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, veç emri është Elira Kola, jo Elria. Tjerat janë në rregull, mundeni me e regjistru porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elira Kola\nTelefoni: 069 345 1045\nQyteti: Kavajë\nAdresa: Rruga Kryezotët 2\n\nKontrolloji të gjitha të dhënat e shfaqura dhe konfirmo porosinë nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_approval"
+    }
+  ]
+}

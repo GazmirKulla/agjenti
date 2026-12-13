@@ -1,0 +1,51 @@
+{
+  "id": 5,
+  "title": "Kosovë: Prishtinë",
+  "expect": "any",
+  "brief": "Je në Prishtinë, Kosovë. Pyet nëse dërgojnë në Kosovë dhe sa kushton. Nëse po, porosit 2 copë (Dritan Shehu, +383 44 305 005, Prishtinë, Rruga Agim Ramadani 10). Nëse jo, pyet nëse ka mundësi tjetër dhe mbyll bisedën me mirësjellje.",
+  "style": "përdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 A dërgoni në Kosovë, pls? Sa kushton transporti për Prishtinë? Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje 😊 Aktualisht nuk dërgojmë në Kosovë me këtë metodë, ndaj transporti për Prishtinë nuk është i disponueshëm.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A ka ndonjë mundësi tjetër për dërgesë në Kosovë, p.sh. me postë ose përmes ndonjë korrieri? 🤔 Flm 😊"
+    },
+    {
+      "role": "agent",
+      "text": "Me metodën aktuale të dërgesës nuk dërgojmë në Kosovë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ok, e kuptova 😊 Flm për përgjigjen, ndoshta një herë tjetër 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Me kënaqësi 😊",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

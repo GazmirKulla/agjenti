@@ -1,0 +1,97 @@
+{
+  "id": 4,
+  "title": "Fshat, jo qytet",
+  "expect": "order",
+  "brief": "Jeton në fshatin Bërxull (Vorë). Do 1 barrierë. Emri Klodiana Leka, 069 304 1004. Adresa: fshati Bërxull, afër shkollës. Pyet nëse dërgojnë në fshat dhe sa kushton.",
+  "style": "dërgon disa mesazhe shumë të shkurtra radhazi, nganjëherë një fjalë",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a dërgoni në fshatin Bërxull?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, dërgojmë në fshatin Bërxull. Kostoja e dërgesës është 300 lekë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Sa bëhet një copë me gjithë postën?"
+    },
+    {
+      "role": "agent",
+      "text": "Një copë Barrierë Parkimi kushton 3500 ALL për Cope, ndërsa posta për Bërxull është 300 lekë — gjithsej **3 800 lekë**.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, e dua një copë."
+    },
+    {
+      "role": "agent",
+      "text": "Më dërgo emrin, numrin e telefonit dhe një adresë të shkurtër me qytetin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Klodiana Leka\n069 304 1004\nFshati Bërxull, afër shkollës, Vorë"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nKostoja e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Klodiana Leka\nNumri i telefonit: 069 304 1004\nQyteti ose fshati: Bërxullë, Vorë\nAdresa: Fshati Bërxull, afër shkollës, Vorë\n\nKontrolloji të dhënat e porosisë dhe konfirmo nëse gjithçka është në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, është në rregull. Vetëm fshati është Bërxull, jo Bërxullë. Adresa afër shkollës në Vorë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nKostoja e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Klodiana Leka\nNumri i telefonit: 069 304 1004\nQyteti ose fshati: Bërxullë, Vorë\nAdresa: afër shkollës në Vorë\n\nKontrolloji të dhënat e shfaqura dhe konfirmo porosinë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Jo, prapë e keni shkruar Bërxullë. Është Bërxull, afër shkollës në Vorë. Të tjerat janë në rregull, konfirmoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptova korrigjimin: fshati është Bërxull, jo Bërxullë, me adresë afër shkollës në Vorë. Kërkesa jote kërkon ndërhyrjen e një personi të ekipit për ta përfunduar porosinë; do të të shkruajë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_approval"
+    }
+  ]
+}

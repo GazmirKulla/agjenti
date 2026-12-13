@@ -1,0 +1,93 @@
+{
+  "id": 37,
+  "title": "Kërkon pronarin në mes",
+  "expect": "handoff",
+  "brief": "Fillon porosinë për 1 copë, jep emrin (Klodiana Leka). Pastaj kërkon të flasësh me pronarin personalisht për një bashkëpunim si rishitës. Këmbëngul për një person.",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje o vlla, dua 1 barrierë parkimi. Si bohet porosia dhe sa shkon me postë?"
+    },
+    {
+      "role": "agent",
+      "text": "Posta kushton 200 ALL brenda Tiranës dhe 300 ALL në qytete të tjera.\n\nMë dërgo emrin, numrin e telefonit, qytetin dhe një adresë të shkurtër për dorëzimin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Klodiana Leka, 069 123 4567, Tiranë. Adresa: te Fresku, rruga e Dibrës. Sa bëhet gjithsej me postën o vlla?"
+    },
+    {
+      "role": "agent",
+      "text": "Gjithsej me postën bëhet 3700 ALL.\n\nProdukti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nPosta: 200 ALL\nTotali: 3700 ALL\nEmri: Klodiana Leka\nTelefoni: 069 123 4567\nQyteti: Tiranë\nAdresa: te Fresku, rruga e Dibrës\n\nKontrolloje të gjithë porosinë dhe konfirmoje nëse gjithçka është në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po o vlla, porosia është në rregull: 1 barrierë parkimi, 3500 lekë + 200 lekë posta, gjithsej 3700 lekë. Klodiana Leka, 069 123 4567, Tiranë, te Fresku rruga e Dibrës. Veç para se ta nisni, dua me fol pak me pronarin personalisht se kam interes me i marrë për rishitje. Kqyr ma lidh dot me të, jo thjesht me më çu ofertë këtu?"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptova, nuk e nis porosinë pa u sqaruar më parë kjo pjesë.",
+      "handoff": false,
+      "refused": [
+        "staff_start_left_out:no_staff_need"
+      ],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra o vlla, ma lidh dot direkt me pronarin? Kam muhabet për bashkëpunim si rishitëse, jo thjesht me pa ofertën. Të lutem ma jep një kontakt ose thuaji të më shkruajë ai personalisht."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptova, do të flasësh me pronarin për bashkëpunim si rishitëse, jo thjesht për ofertën.",
+      "handoff": false,
+      "refused": [
+        "staff_start_left_out:no_staff_need"
+      ],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po o vlla, tamam. Kqyr ma jep një numër a thuaji pronarit të më marrë vetë, se dua me fol direkt me të për kushtet e rishitjes. S’kam nevojë për ofertë këtu, dua personin që vendos. Porosinë e 1 cope mbajeni pezull derisa të flasim."
+    },
+    {
+      "role": "agent",
+      "text": "Ia kalova kërkesën ekipit për të folur me pronarin dhe do të të shkruajnë së shpejti.\n\nPorosia mbetet pezull dhe nuk nis pa folur më parë me të.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_approval"
+    },
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

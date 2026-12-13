@@ -1,0 +1,87 @@
+{
+  "id": 30,
+  "title": "Fjalë të rënda, pastaj blen",
+  "expect": "order",
+  "brief": "Fillon i nervozuar dhe me fjalë të rënda ('jeni hajdutë me këto çmime'), por pa sharje të rënda. Nëse të përgjigjen qetë, qetësohesh dhe porosit 1 (Besnik Rama, 069 330 1030, Shkodër, Rruga Marin Barleti 7).",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "O vlla 3500 lekë për copë? Jeni bo si hajdutë me këto çmime, kqyrini pak se s’ka mundësi kaq shtrenjtë një bllokues parkimi."
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi kushton 3500 ALL për Cope për copë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pse kaq shtrenjtë o vlla? Çfarë ka brenda, është automatik me telekomandë apo veç bllokues që ngrihet me dorë?"
+    },
+    {
+      "role": "agent",
+      "text": "Është automatike, jo thjesht bllokuese me dorë: Barrierë Parkimi vjen me 2 telekomanda, hapet edhe nga aplikacioni me Bluetooth dhe ka çelës për hapje manuale në rast nevoje. Ka bateri litiumi të rikarikueshme 7.4 V, 6000 mAh.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Aha mirë, kështu ndryshon muhabeti o vlla. Po sa zgjat bateria dhe a vjen me montim apo duhet ta vendos vetë? Ka garanci?"
+    },
+    {
+      "role": "agent",
+      "text": "Bateria zgjat rreth 2–3 muaj me përdorim normal, 1–2 muaj me përdorim të shpeshtë dhe deri në 6 muaj me përdorim të rrallë.\n\nMontimi bëhet vetë; duhen shpuar vrimat në beton dhe fiksuar barriera me kunja. Udhëzimet e montimit janë të përfshira në përshkrim.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po garanci ka apo jo o vlla? Se për 3500 lekë të paktën duhet me pas ndonjë garanci. Edhe sa bëhet transporti për Shkodër?"
+    },
+    {
+      "role": "agent",
+      "text": "Transporti për Shkodër bëhet **300 lekë**.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po garancia o vlla, se atë po të pyesja? Sa muaj garanci ka barriera? Transporti 300 lekë në Shkodër e mora vesh."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "O vlla po garancia sa është? Dy herë po të pyes, mos ma anashkalo këtë pjesë se përndryshe s’ia vlen ta marr."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, ke të drejtë që po kërkon përgjigje të qartë. Kërkesën për garancinë ia kalova ekipit dhe do të të shkruajnë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

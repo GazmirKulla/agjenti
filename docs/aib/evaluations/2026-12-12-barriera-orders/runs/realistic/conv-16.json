@@ -1,0 +1,83 @@
+{
+  "id": 16,
+  "title": "Montim në shtëpi",
+  "expect": "any",
+  "brief": "Pyet nëse vjen dikush ta montojë në vend, sa kushton montimi, dhe çfarë veglash duhen nëse e montojnë vetë. Nëse s'ka montim, vendos ta porosisësh 1 copë gjithsesi (Ermira Bala, 069 316 1016, Tiranë, Rruga e Elbasanit 80).",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"654c269b-00af-43ea-83bf-7a25a3d58b6a\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Ermira Bala",
+      "phone": "069 316 1016",
+      "city": "Tiranë",
+      "address": "Rruga e Elbasanit 80",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga e Elbasanit 80\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+      "_actionId": "4eaad659-e395-4dc3-993e-9b6eafd10acb",
+      "_approvedBy": "6d856b39-49a0-4daa-9f56-105748cc9b5e"
+    }
+  ],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje o vlla, kjo barriera e parkimit 3500 lekë copa është? Vini ju ta montoni në vend, sa kushton montimi? Po nëse e montoj vetë, çfarë veglash duhen?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi kushton 3500 ALL për Cope copa.\n\nNëse e monton vetë, të duhet një trapan për të shpuar vrimat në beton.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po montimin a e bëni ju o vlla, apo s’keni fare shërbim montimi? Nëse s’keni, kqyr ma nis 1 copë gjithsesi. Ermira Bala, 069 316 1016, Tiranë, Rruga e Elbasanit 80."
+    },
+    {
+      "role": "agent",
+      "text": "Për dërgesën në Tiranë, tarifa me Postë Elite është 200 lekë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po montimin s’ma the o vlla, e bëni ju apo jo? Gjithsesi ma nis 1 copë, se po e montoj vetë. Pra 3500 lekë + 200 lekë posta, Ermira Bala, 069 316 1016, Rruga e Elbasanit 80, Tiranë."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTarifa e dërgesës: 200 ALL\nTotali i porosisë: 3700 ALL\nEmri: Ermira Bala\nTelefoni: 069 316 1016\nQyteti: Tiranë\nAdresa: Rruga e Elbasanit 80\n\nKontrolloji të dhënat e porosisë dhe konfirmoje.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po o vlla, të dhënat janë tamam: 1 Barrierë Parkimi 3500 lekë + 200 lekë posta, total 3700 lekë. Ermira Bala, 069 316 1016, Tiranë, Rruga e Elbasanit 80. Konfirmoje porosinë, se montimin e bo vetë."
+    },
+    {
+      "role": "agent",
+      "text": "U konfirmua në simulim, por nuk u krijua porosi reale.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

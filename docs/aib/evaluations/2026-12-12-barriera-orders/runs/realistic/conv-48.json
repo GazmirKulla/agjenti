@@ -1,0 +1,51 @@
+{
+  "id": 48,
+  "title": "Dyshon për mashtrim, kërkon NIPT",
+  "expect": "order",
+  "brief": "Kërkon prova që biznesi është real: NIPT, adresë fizike, ose një faqe interneti. Pas përgjigjes, porosit 1 me pagesë në dorëzim (Dritan Shehu, 069 348 1048, Vlorë, Rruga Murat Terbaçi 2).",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje desha tju pyes për atë barrierën e parkimit që keni postuar sa kushton dhe si funksionon pagesa e di se ka plot faqe që shesin online po para se të bëj porosi dua të di pak a keni NIPT ose adresë fizike ku mund tju gjej apo ndonjë faqe interneti të biznesit se dua të sigurohem që është faqe reale pastaj nëse është në rregull e porosis një"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi i Barrierë Parkimi është 3500 ALL për Cope.\n\nFunksionon me aplikacion në celular përmes Bluetooth ose me 2 telekomanda; ka edhe çelës për hapje manuale. Përdor bateri litiumi të rikarikueshme dhe montohet në beton.\n\nAdresa e publikuar është Tirane.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë 3500 lekë copa e kuptova po për këtë po ju pyesja që në fillim a keni NIPT ose adresë fizike të saktë jo vetëm Tirana se dua ta di ku është biznesi nëse ka ndonjë problem dhe ndonjë faqe interneti ku mund ta shoh kompaninë pra Instagrami vetëm nuk më mjafton e di si janë këto porositë online më jepni ju lutem NIPTin ose adresën e plotë dhe faqen nëse keni"
+    },
+    {
+      "role": "agent",
+      "text": "Adresa e publikuar është Tiranë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra Tiranë e kuptova po kjo nuk është adresë e saktë se Tirana është qytet i tërë unë po ju kërkoj rrugën numrin ose një pikë ku mund të vini dhe NIPTin nëse e keni ose faqen e internetit të biznesit nëse ekziston se këto nuk mi kthyet fare si të them nuk dua të bëj porosi vetëm me një adresë të përgjithshme dhe pa ditur kush është biznesi"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, ke të drejtë të kërkosh të dhënat e plota para se të bësh porosi. Kërkesën ia kalova ekipit për verifikim.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

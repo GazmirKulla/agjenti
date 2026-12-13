@@ -1,0 +1,109 @@
+{
+  "id": 3,
+  "title": "Blen për vëllanë në qytet tjetër",
+  "expect": "order",
+  "brief": "Ti je në Tiranë, por barrierën (1 copë) e do për vëllanë në Shkodër. Emri në porosi: vëllai, Gentian Muca, 069 303 1003, Shkodër, Rruga Kolë Idromeno nr 4. Shpjegoje këtë natyrshëm dhe kontrollo që përmbledhja të ketë të dhënat e vëllait.",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a e keni ende Barrierën e Parkimit 3500 lekë copa? Po du me porosit 1 copë për vëllanë tem në Shkodër. Qysh bëhet dërgesa edhe sa kushton?"
+    },
+    {
+      "role": "agent",
+      "text": "Dërgesa bëhet me Postë Elite dhe për Shkodër kushton 300 lekë; zakonisht mbërrin për 2–5 ditë.\n\nMë dërgo emrin, numrin e telefonit dhe adresën e shkurtër në Shkodër.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull, po ta jap të dhënat e vëllait: Gentian Muca, 069 303 1003, Shkodër, Rruga Kolë Idromeno nr. 4. 1 Barrierë Parkimi 3500 lekë + 300 lekë dërgesa, gjithsej 3800 lekë. A vjen me pagesë kur ta marrë?"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Gentian Muca\nTelefoni: 069 303 1003\nQyteti: Shkodër\nAdresa: Rruga Kolë Idromeno nr. 4\n\nKontrolloji të gjitha të dhënat e porosisë dhe konfirmoje nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, krejt në rregull janë: Gentian Muca, 069 303 1003, Shkodër, Rruga Kolë Idromeno nr. 4. 1 Barrierë Parkimi, 3500 lekë plus 300 lekë dërgesa, gjithsej 3800 lekë. Veç ma konfirmo a bëhet pagesa kur ta marrë në dorë?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Veç për pagesën s’ma konfirmove: a paguhet kur ta marrë Gentiani në dorë, apo duhet me pagu paraprakisht?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A po ma konfirmoni veç këtë pjesën e pagesës: a paguan Gentiani 3800 lekë kur ta marrë porosinë në dorë, apo duhet paraprakisht?"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia ende nuk është konfirmuar.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po e kuptoj që porosia s’është konfirmu, po përpara se me e konfirmu du me ditë veç mënyrën e pagesës: a paguan Gentiani 3800 lekë kur ta marrë në dorë, apo kërkohet pagesë paraprake?"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia ende nuk është konfirmuar.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po s’mundem me e konfirmu porosinë pa e ditë pagesën. A bëhet pagesa në dorëzim për Gentianin, 3800 lekë, apo duhet paraprakisht?"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj — ia kalova kërkesën një personi nga ekipi; do të të shkruajë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "suspended",
+      "suspendedStatus": "waiting_approval"
+    }
+  ]
+}

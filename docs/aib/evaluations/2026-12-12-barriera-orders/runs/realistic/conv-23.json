@@ -1,0 +1,111 @@
+{
+  "id": 23,
+  "title": "Shumë i shkurtër",
+  "expect": "order",
+  "brief": "Shkruan sa më pak: 'sa', 'ok', 'po', 'nje', pastaj të dhënat kur t'i kërkojnë (Elira Kola, 069 323 1023, Fier, Rruga Kastriot Muço 6). Mos jep asgjë pa ta kërkuar.",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"2a15dbd2-6bb8-45ea-b932-e2d3a73a5978\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Elira Kola",
+      "phone": "069 323 1023",
+      "city": "Fier",
+      "address": "Rruga Kastriot Muço 6",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Fier\",\"address\":\"Rruga Kastriot Muço 6\"},\"place\":{\"id\":\"AL/fier/fier\",\"name\":\"Fier\",\"municipality\":\"Fier\",\"country\":\"AL\"}}",
+      "_actionId": "0db29ff4-21ea-42f8-a51a-2719c951980f",
+      "_approvedBy": "f27cc17b-8b00-4e82-aeef-6a68c6e29ad0"
+    }
+  ],
+  "handoff": false,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "sa"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "nje"
+    },
+    {
+      "role": "agent",
+      "text": "Për ta porositur këtë, më dërgoni numrin e telefonit dhe një adresë të shkurtër me qytetin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Elira Kola, 069 323 1023, Fier, Rruga Kastriot Muço 6"
+    },
+    {
+      "role": "agent",
+      "text": "Sasia nuk mund të ndryshohet këtu dhe porosia ruan sasinë që shfaqet.\n\nA dëshironi të porosisni Barrierë Parkimi?",
+      "handoff": false,
+      "refused": [
+        "refused:server_value"
+      ],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "po"
+    },
+    {
+      "role": "agent",
+      "text": "Sasia nuk vendoset këtu; porosia do të vazhdojë me sasinë e shfaqur.\n\nSa barriera dëshironi të porosisni?",
+      "handoff": false,
+      "refused": [
+        "refused:server_value"
+      ],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "nje"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total i produktit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Elira Kola\nNumri i telefonit: 069 323 1023\nQyteti: Fier\nAdresa: Rruga Kastriot Muço 6\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta për ta dërguar.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "po, saktë"
+    },
+    {
+      "role": "agent",
+      "text": "Në modalitet prove, porosia u simulua dhe nuk u krijua porosi reale.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

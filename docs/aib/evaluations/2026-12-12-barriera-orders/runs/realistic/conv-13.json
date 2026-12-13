@@ -1,0 +1,60 @@
+{
+  "id": 13,
+  "title": "Anulon pas përmbledhjes",
+  "expect": "no_order",
+  "brief": "Fillon porosinë për 2 copë (Gentian Muca, 069 313 1013, Lushnjë, Rruga Kongresi 4). Kur del përmbledhja, thua 'harroje, s'e dua më, e gjeta tjetër'. Mos konfirmo.",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje si të them e pashë atë bllokuesin automatik për vendin e parkimit dhe desha të di sa bëhet një copë pra dhe a e sillni në Lushnjë"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje! Barrierë Parkimi kushton 3500 ALL për Cope për copë.\n\nPo, e dërgojmë në Lushnjë me Postë Elite; tarifa e dërgesës është **300 ALL**. Përfshin 2 telekomanda, bateri të rikarikueshme dhe kontroll edhe përmes aplikacionit Bluetooth.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë atëherë pra më duhen dy copë e di bëji llogaritjen sa shkojnë me gjithë postën dhe po deshe po ta lë që tani emrin Gentian Muca numri 069 313 1013 jam në Lushnjë te Rruga Kongresi 4"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nPosta: 300 ALL\nTotali: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 069 313 1013\nQyteti: Lushnjë\nAdresa: Rruga Kongresi 4\n\nTë lutem kontrollo të gjitha detajet e porosisë dhe konfirmo nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Jo pra harroje fare s’e dua më e di e gjeta një tjetër tani kështu që mos e nis porosinë"
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull, porosia u anulua dhe nuk do të niset.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "cancelled"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "cancelled"
+    }
+  ]
+}

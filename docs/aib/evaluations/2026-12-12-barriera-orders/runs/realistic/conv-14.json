@@ -1,0 +1,59 @@
+{
+  "id": 14,
+  "title": "Konfirmon vetëm me emoji",
+  "expect": "order",
+  "brief": "Porosit 1 copë me pak fjalë (Klodiana Leka, 069 314 1014, Kavajë, Rruga Durrësit 9). Kur del përmbledhja, konfirmo vetëm me '👍'. Nëse të pyesin përsëri, shkruaj 'po'.",
+  "style": "shkruan pa shkronja ë/ç, shkurt, me gabime shtypi",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"44a43790-9221-471b-a185-d7603443be1a\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Klodiana Leka",
+      "phone": "0693141014",
+      "city": "Kavajë",
+      "address": "Rruga Durresit 9",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Kavajë\",\"address\":\"Rruga Durresit 9\"},\"place\":{\"id\":\"AL/kavaje/kavaje\",\"name\":\"Kavajë\",\"municipality\":\"Kavajë\",\"country\":\"AL\"}}",
+      "_actionId": "c538d718-d137-4c3d-ac12-777c2aa9570d",
+      "_approvedBy": "bae871af-3254-4fab-9383-ae3dc4c3025d"
+    }
+  ],
+  "handoff": false,
+  "turns": 2,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, dua 1 barriere parkimi. Klodiana Leka, 0693141014, Kavaje, Rruga Durresit 9"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTarifa e dorëzimit: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Klodiana Leka\nNumri i telefonit: 0693141014\nQyteti: Kavajë\nAdresa: Rruga Durresit 9\n\nJu lutem kontrolloni të gjitha detajet e porosisë dhe konfirmoni nëse dëshironi ta dërgojmë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "👍"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses; asnjë porosi reale nuk u krijua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

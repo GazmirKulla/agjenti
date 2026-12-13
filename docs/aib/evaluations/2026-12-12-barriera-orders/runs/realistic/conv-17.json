@@ -1,0 +1,63 @@
+{
+  "id": 17,
+  "title": "Dysheme asfalt, jo beton",
+  "expect": "any",
+  "brief": "Vendi yt i parkimit është me asfalt, jo me beton. Pyet nëse montohet në asfalt dhe nëse mban. Nëse thonë që po ose s'e dinë, porosit 1 (Fatjon Dervishi, 069 317 1017, Shkodër, Rruga Ndre Mjeda 3).",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a montohet kjo barrierë në asfalt, jo veç në beton? A mban mirë në asfalt?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a e keni provu me montu në asfalt? Po du me ditë a mban mirë para se me porosit."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A po punoni bre? Veç po du me ditë a montohet e a mban në asfalt, se nëse po e porosis 1 copë."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po e lë pra, se s’po merrni mundim me kthy përgjigje. S’po e porosis."
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, ke të drejtë të jesh i pakënaqur. Kërkesa jote i është kaluar një personi nga ekipi, i cili do të të shkruajë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

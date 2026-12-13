@@ -1,0 +1,99 @@
+{
+  "id": 19,
+  "title": "Porosi e madhe, 10 copë",
+  "expect": "order",
+  "brief": "Je administrator pallati dhe do 10 copë. Pyet nëse i keni gjendje 10 dhe nëse ka çmim shumice. Pastaj porosit 10 (Besnik Rama, 069 319 1019, Tiranë, Rruga Hoxha Tahsim 22).",
+  "style": "përdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 A i keni në gjendje 10 copë barriera parkimi? Dhe për 10 copë bëni çmim shumice pls? Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi është në gjendje dhe çmimi aktual për copë është 3500 ALL për Cope. Përfshin 2 telekomanda dhe bateri të rikarikueshme.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Flm 😊 Po për 10 copë i keni në gjendje? Dhe a bëni ndonjë çmim shumice pls, se më duhen për pallatin 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, më konfirmoni pls nëse i keni 10 copë gati dhe sa bëhet çmimi i shumicës për 10 😊 Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, pres një përgjigje pls 🙏 A i keni realisht 10 copë në gjendje dhe sa është çmimi për 10? Më duhet ta konfirmoj për pallatin 😊 Flm"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi aktual është 3500 ALL për Cope për copë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po 3500 lekë/copë e kuptova 😊 Po për 10 copë a i keni në gjendje dhe a bëni ulje shumice pls? Më duhet konfirmimi para se ta porosis 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 Po më duhet vetëm konfirmimi: a i keni 10 copë gati dhe sa është çmimi total për 10? A ka ulje shumice pls 🙏 Flm"
+    },
+    {
+      "role": "agent",
+      "text": "Me çmimin aktual, 10 copë bëhen 10 × 3500 ALL për Cope = 35,000 ALL.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ok, 35,000 lekë total e kuptova 😊 Po 10 copë i keni realisht në gjendje? Dhe nuk bëni fare ulje për shumicë pls? Më konfirmoni këto 2 gjëra që ta porosis 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Kërkesa jote iu kalua një personi nga ekipi, i cili do të të shkruajë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

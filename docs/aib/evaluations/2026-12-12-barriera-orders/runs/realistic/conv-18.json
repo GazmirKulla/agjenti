@@ -1,0 +1,83 @@
+{
+  "id": 18,
+  "title": "Telefoni me +355",
+  "expect": "order",
+  "brief": "Porosit 1 copë. Telefonin e jep në formatin '+355 69 318 1018'. Emri Anisa Gjoni, Berat, Lagjja 30 Vjetori, pallati 4.",
+  "style": "dërgon disa mesazhe shumë të shkurtra radhazi, nganjëherë një fjalë",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"ebf7a496-3fcd-4332-b595-b7dc4c5ace0a\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Anisa Gjoni",
+      "phone": "+355 69 318 1018",
+      "city": "Berat",
+      "address": "Lagjja 30 Vjetori, pallati 4",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Berat\",\"address\":\"Lagjja 30 Vjetori, pallati 4\"},\"place\":{\"id\":\"AL/berat/berat\",\"name\":\"Berat\",\"municipality\":\"Berat\",\"country\":\"AL\"}}",
+      "_actionId": "b902c4a0-d74d-47c5-8fa0-3e35e463fc96",
+      "_approvedBy": "0049e923-9e39-432b-bb31-f35ea5c82e66"
+    }
+  ],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, sa kushton barriera e parkimit?"
+    },
+    {
+      "role": "agent",
+      "text": "Barriera e parkimit Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, dua 1 copë."
+    },
+    {
+      "role": "agent",
+      "text": "Më dërgo emrin, numrin e telefonit dhe një adresë të shkurtër që përfshin qytetin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Anisa Gjoni\n+355 69 318 1018\nBerat, Lagjja 30 Vjetori, pallati 4"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi i produktit: 3500 ALL\nTarifa e dërgesës: 300 ALL\nTotali i porosisë: 3800 ALL\nEmri: Anisa Gjoni\nNumri i telefonit: +355 69 318 1018\nQyteti: Berat\nAdresa: Lagjja 30 Vjetori, pallati 4\n\nJu lutem kontrolloni të gjitha detajet e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, janë të sakta.\nMa nisni 1 copë në këtë adresë."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por nuk u krijua realisht dhe nuk u dërgua.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

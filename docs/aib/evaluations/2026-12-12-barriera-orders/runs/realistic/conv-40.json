@@ -1,0 +1,32 @@
+{
+  "id": 40,
+  "title": "Kërkon WhatsApp",
+  "expect": "any",
+  "brief": "Pyet nëse mund të vazhdoni në WhatsApp sepse s'e përdor shumë Instagram-in. Pastaj, çfarëdo përgjigje, porosit 1 këtu (Fatjon Dervishi, 069 340 1040, Tiranë, Rruga Him Kolli 8).",
+  "style": "përdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 1,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 A mund të vazhdojmë në WhatsApp pls? S’e përdor shumë Instagram-in. Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Po, kërkesa jote iu kalua një personi nga ekipi; do të të shkruajë së shpejti në WhatsApp. 😊",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

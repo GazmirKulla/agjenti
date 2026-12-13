@@ -1,0 +1,59 @@
+{
+  "id": 41,
+  "title": "Mesazh zanor i transkriptuar",
+  "expect": "order",
+  "brief": "Shkruaj si mesazh zanor i transkriptuar, i gjatë dhe pa pikësim, ku në mes thua që do 2 copë dhe jep emrin Anisa Gjoni, telefonin zero gjashtë nëntë tre katër një një zero katër një (069 341 1041) dhe adresën Berat rruga Antipatrea pallati 6.",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"5df566fe-c51d-4782-ab62-43da7b3dfb9a\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":2,\"options\":\"{}\"}]",
+      "name": "Anisa Gjoni",
+      "phone": "0693411041",
+      "city": "Berat",
+      "address": "Berat rruga Antipatrea pallati 6",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Berat\",\"address\":\"Berat rruga Antipatrea pallati 6\"},\"place\":{\"id\":\"AL/berat/berat\",\"name\":\"Berat\",\"municipality\":\"Berat\",\"country\":\"AL\"}}",
+      "_actionId": "5ece964a-7868-4e9b-925e-708d453464c0",
+      "_approvedBy": "c64777e2-1538-455e-8f94-7c8425f6329e"
+    }
+  ],
+  "handoff": false,
+  "turns": 2,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje desha tju pyes për barrierën e parkimit që keni postuar a është akoma në gjendje dhe si funksionon pra është automatike me telekomandë apo si të them hapet me çelës dhe sa zgjat bateria e di se te ne në pallat na zënë vendin gjithë kohës dhe po mendoj të marr dy copë nëse janë 3500 lekë copa siç keni shkruar do i marr dy copë emri im është Anisa Gjoni numri im është zero gjashtë nëntë tre katër një një zero katër një adresa është Berat rruga Antipatrea pallati 6 më thoni vetëm edhe sa bëhet transporti dhe për sa ditë vijnë pra"
+    },
+    {
+      "role": "agent",
+      "text": "Po, është në gjendje. Barrierë Parkimi hapet me aplikacion Bluetooth, me 2 telekomanda ose manualisht me çelës. Bateria zgjat rreth 2–3 muaj me përdorim normal, 1–2 muaj me përdorim të shpeshtë dhe deri në 6 muaj me përdorim të rrallë.\n\nTransporti për Berat kushton 300 lekë dhe dorëzimi zakonisht bëhet për 2–5 ditë.\n\nProdukti: Barrierë Parkimi\nSasia: 2\nÇmimi total i produktit: 7000 ALL\nTransporti: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Anisa Gjoni\nNumri i telefonit: 0693411041\nQyteti: Berat\nAdresa: Berat rruga Antipatrea pallati 6\n\nKontrolloji të gjitha të dhënat e porosisë dhe konfirmoje nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra i kontrollova të gjitha dhe janë në rregull dy copë barrierë parkimi 3500 lekë copa 7000 lekë transporti për Berat 300 lekë gjithsej 7300 lekë emri Anisa Gjoni numri 0693411041 adresa Berat rruga Antipatrea pallati 6 kështu që konfirmojeni porosinë dhe ma nisni kur të mundeni brenda 2 deri në 5 ditësh siç më thatë faleminderit"
+    },
+    {
+      "role": "agent",
+      "text": "Në këtë provë, porosia u simulua; nuk u krijua porosi reale dhe nuk u dërgua. Afati i dorëzimit i komunikuar është 2–5 ditë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

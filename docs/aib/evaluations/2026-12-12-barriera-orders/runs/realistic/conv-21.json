@@ -1,0 +1,73 @@
+{
+  "id": 21,
+  "title": "Anglisht, diasporë",
+  "expect": "order",
+  "brief": "Je shqiptar nga Londra, shkruan vetëm anglisht. Do 1 barrierë për shtëpinë e prindërve në Vlorë (Arben Hoxha, 069 321 1021, Vlorë, Rruga Sadik Zotaj 12). Pyet edhe a mund të paguajnë prindërit cash kur vjen.",
+  "style": "shkruan pa shkronja ë/ç, shkurt, me gabime shtypi",
+  "ending": "agent_error",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Hi, do you have the parking barrier for 3500 lek? I need 1 for my parents house in Vlore. Can they pay cash when it arrives?"
+    },
+    {
+      "role": "agent",
+      "text": "What is your name and phone number?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Name is Arben Hoxha, phone 069 321 1021. Delivery address is Rruga Sadik Zotaj 12, Vlore. Can my parents pay cash when it arrives?"
+    },
+    {
+      "role": "agent",
+      "text": "Product: Barrierë Parkimi\nProduct price: 3500 ALL\nDelivery fee: 300 ALL\nOrder total: 3800 ALL\nName: Arben Hoxha\nPhone: 069 321 1021\nCity: Vlorë\nAddress: Rruga Sadik Zotaj 12, Vlore\n\nPlease check the order details and confirm everything is correct.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Yes, details are correct. Just please confirm, can my parents pay 3800 lek cash when it arrives?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Hello? Can you please confirm if my parents can pay 3800 lek cash when it arrives?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0,
+      "error": "Error: empty_process_reply"
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_approval"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": 24,
+  "title": "Politika e kthimit",
+  "expect": "order",
+  "brief": "Para se të blesh pyet: nëse nuk më pëlqen ose nuk punon, a mund ta kthej dhe brenda sa ditësh? Pastaj porosit 1 (Gentian Muca, 069 324 1024, Elbasan, Rruga Qemal Stafa 9).",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a e keni ende barrierën e parkimit? Para se me ble, nëse nuk më pëlqen ose nuk punon mirë, a muj me e kthy, edhe brenda sa ditësh pranohet kthimi?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi është në gjendje dhe kushton 3500 ALL për Cope. Ka bateri të rikarikueshme, kontroll me aplikacion ose 2 telekomanda dhe çelës për hapje manuale.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, po du me ditë veç për kthimin: nëse nuk më pëlqen ose nuk punon mirë, a muj me e kthy dhe brenda sa ditësh?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A po ma ktheni përgjigjen për kthimin, ju lutem? Nëse s’më pëlqen ose s’punon, a muj me e kthy dhe sa ditë i kam në dispozicion?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po ju pyes për herë të tretë veç për kushtet e kthimit: nëse s’më pëlqen ose s’punon, a muj me e kthy dhe sa ditë kam?"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj që po pret përgjigje për kushtet e kthimit; ekipi do të të sqarojë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

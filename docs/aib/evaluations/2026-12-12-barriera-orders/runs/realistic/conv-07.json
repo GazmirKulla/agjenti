@@ -1,0 +1,87 @@
+{
+  "id": 7,
+  "title": "Pagesa: cash në dorë?",
+  "expect": "order",
+  "brief": "Para se të porosisësh 1 copë, pyet si paguhet: cash kur vjen, apo me kartë/transfertë. Pastaj porosit (Fatjon Dervishi, 069 307 1007, Elbasan, Rruga Rinia pallati 5).",
+  "style": "shkruan pa shkronja ë/ç, shkurt, me gabime shtypi",
+  "ending": "customer_gave_up",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Pershendetje, si paguhet? Cash kur vjen apo me karte/transfert?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Pershendetje, pres nje pergjigje si behet pagesa?"
+    },
+    {
+      "role": "agent",
+      "text": "Përshëndetje!",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Pershendetje, desha me dit si behet pagesa, cash kur vjen apo me karte/transfert?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pres pergjigje per pagesen, a paguhet cash kur vjen apo me karte/transfert?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Hej, a ma ktheni dot pergjigjen per pagesen? Cash kur vjen apo me karte/transfert?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ok po e le fare, spo marr asnje pergjigje per pagesen"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, po e kontrolloj ende këtë informacion.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

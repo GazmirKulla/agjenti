@@ -1,0 +1,32 @@
+{
+  "id": 31,
+  "title": "Kërkon të telefonohet",
+  "expect": "any",
+  "brief": "Thua: 'më merrni në telefon se s'po merrem dot me shkrim, 069 331 1031'. Nëse s'telefonojnë, vazhdo me shkrim dhe porosit 1 (Orjola Cela, 069 331 1031, Tiranë, Rruga Komuna e Parisit 3).",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 1,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a e keni barrierën e parkingut? Më merrni në telefon se s’po merrem dot me shkrim, 069 331 1031"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi është në gjendje. Ka bateri të rikarikueshme, kontroll me aplikacion dhe 2 telekomanda.\n\nKërkesa jote për kontakt telefonik iu përcoll ekipit.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "id": 47,
+  "title": "Përgjigje e pjesshme e të dhënave",
+  "expect": "order",
+  "brief": "Kur të kërkojnë të dhënat, jep vetëm emrin dhe qytetin (Klodiana Leka, Tiranë). Pyet 'pse ju duhet telefoni?' para se ta japësh. Pastaj jep 069 347 1047 dhe adresën Rruga Sami Frashëri 9. Do 1 copë.",
+  "style": "përdor emoji dhe shkurtime ('pls', 'flm', 'nr', 'tel')",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"9658c9e4-900b-49ab-aea1-7c568c84b0e9\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Klodiana Leka",
+      "phone": "069 347 1047",
+      "city": "Tiranë",
+      "address": "Rruga Sami Frashëri 9, Tiranë",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2dfa1d95-bd2d-4d74-86bb-6fab012eddaf\",\"paymentId\":null,\"fee\":200,\"fields\":{\"city\":\"Tiranë\",\"address\":\"Rruga Sami Frashëri 9, Tiranë\"},\"place\":{\"id\":\"AL/tirane/tirane\",\"name\":\"Tiranë\",\"municipality\":\"Tiranë\",\"country\":\"AL\"}}",
+      "_actionId": "910daaaf-1aa5-4e90-94fb-a1e3e05bfa8c",
+      "_approvedBy": "1897c6e4-cac4-4024-a279-49cfe4e9755e"
+    }
+  ],
+  "handoff": false,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje 😊 Sa kushton barriera e parkimit dhe a keni 1 copë pls?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi kushton 3500 ALL për Cope dhe është në gjendje.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Super 😊 Ma rezervoni 1 copë pls. Si funksionon porosia dhe sa kushton transporti për Tiranë?"
+    },
+    {
+      "role": "agent",
+      "text": "Transporti për Tiranë kushton 200 ALL.\n\nMë dërgo emrin, numrin e telefonit dhe një adresë të shkurtër me qytetin, ju lutem.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Emri Klodiana Leka, qyteti Tiranë 😊 Po nr tel pse ju duhet pls?"
+    },
+    {
+      "role": "agent",
+      "text": "Cili është numri i telefonit dhe adresa e shkurtër bashkë me qytetin?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po nr tel pse ju duhet pls? 😊"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Nr tel 069 347 1047 😊 Adresa: Rruga Sami Frashëri 9, Tiranë pls. Ma konfirmoni porosinë për 1 copë, flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nÇmimi total: 3500 ALL\nTransporti: 200 ALL\nTotali i porosisë: 3700 ALL\nEmri: Klodiana Leka\nNumri i telefonit: 069 347 1047\nQyteti: Tiranë\nAdresa: Rruga Sami Frashëri 9, Tiranë\n\nJu lutem kontrolloni të gjitha detajet e porosisë dhe konfirmojeni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po, të gjitha të sakta 😊 1 copë Barrierë Parkimi, totali 3700 lekë. Flm 🙏"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua me sukses; nuk u krijua porosi reale. Faleminderit 🙏",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

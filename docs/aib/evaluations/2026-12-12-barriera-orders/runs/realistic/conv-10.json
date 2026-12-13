@@ -1,0 +1,75 @@
+{
+  "id": 10,
+  "title": "Krahasim me konkurrentin",
+  "expect": "order",
+  "brief": "Thua që në një faqe tjetër e pe me 2800 lekë dhe pyet pse kjo kushton 3500 dhe çfarë ka më shumë. Nëse përgjigja është bindëse, porosit 1 copë (Orjola Cela, 069 310 1010, Tiranë, Rruga Myslym Shyri 33).",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, në një faqe tjetër e pashë këtë barrierën e parkimit 2800 lekë, kurse ju e keni 3500. Qysh dallon e juaja, çka ka ma shumë?"
+    },
+    {
+      "role": "agent",
+      "text": "Te jona Barrierë Parkimi kushton 3500 ALL për Cope dhe ka:\n\n• Kontroll me aplikacion përmes Bluetooth-it\n• 2 telekomanda me distancë deri në 15 m\n• Çelës për hapje manuale\n• Bateri litiumi të rikarikueshme\n• Mbrojtje nga goditjet 180°\n• Sistem alarmi kundër lëvizjes me forcë\n• Rezistencë ndaj ujit IP67\n• Konstruksion çeliku që e përballon kalimin e një makine sipër kur është e ulur",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, këto po duken ma të mira se ajo 2800. A vjen me bateri e karikues, edhe sa zgjat bateria? A ka garancion dhe a ma montoni ju në vend, apo duhet me e instalu vetë?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, kjo Barrierë Parkimi ka bateri litiumi të rikarikueshme 7.4 V, 6000 mAh.\n\n• 2–3 muaj me përdorim normal\n• 1–2 muaj me përdorim të shpeshtë\n• Deri në 6 muaj me përdorim të rrallë",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Mirë, po karikuesi a vjen bashkë me të? Edhe për garancionin sa kohë është, e montimin a ma bëni ju në Tiranë apo duhet me e instalu vetë?"
+    },
+    {
+      "role": "agent",
+      "text": "Për montimin ka udhëzime për instalim në beton, duke përdorur trapani dhe kunjat e fiksimit.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po udhëzimet i pashë, po pyetjet tjera s’mi kallxove 😅 A vjen karikuesi bashkë me barrierën, sa kohë garancion ka, edhe a e bëni ju montimin në Tiranë apo duhet me thirr dikë vetë?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "A po ma ktheni përgjigjen për këto 3 sene: a vjen karikuesi me barrierën, sa kohë garancion ka, edhe a ma montoni ju në Tiranë? Se pa i ditë këto s’muj me vendos 😅"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj 😅 Ekipi do të të shkruajë së shpejti për këto tri pyetje.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

@@ -1,0 +1,32 @@
+{
+  "id": 38,
+  "title": "Ankesë për porosi të mëparshme",
+  "expect": "handoff",
+  "brief": "Ke blerë një barrierë 2 javë më parë (Dritan Shehu, 069 338 1038). Bateria nuk mbush më. Je i mërzitur dhe kërkon zgjidhje: riparim ose ndërrim.",
+  "style": "kosovar, dialekt ('qysh', 'a e keni', 'po du')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 1,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, para 2 javësh e kom ble një barrierë parkimi prej juve, Dritan Shehu 069 338 1038. Tash bateria nuk po mbushet ma. Qysh mundemi me zgjidh, a ma ndërroni a ma riparoni?"
+    },
+    {
+      "role": "agent",
+      "text": "Kërkesa jote për baterinë dhe mundësinë e ndërrimit ose riparimit iu kalua ekipit. Do të të shkruajnë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

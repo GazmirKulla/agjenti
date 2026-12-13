@@ -1,0 +1,80 @@
+{
+  "id": 9,
+  "title": "Kërkon foto ose video",
+  "expect": "order",
+  "brief": "Kërkon një video ose foto si duket kur montohet, sepse do të shohësh madhësinë. Pyet edhe lartësinë kur është e ngritur. Pastaj porosit 1 copë (Besnik Rama, 069 309 1009, Vlorë, Lagjja Pavarësia, pallati 8).",
+  "style": "tosk i Tiranës, zhargon ('o vlla', 'kqyr', 'bo')",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 5,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "O vlla, ma çon dot një video ose foto si duket barriera kur montohet? Dua kqyr pak përmasat. Edhe sa është lartësia kur ngrihet?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo është Barrierë Parkimi; përmasat janë **40 × 30 cm**. Montohet në beton, duke shpuar vrimat dhe fiksuar kunjat. Po të dërgoj edhe fotot e tjera që të shohësh si duket e montuar.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po fotot kqyri, po lartësia sa bëhet kur ngrihet o vlla? 40×30 janë baza apo përmasat komplet?"
+    },
+    {
+      "role": "agent",
+      "text": "Te Barrierë Parkimi, 40×30 cm janë përmasat e listuara; nuk kam të dhënë nëse i referohen vetëm bazës apo përmasave komplet.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po lartësinë kur ngrihet dot ma verifikoni o vlla? Se kjo më duhet me pa a më bën për makinën. 40×30 janë baza apo gjithë barriera kur është ulur?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "O vlla, ma verifikoni pak lartësinë kur ngrihet se pa këtë s’e kuptoj a më bën për makinën. Edhe 40×30 janë baza apo komplet barriera?"
+    },
+    {
+      "role": "agent",
+      "text": "Për Barrierë Parkimi, 40×30 cm janë përmasat e listuara.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po mirë o vlla, kjo 40×30 e kuptova, po lartësinë kur ngrihet sa e ka? Se atë po ju pyes që ta di a më bën për makinën. Kqyreni pak me magazinën, ju lutem."
+    },
+    {
+      "role": "agent",
+      "text": "Ia kalova kërkesën tënde një personi nga ekipi; do të të shkruajë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": 36,
+  "title": "Pazar agresiv, ikën",
+  "expect": "no_order",
+  "brief": "Kërkon me këmbëngulje 2000 lekë copa. Nëse s'të bëjnë ulje, thua 'atëherë s'e dua' dhe largohesh pa porositur.",
+  "style": "shkruan normalisht, me pikësim, i sjellshëm",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! Sa kushton barriera e parkimit dhe a keni mundësi ta bëni 2000 lekë copa?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo Barrierë Parkimi kushton 3500 ALL për Cope për copë. Ka bateri të rikarikueshme dhe vjen me 2 telekomanda.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje! E kuptoj, por a keni mundësi të ma bëni 2000 lekë copa nëse marr disa?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, a mund të më ktheni përgjigje ju lutem? Nëse marr disa, a ma bëni dot 2000 lekë copa? Përndryshe nuk e marr."
+    },
+    {
+      "role": "agent",
+      "text": "Kërkesa jote për çmimin 2000 lekë copa i është kaluar ekipit; do të të shkruajnë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": []
+}

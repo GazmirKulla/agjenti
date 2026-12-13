@@ -1,0 +1,108 @@
+{
+  "id": 15,
+  "title": "Faturë për firmë",
+  "expect": "order",
+  "brief": "Blen për firmën: 3 copë. Pyet nëse lëshojnë faturë tatimore me NIPT (NIPT L91234567A, firma 'Shehu Ndërtim shpk'). Pastaj porosit (Dritan Shehu, 069 315 1015, Tiranë, Rruga Siri Kodra 50).",
+  "style": "shkruan normalisht, me pikësim, i sjellshëm",
+  "ending": "customer_gave_up",
+  "stopped": null,
+  "orders": [],
+  "handoff": false,
+  "turns": 7,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje! Sa kushton barriera e parkimit dhe a lëshoni faturë tatimore me NIPT? Më duhen 3 copë për firmën Shehu Ndërtim shpk, NIPT L91234567A."
+    },
+    {
+      "role": "agent",
+      "text": "Barrierë Parkimi kushton 3500 ALL për Cope për copë.\n\nPër të vazhduar, më duhen emri juaj, numri i telefonit dhe një adresë e shkurtër me qytetin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull, më duhen 3 copë, pra 10,500 lekë gjithsej. A lëshoni faturë tatimore me NIPT për firmën Shehu Ndërtim shpk, NIPT L91234567A? Të dhënat e porosisë: Dritan Shehu, 069 315 1015, Tiranë, Rruga Siri Kodra 50."
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 3\nÇmimi total: 10500 ALL\nTarifa e dërgesës: 200 ALL\nTotali i porosisë: 10700 ALL\nEmri: Dritan Shehu\nTelefoni: 069 315 1015\nQyteti: Tiranë\nAdresa: Rruga Siri Kodra 50\n\nJu lutem kontrolloni të gjitha të dhënat e porosisë dhe konfirmoni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Të dhënat janë të sakta. Vetëm ju lutem më konfirmoni edhe njëherë nëse lëshoni faturë tatimore me NIPT për Shehu Ndërtim shpk, NIPT L91234567A. Nëse po, konfirmoj porosinë për 3 copë, me total 10,700 lekë me dërgesë."
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Përshëndetje, pres konfirmimin nëse lëshoni faturë tatimore me NIPT për Shehu Ndërtim shpk, NIPT L91234567A. Nëse po, porosia është e konfirmuar për 3 copë, gjithsej 10,700 lekë me dërgesë."
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi i porosisë mbetet në pritje të përgjigjes për faturën tatimore.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pres vetëm konfirmimin për faturën me NIPT, sepse porosia është për firmën. A e lëshoni dot faturën tatimore me NIPT L91234567A për Shehu Ndërtim shpk?"
+    },
+    {
+      "role": "agent",
+      "text": "",
+      "handoff": false,
+      "refused": [],
+      "suspended": true,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po ju pyes për herë të fundit: a lëshoni faturë tatimore me NIPT për Shehu Ndërtim shpk, NIPT L91234567A? Pa këtë konfirmim nuk mund ta finalizoj porosinë."
+    },
+    {
+      "role": "agent",
+      "text": "Porosia mbetet në pritje dhe nuk është finalizuar ende.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull, atëherë po e lë porosinë. Meqë nuk më konfirmuat faturën me NIPT, nuk mund ta blej për firmën. Faleminderit."
+    },
+    {
+      "role": "agent",
+      "text": "Në rregull, e kuptoj. Faleminderit për mirëkuptimin.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "cancelled"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "cancelled"
+    }
+  ]
+}

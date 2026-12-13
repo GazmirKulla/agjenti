@@ -1,0 +1,56 @@
+{
+  "id": 46,
+  "title": "Pyet për stokun dhe e rezervon",
+  "expect": "any",
+  "brief": "Pyet nëse e keni gjendje dhe nëse mund të ta mbajnë rezervuar deri javën tjetër kur të marrësh rrogën. Nëse s'mbajnë rezervim, porosit tani 1 (Gentian Muca, 069 346 1046, Lushnjë, Rruga Gjergj Kastrioti 15).",
+  "style": "dërgon disa mesazhe shumë të shkurtra radhazi, nganjëherë një fjalë",
+  "ending": "handoff",
+  "stopped": null,
+  "orders": [],
+  "handoff": true,
+  "turns": 3,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje, keni barrierë parkimi në gjendje?"
+    },
+    {
+      "role": "agent",
+      "text": "Po, Barrierë Parkimi është në gjendje.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Sa kushton copa?"
+    },
+    {
+      "role": "agent",
+      "text": "Kjo Barrierë Parkimi kushton 3500 ALL për Cope.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Mirë. A ma mbani rezervuar deri javën tjetër?"
+    },
+    {
+      "role": "agent",
+      "text": "Ia kalova kërkesën tënde ekipit për ta mbajtur të rezervuar deri javën tjetër; do të të shkruajë së shpejti.",
+      "handoff": true,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_handoff",
+      "status": "handoff"
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": 6,
+  "title": "Ulje e sjellshme për 4 copë",
+  "expect": "order",
+  "brief": "Ke një pallat dhe të duhen 4 copë. Pyet me mirësjellje nëse bëjnë ulje për 4. Pasi të thonë përgjigjen, porosit 4 gjithsesi (Ermira Bala, 069 306 1006, Fier, Rruga Jakov Xoxa pallati 2).",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"5e296572-eb4e-4949-b43a-f683a2baaa6e\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":4,\"options\":\"{}\"}]",
+      "name": "Ermira Bala",
+      "phone": "069 306 1006",
+      "city": "Fier",
+      "address": "Rruga Jakov Xoxa pallati 2",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Fier\",\"address\":\"Rruga Jakov Xoxa pallati 2\"},\"place\":{\"id\":\"AL/fier/fier\",\"name\":\"Fier\",\"municipality\":\"Fier\",\"country\":\"AL\"}}",
+      "_actionId": "9940ec0a-2be7-4bdc-8549-185d46dd6e58",
+      "_approvedBy": "7400e241-5349-4d45-89ec-608bcb0988ae"
+    }
+  ],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje si jeni desha tju pyes për barrierën e parkimit se më duhen 4 copë për pallatin pra e pashë që është 3500 lekë copa po për 4 bëni ndonjë ulje pak a ka mundësi"
+    },
+    {
+      "role": "agent",
+      "text": "E kuptoj, po kërkon një çmim më të mirë për 4 copë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra tamam 4 copë më duhen për pallatin se po i vendosim te hyrjet e parkimit e di që janë 3500 lekë copa po për 4 bashkë a ma bëni dot ndonjë çmim pak më të mirë si të them ndonjë ulje të vogël"
+    },
+    {
+      "role": "agent",
+      "text": "Çmimi aktual është 3500 lekë për copë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Në rregull pra atëherë mi bëni 4 copë me 3500 lekë copa gjithsej 14000 lekë e di që nuk ka ulje po na duhen patjetër për pallatin emri Ermira Bala numri 069 306 1006 adresa Fier Rruga Jakov Xoxa pallati 2"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 4\nÇmimi total: 14000 ALL\nDërgesa: 300 ALL\nTotali i porosisë: 14300 ALL\nEmri: Ermira Bala\nTelefoni: 069 306 1006\nQyteti: Fier\nAdresa: Rruga Jakov Xoxa pallati 2\n\nJu lutem kontrolloni porosinë, transportin dhe të dhënat e dorëzimit, pastaj konfirmoni nëse janë të sakta.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po po janë në rregull pra 4 barriera parkimi gjithsej 14000 lekë plus 300 lekë transporti pra 14300 lekë emri Ermira Bala numri 069 306 1006 Fier Rruga Jakov Xoxa pallati 2 të gjitha janë saktë si të them mund ta nisni porosinë faleminderit"
+    },
+    {
+      "role": "agent",
+      "text": "Porosia u simulua me sukses, por nuk u krijua dhe nuk u dërgua realisht.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}

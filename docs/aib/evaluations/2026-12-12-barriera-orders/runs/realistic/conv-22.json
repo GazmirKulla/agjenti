@@ -1,0 +1,115 @@
+{
+  "id": 22,
+  "title": "Italisht",
+  "expect": "order",
+  "brief": "Je italian që jeton në Sarandë, shkruan italisht. Do 1 barrierë (Marco Rossi, 069 322 1022, Sarandë, Rruga Jonianët 5).",
+  "style": "shkruan normalisht, me pikësim, i sjellshëm",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"881ae800-6763-4011-aa6b-a2d65ffe4b3a\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":1,\"options\":\"{}\"}]",
+      "name": "Marco Rossi",
+      "phone": "069 322 1022",
+      "city": "Sarandë",
+      "address": "Rruga Jonianët 5",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Sarandë\",\"address\":\"Rruga Jonianët 5\"},\"place\":{\"id\":\"AL/sarande/sarande\",\"name\":\"Sarandë\",\"municipality\":\"Sarandë\",\"country\":\"AL\"}}",
+      "_actionId": "f7ec0fd9-9b3e-438e-8d68-7e16073ccac2",
+      "_approvedBy": "c69ad1d2-0d52-4a61-b2ef-3e1a40e952f6"
+    }
+  ],
+  "handoff": false,
+  "turns": 6,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Ciao, vorrei acquistare una barriera automatica per il parcheggio. Quanto costa e fate consegne a Saranda?"
+    },
+    {
+      "role": "agent",
+      "text": "La Barrierë Parkimi costa 3500 ALL për Cope. Include 2 telecomandi, batteria ricaricabile e controllo tramite app Bluetooth.\n\nSì, consegniamo a Saranda; la consegna costa 300 ALL.\n\nQuante unità di Barrierë Parkimi desideri?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Ne vorrei una. Quanto tempo ci vuole per la consegna a Saranda e come posso pagare?"
+    },
+    {
+      "role": "agent",
+      "text": "La consegna a Saranda richiede generalmente 2–5 giorni.\n\nQual è il tuo nome, numero di telefono e un indirizzo breve con la città?",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Certo. Marco Rossi, 069 322 1022, Sarandë, Rruga Jonianët 5. Preferirei pagare alla consegna, se possibile."
+    },
+    {
+      "role": "agent",
+      "text": "Prodotto: Barrierë Parkimi\nPrezzo totale: 3500 ALL\nCosto di consegna: 300 ALL\nTotale ordine: 3800 ALL\nNome: Marco Rossi\nNumero di telefono: 069 322 1022\nCittà: Sarandë\nIndirizzo: Rruga Jonianët 5\n\nControlla i dettagli dell’ordine e conferma se desideri procedere.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Confermo l’ordine: 1 barriera, totale 3800 ALL, con consegna a Sarandë in Rruga Jonianët 5. È possibile pagare alla consegna?"
+    },
+    {
+      "role": "agent",
+      "text": "La conferma è stata simulata: non è stato effettuato alcun ordine reale.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    },
+    {
+      "role": "customer",
+      "text": "Ah, quindi l’ordine non è stato registrato? Vorrei comunque procedere con l’ordine di 1 barriera, totale 3800 ALL, pagando alla consegna. Potete confermarmi che verrà consegnata a Sarandë, Rruga Jonianët 5?"
+    },
+    {
+      "role": "agent",
+      "text": "Sì, la consegna è prevista a Sarandë, Rruga Jonianët 5.\n\nProdotto: Barrierë Parkimi\nPrezzo prodotto: 3500 ALL\nCosto consegna: 300 ALL\nTotale ordine: 3800 ALL\nNome: Marco Rossi\nNumero di telefono: 069 322 1022\nCittà: Sarandë\nIndirizzo: Rruga Jonianët 5\n\nControlla i dettagli dell’ordine e conferma se desideri procedere.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    },
+    {
+      "role": "customer",
+      "text": "Confermo, procedete pure con l’ordine di 1 barriera per un totale di 3800 ALL, con pagamento alla consegna. I dati sono corretti: Marco Rossi, 069 322 1022, Sarandë, Rruga Jonianët 5."
+    },
+    {
+      "role": "agent",
+      "text": "La conferma è stata simulata: non è stato effettuato alcun ordine reale.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_event"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "waiting_approval"
+    }
+  ]
+}

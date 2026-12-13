@@ -1,0 +1,83 @@
+{
+  "id": 34,
+  "title": "Sasia ndryshon pas përmbledhjes",
+  "expect": "order",
+  "brief": "Porosit 2 copë (Gentian Muca, 069 334 1034, Elbasan, Rruga Dhimitër Shuteriqi 3). Kur del përmbledhja, thua 'jo, bëji 3' dhe konfirmo kur të dalë e reja.",
+  "style": "shkruan si mesazh zanor i transkriptuar: gjatë, pa pikësim, me 'pra', 'e di', 'si të them'",
+  "ending": "customer_done",
+  "stopped": null,
+  "orders": [
+    {
+      "lines": "[{\"instanceId\":\"a98bf386-3498-4424-90dd-1638e41b5c87\",\"productId\":\"b04dd0a4-43c1-497e-84b9-cff937cba676\",\"productName\":\"Barrierë Parkimi\",\"unitAmount\":3500,\"currency\":\"ALL\",\"quantity\":3,\"options\":\"{}\"}]",
+      "name": "Gentian Muca",
+      "phone": "0693341034",
+      "city": "Elbasan",
+      "address": "Rruga Dhimitër Shuteriqi 3",
+      "fulfillment": "{\"methodId\":\"1abafdc0-55a7-4d27-b166-d7777fd8d397\",\"zoneId\":\"2c756790-42a9-46a4-9dab-fc1b43c263d4\",\"paymentId\":null,\"fee\":300,\"fields\":{\"city\":\"Elbasan\",\"address\":\"Rruga Dhimitër Shuteriqi 3\"},\"place\":{\"id\":\"AL/elbasan/elbasan\",\"name\":\"Elbasan\",\"municipality\":\"Elbasan\",\"country\":\"AL\"}}",
+      "_actionId": "18ceca5f-ac32-4eed-a42a-cd7713dbd062",
+      "_approvedBy": "f7e37112-ea41-4189-b879-bf8fffe46b7f"
+    }
+  ],
+  "handoff": false,
+  "turns": 4,
+  "transcript": [
+    {
+      "role": "customer",
+      "text": "Përshëndetje si të them e pashë atë barrierën e parkimit që keni postuar dhe doja të dija pak a është automatike fare apo ngrihet me dorë dhe sa bëhet një copë pra"
+    },
+    {
+      "role": "agent",
+      "text": "Po, është automatike dhe ngrihet me aplikacion Bluetooth ose me telekomandë; në paketë përfshihen 2 telekomanda. Ka edhe çelës për hapje manuale në rast nevoje.\n\nBarrierë Parkimi kushton 3500 ALL për Cope për copë.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Aha mirë pra e kuptova me aplikacion ose me telekomandë dhe qenka 3500 lekë copa si të them dua të porosis 2 copë për Gentian Muca numri 069 334 1034 në Elbasan Rruga Dhimitër Shuteriqi 3 më thuaj vetëm sa bëhet transporti dhe kur mund të më vijnë"
+    },
+    {
+      "role": "agent",
+      "text": "Transporti për në Elbasan bëhet 300 lekë dhe porosia zakonisht arrin për 2–5 ditë.\n\nProdukti: Barrierë Parkimi\nSasia: 2\nÇmimi total: 7000 ALL\nTransporti: 300 ALL\nTotali i porosisë: 7300 ALL\nEmri: Gentian Muca\nTelefoni: 0693341034\nQyteti: Elbasan\nAdresa: Rruga Dhimitër Shuteriqi 3\n\nKontrollo të dhënat e shfaqura të porosisë dhe konfirmo nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Jo pra prit pak se e mendova më mirë bëji 3 copë jo 2 gjithçka tjetër është në rregull Gentian Muca numri adresa në Elbasan siç ta dërgova më lart"
+    },
+    {
+      "role": "agent",
+      "text": "Produkti: Barrierë Parkimi\nSasia: 3\nÇmimi total i produktit: 10500 ALL\nTransporti: 300 ALL\nTotali i porosisë: 10800 ALL\nEmri: Gentian Muca\nTelefoni: 0693341034\nQyteti: Elbasan\nAdresa: Rruga Dhimitër Shuteriqi 3\n\nKontrollo të dhënat e shfaqura të porosisë dhe konfirmo nëse janë në rregull.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 0
+    },
+    {
+      "role": "customer",
+      "text": "Po pra tani është në rregull 3 copë barrierë nga 3500 lekë bëhen 10500 lekë plus 300 lekë transporti gjithsej 10800 lekë emri Gentian Muca numri 069 334 1034 Elbasan Rruga Dhimitër Shuteriqi 3 e di konfirmoje kështu siç është"
+    },
+    {
+      "role": "agent",
+      "text": "Konfirmimi u simulua; në këtë test nuk u krijua porosi reale.",
+      "handoff": false,
+      "refused": [],
+      "suspended": false,
+      "orders": 1
+    }
+  ],
+  "runtime": [
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    },
+    {
+      "definitionId": "auto_order",
+      "status": "completed"
+    }
+  ]
+}
