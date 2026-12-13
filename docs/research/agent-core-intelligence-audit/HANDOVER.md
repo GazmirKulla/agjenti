@@ -1,67 +1,64 @@
 # HANDOVER — Agent Core: përmirësimi inkremental (Alt 1)
 
-Përditësuar: 2026-12-13, checkpoint 4 (P0 dhe P1 sa lejohet pa migrim; konsumi javor 91%).
+Përditësuar: 2026-12-13, checkpoint 5 (P0 dhe P1 të implementuara; migrimi P1 i aplikuar; konsumi javor 92%).
 
 ## Objektivi
-Përmirësimi i Agent Core sipas Alt 1 (05): ndarja lexim → tranzicion determinist → përgjigje; pa thirrje LLM të reja;
-pa ndryshim parazgjedhjesh; pa heuristika gjuhësore (AGENTS.md). Plani: 07. P2 kërkon miratim.
+Agent Core sipas Alt 1 (05): lexim → tranzicion determinist → përgjigje; pa thirrje LLM të reja; pa heuristika
+gjuhësore; parazgjedhjet e bizneseve të pandryshuara. P2 kërkon miratim.
 
-## Rregulli i publikimit
-- **main:** ndryshime serveri/UI të provuara deterministikisht, pa ndryshim në hyrjen e modelit.
-- **`feat/agent-core-model-facing`** (push-uar): çdo ndryshim prompt-i/kontrate modeli. Merge në main vetëm pas provës
-  live të miratuar. Historia: rebase mbi main + një merge `-s ours` i push-it të vjetër (force-push u bllokua).
+## Ku është çfarë
+- **Prodhimi (databaza):** migrimi `20261226120000_agent_core_p1.sql`, i aplikuar më 13.12 (shih më poshtë).
+- **main (push-uar):** P0-0, P0-3, P0-2, migrimi + rollback, dokumentet. Kod i sigurt, pa ndryshim të hyrjes së modelit.
+- **`feat/agent-core-model-facing` (push-uar, `8ee406e2`):** P0-1, P0-4, P0-5, P1-1…P1-6, infrastruktura e provës live.
+  S'shkon në main pa provën live (README-p1.md). Sjellje e paverifikuar → asgjë e aktivizuar në prodhim.
+- **Prodhimi (aplikacioni):** i panjohur. `vercel.json` bën deploy të main; GitHub s'ka deployments/statuse; aplikacioni
+  s'e ekspozon SHA-në. Verifikimi kërkon Vercel (`! npx vercel ls` ose paneli).
 
-## Gjendja sipas njësisë
-| Njësia | Gjendja | Ku |
-|---|---|---|
-| P0-0 instrumentimi + `answer_dropped` | E përfunduar, e testuar | main `52a1570e` |
-| P0-3 citati me palosje | E përfunduar, e testuar | main `52a1570e` |
-| P0-2 UI parazgjedhja | E përfunduar; build OK; pa kontroll vizual | main `9956f5e7` |
-| P0-4 fushat e serverit vetëm-për-lexim | E implementuar + testuar; pa live | branch |
-| P0-1 K1/K2 | E implementuar + testuar; pa live | branch |
-| P0-5 `turnOutcome` + `claims[]` (`AGENT_ENFORCE_CLAIMS`, i fikur) | E implementuar + testuar; pa live | branch |
-| P1-1 `asks` | E implementuar: cikli i jetës, `conditions` te `approve`, mbajtja e miratimit me kusht, dispozitat (edhe për asks të turneve të mëparshme), `ask_uncovered`, `approved_with_open_question`; **test integrimi** nëpër `processConversation`. **Bllokuar:** një `knowledge_request` për çdo ask `unknown` (RPC-ja e commit-it pranon një `p_gap`: kërkon migrim) | branch |
-| P1-2 "a keni N?" + data e biznesit | E implementuar + testuar; pa live | branch |
-| P1-5 `staffNeed` → sqarim | E implementuar + testuar; pa live | branch |
-| P1-6 fokusi i njohurive me asks | E implementuar + testuar; pa live | branch |
-| P1-3 cilësimi i derivimit | **Bllokuar nga migrimi:** `agent_behavior` ka check constraint me çelësat e lejuar (`20261205200000_name_from_channel.sql`). Dispozita `derived` + "estimate" në prompt ekzistojnë | branch (pjesa e prompt-it) |
-| P1-4 politika e çmimit | **Bllokuar nga migrimi** (e njëjta arsye); e pafilluar | — |
+## Migrimi 20261226120000 (aplikuar në prodhim)
+- `businesses_agent_behavior_check`: pranon `derivedAnswers` (boolean) dhe `priceNegotiation` ('fixed' | 'ask_owner').
+- `apply_agent_configuration_change` (behavior.set): pranon të dy; përndryshe identik me prodhimin.
+- `record_knowledge_gap`: pranon `p_gap.more` (≤ 3 pyetje), të regjistruara në të njëjtin transaksion; pa `more`
+  sjellja identike. Commit-et (`commit_process_knowledge_gap`, `finish_process_panel_chat`) s'u prekën.
+- I gjeneruar nga përkufizimet reale të prodhimit (pa drift); grant-et: vetëm `service_role` (si më parë).
+- Testuar në prodhim brenda një query që kthehet gjithmonë prapa: forma e vjetër, `more`, kufiri 3, pa ndërthurje,
+  pranimi vetëm te e para, constraint-i. Verifikuar: 0 rreshta testi, 0 biznese të ndryshuara.
+- Pajtueshmëria: aplikacioni aktual s'dërgon çelësat e rinj → sjellje e pandryshuar.
+- Rollback: `rollback/apply_cfg.sql`, `rollback/record_knowledge_gap.sql` + check-u nga `20261205200000`.
+- `supabase_migrations.schema_migrations` s'mbahet që nga `20261123120000` (praktikë ekzistuese; s'u regjistrua).
 
-## Vendimet dhe arsyet
-- K1: ruhet sjellja e qëllimshme (agjenti i përgjigjet shkurt reagimit ndaj pyetjes që pret pronarin).
-- Integriteti: pohimet i deklaron e njëjta thirrje; validimi deterministik. Pohimi i padeklaruar s'kapet (B5 live).
-- Kushtet: mbahen kur leximi i gjen (ask `condition` me wait, ose `approve.conditions` i cituar). Kushti i pagjetur s'mbahet.
-- `approve.conditions` është i detyrueshëm në skemën e modelit, tolerant në parse (leximet e vjetra = pa kusht).
-- Stoku: përgjigje "mjafton/s'mjafton/s'numërohet" pa numrin; maks. 3 kontrolle për turn.
+## Njësitë
+| Njësia | Gjendja |
+|---|---|
+| P0-0, P0-3, P0-2 | main; testuar; build OK |
+| P0-1, P0-4, P0-5 | branch; testuar; pa live |
+| P1-1 asks | branch; i plotë: cikli i jetës, `approve.conditions`, mbajtja me kusht, dispozitat, `ask_uncovered`, `approved_with_open_question`, çdo pyetje pa përgjigje te pronari (`p_gap.more`); 2 teste integrimi |
+| P1-2 stoku N + data | branch; testuar |
+| P1-3 `derivedAnswers` | branch; cilësim + UI + prompt; DB e pranon |
+| P1-4 `priceNegotiation` | branch; cilësim + UI + prompt; DB e pranon |
+| P1-5, P1-6 | branch; testuar |
+| Prova live | gati, pa ekzekutuar: `harness/p1.live.test.ts`, `p1-dataset.ts` (17 raste, 3 gjuhë, etiketa gold), `p1-score.ts` (kriteret), `README-p1.md` |
 
-## Testet
-- Branch, suita e plotë `vitest run`: 4583 kaluan, 91 të anashkaluara; e vetmja dështim (gjatësia e `njofto.md`) u
-  rregullua (`src/lib/ai/prompts` + snapshot-et kaluan pas rregullimit).
-- Të reja: `asks.test.ts`, `turn-outcome.test.ts`, `respond.test.ts` (+5), `observation.test.ts` (+1),
-  `stock.test.ts` (+2), `conversation.test.ts` (+1 integrim: kushti mban miratimin përmes një "ok" të mëvonshëm dhe
-  lirohet pasi përgjigjja e zgjidh). Ky test gjeti dhe rregulloi një defekt real (dispozitat s'mbyllnin asks të vjetra).
-- `tsc` pa gabime në `src`; `eslint` pa gabime në skedarët e prekur.
-- main: `next build` kalon (provimi i parë dështoi te hash-i WASM i webpack-ut; kaloi pas fshirjes së `.next/cache`).
-- **Pa ekzekutuar:** asnjë test live/me pagesë; kontroll vizual i P0-2.
+## Testet (branch)
+- `vitest run` i plotë: 4588 kaluan, 91 të anashkaluara (live). `tsc` pa gabime në `src`. `eslint` pa gabime në
+  skedarët e ndryshuar. `next build` kalon (me `.next/cache` të pastër; cache-ja e vjetër jep gabim WasmHash).
+- Vlerësuesi i provës live ka testin e vet determinist.
+- **Pa ekzekutuar:** asnjë test me pagesë; kontroll vizual i UI-së së cilësimeve.
+
+## Rastet e kufirit
+- Retry/replay: checkpoint-i i përsëritur s'regjistron pyetje sërish (RPC). Dështim i pjesshëm: e gjitha ose asgjë.
+- Dedup: asks me `sameAs`; kërkesat te pronari me `requestId` të ofruar; dy pyetje të reja identike krijojnë dy kërkesa.
+- Leximi i stokut që dështon → `unverified` (s'pohohet asgjë).
+- Vetëm pyetja e parë e njofton pronarin; të tjerat listohen.
 
 ## Rreziqet
-- Branch-i rrit output-in dhe instruksionet e modelit (asks, conditions, claims, dispositions, stock): kosto/latencë e
-  pamatur. Asnjë përmirësim inteligjence s'është matur.
-- `ask_uncovered` mat vetëm asks që gjeti modeli (jo `gold_ask_coverage`).
-- Lockfile i tepërt `/Users/miqail/package-lock.json` bën që Next të zgjedhë rrënjë të gabuar (paralajmërim build-i).
-
-## Git dhe deploy
-- main (push-uar): `b76db367`, `52a1570e`, `095fc383`, `9956f5e7`, `cef0f3f6`, + ky handover.
-- Deploy: `vercel.json` e aktivizon për main; **pa evidencë** (GitHub pa statuse/deployments; header-at e prodhimit s'tregojnë commit). Kontrollo Vercel.
-- Branch `feat/agent-core-model-facing`: push-uar, jo në main.
-- Usage Guard: `~/.claude-usage-guard/check.sh` (pragjet 93/95/97/98/99, max i javës dhe 5-orëshit).
+- Branch-i rrit output-in/instruksionet e modelit: kosto e pamatur. Kushti që leximi s'e gjen s'mbahet; pohimi i
+  padeklaruar s'kapet.
+- `priceNegotiation: ask_owner` mbështetet te modeli që ta trajtojë si pyetje pa përgjigje.
 
 ## Hapi i saktë i radhës
-1. Kontrollo deploy-in te Vercel.
-2. Vendim i pronarit: migrimi për `agent_behavior` (çelësat e P1-3 `derivedAnswers` dhe P1-4 politika e çmimit) dhe për
-   RPC-në që pranon disa `p_gap` (një kërkesë te pronari për çdo ask `unknown`).
-3. Provë live e miratuar e branch-it (06 §5: rifillimi i 50 realisteve me gjurmë; B1, B4, B5), pastaj merge në main
-   (rebase mbi main; përditëso `agent-report` sipas rezultateve).
+1. Verifiko deploy-in në Vercel.
+2. Kur të miratohet buxheti: ekzekuto `README-p1.md` (≈ $0.3), pastaj rifillimin e 50 realisteve me gjurmë (≈ $1.2–1.5).
+3. Nëse kriteret plotësohen: rebase/merge i branch-it në main, përditëso `agent-report` me rezultatet, push.
 4. P2 vetëm me miratim.
 
 ## Prompt për sesionin e radhës
