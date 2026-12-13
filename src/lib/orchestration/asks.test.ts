@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialSnapshot, type AskReading, type Snapshot } from "./contracts";
-import { applyAskReadings, applyDispositions, expireAsks, holdConditionalApprovals, OPEN_ASKS_LIMIT } from "./asks";
+import { applyAskReadings, applyDispositions, expireAsks, holdConditionalApprovals, OPEN_ASKS_LIMIT, openInfoQuestions } from "./asks";
 
 // Messages and questions are test data only, in several languages; nothing here reads their meaning.
 const message = "Confermo l'ordine, ma solo se posso pagare alla consegna. E la garanzia?";
@@ -67,5 +67,13 @@ describe("asks lifecycle", () => {
     for (let turn = 0; turn < 40; turn++) apply(state, [reading({})], turn, `t${turn}`);
     expect(state.asks!.filter(a => a.status === "open").length).toBe(OPEN_ASKS_LIMIT);
     expect(state.asks!.length).toBeLessThanOrEqual(OPEN_ASKS_LIMIT + 20);
+  });
+
+  it("adds only the latest open information questions to the knowledge focus", () => {
+    const state = withWait();
+    for (const turn of ["1", "2", "3", "4"]) apply(state, [reading({ question: `Q${turn}` })], Number(turn), `t${turn}`);
+    apply(state, [reading({ kind: "condition", question: "C", evidence: "Confermo", waitId: "w1" })], 5, "t5");
+    applyDispositions(state, [{ askId: "ask_t4_1", kind: "answered" }], ["ask_t4_1"], 6);
+    expect(openInfoQuestions(state)).toEqual(["Q1", "Q2", "Q3"]);
   });
 });
