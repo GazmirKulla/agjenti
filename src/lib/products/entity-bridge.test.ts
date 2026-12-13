@@ -165,3 +165,17 @@ it("replaces a malformed service slot too, so its identifier never reaches the c
   }
   expect(renderProductReferences("Rezervimi për [service:unknown-id] u ruajt.", services, "service").reply).toBe("Rezervimi për [shërbim i paverifikuar] u ruajt.");
 });
+
+it("drops the name the reply wrote with another ending right before its slot, and keeps other words", () => {
+  const list: ReferenceProduct[] = [{ id: "a", name: "Bluza me Personazhe", price_amount: 1200, currency: "ALL" }, { id: "b", name: "Kafe", price_amount: 1, currency: "EUR" }];
+  expect(renderProductReferences("Do të sugjeroja *Bluzën me Personazhe* [[product:a]], sepse ka tema.", list).reply).toBe("Do të sugjeroja Bluza me Personazhe, sepse ka tema.");
+  expect(renderProductReferences("Për fëmijë kemi [[product:a]].", list).reply).toBe("Për fëmijë kemi Bluza me Personazhe.");
+  expect(renderProductReferences("Në kafaz [[product:b]]", list).reply).toBe("Në kafaz Kafe");
+});
+
+it("says once an amount that several variants in a row share", () => {
+  const list = [{ id: "a", name: "Bluza", price_amount: 1200, currency: "ALL", variantPrices: { "2": 1200, "4": 1200, "6": 1200, "10": 1400 } }];
+  expect(renderPriceSlots("2, 4 dhe 6: [[price:a:2]], [[price:a:4]] dhe [[price:a:6]]", list)).toBe("2, 4 dhe 6: 1200 ALL");
+  expect(renderPriceSlots("2 dhe 10: [[price:a:2]] dhe [[price:a:10]]", list)).toBe("2 dhe 10: 1200 ALL dhe 1400 ALL");
+  expect(renderPriceSlots("2: [[price:a:2]]\n4: [[price:a:4]]", list)).toBe("2: 1200 ALL\n4: 1200 ALL");
+});

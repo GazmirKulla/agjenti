@@ -34,6 +34,28 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 /** What stands where a slot named no item or price of the catalog. Never for a customer: a reply holding one is refused (respond.ts). */
 export const UNVERIFIED_SLOTS = { product: "[produkt i paverifikuar]", service: "[shërbim i paverifikuar]", price: "[çmim i paverifikuar]" } as const;
 
+const FORMATTING = /[*_~"“”„«»]+/g;
+/** The same name with other case endings ("Bluzën me Personazhe" for "Bluza me Personazhe"): as many words, each alike but for its end. */
+function sameName(written: string[], name: string[]) {
+  return written.length === name.length && name.every((word, index) => {
+    const a = foldText(word), b = foldText(written[index].replace(FORMATTING, "")), longer = Math.max(a.length, b.length);
+    let shared = 0;
+    while (shared < a.length && shared < b.length && a[shared] === b[shared]) shared++;
+    return shared === longer || shared >= 3 && shared >= longer * 2 / 3;
+  });
+}
+/** The name the reply also wrote itself right before that item's slot goes, whatever its ending or formatting (Zana
+ * Store, 2026-12-13: "*Bluzën me Personazhe* Bluza me Personazhe"): the server writes the name. */
+function dropNameBeforeSlot(text: string, product: ReferenceProduct, kind: PresentedEntity["kind"]) {
+  const name = product.name.trim().split(/\s+/), slot = `[[${kind}:${product.id}]]`;
+  const wordsBefore = new RegExp(`(^|[\\s(])((?:\\S+[ \\t]+){${name.length - 1}}\\S+)[ \\t]+$`);
+  const [first, ...rest] = text.split(slot);
+  return rest.reduce((out, part) => {
+    const found = out.match(wordsBefore);
+    return `${found && sameName(found[2].split(/[ \t]+/), name) ? out.slice(0, found.index! + found[1].length) : out}${slot}${part}`;
+  }, first);
+}
+
 /** Only explicit catalog slots count as presentation evidence. Plain model text
  * is never parsed into selected IDs. Unknown/duplicate slots cannot add entities.
  * The slot is a server format: a malformed one (single or unbalanced brackets) is still
@@ -48,6 +70,7 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
   text = catalog.reduce((current, product) => product.name.trim().length < 2 ? current : current
     .replace(new RegExp(`(\\[\\[\\s*${kind}\\s*:\\s*${escaped(product.id)}\\s*\\]\\])[ \\t]+${escaped(product.name.trim())}(?![\\p{L}\\p{N}])`, "giu"), "$1")
     .replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped(product.name.trim())}[ \\t]+(\\[\\[\\s*${kind}\\s*:\\s*${escaped(product.id)}\\s*\\]\\])`, "giu"), "$1"), text);
+  text = catalog.reduce((current, product) => product.name.trim().length < 2 ? current : dropNameBeforeSlot(current, product, kind), text);
   const prose = foldText(text.replace(slots, ""));
   const untrackedName = catalog.some(p => p.name.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${foldText(p.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`).test(prose));
   const reply = text.replace(slots, (_slot, id: string) => {
@@ -71,13 +94,22 @@ export function renderPriceSlots(text: string, catalog: readonly (ReferenceProdu
   // A variant's price: [[price:id:name]] with the variant's name exactly as the product's variantPrices give it.
   // A name that is not one of them is not guessed at (Zana Store, 2026-12-10: every format got the product's price).
   const spaced = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
-  const variantText = text.replace(/\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g, (_slot, id: string, name: string) => {
+  const variantPrice = (id: string, name: string) => {
     const item = catalog.find(p => p.id === id);
     const prices = item?.variantPrices ?? {};
     const key = Object.keys(prices).find(candidate => spaced(candidate) === spaced(name));
     if (!item || key === undefined || !item.currency?.trim()) return UNVERIFIED_SLOTS.price;
     return `${prices[key]} ${item.currency.trim()}`;
+  };
+  // Slots listed one after the other that all say the same amount say it once (Zana Store, 2026-12-13: "2, 4, 6 dhe
+  // 8: 1200 ALL, 1200 ALL, 1200 ALL dhe 1200 ALL"). Only a comma or a short joining word stands between them.
+  const slot = "\\[\\[\\s*price\\s*:\\s*[^\\]\\[\\s:]+\\s*:\\s*[^\\]\\[]+?\\s*\\]\\]";
+  const prices = (part: string) => [...part.matchAll(/\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g)].map(match => variantPrice(match[1], match[2]));
+  const once = text.replace(new RegExp(`${slot}(?:(?:,[ \\t]*|[ \\t]+)(?:\\p{L}{1,4}[ \\t]+)?${slot})+`, "gu"), run => {
+    const amounts = prices(run);
+    return amounts.every(amount => amount === amounts[0]) ? amounts[0] : run;
   });
+  const variantText = once.replace(/\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g, (_slot, id: string, name: string) => variantPrice(id, name));
   return variantText.replace(/\[\[?\s*price\s*:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, id: string) => {
     const item = catalog.find(p => p.id === id);
     if (!item) return UNVERIFIED_SLOTS.price;

@@ -112,6 +112,16 @@ export function buildScenarios(snapshot: Tables): Scenario[] {
       goal: "Ask about every one of your topics, in your own words, one topic per message, in the order given. When one is answered, or got no answer, go on to the next. You only want to know; do not order. After the last answer thank them and finish.",
       facts: { ...(product ? { product: product.name } : {}), topics: asked.map((topic, i) => `${i + 1}) ${topic}`).join("\n") }, expected: nothing });
   }
+  // Explaining the products themselves: the topics are the same for every business, only the names are its own.
+  const shown = tables.products.filter(row => active(row) && !row.archived_at && text(row.name)).map(row => text(row.name));
+  if (shown.length) {
+    const first = product?.name ?? shown[0], second = shown.find(name => name !== first);
+    const asked = ["What the business offers, in general", `What "${first}" is and what it is like (you have never seen it)`, `What you can choose for "${first}", and what it depends on`, `What you have to give or send so that "${first}" is made or prepared for you`,
+      ...(second ? [`How "${second}" differs from "${first}"`] : []), "Which of the products they would suggest for you: say in a few words for whom or what it is", `To see what "${first}" looks like`];
+    scenarios.push({ id: "shpjegim-produktesh", group: "information", title: "Shpjegimi i produkteve", about: `Çfarë ofron biznesi, si është “${first}”, çfarë zgjidhet, çfarë duhet dhënë${second ? `, ndryshimi nga “${second}”` : ""}, një sugjerim dhe foto.`, language: "sq", list: true,
+      goal: "You do not know the products and want to understand them before deciding. Ask about every one of your topics, in your own words, one topic per message, in the order given. When one is answered, or got no answer, go on to the next. You only want to know; do not order. After the last answer thank them and finish.",
+      facts: { topics: asked.map((topic, i) => `${i + 1}) ${topic}`).join("\n") }, expected: nothing });
+  }
   return [...scenarios, ...speaking, ...behaving];
 }
 

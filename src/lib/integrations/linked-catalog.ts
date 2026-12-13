@@ -1,5 +1,6 @@
 /** Turns one product of the website catalog (contract v1 or v2) into what a linked product stores. */
 import { readOtherPrices, type OtherPrices } from "@/lib/currency/other-prices";
+import { PRODUCT_DESCRIPTION_MAX } from "@/lib/products/catalog";
 
 export type LinkedOptionValue = { id: string; name: string };
 export type LinkedOption = { key: string; label: string; required: boolean; affectsPrice: boolean; values: LinkedOptionValue[] };
@@ -18,7 +19,9 @@ export type LinkedField = {
   min?: number; max?: number; maxLength?: number; values?: LinkedOptionValue[];
 };
 /** Stored on products.external_spec; the database checks a selection against it. */
-export type LinkedSpec = { version: 1 | 2; options: LinkedOption[]; addons: LinkedAddon[]; fields: LinkedField[] };
+export type LinkedSpec = { version: 1 | 2; options: LinkedOption[]; addons: LinkedAddon[]; fields: LinkedField[];
+  /** The website's description as last synced: tells a text that came from the website from one the owner wrote here. */
+  description?: string };
 export type LinkedVariant = { external_id: string; options: Record<string, string>; sku: string | null; price_amount: number | null; is_active: boolean;
   /** The variant's own price in other currencies (contract 2.3). */
   other_prices: OtherPrices };
@@ -30,6 +33,8 @@ export type LinkedProduct = {
   variants: LinkedVariant[]; spec: LinkedSpec;
   /** The website's main photo of the product (https), or null. */
   imageUrl: string | null;
+  /** The website's plain-text description, or null when it sends none. */
+  description: string | null;
 };
 
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
@@ -53,6 +58,12 @@ function imageOf(raw: Record<string, unknown>): string | null {
   } catch {
     return null;
   }
+}
+
+/** `description` as plain text with its line breaks; markup is not accepted by the contract and is dropped. */
+function descriptionOf(raw: Record<string, unknown>): string | null {
+  if (typeof raw.description !== "string") return null;
+  return raw.description.replace(/<[^>]*>/g, " ").replace(/[^\S\n]+/g, " ").trim().slice(0, PRODUCT_DESCRIPTION_MAX).trim() || null;
 }
 
 function values(raw: unknown): LinkedOptionValue[] {
@@ -81,6 +92,7 @@ function fromV1(raw: Record<string, unknown>, currency: string): LinkedProduct {
     variants: dedupe(formats.map((f) => ({ external_id: f.id, options: { format: f.name }, sku: null, price_amount: f.price, is_active: true, other_prices: {} }))),
     spec: { version: 1, options, addons: [], fields: [] },
     imageUrl: imageOf(raw),
+    description: descriptionOf(raw),
   };
 }
 
@@ -163,5 +175,6 @@ export function normalizeLinkedProduct(raw: Record<string, unknown>, catalogCurr
     otherPrices: priceMode === "fixed" ? readOtherPrices(raw.prices, currency) : {},
     spec: { version: 2, options, addons, fields },
     imageUrl: imageOf(raw),
+    description: descriptionOf(raw),
   };
 }

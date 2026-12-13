@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The catalog sync stores the delivery the website declares (contract 2.1) without letting it fail the products' sync.
 const rpc = vi.fn(), recordSystem = vi.fn(), fetchCatalog = vi.fn(), updates: unknown[] = [], keepPhoto = vi.fn(async (_b: string, url: string) => url);
-const linked = { id: "p1", name: "Bluzë", external_id: "x1", image_url: null as string | null };
+const linked = { id: "p1", name: "Bluzë", external_id: "x1", image_url: null as string | null, description: null as string | null, external_spec: null as { description?: string } | null };
 const query = (result: unknown) => {
   const chain: Record<string, unknown> = {};
   for (const name of ["select", "eq", "not", "in"]) chain[name] = () => chain;
@@ -102,5 +102,25 @@ describe("the product's photo during the sync", () => {
     linked.image_url = null;
     await syncLinkedProducts({ businessId: "b", userId: "u" });
     expect(photos()).toEqual([{ image_url: website.image }]);
+  });
+});
+
+describe("the product's description during the sync", () => {
+  const run = async (description: string | undefined, current: string | null, before?: string) => {
+    rpc.mockReset(); rpc.mockResolvedValue({ error: null }); updates.length = 0;
+    linked.description = current; linked.external_spec = before ? { description: before } : null;
+    fetchCatalog.mockResolvedValue({ currency: "ALL", products: [{ id: "x1", name: "Bluzë", priceMode: "fixed", price: 1200, currency: "ALL", options: [], description }] });
+    await syncLinkedProducts({ businessId: "b", userId: "u" });
+    linked.description = null; linked.external_spec = null;
+    return updates.filter((u) => typeof u === "object" && u !== null && "description" in u);
+  };
+  it("fills an empty one and follows the website's later changes, as plain text", async () => {
+    expect(await run("<p>Bluzë  pambuku.</p>", null)).toEqual([{ description: "Bluzë pambuku." }]);
+    expect(rpc).toHaveBeenCalledWith("sync_linked_product", expect.objectContaining({ p_spec: expect.objectContaining({ description: "Bluzë pambuku." }) }));
+    expect(await run("E re.", "E vjetër.", "E vjetër.")).toEqual([{ description: "E re." }]);
+  });
+  it("keeps the owner's own text, and any text when the website sends none", async () => {
+    expect(await run("E re.", "Teksti im.", "E vjetër.")).toEqual([]);
+    expect(await run(undefined, "E vjetër.", "E vjetër.")).toEqual([]);
   });
 });

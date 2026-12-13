@@ -57,7 +57,7 @@ async function syncWebsiteDiscounts(businessId: string, orders: unknown): Promis
  */
 export async function syncLinkedProducts(input: { businessId: string; userId: string; productIds?: string[] }): Promise<LinkedSyncResult> {
   const db = createServiceSupabase();
-  let read = db.from("products").select("id,name,external_id,image_url").eq("business_id", input.businessId)
+  let read = db.from("products").select("id,name,external_id,image_url,description,external_spec").eq("business_id", input.businessId)
     .eq("source", "linked").not("external_id", "is", null);
   if (input.productIds?.length) read = read.in("id", input.productIds);
   const { data: linked, error } = await read;
@@ -79,7 +79,7 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
       const { error: syncError } = await db.rpc("sync_linked_product", {
         p_business: input.businessId, p_user: input.userId, p_product: product.id,
         p_price_mode: next.priceMode, p_price: next.price, p_price_max: next.priceMax, p_price_unit: next.priceUnit,
-        p_currency: next.currency, p_variants: next.variants, p_spec: next.spec, p_other_prices: next.otherPrices,
+        p_currency: next.currency, p_variants: next.variants, p_spec: next.description ? { ...next.spec, description: next.description } : next.spec, p_other_prices: next.otherPrices,
       });
       if (syncError) throw new Error(errors[syncError.message] ?? "Produkti nuk u përditësua nga webi.");
       // A product without a photo takes the website's, kept in the platform's storage; one the owner chose (stored there)
@@ -87,6 +87,12 @@ export async function syncLinkedProducts(input: { businessId: string; userId: st
       // storage), so it is replaced with the website's current photo. A failed write leaves it as it was.
       if (next.imageUrl && (!product.image_url?.trim() || (!storedPhoto(product.image_url) && product.image_url !== next.imageUrl)))
         await db.from("products").update({ image_url: await keepProductPhoto(input.businessId, next.imageUrl) }).eq("id", product.id).eq("business_id", input.businessId).then(() => undefined, () => undefined);
+      // The website's description fills an empty one and replaces the one it sent before; a text the owner wrote here is kept.
+      const current = product.description?.trim(), before = (product.external_spec as { description?: string } | null)?.description;
+      if (next.description && current !== next.description && (!current || current === before)) {
+        const { error: textError } = await db.from("products").update({ description: next.description }).eq("id", product.id).eq("business_id", input.businessId);
+        if (textError) throw new Error("Përshkrimi nga webi nuk u ruajt.");
+      }
       result.synced += 1;
     } catch (err) {
       result.failed.push({ name: product.name, error: err instanceof LinkedCatalogError || err instanceof Error ? err.message : "Produkti nuk u përditësua." });
