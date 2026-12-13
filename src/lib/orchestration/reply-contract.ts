@@ -6,6 +6,8 @@
  * morePhotos (only when the business sends product photos) names the catalog product whose further photos the
  * customer asked for; the server checks it against the products it supplied and decides which photos are sent.
  *
+ * greeting is the reply's opening, kept apart from the answer and the prompts so that it is written on every kind of turn.
+ *
  * replyLanguage makes the model settle the customer's language before it writes; nothing is decided from it.
  *
  * The answer and the prompts are required: a reply without them is refused whole. The other fields are read
@@ -29,6 +31,8 @@ export type ReplySpec = {
   mayRemainSilent?: boolean;
   /** The reply follows the customer's language: the model settles which one, with their words, before it writes. */
   customerLanguage?: boolean;
+  /** The business has not written in this conversation yet: the reply opens with a greeting. */
+  firstReply?: boolean;
 };
 
 const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
@@ -48,6 +52,7 @@ function replyContract(spec: ReplySpec) {
       evidence: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]), acknowledgement: z.string(),
     })]) } : {}),
     ...(spec.mayRemainSilent ? { disposition: z.enum(["reply", "no_reply"]) } : {}),
+    greeting: spec.firstReply ? z.string() : z.string().nullable(),
     ...(spec.separateAnswer ? { answerEvidence: z.string().nullable() } : {}),
     ...requiredPart(spec),
     reviewLabels: z.object(Object.fromEntries(spec.reviews.map(([id, lines]) => [id, z.object(Object.fromEntries(lines.map(line => [line, z.string()])))]))),

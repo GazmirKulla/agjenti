@@ -158,11 +158,11 @@ export async function composeProcessReply(input: {
   const sendsPhotos = (policy?.productPhotos ?? "send") === "send";
   const separateAnswer = notices.some(n => n.kind === "approval" || n.kind === "question") && notices.every(n => Boolean(n.targetId));
   const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos, separateAnswer, mayRemainSilent: input.mayRemainSilent,
-    customerLanguage: (policy?.language ?? "customer") === "customer" };
+    customerLanguage: (policy?.language ?? "customer") === "customer", firstReply: !input.resume && !input.history.some(m => m.role === "assistant") };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
     instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
-    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, history: input.history.slice(-12).map(m => forModel(m)), business, notices,
+    input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, firstReply: Boolean(spec.firstReply), history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: readableFacts(input.state, i, input.env), pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}) }),
@@ -187,6 +187,7 @@ export async function composeProcessReply(input: {
     return review ? `${review}\n\n${p.text.trim()}` : p.text.trim();
   })].filter(Boolean);
   const unanswered = input.missing ? unansweredReading(parsed.unanswered) : undefined;
+  const greeting = typeof parsed.greeting === "string" && parsed.greeting.trim().length <= 200 ? parsed.greeting.trim() : "";
   const noReply = parsed.disposition === "no_reply";
   if (noReply && (!input.mayRemainSilent || input.notices.length || input.resume || parts.length
     || parsed.unanswered != null || parsed.morePhotos != null || parsed.answerEvidence != null)) {
@@ -196,7 +197,15 @@ export async function composeProcessReply(input: {
   // While a question of this customer waits for the owner, a reply with nothing new to say is for the server to settle:
   // it keeps waiting when nothing else is to be said, and is refused there otherwise (barriera 34, 2026-12-12).
   const waitingHere = Boolean(input.missing?.requests.some(request => request.waitingHere));
-  if (!noReply && !parts.length && !unanswered && !waitingHere && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
+  if (!noReply && !parts.length && !greeting && !unanswered && !waitingHere && !(input.resume && !resumeRelevant)) throw new ReplyUnavailable("empty_process_reply");
+  // The greeting opens whatever is said. Alone it is a reply only when nothing waits: a question left to the owner stays silent.
+  if (greeting && !noReply) {
+    // Where the acknowledgement of a question comes first (knowledge-gap.ts), the greeting goes before it.
+    const acknowledged = input.missing?.mode === "acknowledge" && unanswered?.acknowledgement.trim() ? unanswered : undefined;
+    if (acknowledged && (targets.length || !parts.length)) acknowledged.acknowledgement = `${greeting}\n\n${acknowledged.acknowledgement}`;
+    else if (parts.length) parts.unshift(greeting);
+    else if (!unanswered && !waitingHere && !input.resume) parts.push(greeting);
+  }
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));

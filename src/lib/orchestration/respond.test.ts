@@ -249,3 +249,19 @@ it("uses the process prompt once and admits a separately evidenced information a
  expect((await run(question, "An invented quote")).reply).toBe(question);
  expect((await run("Delivery costs 5 EUR.", "What does delivery cost?")).reply).toBe(`Delivery costs 5 EUR.\n\n${question}`);
 });
+
+it("opens the first reply with the greeting, also when it only asks an order's question", async () => {
+  const question = "How many would you like?";
+  const run = (over: Record<string, unknown>, extra: Partial<Parameters<typeof composeProcessReply>[0]> = {}) => {
+    create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ greeting: "Hello!", answer: "", answerEvidence: null, prompts: {}, ...over }) });
+    return composeProcessReply({ ...input(), history: [], message: "I want to order one", ...extra });
+  };
+  const asking = { notices: [{ kind: "question" as const, targetId: "quantity" }] };
+  expect((await run({ prompts: { quantity: question } }, asking)).reply).toBe(`Hello!\n\n${question}`);
+  expect(JSON.parse(create.mock.calls.at(-1)![0].input).firstReply).toBe(true);
+  expect((await run({ answer: "It costs 5 EUR." })).reply).toBe("Hello!\n\nIt costs 5 EUR.");
+  expect((await run({})).reply).toBe("Hello!");
+  // Later in the conversation the model is told that the greeting was already said.
+  await run({ greeting: null, prompts: { quantity: question } }, { ...asking, history: [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello!" }] as never });
+  expect(JSON.parse(create.mock.calls.at(-1)![0].input).firstReply).toBe(false);
+});

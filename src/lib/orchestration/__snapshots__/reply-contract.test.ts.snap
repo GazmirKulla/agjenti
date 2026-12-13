@@ -393,6 +393,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: a
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "greeting": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
   "answer": {
    "type": "string"
   },
@@ -443,6 +449,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: a
   }
  },
  "required": [
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
@@ -490,6 +497,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: e
       "acknowledgement"
      ]
     }
+   ]
+  },
+  "greeting": {
+   "type": [
+    "string",
+    "null"
    ]
   },
   "answer": {
@@ -553,6 +566,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: e
  "required": [
   "stillRelevant",
   "unanswered",
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
@@ -565,6 +579,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: f
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "greeting": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
   "answer": {
    "type": "string"
   },
@@ -611,6 +631,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: f
   }
  },
  "required": [
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
@@ -657,6 +678,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: m
     }
    ]
   },
+  "greeting": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
   "answer": {
    "type": "string"
   },
@@ -681,6 +708,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: m
  },
  "required": [
   "unanswered",
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
@@ -693,6 +721,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: n
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "greeting": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
   "answer": {
    "type": "string"
   },
@@ -710,6 +744,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: n
   }
  },
  "required": [
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
@@ -722,6 +757,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: o
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "greeting": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
   "answer": {
    "type": "string"
   },
@@ -745,6 +786,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: o
   }
  },
  "required": [
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
@@ -759,6 +801,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: o
  "properties": {
   "stillRelevant": {
    "type": "boolean"
+  },
+  "greeting": {
+   "type": [
+    "string",
+    "null"
+   ]
   },
   "answer": {
    "type": "string"
@@ -778,6 +826,7 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: o
  },
  "required": [
   "stillRelevant",
+  "greeting",
   "answer",
   "prompts",
   "reviewLabels"
