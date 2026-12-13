@@ -144,13 +144,13 @@ export function HandoffMessageForm({ slug, message, updatedAt, fallback }: { slu
 }
 
 /** Whether the agent reads voice messages and videos, what it does when a customer needs a person, and when it does not know the answer. */
-export function AgentBehaviorSetting({ slug, kind, value, platformDefault }: { slug: string; kind: "voice" | "escalation" | "missingKnowledge" | "nameFromChannel"; value: boolean | string;
+export function AgentBehaviorSetting({ slug, kind, value, platformDefault }: { slug: string; kind: "voice" | "escalation" | "missingKnowledge" | "nameFromChannel" | "derivedAnswers" | "priceNegotiation"; value: boolean | string | null;
   /** The business has not chosen this setting: the platform's default applies (shown so the owner knows it was not their choice). */
   platformDefault?: boolean }) {
   const router = useRouter();
   const [result, setResult] = useState<Result>({});
   const [pending, start] = useTransition();
-  const save = (patch: { voice?: boolean; escalation?: string; missingKnowledge?: string; nameFromChannel?: boolean }) => start(async () => {
+  const save = (patch: { voice?: boolean; escalation?: string; missingKnowledge?: string; nameFromChannel?: boolean; derivedAnswers?: boolean; priceNegotiation?: "fixed" | "ask_owner" }) => start(async () => {
     setResult({});
     const response = await saveAgentBehavior(slug, patch);
     setResult(response);
@@ -170,6 +170,24 @@ export function AgentBehaviorSetting({ slug, kind, value, platformDefault }: { s
     </label>
     <Feedback result={result} />
   </div>;
+  if (kind === "derivedAnswers") return <div className="grid gap-2">
+    <label className="toggle-label">
+      <span>Jep përgjigje të llogaritura nga burimet<small>P.sh. “a vjen deri të premten?” nga afati i dërgesës: Agjenti e thotë si vlerësim, jo si premtim. Fike nëse çdo përgjigje duhet të jetë e shkruar shprehimisht nga ti.</small></span>
+      <input className="switch-input" type="checkbox" checked={value !== false} disabled={pending} onChange={e => save({ derivedAnswers: e.target.checked })} />
+    </label>
+    <Feedback result={result} />
+  </div>;
+  if (kind === "priceNegotiation") return <fieldset className="grid gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
+    <legend className="capability-part-title"><Icon name="knowledge" size={16} />Kur klienti kërkon ulje çmimi</legend>
+    {value === null ? <small className="muted-copy">Pa cilësim: Agjenti e trajton si çdo pyetje tjetër që njohuritë mund ta kenë ose jo.</small> : null}
+    {([["fixed", "Çmimet janë fikse", "Agjenti i thotë klientit me mirësjellje që çmimet nuk ulen."],
+      ["ask_owner", "Përgjigjem unë", "Agjenti e trajton si pyetje për ty, sipas cilësimit të pyetjeve pa përgjigje."]] as const).map(([option, title, hint]) =>
+      <label key={option} className="form-label" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+        <input type="radio" name="priceNegotiation" checked={value === option} disabled={pending} onChange={() => save({ priceNegotiation: option })} />
+        <span><strong>{title}</strong><br /><small className="muted-copy">{hint}</small></span>
+      </label>)}
+    <Feedback result={result} />
+  </fieldset>;
   if (kind === "missingKnowledge") return <fieldset className="grid gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
     <legend className="capability-part-title"><Icon name="knowledge" size={16} />Kur njohuritë e biznesit nuk e kanë përgjigjen</legend>
     {platformDefault ? <small className="muted-copy">Nuk e ke zgjedhur ende: vlen parazgjedhja «Pret përgjigjen tënde», ku klienti nuk merr përgjigje për këtë pyetje derisa të përgjigjesh ti. Zgjidh një nga mënyrat më poshtë.</small> : null}

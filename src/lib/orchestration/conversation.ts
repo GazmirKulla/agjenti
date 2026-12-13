@@ -398,6 +398,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       // What this turn changed, from the state alone; a claim is refused only where the platform turned that on.
       turnOutcome: turnOutcome(startState, state), enforceClaims: process.env.AGENT_ENFORCE_CLAIMS === "1",
       ...(state.asks?.some(ask => ask.status === "open" || ask.status === "waiting_owner") ? { asks: openAsksForModel(state) } : {}),
+      answerPolicy: { derivedAnswers: behavior.derivedAnswers, priceNegotiation: behavior.priceNegotiation },
       ...(stockChecks.length ? { stockChecks } : {}), ...(businessZone ? { today: businessTime(env.now, businessZone) } : {}),
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),

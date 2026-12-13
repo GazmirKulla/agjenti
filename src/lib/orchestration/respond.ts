@@ -129,6 +129,8 @@ export async function composeProcessReply(input: {
   stockChecks?: { askId: string; productId: string; quantity: number; result: "enough" | "not_enough" | "not_counted" | "unverified" }[];
   /** The business's date, time and weekday now, so a delivery estimate can be worked out from the configured days. */
   today?: { date: string; time: string; weekday: string; timezone: string };
+  /** The owner's answer policy (agent_behavior): derived answers allowed or not, and discounts. Absent: today's behaviour. */
+  answerPolicy?: { derivedAnswers: boolean; priceNegotiation: "fixed" | "ask_owner" | null };
   /** Present: what this turn changed (turn-outcome.ts); the reply names the entry behind each claim it makes. */
   turnOutcome?: TurnOutcomeEntry[];
   /** With turnOutcome: a reply with an unsupported claim is refused (composed once more) instead of only reported. */
@@ -172,7 +174,7 @@ export async function composeProcessReply(input: {
     customerLanguage: (policy?.language ?? "customer") === "customer", firstReply: !input.resume && !input.history.some(m => m.role === "assistant"), claims: Boolean(input.turnOutcome), dispositions: Boolean(input.asks?.length) };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${spec.claims ? `\n${prompt("agjenti-i-klienteve/pjeset/pohimet")}` : ""}${spec.dispositions ? `\n${prompt("agjenti-i-klienteve/pjeset/kerkesat")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
+    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${spec.claims ? `\n${prompt("agjenti-i-klienteve/pjeset/pohimet")}` : ""}${spec.dispositions ? `\n${prompt("agjenti-i-klienteve/pjeset/kerkesat")}` : ""}${answerPolicySection(input.answerPolicy)}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, firstReply: Boolean(spec.firstReply), history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: readableFacts(input.state, i, input.env), pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
@@ -245,6 +247,13 @@ export async function composeProcessReply(input: {
   const rendered = { ...catalog, reply: live.text };
   return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(answerDropped ? { answerDropped: true as const } : {}), ...(unsupported ? { unsupportedClaims: unsupported } : {}), ...(input.asks?.length ? { dispositions } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
+}
+
+/** The owner's answer policy as instructions: only what differs from the default is said. */
+export function answerPolicySection(policy?: { derivedAnswers: boolean; priceNegotiation: "fixed" | "ask_owner" | null }) {
+  if (!policy) return "";
+  return `${policy.derivedAnswers !== false ? "" : `\n${prompt("agjenti-i-klienteve/pjeset/pa-derivim")}`}${policy.priceNegotiation === "fixed" ? `\n${prompt("agjenti-i-klienteve/pjeset/cmimet-fikse")}`
+    : policy.priceNegotiation === "ask_owner" ? `\n${prompt("agjenti-i-klienteve/pjeset/uljet-te-pronari")}` : ""}`;
 }
 
 /** Shape only; meaning (the quote, the request) is checked by the coordinator against what it gave the reply. */

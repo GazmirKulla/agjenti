@@ -10,8 +10,13 @@ export type MissingKnowledge = "wait" | "acknowledge" | "handoff";
 export const missingKnowledgeModes: readonly MissingKnowledge[] = ["wait", "acknowledge", "handoff"];
 /** orders: whether the agent takes orders for the products (on by default; each product can still be left out).
  * nameFromChannel: an order with no name yet starts with the chat account's name (on by default). */
-export type AgentBehavior = { voice: boolean; escalation: Escalation; missingKnowledge: MissingKnowledge; orders: boolean; nameFromChannel: boolean };
-export const defaultAgentBehavior: AgentBehavior = { voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true, nameFromChannel: true };
+/** derivedAnswers: whether the agent may give an answer it works out from the sources, said as an estimate (on by default).
+ * priceNegotiation: what the agent says when asked for a discount: the prices are fixed, or the owner answers; null: not
+ * set (the question is treated like any other the sources may or may not answer, as before). */
+export type PriceNegotiation = "fixed" | "ask_owner";
+export type AgentBehavior = { voice: boolean; escalation: Escalation; missingKnowledge: MissingKnowledge; orders: boolean; nameFromChannel: boolean;
+  derivedAnswers: boolean; priceNegotiation: PriceNegotiation | null };
+export const defaultAgentBehavior: AgentBehavior = { voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null };
 
 export function readAgentBehavior(raw: unknown): AgentBehavior {
   const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
@@ -21,6 +26,8 @@ export function readAgentBehavior(raw: unknown): AgentBehavior {
     missingKnowledge: missingKnowledgeModes.includes(value.missingKnowledge as MissingKnowledge) ? value.missingKnowledge as MissingKnowledge : defaultAgentBehavior.missingKnowledge,
     orders: typeof value.orders === "boolean" ? value.orders : defaultAgentBehavior.orders,
     nameFromChannel: typeof value.nameFromChannel === "boolean" ? value.nameFromChannel : defaultAgentBehavior.nameFromChannel,
+    derivedAnswers: typeof value.derivedAnswers === "boolean" ? value.derivedAnswers : defaultAgentBehavior.derivedAnswers,
+    priceNegotiation: value.priceNegotiation === "fixed" || value.priceNegotiation === "ask_owner" ? value.priceNegotiation : defaultAgentBehavior.priceNegotiation,
   };
 }
 
@@ -48,14 +55,20 @@ export async function storeAgentBehavior(businessId: string, userId: string, pat
   if (patch.missingKnowledge !== undefined && !missingKnowledgeModes.includes(patch.missingKnowledge as MissingKnowledge)) return { error: "Zgjedhja për pyetjet pa përgjigje nuk është e vlefshme." };
   if (patch.orders !== undefined && typeof patch.orders !== "boolean") return { error: "Zgjedhja për porositë nuk është e vlefshme." };
   if (patch.nameFromChannel !== undefined && typeof patch.nameFromChannel !== "boolean") return { error: "Zgjedhja për emrin e klientit nuk është e vlefshme." };
+  if (patch.derivedAnswers !== undefined && typeof patch.derivedAnswers !== "boolean") return { error: "Zgjedhja për përgjigjet e llogaritura nuk është e vlefshme." };
+  if (patch.priceNegotiation !== undefined && patch.priceNegotiation !== "fixed" && patch.priceNegotiation !== "ask_owner") return { error: "Zgjedhja për uljet e çmimit nuk është e vlefshme." };
   const current = await loadAgentBehavior(businessId);
   const next: AgentBehavior = { ...current, ...(patch.voice !== undefined ? { voice: patch.voice as boolean } : {}), ...(patch.escalation !== undefined ? { escalation: patch.escalation as Escalation } : {}),
     ...(patch.missingKnowledge !== undefined ? { missingKnowledge: patch.missingKnowledge as MissingKnowledge } : {}), ...(patch.orders !== undefined ? { orders: patch.orders as boolean } : {}),
-    ...(patch.nameFromChannel !== undefined ? { nameFromChannel: patch.nameFromChannel as boolean } : {}) };
+    ...(patch.nameFromChannel !== undefined ? { nameFromChannel: patch.nameFromChannel as boolean } : {}),
+    ...(patch.derivedAnswers !== undefined ? { derivedAnswers: patch.derivedAnswers as boolean } : {}),
+    ...(patch.priceNegotiation !== undefined ? { priceNegotiation: patch.priceNegotiation as PriceNegotiation } : {}) };
   // Through the agent configuration change, so it is versioned with the rest.
   try { await saveConfiguration(businessId, userId, [{ type: "behavior.set", ...(patch.voice !== undefined ? { voice: next.voice } : {}), ...(patch.escalation !== undefined ? { escalation: next.escalation } : {}),
     ...(patch.missingKnowledge !== undefined ? { missingKnowledge: next.missingKnowledge } : {}), ...(patch.orders !== undefined ? { orders: next.orders } : {}),
-    ...(patch.nameFromChannel !== undefined ? { nameFromChannel: next.nameFromChannel } : {}) }], "owner"); }
+    ...(patch.nameFromChannel !== undefined ? { nameFromChannel: next.nameFromChannel } : {}),
+    ...(patch.derivedAnswers !== undefined ? { derivedAnswers: next.derivedAnswers } : {}),
+    ...(patch.priceNegotiation !== undefined && next.priceNegotiation ? { priceNegotiation: next.priceNegotiation } : {}) }], "owner"); }
   catch (error) { return { error: error instanceof ConfigurationError ? error.message : "Cilësimi nuk u ruajt. Provo përsëri." }; }
   return { behavior: next };
 }

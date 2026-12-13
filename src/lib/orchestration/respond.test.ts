@@ -318,3 +318,12 @@ it("gives the reply the server's stock answers and the business's date, never a 
   expect(sent).toMatchObject({ stockChecks, today });
   expect(JSON.stringify(sent.stockChecks)).not.toMatch(/stock_quantity/);
 });
+
+it("tells the reply only the owner's answer policy that differs from the default", async () => {
+  const { answerPolicySection } = await import("./respond");
+  expect(answerPolicySection(undefined)).toBe("");
+  expect(answerPolicySection({ derivedAnswers: true, priceNegotiation: null })).toBe("");
+  expect(answerPolicySection({ derivedAnswers: false, priceNegotiation: null })).toContain("never work an answer out from them");
+  expect(answerPolicySection({ derivedAnswers: true, priceNegotiation: "fixed" })).toContain("prices are fixed");
+  expect(answerPolicySection({ derivedAnswers: true, priceNegotiation: "ask_owner" })).toContain("for the owner of this business to answer");
+});

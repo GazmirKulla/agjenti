@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ role: "owner" as string | null, stored: {} as unknown, save: vi.fn() }));
 vi.mock("@/lib/tenant/access", () => ({ isPlatformAdmin: async () => false }));
 vi.mock("@/lib/agent-configuration/service", () => ({ saveConfiguration: m.save, ConfigurationError: class extends Error {} }));
@@ -33,4 +33,13 @@ it("starts an order with the chat account's name unless the owner switched it of
   expect(await storeAgentBehavior("b", "u", { nameFromChannel: false })).toEqual({ behavior: expect.objectContaining({ nameFromChannel: false, orders: true }) });
   expect(m.save).toHaveBeenCalledWith("b", "u", [{ type: "behavior.set", nameFromChannel: false }], "owner");
   expect(await storeAgentBehavior("b", "u", { nameFromChannel: "off" })).toEqual({ error: expect.stringContaining("emrin") });
+});
+
+describe("answer policy settings (Agent Core P1-3, P1-4)", () => {
+  it("reads them when stored, and keeps today's behaviour when they are absent or malformed", async () => {
+    const { readAgentBehavior } = await import("./behavior");
+    expect(readAgentBehavior({})).toMatchObject({ derivedAnswers: true, priceNegotiation: null });
+    expect(readAgentBehavior({ derivedAnswers: false, priceNegotiation: "fixed" })).toMatchObject({ derivedAnswers: false, priceNegotiation: "fixed" });
+    expect(readAgentBehavior({ derivedAnswers: "no", priceNegotiation: "maybe" })).toMatchObject({ derivedAnswers: true, priceNegotiation: null });
+  });
 });

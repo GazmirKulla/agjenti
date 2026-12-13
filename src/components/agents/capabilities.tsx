@@ -117,6 +117,8 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
           : <HandoffMessageForm slug={slug} message={handoffMessage} updatedAt={agent.data.updated_at} fallback={defaultHandoffMessage} />),
       <AgentBehaviorSetting key="escalation" slug={slug} kind="escalation" value={behavior.escalation} />,
       <AgentBehaviorSetting key="missingKnowledge" slug={slug} kind="missingKnowledge" value={behavior.missingKnowledge} platformDefault={knowledgeChoiceMade === false} />,
+      <AgentBehaviorSetting key="derivedAnswers" slug={slug} kind="derivedAnswers" value={behavior.derivedAnswers} />,
+      <AgentBehaviorSetting key="priceNegotiation" slug={slug} kind="priceNegotiation" value={behavior.priceNegotiation} />,
     ])}
 
     {show.has("voice") && card("voice", "Lexon mesazhet zanore dhe videot", [
