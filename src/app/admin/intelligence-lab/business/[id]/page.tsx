@@ -19,11 +19,11 @@ export default async function BusinessTestPage({ params }: { params: Promise<{ i
   const loaded = await available(() => loadTest(id));
   if (!loaded.ok) return <div className={lab.page}><LabTabs current="business" /><div className={lab.notice} role="status"><strong>Testi nuk u lexua.</strong><small>Provo përsëri pas pak.</small></div></div>;
   if (!loaded.data) notFound();
-  const { run, snapshot, titles, results, live } = loaded.data, open = OPEN.includes(run.status);
+  const { run, snapshot, titles, groups, results, live } = loaded.data, open = OPEN.includes(run.status);
   return <div className={lab.page}>
     <BackLink href={`${ROOT}/business?business=${run.businessId}`}>Testimi i bizneseve</BackLink>
     <PageHeading eyebrow="Intelligence Lab" title={`Testi i ${run.business}`} description={`${when(run.createdAt)} · kopja e konfigurimit e ${when(snapshot.createdAt)}${run.runnerCommit ? ` · kodi ${run.runnerCommit}` : ""}`} />
     {open && <KeepFresh seconds={2} />}
-    <TestProgress run={run} titles={titles} results={results} live={live} stop={open && !run.cancelRequested && <form action={cancelTestAction}><input type="hidden" name="id" value={run.id} /><Submit busy="Po ndalet…">Ndalo</Submit></form>} />
+    <TestProgress run={run} titles={titles} groups={groups} results={results} live={live} stop={open && !run.cancelRequested && <form action={cancelTestAction}><input type="hidden" name="id" value={run.id} /><Submit busy="Po ndalet…">Ndalo</Submit></form>} />
   </div>;
 }

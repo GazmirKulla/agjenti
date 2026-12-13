@@ -10,7 +10,7 @@ import { panel } from "../visuals";
 import { approveSnapshotAction, approveTestAction, cancelTestAction, readConfigurationAction, startTestAction } from "./actions";
 import { BusinessPicker, KeepFresh, Submit } from "./client";
 import { available } from "./flow";
-import { OPEN, STATUS, errorText, good, textsByPlace, usd } from "./labels";
+import { GROUP, GROUP_ORDER, OPEN, STATUS, errorText, good, textsByPlace, usd } from "./labels";
 import s from "../lab.module.css";
 
 export const metadata = { title: "Testimi i bizneseve | Intelligence Lab" };
@@ -62,7 +62,8 @@ export default async function BusinessTestsPage({ searchParams }: { searchParams
       {scenarios.length ? <form action={startTestAction} className={s.form}>
         <input type="hidden" name="business" value={business.id} />
         <fieldset className={s.form}><legend className={s.muted}>Dalin nga konfigurimi i biznesit. Hiq ato që nuk të duhen.</legend>
-          {scenarios.map(item => <label key={item.id} style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" name="scenario" value={item.id} defaultChecked /> {item.title}</label>)}</fieldset>
+          {GROUP_ORDER.map(group => { const items = scenarios.filter(item => item.group === group); return items.length > 0 && <div key={group}><h3>{GROUP[group]}</h3>
+            {items.map(item => <label key={item.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36 }}><input type="checkbox" name="scenario" value={item.id} defaultChecked /><span>{item.title} <small className={s.muted}>{item.about}</small></span></label>)}</div>; })}</fieldset>
         <label>Kufiri i kostos (USD)<input className="field" name="limit" type="number" min="0.1" max="5" step="0.1" defaultValue={MAX_OWN_USD} required /></label>
         <p className={s.muted}>Deri në {usd(MAX_OWN_USD)} për test dhe {usd(DAILY_USD)} në ditë niset menjëherë, me të dhënat e tanishme të biznesit. Mbi këto e miraton një administrator tjetër.</p>
         <div><Submit primary busy="Po niset…">Nise testin</Submit></div>

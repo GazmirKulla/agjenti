@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { unstable_isUnrecognizedActionError as isOldPage } from "next/navigation";
 import { Modal, ModalFooter } from "@/components/modal/modal";
-import { OPEN, errorText, textsByPlace } from "./labels";
+import { GROUP, GROUP_ORDER, OPEN, errorText, textsByPlace } from "./labels";
 import { TestProgress } from "./progress";
 import { approveInWindow, openTestWindow, readTestInWindow, startInWindow, stopInWindow } from "./window-actions";
 import type { WindowState } from "./window-state";
@@ -67,8 +67,10 @@ function Choose({ state, busy, start, last }: { state: Extract<WindowState, { st
   return <>
     <div className={lab.sectionHead}><p className={lab.muted} style={{ margin: 0 }}>Zgjidh bisedat. Dalin nga të dhënat e biznesit.</p>
       <button type="button" className="btn btn-ghost" onClick={() => setChosen(new Set(all ? [] : state.scenarios.map(item => item.id)))}>{all ? "Hiq të gjitha" : "Zgjidh të gjitha"}</button></div>
-    <ul className={s.steps}>{state.scenarios.map(item => <li key={item.id} className={s.step}><label className={s.line} style={{ cursor: "pointer" }}>
-      <input type="checkbox" checked={chosen.has(item.id)} onChange={() => setChosen(now => { const next = new Set(now); if (!next.delete(item.id)) next.add(item.id); return next; })} /><span className={s.title}>{item.title}</span></label></li>)}</ul>
+    {GROUP_ORDER.map(group => ({ group, items: state.scenarios.filter(item => item.group === group) })).filter(({ items }) => items.length).map(({ group, items }) => { const whole = items.every(item => chosen.has(item.id)); return <section key={group}>
+    <h3 className={s.group}><label><input type="checkbox" checked={whole} onChange={() => setChosen(now => { const next = new Set(now); for (const { id } of items) if (whole) next.delete(id); else next.add(id); return next; })} />{GROUP[group]}</label><small>{items.filter(item => chosen.has(item.id)).length} / {items.length}</small></h3>
+    <ul className={s.steps}>{items.map(item => <li key={item.id} className={s.step}><label className={s.line} style={{ cursor: "pointer" }}>
+      <input type="checkbox" checked={chosen.has(item.id)} onChange={() => setChosen(now => { const next = new Set(now); if (!next.delete(item.id)) next.add(item.id); return next; })} /><span className={s.title}>{item.title}<small>{item.about}</small></span></label></li>)}</ul></section>; })}
     <label className="form-label">Kufiri i kostos (USD)<input className="field" type="number" min="0.1" max="5" step="0.1" value={limit} onChange={event => setLimit(event.target.value)} /></label>
     <p className={lab.muted}>Deri në {state.own} USD për test dhe {state.daily} USD në ditë niset menjëherë. Mbi këto e miraton një administrator tjetër.</p>
     <ModalFooter>{state.last && <button type="button" className="btn btn-ghost" disabled={busy} onClick={last}>Shiko testin e fundit</button>}

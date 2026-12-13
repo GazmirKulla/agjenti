@@ -1,9 +1,12 @@
+import type { Group } from "@/lib/agent-testing/scenarios";
 import type { TestDetail, TestRun, TestStatus } from "@/lib/agent-testing/store";
 
 export const STATUS: Record<TestStatus, string> = { awaiting_approval: "Pret miratimin e një administratori tjetër", queued: "Në radhë", running: "Po teston", completed: "Mbaroi", failed: "U ndërpre", cancelled: "U ndal" };
 export const OPEN: TestStatus[] = ["awaiting_approval", "queued", "running"];
 export const ACTION = { passed: "në rregull", failed: "me problem", not_judged: "pa gjykim" } as const;
 export const CONVERSATION = { ...ACTION, needs_person: "lexoje vetë" } as const;
+export const GROUP: Record<Group, string> = { actions: "Veprime", information: "Informacione", language: "Gjuha", behaviour: "Sjellja me klientin" };
+export const GROUP_ORDER: Group[] = ["actions", "information", "language", "behaviour"];
 export const usd = (value: number) => `${value.toFixed(2)} USD`;
 
 const ERRORS: Record<string, string> = {
@@ -27,8 +30,9 @@ export function errorText(code: string) {
 export function problemText(code: string, detail: TestDetail) {
   if (code.startsWith("orders:")) return `Pritej ${detail.expected.orders ? `${detail.expected.orders} porosi` : "asnjë porosi"}, u ruajtën ${detail.stored.orders}.`;
   if (code.startsWith("bookings:")) return `Pritej ${detail.expected.bookings ? `${detail.expected.bookings} rezervim` : "asnjë rezervim"}, u ruajtën ${detail.stored.bookings}.`;
-  if (code === "no_answer:owner") return `Agjentit i mungonte informacioni, ndaj heshti dhe e la pyetjen për pronarin${detail.leftToOwner ? `: “${detail.leftToOwner}”` : "."} Kështu e kërkon cilësimi “Pret përgjigjen tënde” te aftësitë e agjentit. Shto informacionin te njohuritë ose ndrysho cilësimin.`;
-  return ({ stored_total: `Pritej totali ${detail.expected.total}, u ruajt ${detail.stored.total}.`, stored_phone: "Në porosi nuk u ruajt numri i klientit.", too_long: "Biseda nuk mbaroi brenda 12 mesazheve.",
+  if (code === "staff:0") return "Klienti kishte nevojë për një person, por stafi nuk u njoftua.";
+  if (code === "no_answer:owner") return "Agjentit i mungonte informacioni dhe priti stafin.";
+  return ({ stored_total: `Pritej totali ${detail.expected.total}, u ruajt ${detail.stored.total}.`, stored_phone: "Në porosi nuk u ruajt numri i klientit.", too_long: "Biseda nuk mbaroi brenda numrit të lejuar të mesazheve.",
     no_answer: "Klienti nuk mori përgjigje.", "no_answer:staff": "Klienti nuk mori përgjigje: biseda i kaloi stafit.", "no_answer:failed": "Klienti nuk mori përgjigje: agjenti provoi disa herë dhe nuk ia doli.", "no_answer:uncertain": "Nuk dihet nëse përgjigjja arriti te klienti.", "atest_timeout:turn": "Agjenti nuk u përgjigj në kohë." } as Record<string, string>)[code] ?? code;
 }
 /** A conversation that could not take place is done, but says nothing about the agent: it is not counted. */

@@ -33,8 +33,9 @@ export const steps = {
   nothing: () => () => [],
 };
 
-/** `script`: message text → reading. A message without a reading fails the call, and the test sees it in provider.errors. */
-export function scriptedModel(script) {
+/** `missing`: message text → the question its reply reports as not answered by the business's sources.
+ * `script`: message text → reading. A message without a reading fails the call, and the test sees it in provider.errors. */
+export function scriptedModel(script, missing = {}) {
   const contexts = [];
   const model = async (schema, payload) => {
     if (schema === 'fragment_hint') return { kind: 'close' };
@@ -49,7 +50,8 @@ export function scriptedModel(script) {
       const properties = payload.text.format.schema.properties, targets = Object.keys(properties.prompts.properties);
       const label = id => input.notices.find(notice => notice.targetId === id);
       const optional = { stillRelevant: false, morePhotos: null, unanswered: null, disposition: 'reply', answerEvidence: null };
-      return { ...Object.fromEntries(Object.entries(optional).filter(([key]) => key in properties)), answer: targets.length ? '' : 'Përgjigje e skriptuar.', reviewLabels: {},
+      if (missing[input.message] && 'unanswered' in properties) Object.assign(optional, { unanswered: { evidence: input.message, question: missing[input.message], requestId: null, acknowledgement: '' } });
+      return { ...Object.fromEntries(Object.entries(optional).filter(([key]) => key in properties)), answer: targets.length || optional.unanswered ? '' : 'Përgjigje e skriptuar.', reviewLabels: {},
         prompts: Object.fromEntries(targets.map(id => [id, label(id)?.kind === 'approval' ? 'A e konfirmon?' : `Më duhet edhe: ${label(id)?.text ?? label(id)?.label ?? 'kjo e dhënë'}`])) };
     }
     if (schema === 'catalog_requirements') {

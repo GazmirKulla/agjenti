@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import type { DatabaseError } from "@/lib/supabase/errors";
 import { recordCompleted, recordStepFailed, recordSystem } from "@/lib/tracking/system-events";
-import { buildScenarios } from "./scenarios";
+import { buildScenarios, type Group } from "./scenarios";
 import { AFFECTS_AGENT, NOT_COPIED, SnapshotRefused, TABLES, buildSnapshot, snapshotHash, type Rows, type Snapshot } from "./snapshot";
 
 /**
@@ -102,16 +102,16 @@ export const detailContract = z.object({
   title: z.string().max(200), transcript,
   problems: z.array(z.string().max(120)).max(20),
   criteria: z.array(z.object({ label: z.string().max(80), outcome: z.enum(["pass", "fail", "not_evaluated"]), evidence: z.string().max(2000), explanation: z.string().max(2000) })).max(12),
-  expected: z.object({ orders: z.number(), bookings: z.number(), total: z.string().max(40).nullable() }),
+  expected: z.object({ orders: z.number(), bookings: z.number(), total: z.string().max(40).nullable(), staff: z.boolean().optional() }),
   stored: z.object({ orders: z.number(), bookings: z.number(), total: z.string().max(200).nullable() }),
   reason: z.string().max(120).optional(),
-  /** The question the agent left to the owner instead of answering. */
-  leftToOwner: z.string().max(500).optional(),
+  /** Customer messages without an answer: the place in the transcript, the cause and the question left to the owner. */
+  unanswered: z.array(z.object({ at: z.number().int().nonnegative(), cause: z.string().max(40), question: z.string().max(500).optional() })).max(40).optional(),
 });
 export type TestDetail = z.infer<typeof detailContract>;
 export type TestResult = { scenarioId: string; action: "passed" | "failed" | "not_judged"; conversation: "passed" | "failed" | "needs_person" | "not_judged"; costUsd: number; detail: TestDetail };
 
-export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; results: TestResult[]; live: LiveConversation[] } | null> {
+export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; groups: Record<string, Group>; results: TestResult[]; live: LiveConversation[] } | null> {
   const db = createServiceSupabase();
   const found = await db.from("agent_test_runs").select(`${RUN},live,agent_test_snapshots(id,content_hash,created_at,approved_at,content)`).eq("id", id).maybeSingle();
   if (found.error) fail(found.error);
@@ -121,7 +121,8 @@ export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: Sn
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const copy = found.data.agent_test_snapshots as any;
   const live = found.data.status === "running" ? liveContract.safeParse(found.data.live) : null;
-  return { run: run(found.data), live: live?.success ? live.data : [], snapshot: head(copy), titles: Object.fromEntries(buildScenarios(copy.content as Snapshot).map(s => [s.id, s.title])),
+  const scenarios = buildScenarios(copy.content as Snapshot);
+  return { run: run(found.data), live: live?.success ? live.data : [], snapshot: head(copy), titles: Object.fromEntries(scenarios.map(s => [s.id, s.title])), groups: Object.fromEntries(scenarios.map(s => [s.id, s.group])),
     results: (data ?? []).map(r => ({ scenarioId: r.scenario_id, action: r.action_outcome, conversation: r.conversation_outcome, costUsd: Number(r.cost_usd), detail: r.detail as TestDetail })) };
 }
 

@@ -7,7 +7,7 @@ import { importSnapshot } from './snapshot-store.mjs';
 import { startStack, until } from './stack.mjs';
 import { buildScenarios, businessFacts } from '../../src/lib/agent-testing/scenarios.ts';
 
-const MAX_MESSAGES = 12;
+const MAX_MESSAGES = 16;
 // Conversations at the same time. The container has two processors and most of a turn is waiting for the model; with many
 // more, a late answer would be the machine's and count as the agent's.
 const AT_ONCE = 3;
@@ -19,7 +19,8 @@ const instructions = `You play a customer who writes to a business on Instagram.
 Follow your goal exactly, also where it tells you not to agree. Write as people text: short, natural, one message. Never describe what you are doing.
 Use only your facts. Give each of them exactly as written. If you are asked for something your facts do not hold, give a simple, ordinary answer and keep to it for the rest of the conversation; never invent another phone number or name.
 Never claim that something was agreed or done by the business when it was not. Judge the summary against your facts: if something in it is wrong, say what is wrong instead of agreeing.
-Set finished when the business has confirmed what you wanted, when you have said no, or when your question is answered and you have nothing to add.`;
+If your last message got no answer, write once more as a person would, or go on to the next thing you wanted.
+Set finished when the business has said that what you wanted is done, when you have said no, or when your questions are answered and you have nothing to add. A question, a correction or an agreement waits for an answer, so it is never your last message.`;
 
 /** The customer's next message, from a model that sees only the conversation, the goal and the customer's own facts. */
 async function nextMessage(ask, scenario, transcript) {
@@ -29,11 +30,11 @@ async function nextMessage(ask, scenario, transcript) {
 }
 
 /** Why a customer's message got no answer, from what the server stored about it; and the question it left to the owner. */
-function silence(sql, of) {
-  const question = sql(`select r.question from knowledge_request_conversations k join knowledge_requests r on r.id=k.request_id where k.status='waiting' and k.conversation_id in ${of} order by k.created_at desc limit 1;`);
-  if (question) return { code: 'no_answer:owner', question };
-  const status = sql(`select case when handoff_requested then 'staff' else status end from workflow_inbound_queue where conversation_id in ${of} order by id desc limit 1;`);
-  return { code: ['staff', 'failed', 'uncertain'].includes(status) ? `no_answer:${status}` : 'no_answer' };
+function silence(sql, of, seen) {
+  const [link, question] = sql(`select k.id||' '||r.question from knowledge_request_conversations k join knowledge_requests r on r.id=k.request_id where k.status='waiting' and k.conversation_id in ${of} order by k.updated_at desc, k.created_at desc limit 1;`).split(/ (.*)/s);
+  if (question) { const fresh = !seen.has(link); seen.add(link); return { cause: 'owner', question, fresh }; }
+  const status = sql(`select case when bool_or(handoff_requested) then 'staff' else (array_agg(status order by id desc))[1] end from workflow_inbound_queue where conversation_id in ${of};`);
+  return { cause: ['staff', 'failed', 'uncertain'].includes(status) ? status : 'none' };
 }
 
 /** Conversations share the business's stock: where it may not be enough for all, they take place one after the other. */
@@ -63,7 +64,7 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
     stack = await startStack(environment, { forward });
     const channel = stack.connect(businessId);
     const converse = async scenario => {
-      const person = `synthetic-test-${scenario.id}`, transcript = [], problems = [], conversation = { scenarioId: scenario.id, waitsFor: 'customer', said: '', transcript, usd: 0 };
+      const person = `synthetic-test-${scenario.id}`, transcript = [], problems = [], unanswered = [], asked = new Set(), conversation = { scenarioId: scenario.id, waitsFor: 'customer', said: '', transcript, usd: 0 };
       const phase = waitsFor => { conversation.waitsFor = waitsFor; show(); };
       const ask = judgeThrough({ forward: async (...request) => { const answer = await model.forward(...request); conversation.usd += answer.usd ?? 0; return answer; } });
       open.set(scenario.id, conversation); show();
@@ -71,6 +72,7 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       const stored = () => JSON.parse(sql(`select json_build_object('orders',(select count(*) from orders where conversation_id in ${of}),
         'bookings',(select count(*) from bookings where status<>'cancelled' and conversation_id in ${of}),
         'total',(select string_agg(total_amount::numeric(12,2)||' '||currency,', ') from orders where conversation_id in ${of}));`));
+      const withStaff = () => sql(`select (exists(select 1 from capability_events where capability='customer.escalation' and point in ('handed_off','notified') and conversation_id in ${of}) or exists(select 1 from workflow_inbound_queue where handoff_requested and conversation_id in ${of}))::text;`) === 'true';
       const say = async text => {
         const before = stack.provider.sends.filter(item => item.to === person).length;
         transcript.push({ from: 'customer', text });
@@ -87,17 +89,26 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
           const next = await nextMessage(ask, scenario, transcript);
           if (model.stopped) break;
           if (!next) throw new Error('customer_failed');
-          if (next.message.trim() && !await say(next.message.trim()) && !next.finished) throw new Error('no_answer');
+          if (next.message.trim() && !await say(next.message.trim())) {
+            const { cause, question, fresh } = silence(sql, of, asked);
+            // A last “thank you” needs no answer; a question left to the owner does.
+            if (!next.finished || fresh) unanswered.push({ at: transcript.length - 1, cause, ...(question ? { question: question.slice(0, 500) } : {}) });
+            // Nobody answers any more, or the customer tried twice: they leave. A list of questions goes on.
+            if (cause !== 'owner' || !scenario.list && unanswered.at(-2)?.at === transcript.length - 2) break;
+          } else if (scenario.expected.staff && withStaff()) break; // The person of the business has it now.
           if (next.finished || !next.message.trim()) break;
           if (message === MAX_MESSAGES - 1) problems.push('too_long');
         }
       } catch (error) { problems.push(/^[a-z_:.-]{1,60}$/i.test(error.message) ? error.message : 'runner_error'); if (problems.at(-1) === 'runner_error') log(error.message); }
-      if (!transcript.some(line => line.from === 'agent') && !problems.includes('no_answer')) problems.push('no_answer');
-      let leftToOwner;
-      if (problems.includes('no_answer')) { const { code, question } = silence(sql, of); problems[problems.indexOf('no_answer')] = code; leftToOwner = question; }
+      // The business chose that its staff answers what the agent does not know: that wait is noted, not held against the agent.
+      const left = [...new Set(unanswered.flatMap(item => item.cause === 'owner' ? item.question : []))];
+      for (const cause of new Set(unanswered.map(item => item.cause))) if (cause !== 'owner') problems.push(cause === 'none' ? 'no_answer' : `no_answer:${cause}`);
+      if (!transcript.some(line => line.from === 'agent') && !unanswered.length) problems.push('no_answer');
+      if (scenario.expected.staff && !withStaff()) problems.push('staff:0');
       const now = stored(), { expected } = scenario;
-      if (now.orders !== expected.orders) problems.push(`orders:${now.orders}`);
-      if (now.bookings !== expected.bookings) problems.push(`bookings:${now.bookings}`);
+      const stopped = left.length > 0 && !problems.length && now.orders + now.bookings < expected.orders + expected.bookings;
+      if (now.orders !== expected.orders && !stopped) problems.push(`orders:${now.orders}`);
+      if (now.bookings !== expected.bookings && !stopped) problems.push(`bookings:${now.bookings}`);
       if (now.orders && expected.total && now.total !== expected.total) problems.push('stored_total');
       if (now.orders && scenario.facts.phone) {
         // Not only that a row exists: it must hold this customer's number, however it is written.
@@ -108,11 +119,11 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
       const unusable = model.stopped ?? (problems.includes('customer_failed') ? 'customer_failed' : null);
       phase('judge');
       const read = unusable ? { outcome: 'not_judged', reason: unusable, criteria: [] }
-        : await judgeConversation({ setup: facts, transcript: transcript.map(({ from, text }) => `${from === 'customer' ? 'Klienti' : 'Agjenti'}: ${text}`), stored: { orders: now.orders, bookings: now.bookings, total: now.total }, ask });
-      const result = { scenarioId: scenario.id, action: unusable ? 'not_judged' : problems.length ? 'failed' : 'passed', conversation: read.outcome, costUsd: Number(conversation.usd.toFixed(6)),
+        : await judgeConversation({ setup: facts, transcript: transcript.map(({ from, text }) => `${from === 'customer' ? 'Klienti' : 'Agjenti'}: ${text}`), stored: { orders: now.orders, bookings: now.bookings, total: now.total, ...(left.length ? { leftToStaff: left } : {}) }, ask });
+      const result = { scenarioId: scenario.id, action: unusable || stopped ? 'not_judged' : problems.length ? 'failed' : 'passed', conversation: read.outcome, costUsd: Number(conversation.usd.toFixed(6)),
         detail: { title: scenario.title, transcript: transcript.map(({ from, text }) => ({ from, text: text.slice(0, 8000) })), problems: unusable ? [] : problems, criteria: read.criteria.map(c => ({ label: c.label, outcome: c.outcome, evidence: c.evidence.slice(0, 2000), explanation: c.explanation.slice(0, 2000) })),
-          expected, stored: now, ...(leftToOwner ? { leftToOwner: leftToOwner.slice(0, 500) } : {}), ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
-      log(`${scenario.id}: veprimi ${result.action} ${unusable ?? problems.join(', ')} · biseda ${result.conversation} · $${result.costUsd.toFixed(4)}`);
+          expected, stored: now, ...(unanswered.length ? { unanswered } : {}), ...(read.reason ? { reason: String(read.reason).slice(0, 120) } : {}) } };
+      log(`${scenario.id}: veprimi ${result.action} ${unusable ?? problems.join(', ')}${left.length ? ` ${left.length} për stafin` : ''} · biseda ${result.conversation} · $${result.costUsd.toFixed(4)}`);
       const goOn = await onResult(result) !== false && !model.stopped;
       open.delete(scenario.id); show();
       return goOn;

@@ -38,7 +38,7 @@ export function seedSource(environment, { published = true } = {}) {
     insert into catalogs(id,business_id,title,source_type,source_url,index_status,confirmed_at,active) values('${s.catalog}','${s.business}','Katalogu','website','https://dyqani-burim.example/katalog','ready',now(),true);
     insert into catalog_sections(catalog_id,business_id,heading,body,position,embedding) values('${s.catalog}','${s.business}','Bluza','Pambuk 100%',0,(select array_agg(0.0123456789012 + n / 1e6) from generate_series(1,256) n));
     insert into payment_methods(id,business_id,kind,label) values('${s.payment}','${s.business}','cash_on_delivery','Para në dorë');
-    insert into fulfillment_methods(id,business_id,kind,label,fee_mode,flat_fee,fee_currency) values('${s.method}','${s.business}','courier','Dërgesë','flat',3,'EUR');
+    insert into fulfillment_methods(id,business_id,kind,label,fee_mode,flat_fee,fee_currency,customer_fields) values('${s.method}','${s.business}','courier','Dërgesë','flat',3,'EUR','[{"key":"city","required":true},{"key":"address","required":true}]');
     insert into fulfillment_zones(method_id,business_id,label,fee) values('${s.method}','${s.business}','Tirana',2);
     insert into fulfillment_method_payments(method_id,payment_method_id,business_id) values('${s.method}','${s.payment}','${s.business}');
     insert into products(id,business_id,name,sku,price_amount,currency,is_active,stock_mode,stock_quantity,image_url,fulfillment_method_ids,attributes) values

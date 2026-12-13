@@ -2,7 +2,7 @@
 import http from 'node:http';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildScenarios, businessFacts } from '../../src/lib/agent-testing/scenarios.ts';
+import { GROUPS, buildScenarios, businessFacts } from '../../src/lib/agent-testing/scenarios.ts';
 import { atOnce } from './business-run.mjs';
 import { query } from './environment.mjs';
 import { gate } from './gate.mjs';
@@ -30,6 +30,11 @@ test('the configuration decides the conversations and the right amount', () => {
   assert.equal(new Set(scenarios.map(item => item.id)).size, scenarios.length);
   const without = { tables: { ...snapshot.tables, products: [], booking_services: [], knowledge_entries: [] } };
   assert.deepEqual(buildScenarios(without), []);
+  // One customer asks many things in one conversation; every kind of conversation is there.
+  assert.deepEqual([...new Set(scenarios.map(item => item.group))].sort(), [...GROUPS].sort());
+  const questions = scenarios.filter(item => item.group === 'information');
+  assert.ok(questions.length <= 2 && questions.every(item => item.list && item.facts.topics.split('\n').length <= 7));
+  assert.ok(scenarios.length <= 30);
   assert.ok(businessFacts(snapshot).products.length);
 });
 test('conversations take place together only while the stock is enough for all of them', () => {
@@ -103,8 +108,8 @@ test('a test whose runner disappeared is closed, recorded and not paid for twice
   assert.equal(sql("select count(*) from capability_events where capability='system.agent_test' and outcome='failure';"), '1');
 });
 /** Stands where OpenAI is: the customer, the agent's model and the judge all answer from a script. Nothing is paid. */
-function standIn(script, customer, verdict = () => 'pass') {
-  const scripted = scriptedModel(script);
+function standIn(script, customer, verdict = () => 'pass', missing = {}) {
+  const scripted = scriptedModel(script, missing);
   const server = http.createServer(async (request, response) => {
     const parts = []; for await (const part of request) parts.push(part);
     const payload = JSON.parse(Buffer.concat(parts)), schema = payload.text?.format?.name, input = () => JSON.parse(payload.input);
@@ -120,20 +125,20 @@ function standIn(script, customer, verdict = () => 'pass') {
 }
 test('from the request to the page: a whole test, with a customer, the real agent and both results', async () => {
   const before = sql('select count(*) from orders;'), details = 'Arben Prova, 0691234568, masa M, teksti Lule', product = snapshot.tables.products[0].id;
-  const messages = { order: ['Dua një bluzë', details, 'Po, e konfirmoj'], price: ['Sa kushton bluza?'] };
+  const messages = { order: ['Dua një bluzë', details, 'Po, e konfirmoj'], price: ['Si paguhet?', 'Sa kushton bluza?'] };
   const openai = await standIn({
-    'Dua një bluzë': steps.start('auto_order', { productId: [product, 'bluzë'] }), 'Po, e konfirmoj': steps.approve(), 'Sa kushton bluza?': steps.nothing(),
+    'Dua një bluzë': steps.start('auto_order', { productId: [product, 'bluzë'] }), 'Po, e konfirmoj': steps.approve(), 'Sa kushton bluza?': steps.nothing(), 'Si paguhet?': steps.nothing(),
     [details]: steps.tell({ customer_name: ['Arben Prova', 'Arben Prova'], customer_phone: ['0691234568', '0691234568'], madhesia: ['M', 'masa M'], teksti: ['Lule', 'teksti Lule'] }),
   }, ({ facts, conversation }) => {
     const lines = facts.name ? messages.order : messages.price, said = conversation.filter(line => line.from === 'you').length;
     return { message: lines[said] ?? '', finished: said >= lines.length - 1 };
-  }, id => id === 'answered' ? 'fail' : 'pass');
+  }, id => id === 'answered' ? 'fail' : 'pass', { 'Si paguhet?': 'Si paguhet porosia?' });
   // As on the server: the runner holds no key and knows only the gate.
   const door = gate({ openaiKey: 'sk-prove', runnerToken: running.runnerToken, panel: running.stack.address, openai: openai.upstream });
   await new Promise(resolve => door.listen(0, '127.0.0.1', resolve));
   const address = `http://127.0.0.1:${door.address().port}`;
   try {
-    const asked = ask(['porosi-hap-pas-hapi', 'vetem-cmimi'], 1);
+    const asked = ask(['porosi-hap-pas-hapi', 'informacione-1'], 1);
     const client = panelClient({ url: address, token: 'held-by-the-gate'.repeat(2) }), shown = [];
     let during;
     const call = async body => {
@@ -143,7 +148,7 @@ test('from the request to the page: a whole test, with a customer, the real agen
     };
     assert.equal(await takeOne(call, { key: 'held-by-the-gate', upstream: address, commit: 'prove' }), true);
     assert.ok(shown.some(conversations => conversations.length === 2), 'both at the same time');
-    assert.match(during, /Dua një bluzë|Sa kushton bluza/);
+    assert.match(during, /Dua një bluzë|Si paguhet/);
     assert.deepEqual(shown.at(-1), []);
     assert.deepEqual(await running.call({ op: 'live', run: asked.id, token: copy, conversations: [] }), { held: false });
     const run = JSON.parse(sql(`select to_jsonb(r) from agent_test_runs r where id='${asked.id}';`));
@@ -152,6 +157,8 @@ test('from the request to the page: a whole test, with a customer, the real agen
     const [order, price] = JSON.parse(sql(`select jsonb_agg(to_jsonb(r) order by position) from agent_test_results r where run_id='${asked.id}';`));
     assert.deepEqual([order.action_outcome, order.detail.problems, order.detail.stored], ['passed', [], { orders: 1, bookings: 0, total: '23.00 EUR' }]);
     assert.equal(price.action_outcome, 'passed');
+    assert.deepEqual([price.detail.problems, price.detail.unanswered], [[], [{ at: 0, cause: 'owner', question: 'Si paguhet porosia?' }]], 'a question left to the staff is noted, and the customer goes on');
+    assert.equal(price.detail.transcript.at(-1).from, 'agent');
     assert.ok(order.cost_usd > price.cost_usd && price.cost_usd > 0);
     assert.ok(Math.abs(order.cost_usd + price.cost_usd - run.cost_usd) < 0.00001, 'each conversation has its own cost and nothing is lost');
     assert.equal(order.conversation_outcome, 'failed', 'a good action does not hide a bad conversation');
@@ -164,7 +171,7 @@ test('an empty test account stops the run and blames nobody', async () => {
   const server = http.createServer((request, response) => { request.resume(); response.writeHead(429, { 'content-type': 'application/json' }); response.end('{"error":{"code":"credit_balance_exhausted"}}'); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
-    const asked = ask(['porosi-hap-pas-hapi', 'vetem-cmimi'], 1);
+    const asked = ask(['porosi-hap-pas-hapi', 'informacione-1'], 1);
     await takeOne(running.call, { key: 'sk-prove', upstream: `http://127.0.0.1:${server.address().port}`, commit: 'prove' });
     assert.equal(sql(`select status||':'||error_code from agent_test_runs where id='${asked.id}';`), 'failed:provider_no_credit');
     assert.equal(sql(`select string_agg(action_outcome||conversation_outcome||(detail->>'problems'),',') from agent_test_results where run_id='${asked.id}';`), 'not_judgednot_judged[],not_judgednot_judged[]', 'both had begun');

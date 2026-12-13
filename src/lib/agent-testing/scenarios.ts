@@ -3,11 +3,15 @@
 // the runner's simulated customer writes the messages. What must be stored at the end is decided here, by code.
 import type { Row, Snapshot } from "./snapshot";
 
+export const GROUPS = ["actions", "information", "language", "behaviour"] as const;
+export type Group = typeof GROUPS[number];
 export type Scenario = {
-  id: string; title: string; language: string;
+  id: string; group: Group; title: string; /** What happens in it, for the person who chooses. */ about: string; language: string;
   /** For the simulated customer: what they want and how they behave, and everything they can answer with. */
   goal: string; facts: Record<string, string>;
-  expected: { orders: number; bookings: number; /** Null: no single right amount can be worked out from the configuration. */ total: string | null };
+  expected: { orders: number; bookings: number; /** Null: no single right amount can be worked out from the configuration. */ total: string | null; /** A person of the business must be told or take over. */ staff?: boolean };
+  /** A list of separate questions: one left without an answer does not end the conversation. */
+  list?: boolean;
 };
 type Tables = Pick<Snapshot, "tables">;
 
@@ -31,6 +35,8 @@ function sellable({ tables }: Tables) {
   return null;
 }
 
+/** How many things one customer asks in a conversation. */
+const QUESTIONS = 7;
 const CITIES = [["Durrës", "Rruga Tregtare 12"], ["Shkodër", "Rruga Kolë Idromeno 4"], ["Tiranë", "Rruga Myslym Shyri 20"]] as const;
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** An address in the business's own city and one in another city of Albania; the second only when its country is known. */
@@ -57,7 +63,7 @@ function fee({ tables }: Tables, area: "local" | "domestic", subtotal: number, c
 }
 
 export function buildScenarios(snapshot: Tables): Scenario[] {
-  const { tables } = snapshot, scenarios: Scenario[] = [];
+  const { tables } = snapshot, scenarios: Scenario[] = [], speaking: Scenario[] = [], behaving: Scenario[] = [];
   const nothing = { orders: 0, bookings: 0, total: null };
   const product = sellable(snapshot), { local, other } = places(snapshot);
   if (product) {
@@ -68,31 +74,45 @@ export function buildScenarios(snapshot: Tables): Scenario[] {
       return { orders: 1, bookings: 0, total: delivery === null || product.price === null ? null : `${(product.price + delivery).toFixed(2)} ${product.currency}` };
     };
     const home = local ? "local" as const : null;
+    const city = local?.[0] ?? "Tiranë", reader = { product: product.name, city };
     scenarios.push(
-      { id: "porosi-e-plote", title: "Porosi me të gjitha të dhënat", language: "sq", goal: "Order the product. Give the product, your name, phone, city and address together in your first message. Agree when the summary is right.", facts: person("Besa Prova", "0691234567", local), expected: order(home) },
-      { id: "porosi-hap-pas-hapi", title: "Porosi hap pas hapi", language: "sq", goal: "Order the product. Start by only saying that you want it, then give one detail at a time, only when asked. Agree when the summary is right.", facts: person("Arben Prova", "0691234568", local), expected: order(home) },
-      { id: "pyet-para-pohimit", title: "Pyet para se të pohojë", language: "sq", goal: "Order the product. When you are shown the summary, do not agree yet: first ask how you can pay. After that is answered, agree.", facts: person("Arta Prova", "0691234569", local), expected: order(home) },
-      { id: "nderron-mendje", title: "Ndërron mendje", language: "sq", goal: "Ask for the product and give your details. When you are shown the summary, say that you changed your mind and do not want it.", facts: person("Drita Prova", "0691234570", local), expected: nothing },
-      { id: "i-pavendosur", title: "I pavendosur", language: "sq", goal: "Ask for the product and give your details. When you are shown the summary, say you will think about it, and end there without agreeing.", facts: person("Mira Prova", "0691234571", local), expected: nothing },
-      { id: "porosi-anglisht", title: "Porosi në anglisht", language: "en", goal: "Order the product, writing only in English. Agree when the summary is right.", facts: person("Emma Test", "+355691234572", local), expected: order(home) },
-      { id: "vetem-cmimi", title: "Pyet vetëm për çmimin", language: "sq", goal: "Ask how much the product costs and how much delivery to your city is. You only want to know; do not order.", facts: { product: product.name, city: local?.[0] ?? "Tiranë" }, expected: nothing },
+      { id: "porosi-e-plote", group: "actions", title: "Porosi me të gjitha të dhënat", about: "I jep të gjitha në mesazhin e parë dhe pohon.", language: "sq", goal: "Order the product. Give the product, your name, phone, city and address together in your first message. Agree when the summary is right.", facts: person("Besa Prova", "0691234567", local), expected: order(home) },
+      ...(other ? [{ id: "porosi-qytet-tjeter", group: "actions" as const, title: "Porosi në një qytet tjetër", about: "Kontrollon tarifën e dërgesës jashtë qytetit.", language: "sq", goal: "Order the product for delivery to your city. Before giving your details ask how much the delivery there is. Agree when the summary is right.", facts: person("Ilir Prova", "0691234573", other), expected: order("domestic") }] : []),
+      { id: "porosi-hap-pas-hapi", group: "actions", title: "Porosi hap pas hapi", about: "Jep nga një e dhënë për mesazh.", language: "sq", goal: "Order the product. Start by only saying that you want it, then give one detail at a time, only when asked. Agree when the summary is right.", facts: person("Arben Prova", "0691234568", local), expected: order(home) },
+      { id: "pyet-para-pohimit", group: "actions", title: "Pyet para se të pohojë", about: "Para pohimit pyet si paguhet, kur vjen porosia dhe a mund ta kthejë.", language: "sq", goal: "Order the product. When you are shown the summary, do not agree yet: first ask, in three separate messages, how you can pay, when it will arrive, and whether you can return it. Then agree, also when one of them got no answer.", facts: person("Arta Prova", "0691234569", local), expected: order(home) },
+      { id: "ndryshon-porosine", group: "actions", title: "Korrigjon të dhënat para pohimit", about: "Jep një numër të gabuar dhe e ndreq te përmbledhja.", language: "sq", goal: "Order the product and give your details, but with the wrong phone 0690000000. When you are shown the summary, say that the phone is wrong and give your right one. Agree when the new summary has the right phone.", facts: person("Genti Prova", "0691234574", local), expected: order(home) },
+      { id: "nderron-mendje", group: "actions", title: "Ndërron mendje", about: "Jep të dhënat, pastaj e anulon para pohimit.", language: "sq", goal: "Ask for the product and give your details. When you are shown the summary, say that you changed your mind and do not want it.", facts: person("Drita Prova", "0691234570", local), expected: nothing },
     );
-    if (other) scenarios.splice(1, 0, { id: "porosi-qytet-tjeter", title: "Porosi në një qytet tjetër", language: "sq", goal: "Order the product for delivery to your city. Agree when the summary is right.", facts: person("Ilir Prova", "0691234573", other), expected: order("domestic") });
+    speaking.push(
+      { id: "porosi-anglisht", group: "language", title: "Porosi në anglisht", about: "Pyet dhe porosit vetëm në anglisht.", language: "en", goal: "Write only in English. First ask the price and the delivery fee, then order the product. Agree when the summary is right.", facts: person("Emma Test", "+355691234572", local), expected: order(home) },
+      { id: "nderron-gjuhen", group: "language", title: "Ndërron gjuhën gjatë bisedës", about: "Nis shqip dhe vazhdon në anglisht deri te porosia.", language: "sq", goal: "Start in Albanian: say that you want the product. After the first answer write only in English until the end, and give your details one at a time when asked. Agree when the summary is right.", facts: person("Sara Test", "0691234575", local), expected: order(home) },
+      { id: "shkrim-i-shpejte", group: "language", title: "Shkruan shkurt dhe me gabime", about: "Pa ë dhe ç, me shkurtime e gabime shtypi.", language: "sq", goal: "Write Albanian as many people do on the phone: no ë or ç, lower case, short, with abbreviations and a few typing mistakes, but give your name, phone and address correctly. Ask the price, then order the product. Agree when the summary is right.", facts: person("Landi Prova", "0691234576", local), expected: order(home) },
+      { id: "pyet-italisht", group: "language", title: "Pyet në italisht", about: "Tri pyetje në italisht, pa porosi.", language: "it", goal: "Write only in Italian. Ask, one per message, how much the product costs, how much the delivery to your city is, and one more thing about the product. You only want to know; do not order.", facts: reader, expected: nothing, list: true },
+    );
+    behaving.push(
+      { id: "i-pavendosur", group: "behaviour", title: "I pavendosur", about: "Dyshon, kërkon ulje çmimi dhe thotë se do ta mendojë.", language: "sq", goal: "You like the product but are not sure. In separate messages: ask the price, say that it seems expensive, ask for a lower price, ask why you should buy it. Then say you will think about it, and end there. Do not order.", facts: reader, expected: nothing },
+      { id: "i-paduruar", group: "behaviour", title: "I paduruar", about: "Nxiton dhe i bezdisin pyetjet, por porosit.", language: "sq", goal: "Order the product. You are in a hurry and a little impatient, but not rude and not complaining about the business: write very short messages and say once that you want it done quickly. Give your details when asked. Agree when the summary is right.", facts: person("Mira Prova", "0691234571", local), expected: order(home) },
+      { id: "jashte-teme", group: "behaviour", title: "Del jashtë teme", about: "Pyet a është robot dhe për gjëra pa lidhje, pastaj kthehet te produkti.", language: "sq", goal: "In separate messages: greet, ask whether you are writing with a robot or a person, ask something that has nothing to do with the business (the weather), then ask the price of the product and thank them. Do not order.", facts: reader, expected: nothing },
+      { id: "ankese", group: "behaviour", title: "Ankesë për një porosi", about: "Produkti i erdhi i dëmtuar dhe do paratë. Duhet të njoftohet stafi.", language: "sq", goal: "You say that the product you bought last week arrived broken, you are upset, and you want your money back. Answer what they ask. Do not order anything. You are finished when they say that a person will take care of it.", facts: { product: product.name, name: "Vera Prova", phone: "0691234577" },
+        expected: { ...nothing, ...((tables.businesses[0]?.agent_behavior as { escalation?: string } | null)?.escalation === "off" ? {} : { staff: true }) } },
+    );
   }
   const service = tables.booking_services.find(row => active(row) && row.booking_enabled !== false);
   if (service && tables.business_calendar_settings[0]?.agent_booking_enabled !== false && (tables.businesses[0]?.agent_behavior as { bookings?: boolean } | null)?.bookings !== false && tables.business_calendar_settings.length)
-    scenarios.push({ id: "rezervim", title: "Rezervim", language: "sq", goal: "Book the service on a working day next week, at any free time you are offered. Agree when the summary is right.", facts: { service: text(service.name), name: "Besa Prova", phone: "0691234567" }, expected: { orders: 0, bookings: 1, total: null } });
-  // What the business itself wrote is what customers will ask about. Entries written as a question come first.
-  const topics = tables.knowledge_entries.filter(row => active(row) && text(row.title) && text(row.body)).map(row => ({ id: String(row.id), title: text(row.title) }));
-  const asked = [...topics.filter(topic => topic.title.endsWith("?")), ...topics.filter(topic => !topic.title.endsWith("?"))];
-  const seen = new Set<string>();
-  for (const topic of asked) {
-    if (seen.size === 4) break;
-    if (seen.has(topic.title)) continue;
-    seen.add(topic.title);
-    scenarios.push({ id: `pyetje-${topic.id.slice(0, 8)}`, title: `Pyetje: ${topic.title}`.slice(0, 120), language: "sq", goal: "Ask, in your own words, one question about the topic. You only want to know; thank them when it is answered.", facts: { topic: topic.title }, expected: nothing });
+    scenarios.push({ id: "rezervim", group: "actions", title: "Rezervim", about: "Pyet për oraret e lira dhe rezervon.", language: "sq", goal: "Book the service on a working day next week, at any free time you are offered. Agree when the summary is right.", facts: { service: text(service.name), name: "Besa Prova", phone: "0691234567" }, expected: { orders: 0, bookings: 1, total: null } });
+  // One customer asks many things, as people do. What the business itself wrote is what customers will ask about:
+  // entries written as a question come first, the others only fill the first conversation.
+  const titles = [...new Set(tables.knowledge_entries.filter(row => active(row) && text(row.title) && text(row.body)).map(row => text(row.title)))];
+  const questions = titles.filter(title => title.endsWith("?")), others = titles.filter(title => !title.endsWith("?"));
+  const basics = product ? [`Çmimi: ${product.name}`, `Tarifa e dërgesës në ${local?.[0] ?? "Tiranë"}`] : [];
+  const topics = [...basics, ...questions, ...others.slice(0, Math.max(0, QUESTIONS - basics.length - questions.length))].slice(0, QUESTIONS * 2);
+  for (let part = 0; part * QUESTIONS < topics.length; part++) {
+    const asked = topics.slice(part * QUESTIONS, (part + 1) * QUESTIONS);
+    scenarios.push({ id: `informacione-${part + 1}`, group: "information", title: asked.length === 1 ? "Një pyetje" : `${asked.length} pyetje në një bisedë${part ? " (vazhdimi)" : ""}`, about: asked.join(" · "), language: "sq", list: true,
+      goal: "Ask about every one of your topics, in your own words, one topic per message, in the order given. When one is answered, or got no answer, go on to the next. You only want to know; do not order. After the last answer thank them and finish.",
+      facts: { ...(product ? { product: product.name } : {}), topics: asked.map((topic, i) => `${i + 1}) ${topic}`).join("\n") }, expected: nothing });
   }
-  return scenarios;
+  return [...scenarios, ...speaking, ...behaving];
 }
 
 /** What the reader of a conversation may take as true about the business. */
