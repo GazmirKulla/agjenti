@@ -687,3 +687,20 @@ it("passes every unanswered question of one message to the owner: the reported o
   // The answered ask is closed; the two unknown ones wait for the owner.
   expect(answer.nextState.runtime!.asks!.map(ask => ask.status).sort()).toEqual(["answered", "waiting_owner", "waiting_owner"]);
 });
+
+it("keeps a fifth unanswered question open and visible when only four reach the owner", async () => {
+  fixture.missingKnowledge = "acknowledge";
+  requests.mockResolvedValue({ waitingHere: false, offers: [] });
+  const questions = ["A ka garanci?", "A e montoni?", "Sa peshon?", "A punon në shi?", "A ka fature?"];
+  interpret.mockResolvedValue({ observation: { revision: 0, needsClarification: false, commands: [],
+    asks: questions.map(q => ({ kind: "info", question: q, evidence: q, waitId: null, sameAs: null, supersedes: null, stock: null })) } });
+  compose.mockImplementationOnce(async (input: { asks: { id: string }[] }) => ({ reply: "", targetIds: [], responseId: "r", inputTokens: 1, outputTokens: 1,
+    unanswered: { evidence: questions[0], question: questions[0], requestId: null, acknowledgement: "Po e pyes.", askId: input.asks[0].id },
+    dispositions: input.asks.map(ask => ({ askId: ask.id, kind: "unknown" })) }));
+  const answer = await processConversation({ ...params(), state: emptyState(), message: questions.join(" "), mode: "production", processTransport: { jobId: 1, conversationId: "conversation", leaseToken: "lease", revision: 0 } });
+  expect(answer.knowledgeGap?.more).toHaveLength(3);
+  expect(answer.capabilityEvents).toContainEqual(expect.objectContaining({ capability: "customer.knowledge_gap", point: "more_left_out", reason: "count_1" }));
+  expect(answer.nextState.runtime!.asks!.filter(ask => ask.status === "open").map(ask => ask.question)).toEqual(["A ka fature?"]);
+  // It had a disposition: it is not reported as a question the reply left uncovered.
+  expect(answer.capabilityEvents).not.toContainEqual(expect.objectContaining({ point: "ask_uncovered" }));
+});

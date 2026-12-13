@@ -122,13 +122,20 @@ const replyCases: Record<string, ReplyCase> = {
   "reply.approval-review": { env: { ...env, definitions: [definition] }, state: withInstance("review"), notices: [{ kind: "approval", instanceId: "i1", targetId: "w1" }] },
   "reply.basket-review": { env: { ...env, definitions: [definition] }, state: withBasket(), notices: [{ kind: "approval", instanceId: "c1", targetId: "w2" }] },
   "reply.handoff-and-message": { notices: [{ kind: "handoff", reason: "customer_asked" }, { kind: "message", text: "Porosia u ruajt." }] },
+  // As every live turn of Agent Core P1 sends it: what the turn changed, the customer's open requests, a stock answer,
+  // the business's date and an owner answer policy (static size check of the reply's instructions and input).
+  "reply.agent-core-p1": { turnOutcome: [{ id: "outcome_1", instanceId: "i1", definitionId: "order", kind: "started" }],
+    asks: [{ id: "ask_e_1", kind: "info", question: "Garancia?", status: "open" }],
+    stockChecks: [{ askId: "ask_e_1", productId: "p1", quantity: 3, result: "enough" }],
+    today: { date: "2026-12-13", time: "10:00", weekday: "Sunday", timezone: "Europe/Tirane" },
+    answerPolicy: { derivedAnswers: false, priceNegotiation: "fixed" } },
   "reply.all-sections": { channel: "instagram", missing: missing("acknowledge"), mayRemainSilent: true, retry: "targets",
     resume: { customerMessage: "A dërgoni jashtë vendit?", question: "A dërgojmë jashtë vendit?", ownerAnswer: "Po.", scope: "customer" },
     env: { ...env, definitions: [definition] }, state: withInstance("ask"), notices: [{ kind: "question", instanceId: "i1", targetId: "q1" }],
     context: { communication: policies.englishHandoff, instructions: owner, training, liveFacts, ...capabilities } },
 };
 /** Kept as full text so a change shows as a readable diff; the rest are held by hash. */
-const fullText = new Set(["reply.minimal", "reply.policy-restrained", "reply.missing-handoff", "reply.all-sections"]);
+const fullText = new Set(["reply.minimal", "reply.policy-restrained", "reply.missing-handoff", "reply.all-sections", "reply.agent-core-p1"]);
 
 const describeRequest = (request: (typeof requests)[number]) => {
   const { instructions, input, text, ...settings } = request.body as { instructions: string; input: string; text: { format: Record<string, unknown> } } & Record<string, unknown>;

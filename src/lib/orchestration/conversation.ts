@@ -438,8 +438,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // Further questions of this message the sources do not answer (asks the reply marked unknown, other than the one it
   // reported) go to the owner with it, in the same transaction (record_knowledge_gap p_gap.more, at most three).
   const reported = composed.unanswered?.askId;
-  const moreGaps = settled.knowledgeGap ? (composed.dispositions ?? []).filter(d => d.kind === "unknown" && turnAskIds.includes(d.askId) && d.askId !== reported)
-    .flatMap(d => { const question = state.asks?.find(ask => ask.id === d.askId)?.question; return question ? [{ question, requestId: null }] : []; }).slice(0, 3) : [];
+  const unknownHere = (composed.dispositions ?? []).filter(d => d.kind === "unknown" && turnAskIds.includes(d.askId) && d.askId !== reported)
+    .flatMap(d => { const question = state.asks?.find(ask => ask.id === d.askId)?.question; return question ? [{ askId: d.askId, question }] : []; });
+  const sent = settled.knowledgeGap ? unknownHere.slice(0, 3) : [];
+  const moreGaps = sent.map(gap => ({ question: gap.question, requestId: null }));
+  // An unknown question that does not reach the owner (beyond three, or with no question reported to carry it) stays
+  // open rather than waiting for an owner who was never asked; it is recorded so the limit is visible.
+  const leftOut = unknownHere.filter(gap => !sent.includes(gap));
+  if (leftOut.length) capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "more_left_out", reason: `count_${Math.min(leftOut.length, 9)}` });
   const knowledgeGap = settled.knowledgeGap && moreGaps.length ? { ...settled.knowledgeGap, more: moreGaps } : settled.knowledgeGap;
   if (mode === "test" && knowledgeGap) {
     const waiting = state.simulatedKnowledgeRequests ?? [];
@@ -450,7 +456,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   }
   capabilityEvents.push(...settled.events);
   // The reply's dispositions close the asks it answered; an ask of this message it left without one is recorded.
-  const covered = applyDispositions(state, composed.dispositions ?? [], turnAskIds, env.now);
+  // An unknown ask that reaches no owner keeps no "waiting_owner" disposition: it stays open.
+  const covered = applyDispositions(state, (composed.dispositions ?? []).filter(d => !leftOut.some(gap => gap.askId === d.askId)),
+    turnAskIds.filter(id => !leftOut.some(gap => gap.askId === id)), env.now);
   if (covered.uncovered) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "ask_uncovered", reason: `count_${Math.min(covered.uncovered, 9)}` });
   // An agreement went through in the same message as a question the reply could not answer: recorded for the owner
   // (not blocked; whether it should hold is a business setting still to decide, 05 §3.1b).

@@ -963,6 +963,50 @@
    "timeoutMs": "min(cap, remaining)"
   }
  },
+ "reply.agent-core-p1": {
+  "roles": {
+   "instructions": "string",
+   "input": "string"
+  },
+  "instructions": {
+   "sha256": "2e83015bb0161cc27dbd1f6aafc2536be183ce35d4d70f4b7c8f1445c3ffd12b",
+   "chars": 30729
+  },
+  "input": {
+   "sha256": "1ff8282ae8e179aec2668437b2ef3435753157e00feace23ae440ad13fc8314c",
+   "chars": 658,
+   "keys": [
+    "message",
+    "channel",
+    "mode",
+    "firstReply",
+    "history",
+    "business",
+    "notices",
+    "processes",
+    "turnOutcome",
+    "openAsks",
+    "stockChecks",
+    "today"
+   ]
+  },
+  "schema": "d3b3cf238dac0604b869701ae883464badeba674ac18d58eaca2f309fe7bec97",
+  "format": {
+   "type": "json_schema",
+   "name": "process_reply",
+   "strict": true
+  },
+  "settings": {
+   "model": "agjenti:customer",
+   "store": false,
+   "max_output_tokens": 2200
+  },
+  "client": {
+   "apiKey": "synthetic-test",
+   "maxRetries": 0,
+   "timeoutMs": "min(cap, remaining)"
+  }
+ },
  "reply.all-sections": {
   "roles": {
    "instructions": "string",
