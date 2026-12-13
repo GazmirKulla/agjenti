@@ -32,9 +32,9 @@ describe("a customer who needs a person", () => {
     expect(parseObservation({ ...base, staffNeed: { kind: "none", evidence: "" } }).staffNeed).toBeUndefined();
     expect(parseObservation({ ...base, staffNeed: { kind: "staff_action", evidence: "" } }).staffNeed).toBeUndefined();
   });
-  it("hands off by default, reads voice by default, waits for the owner by default, and keeps only allowed values", () => {
-    expect(readAgentBehavior({})).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null });
-    expect(readAgentBehavior({ voice: false, escalation: "notify", missingKnowledge: "acknowledge" })).toEqual({ voice: false, escalation: "notify", missingKnowledge: "acknowledge", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null });
-    expect(readAgentBehavior({ voice: "yes", escalation: "shout", missingKnowledge: "guess" })).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null });
+  it("hands off by default, reads voice by default, answers later by default, and keeps only allowed values", () => {
+    expect(readAgentBehavior({})).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "acknowledge", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null });
+    expect(readAgentBehavior({ voice: false, escalation: "notify", missingKnowledge: "wait" })).toEqual({ voice: false, escalation: "notify", missingKnowledge: "wait", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null });
+    expect(readAgentBehavior({ voice: "yes", escalation: "shout", missingKnowledge: "guess" })).toEqual({ voice: true, escalation: "handoff", missingKnowledge: "acknowledge", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null });
   });
 });

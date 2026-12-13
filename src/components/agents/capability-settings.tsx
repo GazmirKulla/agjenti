@@ -190,9 +190,9 @@ export function AgentBehaviorSetting({ slug, kind, value, platformDefault }: { s
   </fieldset>;
   if (kind === "missingKnowledge") return <fieldset className="grid gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
     <legend className="capability-part-title"><Icon name="knowledge" size={16} />Kur njohuritë e biznesit nuk e kanë përgjigjen</legend>
-    {platformDefault ? <small className="muted-copy">Nuk e ke zgjedhur ende: vlen parazgjedhja «Pret përgjigjen tënde», ku klienti nuk merr përgjigje për këtë pyetje derisa të përgjigjesh ti. Zgjidh një nga mënyrat më poshtë.</small> : null}
+    {platformDefault ? <small className="muted-copy">Nuk e ke zgjedhur ende: vlen parazgjedhja «Ia kthen përgjigjen më vonë». Mund të zgjedhësh një mënyrë tjetër.</small> : null}
     {([["wait", "Pret përgjigjen tënde", "Agjenti nuk i shkruan klientit për këtë pyetje. Ti merr njoftim te Kreu me pyetjen, dhe biseda shfaqet si e papërgjigjur."],
-      ["acknowledge", "I thotë klientit se do ta mësojë", "Agjenti i thotë klientit se do ta pyesë biznesin dhe të njofton ty."],
+      ["acknowledge", "Ia kthen përgjigjen më vonë", "Agjenti i thotë klientit se do t’i kthejmë përgjigje pak më vonë dhe të njofton ty. Kur përgjigjja kërkon një vendim të biznesit, ia kalon stafit."],
       ["handoff", "Ia kalon stafit", "Agjenti i thotë klientit mesazhin e kalimit dhe nuk përgjigjet më derisa ta rifillosh bisedën."]] as const).map(([option, title, hint]) =>
       <label key={option} className="form-label" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
         <input type="radio" name="missingKnowledge" checked={value === option} disabled={pending} onChange={() => save({ missingKnowledge: option })} />

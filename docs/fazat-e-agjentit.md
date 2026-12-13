@@ -16,9 +16,13 @@ Ndrequr më 13 dhjetor, për çdo biznes:
 - Përgjigjja që pronari ka shkruar për një pyetje (p.sh. çmimi në euro) përdoret edhe kur udhëzimi thotë “vetëm çmimi i katalogut”.
 - Variantet me të njëjtin çmim thuhen bashkë.
 
+Vendim i pronarit (13 dhjetor): Agjenti flet si i brendshëm i biznesit (“ne”), jo si asistent që pyet dikë tjetër.
+- Kur nuk e di përgjigjen, i thotë klientit “do t’ju kthejmë përgjigje pak më vonë” dhe njofton pronarin. Kjo është parazgjedhja e re; biznesi mund të zgjedhë ndryshe.
+- Kur përgjigjja do ta angazhonte biznesin përtej ofertës së zakonshme (sasi e madhe, bashkëpunim, përjashtim), biseda i kalon stafit.
+- Nuk thotë vetë që është automatik; kur klienti pyet sinqerisht nëse flet me robot, nuk pretendon se është njeri.
+
 Të hapura:
 - Çmimi në euro i pyetur bashkë me një pyetje tjetër në një mesazh: 12 nga 16 prova live e dhanë.
-- Kur mungon vetëm një pjesë e përgjigjes dhe biznesi ka zgjedhur “Pret përgjigjen tënde”, klientit nuk i thuhet që ajo pjesë mungon. Është sjellje e caktuar; ndryshimi kërkon vendimin e pronarit.
 - Listat e gjata (p.sh. 44 tema) jepen shpesh të plota kur klienti pyet çfarë ka.
 
 ## Për fazën 2: Veprime (gjetur, nuk ndreqen tani)

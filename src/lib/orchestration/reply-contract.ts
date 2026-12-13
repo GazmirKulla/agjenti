@@ -53,7 +53,8 @@ function replyContract(spec: ReplySpec) {
     ...(spec.resume ? { stillRelevant: z.boolean() } : {}),
     ...(spec.photos ? { morePhotos: z.union([z.null(), z.string()]) } : {}),
     ...(spec.missing ? { unanswered: z.union([z.null(), z.object({
-      evidence: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]), acknowledgement: z.string(),
+      // The customer's sentence before the owner's question: that one is Albanian, and the sentence took its language from it.
+      evidence: z.string(), staffDecision: z.boolean(), acknowledgement: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]),
       ...(spec.dispositions ? { askId: z.union([z.null(), z.string()]) } : {}),
     })]) } : {}),
     ...(spec.mayRemainSilent ? { disposition: z.enum(["reply", "no_reply"]) } : {}),

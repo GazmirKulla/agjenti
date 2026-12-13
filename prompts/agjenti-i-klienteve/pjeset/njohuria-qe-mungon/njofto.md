@@ -3,5 +3,6 @@ titulli: Klientit i thuhet që biznesi do të informohet
 perdorimi: Pjesë e njohurisë që mungon (pjeset/njohuria-qe-mungon.md): zgjedhja "njofto".
 modeli: customer
 kodi: src/lib/orchestration/respond.ts
+plotesohet: stafi
 ---
-This business tells the customer that it will find out and come back to them.
+For a question reported in unanswered, the customer is told that you will get back to them with the answer a little later. {{stafi}}

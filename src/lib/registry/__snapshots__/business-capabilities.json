@@ -112,7 +112,7 @@
         "escalation",
         "missingKnowledge"
       ],
-      "description": "What the customer agent does by itself (Agjenti → Çfarë bën Agjenti). voice (true/false): read customers' voice messages and videos by transcribing what is said. escalation: what happens when the agent understands the customer is unhappy, complaining or not being helped: handoff (hand the conversation to staff and stop answering until staff resume it), notify (keep answering and tell staff), off. missingKnowledge: what happens when the business's information does not answer what the customer asked: wait (write nothing about it to the customer and ask the owner), acknowledge (tell the customer the business will find out, and ask the owner), handoff (hand the conversation to staff). Send only what the owner asked to change."
+      "description": "What the customer agent does by itself (Agjenti → Çfarë bën Agjenti). voice (true/false): read customers' voice messages and videos by transcribing what is said. escalation: what happens when the agent understands the customer is unhappy, complaining or not being helped: handoff (hand the conversation to staff and stop answering until staff resume it), notify (keep answering and tell staff), off. missingKnowledge: what happens when the business's information does not answer what the customer asked: wait (write nothing about it to the customer and ask the owner), acknowledge (tell the customer we will get back to them a little later, ask the owner, and hand over to staff what only they can decide), handoff (hand the conversation to staff). Send only what the owner asked to change."
     },
     "stock.settings": {
       "title": "Ndrysho rregullat e stokut",

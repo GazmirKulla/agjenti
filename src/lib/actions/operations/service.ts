@@ -188,7 +188,7 @@ const readers: Partial<Record<OperationKey, Reader>> = {
   "agent.behavior": async (businessId, _userId, input) => {
     if (input.voice !== undefined && typeof input.voice !== "boolean") throw new OperationError("Zgjidh Po ose Jo për mesazhet zanore.", "invalid_input");
     if (input.escalation !== undefined && !["handoff", "notify", "off"].includes(String(input.escalation))) throw new OperationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.", "invalid_input");
-    if (input.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(String(input.missingKnowledge))) throw new OperationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.", "invalid_input");
+    if (input.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(String(input.missingKnowledge))) throw new OperationError("Zgjidh: pret në heshtje, ia kthen përgjigjen më vonë, ose ia kalon stafit.", "invalid_input");
     return { snapshot: { ...(await loadAgentBehavior(businessId)) } };
   },
   "sources.refresh": async businessId => {

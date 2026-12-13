@@ -311,6 +311,17 @@ describe("a question the business's sources do not answer", () => {
     expect(await turn()).toMatchObject({ suspended: true, knowledgeGap: { handoff: false } });
     expect(compose.mock.calls.at(-1)![0].missing.mode).toBe("wait");
   });
+  it("hands over only what the business's people must decide, and answers the rest later", async () => {
+    fixture.missingKnowledge = "acknowledge"; fixture.modules = ["inbox"];
+    const told = "Këtë e shikon një koleg dhe ju shkruan.";
+    compose.mockImplementation(async () => ({ reply: "Kushton 20 €.", unanswered: { ...gap(null, undefined, told), staffDecision: true }, targetIds: [], responseId: "reply", inputTokens: 1, outputTokens: 1 }));
+    expect(await turn()).toMatchObject({ reply: `Kushton 20 €.\n\n${told}`, handoff: true, knowledgeGap: { handoff: true } });
+    // No staff to hand to, or an owner who chose to wait silently: no handoff.
+    fixture.modules = [];
+    expect(await turn()).toMatchObject({ knowledgeGap: { handoff: false } });
+    fixture.modules = ["inbox"]; fixture.missingKnowledge = "wait";
+    expect(await turn()).toMatchObject({ reply: "Kushton 20 €.", knowledgeGap: { handoff: false } });
+  });
 });
 describe("writing to a customer after the owner answered", () => {
   const knowledgeResume = { linkId: "link-1", question: "A dërgojmë në Kosovë?", answer: "Po, 500 lekë.", scope: "business" as const, customerMessage: "A dërgoni në Kosovë?" };

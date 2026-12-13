@@ -2,7 +2,7 @@
 export type ReviewedSetting = "missingKnowledge" | "escalation" | "language" | "tone" | "length" | "emoji";
 export const reviewedSettings: Record<ReviewedSetting, { label: string; values: Record<string, string> }> = {
   missingKnowledge: { label: "Kur njohuritë e biznesit nuk e kanë përgjigjen", values: {
-    wait: "Pret përgjigjen tënde: Agjenti nuk i shkruan klientit për këtë pyetje", acknowledge: "I thotë klientit se do ta mësojë dhe pret përgjigjen tënde",
+    wait: "Pret përgjigjen tënde: Agjenti nuk i shkruan klientit për këtë pyetje", acknowledge: "I thotë klientit se do t’i kthejmë përgjigje më vonë dhe pret përgjigjen tënde; vendimet e biznesit ia kalon stafit",
     handoff: "Ia kalon bisedën stafit" } },
   escalation: { label: "Kur klienti është i pakënaqur ose ankohet, ose përgjigjet e Agjentit nuk po e ndihmojnë pas disa përpjekjeve: a i kalon biseda stafit", values: {
     handoff: "Ia kalon bisedën stafit", notify: "Vazhdon të përgjigjet dhe të njofton ty", off: "Vazhdon si zakonisht" } },

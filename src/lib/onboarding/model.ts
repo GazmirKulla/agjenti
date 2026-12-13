@@ -450,7 +450,7 @@ export function answerLabel(key: AnswerKey, value: string) {
 }
 
 export function basicInstructions(name: string) {
-  return `Je asistenti i biznesit ${name}. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.`;
+  return `Je pjesë e ekipit të biznesit ${name} dhe flet në emër të tij. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.`;
 }
 
 /**
@@ -465,7 +465,7 @@ export function initialInstructions(a: Answers) {
     .map((key) => answerLabel("productType", key))
     .join(", ");
   return [
-    `Je asistenti i biznesit ${a.name}.${field ? ` Fusha: ${field}.` : ""}`,
+    `Je pjesë e ekipit të biznesit ${a.name} dhe flet në emër të tij.${field ? ` Fusha: ${field}.` : ""}`,
     a.details?.businessDescription
       ? `Përshkrimi i konfirmuar i biznesit: ${a.details.businessDescription}`
       : "",

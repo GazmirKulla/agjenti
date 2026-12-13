@@ -61,7 +61,7 @@ exports[`agent.behavior: bad escalation 1`] = `
 exports[`agent.behavior: bad missing knowledge 1`] = `
 {
   "code": "invalid_input",
-  "error": "Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.",
+  "error": "Zgjidh: pret në heshtje, ia kthen përgjigjen më vonë, ose ia kalon stafit.",
   "kind": "OperationError",
 }
 `;

@@ -477,6 +477,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: e
       "evidence": {
        "type": "string"
       },
+      "staffDecision": {
+       "type": "boolean"
+      },
+      "acknowledgement": {
+       "type": "string"
+      },
       "question": {
        "type": "string"
       },
@@ -485,16 +491,14 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: e
         "null",
         "string"
        ]
-      },
-      "acknowledgement": {
-       "type": "string"
       }
      },
      "required": [
       "evidence",
+      "staffDecision",
+      "acknowledgement",
       "question",
-      "requestId",
-      "acknowledgement"
+      "requestId"
      ]
     }
    ]
@@ -656,6 +660,12 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: m
       "evidence": {
        "type": "string"
       },
+      "staffDecision": {
+       "type": "boolean"
+      },
+      "acknowledgement": {
+       "type": "string"
+      },
       "question": {
        "type": "string"
       },
@@ -664,16 +674,14 @@ exports[`reply contract (Zod) > gives the model the schema it was proven with: m
         "null",
         "string"
        ]
-      },
-      "acknowledgement": {
-       "type": "string"
       }
      },
      "required": [
       "evidence",
+      "staffDecision",
+      "acknowledgement",
       "question",
-      "requestId",
-      "acknowledgement"
+      "requestId"
      ]
     }
    ]

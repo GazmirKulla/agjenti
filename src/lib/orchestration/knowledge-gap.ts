@@ -9,7 +9,7 @@ import type { TurnEvent } from "./turn-domains";
 type Requests = NonNullable<Awaited<ReturnType<typeof openKnowledgeRequests>>>["offers"];
 type Behavior = Awaited<ReturnType<typeof loadAgentBehavior>>;
 type Composed = Awaited<ReturnType<typeof composeProcessReply>>;
-export type MissingKnowledge = { requests: Requests; handoffMessage: string; mode: Behavior["missingKnowledge"] };
+export type MissingKnowledge = { requests: Requests; handoffMessage: string; mode: Behavior["missingKnowledge"]; staff: boolean };
 
 /**
  * The owner's choice for a question the business's sources do not answer, with the questions already waiting for the
@@ -17,8 +17,9 @@ export type MissingKnowledge = { requests: Requests; handoffMessage: string; mod
  * Without the inbox there is no staff to hand to: the reply waits for the owner instead.
  */
 export function missingKnowledge(requests: Requests | null, behavior: Behavior, modules: string[] | null, handoffMessage: string): MissingKnowledge | undefined {
-  return requests ? { requests, handoffMessage,
-    mode: behavior.missingKnowledge === "handoff" && modules && !modules.includes("inbox") ? "wait" as const : behavior.missingKnowledge } : undefined;
+  const staff = !modules || modules.includes("inbox");
+  return requests ? { requests, handoffMessage, staff,
+    mode: behavior.missingKnowledge === "handoff" && !staff ? "wait" as const : behavior.missingKnowledge } : undefined;
 }
 
 type Settle = {
@@ -49,7 +50,10 @@ export function settleKnowledgeGap({ composed, missing, quoted, resume, othersTo
     events.push({ capability: "customer.knowledge_gap", conversationId, ref: eventId, point: "refused",
       reason: quoted(composed.unanswered.evidence) ? "request_not_offered" : "quote_not_in_message" });
   const toldBefore = Boolean(unanswered?.requestId && missing?.requests.some(request => request.id === unanswered.requestId && request.acknowledgedHere));
-  const acknowledgement = missing?.mode === "acknowledge" && unanswered && !toldBefore ? unanswered.acknowledgement : "";
+  // The business answers later by default; what only its people may decide goes to them (owner's decision, 13 December 2026).
+  // An owner who chose to wait silently keeps that choice.
+  const staffDecides = missing?.mode === "acknowledge" && missing.staff && unanswered?.staffDecision === true;
+  const acknowledgement = missing?.mode === "acknowledge" && unanswered && (staffDecides || !toldBefore) ? unanswered.acknowledgement : "";
   if (acknowledgement) composed.reply = composed.targetIds.length ? `${acknowledgement}\n\n${composed.reply.trim()}` : [composed.reply.trim(), acknowledgement].filter(Boolean).join("\n\n");
   // No message is a valid outcome only when the missing answer was all there was to say and the owner chose to wait
   // (or the customer was already told): no process question, approval, offer, handoff or other notice is left unsaid.
@@ -64,7 +68,7 @@ export function settleKnowledgeGap({ composed, missing, quoted, resume, othersTo
   if (resume) trace?.({ stage: "ai", label: "Knowledge resume", data: { linkId: resume.linkId, relevant: composed.resumeRelevant ?? null } });
   if (!composed.reply.trim() && !composed.noReply && !suspended && !(resume && !resumeAnswered)) throw new ReplyUnavailable("empty_process_reply");
   if (resume && !resumeAnswered) composed.reply = "";
-  const gapHandoff = Boolean(unanswered) && missing?.mode === "handoff";
+  const gapHandoff = Boolean(unanswered) && (missing?.mode === "handoff" || staffDecides);
   if (gapHandoff && mode === "test") recordExternalAction({ kind: "staff.handoff", disposition: "SIMULATED", detail: "process_runtime_no_staff_notification" });
   const knowledgeGap = unanswered && missing ? { question: unanswered.question, requestId: unanswered.requestId, evidence: unanswered.evidence,
     acknowledged: Boolean(acknowledgement), handoff: gapHandoff } : undefined;

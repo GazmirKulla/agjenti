@@ -185,7 +185,7 @@ exports[`behavior.set: bad escalation 1`] = `
 exports[`behavior.set: bad missing knowledge 1`] = `
 {
   "code": "invalid",
-  "error": "Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.",
+  "error": "Zgjidh: pret në heshtje, ia kthen përgjigjen më vonë, ose ia kalon stafit.",
 }
 `;
 
@@ -227,8 +227,8 @@ exports[`behavior.set: every field 1`] = `
       "label": "Klienti që i duhet një njeri",
     },
     {
-      "after": "I thotë klientit se do ta mësojë dhe pret",
-      "before": "Pret përgjigjen tënde pa i shkruar klientit",
+      "after": "I thotë klientit se do t’i kthejmë përgjigje më vonë; vendimet ia kalon stafit",
+      "before": "I thotë klientit se do t’i kthejmë përgjigje më vonë; vendimet ia kalon stafit",
       "label": "Kur Agjenti nuk e di përgjigjen",
     },
     {

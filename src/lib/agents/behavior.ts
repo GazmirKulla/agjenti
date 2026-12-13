@@ -4,8 +4,9 @@ import { ConfigurationError, saveConfiguration } from "@/lib/agent-configuration
 
 /** What the customer agent does by itself, set by the business (businesses.agent_behavior). */
 export type Escalation = "handoff" | "notify" | "off";
-/** When the business's sources do not hold what the customer asked: wait silently for the owner, tell the customer
- * the business will find out and wait, or hand the conversation to staff. */
+/** When the business's sources do not hold what the customer asked: wait silently for the owner; tell the customer we
+ * get back to them later, ask the owner, and hand over only what the business's people must decide (the default);
+ * or hand the conversation to staff. */
 export type MissingKnowledge = "wait" | "acknowledge" | "handoff";
 export const missingKnowledgeModes: readonly MissingKnowledge[] = ["wait", "acknowledge", "handoff"];
 /** orders: whether the agent takes orders for the products (on by default; each product can still be left out).
@@ -16,7 +17,7 @@ export const missingKnowledgeModes: readonly MissingKnowledge[] = ["wait", "ackn
 export type PriceNegotiation = "fixed" | "ask_owner";
 export type AgentBehavior = { voice: boolean; escalation: Escalation; missingKnowledge: MissingKnowledge; orders: boolean; nameFromChannel: boolean;
   derivedAnswers: boolean; priceNegotiation: PriceNegotiation | null };
-export const defaultAgentBehavior: AgentBehavior = { voice: true, escalation: "handoff", missingKnowledge: "wait", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null };
+export const defaultAgentBehavior: AgentBehavior = { voice: true, escalation: "handoff", missingKnowledge: "acknowledge", orders: true, nameFromChannel: true, derivedAnswers: true, priceNegotiation: null };
 
 export function readAgentBehavior(raw: unknown): AgentBehavior {
   const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};

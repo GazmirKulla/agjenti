@@ -82,7 +82,7 @@ describe("onboarding step 2: instructions from the answers", () => {
   });
   it("replaces the untouched starter instructions", async () => {
     expect(await finishOnboardingProfile("biznes-1")).toEqual({ ok: true });
-    expect(mocks.update).toHaveBeenCalledWith("ai_agents", expect.objectContaining({ instructions: expect.not.stringMatching(/^Je asistenti i biznesit Zana\. Përgjigju/) }));
+    expect(mocks.update).toHaveBeenCalledWith("ai_agents", expect.objectContaining({ instructions: expect.not.stringMatching(/^Je pjesë e ekipit të biznesit Zana\. Përgjigju/) }));
   });
   it("leaves instructions the owner changed, and waits for a scan proposal", async () => {
     mocks.tables.ai_agents = { data: { id: "a1", instructions: "Udhëzimet e mia" } };

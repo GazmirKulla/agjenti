@@ -168,7 +168,7 @@ describe("a question the business's sources do not answer", () => {
     await composeProcessReply({ ...input(), missing: { ...missing, mode: "handoff" } });
     await composeProcessReply(input());
     const [acknowledge, handoff, none] = create.mock.calls.map(call => call[0]);
-    expect(acknowledge.instructions).toContain("you will check this with the business");
+    expect(acknowledge.instructions).toContain("you will get back to them with the answer a little later");
     expect(handoff.instructions).toContain("Po të lidh me stafin.");
     expect(none.instructions).not.toContain("Missing knowledge.");
     expect(none.text.format.schema.required).not.toContain("unanswered");

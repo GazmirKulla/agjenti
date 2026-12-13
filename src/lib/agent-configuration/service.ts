@@ -68,7 +68,7 @@ const short = (value: unknown, max = 160) => {
 const sameStamp = (a: string, b: string) => a === b || (Number.isFinite(Date.parse(a)) && Date.parse(a) === Date.parse(b));
 const onOff = (value: unknown) => value === true ? "Po" : value === false ? "Jo" : "—";
 const escalationWords: Record<string, string> = { handoff: "Ia kalon stafit", notify: "Vetëm njofton stafin", off: "Asgjë" };
-const missingKnowledgeWords: Record<string, string> = { wait: "Pret përgjigjen tënde pa i shkruar klientit", acknowledge: "I thotë klientit se do ta mësojë dhe pret", handoff: "Ia kalon stafit" };
+const missingKnowledgeWords: Record<string, string> = { wait: "Pret përgjigjen tënde pa i shkruar klientit", acknowledge: "I thotë klientit se do t’i kthejmë përgjigje më vonë; vendimet ia kalon stafit", handoff: "Ia kalon stafit" };
 
 async function row<T>(table: string, businessId: string, id: unknown, columns: string): Promise<T> {
   if (!isId(id)) throw new ConfigurationError("Zgjidh një element konkret.");
@@ -193,7 +193,7 @@ async function decideAgentDraft(businessId: string, request: Extract<Configurati
 async function setBehavior(businessId: string, request: Extract<ConfigurationRequest, { type: "behavior.set" }>, draft: Draft) {
   if (request.voice !== undefined && typeof request.voice !== "boolean") throw new ConfigurationError("Zgjidh Po ose Jo për mesazhet zanore.");
   if (request.escalation !== undefined && !["handoff", "notify", "off"].includes(request.escalation)) throw new ConfigurationError("Zgjidh: ia kalon stafit, vetëm njofton stafin, ose asgjë.");
-  if (request.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(request.missingKnowledge)) throw new ConfigurationError("Zgjidh: pret në heshtje, i thotë klientit se do ta mësojë, ose ia kalon stafit.");
+  if (request.missingKnowledge !== undefined && !["wait", "acknowledge", "handoff"].includes(request.missingKnowledge)) throw new ConfigurationError("Zgjidh: pret në heshtje, ia kthen përgjigjen më vonë, ose ia kalon stafit.");
   if (request.orders !== undefined && typeof request.orders !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti merr porosi.");
   if (request.nameFromChannel !== undefined && typeof request.nameFromChannel !== "boolean") throw new ConfigurationError("Zgjidh nëse porosia merr emrin nga llogaria e bisedës.");
   if (request.derivedAnswers !== undefined && typeof request.derivedAnswers !== "boolean") throw new ConfigurationError("Zgjidh nëse Agjenti jep përgjigje të llogaritura nga burimet.");
@@ -207,7 +207,7 @@ async function setBehavior(businessId: string, request: Extract<ConfigurationReq
     ...(request.priceNegotiation ? { priceNegotiation: request.priceNegotiation } : {}) });
   if (request.voice !== undefined) draft.lines.push({ label: "Lexon mesazhet zanore", before: onOff(before.voice ?? true), after: onOff(request.voice) });
   if (request.escalation) draft.lines.push({ label: "Klienti që i duhet një njeri", before: escalationWords[String(before.escalation ?? "handoff")] ?? "—", after: escalationWords[request.escalation] });
-  if (request.missingKnowledge) draft.lines.push({ label: "Kur Agjenti nuk e di përgjigjen", before: missingKnowledgeWords[String(before.missingKnowledge ?? "wait")] ?? "—", after: missingKnowledgeWords[request.missingKnowledge] });
+  if (request.missingKnowledge) draft.lines.push({ label: "Kur Agjenti nuk e di përgjigjen", before: missingKnowledgeWords[String(before.missingKnowledge ?? "acknowledge")] ?? "—", after: missingKnowledgeWords[request.missingKnowledge] });
   if (request.orders !== undefined) draft.lines.push({ label: "Agjenti merr porosi", before: onOff(before.orders ?? true), after: onOff(request.orders) });
   if (request.nameFromChannel !== undefined) draft.lines.push({ label: "Emri nga llogaria e bisedës", before: onOff(before.nameFromChannel ?? true), after: onOff(request.nameFromChannel) });
   if (request.derivedAnswers !== undefined) draft.lines.push({ label: "Përgjigje të llogaritura nga burimet", before: onOff(before.derivedAnswers ?? true), after: onOff(request.derivedAnswers) });

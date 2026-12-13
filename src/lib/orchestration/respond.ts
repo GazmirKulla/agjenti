@@ -60,12 +60,16 @@ export function ownerInstructionsSection(text: string) {
 /** The owner's choice for a question the business's sources do not answer, and the questions already waiting for
  * the owner (server ids; waitingHere: this conversation already waits on it). */
 export type MissingKnowledgeContext = { mode: import("@/lib/agents/behavior").MissingKnowledge; handoffMessage: string;
+  /** acknowledge mode: a colleague can take over, so an answer only the business's people may decide goes to them. */
+  staff?: boolean;
   requests: { id: string; question: string; waitingHere: boolean; acknowledgedHere?: boolean }[] };
 /** The reply's reading that one question is not answered by the business's sources. Unverified: the coordinator
  * checks the quote against the message and the request id against the ones it offered. */
 export type UnansweredReading = { evidence: string; question: string; requestId: string | null;
   /** acknowledge mode: the sentence telling the customer the business will find out. The server decides whether it is sent. */
   acknowledgement: string;
+  /** The answer would commit the business beyond what it normally offers: its people decide it. A reading; the server acts on it. */
+  staffDecision?: boolean;
   /** The open ask (asks.ts) this question is, when the reply was given asks; the server keeps only an id it gave. */
   askId?: string };
 
@@ -78,7 +82,7 @@ export const resumeSection = () => `\n\n${prompt("agjenti-i-klienteve/pjeset/rif
 /** What the reply does with a question it cannot answer from the sources, as the owner chose. */
 export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
   const handling = missing.mode === "wait" ? prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon/prit")
-    : missing.mode === "acknowledge" ? prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon/njofto")
+    : missing.mode === "acknowledge" ? prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon/njofto", { stafi: missing.staff ? prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon/vendim-i-stafit", { mesazhi: JSON.stringify(missing.handoffMessage) }) : "" })
       : prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon/kaloje-stafit", { mesazhi: JSON.stringify(missing.handoffMessage) });
   const answer = missing.mode === "handoff" ? "" : ` ${prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon/pergjigja")}`;
   return `\n\n${prompt("agjenti-i-klienteve/pjeset/njohuria-qe-mungon", { zgjedhja: handling, pergjigja: answer })}`;
@@ -266,11 +270,11 @@ export function answerPolicySection(policy?: { derivedAnswers: boolean; priceNeg
 /** Shape only; meaning (the quote, the request) is checked by the coordinator against what it gave the reply. */
 function unansweredReading(value: unknown): UnansweredReading | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const { evidence, question, requestId, acknowledgement, askId } = value as Record<string, unknown>;
+  const { evidence, question, requestId, acknowledgement, askId, staffDecision } = value as Record<string, unknown>;
   if (typeof evidence !== "string" || !evidence.trim() || evidence.length > 2000 || typeof question !== "string" || !question.trim() || question.trim().length > 500
     || (requestId !== null && typeof requestId !== "string")) return undefined;
   // A malformed acknowledgement is dropped, never the reading: the customer is then simply not told.
   const told = typeof acknowledgement === "string" && acknowledgement.trim().length <= 500 ? acknowledgement.trim() : "";
-  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim(), acknowledgement: told,
+  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim(), acknowledgement: told, ...(staffDecision === true ? { staffDecision: true } : {}),
     ...(typeof askId === "string" && askId.trim() ? { askId: askId.trim() } : {}) };
 }

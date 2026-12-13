@@ -212,7 +212,7 @@ describe("onboarding answers", () => {
   it("writes only what the owner said, never what a setting or a platform rule already decides", () => {
     const result = initialInstructions(parseAnswers({ ...completeAnswers, details: { ...completeAnswers.details,
       customerProcess: "Klienti zgjedh modelin dhe dërgon foton.", handoffRules: "Ankesat për dërgesën i merr Ana." } }));
-    expect(result).toMatch(/^Je asistenti i biznesit Zana/);
+    expect(result).toMatch(/^Je pjesë e ekipit të biznesit Zana/);
     expect(result).toContain("Klienti zgjedh modelin dhe dërgon foton.");
     expect(result).toContain("Ankesat për dërgesën i merr Ana.");
     // Test data: the lines the old template added. Tone and language are communication settings, missing information and
