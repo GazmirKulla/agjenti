@@ -3,12 +3,15 @@ import { selectSemanticCandidates } from "@/lib/conversations/understanding/sele
 
 /** How many values to choose from the prompt carries for all its products together, and how many stay of a list past that. */
 const MAX_VALUES = 300, SHORT_LIST = 12;
+/** A list longer than this says how many values it has: the reply names a few and the number, and never counts them itself. */
+const LONG_LIST = 10;
 /** A product the conversation is about keeps its whole lists; the other products' long ones are shortened when together they are too many. */
 function boundedPersonalization(products: GroundedProduct[], pinned: string[]): GroundedProduct[] {
   const count = products.reduce((sum, p) => sum + (p.personalization ?? []).reduce((n, item) => n + (item.values?.length ?? 0), 0), 0);
-  if (count <= MAX_VALUES) return products;
-  return products.map(p => !p.personalization || pinned.includes(p.id) ? p : { ...p, personalization: p.personalization.map(item =>
-    item.values && item.values.length > SHORT_LIST ? { ...item, values: item.values.slice(0, SHORT_LIST), valuesTotal: item.values.length } : item) });
+  const shorten = count > MAX_VALUES;
+  return products.map(p => !p.personalization?.some(item => (item.values?.length ?? 0) > LONG_LIST) ? p : { ...p, personalization: p.personalization.map(item =>
+    !item.values || item.values.length <= LONG_LIST ? item
+      : { ...item, values: shorten && !pinned.includes(p.id) ? item.values.slice(0, SHORT_LIST) : item.values, valuesTotal: item.values.length }) });
 }
 
 /** Rank the bounded tenant read before limiting prompt context; never take the first arbitrary rows. */

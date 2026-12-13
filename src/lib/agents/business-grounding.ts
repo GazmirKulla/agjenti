@@ -24,7 +24,7 @@ export type GroundedRead<T> = {
   total: number | null;
   records: T[];
 };
-/** values: what the customer can choose from; absent when the customer gives it freely. valuesTotal: only when the list was shortened. */
+/** values: what the customer can choose from; absent when the customer gives it freely. valuesTotal: how many values a long list has, also when it was shortened. */
 export type ProductPersonalization = { label: string; type: BusinessField["type"] | "date" | "file"; required: boolean; values?: string[]; valuesTotal?: number };
 export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** The item's own fields in words, e.g. "Sipërfaqja: 120 m²; Dhomat: 2+1". */

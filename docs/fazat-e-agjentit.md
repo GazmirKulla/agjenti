@@ -25,7 +25,7 @@ Vendim i pronarit (13 dhjetor): Agjenti flet si i brendshëm i biznesit (“ne�
 
 Të hapura:
 - Çmimi në euro i pyetur bashkë me një pyetje tjetër në një mesazh: 12 nga 16 prova live e dhanë.
-- Listat e gjata (p.sh. 44 tema) jepen shpesh të plota kur klienti pyet çfarë ka.
+- Listat e gjata: vendim i pronarit (13 dhjetor) — Agjenti thotë sa janë, përmend deri në gjashtë dhe pyet çfarë pëlqen klienti; lista e plotë jepet vetëm kur kërkohet. Provë me modelin real: lista e plotë nuk doli asnjëherë pa u kërkuar, por në 5 nga 15 përgjigje përmendi më shumë se gjashtë.
 - Kur pronari i përgjigjet klientit vetë në bisedë, pyetjet që prisnin përgjigjen e tij mbyllen si “dismissed”. Përgjigjja e tij nuk ruhet si njohuri, kështu që herën tjetër Agjenti pyet sërish (Destani, 13 dhjetor: “ka plot arre të thatë”, “arreja vjen e çrregullt”).
 - Pas kësaj mbyllje, kërkesa e klientit te `conversation_states` mbetet `waiting_owner`.
 - `agent_turns.elapsed_ms` është 0 në çdo radhë, ndërkohë që vonesa reale ishte 7–20 sekonda.
