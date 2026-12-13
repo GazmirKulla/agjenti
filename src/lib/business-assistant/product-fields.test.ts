@@ -9,7 +9,8 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
   q.range = async () => m.variants;
   return q;
 } }) }));
-const { compactProduct, describeProducts, fitRows, productSchema, unknownProductSetup } = await import("./product-fields");
+const { compactProduct, describeProducts, fitRows, productSchema, unknownProductSetup, withEffectivePrice } = await import("./product-fields");
+const { valuesOf } = await import("./product-query");
 
 const own: BusinessField[] = [
   { key: "mosha", label: "Mosha e rekomanduar", type: "text" },
@@ -62,4 +63,17 @@ describe("owner assistant product context", () => {
     expect(described.cut).toBe(true);
     expect(fitRows([1, 2, 3], 100)).toEqual({ rows: [1, 2, 3], cut: false });
   });
+});
+
+it("gives the model the price the variants give the product, and a query every price it sells at", () => {
+  const stored = { ...row, price_amount: 2200, price_mode: "from", price_max: null };
+  const variants = [2200, 2700].map(price_amount => ({ product_id: "p1", options: { ngjyra: String(price_amount) }, sku: null, price_amount }));
+  expect(compactProduct(stored, productSchema(setup), variants)).toMatchObject({ price_amount: 2200, price_mode: "range", price_max: 2700 });
+  expect(compactProduct(stored, productSchema(setup), variants)).not.toHaveProperty("variant_prices");
+  const priced = withEffectivePrice(stored, variants), field = { key: "price_amount", type: "number" as const };
+  expect(valuesOf(priced, field)).toEqual([2200, 2700]);
+  expect(valuesOf(withEffectivePrice(stored), field)).toEqual([2200]);
+  // Priced for the query, then described: a variant at the product's own price does not turn the range into "from".
+  const mixed = [{ ...variants[0], price_amount: null }, variants[1]], fixed = { ...stored, price_mode: "fixed" };
+  expect(compactProduct(withEffectivePrice(fixed, mixed), productSchema(setup), mixed as never)).toMatchObject({ price_amount: 2200, price_mode: "range", price_max: 2700 });
 });

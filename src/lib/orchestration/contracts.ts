@@ -137,6 +137,8 @@ export type Snapshot = {
   /** Test mode only: the questions this test conversation left for the owner, as a live chat links them in the
    * database (knowledge_request_conversations). Nothing is written and no owner is told. */
   simulatedKnowledgeRequests?: { id: string; question: string; acknowledged: boolean }[];
+  /** Test mode only: the photos sent in this test conversation, as a live chat keeps them with its messages. */
+  simulatedPhotos?: CustomerPhoto[];
   /** The customer's requests, open and recently closed (asks.ts); absent in older snapshots, read as none. */
   asks?: StoredAsk[];
   schemaVersion: 4;
@@ -159,7 +161,11 @@ export type CustomerCommand =
      * A quoted condition holds the approval (asks.ts); the reading must state it either way. */
     conditions?: string[] }
   | { kind: "skip_field"; instanceId: string; waitId: string; evidence: string }
+  /** Photos the customer sent in this request, by the ids the server offered (offeredPhotos), given to a photo field. */
+  | { kind: "use_photo"; instanceId: string; fieldId: string; photos: string[]; evidence: string }
   | { kind: "suspend" | "resume" | "cancel"; instanceId: string; evidence: string };
+/** A photo the customer sent (`messageId:index`), when, and the words sent with it; read by the server, never by a model. */
+export type CustomerPhoto = { id: string; at: number; text?: string };
 export type ConditionObservation = { definitionId: string; versionId: string; instanceId: string | null; stepId: string; outcome: "yes" | "no" | "unclear"; evidence: string };
 /** The interpretation's reading that the customer needs a person: unhappy, complaining, or not being helped; with a quote from the message. */
 export type Escalation = { reason: "dissatisfied" | "complaint" | "not_helped"; severity: "mild" | "serious"; evidence: string };

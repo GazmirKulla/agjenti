@@ -1,5 +1,15 @@
-import type { BusinessGrounding, GroundedRead } from "@/lib/agents/business-grounding";
+import type { BusinessGrounding, GroundedProduct, GroundedRead } from "@/lib/agents/business-grounding";
 import { selectSemanticCandidates } from "@/lib/conversations/understanding/selection";
+
+/** How many values to choose from the prompt carries for all its products together, and how many stay of a list past that. */
+const MAX_VALUES = 300, SHORT_LIST = 12;
+/** A product the conversation is about keeps its whole lists; the other products' long ones are shortened when together they are too many. */
+function boundedPersonalization(products: GroundedProduct[], pinned: string[]): GroundedProduct[] {
+  const count = products.reduce((sum, p) => sum + (p.personalization ?? []).reduce((n, item) => n + (item.values?.length ?? 0), 0), 0);
+  if (count <= MAX_VALUES) return products;
+  return products.map(p => !p.personalization || pinned.includes(p.id) ? p : { ...p, personalization: p.personalization.map(item =>
+    item.values && item.values.length > SHORT_LIST ? { ...item, values: item.values.slice(0, SHORT_LIST), valuesTotal: item.values.length } : item) });
+}
 
 /** Rank the bounded tenant read before limiting prompt context; never take the first arbitrary rows. */
 export async function processGroundingContext(read: BusinessGrounding, message: string, deadline: number, pin?: { productIds?: string[]; serviceIds?: string[] }) {
@@ -21,9 +31,9 @@ export async function processGroundingContext(read: BusinessGrounding, message: 
     }
   }
   const [products, services, knowledge] = await Promise.all([
-    project(read.products, 20, row => ({ title: row.name, body: [row.description, row.details, row.variants, row.choices, row.extras ? `Shtesa me pagesë, vetëm kur klienti i zgjedh: ${row.extras}` : "", row.stock ? `Gjendja: ${row.stock}` : ""].filter(Boolean).join("\n") }), pin?.productIds ?? []),
+    project(read.products, 20, row => ({ title: row.name, body: [row.description, row.details, row.variants, row.choices, ...(row.personalization ?? []).map(item => `${item.label}${item.values ? `: ${item.values.join(", ")}` : ""}`), row.extras ? `Shtesa me pagesë, vetëm kur klienti i zgjedh: ${row.extras}` : "", row.stock ? `Gjendja: ${row.stock}` : ""].filter(Boolean).join("\n") }), pin?.productIds ?? []),
     project(read.services, 20, row => ({ title: row.name, body: row.description ?? "" }), pin?.serviceIds ?? []),
     project({ ...read.knowledge, records: read.knowledge.records.filter(row => row.intent_key !== "service") }, 30, row => ({ title: row.title, body: row.body })),
   ]);
-  return { products, services, knowledge: { ...knowledge, records: knowledge.records.map(row => ({ ...row, body: row.body.slice(0, 3000), bodyTruncated: row.body.length > 3000 })) } };
+  return { products: { ...products, records: boundedPersonalization(products.records, pin?.productIds ?? []) }, services, knowledge: { ...knowledge, records: knowledge.records.map(row => ({ ...row, body: row.body.slice(0, 3000), bodyTruncated: row.body.length > 3000 })) } };
 }

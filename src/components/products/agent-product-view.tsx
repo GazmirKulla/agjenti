@@ -17,6 +17,7 @@ export function AgentProductView({ slug, view }: { slug: string; view: { product
     ["Përshkrimi", product.description ?? undefined, "Pa përshkrim, Agjenti e gjen vetëm kur klienti thotë emrin."],
     ["Të dhënat", product.details, "Pa të dhëna nga fushat e tua."],
     ["Variantet", product.variants ?? product.choices, "Pa variante ose zgjedhje."],
+    ["Personalizimi", product.personalization?.map(item => `${item.label}${item.required ? "" : " (opsionale)"}${item.values ? `: ${item.values.join(", ")}` : ""}`).join("; "), "Klienti nuk zgjedh ose nuk jep gjë tjetër për këtë produkt."],
     ["Gjendja", product.stock, "Stoku nuk ndiqet: Agjenti nuk flet për sasi."],
   ];
   return (

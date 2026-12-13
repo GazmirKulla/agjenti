@@ -82,6 +82,15 @@ it("a product: its record, units ordered and interest by evidence class, all fro
   expect(valid(turn.datasets)).toBe(true);
 });
 
+it("a product's price comes from its variants on sale, with each one's own", async () => {
+  m.tables.products = { data: { ...product, price_mode: "from", other_prices: {} }, error: null };
+  m.tables.product_variants = { data: [{ options: { f: "A4" }, price_amount: 2200, other_prices: { EUR: 25 } }, { options: { f: "A3" }, price_amount: 2700, other_prices: { EUR: 30 } }], error: null };
+  m.runAnalytics.mockResolvedValue(reading({ total: 1 }));
+  const result = await runReader(access(), "product_detail", { product_id: PRODUCT }, newReaderTurn());
+  expect(result.facts?.[0].values).toMatchObject({ price: "nga 2200 deri 2700 ALL · nga 25 deri 30 EUR", variantPrices: [{ variant: "A4", price: "2200 ALL · 25 EUR" }, { variant: "A3", price: "2700 ALL · 30 EUR" }] });
+  expect(m.calls).toContainEqual(["product_variants", "eq", ["business_id", BUSINESS]]);
+});
+
 it("a product's own photo reaches the entity card only, never the planner's evidence", async () => {
   const photo = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://db.agjenti.app"}/storage/v1/object/public/product-images/${BUSINESS}/a.png`;
   const before = process.env.NEXT_PUBLIC_SUPABASE_URL;

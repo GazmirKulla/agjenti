@@ -170,11 +170,15 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   } };
   // What the staff recorded by hand in this live chat, so a review of the agent's own process shows it (staff-records.ts).
   // A test conversation has no staff records.
+  // A test conversation has no stored messages: its photos are kept in its own state, named like a live chat's.
+  const testPhotos = mode === "test" && params.hasPhoto ? [{ id: `${randomUUID()}:0`, at: Date.now(), ...(params.message.trim() ? { text: params.message.slice(0, 300) } : {}) }] : [];
   const staffRecords = mode === "live" && transport ? await readStaffRecords(params.businessId, transport.conversationId) : undefined;
+  const customerPhotos = mode === "live" ? params.customerPhotos ?? [] : [...state.simulatedPhotos ?? [], ...testPhotos];
+  if (testPhotos.length) state.simulatedPhotos = customerPhotos.slice(-20);
   const env: Environment = { mode, now: Date.now(), definitions, staffRecords, startableVersionIds: new Set((params.visualPreview ? [current!] : currentVersions).map(v => v.id)), tools, promptTtlMs: 15 * 60000,
     bindDependencies: (instance, eventId) => { for (const domain of domains) domain.bindDependencies?.(instance, eventId); },
     resolveDefinition: (definition, instance) => domains.reduce((resolved, domain) => domain.resolveDefinition?.(resolved, instance) ?? resolved, definition),
-    serverFacts: (definition, instance) => Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), photoReceived: params.hasPhoto, photoIds: params.photoIds,
+    serverFacts: (definition, instance) => Object.assign({}, ...domains.map(domain => domain.serverFacts?.(definition, instance) ?? {})), photoReceived: params.hasPhoto, photoIds: params.photoIds ?? testPhotos.map(photo => photo.id), customerPhotos,
     ...(params.referenceCandidates ? { referenceTurn } : {}),
     onStep: step => {
       const version = versions.get(step.versionId);

@@ -9,6 +9,7 @@ import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { sharedMediaTurnContext } from "./shared-media-context";
 import { findOwnInstagramPosts } from "@/lib/instagram/media";
 import { initialSnapshot } from "@/lib/orchestration/contracts";
+import { recentCustomerPhotos } from "./customer-photos";
 import { INBOX_HISTORY_LIMIT, inboxHistory, type InboxHistoryMessage } from "./inbox-history";
 import { readStoredConversationState } from "@/lib/orchestration/stored-state";
 import { isAcceptedDelivery } from "./delivery-status";
@@ -155,6 +156,7 @@ export async function handleInboundMessage(
   // Capture pre-turn evidence before the coordinator may update/suspend state.
   const reactionHistory = context.history.map(entry => ({ ...entry }));
   const reactionPendingWork = hasUnfinishedWork(context.state);
+  const customerPhotos = await recentCustomerPhotos(supabase, businessId, conversationId);
   const turn = await processConversationMessage({
     onTrace: event => {
       if (event.label === "Conversation coordinator completed") console.info("[inbound] coordinator", {
@@ -173,6 +175,7 @@ export async function handleInboundMessage(
     message: voice.length ? messageWithVoice(message.text, voice) : message.text ?? "",
     hasPhoto: message.attachments.some((a) => a.kind === "image"),
     photoIds: stored.photoIds,
+    customerPhotos,
     ...(context.references
       // The business's references switch on: story replies, message replies and ads too, through the shared function.
       ? context.references.turn ? { attachmentContext: context.references.turn.attachmentContext, referencedProductIds: context.references.turn.referencedProductIds,

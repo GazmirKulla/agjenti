@@ -32,3 +32,13 @@ it("keeps the presented id when semantic ranking is unavailable", async () => {
   const result = await processGroundingContext(grounding(), "request", Date.now() + 1000, { productIds: ["product-49"] });
   expect(result.products.records.map(p => p.id)).toEqual(["product-49"]);
 });
+it("keeps whole lists of choices for the pinned product and says when another product's list was shortened", async () => {
+  const read = grounding(), values = Array.from({ length: 100 }, (_, i) => `Vlera ${i}`);
+  read.products = { ...read.products, total: 4, records: Array.from({ length: 4 }, (_, i) => ({ id: `product-${i}`, name: `Product ${i}`, personalization: [{ label: "Motivi", type: "select", required: false, values }] })) } as never;
+  const lists = (await processGroundingContext(read, "x", Date.now() + 1000, { productIds: ["product-2"] })).products.records;
+  const list = (id: string) => lists.find(p => p.id === id)!.personalization![0];
+  expect(list("product-2")).toMatchObject({ values });
+  expect(list("product-2")).not.toHaveProperty("valuesTotal");
+  expect(list("product-0")).toMatchObject({ values: values.slice(0, 12), valuesTotal: 100 });
+  expect((read.products.records[0] as { personalization?: { values?: string[] }[] }).personalization![0].values).toHaveLength(100);
+});

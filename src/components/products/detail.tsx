@@ -5,7 +5,8 @@ import { attributeDetails, availabilityLabels, fieldsOf } from "@/lib/items/kind
 import { attributeFields, variantFields, type BusinessField } from "@/lib/items/fields";
 import { catalogStatus, productMoney, productPriceText, type Option, type ProductRow } from "@/lib/products/catalog";
 import { readOtherPrices } from "@/lib/currency/other-prices";
-import { priceMode, priceModeLabels } from "@/lib/products/pricing";
+import { effectivePrice } from "@/lib/products/effective-price";
+import { priceModeLabels } from "@/lib/products/pricing";
 import { usePageAssistantContext } from "@/components/business-assistant/workspace";
 import { useManualOperation } from "@/components/dashboard/operation-button";
 import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
@@ -158,7 +159,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
             </div>
             <div className="product-detail-info">
               <strong className="product-detail-price">{price}</strong>
-              <span className="product-detail-price-mode">{priceModeLabels[priceMode(product.price_mode)]}</span>
+              <span className="product-detail-price-mode">{priceModeLabels[effectivePrice(product, variants).price_mode]}</span>
               {product.availability && product.availability !== "available" && <div className="product-detail-chips">
                 <span className={`product-availability is-${product.availability}`}>{availabilityLabels[product.availability]}</span>
               </div>}

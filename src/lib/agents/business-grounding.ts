@@ -4,10 +4,12 @@ import { matchingCatalogNames } from "@/lib/products/match-name";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
-import { attributeFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
+import { attributeFields, productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceDetails, choiceLists, variantDetails, variantPrices, type ProductVariant } from "@/lib/products/variants";
+import { effectivePrice } from "@/lib/products/effective-price";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
+import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 import { productPhotos } from "@/lib/products/photos";
 import { defaultStockSettings, effectiveQuantity, productStockFact, readStockSettings, stockFact, type StockSettings } from "@/lib/products/stock";
 
@@ -22,6 +24,8 @@ export type GroundedRead<T> = {
   total: number | null;
   records: T[];
 };
+/** values: what the customer can choose from; absent when the customer gives it freely. valuesTotal: only when the list was shortened. */
+export type ProductPersonalization = { label: string; type: BusinessField["type"] | "date" | "file"; required: boolean; values?: string[]; valuesTotal?: number };
 export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** The item's own fields in words, e.g. "Sipërfaqja: 120 m²; Dhomat: 2+1". */
   details?: string;
@@ -31,6 +35,8 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   variantPrices?: Record<string, number>;
   /** Without variant rows: the values listed on the product that the customer chooses from, e.g. "Gjatësia: 2, 3, 4 m". */
   choices?: string;
+  /** What else the customer chooses or gives for the product besides its variants (a theme, a color, a text, a photo). */
+  personalization?: ProductPersonalization[];
   /** A website product's paid extras with their price, e.g. "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza)". Part of the order only when the customer chooses one. */
   extras?: string;
   /**
@@ -84,6 +90,25 @@ function extraDetails(spec: unknown, variants: ProductVariant[], currency: strin
     return [`${a.name}: +${a.price} ${currency}${only.length ? ` (vetëm për ${only.join(", ")})` : ""}`];
   }).join("; ");
 }
+/**
+ * What the order takes from the customer beyond the variant, the same for every product: a linked product's catalog
+ * declares it (its other choices and the item's fields), a manual product has the owner's questions turned on for it.
+ * What the business makes itself (an output) is not the customer's to give. Without this the agent asked for a choice
+ * and could not say what there was to choose from (synthetic test, 2026-12-13).
+ */
+function personalizationOf(row: { source?: string | null; external_spec?: unknown; attributes?: unknown }, variants: ProductVariant[], fields: BusinessField[]): ProductPersonalization[] {
+  const spec = row.source === "linked" && row.external_spec && typeof row.external_spec === "object" ? row.external_spec as Partial<LinkedSpec> : null;
+  if (!spec) return productAskFields(fields, row.attributes).map(f => ({ label: f.unit ? `${f.label} (${f.unit})` : f.label, type: f.type, required: true,
+    ...(f.type === "select" && f.options?.length ? { values: f.options } : {}) }));
+  const variantKeys = new Set(variants.flatMap(v => Object.keys(v.options)));
+  return [
+    ...(Array.isArray(spec.options) ? spec.options : []).filter(o => !variantKeys.has(o.key) && o.values?.length)
+      .map(o => ({ label: o.label, type: "select" as const, required: o.required !== false, values: o.values.map(v => v.name) })),
+    ...(Array.isArray(spec.fields) ? spec.fields : []).filter(f => (f.appliesTo ?? "item") === "item" && f.role !== "output")
+      .map(f => ({ label: f.label, type: f.type === "choice" ? "select" as const : f.type, required: f.required === true,
+        ...(f.type === "choice" && f.values?.length ? { values: f.values.map(v => v.name) } : {}) })),
+  ];
+}
 /** Turns the stored kind fields, the business's own fields and the variants into words the agent can match a request against. */
 function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: string; attributes?: unknown; availability?: string }, extras: Extras = noExtras): GroundedProduct {
   // The raw count never reaches the agent: only the fact the business lets customers know.
@@ -103,15 +128,15 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
+  const personalization = personalizationOf({ source, external_spec, attributes }, own, extras.fields);
   const { other_prices, ...listed } = rest;
   // Variants with different prices: the product's one price ("from 2200 per piece") is only the cheapest, and the
   // agent quoted it for every variant (Zana Store, 2026-12-10: A3 at 2700 offered as "from 2200"). The product
   // then carries the variants' real range; each variant's own price stays in variants.
-  const prices = own.filter(v => v.is_active && typeof v.price_amount === "number" && Number.isFinite(v.price_amount)).map(v => v.price_amount as number);
-  const shown = prices.length && Math.min(...prices) !== Math.max(...prices) && listed.price_mode !== "request"
-    ? { ...listed, price_mode: "range" as const, price_amount: Math.min(...prices), price_max: Math.max(...prices) } : listed;
+  const { price_max, ...price } = effectivePrice({ price_amount: listed.price_amount ?? null, currency: listed.currency ?? null, price_mode: listed.price_mode, price_max: listed.price_max }, own);
+  const shown = own.length ? { ...listed, ...price, ...(price_max !== null || listed.price_max !== undefined ? { price_max } : {}) } : listed;
   const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, extras.fields);
-  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
+  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(personalization.length ? { personalization } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(agent_orders === false ? { ordering: "information_only" as const } : {}), ...(photos ? { photos } : {}) };
 }
 /**

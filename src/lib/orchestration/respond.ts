@@ -5,7 +5,7 @@ import { modelFor } from "@/lib/ai/model-roles";
 import { renderActionMessage } from "@/lib/actions/workflow";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { type RuntimeNotice, type Snapshot } from "./contracts";
-import { basketPosition, definitionFor, quotes, type Environment } from "./transition";
+import { basketPosition, definitionFor, offeredPhotos, quotes, type Environment } from "./transition";
 import { trainingPrompt, type TrainingContext } from "@/lib/agents/training/model";
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { communicationPolicyInstructions } from "@/lib/agents/communication-policy-prompt";
@@ -153,7 +153,9 @@ export async function composeProcessReply(input: {
       ? [[stepId, Object.fromEntries(Object.entries(receipt.output).map(([key, value]) => [key, String(value)]))]] : []));
     // In an order of several items, which item this question is about (the second of two…).
     const basketItem = instance ? basketPosition(input.state, instance) : undefined;
-    return { ...n, process: process?.name, purpose: process?.purpose, text: n.text ? renderActionMessage(n.text, results) : undefined, ...(basketItem ? { basketItem } : {}),
+    // The customer may already have sent the photo this question asks for: the reply then asks whether to use it.
+    const photosAlreadySent = n.kind === "question" && n.field?.type === "photo" ? offeredPhotos(input.state, input.env).filter(photo => !photo.usedBy.length).length : 0;
+    return { ...n, ...(photosAlreadySent ? { photosAlreadySent } : {}), process: process?.name, purpose: process?.purpose, text: n.text ? renderActionMessage(n.text, results) : undefined, ...(basketItem ? { basketItem } : {}),
       review: n.kind === "approval" && instance && definition && reviewStep?.kind === "confirm"
         ? instance.checkout ? basketReviewLines(instance, definition.fields, reviewStep.fieldIds, id => {
           const item = input.state.instances[id];

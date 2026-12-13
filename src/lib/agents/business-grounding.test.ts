@@ -231,3 +231,34 @@ it("gives the agent a website product's paid extras with their price and the var
   expect(r.products.records[0]).toMatchObject({ extras: "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza); Kuti: +200 ALL" });
   expect(r.products.records[0]).not.toHaveProperty("external_spec");
 });
+
+describe("what the customer chooses or gives besides the variants", () => {
+  const readOne = async (product: Record<string, unknown>, fields: unknown[] = [], variants: unknown[] = []) => {
+    const tables: Record<string, unknown> = {
+      products: { data: [{ id: "p1", name: "Artikull", price_amount: 10, price_mode: "fixed", currency: "EUR", item_kind: "product", attributes: {}, ...product }], count: 1, error: null },
+      businesses: { data: { product_fields: fields }, error: null }, product_variants: { data: variants, error: null },
+    };
+    const from = (table: string) => {
+      const query: Record<string, unknown> = {};
+      Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query, limit: async () => tables[table], maybeSingle: async () => tables[table] });
+      return query;
+    };
+    return (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
+  };
+
+  it("reads a linked product's other choices and fields, without its variants and the business's own outputs", async () => {
+    const product = await readOne({ source: "linked", external_spec: { version: 2, addons: [],
+      options: [{ key: "size", label: "Masa", required: true, affectsPrice: true, values: [{ id: "s", name: "S" }] },
+        { key: "motif", label: "Motivi", required: false, affectsPrice: false, values: [{ id: "1", name: "Deti" }, { id: "2", name: "Mali" }] }],
+      fields: [{ key: "note", label: "Teksti", type: "text", appliesTo: "item", required: true }, { key: "proof", label: "Dizajni", type: "photo", role: "output", appliesTo: "item", required: false },
+        { key: "wrap", label: "Paketimi", type: "choice", appliesTo: "order", required: false, values: [{ id: "x", name: "Kuti" }] }] } },
+    [], [{ product_id: "p1", external_id: "s", options: { size: "S" }, sku: null, price_amount: 10, is_active: true }]);
+    expect(product.personalization).toEqual([{ label: "Motivi", type: "select", required: false, values: ["Deti", "Mali"] }, { label: "Teksti", type: "text", required: true }]);
+  });
+
+  it("reads a manual product's customer questions the owner turned on for it, and nothing for a plain product", async () => {
+    const fields = [{ key: "shiriti", label: "Shiriti", type: "select", ask: true, options: ["I kuq", "I bardhë"] }, { key: "kartolina", label: "Teksti i kartolinës", type: "text", ask: true }];
+    expect((await readOne({ source: "manual", attributes: { shiriti: true } }, fields)).personalization).toEqual([{ label: "Shiriti", type: "select", required: true, values: ["I kuq", "I bardhë"] }]);
+    expect(await readOne({ source: "manual" }, fields)).not.toHaveProperty("personalization");
+  });
+});

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   prepareReply: vi.fn(), notifyGap: vi.fn(), notifyStaff: vi.fn(), events: vi.fn(),
   transcribe: vi.fn(), behavior: vi.fn(), sharedMedia: vi.fn(), avatar: vi.fn(),
 }));
+vi.mock("./customer-photos", () => ({ recentCustomerPhotos: async () => [{ id: "earlier-a:0", at: 1 }] }));
 vi.mock("@/lib/supabase/service", () => ({
   createServiceSupabase: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
@@ -973,7 +974,7 @@ describe("inbound steps", () => {
       await handleInboundMessage(incoming, { ...queuedJob(), payload: incoming });
       expect(mocks.transcribe).toHaveBeenCalledWith("business-a", "conversation-a", "inbound-a");
       const { messageWithVoice } = await vi.importActual<typeof import("./voice-media")>("./voice-media");
-      expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ hasPhoto: true, photoIds: ["inbound-a:0"],
+      expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ hasPhoto: true, photoIds: ["inbound-a:0"], customerPhotos: [{ id: "earlier-a:0", at: 1 }],
         message: messageWithVoice("Bluzë", [{ kind: "audio", transcript: "Dua një bluzë të kuqe" }]) }));
       expect(events()).toEqual([expect.objectContaining({ capability: "customer.voice", point: "transcribed", reason: "audio" })]);
     });

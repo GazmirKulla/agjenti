@@ -4,7 +4,7 @@ import { checkoutOf } from "./basket-test-support";
 import { initialSnapshot, type Observation, type Snapshot } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { orderFields, orderToolPolicy } from "./order-definition";
-import { composeVariantChoices, productQuestionsOpened } from "./order-context";
+import { composeCustomerQuestions, composeVariantChoices, productQuestionsOpened } from "./order-context";
 import type { Environment } from "./transition";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
 import type { BusinessField } from "@/lib/items/fields";
@@ -96,4 +96,23 @@ it("does not read again when the product was already known before this message",
   const state = { ...first.result.state, pendingTurn: undefined };
   const later = event("120 cm");
   expect(productQuestionsOpened(state, later.id, env)).toEqual([]);
+});
+it("gives the product's photo question the photo the customer sent with the order, and does not read again without one", async () => {
+  const askPhoto: BusinessField[] = [{ key: "dizajni", label: "Dizajni", type: "photo", ask: true }];
+  const photo = { id: "22222222-2222-4222-8222-222222222222:0", at: Date.now() - 1000 };
+  const text = `Dorezë druri me këtë foto, ${Object.values(customer).join(", ")}`, e = event(text);
+  const run = async (customerPhotos: typeof photo[]) => {
+    const photoEnv: Environment = { ...env, customerPhotos, resolveDefinition: (definition, instance) => instance.facts[key("productId")]?.value === product
+      ? composeCustomerQuestions(definition, askPhoto) : definition };
+    const reread = vi.fn(async (next: Snapshot) => {
+      const ids = productQuestionsOpened(next, e.id, photoEnv);
+      return ids.length ? { instanceIds: ids, observation: { revision: next.revision, needsClarification: false,
+        commands: [{ kind: "use_photo" as const, instanceId: ids[0], fieldId: "ask_dizajni", photos: [photo.id], evidence: "me këtë foto" }] } } : null;
+    });
+    const state = initialSnapshot("business", "conversation", "test");
+    const { state: next } = await runProcessTurn({ state, event: e, env: photoEnv, deadline: Date.now() + 10000, adapters: [], interpret: async () => start(state, text, "Dorezë druri"), reread });
+    return Object.values(next.instances)[0];
+  };
+  expect((await run([photo])).facts.ask_dizajni).toMatchObject({ value: true, media: [photo.id] });
+  expect((await run([])).wait?.fieldId).toBe("ask_dizajni");
 });

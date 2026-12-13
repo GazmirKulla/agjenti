@@ -98,6 +98,8 @@ export function valuesOf(row: Row, field: QueryField | { key: "name_or_sku"; typ
   const keep = (v: unknown): v is Scalar => v !== null && v !== undefined && v !== "" && isScalar(v);
   if (field.key === "name_or_sku") return [row.name, row.sku].filter(keep);
   if (field.key === "status") return [row.archived_at ? "archived" : row.is_active ? "active" : "inactive"];
+  // A product with variants sells at each of their prices (product-fields.ts), lowest first.
+  if (field.key === "price_amount" && Array.isArray(row.variant_prices) && row.variant_prices.length) return row.variant_prices.filter(keep);
   if (standardFields.some(f => f.key === field.key)) return [row[field.key]].filter(keep);
   const attributes = row.attributes && typeof row.attributes === "object" ? row.attributes as Row : {};
   const stored = attributes[field.key];

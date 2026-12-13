@@ -9,8 +9,9 @@
  */
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { albanianDate } from "@/lib/dates/albanian-date";
-import { customerPriceText, priceMode } from "@/lib/products/pricing";
-import { readOtherPrices } from "@/lib/currency/other-prices";
+import { effectivePrice, otherEffectivePrices } from "@/lib/products/effective-price";
+import { customerPriceText, orderablePrice, priceMode } from "@/lib/products/pricing";
+import { productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 import { profileKeys } from "@/lib/workflows/context";
 import { automaticProcessPreview, AUTOMATIC_CAPABILITY_LABELS } from "@/lib/orchestration/automatic-process";
 import { loadVisualVersion } from "@/lib/workflows/visual/store";
@@ -49,13 +50,21 @@ export async function readProductDetail(scope: Scope, productId: string): Promis
   const row = found.data as ProductRow | null;
   // Another business's id reads as absent.
   if (!row) return off("not_found");
-  const own = customerPriceText({ price_amount: row.price_amount, currency: row.currency, price_mode: row.price_mode as never, price_max: row.price_max, price_unit: row.price_unit });
-  const others = Object.entries(readOtherPrices(row.other_prices, row.currency)).map(([code, amount]) => `${amount} ${code}`);
+  // The price comes from the variants on sale (effective-price.ts): the stored one may be only the cheapest.
+  const read = await createServiceSupabase().from("product_variants").select("options,price_amount,other_prices").eq("business_id", scope.businessId)
+    .eq("product_id", row.id).eq("is_active", true).order("position").limit(200);
+  if (read.error) throw new Error("reader_unavailable");
+  const variants = (read.data ?? []) as { options: Record<string, string> | null; price_amount: number | null; other_prices: unknown }[];
+  const own = customerPriceText({ ...effectivePrice(row, variants), currency: row.currency, price_unit: row.price_unit });
+  const others = otherEffectivePrices(row, variants).flatMap(p => customerPriceText(p) ?? []);
+  const pricing = { currency: row.currency, basePrice: orderablePrice(row), otherPrices: row.other_prices };
+  const variantPrices = priceMode(row.price_mode) === "request" ? [] : variants.slice(0, 20).map(v => ({ variant: Object.values(v.options ?? {}).join(", "),
+    price: productCurrencies(pricing, [v]).flatMap(code => { const amount = unitPriceIn(pricing, v, code); return amount === null ? [] : [`${amount} ${code}`]; }).join(" · ") || null }));
   const price = [own ?? (priceMode(row.price_mode) === "request" ? "Sipas kërkesës" : null), ...others].filter(Boolean).join(" · ") || null;
   const status = row.archived_at ? "Arkivuar" : row.is_active ? "Aktiv" : "Joaktiv";
   const cite = { type: "product" as const, id: row.id, label: (row.name ?? "Produkt").slice(0, 60), href: `${home(scope.slug)}/products/${row.id}` };
   const facts: Fact[] = [{ class: "verified", standing: "current", at: row.created_at, cite,
-    values: { product: row.name, price, status, availability: AVAILABILITY[row.availability ?? ""] ?? null, stock: STOCK(row), kind: row.item_kind ?? "product",
+    values: { product: row.name, price, ...(variantPrices.length ? { variantPrices, ...(variants.length > variantPrices.length ? { variantsTotal: variants.length } : {}) } : {}), status, availability: AVAILABILITY[row.availability ?? ""] ?? null, stock: STOCK(row), kind: row.item_kind ?? "product",
       image: productImage(row.image_url, scope.businessId) ? "recorded" : "none" } }];
   // Verified sales and the recorded interest by class, from the analytics catalog (30 days), each with its own coverage.
   const reads: [string, AnalyticsArgs][] = [["ordered", { metric: "items.units", ...LAST_30, product_id: row.id } as AnalyticsArgs],

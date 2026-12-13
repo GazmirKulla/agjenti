@@ -35,7 +35,7 @@ import { applyWorkflowOperations, workflowProblems, WorkflowProposalError, type 
 import { automaticOnlyNodeKinds, emptyVisualGraph, nodeLabels, outputPorts, validateVisualGraph } from "@/lib/workflows/visual/model";
 import type { VisualNodeKind } from "@/lib/workflows/visual/types";
 import { parseUIContext, type AssistantUIContext } from "./context";
-import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, type ProductSetup } from "./product-fields";
+import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
 import type { DataBlock, MessageBlock } from "./blocks";
@@ -150,11 +150,12 @@ async function productQuery(access: Access, search: Record<string, string>, setu
   const { query } = parsed;
   const used = [...query.filters.map(f => f.field), query.groupBy, query.sort?.field];
   let variants: Awaited<ReturnType<typeof readVariantOptions>> | undefined;
-  if (used.some(key => key && fields.get(key)?.variant)) {
+  const byPrice = used.some(key => key && PRICE_FIELDS.has(key));
+  if (byPrice || used.some(key => key && fields.get(key)?.variant)) {
     try { variants = await readVariantOptions(access.businessId); }
     catch { return { ...base, status: "unavailable", reason: "variants_read_failed", rows: [] }; }
   }
-  const outcome = runProductQuery(scan.rows, query, fields, variants?.options);
+  const outcome = runProductQuery(byPrice && variants ? scan.rows.map(row => withEffectivePrice(row, variants.prices.get(String(row.id)))) : scan.rows, query, fields, variants?.options);
   const page = outcome.matched.slice(query.offset, query.offset + query.limit);
   const described = await describeProducts(access.businessId, setup, page, PRODUCT_SEARCH_BUDGET);
   const complete = scan.complete && (variants?.complete ?? true) && schema.status === "read";
@@ -166,6 +167,8 @@ async function productQuery(access: Access, search: Record<string, string>, setu
     ...(described.cut ? { rowsCut: "context_budget" } : {}), rows: described.rows };
 }
 const PRODUCT_SEARCH_BUDGET = 30_000;
+/** The price columns a product's variants decide: a query on them reads the variants too. */
+const PRICE_FIELDS = new Set(["price_amount", "price_max", "price_mode"]);
 export async function searchContext(access: Access, p: Proposal, productSetup?: ProductSetup) {
   const search = Object.fromEntries(p.changes.map((c) => [c.field, c.value]));
   const kind = search.kind;

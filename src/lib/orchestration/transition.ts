@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { staffRecordsFor, type StaffRecord } from "./staff-records";
 import {
   TransitionError, type Action, type CustomerEvent, type Instance, type Observation,
-  type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field, type HistoryEntry,
+  type ProcessDefinition, type RuntimeNotice, type Snapshot, type ToolPolicy, type Transition, type Wait, type FactInput, type Field, type HistoryEntry, type CustomerPhoto,
 } from "./contracts";
 import { digest, factValue, validFieldValue, validateDefinition } from "./definition";
 import { BASKET_EVENT, FULFILLMENT_METHOD_FIELD, MAX_BASKET_LINES, basketBlocks, checkoutFulfillment, orderFields, placeServed, restrictCheckout } from "./order-definition";
@@ -21,6 +21,8 @@ export type Environment = {
   photoReceived?: boolean;
   /** The customer photos of this turn (`messageId:index`), recorded on the photo answer they complete. */
   photoIds?: string[];
+  /** The photos the customer sent lately in this conversation, this turn's included (offeredPhotos keeps the request's). */
+  customerPhotos?: readonly CustomerPhoto[];
   onStep?: (step: { instanceId: string; definitionId: string; versionId: string; stepId: string; kind: string }) => void;
   serverFacts?: (definition: ProcessDefinition, instance: Instance) => Record<string, import("./contracts").Value>;
   bindDependencies?: (instance: Instance, eventId: string) => void;
@@ -116,6 +118,21 @@ export function requestMessages(state: Snapshot, now: number): string[] {
   return history.slice(closed + 1)
     .filter(entry => entry.role === "user" && typeof entry.at === "number" && entry.at <= now && now - entry.at <= REQUEST_WINDOW_MS)
     .map(entry => entry.content).slice(-REQUEST_MESSAGES);
+}
+/** How many photos of one request the reading may choose from (the latest). */
+const REQUEST_PHOTOS = 10;
+/**
+ * The photos of the request in progress, oldest first, with where each is already used: those sent within a day, after
+ * the last finished request, and never one a process that ended has taken. A photo often comes before anything asks
+ * for it; the reading says what the customer means by it (use_photo) and only these may be named.
+ */
+export function offeredPhotos(state: Snapshot, env: Pick<Environment, "now" | "customerPhotos">): (CustomerPhoto & { usedBy: { instanceId: string; fieldId: string }[] })[] {
+  if (!env.customerPhotos?.length) return [];
+  const closedAt = (state.history ?? []).findLast(entry => entry.closed === true && typeof entry.at === "number")?.at ?? -Infinity;
+  const uses = Object.values(state.instances).flatMap(instance => Object.values(instance.facts).flatMap(fact => (fact.media ?? []).map(id => ({ id, instance, fieldId: fact.fieldId }))));
+  return env.customerPhotos.filter(photo => photo.at > closedAt && env.now - photo.at <= REQUEST_WINDOW_MS && !uses.some(use => use.id === photo.id && closed.has(use.instance.status)))
+    .toSorted((a, b) => a.at - b.at).slice(-REQUEST_PHOTOS)
+    .map(photo => ({ ...photo, usedBy: uses.filter(use => use.id === photo.id).map(use => ({ instanceId: use.instance.id, fieldId: use.fieldId })) }));
 }
 /**
  * A live turn reads the conversation from the inbox (with each message's time), which replaces the stored history.
@@ -653,6 +670,30 @@ function advanceAfterReceipt(state: Snapshot, instance: Instance, env: Environme
   }
 }
 
+/**
+ * Gives a photo field the photos the customer means, also ones sent before the question (Zana Store, 10 December: the
+ * photo came first and was asked for again and again). Only photos the server offered for this request count; a name it
+ * did not offer is left out, and with none left the process simply asks. The review still shows the photo before any effect.
+ */
+function givePhoto(state: Snapshot, instance: Instance, command: Extract<Observation["commands"][number], { kind: "use_photo" }>, event: CustomerEvent, env: Environment, offered: ReadonlySet<string>) {
+  const field = definitionFor(state, instance, env).fields.find(f => f.id === command.fieldId);
+  if (!field || field.type !== "photo" || field.source === "server" || instance.checkout && field.subject !== "customer") fail("invalid_fact");
+  if (instance.action) fail("correction_requires_new_instance");
+  if (instance.status === "waiting_event" && !readyItem(instance)) fail("facts_not_expected");
+  const media = [...new Set(command.photos)].filter(id => offered.has(id));
+  if (!media.length) return;
+  if (instance.status === "suspended") {
+    instance.status = instance.suspendedStatus ?? "running";
+    delete instance.suspendedStatus;
+    state.focusId = instance.id;
+  }
+  if (digest(instance.facts[field.id]?.media ?? null) === digest(media)) return;
+  instance.facts[field.id] = { value: true, subject: field.subject, fieldId: field.id, revision: state.revision + 1, eventId: event.id, evidence: command.evidence, media };
+  if (instance.skippedFields) delete instance.skippedFields[field.id];
+  delete instance.approval;
+  if (instance.wait?.kind === "approval") delete instance.wait;
+}
+
 /** Pure, atomic transition: callers persist the entire result with revision CAS and event deduplication. */
 export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, observation: Observation, env: Environment): Transition {
   if (event.actor !== "customer" || event.businessId !== snapshot.businessId || event.conversationId !== snapshot.conversationId) fail("event_scope_mismatch");
@@ -683,18 +724,19 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     notices.push({ kind: "clarify" });
   }
   const controls = new Set<string>();
+  const photos = new Set(offeredPhotos(snapshot, env).map(photo => photo.id));
   // A correction and an agreement to the same review in one message: the correction is kept and the agreement is not
   // counted, since it agreed to data that no longer stands; the updated review is shown and only an answer to it can
   // approve. The digest and the presented-wait checks below stay the only way to approval.
-  const corrected = new Set(observation.commands.flatMap(c => c.kind === "facts" ? [c.instanceId] : []));
+  const corrected = new Set(observation.commands.flatMap(c => c.kind === "facts" || c.kind === "use_photo" ? [c.instanceId] : []));
   const commands = observation.commands.filter(c => {
     if (c.kind !== "approve" || !corrected.has(c.instanceId)) return true;
     notices.push({ kind: "clarify", instanceId: c.instanceId, reason: "approval_after_correction" });
     return false;
   });
   const updatedFields = new Set<string>();
-  for (const command of commands) if (command.kind === "facts") {
-    for (const item of command.values) {
+  for (const command of commands) if (command.kind === "facts" || command.kind === "use_photo") {
+    for (const item of command.kind === "facts" ? command.values : [command]) {
       const key = digest([command.instanceId, item.fieldId]);
       if (updatedFields.has(key)) fail("conflicting_field_updates");
       updatedFields.add(key);
@@ -702,7 +744,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
   }
   for (const command of commands) {
     if (command.kind === "facts") command.values.forEach(v => factEvidence(v.evidence, event, evidenceMessages(snapshot, env.now, v.fieldId)));
-    else if (command.kind === "start") factEvidence(command.evidence, event, requestMessages(snapshot, env.now));
+    else if (command.kind === "start" || command.kind === "use_photo") factEvidence(command.evidence, event, requestMessages(snapshot, env.now));
     else evidence(command.evidence, event);
     if (command.kind === "start") {
       const candidate = unconfirmedProduct(command.definitionId, command.initialFacts, undefined, event, env);
@@ -745,6 +787,10 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     if (command.kind !== "cancel") assertPolicy(instance, definition);
     if (closed.has(instance.status) || instance.status === "waiting_effect") fail("instance_not_editable");
     touched.add(instance.id);
+    if (command.kind === "use_photo") {
+      givePhoto(state, instance, command, event, env, photos);
+      continue;
+    }
     if (command.kind === "facts") {
       if (!command.values.length || command.values.length > 64) fail("facts_not_expected");
       // The customer giving the details of a paused process is continuing it: it resumes where it was.
@@ -837,7 +883,7 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
     && definitionFor(snapshot, i, env).fields.find(f => f.id === i.wait?.fieldId)?.type === "photo");
   if (env.photoReceived && photoTargets.length === 1) {
     const original = photoTargets[0], instance = state.instances[original.id];
-    if (instance.status === "waiting_input" && instance.wait?.id === original.wait!.id) {
+    if (instance.status === "waiting_input" && instance.wait?.id === original.wait!.id && instance.facts[instance.wait.fieldId!]?.eventId !== event.id) {
       const definition = definitionFor(state, instance, env); assertPolicy(instance, definition);
       const field = definition.fields.find(f => f.id === instance.wait!.fieldId)!;
       instance.facts[field.id] = { value: true, subject: field.subject, fieldId: field.id, revision: state.revision + 1, eventId: event.id, evidence: `attachment:${event.id}`,

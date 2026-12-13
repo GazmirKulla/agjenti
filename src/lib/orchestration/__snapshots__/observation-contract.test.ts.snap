@@ -2920,6 +2920,40 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
        "kind": {
         "type": "string",
         "enum": [
+         "use_photo"
+        ]
+       },
+       "instanceId": {
+        "type": "string"
+       },
+       "fieldId": {
+        "type": "string"
+       },
+       "photos": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "evidence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "instanceId",
+       "fieldId",
+       "photos",
+       "evidence"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
          "cancel",
          "resume",
          "suspend"

@@ -69,6 +69,8 @@ type TurnCommon = {
   hasPhoto: boolean;
   /** The stored customer photos of this turn (`messageId:index`), for a photo the order asks for. */
   photoIds?: string[];
+  /** The photos the customer sent in the last day of this conversation, this turn's included (customer-photos.ts). */
+  customerPhotos?: import("@/lib/orchestration/contracts").CustomerPhoto[];
   state?: ConversationStatePayload | null;
   previousResponseId?: string | null;
   onTrace?: TraceObserver;

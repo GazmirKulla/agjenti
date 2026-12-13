@@ -1,3 +1,4 @@
+import { effectivePrice } from "@/lib/products/effective-price";
 import { createServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -19,7 +20,11 @@ export async function readProductsOffer(businessId: string) {
     db.from("products").select("id,name,price_amount,currency,price_mode,price_max,price_unit", { count: "exact" }).eq("business_id", businessId).eq("is_active", true).is("archived_at", null).order("updated_at", { ascending: false }).limit(8),
     db.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("is_active", false).is("archived_at", null),
   ]);
-  return { published, drafts };
+  const ids = (published.data ?? []).map(p => p.id);
+  const variants = ids.length ? await db.from("product_variants").select("product_id,price_amount").eq("business_id", businessId).eq("is_active", true).in("product_id", ids).limit(1000) : null;
+  // Variants that could not be read leave no price to show: the stored one may be only the cheapest.
+  if (variants?.error) return { published: { ...published, data: null, error: variants.error }, drafts };
+  return { published: { ...published, data: (published.data ?? []).map(p => ({ ...p, ...effectivePrice(p, (variants?.data ?? []).filter(v => v.product_id === p.id)) })) }, drafts };
 }
 
 /** Knowledge titles for the agent's test, keyed for the reply's sources. */

@@ -27,6 +27,10 @@ export function affectedInstances(snapshot: Snapshot | null | undefined, eventId
   return { free: hit.filter(i => !acting(i)).map(i => i.id), acting: hit.filter(acting).map(i => i.id) };
 }
 
+/** The turns in which an open process took a photo of this message (it may have been sent in an earlier turn). */
+export const photoEventIds = (snapshot: Pick<Snapshot, "instances"> | null, rowId: string) => Object.values(snapshot?.instances ?? {}).filter(open)
+  .flatMap(i => Object.values(i.facts).filter(f => f.media?.some(id => id.startsWith(`${rowId}:`))).map(f => f.eventId));
+
 /** The event ids of the queue jobs that carried this message (alone, or in a batch it led or joined). */
 async function messageEventIds(db: SupabaseClient, businessId: string, connectionId: string, messageId: string) {
   const [alone, batched] = await Promise.all([
@@ -71,8 +75,8 @@ export async function queueMessageCorrections(changes: CustomerMessageChange[], 
       if (conversation.error || state.error) throw new Error("message_change_state_unavailable");
       // Only the customer of this conversation (the participant binding), and only while it is open.
       if (!conversation.data || conversation.data.instagram_participant_id !== change.participantId) { await record("ignored", "other_participant", conversationId); continue; }
-      const eventIds = await messageEventIds(db, businessId, connectionId, change.messageId);
       const snapshot = (state.data?.collected as Snapshot | null)?.schemaVersion === 4 ? state.data!.collected as Snapshot : null;
+      const eventIds = [...new Set([...await messageEventIds(db, businessId, connectionId, change.messageId), ...(change.deleted ? photoEventIds(snapshot, target.data.id as string) : [])])];
       const affected = affectedInstances(snapshot, eventIds);
       if (affected.acting.length) {
         // An action started on what the customer changed: staff decide (reconciliation or amendment), once per change.

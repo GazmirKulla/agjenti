@@ -2,7 +2,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { requireRuntimeModules } from "@/lib/capabilities/enforcement";
 import type { ProcessVersion } from "./linear-definition";
 import { TransitionError, type Field, type Instance, type Observation, type ProcessDefinition, type Snapshot, type Value } from "./contracts";
-import { definitionFor, type Environment } from "./transition";
+import { definitionFor, offeredPhotos, type Environment } from "./transition";
 import { orderFields, orderQuantityBounds } from "./order-definition";
 import { digest, validFieldValue, validateDefinition, validKey } from "./definition";
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
@@ -301,13 +301,15 @@ export function composeCustomerQuestions(definition: ProcessDefinition, question
  * choices, text…) are still unanswered: the first reading of the message could not see those questions.
  */
 export function productQuestionsOpened(state: Snapshot, eventId: string, env: Environment): string[] {
+  // A photo question counts only when the customer already sent a photo it could be about.
+  const photoSent = offeredPhotos(state, env).length > 0;
   return Object.values(state.instances).filter(instance => {
     if (instance.status !== "waiting_input" && instance.status !== "running") return false;
     if (instance.facts[orderFields(instance.definitionId).key("productId")]?.eventId !== eventId) return false;
     const base = env.definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId);
     let composed: ProcessDefinition;
     try { composed = definitionFor(state, instance, env); } catch { return false; }
-    return composed.fields.some(f => !base?.fields.some(b => b.id === f.id) && f.source !== "server" && f.type !== "photo" && !Object.hasOwn(instance.facts, f.id));
+    return composed.fields.some(f => !base?.fields.some(b => b.id === f.id) && f.source !== "server" && (f.type !== "photo" || photoSent) && !Object.hasOwn(instance.facts, f.id));
   }).map(instance => instance.id);
 }
 /**

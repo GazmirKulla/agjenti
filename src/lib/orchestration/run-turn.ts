@@ -27,7 +27,7 @@ async function withQuotes(env: Environment, quote: QuoteFulfillment | undefined,
   }
 }
 
-/** The second reading, applied to the first transition's state; only facts for the named instances count. */
+/** The second reading, applied to the first transition's state; only facts and photos for the named instances count. */
 async function withRereading(first: Transition, input: { event: CustomerEvent; env: Environment; quote?: QuoteFulfillment;
   reread?: (state: Snapshot, first: Transition) => Promise<{ observation: Observation; instanceIds: string[] } | null> }): Promise<Transition> {
   if (!input.reread) return first;
@@ -35,7 +35,7 @@ async function withRereading(first: Transition, input: { event: CustomerEvent; e
   try { second = await input.reread(first.state, first); } catch { return first; }
   if (!second) return first;
   const targets = new Set(second.instanceIds);
-  const commands = second.observation.commands.filter(c => c.kind === "facts" && targets.has(c.instanceId));
+  const commands = second.observation.commands.filter(c => (c.kind === "facts" || c.kind === "use_photo") && targets.has(c.instanceId));
   if (!commands.length || second.observation.needsClarification) return first;
   try {
     // One turn moves the revision by one (the checkpoint requires it): the second reading continues from the

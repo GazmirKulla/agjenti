@@ -60,9 +60,9 @@ describe("productPriceText", () => {
   const variant = (price_amount: number | null, other_prices: unknown, is_active = true) => ({ id: "v", options: {}, sku: null, price_amount, is_active, other_prices });
   const base = { price_amount: 2200, price_mode: "from", price_max: null, price_unit: null, currency: "ALL", other_prices: {} } as const;
 
-  it("adds the business's own price in another currency, the lowest of the active variants", () => {
+  it("adds the business's own price in another currency, each the range of the active variants", () => {
     const text = productPriceText({ ...base, variants: [variant(4500, { EUR: 50 }), variant(2200, { EUR: 25 }), variant(1000, { EUR: 5 }, false)] });
-    expect(text).toBe(`${productMoney(2200, "ALL", { mode: "from" })} · ${productMoney(25, "EUR", { mode: "from" })}`);
+    expect(text).toBe(`${productMoney(2200, "ALL", { mode: "range", max: 4500 })} · ${productMoney(25, "EUR", { mode: "range", max: 50 })}`);
   });
 
   it("shows one fixed price when every variant has the same one, and nothing for a product without others", () => {

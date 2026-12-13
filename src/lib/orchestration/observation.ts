@@ -2,7 +2,7 @@ import { zonedParts } from "@/lib/calendar/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { placesForModel } from "@/lib/places";
 import type { CustomerCommand, Field, Observation, Snapshot } from "./contracts";
-import { definitionFor, type Environment } from "./transition";
+import { definitionFor, offeredPhotos, type Environment } from "./transition";
 import { openAsksForModel } from "./asks";
 import { observationModelSchema, observationWithVisualModelSchema, parseObservationZod } from "./observation-contract";
 
@@ -18,8 +18,8 @@ export function businessTime(now: number, timezone: string) {
   return { timezone, date, time, weekday: weekdays[new Date(`${date}T12:00:00Z`).getUTCDay()] };
 }
 
-type HandleKind = "version" | "instance" | "wait" | "offer";
-const handlePrefix: Record<HandleKind, string> = { version: "v", instance: "p", wait: "w", offer: "o" };
+type HandleKind = "version" | "instance" | "wait" | "offer" | "photo";
+const handlePrefix: Record<HandleKind, string> = { version: "v", instance: "p", wait: "w", offer: "o", photo: "f" };
 /**
  * Short names for this turn's process handles. The model miscopied 36-character identifiers (one changed
  * digit in an approval's wait ID, live on 28 November), so it reads and writes "p1", "w1", "o1", "v1" and the
@@ -28,7 +28,7 @@ const handlePrefix: Record<HandleKind, string> = { version: "v", instance: "p", 
  */
 export type ObservationHandles = { short(kind: HandleKind, id: string): string; id(kind: HandleKind, name: string): string };
 export function observationHandles(state: Snapshot, env: Environment): ObservationHandles {
-  const forward = new Map<string, string>(), back = new Map<string, string>(), counts: Record<HandleKind, number> = { version: 0, instance: 0, wait: 0, offer: 0 };
+  const forward = new Map<string, string>(), back = new Map<string, string>(), counts: Record<HandleKind, number> = { version: 0, instance: 0, wait: 0, offer: 0, photo: 0 };
   const add = (kind: HandleKind, id: string) => {
     if (forward.has(`${kind}:${id}`)) return;
     const name = `${handlePrefix[kind]}${++counts[kind]}`;
@@ -42,6 +42,7 @@ export function observationHandles(state: Snapshot, env: Environment): Observati
     if (instance.wait) add("wait", instance.wait.id);
   }
   for (const offer of Object.values(state.offers)) { add("version", offer.versionId); add("offer", offer.id); }
+  for (const photo of offeredPhotos(state, env)) add("photo", photo.id);
   return {
     short: (kind, id) => forward.get(`${kind}:${id}`) ?? id,
     id: (kind, name) => back.get(`${kind}:${name}`) ?? name,
@@ -56,6 +57,7 @@ export function resolveObservation(observation: Observation, handles: Observatio
       case "start": case "offer": return { ...command, versionId: version(command.versionId) };
       case "accept_offer": case "decline_offer": return { ...command, offerId: handles.id("offer", command.offerId) };
       case "approve": case "decline": case "skip_field": return { ...command, instanceId: instance(command.instanceId), waitId: handles.id("wait", command.waitId) };
+      case "use_photo": return { ...command, instanceId: instance(command.instanceId), photos: command.photos.map(photo => handles.id("photo", photo)) };
       default: return { ...command, instanceId: instance(command.instanceId) };
     }
   });
@@ -84,8 +86,13 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     || Object.values(state.instances).some(i => i.versionId === d.versionId && i.definitionId === d.id)));
   // The places a place field takes its id from: only for a business whose order asks one (a fee by destination).
   const placed = processes.some(d => d.fields.some(f => f.type === "place"));
+  const photos = offeredPhotos(state, env);
   return {
     photoReceived: env.photoReceived === true,
+    // The photos of this request the customer can mean, also those sent before anything asked for one.
+    ...(photos.length ? { customerPhotos: photos.map(photo => ({ id: handles.short("photo", photo.id), sentAt: new Date(photo.at).toISOString(),
+      inThisMessage: env.photoIds?.includes(photo.id) === true, ...(photo.text ? { sentWith: photo.text } : {}),
+      usedBy: photo.usedBy.map(use => ({ ...use, instanceId: instanceName(use.instanceId) })) })) } : {}),
     currentTime: new Date(env.now).toISOString(),
     ...(extras?.businessTime ? { businessTime: extras.businessTime } : {}),
     revision: state.revision,

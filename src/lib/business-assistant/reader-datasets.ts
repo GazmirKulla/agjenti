@@ -12,6 +12,7 @@ import type { Dataset, DatasetOf } from "@/lib/presentation/protocol";
 import { Dataset as DatasetSchema, LIMITS, TONES } from "@/lib/presentation/protocol";
 import { ORDER_STATUSES } from "@/lib/orders/status";
 import { productImage } from "@/lib/products/photo-link";
+import { customerPriceText, priceMode } from "@/lib/products/pricing";
 
 /** The parts of a reader's output this needs (readers.ts ReaderOutput), kept structural so readers.ts imports nothing back. */
 type Fact = { class: string; at: string | null; values?: Record<string, unknown>; cite?: { type: string; id: string; label: string } };
@@ -296,7 +297,10 @@ export function searchDatasets(searched: { kind?: unknown; rows?: unknown; total
   // route per entity); a customer has no page of its own. Dates go as the instant, shown in the business's zone.
   const at = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null;
   if (kind === "product") {
-    const price = moneyField(rows, "price_amount", "currency", "Çmimi");
+    // A price that is not one number (a range, "from", per unit) is shown as it is, never as its lowest amount.
+    const one = rows.every(r => num(r.price_amount) === null || priceMode(r.price_mode) === "fixed" && !str(r.price_unit));
+    const price = one ? moneyField(rows, "price_amount", "currency", "Çmimi") : { field: { key: "amount", label: "Çmimi", type: "text" as const, align: "end" as const },
+      value: (r: SearchRow) => customerPriceText({ price_amount: num(r.price_amount), currency: str(r.currency), price_mode: str(r.price_mode), price_max: num(r.price_max), price_unit: str(r.price_unit) }) };
     const photos = rows.map(r => productImage(r.image_url, businessId));
     dataset = { shape: "records", provenance: p, label: "Produktet", entity: "product", total, linked: true,
       fields: [...(photos.some(Boolean) ? [{ key: "image", label: "Foto", type: "image" }] : []), { key: "name", label: "Produkti", type: "text", role: "title" }, price.field,

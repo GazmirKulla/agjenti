@@ -2,6 +2,8 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { loadItemSetup } from "@/lib/items/business";
 import { itemKind } from "@/lib/items/kinds";
 import { variantLabel } from "@/lib/products/variants";
+import { effectivePrice } from "@/lib/products/effective-price";
+import { orderablePrice } from "@/lib/products/pricing";
 import { standardFields } from "./product-query";
 
 type Row = Record<string, unknown>;
@@ -83,7 +85,8 @@ const short = (value: unknown) => typeof value === "string" && value.length > VA
 
 /** One product as the owner assistant reads it: each fact once, values keyed by field key
  * (labels are in the schema), values without a definition kept apart, variants bounded. */
-export function compactProduct(row: Row, schema: ProductSchema, variants?: VariantRow[]): Row {
+export function compactProduct(stored: Row, schema: ProductSchema, variants?: VariantRow[]): Row {
+  const row = withEffectivePrice(stored, variants);
   const known = new Set(schema.fields.map(f => f.key));
   const values: Row = {}, unmapped: Row = {};
   const attributes = row.attributes && typeof row.attributes === "object" && !Array.isArray(row.attributes) ? row.attributes as Row : {};
@@ -106,7 +109,6 @@ export function compactProduct(row: Row, schema: ProductSchema, variants?: Varia
   return compact;
 }
 
-/** Keeps rows in order until their serialized size reaches the budget. */
 /** A catalog entry the planner finds a product by: who it is and whether it sells, never its price, photo or variants.
  * Those come only from reading the product (product_detail, a product search), so an answer never takes one product's
  * details for another's from a list it was only meant to find it in. */
@@ -117,6 +119,7 @@ export function catalogEntry(row: Row): Row {
   return entry;
 }
 
+/** Keeps rows in order until their serialized size reaches the budget. */
 export function fitRows<T>(rows: T[], budget: number): { rows: T[]; cut: boolean } {
   let size = 0;
   const kept: T[] = [];
@@ -126,6 +129,16 @@ export function fitRows<T>(rows: T[], budget: number): { rows: T[]; cut: boolean
     kept.push(row);
   }
   return { rows: kept, cut: false };
+}
+
+/** The row with the price its active variants give it (effective-price.ts), and every price it sells at, for a query. */
+export function withEffectivePrice(row: Row, variants: readonly { price_amount: number | null }[] = []): Row {
+  // A row a query already priced keeps that price: its computed range must not be read as the stored one.
+  if (Array.isArray(row.variant_prices) || !variants.some(v => v.price_amount !== null)) return row;
+  const product = { price_amount: typeof row.price_amount === "number" ? row.price_amount : null, currency: typeof row.currency === "string" ? row.currency : null,
+    price_mode: typeof row.price_mode === "string" ? row.price_mode : null, price_max: typeof row.price_max === "number" ? row.price_max : null };
+  const price = effectivePrice(product, variants), base = orderablePrice(product);
+  return { ...row, ...price, ...(price.price_mode === "request" ? {} : { variant_prices: [...new Set(variants.flatMap(v => v.price_amount ?? base ?? []))].sort((a, b) => a - b) }) };
 }
 
 export const CATALOG_SCAN_LIMIT = 5000;
@@ -143,18 +156,21 @@ export async function scanCatalog(businessId: string): Promise<{ rows: Row[]; co
   return { rows, complete: false };
 }
 
-/** Active variant options of the whole business, for queries on a field the customer chooses. */
-export async function readVariantOptions(businessId: string): Promise<{ options: Map<string, Record<string, string>[]>; complete: boolean }> {
+/** Active variant options and prices of the whole business, for queries on a field the customer chooses or on the price. */
+export async function readVariantOptions(businessId: string): Promise<{ options: Map<string, Record<string, string>[]>; prices: Map<string, { price_amount: number | null }[]>; complete: boolean }> {
   const db = createServiceSupabase();
-  const options = new Map<string, Record<string, string>[]>();
+  const options = new Map<string, Record<string, string>[]>(), prices = new Map<string, { price_amount: number | null }[]>();
   for (let offset = 0; offset < VARIANT_SCAN_LIMIT; offset += 1000) {
-    const { data, error } = await db.from("product_variants").select("product_id,options")
+    const { data, error } = await db.from("product_variants").select("product_id,options,price_amount")
       .eq("business_id", businessId).eq("is_active", true).order("id").range(offset, offset + 999);
     if (error) throw new Error("variant_scan_failed");
-    for (const v of (data ?? []) as { product_id: string; options: Record<string, string> }[]) options.set(v.product_id, [...(options.get(v.product_id) ?? []), v.options]);
-    if ((data?.length ?? 0) < 1000) return { options, complete: true };
+    for (const v of (data ?? []) as { product_id: string; options: Record<string, string>; price_amount: number | null }[]) {
+      options.set(v.product_id, [...(options.get(v.product_id) ?? []), v.options]);
+      prices.set(v.product_id, [...(prices.get(v.product_id) ?? []), { price_amount: v.price_amount }]);
+    }
+    if ((data?.length ?? 0) < 1000) return { options, prices, complete: true };
   }
-  return { options, complete: false };
+  return { options, prices, complete: false };
 }
 const VARIANT_SCAN_LIMIT = 20000;
 
