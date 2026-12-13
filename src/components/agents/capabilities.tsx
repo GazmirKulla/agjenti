@@ -4,7 +4,7 @@ import "./capabilities.css";
 import { BusinessProcessView } from "@/components/workflows/business-process";
 import { OrderIntakeSetting } from "@/components/dashboard/order-intake-setting";
 import { AgentBehaviorSetting, AgentBookingSwitch, CustomerQuestionsEditor, HandoffMessageForm, ServiceBookingSwitches } from "@/components/agents/capability-settings";
-import { loadAgentBehavior } from "@/lib/agents/behavior";
+import { loadAgentBehavior, missingKnowledgeChosen } from "@/lib/agents/behavior";
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { automaticStatus, defaultHandoffMessage, type AutomaticCapability, type AutomaticReadiness } from "@/lib/orchestration/automatic-process";
 import { loadBusinessProcess } from "@/lib/discovery/load-process";
@@ -35,7 +35,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
     loadBusinessProcess(businessId),
     loadDashboardProfile(businessId),
   ]);
-  const behavior = await loadAgentBehavior(businessId);
+  const [behavior, knowledgeChoiceMade] = await Promise.all([loadAgentBehavior(businessId), missingKnowledgeChosen(businessId)]);
   let handoffMessage = "";
   try { handoffMessage = agent.data?.communication ? parseCommunicationPolicy(agent.data.communication).handoffMessage ?? "" : ""; } catch { handoffMessage = ""; }
   const ownProcess = !own.error && own.data?.published_version_id ? { enabled: own.data.enabled === true } : null;
@@ -116,7 +116,7 @@ export async function AgentCapabilities({ slug, businessId, sections }: { slug: 
         agent.error || !agent.data ? <p className="muted-copy">Agjenti nuk është aktiv. Ndize te <Link className="inline-link" href={`${base}/agents/process`}>Sjellja</Link>, me çelësin «Agjenti u përgjigjet klientëve».</p>
           : <HandoffMessageForm slug={slug} message={handoffMessage} updatedAt={agent.data.updated_at} fallback={defaultHandoffMessage} />),
       <AgentBehaviorSetting key="escalation" slug={slug} kind="escalation" value={behavior.escalation} />,
-      <AgentBehaviorSetting key="missingKnowledge" slug={slug} kind="missingKnowledge" value={behavior.missingKnowledge} />,
+      <AgentBehaviorSetting key="missingKnowledge" slug={slug} kind="missingKnowledge" value={behavior.missingKnowledge} platformDefault={knowledgeChoiceMade === false} />,
     ])}
 
     {show.has("voice") && card("voice", "Lexon mesazhet zanore dhe videot", [

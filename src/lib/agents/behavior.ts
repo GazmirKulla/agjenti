@@ -24,6 +24,14 @@ export function readAgentBehavior(raw: unknown): AgentBehavior {
   };
 }
 
+/** Whether the business has chosen what happens to a question its sources do not answer, or the platform's default applies. */
+export async function missingKnowledgeChosen(businessId: string): Promise<boolean | null> {
+  const { data, error } = await createServiceSupabase().from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle();
+  if (error) return null;
+  const raw = data?.agent_behavior as Record<string, unknown> | null | undefined;
+  return missingKnowledgeModes.includes(raw?.missingKnowledge as MissingKnowledge);
+}
+
 /** The stored settings; the defaults when they cannot be read (reading voice and handing off never block a reply). */
 export async function loadAgentBehavior(businessId: string): Promise<AgentBehavior> {
   const { data, error } = await createServiceSupabase().from("businesses").select("agent_behavior").eq("id", businessId).maybeSingle();
