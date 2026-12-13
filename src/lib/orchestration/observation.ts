@@ -1,7 +1,7 @@
 import { zonedParts } from "@/lib/calendar/model";
 import { prompt } from "@/lib/ai/prompts/files";
 import { placesForModel } from "@/lib/places";
-import type { CustomerCommand, Observation, Snapshot } from "./contracts";
+import type { CustomerCommand, Field, Observation, Snapshot } from "./contracts";
 import { definitionFor, type Environment } from "./transition";
 import { observationModelSchema, observationWithVisualModelSchema, parseObservationZod } from "./observation-contract";
 
@@ -95,7 +95,7 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     ...(extras?.progress && (extras.progress.refusedReadingsInARow || extras.progress.questionsWaitingForOwner.length) ? { progress: extras.progress } : {}),
     ...(placed ? { places: placesForModel() } : {}),
     processes: processes.map(d => ({ id: d.id, versionId: versionName(d.versionId), name: d.name, purpose: d.purpose, offerPolicy: d.offerPolicy,
-        canStart: env.startableVersionIds.has(d.versionId), fields: d.fields,
+        canStart: env.startableVersionIds.has(d.versionId), ...projectFields(d.fields),
         semanticConditions: d.steps.filter(s => s.kind === "semantic_condition") })),
     instances: Object.values(state.instances).map(i => {
       // A process that ended is history: its name and outcome only, not its fields and stored facts.
@@ -105,7 +105,7 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
       const review = step?.kind === "confirm" ? { description: step.label, fields: step.fieldIds.map(id => ({
         field: definition!.fields.find(f => f.id === id), value: i.facts[id]?.value ?? null,
       })) } : null;
-      return { id: instanceName(i.id), definitionId: i.definitionId, versionId: versionName(i.versionId), status: i.status, ...(i.checkout ? { checkout: true } : {}), fields: definition.fields, facts: i.facts, skippedFields: i.skippedFields ?? {},
+      return { id: instanceName(i.id), definitionId: i.definitionId, versionId: versionName(i.versionId), status: i.status, ...(i.checkout ? { checkout: true } : {}), ...projectFields(definition.fields), facts: i.facts, skippedFields: i.skippedFields ?? {},
         pending: i.wait ? { ...i.wait, id: handles.short("wait", i.wait.id), instanceId: instanceName(i.wait.instanceId), review,
           canRespond: i.wait.presentedAt !== undefined && i.wait.presentedAt <= env.now && i.wait.expiresAt > env.now,
           expired: i.wait.expiresAt <= env.now } : null };
@@ -113,6 +113,15 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     offers: Object.values(state.offers).filter(o => o.expiresAt > env.now).map(o => ({ ...o, id: handles.short("offer", o.id), versionId: versionName(o.versionId),
       canRespond: o.presentedAt !== undefined && o.presentedAt <= env.now })),
   };
+}
+
+/** A process's fields as the reading sees them: the ones the customer can answer in fields, the business's own
+ * (source server: price, the quantity an order line holds) apart as readOnlyFields, so the reading never takes one
+ * for a field it may fill. The server still refuses a value for them (withoutServerValues). */
+function projectFields(fields: Field[]) {
+  const readOnly = fields.filter(field => field.source === "server");
+  return { fields: fields.filter(field => field.source !== "server"),
+    ...(readOnly.length ? { readOnlyFields: readOnly.map(({ id, label, type }) => ({ id, label, type })) } : {}) };
 }
 
 /** Prompt text: prompts/agjenti-i-klienteve/kuptimi-i-mesazhit.md */
