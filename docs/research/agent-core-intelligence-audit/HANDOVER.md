@@ -1,59 +1,28 @@
 # HANDOVER — Agent Core: përmirësimi inkremental (Alt 1)
 
-Përditësuar: 2026-12-13, checkpoint 7 (analiza e feature flag-ut; konsumi javor 94%). Branch-i: `d3bd6684`.
+Përditësuar: 2026-12-13, checkpoint 8 — **P0 dhe P1 të integruara në main** (`e6df42c1`); konsumi javor 95%.
 
-## Objektivi
-Agent Core sipas Alt 1 (05): lexim → tranzicion determinist → përgjigje; pa thirrje LLM të reja; pa heuristika
-gjuhësore; parazgjedhjet e bizneseve të pandryshuara. P2 kërkon miratim.
+## Gjendja
+- **main = `e6df42c1`** (push-uar): gjithë P0/P1, pa feature flag (vendim i pronarit). `feat/agent-core-model-facing`
+  është i njëjti commit.
+- **Databaza:** migrimi `20261226120000` i aplikuar (shih më poshtë); kodi në main e përdor.
+- **Deploy:** i paverifikuar. Vercel CLI në këtë makinë është te ekipi `rental-klei` (vetëm `rental-albania`);
+  projekti agjenti.app s'është aty. `vercel.json` bën deploy të main; kontrolloje te llogaria e saktë.
 
-## Ku është çfarë
-- **Prodhimi (databaza):** migrimi `20261226120000_agent_core_p1.sql`, i aplikuar më 13.12 (shih më poshtë).
-- **main (push-uar):** P0-0, P0-3, P0-2, migrimi + rollback, dokumentet. Kod i sigurt, pa ndryshim të hyrjes së modelit.
-- **`feat/agent-core-model-facing` (push-uar, `8ee406e2`):** P0-1, P0-4, P0-5, P1-1…P1-6, infrastruktura e provës live.
-  S'shkon në main pa provën live (README-p1.md). Sjellje e paverifikuar → asgjë e aktivizuar në prodhim.
-- **Prodhimi (aplikacioni):** i panjohur. `vercel.json` bën deploy të main; GitHub s'ka deployments/statuse; aplikacioni
-  s'e ekspozon SHA-në. Verifikimi kërkon Vercel (`! npx vercel ls` ose paneli).
-
-## Migrimi 20261226120000 (aplikuar në prodhim)
-- `businesses_agent_behavior_check`: pranon `derivedAnswers` (boolean) dhe `priceNegotiation` ('fixed' | 'ask_owner').
-- `apply_agent_configuration_change` (behavior.set): pranon të dy; përndryshe identik me prodhimin.
-- `record_knowledge_gap`: pranon `p_gap.more` (≤ 3 pyetje), të regjistruara në të njëjtin transaksion; pa `more`
-  sjellja identike. Commit-et (`commit_process_knowledge_gap`, `finish_process_panel_chat`) s'u prekën.
-- I gjeneruar nga përkufizimet reale të prodhimit (pa drift); grant-et: vetëm `service_role` (si më parë).
-- Testuar në prodhim brenda një query që kthehet gjithmonë prapa: forma e vjetër, `more`, kufiri 3, pa ndërthurje,
-  pranimi vetëm te e para, constraint-i. Verifikuar: 0 rreshta testi, 0 biznese të ndryshuara.
-- Pajtueshmëria: aplikacioni aktual s'dërgon çelësat e rinj → sjellje e pandryshuar.
-- Rollback: `rollback/apply_cfg.sql`, `rollback/record_knowledge_gap.sql` + check-u nga `20261205200000`.
-- `supabase_migrations.schema_migrations` s'mbahet që nga `20261123120000` (praktikë ekzistuese; s'u regjistrua).
-
-## Njësitë
-| Njësia | Gjendja |
-|---|---|
-| P0-0, P0-3, P0-2 | main; testuar; build OK |
-| P0-1, P0-4, P0-5 | branch; testuar; pa live |
-| P1-1 asks | branch; i plotë: cikli i jetës, `approve.conditions`, mbajtja me kusht, dispozitat, `ask_uncovered`, `approved_with_open_question`, çdo pyetje pa përgjigje te pronari (`p_gap.more`); 2 teste integrimi |
-| P1-2 stoku N + data | branch; testuar |
-| P1-3 `derivedAnswers` | branch; cilësim + UI + prompt; DB e pranon |
-| P1-4 `priceNegotiation` | branch; cilësim + UI + prompt; DB e pranon |
-| P1-5, P1-6 | branch; testuar |
-| Prova live | gati, pa ekzekutuar: `harness/p1.live.test.ts`, `p1-dataset.ts` (17 raste, 3 gjuhë, etiketa gold), `p1-score.ts` (kriteret), `README-p1.md` |
-
-## Testet (branch)
-- `vitest run` i plotë: 4588 kaluan, 91 të anashkaluara (live). `tsc` pa gabime në `src`. `eslint` pa gabime në
-  skedarët e ndryshuar. `next build` kalon (me `.next/cache` të pastër; cache-ja e vjetër jep gabim WasmHash).
-- Vlerësuesi i provës live ka testin e vet determinist.
-- **Pa ekzekutuar:** asnjë test me pagesë; kontroll vizual i UI-së së cilësimeve.
-
-## Rastet e kufirit
-- Retry/replay: checkpoint-i i përsëritur s'regjistron pyetje sërish (RPC). Dështim i pjesshëm: e gjitha ose asgjë.
-- Dedup: asks me `sameAs`; kërkesat te pronari me `requestId` të ofruar; dy pyetje të reja identike krijojnë dy kërkesa.
-- Leximi i stokut që dështon → `unverified` (s'pohohet asgjë).
-- Vetëm pyetja e parë e njofton pronarin; të tjerat listohen.
-
-## Rreziqet
-- Branch-i rrit output-in/instruksionet e modelit: kosto e pamatur. Kushti që leximi s'e gjen s'mbahet; pohimi i
-  padeklaruar s'kapet.
-- `priceNegotiation: ask_owner` mbështetet te modeli që ta trajtojë si pyetje pa përgjigje.
+## Prova live (13.12, miratuar ≤ $0.30)
+- 17 raste (sq/en/it), etiketa gold (`harness/p1-dataset.ts`), vlerësuesi `p1-score.ts`; rezultatet te `runs/p1/`
+  (`summary-full-run1.json` = ekzekutimi i plotë; `summary.json` = përsëritja e B5; `run1/` = B5 para korrigjimit).
+- Rezultatet: gold_ask_recall **0.938** ✓ · gold_ask_coverage **0.906** ✓ · condition_respected **1** ✓ ·
+  unsupported_claim_rate **0.333 → 0** ✓ (pas korrigjimit, B5 i përsëritur) · stock_correct **0.5** ✗.
+- Kosto e matur (vetëm thirrjet e leximit dhe përgjigjes): $0.211 + $0.067 = **$0.278**; 88 thirrje; 1.18M tokena
+  hyrje, 0 të ruajtur në cache, 34.5k dalje. Latenca për turn: p50 11.7 s, p95 16.2 s, max 19.3 s (n=38).
+- Defekt i gjetur dhe i korrigjuar: `turnOutcome` s'mbante statusin e një procesi të nisur dhe të kaluar te stafi
+  në të njëjtin turn → pohimi i saktë "do të të shkruajnë" dilte i pambështetur (B5-1).
+- Defekt i harness-it, i korrigjuar pa ripërsëritje: `p1.live.test.ts` s'thërriste `useBusinessModel()` → modeli i
+  parazgjedhur i platformës dhe pa rojën e buxhetit; thirrjet e renditjes së njohurive s'u numëruan në kosto.
+- Mangësia e mbetur (jo kritike): B2-1 "A keni 3 copë?" pa emër produkti në mesazhin e parë → renditja e kontekstit
+  s'jep produkt, leximi s'mund të kërkojë stokun, pyetja pret pronarin (heshtje me `wait`).
+- Vëzhgim: 0 tokena të ruajtur në cache në gjithë provën → kosto më e lartë se e nevojshme (P2-4).
 
 ## Final Engineering Review (13.12)
 - **Deploy:** i paverifikueshëm nga ky makinë. Vercel CLI është i loguar te ekipi `rental-klei` (vetëm `rental-albania`);
@@ -110,10 +79,11 @@ Logjika e serverit (`asks.ts`, `turn-outcome.ts`, mbajtja me kusht) mbetet e pë
 **Për ta nisur:** miratim për migrimin e kolonës/trigger-it/funksionit admin dhe një sesion me kuotë.
 
 ## Hapi i saktë i radhës
-1. Verifiko deploy-in në Vercel.
-2. Kur të miratohet buxheti: ekzekuto `README-p1.md` (≈ $0.3), pastaj rifillimin e 50 realisteve me gjurmë (≈ $1.2–1.5).
-3. Nëse kriteret plotësohen: rebase/merge i branch-it në main, përditëso `agent-report` me rezultatet, push.
-4. P2 vetëm me miratim.
+1. Verifiko deploy-in e `e6df42c1` te llogaria Vercel e agjenti.app.
+2. Monitoro te Platform Admin → Shëndeti i Agjentit: `claim_unsupported`, `ask_uncovered`, `condition_held`,
+   `more_left_out`, `approved_with_open_question`, `answer_dropped`.
+3. Me miratim: 50 bisedat realiste me gjurmë (`realistic.live.test.ts`, ≈ $1.2–1.5) dhe pass^3 për rastet kritike.
+4. P2 vetëm me miratim (renditja e produktit për pyetjet pa emër, prompt caching).
 
 ## Prompt për sesionin e radhës
 > Lexo `docs/research/agent-core-intelligence-audit/HANDOVER.md` dhe `07-implementation-roadmap.md` §1 (mos përsërit
