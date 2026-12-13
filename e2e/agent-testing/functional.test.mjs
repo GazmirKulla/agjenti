@@ -35,7 +35,7 @@ before(async () => {
   const product = sql('select id from products;'), service = sql('select id from booking_services;');
   Object.assign(script, {
     'Dua një bluzë': steps.start('auto_order', { productId: [product, 'bluzë'] }),
-    'Besa Prova, +355691234567, masa M, teksti Lule': steps.tell({ customer_name: ['Besa Prova', 'Besa Prova'], customer_phone: ['+355691234567', '+355691234567'], madhesia: ['M', 'masa M'], teksti: ['Lule', 'teksti Lule'] }),
+    'Besa Prova, +355691234567, masa M, teksti Lule, Tiranë, Rruga Provë 1': steps.tell({ customer_name: ['Besa Prova', 'Besa Prova'], customer_phone: ['+355691234567', '+355691234567'], madhesia: ['M', 'masa M'], teksti: ['Lule', 'teksti Lule'], customer_city: ['Tiranë', 'Tiranë'], customer_address: ['Rruga Provë 1', 'Rruga Provë 1'] }),
     'Po, e konfirmoj': steps.approve(),
     'Po (për diçka që nuk ekziston)': steps.approve({ waitId: 'w999' }),
     'Dua një konsultë': steps.start('auto_booking', { serviceId: [service, 'konsultë'] }),
@@ -58,7 +58,7 @@ async function say(person, text, options) {
 const recorded = person => sql(`select string_agg(distinct e.capability||':'||e.outcome||':'||coalesce(e.reason,''),' ') from capability_events e join conversations c on c.id=e.conversation_id where c.instagram_participant_id='${person}';`);
 const orders = person => count('orders o join conversations c on c.id=o.conversation_id', `c.instagram_participant_id='${person}'`);
 const bookings = person => count('bookings b join conversations c on c.id=b.conversation_id', `c.instagram_participant_id='${person}'`);
-async function upToApproval(person) { await say(person, 'Dua një bluzë'); return say(person, 'Besa Prova, +355691234567, masa M, teksti Lule'); }
+async function upToApproval(person) { await say(person, 'Dua një bluzë'); return say(person, 'Besa Prova, +355691234567, masa M, teksti Lule, Tiranë, Rruga Provë 1'); }
 
 test('an order: from the message to the stored row, with the terms the customer saw', async () => {
   const person = 'synthetic-person-order', stock = Number(sql('select stock_quantity from product_variants;'));

@@ -124,11 +124,11 @@ function standIn(script, customer, verdict = () => 'pass', missing = {}) {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ upstream: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close(); } })));
 }
 test('from the request to the page: a whole test, with a customer, the real agent and both results', async () => {
-  const before = sql('select count(*) from orders;'), details = 'Arben Prova, 0691234568, masa M, teksti Lule', product = snapshot.tables.products[0].id;
+  const before = sql('select count(*) from orders;'), details = 'Arben Prova, 0691234568, masa M, teksti Lule, Tiranë, Rruga Provë 1', product = snapshot.tables.products[0].id;
   const messages = { order: ['Dua një bluzë', details, 'Po, e konfirmoj'], price: ['Si paguhet?', 'Sa kushton bluza?'] };
   const openai = await standIn({
     'Dua një bluzë': steps.start('auto_order', { productId: [product, 'bluzë'] }), 'Po, e konfirmoj': steps.approve(), 'Sa kushton bluza?': steps.nothing(), 'Si paguhet?': steps.nothing(),
-    [details]: steps.tell({ customer_name: ['Arben Prova', 'Arben Prova'], customer_phone: ['0691234568', '0691234568'], madhesia: ['M', 'masa M'], teksti: ['Lule', 'teksti Lule'] }),
+    [details]: steps.tell({ customer_name: ['Arben Prova', 'Arben Prova'], customer_phone: ['0691234568', '0691234568'], madhesia: ['M', 'masa M'], teksti: ['Lule', 'teksti Lule'], customer_city: ['Tiranë', 'Tiranë'], customer_address: ['Rruga Provë 1', 'Rruga Provë 1'] }),
   }, ({ facts, conversation }) => {
     const lines = facts.name ? messages.order : messages.price, said = conversation.filter(line => line.from === 'you').length;
     return { message: lines[said] ?? '', finished: said >= lines.length - 1 };
