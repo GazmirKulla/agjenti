@@ -248,6 +248,23 @@ it("uses the process prompt once and admits a separately evidenced information a
  expect((await run(question, null)).reply).toBe(question);
  expect((await run(question, "An invented quote")).reply).toBe(question);
  expect((await run("Delivery costs 5 EUR.", "What does delivery cost?")).reply).toBe(`Delivery costs 5 EUR.\n\n${question}`);
+ expect((await run("Delivery costs 5 EUR.", "An invented quote")).answerDropped).toBe(true);
+ expect((await run(question, "An invented quote")).answerDropped).toBeUndefined();
+});
+
+it("matches the answer's quote as the facts' quotes are matched: marks, case and spacing aside", async () => {
+  const notice = { kind: "question" as const, targetId: "size" };
+  const run = (message: string, answerEvidence: string) => {
+    create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Answer.", answerEvidence, prompts: { size: "Size?" } }) });
+    return composeProcessReply({ ...input(), message, notices: [notice] });
+  };
+  // Test data in several languages; the rule itself is a format rule (folding), not a language rule.
+  expect((await run("A e keni garancinë 😊 për sa vite?", "a e keni garancine 😊  për sa vite")).reply).toBe("Answer.\n\nSize?");
+  expect((await run("Wie LANGE dauert die Lieferung?", "wie lange dauert die lieferung?")).reply).toBe("Answer.\n\nSize?");
+  expect((await run("C'è la garanzia?", "C'è la garanzia")).reply).toBe("Answer.\n\nSize?");
+  const dropped = await run("C'è la garanzia?", "Is there a warranty");
+  expect(dropped.reply).toBe("Size?");
+  expect(dropped.answerDropped).toBe(true);
 });
 
 it("opens the first reply with the greeting, also when it only asks an order's question", async () => {

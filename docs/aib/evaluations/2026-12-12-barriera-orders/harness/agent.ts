@@ -76,15 +76,24 @@ export function ordersOf(runtime: Runtime | undefined): OrderInput[] {
 export type AgentStep = {
   reply: string; handoff: boolean; suspended: boolean; orders: OrderInput[]; refused: string[];
   escalation?: unknown; knowledgeGap?: unknown; observation?: unknown; trace?: string[]; error?: string; state: unknown;
+  /** The reply as the model wrote it, as the server validated it and as composed: tells a reply the model never wrote from one the server dropped. */
+  replyDiagnostic?: { stage: string; value: unknown }[];
+  /** Every capability event of the turn (codes only): refusals, dropped answers, knowledge gaps, recompositions. */
+  events?: { capability: string; point: string; reason?: string }[];
+  usage?: { calls: number; input: number; cached: number; output: number; ms: number };
 };
 
 /** One customer message through the real agent, carrying the conversation state. */
 export async function agentTurn(message: string, state: unknown): Promise<AgentStep> {
   let observation: unknown;
   const trace: string[] = [];
+  const replyDiagnostic: { stage: string; value: unknown }[] = [];
   const began = Date.now();
+  const before = { ...usage };
+  const spent = () => ({ calls: usage.calls - before.calls, input: usage.input - before.input, cached: usage.cached - before.cached, output: usage.output - before.output, ms: Date.now() - began });
   try {
     const result = await processAgentTurn({ mode: "test", businessId: BUSINESS, message, hasPhoto: false, state: state as never,
+      replyDiagnostic: { capture: (stage, value) => { replyDiagnostic.push({ stage, value }); } },
       onTrace: event => {
         trace.push(`${Date.now() - began}ms ${event.stage}:${event.status ?? ""}:${event.label}`
           + (/Missing knowledge|reply composed|Escalation decided|reply refused|attempt/i.test(event.label) && event.data ? ` ${JSON.stringify(event.data).slice(0, 900)}` : ""));
@@ -96,9 +105,10 @@ export async function agentTurn(message: string, state: unknown): Promise<AgentS
       capabilityEvents?: { capability: string; point: string; reason?: string }[] };
     const refused = (r.capabilityEvents ?? []).filter(e => e.capability === "customer.understanding").map(e => `${e.point}:${e.reason}`);
     return { reply: r.reply, handoff: Boolean(r.handoff), suspended: Boolean(r.suspended), orders: ordersOf(r.nextState.runtime), refused,
-      escalation: r.escalation, knowledgeGap: r.knowledgeGap, observation, trace, state: r.nextState };
+      escalation: r.escalation, knowledgeGap: r.knowledgeGap, observation, trace, state: r.nextState,
+      replyDiagnostic, events: (r.capabilityEvents ?? []).map(e => ({ capability: e.capability, point: e.point, ...(e.reason ? { reason: e.reason } : {}) })), usage: spent() };
   } catch (error) {
-    return { reply: "", handoff: false, suspended: false, orders: [], refused: [], observation, trace, error: [String(error), (error as { reason?: string }).reason, (error as { field?: string }).field, String((error as { cause?: unknown }).cause ?? "").slice(0, 300)].filter(Boolean).join(" · "), state };
+    return { reply: "", handoff: false, suspended: false, orders: [], refused: [], observation, trace, replyDiagnostic, usage: spent(), error: [String(error), (error as { reason?: string }).reason, (error as { field?: string }).field, String((error as { cause?: unknown }).cause ?? "").slice(0, 300)].filter(Boolean).join(" · "), state };
   }
 }
 

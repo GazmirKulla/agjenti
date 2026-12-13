@@ -82,7 +82,7 @@ function instanceFor(state: Snapshot, id: string) {
 const foldQuote = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 /** Whether the message holds this quote as one continuous piece. Customers often write Albanian without ë or ç
  * and a model quoting them may restore those letters; marks, case and spacing are the only differences allowed. */
-function quotes(message: string, text: string) {
+export function quotes(message: string, text: string) {
   const folded = foldQuote(text);
   return message.includes(text) || folded.length > 0 && foldQuote(message).includes(folded);
 }

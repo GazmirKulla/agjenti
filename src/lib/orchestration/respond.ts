@@ -5,7 +5,7 @@ import { modelFor } from "@/lib/ai/model-roles";
 import { renderActionMessage } from "@/lib/actions/workflow";
 import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { type RuntimeNotice, type Snapshot } from "./contracts";
-import { basketPosition, definitionFor, type Environment } from "./transition";
+import { basketPosition, definitionFor, quotes, type Environment } from "./transition";
 import { trainingPrompt, type TrainingContext } from "@/lib/agents/training/model";
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { communicationPolicyInstructions } from "@/lib/agents/communication-policy-prompt";
@@ -123,7 +123,7 @@ export async function composeProcessReply(input: {
   retry?: ReplyRetry;
   mayRemainSilent?: boolean;
   capture?: (stage: "raw" | "validated" | "composed", value: unknown) => void;
-}): Promise<{ reply: string; noReply?: true; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+}): Promise<{ reply: string; noReply?: true; answerDropped?: true; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new ReplyUnavailable("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -174,7 +174,11 @@ export async function composeProcessReply(input: {
   const parsed = checkReply(spec, output);
   input.capture?.("validated", parsed);
   const evidence = typeof parsed.answerEvidence === "string" ? parsed.answerEvidence.trim() : "";
-  const answer = !separateAnswer || evidence && input.message.includes(evidence) ? parsed.answer.trim() : "";
+  // The quote is matched as the facts' quotes are (marks, case and spacing aside), never by exact characters only.
+  const answer = !separateAnswer || evidence && quotes(input.message, evidence) ? parsed.answer.trim() : "";
+  // An information answer the server left out for want of the customer's words: reported, never silently lost.
+  const answerDropped = Boolean(separateAnswer && !answer && parsed.answer.trim()
+    && !targets.some(targetId => parsed.prompts[targetId].trim() === parsed.answer.trim()));
   const distinctAnswer = targets.some(targetId => parsed.prompts[targetId].trim() === answer) ? "" : answer;
   const parts = [distinctAnswer, ...targets.map(targetId => {
     const p = { targetId, text: parsed.prompts[targetId] as string };
@@ -218,7 +222,7 @@ export async function composeProcessReply(input: {
     catch (error) { throw error instanceof LiveSlotError ? new ReplyUnavailable("invalid_live_slot", /^[a-z_]{1,30}$/.test(error.message) ? error.message : undefined) : error; }
   })();
   const rendered = { ...catalog, reply: live.text };
-  return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
+  return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(answerDropped ? { answerDropped: true as const } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 

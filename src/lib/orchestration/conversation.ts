@@ -402,6 +402,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     else state.simulatedKnowledgeRequests = [...waiting, { id: knowledgeGap.requestId ?? randomUUID(), question: knowledgeGap.question, acknowledged: knowledgeGap.acknowledged }].slice(-20);
   }
   capabilityEvents.push(...settled.events);
+  if (composed.answerDropped) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
+    ref: event.id, point: "answer_dropped", reason: "quote_not_in_message" });
   if (composed.noReply) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
     ref: event.id, point: "no_reply", reason: "conversation_closed" });
   if (settled.gapHandoff) handoff = true;
