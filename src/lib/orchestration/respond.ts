@@ -10,6 +10,7 @@ import { trainingPrompt, type TrainingContext } from "@/lib/agents/training/mode
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { communicationPolicyInstructions } from "@/lib/agents/communication-policy-prompt";
 import { renderCatalogSlots } from "./catalog-presentation";
+import { customerAmounts } from "@/lib/products/currencies";
 import { LiveSlotError, renderLiveSlots } from "@/lib/knowledge/live-facts";
 import { basketReviewLines, reviewLines, type ReviewLine } from "./review-summary";
 import { checkReply, replyModelSchema, type ReplySpec } from "./reply-contract";
@@ -255,7 +256,8 @@ export async function composeProcessReply(input: {
     try { return renderLiveSlots(catalog.reply, input.context.liveFacts ?? []); }
     catch (error) { throw error instanceof LiveSlotError ? new ReplyUnavailable("invalid_live_slot", /^[a-z_]{1,30}$/.test(error.message) ? error.message : undefined) : error; }
   })();
-  const rendered = { ...catalog, reply: live.text };
+  const rendered = { ...catalog, reply: customerAmounts(live.text) };
+  if (unanswered) unanswered.acknowledgement = customerAmounts(unanswered.acknowledgement);
   return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(answerDropped ? { answerDropped: true as const } : {}), ...(unsupported ? { unsupportedClaims: unsupported } : {}), ...(input.asks?.length ? { dispositions } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }

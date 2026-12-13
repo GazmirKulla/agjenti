@@ -10,3 +10,6 @@ const LABELS: Record<string, string> = { ALL: "Lekë (ALL)", EUR: "Euro (EUR)", 
 export const productCurrencyName = (code: string) => NAMES[code] ?? code;
 /** The currency as the product form's choice names it. */
 export const productCurrencyLabel = (code: string) => LABELS[code] ?? code;
+
+/** How a customer reads the currency: an amount in ALL is in "Lek" (owner's decision, 2026-12-13); other codes stay. */
+export const customerAmounts = (text: string) => text.replace(/(\d)\s*ALL(?![\p{L}\p{N}])/gu, "$1 Lek");

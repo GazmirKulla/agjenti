@@ -132,7 +132,7 @@ describe("the review a customer approves", () => {
     const labels = { [order.key("productName")]: "Produkti", [order.key("unitAmount")]: "Çmimi", customer_name: "Emri", customer_phone: "Telefoni", customer_city: "Qyteti" };
     create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "", prompts: { w: "A e konfirmoni porosinë?" }, reviewLabels: { w: { ...labels, customer_phone: "Tel\nefoni" } } }) });
     const result = await composeProcessReply({ ...input(), state, env: { ...env, definitions: [definition] }, notices: [{ kind: "approval", instanceId: "i", targetId: "w" }] });
-    expect(result.reply).toBe(`Produkti: Paketa Parashkollore\nÇmimi: 990 ALL\nEmri: Arta\n${order.fields.find(f => f.id === "customer_phone")!.label}: +355690000000\nQyteti: Tiranë\n\nA e konfirmoni porosinë?`);
+    expect(result.reply).toBe(`Produkti: Paketa Parashkollore\nÇmimi: 990 Lek\nEmri: Arta\n${order.fields.find(f => f.id === "customer_phone")!.label}: +355690000000\nQyteti: Tiranë\n\nA e konfirmoni porosinë?`);
     expect(create.mock.calls[0][0].text.format.schema.properties.reviewLabels).toMatchObject({ required: ["w"], properties: { w: { required: Object.keys(labels) } } });
   });
 });
@@ -201,7 +201,7 @@ describe("catalog slots in the reply", () => {
     return composeProcessReply({ ...input(), context: { instructions: "", knowledge: [], products } });
   };
   it("writes the price without words of one language", async () => {
-    expect((await reply("La [[product:p1]] costa [[price:p1]].")).reply).toBe("La Barrierë costa 3500 ALL.");
+    expect((await reply("La [[product:p1]] costa [[price:p1]].")).reply).toBe("La Barrierë costa 3500 Lek.");
   });
   it.each(["Ia vlen [[product:p9]].", "Kushton [[price:p9]].", "A3: [[price:p1:A3]]"])("refuses a slot that names nothing of the catalog (%s)", async answer => {
     await expect(reply(answer)).rejects.toMatchObject({ code: "invalid_catalog_slot", refused: true });
