@@ -282,3 +282,18 @@ it("opens the first reply with the greeting, also when it only asks an order's q
   await run({ greeting: null, prompts: { quantity: question } }, { ...asking, history: [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello!" }] as never });
   expect(JSON.parse(create.mock.calls.at(-1)![0].input).firstReply).toBe(false);
 });
+
+it("reports a claim no entry of the turn supports, and refuses it only where enforced", async () => {
+  const outcome = [{ id: "outcome_1", instanceId: "i", definitionId: "staff", kind: "status" as const, status: "handoff" as const }];
+  const run = (claims: unknown, enforceClaims = false) => {
+    create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Done.", prompts: {}, reviewLabels: {}, claims }) });
+    return composeProcessReply({ ...input(), turnOutcome: outcome, enforceClaims });
+  };
+  expect((await run([{ ref: "outcome_1", kind: "will_happen" }])).unsupportedClaims).toBeUndefined();
+  expect((await run([{ ref: "outcome_1", kind: "done" }])).unsupportedClaims).toBe(1);
+  expect((await run([{ ref: null, kind: "done" }])).reply).toBe("Done.");
+  await expect(run([{ ref: null, kind: "done" }], true)).rejects.toMatchObject({ code: "unsupported_claim" });
+  const request = create.mock.calls.at(-1)![0] as { instructions: string; input: string };
+  expect(JSON.parse(request.input).turnOutcome).toEqual(outcome);
+  expect(request.instructions).toContain("turnOutcome lists what this turn actually changed");
+});

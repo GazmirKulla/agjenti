@@ -18,6 +18,7 @@ import { businessTime } from "./observation";
 import { recordPresentation, definitionFor, carryRequestBoundary, transitionFactWithdrawal, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
+import { turnOutcome } from "./turn-outcome";
 import { composeProcessReply, type ReplyRetry } from "./respond";
 import { ReplyUnavailable, replyFailureCode } from "./reading-failure";
 import { turnDomains } from "./domain-list";
@@ -361,6 +362,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     && history.some(message => message.role === "assistant" && !message.author));
   const compose = async (retry?: ReplyRetry) => {
     const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.channel ?? params.source, missing, mayRemainSilent, capture: diagnostic?.capture,
+      // What this turn changed, from the state alone; a claim is refused only where the platform turned that on.
+      turnOutcome: turnOutcome(startState, state), enforceClaims: process.env.AGENT_ENFORCE_CLAIMS === "1",
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
         documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });
@@ -402,6 +405,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     else state.simulatedKnowledgeRequests = [...waiting, { id: knowledgeGap.requestId ?? randomUUID(), question: knowledgeGap.question, acknowledged: knowledgeGap.acknowledged }].slice(-20);
   }
   capabilityEvents.push(...settled.events);
+  if (composed.unsupportedClaims) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
+    ref: event.id, point: "claim_unsupported", reason: "no_turn_outcome" });
   if (composed.answerDropped) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
     ref: event.id, point: "answer_dropped", reason: "quote_not_in_message" });
   if (composed.noReply) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
