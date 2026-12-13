@@ -300,6 +300,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The asks of this message kept for real; an approval held for an open condition asks about that condition.
   const askEvents = [...expireAsks(state, env.now), ...applyAskReadings(state, askReadings, { now: env.now, turnId: event.id, quoted, waitIds: presentedWaits(state, env.now) }).events];
   for (const held of heldApprovals) notices.push({ kind: "clarify", instanceId: held.instanceId, reason: "condition_open" });
+  // A start of the staff process left out for want of the customer's own words is asked about, not passed over in
+  // silence (Barriera 37): the reply asks whether they want to talk to someone from the business.
+  if (staffStartsLeftOut) notices.push({ kind: "clarify", reason: "staff_unconfirmed" });
   const turnAskIds = (state.asks ?? []).filter(ask => ask.id.startsWith(`ask_${event.id}_`) && ask.status === "open").map(ask => ask.id);
   const capabilityEvents = processCapabilityEvents(startState, state, notices, instance => { try { return definitionFor(state, instance, env); } catch { return undefined; } });
   if (staffStartsLeftOut) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "staff_start_left_out", reason: "no_staff_need" });
@@ -341,7 +344,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   ]);
   // A reading the server refused (an identifier it did not issue, an expired or unpresented review, a quote
   // not in the message) is kept with its code, so a live refusal can be diagnosed without the trace.
-  for (const notice of notices) if (notice.kind === "clarify" && notice.reason && notice.reason !== "condition_open")
+  for (const notice of notices) if (notice.kind === "clarify" && notice.reason && notice.reason !== "condition_open" && notice.reason !== "staff_unconfirmed")
     // A candidate product held for the customer's confirmation is the rule working, not a refused reading.
     // A value that failed its field's check is left out while the rest of the reading is kept: asked again, not refused.
     capabilityEvents.push(notice.reason === "candidate_product"
