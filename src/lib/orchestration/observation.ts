@@ -3,6 +3,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { placesForModel } from "@/lib/places";
 import type { CustomerCommand, Field, Observation, Snapshot } from "./contracts";
 import { definitionFor, type Environment } from "./transition";
+import { openAsksForModel } from "./asks";
 import { observationModelSchema, observationWithVisualModelSchema, parseObservationZod } from "./observation-contract";
 
 /** The model's reading is checked against the Zod contract in observation-contract.ts. */
@@ -58,7 +59,9 @@ export function resolveObservation(observation: Observation, handles: Observatio
       default: return { ...command, instanceId: instance(command.instanceId) };
     }
   });
-  return { ...observation, commands,
+  // A reference to a wait the server did not offer is dropped, never the ask (asks.ts checks it once more).
+  const waitOf = (name: string | null) => { if (name === null) return null; try { return handles.id("wait", name); } catch { return null; } };
+  return { ...observation, commands, ...(observation.asks ? { asks: observation.asks.map(ask => ({ ...ask, waitId: waitOf(ask.waitId) })) } : {}),
     ...(observation.conditions ? { conditions: observation.conditions.map(c => ({ ...c, versionId: version(c.versionId), instanceId: c.instanceId === null ? null : instance(c.instanceId) })) } : {}),
     ...(observation.availabilityQuery ? { availabilityQuery: { ...observation.availabilityQuery, versionId: version(observation.availabilityQuery.versionId) } } : {}) };
 }
@@ -94,6 +97,8 @@ export function observationContext(state: Snapshot, env: Environment, extras?: {
     // Only when there is something to weigh: a conversation going normally carries no progress record.
     ...(extras?.progress && (extras.progress.refusedReadingsInARow || extras.progress.questionsWaitingForOwner.length) ? { progress: extras.progress } : {}),
     ...(placed ? { places: placesForModel() } : {}),
+    // The customer's open requests (asks.ts), by the server's ids: a repeat names one in sameAs, a change in supersedes.
+    ...(state.asks?.length ? { openAsks: openAsksForModel(state).map(ask => ask.waitId ? { ...ask, waitId: handles.short("wait", ask.waitId) } : ask) } : {}),
     processes: processes.map(d => ({ id: d.id, versionId: versionName(d.versionId), name: d.name, purpose: d.purpose, offerPolicy: d.offerPolicy,
         canStart: env.startableVersionIds.has(d.versionId), ...projectFields(d.fields),
         semanticConditions: d.steps.filter(s => s.kind === "semantic_condition") })),

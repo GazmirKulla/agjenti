@@ -123,12 +123,14 @@ export async function composeProcessReply(input: {
   /** Present: this is the second composition, after the server refused the first for this reason. */
   retry?: ReplyRetry;
   mayRemainSilent?: boolean;
+  /** Present: the customer's open requests (asks.ts); the reply gives each one a disposition. */
+  asks?: { id: string; kind: string; question: string; status: string }[];
   /** Present: what this turn changed (turn-outcome.ts); the reply names the entry behind each claim it makes. */
   turnOutcome?: TurnOutcomeEntry[];
   /** With turnOutcome: a reply with an unsupported claim is refused (composed once more) instead of only reported. */
   enforceClaims?: boolean;
   capture?: (stage: "raw" | "validated" | "composed", value: unknown) => void;
-}): Promise<{ reply: string; noReply?: true; answerDropped?: true; unsupportedClaims?: number; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
+}): Promise<{ reply: string; noReply?: true; answerDropped?: true; unsupportedClaims?: number; dispositions?: import("./asks").Disposition[]; morePhotosOf?: string; liveFactsUsed?: string[]; unanswered?: UnansweredReading; resumeRelevant?: boolean; targetIds: string[]; presented?: { kind: "product" | "service"; items: ReferenceProduct[] }; responseId: string; inputTokens: number; outputTokens: number }> {
   const remaining = input.deadline - Date.now();
   if (remaining < 1000 || !process.env.OPENAI_API_KEY?.trim()) throw new ReplyUnavailable("reply_unavailable");
   const notices = input.notices.map(n => {
@@ -163,14 +165,14 @@ export async function composeProcessReply(input: {
   const sendsPhotos = (policy?.productPhotos ?? "send") === "send";
   const separateAnswer = notices.some(n => n.kind === "approval" || n.kind === "question") && notices.every(n => Boolean(n.targetId));
   const spec: ReplySpec = { targets, reviews: [...reviews].map(([id, lines]) => [id, lines.map(l => l.id)]), missing: !!input.missing, resume: !!input.resume, photos: sendsPhotos, separateAnswer, mayRemainSilent: input.mayRemainSilent,
-    customerLanguage: (policy?.language ?? "customer") === "customer", firstReply: !input.resume && !input.history.some(m => m.role === "assistant"), claims: Boolean(input.turnOutcome) };
+    customerLanguage: (policy?.language ?? "customer") === "customer", firstReply: !input.resume && !input.history.some(m => m.role === "assistant"), claims: Boolean(input.turnOutcome), dispositions: Boolean(input.asks?.length) };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${spec.claims ? `\n${prompt("agjenti-i-klienteve/pjeset/pohimet")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
+    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${spec.claims ? `\n${prompt("agjenti-i-klienteve/pjeset/pohimet")}` : ""}${spec.dispositions ? `\n${prompt("agjenti-i-klienteve/pjeset/kerkesat")}` : ""}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, firstReply: Boolean(spec.firstReply), history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: readableFacts(input.state, i, input.env), pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
-      ...(input.resume ? { resume: input.resume } : {}), ...(input.turnOutcome ? { turnOutcome: input.turnOutcome } : {}) }),
+      ...(input.resume ? { resume: input.resume } : {}), ...(input.turnOutcome ? { turnOutcome: input.turnOutcome } : {}), ...(input.asks?.length ? { openAsks: input.asks } : {}) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: replyModelSchema(spec) } },
   }).catch((error: unknown) => { throw error instanceof ReplyUnavailable ? error : Object.assign(new ReplyUnavailable("reply_provider"), { cause: error }); });
   input.capture?.("raw", response.output_text);
@@ -181,6 +183,12 @@ export async function composeProcessReply(input: {
   // A sentence saying something was done needs the entry of this turn that shows it (never the model's word alone).
   const unsupported = input.turnOutcome ? unsupportedClaims(parsed.claims, input.turnOutcome) : 0;
   if (unsupported && input.enforceClaims) throw new ReplyUnavailable("unsupported_claim");
+  // Only dispositions of asks the reply was given, in a known kind; the rest are dropped (shape only).
+  const given = new Set(input.asks?.map(ask => ask.id) ?? []);
+  const dispositions = Array.isArray(parsed.dispositions) ? (parsed.dispositions as unknown[]).flatMap(value => {
+    const { askId, kind } = (value ?? {}) as Record<string, unknown>;
+    return typeof askId === "string" && given.has(askId) && (kind === "answered" || kind === "derived" || kind === "unknown" || kind === "waiting_owner") ? [{ askId, kind: kind as import("./asks").Disposition["kind"] }] : [];
+  }) : [];
   const evidence = typeof parsed.answerEvidence === "string" ? parsed.answerEvidence.trim() : "";
   // The quote is matched as the facts' quotes are (marks, case and spacing aside), never by exact characters only.
   const answer = !separateAnswer || evidence && quotes(input.message, evidence) ? parsed.answer.trim() : "";
@@ -230,7 +238,7 @@ export async function composeProcessReply(input: {
     catch (error) { throw error instanceof LiveSlotError ? new ReplyUnavailable("invalid_live_slot", /^[a-z_]{1,30}$/.test(error.message) ? error.message : undefined) : error; }
   })();
   const rendered = { ...catalog, reply: live.text };
-  return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(answerDropped ? { answerDropped: true as const } : {}), ...(unsupported ? { unsupportedClaims: unsupported } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
+  return { reply: rendered.reply, ...(noReply ? { noReply: true as const } : {}), ...(answerDropped ? { answerDropped: true as const } : {}), ...(unsupported ? { unsupportedClaims: unsupported } : {}), ...(input.asks?.length ? { dispositions } : {}), ...(morePhotosOf ? { morePhotosOf } : {}), ...(live.used.length ? { liveFactsUsed: live.used } : {}), ...(unanswered ? { unanswered } : {}), ...(resumeRelevant !== undefined ? { resumeRelevant } : {}), targetIds: targets, presented: rendered.presented, responseId: response.id,
     inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 

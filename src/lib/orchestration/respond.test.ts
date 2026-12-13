@@ -297,3 +297,14 @@ it("reports a claim no entry of the turn supports, and refuses it only where enf
   expect(JSON.parse(request.input).turnOutcome).toEqual(outcome);
   expect(request.instructions).toContain("turnOutcome lists what this turn actually changed");
 });
+
+it("gives the reply the customer's open requests and keeps only dispositions of those, in a known kind", async () => {
+  const asks = [{ id: "ask_e_1", kind: "info", question: "Garancia?", status: "open" }, { id: "ask_e_2", kind: "condition", question: "Pagesë në dorëzim", status: "open" }];
+  create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "2 vjet.", prompts: {}, reviewLabels: {},
+    dispositions: [{ askId: "ask_e_1", kind: "answered" }, { askId: "ask_e_2", kind: "invented" }, { askId: "ask_other", kind: "answered" }] }) });
+  const result = await composeProcessReply({ ...input(), asks });
+  expect(result.dispositions).toEqual([{ askId: "ask_e_1", kind: "answered" }]);
+  const request = create.mock.calls.at(-1)![0] as { instructions: string; input: string };
+  expect(JSON.parse(request.input).openAsks).toEqual(asks);
+  expect(request.instructions).toContain("openAsks lists what the customer asked");
+});

@@ -51,6 +51,8 @@ export const observationZod = z.strictObject({
     definitionId: text, versionId: text, instanceId: nullableText, stepId: text, outcome: z.enum(CONDITION_OUTCOMES), evidence: text,
   }), 64).optional(),
   commands: bounded(commandSchema, 32),
+  asks: bounded(z.strictObject({ kind: z.enum(["info", "condition", "staff", "change_after_effect", "withdrawn"]), question: text, evidence: text,
+    waitId: nullableText, sameAs: nullableText, supersedes: nullableText }), 8).optional(),
   escalation: z.strictObject({ needed: z.boolean(), reason: z.enum(ESCALATION_REASONS), severity: z.enum(ESCALATION_SEVERITIES), evidence: z.string() }).optional(),
   staffNeed: z.strictObject({ kind: z.enum(STAFF_NEEDS), evidence: z.string() }).optional(),
   interest: z.strictObject({ shown: z.boolean(), kind: z.enum(INTEREST_KINDS), summary: z.string(), evidence: z.string() }).optional(),
@@ -79,6 +81,7 @@ export function parseObservationZod(value: unknown): Observation {
     revision: v.revision, commands: v.commands as Observation["commands"], needsClarification: v.needsClarification,
     ...(conditions.length ? { conditions } : {}), ...(escalation ? { escalation } : {}), ...(staffNeed ? { staffNeed } : {}), ...(interest ? { interest } : {}),
     ...(v.closure ? { closure: v.closure } : {}),
+    ...(v.asks?.length ? { asks: v.asks } : {}),
     ...(v.availabilityQuery ? { availabilityQuery: v.availabilityQuery } : {}),
   };
 }
