@@ -16,8 +16,8 @@ export async function AccountDetails({ profileOnly = false }: { profileOnly?: bo
 
   return (
     <div className="account-page-inner account-panel">
-      <PageHeading title={profileOnly ? "Profili" : "Profili dhe cilësimet"}
-        description={profileOnly ? "Të dhënat e llogarisë me të cilën je identifikuar." : "Menaxho të dhënat dhe preferencat e llogarisë tënde."} />
+      <PageHeading title={profileOnly ? "Profili" : "Profili dhe cilësimet"} hideTitle={profileOnly}
+        description={profileOnly ? undefined : "Menaxho të dhënat dhe preferencat e llogarisë tënde."} />
       <div className="grid gap-6">
         <SettingsCard id="account-details-title" icon="customers" title="Të dhënat e llogarisë">
           <SettingsRow label="Emri">{displayName}</SettingsRow>

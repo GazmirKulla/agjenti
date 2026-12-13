@@ -38,8 +38,7 @@ export function ModulesManager({ slug, groups, provisioning }: { slug: string; g
 
   return (
     <div className="modules-page">
-      <PageHeading title="Modulet"
-        description="Zgjidh cilat seksione shfaqen në menu. Një seksion i fshehur nuk humbet të dhënat dhe Agjenti vazhdon t'i përdorë; mund ta shfaqësh sërish kur të duash." />
+      <PageHeading title="Modulet" hideTitle />
       {groups.map((group) => (
         <section key={group.title} className="modules-group" aria-labelledby={`modules-${group.title}`}>
           <div className="modules-group-head">

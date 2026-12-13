@@ -16,14 +16,26 @@ export function PageHeading({
   description,
   children,
   level = 1,
+  hideTitle = false,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   children?: React.ReactNode;
   level?: 1 | 2;
+  /** Pages the sidebar already names: the title stays for screen readers, only the actions show. */
+  hideTitle?: boolean;
 }) {
   const Heading = level === 1 ? "h1" : "h2";
+  if (hideTitle) {
+    if (!children) return <Heading className="sr-only">{title}</Heading>;
+    return (
+      <div className="page-heading is-title-hidden">
+        <Heading className="sr-only">{title}</Heading>
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="page-heading">
       <div>

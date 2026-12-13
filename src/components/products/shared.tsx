@@ -12,6 +12,7 @@ export function ProductHeading({
   back = true,
   names = { plural: "Produktet", singular: "produkt" },
   actions = "all",
+  hideTitle = false,
 }: {
   slug: string;
   title: string;
@@ -23,6 +24,8 @@ export function ProductHeading({
   names?: { plural: string; singular: string };
   /** "add": Cilësimet and the add button, beside the title (the list keeps the rest in its ⋯ menu); "none": no buttons. */
   actions?: "all" | "add" | "none";
+  /** The list, which the sidebar already names: the title stays for screen readers only. */
+  hideTitle?: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -34,7 +37,7 @@ export function ProductHeading({
             {typeof back === "object" ? back.label : names.plural}
           </BackLink>
         )}
-        <h1>{title}</h1>
+        <h1 className={hideTitle ? "sr-only" : undefined}>{title}</h1>
         {description && <p>{description}</p>}
       </div>
       {actions !== "none" && <div className="product-heading-actions">

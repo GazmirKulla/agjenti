@@ -38,7 +38,7 @@ export default async function BusinessActionsPage({
     <>
       <PageHeading
         title="Krijimi i bizneseve për klientë"
-        description="Përgatit një biznes për një klient dhe dërgoja ftesën e pronësisë me email. Seksionet e panelit menaxhohen te Modulet."
+        hideTitle
       />
       <div className="grid gap-6">
         {Object.entries(actionCatalog).filter(([key]) => key === "business.provision").map(([key, a]) => {

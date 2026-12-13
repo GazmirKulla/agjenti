@@ -28,7 +28,7 @@ export default async function Page({
     <>
       <PageHeading
         title="Katalogët"
-        description="Broshura, koleksione, lista çmimesh dhe dokumente teknike. Agjenti zgjedh materialin sipas pyetjes së klientit."
+        hideTitle
       >
         <a className="btn btn-primary" href="#catalog-create">
           Shto katalog

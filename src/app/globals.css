@@ -898,6 +898,11 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   gap: 18px;
   margin-bottom: 26px;
 }
+/* The sidebar names the page; only the page's actions show, on the right. */
+.page-heading.is-title-hidden {
+  justify-content: flex-end;
+  margin-bottom: var(--ui-gap);
+}
 .page-eyebrow {
   font-size: 13px;
   margin-bottom: 5px;
@@ -4925,11 +4930,28 @@ html:has(.native-business-content:has(.inbox-workspace)) body.min-h-screen {
 .customer-actions { display: grid; gap: 10px; }
 .customer-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .customer-actions-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
-.customer-actions .btn.customer-actions-danger-solid { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
-.customer-actions .btn.customer-actions-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, black); }
+.btn.customer-actions-danger-solid { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.btn.customer-actions-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, black); }
 .customer-actions-confirm { display: grid; gap: 10px; padding: 12px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line)); border-radius: 12px; background: var(--danger-soft); }
 .customer-actions-confirm p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink); }
 .customer-actions-error { margin: 0; color: var(--danger); font-size: 13px; }
+.customer-actions-confirm-copy { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-muted); }
+.customer-delete-head { display: flex; gap: 14px; align-items: flex-start; }
+.customer-delete-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); }
+/* A list whose rows say everything fills the width; its actions sit in a narrow last column. */
+.record-browser.no-detail { grid-template-columns: minmax(0, 1fr); }
+.row-select.row-select-static { cursor: default; }
+.record-row-actions { width: 1%; }
+.customer-row-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.customer-icon-btn { display: inline-grid; place-items: center; width: var(--ui-control-h-sm); height: var(--ui-control-h-sm); border: 0; border-radius: var(--ui-control-radius); background: transparent; color: var(--ink-muted); cursor: pointer; }
+.customer-icon-btn:hover:not(:disabled) { background: var(--surface-muted, color-mix(in srgb, var(--ink) 8%, transparent)); color: var(--ink); }
+.customer-icon-btn.is-danger { color: var(--danger); }
+.customer-icon-btn.is-danger:hover:not(:disabled) { background: var(--danger-soft); }
+.customer-icon-btn.is-warning { color: var(--warning); }
+.customer-icon-btn.is-warning:hover:not(:disabled) { background: var(--warning-soft); }
+.customer-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.customer-icon-btn:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 760px) { .customer-icon-btn { width: var(--ui-control-h); height: var(--ui-control-h); } }
 /* A channel needs the owner's attention (expired, expiring or failing). */
 .dashboard-nav { position: relative; }
 .nav-attention { width: 8px; height: 8px; margin-left: auto; border-radius: 999px; background: #d92d20; box-shadow: 0 0 0 2px var(--surface); flex-shrink: 0; }

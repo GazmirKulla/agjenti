@@ -22,7 +22,7 @@ export default async function ReportsPage({ params, searchParams }: {
   const current = report.days.slice(-range);
 
   return <>
-    <PageHeading title="Raportet" description="Si ka ecur biznesi në kanalet e lidhura, ditë pas dite.">
+    <PageHeading title="Raportet" hideTitle>
       <nav className="report-ranges" aria-label="Periudha">
         {REPORT_RANGES.map((r) => (
           <Link key={r} href={`/b/${slug}/reports?range=${r}`} className={r === range ? "is-active" : undefined}

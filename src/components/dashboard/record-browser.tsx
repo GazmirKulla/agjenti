@@ -21,8 +21,11 @@ export type BrowserRecord = {
   subtitle?: string;
   leading?: ReactNode;
   badge?: ReactNode;
-  detail: ReactNode;
+  /** Left out when the row already says everything: the list then fills the width, without a detail panel. */
+  detail?: ReactNode;
   cells?: ReactNode[];
+  /** The row's own actions (e.g. a ⋯ menu), in a last column. */
+  actions?: ReactNode;
   /** Values matched against `facets` in client-side lists. */
   facets?: Record<string, string>;
 };
@@ -167,7 +170,10 @@ export function RecordBrowser({
   }
   const active = rows.find((r) => r.id === selected) ?? rows[0];
 
-  const detailOpen = opened || (creating && !createAsModal);
+  // Without any detail the list is the whole page: rows open nothing, and there is no panel beside them.
+  const withDetail = Boolean(createForm) || records.some((r) => r.detail != null);
+  const withActions = records.some((r) => r.actions != null);
+  const detailOpen = withDetail && (opened || (creating && !createAsModal));
   useEffect(() => {
     if (!detailOpen) return;
     const key = (event: KeyboardEvent) => {
@@ -187,7 +193,7 @@ export function RecordBrowser({
       : createForm;
 
   return (
-    <div className={`record-browser ${columns ? "table-browser" : ""}${detailAsModal ? " detail-modal" : ""}${detailOpen ? " is-detail-open" : ""}`}>
+    <div className={`record-browser ${columns ? "table-browser" : ""}${detailAsModal ? " detail-modal" : ""}${detailOpen ? " is-detail-open" : ""}${withDetail ? "" : " no-detail"}`}>
       <section className="panel record-list">
         <div className="record-toolbar">
           <h2>
@@ -261,18 +267,15 @@ export function RecordBrowser({
               {rows.map((r) => (
                 <li key={r.id} className="record-card-shell">
                   {r.leading}
-                  <button type="button" className="record-card" onClick={() => open(r.id)}>
-                    <span className="record-card-copy">
-                      <strong>{r.title}</strong>
-                      {r.subtitle && <small>{r.subtitle}</small>}
-                      {r.cells?.length ? (
-                        <span className="record-card-meta">
-                          {r.cells.map((cell, i) => <span key={i}>{cell}</span>)}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="record-card-chevron" aria-hidden>›</span>
-                  </button>
+                  {withDetail ? (
+                    <button type="button" className="record-card" onClick={() => open(r.id)}>
+                      <CardCopy record={r} />
+                      <span className="record-card-chevron" aria-hidden>›</span>
+                    </button>
+                  ) : (
+                    <div className="record-card"><CardCopy record={r} /></div>
+                  )}
+                  {r.actions}
                 </li>
               ))}
             </ul>
@@ -284,6 +287,7 @@ export function RecordBrowser({
                     {columns.slice(1).map((c) => (
                       <th key={c}>{c}</th>
                     ))}
+                    {withActions && <th aria-label="Veprime" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -291,7 +295,7 @@ export function RecordBrowser({
                     <tr
                       key={r.id}
                       className={
-                        active?.id === r.id && !(creating && !createAsModal)
+                        withDetail && active?.id === r.id && !(creating && !createAsModal)
                           ? "selected"
                           : ""
                       }
@@ -299,21 +303,31 @@ export function RecordBrowser({
                       <td>
                         <div className={r.leading ? "row-select-with-leading" : undefined}>
                           {r.leading}
-                        <button
-                          type="button"
-                          className="row-select"
-                          onClick={() => open(r.id)}
-                        >
-                          <span className="row-select-copy">
-                            <strong>{r.title}</strong>
-                            <small>{r.subtitle}</small>
+                        {withDetail ? (
+                          <button
+                            type="button"
+                            className="row-select"
+                            onClick={() => open(r.id)}
+                          >
+                            <span className="row-select-copy">
+                              <strong>{r.title}</strong>
+                              <small>{r.subtitle}</small>
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="row-select row-select-static">
+                            <span className="row-select-copy">
+                              <strong>{r.title}</strong>
+                              <small>{r.subtitle}</small>
+                            </span>
                           </span>
-                        </button>
+                        )}
                         </div>
                       </td>
                       {r.cells?.map((cell, i) => (
                         <td key={i}>{cell}</td>
                       ))}
+                      {withActions && <td className="record-row-actions">{r.actions}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -421,10 +435,10 @@ export function RecordBrowser({
           </div>
         )}
       </section>
-      {detailAsModal && detailOpen ? (
+      {withDetail && detailAsModal && detailOpen ? (
         <div className="record-detail-backdrop" aria-hidden onClick={() => { setOpened(false); setCreating(false); }} />
       ) : null}
-      <section
+      {withDetail && <section
         className={["panel record-detail", detailClassName].filter(Boolean).join(" ")}
         {...(detailAsModal && detailOpen ? { role: "dialog", "aria-modal": true } : {})}
         key={
@@ -460,12 +474,26 @@ export function RecordBrowser({
             description="Zgjidh një rresht për të parë më shumë."
           />
         )}
-      </section>
+      </section>}
       {createAsModal && createForm ? (
         <Modal size="md" open={creating} onClose={() => setCreating(false)} title={createLabel}>
           {formWithClose}
         </Modal>
       ) : null}
     </div>
+  );
+}
+
+function CardCopy({ record }: { record: BrowserRecord }) {
+  return (
+    <span className="record-card-copy">
+      <strong>{record.title}</strong>
+      {record.subtitle && <small>{record.subtitle}</small>}
+      {record.cells?.length ? (
+        <span className="record-card-meta">
+          {record.cells.map((cell, i) => <span key={i}>{cell}</span>)}
+        </span>
+      ) : null}
+    </span>
   );
 }

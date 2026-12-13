@@ -428,14 +428,8 @@ export function CalendarWorkspace({
   };
   return (
     <div className="calendar-workspace">
-      <div className="page-heading">
-        <div>
-          <p className="page-eyebrow">TAKIMET E BIZNESIT</p>
-          <h1>Rezervimet</h1>
-          <p className="page-description">
-            Kërkesat që presin vendim dhe të gjitha takimet. Në kalendar kliko një orë të lirë për rezervim të ri ose tërhiq një takim për ta zhvendosur.
-          </p>
-        </div>
+      <div className="page-heading is-title-hidden">
+        <h1 className="sr-only">Rezervimet</h1>
         <button className="btn btn-primary" disabled={!bookable} onClick={() => setDialog({ kind: "new", date })}>
           + Shto rezervim
         </button>

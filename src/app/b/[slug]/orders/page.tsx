@@ -140,6 +140,7 @@ export default async function OrdersPage({
     <>
       <PageHeading
         title="Porositë"
+        hideTitle
       >
         <div className="agent-heading-actions">
           {/* Only for a business that sends orders to its website: reads them all again. */}

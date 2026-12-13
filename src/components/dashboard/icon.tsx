@@ -20,6 +20,7 @@ const paths: Record<string, string> = {
   history: "M3 10a9 9 0 1 1 2 8 M3 4v6h6 M12 7v5l3 2",
   volume: "M3 9h4l5-5v16l-5-5H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14",
   trash: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7",
+  archive: "M3 4h18v4H3z M5 8v12h14V8 M10 12h4",
   expand: "M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5",
   file: "M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8 M8 17h6",
   image: "M4 5h16v14H4z M8 15l3-3 2 2 3-3 4 4 M9 9h.01",

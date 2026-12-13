@@ -351,7 +351,7 @@ export function ServicesWorkspace({
     <>
       <PageHeading
         title="Shërbimet"
-        description="Menaxho shërbimet dhe çmimet. Aktivizo rezervimin me orar kur të nevojitet."
+        hideTitle
       >
         <button className="btn btn-primary" onClick={() => setEditor("new")}>
           + Shto shërbim

@@ -1,51 +1,66 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { manageCustomer } from "@/lib/customers/actions";
 import type { CustomerAction } from "@/lib/customers/types";
+import { Modal } from "@/components/modal/modal";
+import { Icon } from "./icon";
 
-/** Owner actions for one customer, with an explicit second step for permanent deletion. */
-export function CustomerActions({ slug, customerId, name, archived, orders }: {
+/** One customer's row actions as icons: open the conversation and, for the owner, remove or delete (with a second step). */
+export function CustomerActions({ slug, customerId, name, archived, orders, conversationHref, canManage }: {
   slug: string;
   customerId: string;
   name: string;
   archived: boolean;
   orders: number;
+  conversationHref: string;
+  canManage: boolean;
 }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const run = (action: CustomerAction) => start(async () => {
     const result = await manageCustomer(slug, customerId, action);
-    setMessage(result.error ? { text: result.error, error: true } : { text: result.success ?? "", error: false });
+    if (result.error) { setError(result.error); return; }
+    setError("");
     setConfirming(false);
-    if (!result.error) router.refresh();
+    router.refresh();
   });
+  const archiveLabel = archived ? `Rikthe ${name} në listë` : `Hiq ${name} nga lista (nuk fshin asgjë)`;
   return (
-    <div className="detail-block customer-actions">
-      <h3>Menaxho klientin</h3>
-      {message && <p role={message.error ? "alert" : "status"} className={message.error ? "customer-actions-error" : "muted-copy"}>{message.text}</p>}
-      {!confirming ? (
-        <div className="customer-actions-row">
-          {archived
-            ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => run("restore")}>Rikthe në listë</button>
-            : <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => run("archive")}>Hiq nga lista</button>}
-          <button type="button" className="btn btn-ghost customer-actions-danger" disabled={pending} onClick={() => setConfirming(true)}>Fshi përgjithmonë</button>
-        </div>
-      ) : (
-        <div className="customer-actions-confirm" role="alertdialog" aria-label={`Fshi përgjithmonë ${name}`}>
-          <p>
-            Fshi përgjithmonë <strong>{name}</strong>? Hiqen kontakti{orders ? ` dhe ${orders} porosi` : " dhe porositë e tij"}.
-            Bisedat mbeten në Inbox. Ky veprim nuk kthehet mbrapsht.
-          </p>
-          <div className="customer-actions-row">
-            <button type="button" className="btn btn-primary customer-actions-danger-solid" disabled={pending} onClick={() => run("delete")}>Po, fshije përgjithmonë</button>
-            <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setConfirming(false)}>Anulo</button>
+    <>
+      <div className="customer-row-actions">
+        <Link className="customer-icon-btn" href={conversationHref} aria-label={`Hap bisedën me ${name}`} title="Hap bisedën">
+          <Icon name="inbox" size={18} />
+        </Link>
+        {canManage && <>
+          <button type="button" className={`customer-icon-btn${archived ? "" : " is-warning"}`} disabled={pending} onClick={() => run(archived ? "restore" : "archive")}
+            aria-label={archiveLabel} title={archived ? "Rikthe në listë" : "Hiq nga lista (nuk fshin asgjë)"}>
+            <Icon name={archived ? "history" : "archive"} size={18} />
+          </button>
+          <button type="button" className="customer-icon-btn is-danger" disabled={pending} onClick={() => { setError(""); setConfirming(true); }}
+            aria-label={`Fshi përgjithmonë ${name}`} title="Fshi përgjithmonë">
+            <Icon name="trash" size={18} />
+          </button>
+        </>}
+      </div>
+      {error && !confirming && <p role="alert" className="customer-actions-error">{error}</p>}
+      {confirming && (
+        <Modal size="sm" title={`Fshi përgjithmonë ${name}?`} dismissible={!pending} onClose={() => setConfirming(false)} footer={<>
+          <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setConfirming(false)}>Anulo</button>
+          <button type="button" className="btn customer-actions-danger-solid" disabled={pending} onClick={() => run("delete")}>Po, fshije përgjithmonë</button>
+        </>}>
+          <div className="customer-delete-head">
+            <span className="customer-delete-icon" aria-hidden><Icon name="trash" size={20} /></span>
+            <p className="customer-actions-confirm-copy">
+              Hiqen kontakti{orders ? ` dhe ${orders} porosi` : " dhe porositë e tij"}. Bisedat mbeten në Inbox. Ky veprim nuk kthehet mbrapsht.
+            </p>
           </div>
-        </div>
+          {error && <p role="alert" className="customer-actions-error">{error}</p>}
+        </Modal>
       )}
-      {!archived && !confirming && <p className="muted-copy">“Hiq nga lista” nuk fshin asgjë: klienti kalon te “Të arkivuar” dhe rikthehet vetë kur bën një porosi të re.</p>}
-    </div>
+    </>
   );
 }

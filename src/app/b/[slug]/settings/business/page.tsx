@@ -44,7 +44,7 @@ export default async function SettingsPage({
     <>
       <PageHeading
         title="Emri dhe logoja"
-        description="Si shfaqet biznesi dhe a u përgjigjet Agjenti klientëve vetë."
+        hideTitle
       />
       <div className="grid gap-6">
         <SettingsCard id="settings-business-title" icon="store" title="Të dhënat e biznesit">

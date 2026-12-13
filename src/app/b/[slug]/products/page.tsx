@@ -27,6 +27,7 @@ export default async function ProductsPage({
         actions="add"
         names={data.items.names}
         title={data.items.names.plural}
+        hideTitle
       />
       <WebsiteConnection slug={slug} businessId={data.business.id} linkedCount={data.products.filter(p => fromWebsite(p) && !p.archived_at).length} />
       <ProductCatalog

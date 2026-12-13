@@ -82,7 +82,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const who = payer ? null : payerEmail ? `Paketën e menaxhon ${payerEmail}, që e paguan.` : "Paketën e menaxhon pronari që e paguan.";
 
   return <div className={s.panel}>
-    <PageHeading title="Paketa dhe pagesat" description="Paketa jote, përdorimi i përgjigjeve dhe pagesat me POK." />
+    <PageHeading title="Paketa dhe pagesat" hideTitle />
     <nav className={s.tabs} aria-label="Paketa dhe pagesat">
       {tabs.map(([id, label]) => <Link key={id} href={`${base}?tab=${id}`} aria-current={tab === id ? "page" : undefined}>{label}</Link>)}
     </nav>

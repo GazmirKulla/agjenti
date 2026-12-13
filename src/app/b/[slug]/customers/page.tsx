@@ -54,25 +54,27 @@ export default async function CustomersPage({
     (customers ?? []).length
       ? db.from("orders").select("customer_id").eq("business_id", access.business.id).in("customer_id", (customers ?? []).map((c) => c.id))
       : Promise.resolve({ data: [] as { customer_id: string }[] }),
-    // The photo lives with the channel conversation; the newest one with a photo wins.
+    // The customer's conversations, newest first: the newest opens from the row, the newest with a photo gives the photo.
     customerIds.length
       ? db.from("conversations").select("id,customer_id,participant_avatar_path,participant_avatar_checked_at").eq("business_id", access.business.id)
-          .in("customer_id", customerIds).not("participant_avatar_path", "is", null).order("last_message_at", { ascending: false, nullsFirst: false })
-      : Promise.resolve({ data: [] as { id: string; customer_id: string; participant_avatar_path: string; participant_avatar_checked_at: string | null }[] }),
+          .in("customer_id", customerIds).order("last_message_at", { ascending: false, nullsFirst: false })
+      : Promise.resolve({ data: [] as { id: string; customer_id: string; participant_avatar_path: string | null; participant_avatar_checked_at: string | null }[] }),
   ]);
   const avatarByCustomer = new Map<string, string | null>();
-  for (const row of avatarRows.data ?? []) if (!avatarByCustomer.has(row.customer_id))
-    avatarByCustomer.set(row.customer_id, participantAvatarUrl(access.business.id, row.id, row.participant_avatar_path, row.participant_avatar_checked_at));
+  const conversationByCustomer = new Map<string, string>();
+  for (const row of avatarRows.data ?? []) {
+    if (!row.customer_id) continue;
+    if (!conversationByCustomer.has(row.customer_id)) conversationByCustomer.set(row.customer_id, row.id);
+    if (row.participant_avatar_path && !avatarByCustomer.has(row.customer_id))
+      avatarByCustomer.set(row.customer_id, participantAvatarUrl(access.business.id, row.id, row.participant_avatar_path, row.participant_avatar_checked_at));
+  }
   // Only the owner (or a platform administrator) may remove or delete customers.
   const canManage = archiveReady && (access.admin || membership.data?.role === "owner");
   const ordersByCustomer = new Map<string, number>();
   for (const row of orderRows.data ?? []) ordersByCustomer.set(row.customer_id, (ordersByCustomer.get(row.customer_id) ?? 0) + 1);
   return (
     <>
-      <PageHeading
-        title="Klientët"
-        description="Klientët shtohen kur konfirmohet një porosi ose kur i shton ti nga një bisedë."
-      />
+      <PageHeading title="Klientët" hideTitle />
       {archiveReady && <nav className="customer-views" aria-label="Pamjet e klientëve">
         <Link href={`/b/${slug}/customers`} aria-current={archivedView ? undefined : "page"}>Aktivë</Link>
         <Link href={`/b/${slug}/customers?view=archived`} aria-current={archivedView ? "page" : undefined}>
@@ -102,48 +104,17 @@ export default async function CustomersPage({
           title: c.display_name || c.username || "Klient Instagram",
           subtitle: c.username ? `@${c.username}` : undefined,
           cells: [c.phone || "—", formatDate(c.created_at)],
-          detail: (
-            <>
-              <div className="detail-header">
-                <div>
-                  <h2>{c.display_name || c.username || "Klient Instagram"}</h2>
-                  <p>{c.username ? `@${c.username}` : "Instagram"}</p>
-                </div>
-                <ParticipantAvatar
-                  name={c.display_name || c.username || "K"}
-                  src={avatarByCustomer.get(c.id)}
-                />
-              </div>
-              <div className="detail-block">
-                <h3>Informacioni i kontaktit</h3>
-                <dl className="detail-fields">
-                  <div>
-                    <dt>Instagram</dt>
-                    <dd>{c.username || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Telefoni</dt>
-                    <dd>{c.phone || "Nuk është dhënë"}</dd>
-                  </div>
-                  <div>
-                    <dt>Klient që nga</dt>
-                    <dd>{formatDate(c.created_at)}</dd>
-                  </div>
-                </dl>
-              </div>
-              <Link href={`/b/${slug}/inbox`} className="soft-link">
-                Hap bisedat
-              </Link>
-              {canManage && (
-                <CustomerActions
-                  slug={slug}
-                  customerId={c.id}
-                  name={c.display_name || c.username || "Klient Instagram"}
-                  archived={archivedView}
-                  orders={ordersByCustomer.get(c.id) ?? 0}
-                />
-              )}
-            </>
+          leading: <ParticipantAvatar name={(c.display_name || c.username || "K").trim()} src={avatarByCustomer.get(c.id)} size={40} />,
+          actions: (
+            <CustomerActions
+              slug={slug}
+              customerId={c.id}
+              name={c.display_name || c.username || "Klient Instagram"}
+              archived={archivedView}
+              orders={ordersByCustomer.get(c.id) ?? 0}
+              conversationHref={conversationByCustomer.has(c.id) ? `/b/${slug}/inbox/${conversationByCustomer.get(c.id)}` : `/b/${slug}/inbox`}
+              canManage={canManage}
+            />
           ),
         }))}
       />
