@@ -11,12 +11,14 @@ import { ProductEditor } from "./editor";
 /** "Nga faqja e internetit": the owner pastes a product page link, the server
  * reads it, and the usual product form opens prefilled. Nothing is saved
  * until the owner checks it and presses save. */
-export function ProductFromWebsite({ slug, workflows, kind, fields, usage }: {
+export function ProductFromWebsite({ slug, workflows, kind, fields, usage, selling }: {
   slug: string;
   workflows: Option[];
   kind: string;
   fields: BusinessField[];
   usage: FieldUsage;
+  /** How the business sells, for the product form. */
+  selling?: import("@/lib/products/selling").Selling | null;
 }) {
   const [draft, setDraft] = useState<{ id: number; product: Partial<ProductRow> } | null>(null);
   const [message, setMessage] = useState<{ error?: string; success?: string }>({});
@@ -57,7 +59,7 @@ export function ProductFromWebsite({ slug, workflows, kind, fields, usage }: {
           </p>
         )}
       </form>
-      {draft && <ProductEditor key={draft.id} slug={slug} workflows={workflows} kind={kind} fields={fields} usage={usage} draft={draft.product} />}
+      {draft && <ProductEditor key={draft.id} slug={slug} workflows={workflows} kind={kind} fields={fields} usage={usage} draft={draft.product} selling={selling} />}
     </div>
   );
 }

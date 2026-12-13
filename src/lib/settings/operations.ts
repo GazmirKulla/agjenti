@@ -2,6 +2,8 @@ import { ITEM_KINDS } from "@/lib/items/kinds";
 import { parseBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { parseStockSettings, type StockSettings } from "@/lib/products/stock";
 import { storeStockSettings } from "@/lib/products/stock-store";
+import { parseSelling, sellingText, type Selling } from "@/lib/products/selling";
+import { readBusinessSelling, storeSelling } from "@/lib/products/selling-store";
 import { describeSync, syncLinkedProducts } from "@/lib/products/linked-sync";
 import { probeLinkedCatalog } from "@/lib/integrations/zana";
 import { moduleRegistry } from "@/lib/dashboard/modules/registry";
@@ -15,10 +17,16 @@ import { describeFulfillment, fromWebsite, fulfillmentConfigError, readFulfillme
  * after from the stored settings, and executes through the same writer as Cilësimet, only if the settings
  * did not change in between.
  */
-export const settingsOperations = ["stock.settings", "structure.fields", "structure.questions", "structure.kind", "modules.configure", "catalog.sync", "integrations.check", "fulfillment.manage"] as const;
+export const settingsOperations = ["stock.settings", "selling.settings", "structure.fields", "structure.questions", "structure.kind", "modules.configure", "catalog.sync", "integrations.check", "fulfillment.manage"] as const;
 export type SettingsOperation = (typeof settingsOperations)[number];
 export const isSettingsOperation = (key: string): key is SettingsOperation => (settingsOperations as readonly string[]).includes(key);
 
+/** Only what the owner asked for changes: a given primary or second way replaces the stored one, null or "" clears it. */
+const nextSelling = (current: Selling | null, input: Record<string, unknown>) => {
+  const next = { primary: current?.primary ?? null, secondary: current?.secondary ?? null, link: current?.link ?? null, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) } as Record<string, unknown>;
+  if (input.secondary === undefined && next.secondary === next.primary) next.secondary = null;
+  return next;
+};
 type Line = { label: string; before: string; after: string };
 export class SettingsError extends Error {}
 
@@ -47,6 +55,16 @@ export async function prepareSettingsOperation(businessId: string, key: Settings
     const before = describeFulfillment(current), after = describeFulfillment(next as FulfillmentConfig);
     if (before === after && JSON.stringify(current) === JSON.stringify(next)) throw new SettingsError("Dorëzimi dhe pagesat janë tashmë kështu.");
     return { snapshot: { fulfillment: current }, subject: "Dorëzimi dhe pagesa", lines: [{ label: "Mënyrat e dorëzimit", before, after }] };
+  }
+  if (key === "selling.settings") {
+    const { selling, read } = await readBusinessSelling(businessId);
+    if (!read) throw new SettingsError("Mënyra e shitjes nuk u lexua. Provo përsëri.");
+    const parsed = parseSelling(nextSelling(selling, input), "business");
+    if ("error" in parsed) throw new SettingsError(parsed.error);
+    const lines = [{ label: "Si shitet", before: sellingText(selling), after: sellingText(parsed.selling as Selling | null) },
+      { label: "Linku i faqes", before: selling?.link ?? "—", after: parsed.selling?.link ?? "—" }].filter(line => line.before !== line.after);
+    if (!lines.length) throw new SettingsError("Biznesi shet tashmë kështu.");
+    return { snapshot: { selling }, lines, subject: "Si shitet" };
   }
   const current = await readBusinessSettings(businessId);
   if (key === "stock.settings") {
@@ -102,6 +120,13 @@ export async function executeSettingsOperation(businessId: string, userId: strin
     const saved = await storeFulfillment(businessId, userId, { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments });
     if ("error" in saved) throw new SettingsError(saved.error);
     return { message: saved.success, path: "orders/settings" };
+  }
+  if (key === "selling.settings") {
+    const { selling, read } = await readBusinessSelling(businessId);
+    if (!read || JSON.stringify(snapshot.selling ?? null) !== JSON.stringify(selling)) throw new SettingsError("Mënyra e shitjes ndryshoi që kur u përgatit propozimi. Kërkoje përsëri.");
+    const saved = await storeSelling(businessId, userId, nextSelling(selling, input));
+    if ("error" in saved) throw new SettingsError(saved.error);
+    return { message: "Mënyra e shitjes u ruajt. Agjenti e ndjek që në mesazhin tjetër.", path: "products/structure" };
   }
   const current = await readBusinessSettings(businessId);
   const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);

@@ -77,3 +77,9 @@ it("gives the model the price the variants give the product, and a query every p
   const mixed = [{ ...variants[0], price_amount: null }, variants[1]], fixed = { ...stored, price_mode: "fixed" };
   expect(compactProduct(withEffectivePrice(fixed, mixed), productSchema(setup), mixed as never)).toMatchObject({ price_amount: 2200, price_mode: "range", price_max: 2700 });
 });
+
+it("calls a linked product's variants what its website calls them", () => {
+  const variants = [{ product_id: "p1", options: { format: "2" }, sku: null, price_amount: 1200 }];
+  expect(compactProduct(row, productSchema(setup), variants, { source: "linked", external_spec: { options: [{ key: "format", label: "Masa" }] } }).variants)
+    .toMatchObject({ shown: [{ label: "Masa: 2" }] });
+});

@@ -3,6 +3,7 @@ import { createServiceSupabase } from "@/lib/supabase/service";
 import { itemNames, itemTitles, kindInUse, profileCategory } from "./kinds";
 import { readBusinessFields } from "./fields";
 import { readStockSettings } from "@/lib/products/stock";
+import { readBusinessSelling } from "@/lib/products/selling-store";
 
 /** The business's main item kind and what it calls its items. Falls back to
  * the kind its onboarding category suggests, then to plain products. */
@@ -14,7 +15,7 @@ export const loadItemSetup = cache(async (businessId: string) => {
   // Before the product-fields migration the column is absent: keep the kind and names working.
   if (read.error) read = await db.from("businesses").select("item_kind,item_plural,item_singular,dashboard_profile").eq("id", businessId).maybeSingle() as typeof read;
   // Read on its own: before the stock migration the column is absent and the rest must still load.
-  const stockRead = await db.from("businesses").select("stock_settings").eq("id", businessId).maybeSingle();
+  const [stockRead, selling] = await Promise.all([db.from("businesses").select("stock_settings").eq("id", businessId).maybeSingle(), readBusinessSelling(businessId)]);
   const data = read.data as { item_kind?: string | null; item_plural?: string | null; item_singular?: string | null; dashboard_profile?: unknown; product_fields?: unknown } | null;
   const category = profileCategory(data?.dashboard_profile);
   const kind = kindInUse(data?.item_kind, category);
@@ -33,5 +34,7 @@ export const loadItemSetup = cache(async (businessId: string) => {
     /** How the business counts stock (defaults until the owner chooses). */
     stock: readStockSettings(stockRead.error ? null : (stockRead.data as { stock_settings?: unknown } | null)?.stock_settings),
     stockRead: !stockRead.error,
+    /** How the business sells; undefined when it could not be read, null while the owner has not chosen. */
+    selling: selling.read ? selling.selling : undefined,
   };
 });

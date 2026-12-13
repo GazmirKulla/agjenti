@@ -5,7 +5,8 @@ import type { ReferenceProduct } from "@/lib/products/entity-bridge";
 import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
-import { choiceDetails, choiceLists, variantDetails, variantPrices, type ProductVariant } from "@/lib/products/variants";
+import { effectiveSelling, readProductSelling, readSelling, sellsBy, type ProductSelling, type Selling, type SellingMode } from "@/lib/products/selling";
+import { choiceDetails, choiceLists, namedChoiceFields, variantDetails, variantPrices, type ProductVariant } from "@/lib/products/variants";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
@@ -26,6 +27,7 @@ export type GroundedRead<T> = {
 };
 /** values: what the customer can choose from; absent when the customer gives it freely. valuesTotal: how many values a long list has, also when it was shortened. */
 export type ProductPersonalization = { label: string; type: BusinessField["type"] | "date" | "file"; required: boolean; values?: string[]; valuesTotal?: number };
+export type GroundedSelling = { primary: SellingMode; secondary?: SellingMode; link?: string };
 export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** The item's own fields in words, e.g. "Sipërfaqja: 120 m²; Dhomat: 2+1". */
   details?: string;
@@ -49,14 +51,18 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   availability?: "reserved" | "rented";
   /** Only for counted stock, already limited by the business's display setting: "në gjendje", "ka mbaruar"… Never a raw count unless the business shows exact counts. */
   stock?: string;
+  /** How it is sold, when the business or the product says it: the way the agent leads to and the second one (see products/selling.ts). */
+  selling?: GroundedSelling;
   /** Present only when the owner keeps the product for information only: the agent never takes an order for it. */
   ordering?: "information_only";
   /** The product's photos in order, by their titles, e.g. "1. Kopertina: Bllokues automatik; 2. Rezistent ndaj ujit – IP67". */
   photos?: string };
 const baseProductColumns = "id,name,sku,description,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
 const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos,other_prices`;
-type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings };
-const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings };
+type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings; selling: Selling | null; sellings: Map<string, ProductSelling> };
+const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings, selling: null, sellings: new Map() };
+const groundedSelling = (selling: Selling | null): { selling?: GroundedSelling } => selling ? { selling: { primary: selling.primary,
+  ...(selling.secondary ? { secondary: selling.secondary } : {}), ...(selling.link && sellsBy(selling, "website") ? { link: selling.link } : {}) } } : {};
 type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown;
   image_url?: string | null; photos?: unknown; other_prices?: unknown };
 /** The product's prices in each other currency it has, in words: its own price or each variant's, then its extras'. */
@@ -109,6 +115,7 @@ function personalizationOf(row: { source?: string | null; external_spec?: unknow
         ...(f.type === "choice" && f.values?.length ? { values: f.values.map(v => v.name) } : {}) })),
   ];
 }
+const withServiceSelling = (row: GroundedService, extras: Extras): GroundedService => row.booking_enabled ? row : { ...row, ...groundedSelling(extras.selling) };
 /** Turns the stored kind fields, the business's own fields and the variants into words the agent can match a request against. */
 function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: string; attributes?: unknown; availability?: string }, extras: Extras = noExtras): GroundedProduct {
   // The raw count never reaches the agent: only the fact the business lets customers know.
@@ -119,25 +126,27 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const counted = { source, stock_mode, stock_quantity };
   const details = attributeDetails(item_kind ?? "product", attributes, attributeFields(extras.fields));
   const own = extras.variants.get(row.id) ?? [];
+  const choiceFields = namedChoiceFields({ source, external_spec }, extras.fields);
   // Variant rows win over the lists kept on the product; a variant without its own price
   // takes the product's price only when that is one fixed number.
-  const variants = own.length ? variantDetails(own, extras.fields, { price: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), currency: row.currency ?? "ALL" },
+  const variants = own.length ? variantDetails(own, choiceFields, { price: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), currency: row.currency ?? "ALL" },
     variant => stockFact(effectiveQuantity(counted, variant), extras.stock, row.price_unit)) : "";
   // The names the reply uses in a variant's price slot ([[price:id:name]]); the server writes the price.
-  const pricesByVariant = own.length ? variantPrices(own, extras.fields, orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode })) : {};
+  const pricesByVariant = own.length ? variantPrices(own, choiceFields, orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode })) : {};
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
   const personalization = personalizationOf({ source, external_spec, attributes }, own, extras.fields);
+  const selling = groundedSelling(effectiveSelling(extras.sellings.get(row.id) ?? null, extras.selling));
   const { other_prices, ...listed } = rest;
   // Variants with different prices: the product's one price ("from 2200 per piece") is only the cheapest, and the
   // agent quoted it for every variant (Zana Store, 2026-12-10: A3 at 2700 offered as "from 2200"). The product
   // then carries the variants' real range; each variant's own price stays in variants.
   const { price_max, ...price } = effectivePrice({ price_amount: listed.price_amount ?? null, currency: listed.currency ?? null, price_mode: listed.price_mode, price_max: listed.price_max }, own);
   const shown = own.length ? { ...listed, ...price, ...(price_max !== null || listed.price_max !== undefined ? { price_max } : {}) } : listed;
-  const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, extras.fields);
+  const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, choiceFields);
   return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(personalization.length ? { personalization } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
-    ...(agent_orders === false ? { ordering: "information_only" as const } : {}), ...(photos ? { photos } : {}) };
+    ...(selling.selling ? selling : (agent_orders === false ? { ordering: "information_only" as const } : {})), ...(photos ? { photos } : {}) };
 }
 /**
  * One product exactly as the agent reads it (the same projection as a live reply), for the owner's
@@ -169,10 +178,12 @@ async function readExtras(db: SupabaseClient, businessId: string): Promise<Extra
 }
 async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promise<Extras> {
   const variantRead = (columns: string) => db.from("product_variants").select(columns).eq("business_id", businessId).eq("is_active", true).order("position").limit(5000);
-  const [business, settings, counted] = await Promise.all([
+  const [business, settings, counted, way, ways] = await Promise.all([
     db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
     db.from("businesses").select("stock_settings").eq("id", businessId).maybeSingle(),
     variantRead("product_id,external_id,options,sku,price_amount,is_active,stock_quantity,other_prices"),
+    db.from("businesses").select("selling").eq("id", businessId).maybeSingle(),
+    db.from("products").select("id,selling").eq("business_id", businessId).eq("is_active", true).order("id").limit(1000),
   ]);
   // Before the stock migration the count column is absent: the variants are still read, without stock.
   const variants = counted.error ? await variantRead("product_id,options,sku,price_amount,is_active") : counted;
@@ -180,9 +191,16 @@ async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promis
   for (const v of (variants.error ? [] : variants.data ?? []) as unknown as (ProductVariant & { product_id: string })[])
     map.set(v.product_id, [...(map.get(v.product_id) ?? []), { external_id: v.external_id ?? null, options: v.options, sku: v.sku, price_amount: v.price_amount, is_active: v.is_active, stock_quantity: v.stock_quantity ?? null, other_prices: v.other_prices }]);
   return { fields: business.error ? [] : readBusinessFields(business.data?.product_fields), variants: map,
-    stock: settings.error ? defaultStockSettings : readStockSettings(settings.data?.stock_settings) };
+    stock: settings.error ? defaultStockSettings : readStockSettings(settings.data?.stock_settings),
+    selling: way.error ? null : readSelling(way.data?.selling),
+    sellings: new Map((ways.error ? [] : (ways.data ?? []) as { id: string; selling?: unknown }[]).flatMap(row => {
+      const own = readProductSelling(row.selling);
+      return own ? [[row.id, own] as const] : [];
+    })) };
 }
-export type GroundedService = ReferenceProduct & { description?: string; duration_minutes?: number; booking_enabled?: boolean };
+export type GroundedService = ReferenceProduct & { description?: string; duration_minutes?: number; booking_enabled?: boolean;
+  /** A service the agent does not book follows how the business sells. */
+  selling?: GroundedSelling };
 export type GroundedKnowledge = { id: string; title: string; body: string; intent_key?: string | null; updated_at?: string;
   /** Where its current value is read; the reply gets only the verified value (liveFacts), never this address. */
   live_source?: import("@/lib/knowledge/live-source-model").LiveSource | null };
@@ -220,11 +238,12 @@ export async function readBusinessGrounding(db: SupabaseClient, businessId: stri
       .eq("business_id", businessId).eq("is_active", true).order("id").limit(500) : absent,
     enabled("knowledge") ? db.from("knowledge_entries").select("id,title,body,intent_key,updated_at,live_source", { count: "exact" })
       .eq("business_id", businessId).eq("is_active", true).order("sort_order").limit(1000) : absent,
-    enabled("products") ? readExtras(db, businessId) : noExtras,
+    enabled("products") || enabled("services") ? readExtras(db, businessId) : noExtras,
   ]);
   const products = readResult<GroundedProduct>("products", businessId, p, enabled("products"));
   products.records = products.records.map(row => withItemDetails(row, extras));
   const services = readResult<GroundedService>("booking_services", businessId, s, enabled("services"));
+  services.records = services.records.map(row => withServiceSelling(row, extras));
   // A coordinator-resolved relative reference can lie outside the bounded read.
   // Fetch its current facts using the SAME active/tenant restrictions, not its
   // historical presented name/price. This never makes a partial read complete.
@@ -237,7 +256,7 @@ export async function readBusinessGrounding(db: SupabaseClient, businessId: stri
     let extra = await pinned(item.kind === "product" ? productColumns : "id,name,description,price_amount,currency,price_mode,duration_minutes,booking_enabled");
     if (extra.error && item.kind === "product") extra = await pinned(baseProductColumns);
     if (extra.error) { result.status = "unavailable"; result.reason = "reference_read_failed"; result.records = []; result.total = null; break; }
-    if (extra.data && "id" in extra.data && extra.data.id === item.id) { result.records.push((item.kind === "product" ? withItemDetails(extra.data as unknown as GroundedProduct, extras) : extra.data) as GroundedProduct & GroundedService); result.status = "partial"; result.reason = "selected_entity_outside_snapshot"; }
+    if (extra.data && "id" in extra.data && extra.data.id === item.id) { result.records.push((item.kind === "product" ? withItemDetails(extra.data as unknown as GroundedProduct, extras) : withServiceSelling(extra.data as unknown as GroundedService, extras)) as GroundedProduct & GroundedService); result.status = "partial"; result.reason = "selected_entity_outside_snapshot"; }
   }
   return { products, services,
     knowledge: readResult("knowledge_entries", businessId, k, enabled("knowledge")),

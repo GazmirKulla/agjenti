@@ -3,9 +3,10 @@ import { ActionForm } from "@/components/dashboard/action-form";
 import { ProductHeading } from "@/components/products/shared";
 import { ProductFieldsSettings } from "@/components/products/product-fields-settings";
 import { StockSettingsForm } from "@/components/products/stock-settings";
+import { SellingSettingsForm } from "@/components/products/selling-choice";
 import { AgentProductView } from "@/components/products/agent-product-view";
 import { agentProductView } from "@/lib/agents/business-grounding";
-import { saveItemSetup, saveStockSettings } from "@/lib/items/actions";
+import { saveItemSetup, saveSellingSettings, saveStockSettings } from "@/lib/items/actions";
 import { loadItemSetup } from "@/lib/items/business";
 import { ITEM_KINDS } from "@/lib/items/kinds";
 import { fieldTemplateFor } from "@/lib/items/field-templates";
@@ -16,7 +17,7 @@ import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { SettingsCard, SettingsRow } from "@/components/settings/card";
 
 /**
- * The shape of the business's products in one place: what it sells, the fields every product has,
+ * The shape of the business's products in one place: what it sells and how, the fields every product has,
  * how stock is counted, and one product exactly as the agent reads it.
  */
 export default async function ProductStructurePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -43,7 +44,7 @@ export default async function ProductStructurePage({ params }: { params: Promise
         description="Çfarë shet biznesi, të dhënat e çdo artikulli, stoku dhe si i sheh Agjenti, në një vend."
       />
       <nav className="product-structure-nav" aria-label="Seksionet e strukturës">
-        <a href="#kind">Çfarë shet</a><a href="#fields">Fushat</a><a href="#stock">Stoku</a><a href="#agent-view-title">Si e sheh Agjenti</a>{orders && <a href="#product-related-title">Porositë dhe dorëzimi</a>}
+        <a href="#kind">Çfarë shet</a><a href="#selling">Si shitet</a><a href="#fields">Fushat</a><a href="#stock">Stoku</a><a href="#agent-view-title">Si e sheh Agjenti</a>{orders && <a href="#product-related-title">Porositë dhe dorëzimi</a>}
       </nav>
       <div className="grid gap-5">
         <AgentProductView slug={slug} view={view} />
@@ -74,6 +75,9 @@ export default async function ProductStructurePage({ params }: { params: Promise
             </label>
           </div>
         </ActionForm>
+        {items.selling !== undefined
+          ? <SellingSettingsForm selling={items.selling} action={saveSellingSettings.bind(null, slug)} />
+          : <p id="selling" className="form-feedback form-feedback-error" role="alert">Mënyra e shitjes nuk u lexua. Rifresko faqen.</p>}
         <div id="fields">
           {items.fieldsRead
             ? <ProductFieldsSettings

@@ -38,9 +38,40 @@ Të hapura:
   - Një herë u la jashtë varianti “A4 – 24 copëza”.
   - “Porositë për puzzle bëhen përmes DM” iu tha klientit që ishte tashmë në DM.
   - Të dhëna në kundërshtim: te bluza fotoja është opsionale në katalog, por njohuritë thonë “dërgoni një foto të qartë”.
-- Të folurit natyrshëm (barriera, 13 dhjetor). Agjenti e kthente pyetjen në fjali (“Tarifa e dërgesës në Tiranë është…”) dhe shkruante emrin e plotë të produktit kur dihej për çfarë flitej (“Çmimi i Barrierë Parkimi është 38 euro”). U ndreq udhëzimi i përbashkët (`biseda.md`, `katalogu.md`) dhe u shtua pika “Flet natyrshëm” te testi sintetik. Pret provën me modelin real.
+- Të folurit natyrshëm (barriera, 13 dhjetor). Agjenti e kthente pyetjen në fjali (“Tarifa e dërgesës në Tiranë është…”) dhe shkruante emrin e plotë të produktit kur dihej për çfarë flitej (“Çmimi i Barrierë Parkimi është 38 euro”). U ndreq udhëzimi i përbashkët (`biseda.md`, `katalogu.md`) dhe u shtua pika “Flet natyrshëm” te testi sintetik. Prova e barrierës më 13 dhjetor në mbrëmje (2 biseda): më mirë, por jo e mbyllur. Euro u përgjigj vetëm me “38 euro.”, kurse mbeten “Tarifa e dërgesës në Tiranë është 200 Lek”, “Gjatë porosisë marrim vetëm…” dhe emri i palakuar pas parafjalës ose “ja” (“Për Barrierë Parkimi, çmimi është…”). Zana (2 biseda, 13 dhjetor 21:32): shpjegimi, të gjitha variantet, porosia në bisedë dhe printimi UV dolën mirë. Mbeten:
+  - “Po, ja një pamje tjetër” pa asnjë foto: produkti ka vetëm një foto, tashmë të dërguar.
+  - Emri i plotë dhe pyetja e përsëritur dalin ende; edhe i palakuar (“pamje tjetër e Bluza me Personazhe”).
+  - “200 lekë” (nga njohuritë) pranë “1200 Lek” (nga serveri).
+  - Ngjyrat në anglisht; “Formatet 2, 4, 6” pa thënë që janë masa.
+  - Sugjerimi rendit të katër produktet dhe nuk lidhet me klientin.
+  - Gjyqtari i testit nuk i sheh zgjedhjet që vijnë nga faqja (ngjyrat, temat) dhe i quan të pambështetura; “Flet natyrshëm” nuk i kap të gjitha rastet.
 - Kur sinkronizohet një faqe që nuk deklaron dorëzim, paneli thotë “mënyrat e tij u hoqën” edhe kur s'kishte asnjë.
 - Klienti lexon “Lek” në vend të “ALL” në çdo përgjigje (vendim i pronarit, 13 dhjetor): e shkruan serveri para dërgimit (`customerAmounts`).
+
+## Produktet: shkaqet e gjetura (13 dhjetor; vetëm shënim, nuk ndreqen tani)
+
+Vendime të pronarit:
+- Së pari “si shitet produkti”, pastaj faktet te produkti, pastaj familjet. Sinkronizimi automatik i faqes, bashkë me emrin, lihet për më vonë.
+- Produkti ka një mënyrë kryesore shitjeje dhe një të dytë opsionale (Zana: kryesore në bisedë, e dyta te faqja). Mënyrat e diskutuara: porosi në bisedë, te faqja, në dyqan, me ofertë.
+- Te “me ofertë”, stafi e merr bisedën dhe e mbyll vetë shitjen.
+- Tani gjenden shkaqet; zgjidhjet bëhen më pas.
+
+“Si shitet” është ndërtuar më 13 dhjetor (lokalisht, pa publikuar): `src/lib/products/selling.ts`, `src/lib/orchestration/selling-policy.ts`, migrimi `20261227120000_product_selling.sql`. Pa zgjedhje të pronarit asgjë nuk ndryshon. Migrimi duhet aplikuar para publikimit.
+
+Shkaqet në motor:
+1. **Emri i zgjedhjes nuk vjen nga një vend i vetëm.** Zana dërgon emrin “Masa” (`external_spec.options[].label`), por kodi i zgjedhjes është `format` për çdo produkt. `variantName` (`src/lib/products/variants.ts`) dhe `otherCurrencyDetails` (`src/lib/agents/business-grounding.ts`) e kërkojnë emrin vetëm te `businesses.product_fields`, që te Zana është bosh: Agjenti merr “format 2: 1200 ALL” dhe thotë “Formatet 2, 4, 6”. `composeSpecChoices` (`order-context.ts`) dhe `order-products.ts` e lexojnë saktë nga produkti. Prekte çdo produkt të lidhur që ka variante, kur `product_fields` nuk e ka atë emër. **Ndrequr në motor më 13 dhjetor (lokalisht, pa publikuar):** `namedChoiceFields` jep emrin nga produkti për Agjentin, Asistentin, porositë dhe panelin.
+2. **Njohuria nuk lidhet me produktin.** `knowledge_entries` nuk ka lidhje me produktin, ndaj përgjigjja e pronarit për një produkt ruhet si njohuri e përgjithshme dhe askush nuk e krahason me përshkrimin (barriera: përmasat, pesha, montimi, çmimi në euro).
+3. **Mënyra e shitjes nuk ishte e dhënë e produktit** (ndërtuar, shih më sipër; bizneset duhet ta zgjedhin). Kishte vetëm `agent_orders` (po/jo), që është “po” te të 41 produktet e paarkivuara. “Nuk shesim online” (Lende Drusore), “porositë bëhen në website” (Filiz) dhe “shërbimin e merr në dyqan” (Watchmaster) janë vetëm tekst te njohuritë ose udhëzimet.
+4. **Çmimi i shërbimit mund të kundërshtojë përshkrimin e vet.** “Ndërrim baterie” (Watchmaster) është “Sipas kërkesës”, por përshkrimi thotë 200–500 lekë.
+
+Shkaqet te faqja e Zana-s (jo në motor):
+- Ngjyrat në anglisht: faqja i ka emrat shqip (`garment_colors.name_sq`: “E bardhë”, “E zezë”) dhe i lexon, por katalogu për Agjentin dërgon `name` (“White”).
+- Materiali (dru, pambuk) lexohet, por nuk dërgohet si e dhënë më vete.
+
+Të dhëna për t'u sqaruar nga pronari:
+- Njohuria “Marrja dhe përgatitja e porosisë” thotë “formatin” edhe pse vlen dhe për bluzat.
+- barriera ka njohuri të përsëritura nga regjistrimi: tri “Produkti” dhe dy “Oferta”.
+- Watchmaster ka udhëzime për Agjentin te përshkrimi i produktit (“Mos jep çmim pa verifikuar modelin”) dhe gjendjen e çmimit e të stokut si veçori.
 
 ## Për fazën 2: Veprime (gjetur, nuk ndreqen tani)
 

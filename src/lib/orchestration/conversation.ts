@@ -10,6 +10,7 @@ import { runtimeModules, CapabilityEnforcementError } from "@/lib/capabilities/e
 import { isIsolatedExecution, recordExternalAction } from "@/lib/runtime/execution-context";
 import { modelFor } from "@/lib/ai/model-roles";
 import { readStaffRecords } from "./staff-records-read";
+import { screenSellingStarts, sellingNotices } from "./selling-policy";
 import { conversationProgress, decideEscalation, pauseForHandoff, refusedReadingsHandoff, screenStaffStarts } from "./handoff-policy";
 import { initialSnapshot, TransitionError, type InstanceStatus, type RuntimeNotice, type Snapshot, type ToolPolicy } from "./contracts";
 import { visualNodeForStep } from "./visual-definition";
@@ -215,6 +216,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // Counted only when its quote is in what the customer wrote (or said, transcribed); then the business's choice applies.
   const quoted = (quote: string) => params.message.toLocaleLowerCase().replace(/\s+/g, " ").includes(quote.toLocaleLowerCase().replace(/\s+/g, " ").trim());
   let staffStartsLeftOut = 0;
+  /** Products the customer wanted to order here that the business sells another way. */
+  let soldAnotherWay: string[] = [];
   const openRequests = await requestsRead;
   const waitingForOwner = [...(mode === "test" ? (state.simulatedKnowledgeRequests ?? []).map(request => request.question) : []),
     ...(openRequests?.offers ?? []).filter(offer => offer.waitingHere).map(offer => offer.question)];
@@ -271,7 +274,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
         responseId: interpretation.responseId, usage: { input_tokens: interpretation.inputTokens, output_tokens: interpretation.outputTokens } } });
       const observed = domains.reduce((observation, domain) => domain.observe?.(observation) ?? observation, interpretation.observation);
       // A start of the staff process needs the reading that the customer needs the staff (handoff-policy.ts).
-      const staffScreened = screenStaffStarts(observed, state, env.definitions, quoted);
+      const selling = screenSellingStarts(observed, state, env.definitions, context.products.records);
+      soldAnotherWay = selling.left;
+      if (selling.left.length) trace?.({ stage: "workflow", label: "Order start left out: the product is sold another way", data: { productIds: selling.left } });
+      const staffScreened = screenStaffStarts(selling.observation, state, env.definitions, quoted);
       // The customer's requests of this message (asks.ts), tried on a copy: an approval of a wait the customer made
       // conditional is held until the condition is settled. They are kept for real once the turn is applied.
       askReadings = staffScreened.observation.asks ?? [];
@@ -332,6 +338,12 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (decision.cause) trace?.({ stage: "workflow", label: "Escalation decided", data: { action: decision.action, cause: decision.cause, reason: decision.reason } });
   if (unhappy?.action === "handoff")
     notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer needs a person: ${unhappy.reason}. Acknowledge how they feel briefly, without arguing.)` });
+  // A product sold on the website, in the shop or with an offer: nothing started, and the staff make the offer.
+  if (soldAnotherWay.length) {
+    notices.push(...sellingNotices(soldAnotherWay, context.products.records, { wording: handoffWording ?? defaultHandoffMessage, inbox, already: notices.some(n => n.kind === "handoff") }));
+    for (const id of soldAnotherWay) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "order_start_left_out",
+      reason: `sold_by_${context.products.records.find(p => p.id === id)?.selling?.primary ?? "unknown"}` });
+  }
   // The server refused the reading of several messages in a row (barriera, 2026-12-11: the same question six times):
   // a person takes over instead of the agent asking again. The count starts over once someone has taken over.
   if (refusedReadingsHandoff(state) && inbox && !notices.some(n => n.kind === "handoff")) {

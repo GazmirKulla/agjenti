@@ -34,6 +34,7 @@ export default async function ProductDetailPage({
         orderPreview={orderPreview}
         usage={data.usage}
         delivery={data.delivery}
+        selling={data.items.selling}
         ordersWebsite={data.ordersWebsite}
       />
     );
@@ -57,6 +58,7 @@ export default async function ProductDetailPage({
         usage={data.usage}
         stock={data.items.stock}
         delivery={data.delivery}
+        selling={data.items.selling}
       />
     </>
   );

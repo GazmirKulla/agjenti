@@ -29,6 +29,10 @@ export type ProductRow = {
   availability?: "available" | "reserved" | "sold" | "rented";
   /** The product's variants (sizes, lengths…), loaded separately. */
   variants?: import("./variants").ProductVariant[];
+  /** The product's own way of selling or link; null follows the business (see selling.ts). */
+  selling?: import("./selling").ProductSelling | null;
+  /** A linked product's own choices, only as they are named (see namedChoiceFields). */
+  external_spec?: { options: { key: string; label: string }[] } | null;
   /** Counted stock (see lib/products/stock): off, tracked or unique, and the product's own count. */
   stock_mode?: import("./stock").StockMode;
   /** False when the owner keeps the product for information only. Absent before the column existed. */

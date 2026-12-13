@@ -1,4 +1,5 @@
 "use server";
+import { storeSelling } from "@/lib/products/selling-store";
 import { revalidatePath } from "next/cache";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { askFields } from "./fields";
@@ -41,6 +42,17 @@ export async function saveStockSettings(slug: string, formData: FormData) {
   if ("error" in saved) return saved;
   revalidatePath(`/b/${access.business.slug}`, "layout");
   return { success: "Cilësimet e stokut u ruajtën. Vlejnë për porositë dhe përgjigjet e reja." };
+}
+
+/** Owner or platform administrator: how the business sells (where the agent leads a customer who wants to buy). */
+export async function saveSellingSettings(slug: string, formData: FormData) {
+  const user = await getSessionUser();
+  const access = user ? await requireBusinessAccess(user.id, slug) : null;
+  if (!user || !access) return { error: "Nuk ke qasje në këtë biznes." };
+  const saved = await storeSelling(access.business.id, user.id, { primary: formData.get("selling_primary"), secondary: formData.get("selling_secondary"), link: formData.get("selling_link") });
+  if ("error" in saved) return saved;
+  revalidatePath(`/b/${access.business.slug}`, "layout");
+  return { success: "Mënyra e shitjes u ruajt. Agjenti e ndjek që në mesazhin tjetër." };
 }
 
 /** Çfarë bën Agjenti: the questions the agent asks a customer who orders. The product fields are kept as stored. */

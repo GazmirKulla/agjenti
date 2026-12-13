@@ -45,6 +45,7 @@ export const CUSTOMER_REPLY_PARTS = () => ({
   dergesa: prompt("agjenti-i-klienteve/pjeset/aftesite/dergesa"),
   disponueshmeria: prompt("agjenti-i-klienteve/pjeset/aftesite/disponueshmeria"),
   katalogu: prompt("agjenti-i-klienteve/pjeset/aftesite/katalogu"),
+  menyra_e_shitjes: prompt("agjenti-i-klienteve/pjeset/aftesite/menyra-e-shitjes"),
   porosite: prompt("agjenti-i-klienteve/pjeset/aftesite/porosite"),
 });
 /** Prompt text: prompts/agjenti-i-klienteve/pergjigja-ndaj-klientit.md */

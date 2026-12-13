@@ -11,6 +11,8 @@ import { shownFieldKeys, type FieldUsage } from "@/lib/items/field-visibility";
 import type { ProductVariant } from "@/lib/products/variants";
 import { VariantEditor } from "@/components/products/variant-editor";
 import { StockSection } from "@/components/products/stock-section";
+import { ProductSellingChoice } from "@/components/products/selling-choice";
+import { effectiveSelling, sellingText, sellsBy, type ProductSelling, type Selling } from "@/lib/products/selling";
 import { ProductDelivery } from "@/components/products/product-delivery";
 import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 import { filledFields } from "@/lib/products/readiness";
@@ -30,6 +32,7 @@ type ProductFieldValues = {
   currency?: string | null;
   is_active?: boolean;
   agent_orders?: boolean;
+  selling?: ProductSelling | null;
   fulfillment_method_ids?: string[] | null;
   attributes?: Record<string, string | number | boolean | string[]>;
   availability?: string;
@@ -77,6 +80,7 @@ export function ProductFields({
   autoSuggest = false,
   stock,
   delivery,
+  selling,
 }: {
   slug: string;
   product?: ProductFieldValues;
@@ -95,7 +99,10 @@ export function ProductFields({
   stock?: StockSettings;
   /** The business's delivery methods; with two or more the product may be limited to some of them. */
   delivery?: ProductDeliveryMethod[] | null;
+  /** How the business sells; undefined when not read: the form then leaves the choice out. */
+  selling?: Selling | null;
 }) {
+  const soldAs = effectiveSelling(product?.selling ?? null, selling ?? null);
   const kindDefinition = kind ? itemKind(kind) : null;
   const itemDefinition = kindDefinition ? { ...kindDefinition, fields: fieldsOf(kindDefinition.id, attributeFields(fields)) } : null;
   const choices = variantFields(fields);
@@ -349,9 +356,11 @@ export function ProductFields({
       )}
 
       <fieldset id="product-process" className="grid gap-3">
-        <legend className="font-semibold">Si e porosit klienti</legend>
+        <legend className="font-semibold">Si shitet dhe porositet</legend>
+        {selling !== undefined && <ProductSellingChoice slug={slug} business={selling} product={product?.selling ?? null} />}
         {delivery && <ProductDelivery slug={slug} methods={delivery} allowed={product?.fulfillment_method_ids} />}
-        <ProductBusinessWorkflow slug={slug} workflow={workflows.find(w => w.businessWorkflow)?.businessWorkflow} product={product?.id ? { ...product, id: product.id } : undefined} />
+        <ProductBusinessWorkflow slug={slug} workflow={workflows.find(w => w.businessWorkflow)?.businessWorkflow} product={product?.id ? { ...product, id: product.id } : undefined}
+          soldAnotherWay={soldAs && !sellsBy(soldAs, "chat") ? sellingText(soldAs) : undefined} />
         {itemDefinition && askFields(fields).length > 0 && <div className="grid gap-2">
           <span>Çfarë e pyet Agjenti klientin për këtë produkt <span className="muted-copy">(pas zgjedhjes, para përmbledhjes së porosisë)</span></span>
           {askFields(fields).map(field => (

@@ -24,6 +24,20 @@ export const variantFieldId = (key: string) => `variant_${key}`;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cleanValue = (value: unknown) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 60) : "";
 
+/**
+ * What each choice of a product is called. A linked product names its own choices (one website code may be "Formati" on
+ * a puzzle and "Masa" on a T-shirt), so its names win over the business's fields; any other product uses the fields.
+ * Without this the agent read the code itself: "format 2" for a T-shirt size (Zana Store, 2026-12-13).
+ */
+export function namedChoiceFields(product: { source?: string | null; external_spec?: unknown }, fields: BusinessField[]): BusinessField[] {
+  const spec = product.source === "linked" && product.external_spec && typeof product.external_spec === "object" ? product.external_spec as { options?: unknown } : null;
+  const own = (Array.isArray(spec?.options) ? spec.options as { key?: unknown; label?: unknown }[] : []).flatMap(o =>
+    typeof o?.key === "string" && typeof o.label === "string" && o.label.trim() ? [{ key: o.key, label: o.label.trim() }] : []);
+  if (!own.length) return fields;
+  return [...fields.filter(f => !own.some(o => o.key === f.key)),
+    ...own.map(o => ({ type: "select" as const, variant: true, ...fields.find(f => f.key === o.key), ...o }))];
+}
+
 /** "2; 3; 4" or "5x5 | 6x6 cm" → the separate values. A trailing unit the field already
  * names ("10x10 cm" for a field in cm) is dropped so every value is written the same way. */
 export function splitChoices(text: string, unit?: string): string[] {

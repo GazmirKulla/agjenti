@@ -38,7 +38,7 @@ const known = new Set([...Object.keys(capabilityRegistry), ...Object.keys(busine
 /** Keys the prompts name as unsupported. */
 const unsupported = ["customer.create", "lead.capture", "quote.create", "inventory.check", "back_in_stock.notify", "schedule.trigger"];
 /** Fields of the model's input whose name starts like a capability area; they are data, not capabilities. */
-const dataPaths = ["business.profile", "business.prospect", "business.fulfillment", "business.availability", "product.workflow_id", "service.booking"];
+const dataPaths = ["business.profile", "business.prospect", "business.fulfillment", "business.availability", "product.workflow_id", "service.booking", "selling.primary", "selling.secondary", "selling.link"];
 
 it("names only capabilities the registries have, and keeps the unsupported ones unsupported", () => {
   const areas = new Set([...known].map(key => key.split(".")[0]));

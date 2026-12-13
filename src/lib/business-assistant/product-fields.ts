@@ -1,7 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { loadItemSetup } from "@/lib/items/business";
 import { itemKind } from "@/lib/items/kinds";
-import { variantLabel } from "@/lib/products/variants";
+import { namedChoiceFields, variantLabel } from "@/lib/products/variants";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { orderablePrice } from "@/lib/products/pricing";
 import { standardFields } from "./product-query";
@@ -81,11 +81,19 @@ export async function readVariantsFor(businessId: string, productIds: string[]):
   return { byProduct, status: "partial" };
 }
 
+/** What the website calls the choices of each linked product; on a failed read the business's own names are used. */
+export type LinkedChoices = { source: string; external_spec: unknown };
+async function readLinkedChoices(businessId: string, productIds: string[]): Promise<Map<string, LinkedChoices>> {
+  if (!productIds.length) return new Map();
+  const { data } = await createServiceSupabase().from("products").select("id,source,external_spec").eq("business_id", businessId).eq("source", "linked").in("id", productIds);
+  return new Map(((data ?? []) as (LinkedChoices & { id: string })[]).map(p => [p.id, p]));
+}
+
 const short = (value: unknown) => typeof value === "string" && value.length > VALUE_LIMIT ? `${value.slice(0, VALUE_LIMIT)}…` : value;
 
 /** One product as the owner assistant reads it: each fact once, values keyed by field key
  * (labels are in the schema), values without a definition kept apart, variants bounded. */
-export function compactProduct(stored: Row, schema: ProductSchema, variants?: VariantRow[]): Row {
+export function compactProduct(stored: Row, schema: ProductSchema, variants?: VariantRow[], choices?: LinkedChoices): Row {
   const row = withEffectivePrice(stored, variants);
   const known = new Set(schema.fields.map(f => f.key));
   const values: Row = {}, unmapped: Row = {};
@@ -96,6 +104,7 @@ export function compactProduct(stored: Row, schema: ProductSchema, variants?: Va
   }
   const description = typeof row.description === "string" ? row.description : null;
   const businessFields = schema.fields.filter(f => f.source === "business").map(f => ({ key: f.key, label: f.label, type: f.type, ...(f.unit ? { unit: f.unit } : {}) }));
+  const named = choices ? namedChoiceFields(choices, businessFields) : businessFields;
   const compact: Row = {};
   for (const key of ["id", "name", "sku", "image_url", "price_amount", "price_mode", "price_max", "price_unit", "currency", "is_active", "archived_at", "availability",
     "item_kind", "updated_at"]) if (row[key] !== undefined && row[key] !== null) compact[key] = row[key];
@@ -104,7 +113,7 @@ export function compactProduct(stored: Row, schema: ProductSchema, variants?: Va
   if (Object.keys(unmapped).length) compact.unmappedValues = unmapped;
   if (variants?.length) compact.variants = {
     total: variants.length,
-    shown: variants.slice(0, VARIANTS_SHOWN).map(v => ({ label: variantLabel(v.options, businessFields), ...(v.sku ? { sku: v.sku } : {}), ...(v.price_amount !== null ? { price_amount: v.price_amount } : {}) })),
+    shown: variants.slice(0, VARIANTS_SHOWN).map(v => ({ label: variantLabel(v.options, named), ...(v.sku ? { sku: v.sku } : {}), ...(v.price_amount !== null ? { price_amount: v.price_amount } : {}) })),
   };
   return compact;
 }
@@ -178,6 +187,7 @@ const VARIANT_SCAN_LIMIT = 20000;
 export async function describeProducts(businessId: string, setup: ProductSetup, rows: Row[], budget = PRODUCT_CONTEXT_BUDGET) {
   const schema = productSchema(setup, rows.map(r => typeof r.item_kind === "string" ? r.item_kind : "product"));
   const variants = await readVariantsFor(businessId, rows.map(r => String(r.id)));
-  const fitted = fitRows(rows.map(r => compactProduct(r, schema, variants.byProduct.get(String(r.id)))), budget);
+  const choices = await readLinkedChoices(businessId, [...variants.byProduct.keys()]);
+  const fitted = fitRows(rows.map(r => compactProduct(r, schema, variants.byProduct.get(String(r.id)), choices.get(String(r.id)))), budget);
   return { schema, variants: variants.status, rows: fitted.rows, cut: fitted.cut };
 }

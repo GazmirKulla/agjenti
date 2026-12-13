@@ -256,9 +256,38 @@ describe("what the customer chooses or gives besides the variants", () => {
     expect(product.personalization).toEqual([{ label: "Motivi", type: "select", required: false, values: ["Deti", "Mali"] }, { label: "Teksti", type: "text", required: true }]);
   });
 
+  it("calls a linked product's variants what the website calls them, also when another product uses the same code", async () => {
+    const variants = [{ product_id: "p1", external_id: "2", options: { format: "2" }, sku: null, price_amount: 1200, other_prices: { EUR: 13 }, is_active: true }];
+    const named = (label: string, fields: unknown[] = []) => readOne({ source: "linked", currency: "ALL", external_spec: { version: 2, addons: [], fields: [],
+      options: [{ key: "format", label, required: true, affectsPrice: true, values: [{ id: "2", name: "2" }] }] } }, fields, variants);
+    expect(await named("Masa")).toMatchObject({ variants: "Masa 2: 1200 ALL", otherCurrencies: "EUR: Masa 2: 13", variantPrices: { "2": 1200 } });
+    expect((await named("Formati")).variants).toBe("Formati 2: 1200 ALL");
+    expect((await named("Masa", [{ key: "format", label: "Formati", type: "select", variant: true, options: ["2"] }])).variants).toBe("Masa 2: 1200 ALL");
+  });
+
   it("reads a manual product's customer questions the owner turned on for it, and nothing for a plain product", async () => {
     const fields = [{ key: "shiriti", label: "Shiriti", type: "select", ask: true, options: ["I kuq", "I bardhë"] }, { key: "kartolina", label: "Teksti i kartolinës", type: "text", ask: true }];
     expect((await readOne({ source: "manual", attributes: { shiriti: true } }, fields)).personalization).toEqual([{ label: "Shiriti", type: "select", required: true, values: ["I kuq", "I bardhë"] }]);
     expect(await readOne({ source: "manual" }, fields)).not.toHaveProperty("personalization");
   });
+});
+
+it("says how each product and unbooked service is sold: its own way, else the business's", async () => {
+  const product = (id: string, selling: unknown = null) => ({ id, name: id, price_amount: 10, price_mode: "fixed", currency: "EUR", item_kind: "product", attributes: {}, agent_orders: false, selling });
+  const tables: Record<string, unknown> = {
+    products: { data: [product("inherits"), product("own", { primary: "chat", secondary: "website", link: "https://dyqani.test/own" }), product("link", { primary: null, link: "https://dyqani.test/link" })], count: 3, error: null },
+    businesses: { data: { product_fields: [], selling: { primary: "website", secondary: "shop", link: "https://dyqani.test/" } }, error: null }, product_variants: { data: [], error: null },
+    booking_services: { data: [{ id: "s1", name: "Riparim", booking_enabled: false }, { id: "s2", name: "Takim", booking_enabled: true }], count: 2, error: null },
+  };
+  const from = (table: string) => {
+    const query: Record<string, unknown> = {};
+    Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query, limit: async () => tables[table], maybeSingle: async () => tables[table] });
+    return query;
+  };
+  const read = await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products", "services"]);
+  expect(read.products.records.map(p => p.selling)).toEqual([{ primary: "website", secondary: "shop", link: "https://dyqani.test/" },
+    { primary: "chat", secondary: "website", link: "https://dyqani.test/own" }, { primary: "website", secondary: "shop", link: "https://dyqani.test/link" }]);
+  // The way says it all: "information only" would tell the reply to offer the staff instead.
+  expect(read.products.records.every(p => p.ordering === undefined)).toBe(true);
+  expect(read.services.records.map(s => s.selling?.primary)).toEqual(["website", undefined]);
 });

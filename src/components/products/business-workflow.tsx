@@ -5,11 +5,15 @@ import type { BusinessWorkflow } from "@/lib/workflows/visual/business-workflow"
  * In the product form: in one line, whether the agent takes this product's orders, and where everything else
  * it does is shown (Sjellja). Bookings and other capabilities do not belong to a product.
  */
-export function ProductBusinessWorkflow({ slug, workflow, product }: {
+export function ProductBusinessWorkflow({ slug, workflow, product, soldAnotherWay }: {
   slug: string;
   workflow?: BusinessWorkflow | null;
   product?: { id: string; agent_orders?: boolean };
+  /** How it is sold, as saved, when that is not in the conversation. */
+  soldAnotherWay?: string;
 }) {
+  if (soldAnotherWay)
+    return <p className="product-process-line"><span aria-hidden>○</span><span><strong>Shitet: {soldAnotherWay.toLowerCase()}.</strong> Agjenti e prezanton, por nuk merr porosi për të në bisedë.</span></p>;
   if (product?.agent_orders === false)
     return <p className="product-process-line"><span aria-hidden>○</span><span><strong>Vetëm për informim.</strong> Agjenti e prezanton, por nuk merr porosi për të.</span></p>;
   const orders = workflow?.automatic?.readiness.find(r => r.capability === "orders");

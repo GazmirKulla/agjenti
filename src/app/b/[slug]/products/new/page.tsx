@@ -60,9 +60,10 @@ export default async function NewProductPage({
           usage={data.usage}
           stock={data.items.stock}
           delivery={data.delivery}
+          selling={data.items.selling}
         />
       ) : method === "website" ? (
-        <ProductFromWebsite slug={slug} workflows={data.workflows} kind={data.items.kind.id} fields={data.items.fields} usage={data.usage} />
+        <ProductFromWebsite slug={slug} workflows={data.workflows} kind={data.items.kind.id} fields={data.items.fields} usage={data.usage} selling={data.items.selling} />
       ) : (
         <div className="products-workspace">
           <ProductIntake

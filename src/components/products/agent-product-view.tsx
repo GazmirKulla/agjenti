@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sellingText } from "@/lib/products/selling";
 import type { GroundedProduct } from "@/lib/agents/business-grounding";
 
 /**
@@ -18,6 +19,7 @@ export function AgentProductView({ slug, view }: { slug: string; view: { product
     ["Të dhënat", product.details, "Pa të dhëna nga fushat e tua."],
     ["Variantet", product.variants ?? product.choices, "Pa variante ose zgjedhje."],
     ["Personalizimi", product.personalization?.map(item => `${item.label}${item.required ? "" : " (opsionale)"}${item.values ? `: ${item.values.join(", ")}` : ""}`).join("; "), "Klienti nuk zgjedh ose nuk jep gjë tjetër për këtë produkt."],
+    ["Si shitet", product.selling ? sellingText({ primary: product.selling.primary, secondary: product.selling.secondary ?? null }) : undefined, "Nuk është caktuar: zgjidhe më poshtë, te “Si shitet”."],
     ["Gjendja", product.stock, "Stoku nuk ndiqet: Agjenti nuk flet për sasi."],
   ];
   return (

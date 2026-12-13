@@ -19,6 +19,8 @@ export type ReadinessInput = ProductPrice & {
   workflow: boolean;
   /** The owner keeps the product for information only: no order process is needed. */
   informationOnly?: boolean;
+  /** How it is sold, in words, when that is not in the conversation: no order process is needed. */
+  soldAnotherWay?: string;
   active: boolean;
   archived?: boolean;
   availability?: string | null;
@@ -36,7 +38,10 @@ export function productReadiness(p: ReadinessInput): ReadinessItem[] {
       anchor: "product-details", hint: "Agjenti i tregon dhe kërkon sipas tyre, p.sh. masa ose mosha." }] : []),
     { key: "photo", label: "Foto", done: Boolean(p.image?.trim()), optional: true, anchor: "product-photo",
       hint: "Agjenti e dërgon pas përgjigjes kur e sugjeron produktin." },
-    p.informationOnly
+    p.soldAnotherWay
+      ? { key: "workflow", label: `Shitet: ${p.soldAnotherWay.toLowerCase()}`, done: true, optional: false, anchor: "product-process",
+        hint: "Agjenti e prezanton dhe e çon klientin atje; nuk merr porosi në bisedë." }
+      : p.informationOnly
       ? { key: "workflow", label: "Vetëm për informim", done: true, optional: false, anchor: "product-process",
         hint: "Agjenti e prezanton produktin, por nuk merr porosi për të." }
       : { key: "workflow", label: "Procesi i porosisë", done: p.workflow, optional: false, anchor: "product-process",

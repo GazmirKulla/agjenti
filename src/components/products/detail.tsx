@@ -7,6 +7,8 @@ import { catalogStatus, productMoney, productPriceText, type Option, type Produc
 import { readOtherPrices } from "@/lib/currency/other-prices";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { priceModeLabels } from "@/lib/products/pricing";
+import { effectiveSelling, sellingText, sellsBy, type Selling } from "@/lib/products/selling";
+import { namedChoiceFields } from "@/lib/products/variants";
 import { usePageAssistantContext } from "@/components/business-assistant/workspace";
 import { useManualOperation } from "@/components/dashboard/operation-button";
 import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
@@ -33,7 +35,7 @@ type Tab = "overview" | "variants" | "stock" | "media" | "workflow";
 /** The product page in view mode: a header with name, status, «Përditëso» and a menu; tabs; the product itself
  * first (photo, price, description) with what is not shown elsewhere; the key data as label–value rows; and
  * on «Procesi» how the agent takes its order. "Përditëso" opens the existing form (`?edit=1`). */
-export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null, ordersWebsite = null }: {
+export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null, ordersWebsite = null, selling }: {
   slug: string;
   product: ProductRow;
   workflows: Option[];
@@ -51,6 +53,8 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   delivery?: import("@/lib/fulfillment/model").ProductDeliveryMethod[] | null;
   /** The website the orders go to (its host): it then delivers them, whatever this product's methods. */
   ordersWebsite?: string | null;
+  /** How the business sells; the product follows it or has its own way. */
+  selling?: Selling | null;
 }) {
   usePageAssistantContext({ entityType: "product", entityId: product.id, selectionLabel: product.name });
   const [tab, setTab] = useState<Tab>("overview");
@@ -61,7 +65,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   const status = catalogStatus(product);
   const kindId = product.item_kind ?? kind ?? "product";
   const extra = attributeFields(fields);
-  const choices = variantFields(fields);
+  const choices = variantFields(namedChoiceFields(product, fields));
   const variants = product.variants ?? [];
   const activeVariants = variants.filter(v => v.is_active).length;
   const businessWorkflow = workflows.find(w => w.businessWorkflow)?.businessWorkflow;
@@ -78,12 +82,14 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   });
   const label = (options: Record<string, string>) =>
     Object.entries(options).map(([key, value]) => `${choices.find(f => f.key === key)?.label ?? key}: ${value}`).join(" · ");
+  const soldAs = effectiveSelling(product.selling ?? null, selling ?? null);
+  const soldAnotherWay = soldAs && !sellsBy(soldAs, "chat") ? sellingText(soldAs) : undefined;
   const photos = productPhotos(product);
   const readiness = productReadiness({ ...product, name: product.name, description: product.description, image: product.image_url,
     details: filledFields(fieldsOf(kindId, extra).map(f => f.key), values),
     // The agent's own process takes every public product's orders; no workflow is linked to a product.
     workflow: true,
-    informationOnly: product.agent_orders === false,
+    informationOnly: product.agent_orders === false, soldAnotherWay,
     active: product.is_active, archived: Boolean(product.archived_at), availability: product.availability });
 
   const archive = useManualOperation(slug, product.archived_at ? "product.restore" : "product.archive");
@@ -119,7 +125,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
     : "Me çdo mënyrë të biznesit";
   const preview = (
     <OrderPreviewPanel slug={slug} productId={product.id} state={orderPreview} currency={product.currency}
-      editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} stock={stock} />} />
+      editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} stock={stock} selling={selling} />} />
   );
   return (
     <div className="product-detail">
@@ -173,7 +179,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
               {(variants.length > 0 || choices.length > 0) && <div><Icon name="products" size={18} /><dt>Variantet</dt>
                 <dd>{variants.length ? (activeVariants === variants.length ? variants.length : `${activeVariants} nga ${variants.length}`) : "Asnjë"}</dd></div>}
               {stockSummary && <div><Icon name="reports" size={18} /><dt>Gjendja</dt><dd>{stockSummary}</dd></div>}
-              <div><Icon name="cart" size={18} /><dt>Porositë nga Agjenti</dt><dd>{product.agent_orders === false ? "Vetëm për informim" : inCatalog ? "Po" : "Pasi publikohet"}</dd></div>
+              <div><Icon name="cart" size={18} /><dt>{soldAs ? "Si shitet" : "Porositë nga Agjenti"}</dt><dd>{soldAs ? sellingText(soldAs) : product.agent_orders === false ? "Vetëm për informim" : inCatalog ? "Po" : "Pasi publikohet"}</dd></div>
               {ordersWebsite ? <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>Nga webi</dd></div>
                 : activeMethods.length > 1 && <div><Icon name="car" size={18} /><dt>Dorëzimi</dt><dd>{deliveryText}</dd></div>}
             </dl>
@@ -311,7 +317,9 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
               <Link className="btn btn-ghost" href={edit("#product-process")}><Icon name="edit" size={15} /> Ndrysho</Link>
             </div>
             <dl className="product-detail-rows">
-              <div><dt>Agjenti</dt><dd>{product.agent_orders === false
+              {soldAs && <div><dt>Si shitet</dt><dd>{sellingText(soldAs)}<small>{product.selling?.primary ? "Vetëm ky produkt." : "Si i gjithë biznesi."}</small></dd></div>}
+              <div><dt>Agjenti</dt><dd>{soldAnotherWay ? <>Nuk merr porosi në bisedë<small>E prezanton dhe e çon klientin atje ku shitet.</small></>
+                : product.agent_orders === false
                 ? <>Vetëm për informim<small>E prezanton produktin, por nuk merr porosi për të.</small></>
                 : ordersCapability && !ordersCapability.ready ? <>Nuk merr porosi ende<small>{ordersCapability.reason}</small></>
                 : inCatalog ? "Merr porosi dhe e konfirmon me klientin para se ta ruajë" : <>Merr porosi pasi produkti publikohet<small>Tani është {STATUS_LABEL[status]?.toLowerCase() ?? status}.</small></>}</dd></div>

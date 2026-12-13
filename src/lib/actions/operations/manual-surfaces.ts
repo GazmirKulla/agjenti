@@ -113,6 +113,7 @@ export const manualSurfaces = {
   "src/lib/customers/actions.ts#manageCustomer": {"exception": "Removing or permanently deleting customer records is an owner decision about personal data, not an assistant action."},
   "src/lib/items/actions.ts#saveItemSetup": {"operation": "structure.kind"},
   "src/lib/items/actions.ts#saveStockSettings": {"operation": "stock.settings"},
+  "src/lib/items/actions.ts#saveSellingSettings": {"operation": "selling.settings"},
   "src/lib/settings/fulfillment-actions.ts#saveFulfillment": {"operation": "fulfillment.manage"},
   "src/lib/settings/fulfillment-actions.ts#proposeFulfillment": {"exception": "Read-only: reads the business's active knowledge for its delivery and payment rules and returns a draft for the editor, each item with a quote checked in the knowledge; nothing is saved until the owner presses Ruaj."},
   "src/lib/items/actions.ts#saveProductFields": {"operation": "structure.fields"},

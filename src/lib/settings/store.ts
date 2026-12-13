@@ -4,6 +4,7 @@ import { fromWebsite, fulfillmentConfigError, readFulfillmentConfig, readOrdersW
 import { ITEM_KINDS } from "@/lib/items/kinds";
 import { storeProductFields } from "@/lib/items/fields-store";
 import { askFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
+import { readBusinessSelling } from "@/lib/products/selling-store";
 import { readStockSettings, type StockSettings } from "@/lib/products/stock";
 import { loadAllowedModules } from "@/lib/dashboard/modules/entitlements";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
@@ -139,13 +140,14 @@ export async function storeModules(businessId: string, userId: string, selected:
 /** What the Assistant reads about the settings: the stored values and which channels and catalog are connected. Never a credential. */
 export async function settingsContext(businessId: string, allowedModules?: string[]) {
   const db = createServiceSupabase();
-  const [settings, website, instagram, whatsapp] = await Promise.all([
+  const [settings, website, instagram, whatsapp, selling] = await Promise.all([
     readBusinessSettings(businessId, allowedModules),
     db.from("integrations").select("catalog_url,status").eq("business_id", businessId).eq("kind", "http").maybeSingle(),
     db.from("instagram_connections").select("status").eq("business_id", businessId).maybeSingle(),
     db.from("whatsapp_connections").select("status").eq("business_id", businessId).maybeSingle(),
+    readBusinessSelling(businessId),
   ]);
-  return { ...settings, integrations: {
+  return { ...settings, selling: selling.read ? selling.selling ?? "not_chosen" : "unverified", integrations: {
     website: website.error ? "unverified" : website.data?.catalog_url ? { connected: true, host: new URL(website.data.catalog_url).hostname, status: website.data.status ?? null } : { connected: false },
     instagram: instagram.error ? "unverified" : instagram.data?.status ?? "not_connected",
     whatsapp: whatsapp.error ? "unverified" : whatsapp.data?.status ?? "not_connected",

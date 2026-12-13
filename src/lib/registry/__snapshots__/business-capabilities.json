@@ -125,6 +125,16 @@
       ],
       "description": "The business's stock rules (Produktet → Cilësimet → Stoku). deduct: when an order takes stock: confirmed (when the order is confirmed), accepted (when the order is accepted), manual (orders never change counts). display: what the customer agent tells customers: availability (only in stock / out of stock), low (also 'few left' when low), exact (the exact count). defaultMode: how a new product starts: off (stock not tracked), tracked, unique (one-of-a-kind piece). lowThreshold: count at or below which stock is 'low' (1–1000). Send only the rules the owner asked to change. Never changes a product's count."
     },
+    "selling.settings": {
+      "title": "Ndrysho si shitet",
+      "module": "products",
+      "fields": [
+        "primary",
+        "secondary",
+        "link"
+      ],
+      "description": "How the whole business sells its products (Produktet → Cilësimet → Si shitet), which decides where the customer agent leads a customer who wants to buy: primary is one of chat (the agent takes the order in the conversation), website (the customer orders on the business's website), shop (the customer buys at the shop), quote (the staff take over and make an offer). secondary is another of them, or null for none. link is the https address of the website's shop (optional). Omit what the owner did not ask to change. Without chat the agent takes no orders. A single product's own way is set by the owner in the product's form."
+    },
     "structure.fields": {
       "title": "Ndrysho fushat e produkteve",
       "module": "products",
@@ -524,6 +534,7 @@
     "assistant.knowledge.delete",
     "assistant.agent.behavior",
     "assistant.stock.settings",
+    "assistant.selling.settings",
     "assistant.structure.fields",
     "assistant.structure.questions",
     "assistant.structure.kind",
@@ -1228,6 +1239,24 @@
       "agent": "assistant",
       "module": "products",
       "label": "Ndrysho rregullat e stokut",
+      "entry": "requested",
+      "exits": {
+        "proposed": "neutral",
+        "answered": "neutral",
+        "clarified": "neutral",
+        "refused": "failure",
+        "failed": "failure",
+        "executed": "success",
+        "execution_failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/tracking/assistant-events.ts"
+      ]
+    },
+    "assistant.selling.settings": {
+      "agent": "assistant",
+      "module": "products",
+      "label": "Ndrysho si shitet",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

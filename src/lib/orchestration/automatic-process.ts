@@ -41,7 +41,7 @@ export function automaticReadiness(facts: Facts): AutomaticReadiness[] {
   return [
     { capability: "orders",
       ...(!allowed(modules, "products", "orders") ? { ready: false, reason: "Ndiz Produktet dhe Porositë." }
-        : !facts.orderableProducts ? { ready: false, reason: "Shto të paktën një produkt aktiv me çmim të caktuar, ose me variante me çmim, që nuk është vetëm për informim." }
+        : !facts.orderableProducts ? { ready: false, reason: "Shto të paktën një produkt aktiv me çmim të caktuar, ose me variante me çmim, që shitet në bisedë (Produktet → Cilësimet → Si shitet)." }
         : facts.agentOrders === false ? { ready: false, reason: "Porositë janë të fikura: Agjenti u jep klientëve vetëm informacion për produktet. Ndizi te Kanalet → Agjenti merr porosi." }
         : facts.localOrders === false ? { ready: true, reason: "Agjenti mbledh kërkesën dhe konfirmimin e klientit; stafi e regjistron porosinë nga biseda." }
         : { ready: true, reason: "Agjenti merr porosi për produktet aktive." }) },

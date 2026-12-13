@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
-import { variantLabel } from "@/lib/products/variants";
+import { namedChoiceFields, variantLabel } from "@/lib/products/variants";
 import { orderablePrice } from "@/lib/products/pricing";
 import { productCurrencies, unitPriceIn, type OtherPrices } from "@/lib/currency/other-prices";
 import type { LinkedAddon, LinkedField, LinkedOption, LinkedSpec } from "@/lib/integrations/linked-catalog";
@@ -54,7 +54,7 @@ export async function loadOrderProducts(db: SupabaseClient, businessId: string, 
     const base = orderablePrice(p);
     // A linked product names its choices the way the website does ("Formati: A4").
     const spec = p.source === "linked" && p.external_spec ? (p.external_spec as LinkedSpec) : null;
-    const labels = spec ? spec.options.map((o) => ({ key: o.key, label: o.label, type: "text" as const })) : fields;
+    const labels = namedChoiceFields(p, fields);
     const pricing = { currency: p.currency, basePrice: base, otherPrices: p.other_prices };
     const mine = variants.filter((v) => v.product_id === p.id);
     const others = productCurrencies(pricing, mine).slice(1);

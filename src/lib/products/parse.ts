@@ -3,6 +3,7 @@ import { askFields, attributeFields, variantFields, type BusinessField } from "@
 import { MAX_CHOICES, parseVariants, splitChoices, type ProductVariant } from "./variants";
 import { MAX_PRICE, priceMode, type PriceMode } from "./pricing";
 import { parseStockQuantity, stockModes, type StockMode } from "./stock";
+import { parseSelling, type ProductSelling } from "./selling";
 import { parseProductPhotos, type ProductPhoto } from "./photos";
 
 export type ParsedProductFields = {
@@ -35,6 +36,8 @@ export type ParsedProductFields = {
   /** The delivery methods the product allows: null for every method, undefined when the form does not carry the
    * choice (keep what is stored). The ids are checked against the business's methods when saving. */
   fulfillmentMethodIds?: string[] | null;
+  /** How the product is sold when it differs from the business; null follows it, undefined when the form does not carry it. */
+  selling?: ProductSelling | null;
 };
 export type ParsedStock = { mode: StockMode; quantity: number | null; variants: { options: Record<string, string>; quantity: number | null }[] };
 
@@ -153,6 +156,9 @@ export function parseProductForm(
       return { error: "Vendos çmimin e produktit, ose çmimin e çdo varianti në shitje." };
   }
 
+  const selling = form.has("selling_shown") ? parseSelling({ primary: form.get("selling_primary"), secondary: form.get("selling_secondary"), link: form.get("selling_link") }, "product") : null;
+  if (selling && "error" in selling) return selling;
+
   return {
     name,
     description,
@@ -171,6 +177,7 @@ export function parseProductForm(
     availability,
     variants,
     stock: stock.stock,
+    ...(selling ? { selling: selling.selling } : {}),
     ...(form.has("fulfillment_shown") ? { fulfillmentMethodIds: form.get("fulfillment_scope") === "some" ? form.getAll("fulfillment_method").map(String) : null } : {}),
   };
 }
