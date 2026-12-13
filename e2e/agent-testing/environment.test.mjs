@@ -93,18 +93,21 @@ test('production addresses, keys and settings are refused', () => {
 test('a snapshot travels from source to test: complete, sanitised, and without touching the source', () => {
   const before_ = digest(source);
   assert.deepEqual(undecidedTables(readConfiguration(inSource, SOURCE.business).businessTables), []);
-  const snapshot = exportSnapshot(inSource, SOURCE.business);
-  assert.equal(exportSnapshot(inSource, SOURCE.business).hash, snapshot.hash, 'the same configuration has the same hash');
+  const snapshot = exportSnapshot(inSource, SOURCE.business, { customer: 'model-customer', assistant: 'model-assistant', utility: 'model-utility' });
+  assert.equal(exportSnapshot(inSource, SOURCE.business, snapshot.models).hash, snapshot.hash, 'the same configuration has the same hash');
   assert.throws(() => importSnapshot(target, snapshot), /snapshot_review_required/);
   const imported = importSnapshot(target, snapshot, { approvedHash: snapshot.hash });
+  // The application under test chooses its model as everywhere: the business's group, or the platform's.
+  assert.equal(query(target, `select customer_model||' '||utility_model from model_tiers where id=coalesce((select model_tier from businesses where id='${imported.businessId}'),(select model_tier from app_settings));`), 'model-customer model-utility');
   assert.ok(Object.values(snapshot.tables).filter(rows => rows.length).length >= 15, 'the fixture fills the copied tables');
 
   // Nothing private anywhere in the test database, whichever table a trigger may have written it to.
   const everything = query(target, query(target, "select string_agg(format('select coalesce(string_agg(x::text, %L), %L) from %I.%I x', E'\\n', '', schemaname, tablename), ' union all ') from pg_tables where schemaname in ('public','auth','storage','realtime');"));
   for (const value of [...PRIVATE, ...Object.values(SOURCE)]) assert.ok(!everything.includes(value), value);
-  for (const table of ['customers', 'conversations', 'messages', 'orders', 'integrations', 'agent_training_memories', 'business_learning_runs', 'ai_usage_daily', 'capability_events'])
+  for (const table of ['customers', 'conversations', 'messages', 'orders', 'integrations', 'business_learning_runs', 'ai_usage_daily', 'capability_events'])
     assert.equal(query(target, `select count(*) from ${table};`), '0', table);
-  assert.ok(snapshot.omitted.some(item => item.at.startsWith('integrations')) && snapshot.omitted.some(item => item.at.startsWith('agent_training_memories')));
+  assert.ok(snapshot.omitted.some(item => item.at.startsWith('integrations')));
+  assert.equal(query(target, 'select instruction from agent_training_memories;'), 'Shkruaj shkurt', 'what the owner taught the agent goes with it; a reader approves the words');
 
   // The published process still points to the copied service, and to its own nodes.
   const flow = JSON.parse(query(target, 'select graph from visual_workflow_versions;'));

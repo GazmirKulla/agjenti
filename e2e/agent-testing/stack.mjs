@@ -53,7 +53,7 @@ export async function startStack(environment, { model, forward, panel }) {
   const { directory, testRunId, secret } = environment;
   const children = new Set(), servers = [], refused = [];
   /** What the outside world was asked to do. `fault` decides how the next send ends. */
-  const provider = { sends: [], calls: [], errors: [], fault: null, calendar: new Map() };
+  const provider = { sends: [], calls: [], errors: [], fault: null, calendar: new Map(), accounts: new Map() };
   const session = panel && { access_token: runKey('authenticated', testRunId, secret), token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'none',
     user: { id: panel.userId, aud: 'authenticated', role: 'authenticated', email: 'admin@synthetic.invalid', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } };
   const start = (name, exe, args, scope, options) => {
@@ -113,6 +113,8 @@ export async function startStack(environment, { model, forward, panel }) {
         return reply(response, 200, { recipient_id: sent.to, message_id: sent.id });
       }
       if (request.url.startsWith('/google/') && request.headers.authorization === `Bearer ${TOKEN}`) return calendar(request, response, payload, provider);
+      const account = /^\/meta\/instagram\/profile\/([a-z0-9-]+)$/.exec(request.url)?.[1];
+      if (account) return provider.accounts.has(account) ? reply(response, 200, provider.accounts.get(account)) : reply(response, 404, { error: { message: 'Synthetic account without a name' } });
       // Typing and read marks are shown to the customer but are not messages.
       if (request.url === '/meta/instagram' && payload.sender_action) return reply(response, 200, { recipient_id: payload.recipient?.id });
       refused.push(`${request.method} ${request.url}`);

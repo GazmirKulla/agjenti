@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeading } from "@/components/dashboard/ui";
-import { DAILY_USD, MAX_OWN_USD, latestSnapshot, listTests, runnerSeenAt } from "@/lib/agent-testing/store";
+import { DAILY_USD, MAX_OWN_USD, latestSnapshot, listTests, runnerSeenAt, sameness } from "@/lib/agent-testing/store";
 import { buildScenarios } from "@/lib/agent-testing/scenarios";
 import { listMemberships } from "@/lib/tenant/access";
 import { LabTabs } from "../tabs";
@@ -10,11 +10,12 @@ import { panel } from "../visuals";
 import { approveSnapshotAction, approveTestAction, cancelTestAction, readConfigurationAction, startTestAction } from "./actions";
 import { BusinessPicker, KeepFresh, Submit } from "./client";
 import { available } from "./flow";
+import { SameAgent } from "./same-agent";
 import { GROUP, GROUP_ORDER, OPEN, STATUS, errorText, good, textsByPlace, usd } from "./labels";
 import s from "../lab.module.css";
 
 export const metadata = { title: "Testimi i bizneseve | Intelligence Lab" };
-const COPIED: [string, string][] = [["products", "Produkte"], ["product_variants", "Variante"], ["knowledge_entries", "Njohuri"], ["booking_services", "Shërbime"], ["fulfillment_methods", "Mënyra dërgese"], ["fulfillment_zones", "Zona dërgese"], ["payment_methods", "Mënyra pagese"], ["catalogs", "Katalogë"]];
+const COPIED: [string, string][] = [["products", "Produkte"], ["product_variants", "Variante"], ["knowledge_entries", "Njohuri"], ["agent_training_memories", "Shembuj të mësuar"], ["booking_services", "Shërbime"], ["fulfillment_methods", "Mënyra dërgese"], ["fulfillment_zones", "Zona dërgese"], ["payment_methods", "Mënyra pagese"], ["catalogs", "Katalogë"]];
 
 export default async function BusinessTestsPage({ searchParams }: { searchParams: Promise<{ business?: string; error?: string }> }) {
   const user = await requireLabAdmin();
@@ -64,6 +65,7 @@ export default async function BusinessTestsPage({ searchParams }: { searchParams
         <fieldset className={s.form}><legend className={s.muted}>Dalin nga konfigurimi i biznesit. Hiq ato që nuk të duhen.</legend>
           {GROUP_ORDER.map(group => { const items = scenarios.filter(item => item.group === group); return items.length > 0 && <div key={group}><h3>{GROUP[group]}</h3>
             {items.map(item => <label key={item.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36 }}><input type="checkbox" name="scenario" value={item.id} defaultChecked /><span>{item.title} <small className={s.muted}>{item.about}</small></span></label>)}</div>; })}</fieldset>
+        <SameAgent same={sameness(snapshot.content)} />
         <label>Kufiri i kostos (USD)<input className="field" name="limit" type="number" min="0.1" max="5" step="0.1" defaultValue={MAX_OWN_USD} required /></label>
         <p className={s.muted}>Deri në {usd(MAX_OWN_USD)} për test dhe {usd(DAILY_USD)} në ditë niset menjëherë, me të dhënat e tanishme të biznesit. Mbi këto e miraton një administrator tjetër.</p>
         <div><Submit primary busy="Po niset…">Nise testin</Submit></div>

@@ -4,6 +4,7 @@ import { unstable_isUnrecognizedActionError as isOldPage } from "next/navigation
 import { Modal, ModalFooter } from "@/components/modal/modal";
 import { GROUP, GROUP_ORDER, OPEN, errorText, textsByPlace } from "./labels";
 import { TestProgress } from "./progress";
+import { SameAgent } from "./same-agent";
 import { approveInWindow, openTestWindow, readTestInWindow, startInWindow, stopInWindow } from "./window-actions";
 import type { WindowState } from "./window-state";
 import lab from "../lab.module.css";
@@ -71,6 +72,7 @@ function Choose({ state, busy, start, last }: { state: Extract<WindowState, { st
     <h3 className={s.group}><label><input type="checkbox" checked={whole} onChange={() => setChosen(now => { const next = new Set(now); for (const { id } of items) if (whole) next.delete(id); else next.add(id); return next; })} />{GROUP[group]}</label><small>{items.filter(item => chosen.has(item.id)).length} / {items.length}</small></h3>
     <ul className={s.steps}>{items.map(item => <li key={item.id} className={s.step}><label className={s.line} style={{ cursor: "pointer" }}>
       <input type="checkbox" checked={chosen.has(item.id)} onChange={() => setChosen(now => { const next = new Set(now); if (!next.delete(item.id)) next.add(item.id); return next; })} /><span className={s.title}>{item.title}<small>{item.about}</small></span></label></li>)}</ul></section>; })}
+    <SameAgent same={state.same} />
     <label className="form-label">Kufiri i kostos (USD)<input className="field" type="number" min="0.1" max="5" step="0.1" value={limit} onChange={event => setLimit(event.target.value)} /></label>
     <p className={lab.muted}>Deri në {state.own} USD për test dhe {state.daily} USD në ditë niset menjëherë. Mbi këto e miraton një administrator tjetër.</p>
     <ModalFooter>{state.last && <button type="button" className="btn btn-ghost" disabled={busy} onClick={last}>Shiko testin e fundit</button>}

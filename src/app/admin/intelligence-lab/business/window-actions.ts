@@ -1,7 +1,7 @@
 "use server";
 import { z } from "zod";
 import { buildScenarios } from "@/lib/agent-testing/scenarios";
-import { DAILY_USD, MAX_OWN_USD, approveSnapshot, cancelTest, latestSnapshot, listTests, loadTest } from "@/lib/agent-testing/store";
+import { DAILY_USD, MAX_OWN_USD, approveSnapshot, cancelTest, latestSnapshot, listTests, loadTest, sameness } from "@/lib/agent-testing/store";
 import { requireLabAdmin } from "../shared";
 import { available, prepareTest, startTest } from "./flow";
 import { OPEN } from "./labels";
@@ -9,13 +9,13 @@ import type { WindowState } from "./window-state";
 
 const uuid = z.string().uuid();
 const guarded = async (read: () => Promise<WindowState>): Promise<WindowState> => { const result = await available(read); return result.ok ? result.data : { step: "error", code: result.code }; };
-const view = async (id: string): Promise<WindowState> => { const test = await loadTest(id); return test ? { step: "test", view: { run: test.run, titles: test.titles, groups: test.groups, results: test.results, live: test.live } } : { step: "error", code: "unavailable" }; };
+const view = async (id: string): Promise<WindowState> => { const test = await loadTest(id); return test ? { step: "test", view: { run: test.run, titles: test.titles, groups: test.groups, results: test.results, live: test.live, same: test.same } } : { step: "error", code: "unavailable" }; };
 
 async function ready(business: string, userId: string): Promise<WindowState> {
   const runs = (await listTests()).filter(run => run.businessId === business), open = runs.find(run => OPEN.includes(run.status));
   if (open) return view(open.id);
   const result = await prepareTest(business, userId);
-  if (result.ok) return { step: "choose", scenarios: buildScenarios(result.snapshot.content).map(({ id, title, about, group }) => ({ id, title, about, group })), last: runs[0]?.id ?? null, own: MAX_OWN_USD, daily: DAILY_USD };
+  if (result.ok) return { step: "choose", scenarios: buildScenarios(result.snapshot.content).map(({ id, title, about, group }) => ({ id, title, about, group })), last: runs[0]?.id ?? null, same: sameness(result.snapshot.content), own: MAX_OWN_USD, daily: DAILY_USD };
   if (result.code !== "texts_changed") return { step: "error", code: result.code };
   const snapshot = await latestSnapshot(business);
   return snapshot ? { step: "approve", snapshot: snapshot.id, hash: snapshot.hash, texts: snapshot.content.freeText } : { step: "error", code: "unavailable" };

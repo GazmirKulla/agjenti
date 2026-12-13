@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NOT_COPIED, SnapshotRefused, TABLES, assertApproved, buildSnapshot, verifySnapshot } from '../../src/lib/agent-testing/snapshot.ts';
+import { NOT_COPIED, SnapshotRefused, TABLES, assertApproved, buildSnapshot, differences, verifySnapshot } from '../../src/lib/agent-testing/snapshot.ts';
 
 const id = n => `7b${String(n).padStart(6, '0')}-2222-4222-8222-bbbbbbbbbbbb`;
 const columns = Object.fromEntries(Object.entries(TABLES).map(([table, spec]) => [table, Object.keys(spec.columns)]));
@@ -87,4 +87,19 @@ test('the final check does not depend on the classification', () => {
   const snapshot = build();
   for (const [leak, name] of [['x@real.al', 'email'], ['https://real.al', 'link'], ['+355 69 123 4567', 'phone'], [id(1), 'source_id']])
     assert.throws(() => verifySnapshot({ ...snapshot, tables: { products: [{ name: leak }] } }, [id(1)]), new RegExp(`sanitisation_unverified.*${name}`));
+});
+
+test('what the owner taught travels: only what the agent uses, oldest first, with its words to approve', () => {
+  const memory = (n, more) => ({ id: id(n), business_id: id(1), kind: 'style', instruction: `Rregulli ${n}`, customer_message: '', desired_response: '', visual_flow_id: null, visual_node_id: null, source: 'manual', is_active: true, updated_at: `2026-12-0${9 - n}T10:00:00Z`, ...more });
+  const copy = build({ agent_training_memories: [memory(2), memory(3), memory(4, { is_active: false }), memory(5, { visual_flow_id: 'draft-only' })] });
+  assert.deepEqual(copy.tables.agent_training_memories.map(row => row.instruction), ['Rregulli 3', 'Rregulli 2']);
+  assert.ok(copy.freeText.some(item => item.text === 'Rregulli 2'));
+  assert.match(build({ agent_training_memories: [memory(2, { desired_response: 'Na telefono 069 123 4567' })] }).tables.agent_training_memories[0].desired_response, /\+000 /);
+});
+test('the models are part of the copy: another model is another agent', () => {
+  const models = { customer: 'model-a', assistant: 'model-a', utility: 'model-a' };
+  const copy = customer => buildSnapshot(id(1), { businesses: [business] }, columns, {}, { ...models, customer });
+  assert.notEqual(copy('model-a').hash, copy('model-b').hash);
+  assert.doesNotThrow(() => assertApproved(copy('model-a'), copy('model-a').hash));
+  assert.ok(differences(build()).includes('models_unknown') && !differences(copy('model-a')).includes('models_unknown'));
 });

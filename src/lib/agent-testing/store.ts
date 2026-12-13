@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { effectiveModel } from "@/lib/ai/model-choice";
+import { priceOf } from "@/lib/ai/pricing";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import type { DatabaseError } from "@/lib/supabase/errors";
 import { recordCompleted, recordStepFailed, recordSystem } from "@/lib/tracking/system-events";
 import { buildScenarios, type Group } from "./scenarios";
-import { AFFECTS_AGENT, NOT_COPIED, SnapshotRefused, TABLES, buildSnapshot, snapshotHash, type Rows, type Snapshot } from "./snapshot";
+import { AFFECTS_AGENT, NOT_COPIED, SnapshotRefused, TABLES, buildSnapshot, differences, snapshotHash, type Difference, type Rows, type Snapshot } from "./snapshot";
 
 /**
  * Tests of a business's agent (migration 20261223120000_agent_testing.sql). Platform data: every caller checks the
@@ -28,12 +30,15 @@ export async function readConfiguration(businessId: string, userId: string): Pro
   const { data, error } = await db.rpc("agent_test_configuration", { p_business: businessId, p_tables: Object.keys(TABLES), p_counted: Object.keys(AFFECTS_AGENT) });
   if (error) fail(error);
   const source = data as { rows: Rows; columns: Record<string, string[]>; notCopied: Record<string, number>; businessTables: string[] };
+  const [customer, assistant, utility] = await Promise.all((["customer", "assistant", "utility"] as const).map(role => effectiveModel(businessId, role)));
+  // A test has a cost limit, so it cannot use a model whose price is not known; another model would be another agent.
+  if (!priceOf(customer)) return { ok: false, code: "model_unpriced", at: [customer] };
   let snapshot: Snapshot;
   try {
     const decided = new Set([...Object.keys(TABLES), ...Object.values(NOT_COPIED).flat()]);
     const undecided = source.businessTables.filter(name => !decided.has(name));
     if (undecided.length) throw new SnapshotRefused("undecided_table", undecided);
-    snapshot = buildSnapshot(businessId, source.rows, source.columns, source.notCopied);
+    snapshot = buildSnapshot(businessId, source.rows, source.columns, source.notCopied, { customer, assistant, utility });
   } catch (refusal) {
     // Names of columns and places only; the value that stopped the copy is never repeated.
     if (!(refusal instanceof SnapshotRefused)) throw refusal;
@@ -111,7 +116,14 @@ export const detailContract = z.object({
 export type TestDetail = z.infer<typeof detailContract>;
 export type TestResult = { scenarioId: string; action: "passed" | "failed" | "not_judged"; conversation: "passed" | "failed" | "needs_person" | "not_judged"; costUsd: number; detail: TestDetail };
 
-export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; groups: Record<string, Group>; results: TestResult[]; live: LiveConversation[] } | null> {
+/** Against the agent customers write to: its model, what the test does without, and a version of the code that is not this one. */
+export type Sameness = { model: string | null; differences: Difference[]; otherCode: boolean };
+export const sameness = (content: Snapshot, runnerCommit: string | null = null): Sameness => {
+  const published = process.env.SOURCE_COMMIT?.slice(0, 8);
+  return { model: content.models?.customer ?? null, differences: differences(content), otherCode: Boolean(published && runnerCommit && /^[0-9a-f]{8}$/.test(published) && !runnerCommit.startsWith(published)) };
+};
+
+export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: SnapshotHead; titles: Record<string, string>; groups: Record<string, Group>; results: TestResult[]; live: LiveConversation[]; same: Sameness } | null> {
   const db = createServiceSupabase();
   const found = await db.from("agent_test_runs").select(`${RUN},live,agent_test_snapshots(id,content_hash,created_at,approved_at,content)`).eq("id", id).maybeSingle();
   if (found.error) fail(found.error);
@@ -122,7 +134,7 @@ export async function loadTest(id: string): Promise<{ run: TestRun; snapshot: Sn
   const copy = found.data.agent_test_snapshots as any;
   const live = found.data.status === "running" ? liveContract.safeParse(found.data.live) : null;
   const scenarios = buildScenarios(copy.content as Snapshot);
-  return { run: run(found.data), live: live?.success ? live.data : [], snapshot: head(copy), titles: Object.fromEntries(scenarios.map(s => [s.id, s.title])), groups: Object.fromEntries(scenarios.map(s => [s.id, s.group])),
+  return { run: run(found.data), same: sameness(copy.content as Snapshot, found.data.runner_commit), live: live?.success ? live.data : [], snapshot: head(copy), titles: Object.fromEntries(scenarios.map(s => [s.id, s.title])), groups: Object.fromEntries(scenarios.map(s => [s.id, s.group])),
     results: (data ?? []).map(r => ({ scenarioId: r.scenario_id, action: r.action_outcome, conversation: r.conversation_outcome, costUsd: Number(r.cost_usd), detail: r.detail as TestDetail })) };
 }
 

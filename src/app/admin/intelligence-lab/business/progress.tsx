@@ -1,7 +1,8 @@
 import type { Group } from "@/lib/agent-testing/scenarios";
-import type { LiveConversation, TestResult, TestRun } from "@/lib/agent-testing/store";
+import type { LiveConversation, Sameness, TestResult, TestRun } from "@/lib/agent-testing/store";
 import { Elapsed } from "./client";
 import { Conversations, type Entry } from "./conversations";
+import { SameAgent } from "./same-agent";
 import { OPEN, STATUS, errorText, good, usd } from "./labels";
 import lab from "../lab.module.css";
 import s from "./progress.module.css";
@@ -18,7 +19,7 @@ function ended(result: TestResult): Pick<Entry, "state" | "note"> {
 }
 
 /** A test as it runs and when it ended: on its own page and in the window of a business. `stop` is the way to stop it there. */
-export function TestProgress({ run, titles, groups, results, live, stop }: { run: TestRun; titles: Record<string, string>; groups: Record<string, Group>; results: TestResult[]; live: LiveConversation[]; stop?: React.ReactNode }) {
+export function TestProgress({ run, titles, groups, results, live, same, stop }: { run: TestRun; titles: Record<string, string>; groups: Record<string, Group>; results: TestResult[]; live: LiveConversation[]; same: Sameness; stop?: React.ReactNode }) {
   const score = good(run), total = run.scenarioIds.length, open = OPEN.includes(run.status);
   const left = run.scenarioIds.filter(scenario => !results.some(result => result.scenarioId === scenario));
   const spent = run.costUsd ?? results.reduce((sum, result) => sum + result.costUsd, 0);
@@ -36,6 +37,7 @@ export function TestProgress({ run, titles, groups, results, live, stop }: { run
         <div className={lab.kpi}><dt>Biseda të kryera</dt><dd>{score.done} / {total}</dd></div>
         <div className={lab.kpi}><dt>Kosto</dt><dd>{usd(spent)}</dd><small>Kufiri {usd(run.maxCostUsd)}</small></div>
       </dl>
+      <SameAgent same={same} />
     </section>
     <section className={panel}><h2>Bisedat</h2><Conversations entries={run.scenarioIds.map((id): Entry => {
       const result = results.find(item => item.scenarioId === id), now = live.find(item => item.scenarioId === id);

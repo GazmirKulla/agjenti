@@ -1,4 +1,5 @@
 import type { Group } from "@/lib/agent-testing/scenarios";
+import type { Difference } from "@/lib/agent-testing/snapshot";
 import type { TestDetail, TestRun, TestStatus } from "@/lib/agent-testing/store";
 
 export const STATUS: Record<TestStatus, string> = { awaiting_approval: "Pret miratimin e një administratori tjetër", queued: "Në radhë", running: "Po teston", completed: "Mbaroi", failed: "U ndërpre", cancelled: "U ndal" };
@@ -9,6 +10,15 @@ export const GROUP: Record<Group, string> = { actions: "Veprime", information: "
 export const GROUP_ORDER: Group[] = ["actions", "information", "language", "behaviour"];
 export const usd = (value: number) => `${value.toFixed(2)} USD`;
 
+/** What the test does without, in words. */
+export const DIFFERENCE: Record<Difference, string> = {
+  history: "Çdo klient i sajuar shkruan për herë të parë: nuk ka biseda, porosi ose të dhëna të ruajtura nga më parë.",
+  models_unknown: "Kjo kopje është bërë para se të kopjohej modeli: testi përdor modelin fillestar.",
+  website: "Lidhja me webin e biznesit nuk përdoret.",
+  documents: "Skedarët e dokumenteve nuk kopjohen; përdoret vetëm teksti i lexuar prej tyre.",
+  live_values: "Vlerat që lexohen drejtpërdrejt nga një faqe interneti nuk lexohen gjatë testit.",
+  photos: "Fotot e produkteve nuk shfaqen; në bisedë shënohen si “[foto e produktit]”.",
+};
 const ERRORS: Record<string, string> = {
   old_page: "Sapo u publikua një version i ri i Agjenti.app. Rifresko faqen dhe vazhdo; një test i nisur nuk ndërpritet.", unavailable: "Serveri nuk u përgjigj. Provo përsëri pas pak.",
   texts_changed: "Biznesi ka tekste të reja. Shikoji dhe miratoji, pastaj nise testin.",
@@ -22,6 +32,7 @@ const ERRORS: Record<string, string> = {
 };
 export function errorText(code: string) {
   if (code.startsWith("unclassified_column") || code.startsWith("undecided_table")) return `Baza ka të dhëna të reja pa vendim nëse kopjohen, ndaj kopja u ndal (${code}). Duhet një vendim në kod.`;
+  if (code.startsWith("model_unpriced")) return `Ky biznes përdor modelin ${code.split(": ")[1] ?? ""}, që nuk ka çmim te lista jonë, ndaj kufiri i kostos nuk llogaritet dot. Çmimi duhet shtuar në kod para testit.`;
   if (code.startsWith("secret_found")) return `Në tekstet e biznesit ka një çelës sekret (te: ${[...new Set(code.split(": ").slice(1).join(": ").split(", ").map(at => PLACES[at.split("/")[0]] ?? at.split("/")[0]))].join(", ")}). Hiqe që andej dhe hape testin sërish.`;
   if (/^(sanitisation_unverified|dangling_reference|unsafe_value|foreign_row|missing_table)/.test(code)) return `Kopja e konfigurimit u ndal nga një kontroll yni; biznesi nuk ka faj dhe asgjë nuk u dërgua. Na dërgo këtë kod: ${code}`;
   return ERRORS[code] ?? `Nuk u krye (${code}).`;
@@ -39,6 +50,6 @@ export function problemText(code: string, detail: TestDetail) {
 export const good = (run: Pick<TestRun, "results">) => ({ action: run.results.filter(r => r.action === "passed").length, conversation: run.results.filter(r => r.conversation === "passed").length, done: run.results.length,
   actionOf: run.results.filter(r => r.action !== "not_judged").length, conversationOf: run.results.filter(r => r.conversation !== "not_judged").length });
 
-const PLACES: Record<string, string> = { businesses: "Biznesi", ai_agents: "Agjenti", knowledge_entries: "Njohuritë", products: "Produktet", product_variants: "Variantet", booking_services: "Shërbimet", fulfillment_methods: "Dërgesa", fulfillment_zones: "Zonat e dërgesës", payment_methods: "Pagesat", catalogs: "Katalogët", catalog_sections: "Katalogët", visual_workflow_versions: "Procesi i publikuar" };
+const PLACES: Record<string, string> = { agent_training_memories: "Çfarë i ke mësuar agjentit", businesses: "Biznesi", ai_agents: "Agjenti", knowledge_entries: "Njohuritë", products: "Produktet", product_variants: "Variantet", booking_services: "Shërbimet", fulfillment_methods: "Dërgesa", fulfillment_zones: "Zonat e dërgesës", payment_methods: "Pagesat", catalogs: "Katalogët", catalog_sections: "Katalogët", visual_workflow_versions: "Procesi i publikuar" };
 /** The copied texts, under the names the owner knows. */
 export const textsByPlace = (texts: { at: string; text: string }[]) => Object.entries(Object.groupBy(texts, item => PLACES[item.at.split("/")[0]] ?? item.at.split("/")[0]));

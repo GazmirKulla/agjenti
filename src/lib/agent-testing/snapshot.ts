@@ -8,9 +8,9 @@ import { createHash } from "node:crypto";
 export type Row = Record<string, unknown>;
 export type Rows = Record<string, Row[]>;
 /** id: the row's own id · ref: id of a row in another copied table · value: no text a person writes ·
- * text / json: sanitised · code: opaque identifier of an outside system, replaced · null: not copied, with the reason. */
-type Column = "id" | "value" | "text" | "json" | "code" | "owner" | { ref: string } | { refs: string } | { drop: string; to?: unknown };
-type Table = { columns: Record<string, Column>; where?: (row: Row, rows: Rows) => boolean; key?: string[] };
+ * text / json: sanitised · flow: a process or step of the published graph · code: opaque identifier of an outside system, replaced · null: not copied, with the reason. */
+type Column = "id" | "value" | "text" | "json" | "code" | "owner" | "flow" | { ref: string } | { refs: string } | { drop: string; to?: unknown };
+type Table = { columns: Record<string, Column>; where?: (row: Row, rows: Rows) => boolean; key?: string[]; /** Rows whose age decides which of them the agent uses: copied oldest first. */ oldestFirst?: string };
 
 const drop = (reason: string, to: unknown = undefined): Column => ({ drop: reason, to });
 const time = drop("timestamp: set by the test database");
@@ -68,7 +68,13 @@ export const TABLES: Record<string, Table> = {
     columns: { id: "id", business_id: business, graph: "json", created_by: "owner", created_at: time, automatic: "value" } },
   visual_workflows: { key: ["business_id"], columns: { business_id: business, draft: drop("unpublished draft: the published graph is used"), revision: "value",
     published_version_id: { ref: "visual_workflow_versions" }, enabled: "value", updated_by: "owner", updated_at: time } },
+  // What the owner taught the agent. Only what it uses: switched on, and not tied to a process that is not published.
+  agent_training_memories: { oldestFirst: "updated_at", where: (row, rows) => row.is_active === true && (!row.visual_flow_id || publishedFlows(rows).has(row.visual_flow_id)),
+    columns: { id: "id", business_id: business, kind: "value", instruction: "text", customer_message: "text", desired_response: "text", visual_flow_id: "flow", visual_node_id: "flow",
+      source: "value", is_active: "value", revision: drop("counted by the database"), created_by: "owner", updated_by: "owner", created_at: time, updated_at: time } },
 };
+const publishedFlows = (rows: Rows) => new Set((rows.visual_workflow_versions ?? []).filter(version => (rows.visual_workflows ?? []).some(flow => flow.published_version_id === version.id))
+  .flatMap(version => ((version.graph as { flows?: { id?: unknown }[] } | null)?.flows ?? []).map(flow => flow.id as unknown)));
 
 /** Tables that belong to a business and are never copied. A new one must be put here or in TABLES. */
 export const NOT_COPIED: Record<string, string[]> = {
@@ -81,7 +87,7 @@ export const NOT_COPIED: Record<string, string[]> = {
     "instagram_connections", "integrations", "messaging_connections", "whatsapp_connections"],
   "billing, quotas and statistics": ["account_usage_alerts", "ai_budget_overrides", "ai_budget_reservations", "ai_usage_daily", "billing_payments", "business_billing", "business_usage",
     "capability_events", "message_allowance_reservations"],
-  "learning and memory": ["agent_training_events", "agent_training_memories", "business_learning_notes", "business_learning_runs", "conversation_training_messages",
+  "learning and memory": ["agent_training_events", "business_learning_notes", "business_learning_runs", "conversation_training_messages",
     "conversation_training_sessions", "conversation_training_suggestions", "knowledge_request_continuations", "knowledge_request_conversations", "knowledge_requests"],
   "campaigns and notifications": ["marketing_campaign_recipients", "marketing_campaigns", "marketing_preference_events", "marketing_preferences", "marketing_settings",
     "mobile_notification_deliveries", "mobile_notification_events"],
@@ -97,7 +103,6 @@ export const NOT_COPIED: Record<string, string[]> = {
 
 /** Not copied although the agent's behaviour depends on them: their presence is reported with the snapshot. */
 export const AFFECTS_AGENT: Record<string, string> = {
-  agent_training_memories: "owner's training examples can quote customers",
   integrations: "website connection: addresses and secret; a simulator takes its place",
 };
 
@@ -173,8 +178,12 @@ function strings(node: unknown): string[] {
   return node && typeof node === "object" ? Object.entries(node).flatMap(([key, child]) => [key, ...strings(child)]) : [];
 }
 
+/** The model each kind of AI work uses for this business now (src/lib/ai/model-choice.ts). */
+export type Models = Record<"customer" | "assistant" | "utility", string>;
 export type Snapshot = {
   version: 1; hash: string; businessId: string; tables: Rows;
+  /** Absent in a copy made before the models were copied, or from a database without the panel. */
+  models?: Models;
   /** Text a person wrote. Formats are sanitised; names and private facts can only be seen by a reader. */
   freeText: { at: string; text: string }[];
   /** What the test does not have, so a report can say so instead of blaming the agent. */
@@ -192,7 +201,7 @@ export function canonical(value: unknown): unknown {
 const rowKey = (table: string, row: Row) => (TABLES[table].key ?? ["id"]).map(column => String(row[column])).join("/");
 
 /** `columns` is the source's real shape (table → column names), read together with the rows. */
-export function buildSnapshot(businessId: string, source: Rows, columns: Record<string, string[]>, notCopied: Record<string, number> = {}): Snapshot {
+export function buildSnapshot(businessId: string, source: Rows, columns: Record<string, string[]>, notCopied: Record<string, number> = {}, models?: Models): Snapshot {
   const refused = (code: string, at: string[]) => { if (at.length) throw new SnapshotRefused(code, [...new Set(at)].slice(0, 20)); };
   refused("unclassified_column", Object.entries(TABLES).flatMap(([table, spec]) => (columns[table] ?? []).filter(column => !(column in spec.columns)).map(column => `${table}.${column}`)));
   refused("missing_table", Object.keys(TABLES).filter(table => !columns[table]?.length));
@@ -262,7 +271,8 @@ export function buildSnapshot(businessId: string, source: Rows, columns: Record<
   for (const [table, spec] of Object.entries(TABLES)) {
     // Sorted first: the numbering must not depend on the order the database returned the rows in.
     const safe = (row: Row) => rowKey(table, row).replace(UUID, id => testId(id));
-    tables[table] = [...rows[table]].sort((a, b) => safe(a) < safe(b) ? -1 : 1).map(row => {
+    const age = (row: Row) => spec.oldestFirst ? String(row[spec.oldestFirst] ?? "") : "";
+    tables[table] = [...rows[table]].sort((a, b) => age(a).localeCompare(age(b)) || (safe(a) < safe(b) ? -1 : 1)).map(row => {
       const safeKey = safe(row);
       const out: Row = {};
       for (const [column, kind] of Object.entries(spec.columns)) {
@@ -271,6 +281,7 @@ export function buildSnapshot(businessId: string, source: Rows, columns: Record<
         else if (kind === "owner") out[column] = value == null ? null : OWNER;
         else if (kind === "text") out[column] = text(value, at);
         else if (kind === "json") out[column] = json(value ?? null, at);
+        else if (kind === "flow") { if (value != null && (typeof value !== "string" || hasPersonalFormat(value))) invalid.push(at); else out[column] = isUuid(value) ? testId(value) : value ?? null; }
         else if (kind === "code") out[column] = value == null ? null : replacements.code(value);
         else if (kind === "value") {
           // Declared free of personal text; proven here, so a wrong classification is caught and not copied.
@@ -291,12 +302,21 @@ export function buildSnapshot(businessId: string, source: Rows, columns: Record<
   refused("dangling_reference", dangling);
   refused("unsafe_value", invalid);
 
-  const snapshot: Snapshot = { version: 1, hash: "", businessId: testId(businessId), tables, freeText, omitted: [...omitted].map(([at, reason]) => ({ at, reason })) };
+  const snapshot: Snapshot = { version: 1, hash: "", businessId: testId(businessId), tables, ...(models ? { models } : {}), freeText, omitted: [...omitted].map(([at, reason]) => ({ at, reason })) };
   verifySnapshot(snapshot, [...ids.keys()]);
   return { ...snapshot, hash: snapshotHash(snapshot) };
 }
 
-export const snapshotHash = (snapshot: Pick<Snapshot, "version" | "tables">) => sha(JSON.stringify(canonical({ version: snapshot.version, tables: snapshot.tables })));
+export const snapshotHash = (snapshot: Pick<Snapshot, "version" | "tables" | "models">) => sha(JSON.stringify(canonical({ version: snapshot.version, tables: snapshot.tables, ...(snapshot.models ? { models: snapshot.models } : {}) })));
+
+/** Where the test still differs from the agent customers write to, for the person who starts it. Codes; the panel has the words. */
+export type Difference = "website" | "documents" | "live_values" | "photos" | "history" | "models_unknown";
+export function differences(snapshot: Pick<Snapshot, "tables" | "models" | "omitted">): Difference[] {
+  const some = (table: string, test: (row: Row) => boolean) => (snapshot.tables[table] ?? []).some(test);
+  return ["history", ...(snapshot.models ? [] : ["models_unknown" as const]), ...(snapshot.omitted.some(item => item.at.startsWith("integrations")) ? ["website" as const] : []),
+    ...(snapshot.omitted.some(item => item.at === "catalogs.storage_path") ? ["documents" as const] : []), ...(some("knowledge_entries", row => row.live_source != null) ? ["live_values" as const] : []),
+    ...(some("products", row => Boolean(row.image_url) || Array.isArray(row.photos) && row.photos.length > 0) ? ["photos" as const] : [])];
+}
 
 /** A second, independent look at the finished document: it does not trust how each column was classified. */
 export function verifySnapshot(snapshot: Snapshot, sourceIds: string[] = []) {

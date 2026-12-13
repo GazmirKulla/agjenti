@@ -65,6 +65,8 @@ export async function runBusinessTest({ snapshot, scenarioIds, model, onResult, 
     const channel = stack.connect(businessId);
     const converse = async scenario => {
       const person = `synthetic-test-${scenario.id}`, transcript = [], problems = [], unanswered = [], asked = new Set(), conversation = { scenarioId: scenario.id, waitsFor: 'customer', said: '', transcript, usd: 0 };
+      // As on Instagram: the account has a name, and the business's own setting decides whether an order starts with it.
+      stack.provider.accounts.set(person, { username: person.replace('synthetic-test-', 'prove.'), name: scenario.facts.name ?? 'Klea Prova' });
       const phase = waitsFor => { conversation.waitsFor = waitsFor; show(); };
       const ask = judgeThrough({ forward: async (...request) => { const answer = await model.forward(...request); conversation.usd += answer.usd ?? 0; return answer; } });
       open.set(scenario.id, conversation); show();

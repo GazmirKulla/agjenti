@@ -35,6 +35,11 @@ globalThis.fetch = (input, init) => {
     new Headers(init?.headers).get('Authorization') === 'Bearer synthetic-transport-local-only' && init?.method === 'POST') {
     return originalFetch(`http://127.0.0.1:55325/meta/${url.hostname === 'graph.instagram.com' ? 'instagram' : 'whatsapp'}`, init);
   }
+  // The name of an invented Instagram account, asked with the same credential in the address.
+  if (process.env.E2E_TRANSPORT_PROVIDER === 'synthetic' && process.env.E2E_R3_PROVIDER === 'synthetic' && url.origin === 'https://graph.instagram.com' &&
+    /^\/v\d+\.\d+\/synthetic-test-[a-z0-9-]+$/.test(url.pathname) && url.searchParams.get('access_token') === 'synthetic-transport-local-only' && (init?.method ?? 'GET') === 'GET') {
+    return originalFetch(`http://127.0.0.1:55325/meta/instagram/profile/${url.pathname.split('/').pop()}`, init);
+  }
   // The same for the calendar: the synthetic credential only, and only the Calendar API's own path.
   if (process.env.E2E_TRANSPORT_PROVIDER === 'synthetic' && process.env.E2E_R3_PROVIDER === 'synthetic' &&
     url.origin === 'https://www.googleapis.com' && url.pathname.startsWith('/calendar/v3/') &&

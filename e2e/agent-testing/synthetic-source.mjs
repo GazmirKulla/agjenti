@@ -55,7 +55,7 @@ export function seedSource(environment, { published = true } = {}) {
     insert into messages(business_id,conversation_id,direction,source,body) values('${b}','${id(n + 1)}','inbound','customer','Përshëndetje, porosia e saj e parë');
     insert into orders(id,business_id,order_number) values('${id(n + 2)}','${b}',1001);
     insert into integrations(business_id,kind,catalog_url,secret_ciphertext) values('${b}','http','https://dyqani-burim.example/api','ciphertext-zyrtar');
-    insert into agent_training_memories(business_id,kind,instruction) values('${b}','style','Kujtesë private e pronarit');
+    insert into agent_training_memories(business_id,kind,instruction) values('${b}','style','Shkruaj shkurt'); insert into agent_training_memories(business_id,kind,instruction,is_active) values('${b}','style','Kujtesë private e fikur',false);
     insert into business_learning_runs(business_id,week) values('${b}','2026-12-07');
     insert into business_usage(business_id,period_start,period_end) values('${b}','2026-12-01','2027-01-01');
     insert into ai_usage_daily(business_id,day,model) values('${b}','2026-12-12','model-prove');

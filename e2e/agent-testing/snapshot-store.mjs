@@ -14,11 +14,11 @@ export function undecidedTables(tables) {
   const decided = new Set([...Object.keys(TABLES), ...Object.values(NOT_COPIED).flat()]);
   return tables.filter(name => !decided.has(name));
 }
-export function exportSnapshot(execute, businessId) {
+export function exportSnapshot(execute, businessId, models) {
   const { rows, columns, notCopied, businessTables } = readConfiguration(execute, businessId);
   const undecided = undecidedTables(businessTables);
   if (undecided.length) throw new SnapshotRefused('undecided_table', undecided);
-  return buildSnapshot(businessId, rows, columns, notCopied);
+  return buildSnapshot(businessId, rows, columns, notCopied, models);
 }
 
 // Parents before children; the service's knowledge entry before the service; the version before the workflow.
@@ -41,7 +41,14 @@ export function importSnapshot(environment, snapshot, { approvedHash = null } = 
     const columns = Object.keys(row).filter(column => !usesDefault(table, column, row[column]));
     statements.push(`insert into public.${table}(${columns.join(',')}) select ${columns.map(c => `r.${c}`).join(',')} from json_populate_record(null::public.${table}, ${literal(JSON.stringify(row))}) r;`);
   };
-  for (const table of ORDER) for (const row of snapshot.tables[table]) {
+  if (snapshot.models) {
+    // The business's group (the platform's when it has none) gets the models the business really uses.
+    const group = snapshot.tables.businesses[0].model_tier ?? 'high', { customer, assistant, utility } = snapshot.models;
+    statements.push(`insert into public.model_tiers(id,label,customer_model,assistant_model,utility_model) values(${[group, 'Prova', customer, assistant, utility].map(literal).join(',')})
+      on conflict (id) do update set customer_model=excluded.customer_model, assistant_model=excluded.assistant_model, utility_model=excluded.utility_model;`);
+  }
+  const copied = table => snapshot.tables[table] ?? []; // A copy made before a table was copied does not have it.
+  for (const table of ORDER) for (const row of copied(table)) {
     if (table === 'businesses') {
       add(table, { ...row, slug: `prova-${snapshot.businessId.slice(0, 8)}`, billing_user_id: owner.id });
       statements.push(`insert into public.business_users(business_id,user_id,role) values(${literal(snapshot.businessId)},${literal(owner.id)},'owner');`);
@@ -64,8 +71,8 @@ export function importSnapshot(environment, snapshot, { approvedHash = null } = 
   const different = [];
   for (const table of ORDER) {
     const stored = new Map(rows[table].map(row => [key(table, row), row]));
-    if (stored.size !== snapshot.tables[table].length) different.push(`${table}: ${stored.size} rows, expected ${snapshot.tables[table].length}`);
-    for (const row of snapshot.tables[table]) for (const [column, value] of Object.entries(row))
+    if (stored.size !== copied(table).length) different.push(`${table}: ${stored.size} rows, expected ${copied(table).length}`);
+    for (const row of copied(table)) for (const [column, value] of Object.entries(row))
       if (!usesDefault(table, column, value) && JSON.stringify(canonical(stored.get(key(table, row))?.[column] ?? null)) !== JSON.stringify(canonical(value))) different.push(`${table}/${key(table, row)}.${column}`);
   }
   if (different.length) throw new SnapshotRefused('import_differs', different.slice(0, 20));
