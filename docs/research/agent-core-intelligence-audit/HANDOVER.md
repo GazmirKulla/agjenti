@@ -1,6 +1,6 @@
 # HANDOVER — Agent Core: përmirësimi inkremental (Alt 1)
 
-Përditësuar: 2026-12-13, checkpoint 5 (P0 dhe P1 të implementuara; migrimi P1 i aplikuar; konsumi javor 92%).
+Përditësuar: 2026-12-13, checkpoint 6 (Final Engineering Review; konsumi javor 94%). Branch-i: `d3bd6684`.
 
 ## Objektivi
 Agent Core sipas Alt 1 (05): lexim → tranzicion determinist → përgjigje; pa thirrje LLM të reja; pa heuristika
@@ -54,6 +54,31 @@ gjuhësore; parazgjedhjet e bizneseve të pandryshuara. P2 kërkon miratim.
 - Branch-i rrit output-in/instruksionet e modelit: kosto e pamatur. Kushti që leximi s'e gjen s'mbahet; pohimi i
   padeklaruar s'kapet.
 - `priceNegotiation: ask_owner` mbështetet te modeli që ta trajtojë si pyetje pa përgjigje.
+
+## Final Engineering Review (13.12)
+- **Deploy:** i paverifikueshëm nga ky makinë. Vercel CLI është i loguar te ekipi `rental-klei` (vetëm `rental-albania`);
+  projekti `agjenti` s'është aty. GitHub s'ka deployments/statuse; aplikacioni s'ekspozon SHA. Kërkon llogarinë Vercel
+  të agjenti.app.
+- **Timestamp-i 20261226120000:** migrimet e repo-s janë me data përpara (e fundit `20261225120000`); u zgjodh dita
+  pasuese që renditja të mbetet e saktë. Data reale e aplikimit (13.12) është në koment.
+- **Drift:** migrimi u gjenerua nga `pg_get_functiondef` i prodhimit, jo nga repo-ja, ndaj s'mbart drift; repo-ja dhe
+  prodhimi s'u krahasuan funksion pas funksioni. `schema_migrations` ndalon te `20261123120000`.
+- **Pajtueshmëria:** aplikacioni në main s'dërgon `more` as çelësat e rinj → sjellje identike. Rollback i dokumentuar.
+- **Siguria:** funksionet mbeten SECURITY DEFINER, `search_path` i fiksuar, EXECUTE vetëm `service_role`. Çdo pyetje
+  shtesë kalon të njëjtat kontrolle (requestId i biznesit, mesazhi i bisedës/biznesit); ndërthurja e `more` refuzohet.
+  `record_knowledge_gap` s'kontrollon që biseda i përket biznesit (para-ekzistuese; e mbulon commit-i me lease).
+- **Idempotenca/retry:** checkpoint-i i përsëritur kthehet para regjistrimit; gabimi në çdo pyetje kthen prapa gjithë
+  commit-in. Një job i ri për të njëjtin mesazh krijon kërkesa të reja (para-ekzistuese edhe për të parën).
+- **Më shumë se 4 pyetje (defekt, i rregulluar në branch):** të tepërtat shënoheshin `waiting_owner` pa kërkesë te
+  pronari. Tani mbeten `open` dhe regjistrohen si `customer.knowledge_gap more_left_out`; test integrimi me 5 pyetje.
+- **Dukshmëria te pronari:** listat (Vëmendja, Mësimet, veprimet proaktive) lexojnë çdo `knowledge_requests` të hapur
+  të biznesit → të gjitha shihen; njoftimi push vetëm për të parën.
+- **Asks/kushtet:** mbajtja lirohet vetëm kur ask-u `condition` mbyllet (dispozitë `answered`, tërheqje, zëvendësim,
+  skadim me wait-in ose pas 24 h). Rileximi i produktit të ri s'mban `approve` (vetëm faktet e porosisë pranohen aty).
+- **Prompt-et (kontroll statik):** leximi 20 130 → 21 555 shenja (+7%); përgjigjja në një turn me gjithë P1 27 969 →
+  30 729 (+9.9%), skenari `reply.agent-core-p1` te `effective-prompts`. Output-i i modelit shton `asks`,
+  `conditions`, `claims`, `dispositions` (pa matje tokenash).
+- **UI:** s'u verifikua vizualisht (faqja kërkon sesion dhe databazë); build-i dhe typecheck kalojnë.
 
 ## Hapi i saktë i radhës
 1. Verifiko deploy-in në Vercel.
