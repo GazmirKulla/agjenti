@@ -24,9 +24,17 @@ describe("asks lifecycle", () => {
     apply(state, [reading({ kind: "condition", question: "Pagesë në dorëzim", evidence: "solo se posso pagare alla consegna", waitId: "w1" })]);
     const approve = { kind: "approve" as const, instanceId: "i1", waitId: "w1", evidence: "Confermo" };
     const facts = { kind: "facts" as const, instanceId: "i1", values: [{ fieldId: "f", value: "v", evidence: "v" }] };
-    expect(holdConditionalApprovals([approve, facts], state)).toEqual({ commands: [facts], held: [{ instanceId: "i1", waitId: "w1" }] });
+    expect(holdConditionalApprovals([approve, facts], state)).toEqual({ commands: [facts], held: [{ instanceId: "i1", waitId: "w1", conditions: [] }] });
     // Without a condition the reading found, nothing is held: the safety then rests on the other protections (05 §3.1b).
     expect(holdConditionalApprovals([approve], withWait()).held).toEqual([]);
+  });
+
+  it("holds an approval that states a quoted condition itself, and not one whose condition is not the customer's words", () => {
+    const approve = (conditions: string[]) => ({ kind: "approve" as const, instanceId: "i1", waitId: "w1", evidence: "Confermo", conditions });
+    expect(holdConditionalApprovals([approve(["solo se posso pagare alla consegna"])], withWait(), quoted).held)
+      .toEqual([{ instanceId: "i1", waitId: "w1", conditions: ["solo se posso pagare alla consegna"] }]);
+    expect(holdConditionalApprovals([approve([])], withWait(), quoted).held).toEqual([]);
+    expect(holdConditionalApprovals([approve(["only with card payment"])], withWait(), quoted).held).toEqual([]);
   });
 
   it("does not hold a question asked next to a clear agreement", () => {

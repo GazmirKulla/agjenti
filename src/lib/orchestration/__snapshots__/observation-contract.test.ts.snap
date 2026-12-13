@@ -2858,7 +2858,40 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
        "kind": {
         "type": "string",
         "enum": [
-         "approve",
+         "approve"
+        ]
+       },
+       "instanceId": {
+        "type": "string"
+       },
+       "waitId": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       },
+       "conditions": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "kind",
+       "instanceId",
+       "waitId",
+       "evidence",
+       "conditions"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
          "decline",
          "skip_field"
         ]

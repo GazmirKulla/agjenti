@@ -1011,8 +1011,8 @@
    "input": "string"
   },
   "instructions": {
-   "sha256": "61aeb32a4019c4af2cdedb41dd067beffbc7b24519363abd71d7f33756aff592",
-   "chars": 21401
+   "sha256": "59d38183791ea1e0facd413a7192a41579533fc3e4ac3254b9fc237c7d1d1f57",
+   "chars": 21638
   },
   "input": {
    "sha256": "a44cb2a2b04d70b1a4f7152894fcf3f0ac66d6045a4a16c90b22975406ecc158",
@@ -1024,7 +1024,7 @@
     "history"
    ]
   },
-  "schema": "82da63180a4933314c31d76bc3bdc2d60d49ad7ea1a5929bdddde07e9493a893",
+  "schema": "b22b10e384b5580754b889caae7b2e0ec1a7ee35beba7645c7350ca9505cd1a0",
   "format": {
    "type": "json_schema",
    "name": "process_observation",
@@ -1047,8 +1047,8 @@
    "input": "string"
   },
   "instructions": {
-   "sha256": "61aeb32a4019c4af2cdedb41dd067beffbc7b24519363abd71d7f33756aff592",
-   "chars": 21401
+   "sha256": "59d38183791ea1e0facd413a7192a41579533fc3e4ac3254b9fc237c7d1d1f57",
+   "chars": 21638
   },
   "input": {
    "sha256": "e52355adee19c09dc2ea9afca888def29727c75bd928612d3e773b330cdf9648",
@@ -1061,7 +1061,7 @@
     "history"
    ]
   },
-  "schema": "82da63180a4933314c31d76bc3bdc2d60d49ad7ea1a5929bdddde07e9493a893",
+  "schema": "b22b10e384b5580754b889caae7b2e0ec1a7ee35beba7645c7350ca9505cd1a0",
   "format": {
    "type": "json_schema",
    "name": "process_observation",

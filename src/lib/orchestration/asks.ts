@@ -81,12 +81,15 @@ export function applyDispositions(state: Snapshot, dispositions: readonly Dispos
  * the reply asks about the condition. This holds only conditions the reading found; a condition it missed is not
  * caught here (05 §3.1b), so the other protections (the wait's review, reversible effects, staff after an effect) stay.
  */
-export function holdConditionalApprovals(commands: readonly CustomerCommand[], state: Snapshot): { commands: CustomerCommand[]; held: { instanceId: string; waitId: string }[] } {
+export function holdConditionalApprovals(commands: readonly CustomerCommand[], state: Snapshot, quoted: (quote: string) => boolean = () => false): { commands: CustomerCommand[]; held: { instanceId: string; waitId: string; conditions: string[] }[] } {
   const conditioned = new Set((state.asks ?? []).filter(ask => ask.kind === "condition" && isOpen(ask) && ask.waitId).map(ask => ask.waitId!));
-  const held: { instanceId: string; waitId: string }[] = [];
+  const held: { instanceId: string; waitId: string; conditions: string[] }[] = [];
   const kept = commands.filter(command => {
-    if (command.kind !== "approve" || !conditioned.has(command.waitId)) return true;
-    held.push({ instanceId: command.instanceId, waitId: command.waitId });
+    if (command.kind !== "approve") return true;
+    // The approval's own statement of conditions counts with the customer's words, as any reading.
+    const conditions = (command.conditions ?? []).filter(condition => condition.trim() && quoted(condition));
+    if (!conditions.length && !conditioned.has(command.waitId)) return true;
+    held.push({ instanceId: command.instanceId, waitId: command.waitId, conditions });
     return false;
   });
   return { commands: kept, held };

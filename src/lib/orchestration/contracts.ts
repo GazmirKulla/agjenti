@@ -154,7 +154,10 @@ export type CustomerCommand =
   | { kind: "accept_offer"; offerId: string; evidence: string; initialFacts: FactInput[] }
   | { kind: "decline_offer"; offerId: string; evidence: string }
   | { kind: "facts"; instanceId: string; values: FactInput[] }
-  | { kind: "approve" | "decline"; instanceId: string; waitId: string; evidence: string }
+  | { kind: "approve" | "decline"; instanceId: string; waitId: string; evidence: string;
+    /** approve: the customer's own words of every condition they set on agreeing; an empty list states there is none.
+     * A quoted condition holds the approval (asks.ts); the reading must state it either way. */
+    conditions?: string[] }
   | { kind: "skip_field"; instanceId: string; waitId: string; evidence: string }
   | { kind: "suspend" | "resume" | "cancel"; instanceId: string; evidence: string };
 export type ConditionObservation = { definitionId: string; versionId: string; instanceId: string | null; stepId: string; outcome: "yes" | "no" | "unclear"; evidence: string };

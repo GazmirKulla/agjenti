@@ -199,7 +199,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const startState = structuredClone(state);
   // The customer's requests read in this message, and the approvals held for an open condition (asks.ts).
   let askReadings: import("./contracts").AskReading[] = [];
-  let heldApprovals: { instanceId: string; waitId: string }[] = [];
+  let heldApprovals: { instanceId: string; waitId: string; conditions: string[] }[] = [];
   // The interpretation's reading that this customer needs a person, and what the business wants then.
   let escalation: import("./contracts").Escalation | undefined;
   // The interpretation's reading that the customer shows buying interest, kept beside the products of the turn (product interest).
@@ -274,7 +274,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       const probe = structuredClone(state);
       expireAsks(probe, env.now);
       applyAskReadings(probe, askReadings, { now: env.now, turnId: event.id, quoted, waitIds: presentedWaits(probe, env.now) });
-      const holding = holdConditionalApprovals(staffScreened.observation.commands, probe);
+      const holding = holdConditionalApprovals(staffScreened.observation.commands, probe, quoted);
       heldApprovals = holding.held;
       const screened = { ...staffScreened, observation: { ...staffScreened.observation, commands: holding.commands } };
       if (screened.dropped) {
@@ -298,6 +298,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   });
   state = result.state;
   let notices = [...result.notices];
+  // A condition stated only on the approval becomes a condition ask on that wait, so a later "ok" does not run it either.
+  for (const held of heldApprovals) for (const condition of held.conditions)
+    if (!askReadings.some(reading => reading.kind === "condition" && reading.evidence === condition))
+      askReadings.push({ kind: "condition", question: condition, evidence: condition, waitId: held.waitId, sameAs: null, supersedes: null, stock: null });
   // The asks of this message kept for real; an approval held for an open condition asks about that condition.
   const askEvents = [...expireAsks(state, env.now), ...applyAskReadings(state, askReadings, { now: env.now, turnId: event.id, quoted, waitIds: presentedWaits(state, env.now) }).events];
   for (const held of heldApprovals) notices.push({ kind: "clarify", instanceId: held.instanceId, reason: "condition_open" });
@@ -439,6 +443,12 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // The reply's dispositions close the asks it answered; an ask of this message it left without one is recorded.
   const covered = applyDispositions(state, composed.dispositions ?? [], turnAskIds, env.now);
   if (covered.uncovered) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "ask_uncovered", reason: `count_${Math.min(covered.uncovered, 9)}` });
+  // An agreement went through in the same message as a question the reply could not answer: recorded for the owner
+  // (not blocked; whether it should hold is a business setting still to decide, 05 §3.1b).
+  const approvedNow = Object.values(state.instances).some(instance => startState.instances[instance.id]?.status === "waiting_approval"
+    && !["waiting_approval", "cancelled"].includes(instance.status));
+  if (approvedNow && (composed.dispositions ?? []).some(d => turnAskIds.includes(d.askId) && (d.kind === "unknown" || d.kind === "waiting_owner")))
+    capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "approved_with_open_question", reason: "open_question" });
   if (heldApprovals.length) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "condition_held", reason: "condition_open" });
   if (askEvents.includes("refused_evidence")) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "ask_left_out", reason: "quote_not_in_message" });
   if (composed.unsupportedClaims) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,

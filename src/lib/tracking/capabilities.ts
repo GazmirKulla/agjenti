@@ -30,7 +30,7 @@ const abandoned = { abandoned: "failure" } as const;
 
 export const customerCapabilities = {
   "customer.reply": { agent: "customer", module: "inbox", label: "Përgjigjja te klienti", entry: null,
-    exits: { sent: "success", no_reply: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral", answer_dropped: "neutral", claim_unsupported: "neutral", ask_uncovered: "neutral", condition_held: "neutral" },
+    exits: { sent: "success", no_reply: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral", answer_dropped: "neutral", claim_unsupported: "neutral", ask_uncovered: "neutral", condition_held: "neutral", approved_with_open_question: "neutral" },
     emittedBy: ["src/lib/conversations/workflow-queue.ts", "src/lib/orchestration/conversation.ts", "src/lib/conversations/workflow-reply.ts", "src/lib/agents/panel-chat/execute.ts"] },
   "customer.voice": { agent: "customer", module: "inbox", label: "Lexon mesazhet zanore dhe videot", entry: null,
     exits: { transcribed: "success", not_heard: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },

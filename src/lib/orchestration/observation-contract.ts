@@ -35,7 +35,8 @@ const commandSchema = z.union([
   command(["decline_offer"], { offerId: text, evidence: text }),
   command(["accept_offer"], { offerId: text, evidence: text, initialFacts: bounded(fact, 64) }),
   command(["facts"], { instanceId: text, values: bounded(fact, 64, 1) }),
-  command(["approve", "decline", "skip_field"], { instanceId: text, waitId: text, evidence: text }),
+  command(["approve"], { instanceId: text, waitId: text, evidence: text, conditions: bounded(text, 8).optional() }),
+  command(["decline", "skip_field"], { instanceId: text, waitId: text, evidence: text }),
   command(["cancel", "resume", "suspend"], { instanceId: text, evidence: text }),
 ]);
 
