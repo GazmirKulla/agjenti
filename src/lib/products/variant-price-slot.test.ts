@@ -8,7 +8,7 @@ const puzzle = { id: "p1", name: "Puzzle", price_amount: 2200, price_mode: "rang
 it("writes each variant's own price where the reply placed its variant price slot", () => {
   expect(renderPriceSlots("• A3: [[price:p1:A3 - 48 copëza]]\n• A4: [[price:p1: a4  - 24 copëza ]]", [puzzle]))
     .toBe("• A3: 2700 ALL\n• A4: 2200 ALL");
-  expect(renderPriceSlots("Puzzle: [[price:p1]]", [puzzle])).toBe("Puzzle: nga 2200 deri 4500 ALL për copë");
+  expect(renderPriceSlots("Puzzle: [[price:p1]]", [puzzle])).toBe("Puzzle: 2200–4500 ALL");
 });
 
 it("never guesses a variant the product does not have", () => {

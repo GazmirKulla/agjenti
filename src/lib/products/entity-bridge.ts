@@ -2,7 +2,7 @@ import { messageUnderstanding } from "@/lib/conversations/understanding/context"
 import { createHash, randomUUID } from "node:crypto";
 import { foldText, type ConversationStatePayload } from "@/lib/workflows/state";
 import { matchingCatalogNames } from "./match-name";
-import { customerPriceText } from "./pricing";
+import { slotPriceText } from "./pricing";
 import { validValue, type FieldType } from "@/lib/workflows/context";
 
 export type ReferenceProduct = { id: string; name: string; sku?: string | null; price_amount?: number | null; currency?: string | null; price_mode?: "fixed" | "from" | "range" | "request";
@@ -31,6 +31,9 @@ export type EntityPresentation = {
 export const MAX_PRESENTED_ENTITIES = 10;
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
+/** What stands where a slot named no item or price of the catalog. Never for a customer: a reply holding one is refused (respond.ts). */
+export const UNVERIFIED_SLOTS = { product: "[produkt i paverifikuar]", service: "[shërbim i paverifikuar]", price: "[çmim i paverifikuar]" } as const;
+
 /** Only explicit catalog slots count as presentation evidence. Plain model text
  * is never parsed into selected IDs. Unknown/duplicate slots cannot add entities.
  * The slot is a server format: a malformed one (single or unbalanced brackets) is still
@@ -49,7 +52,7 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
   const untrackedName = catalog.some(p => p.name.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${foldText(p.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`).test(prose));
   const reply = text.replace(slots, (_slot, id: string) => {
     const product = catalog.find(p => p.id === id);
-    if (!product) return kind === "service" ? "[shërbim i paverifikuar]" : "[produkt i paverifikuar]";
+    if (!product) return UNVERIFIED_SLOTS[kind];
     if (!products.some(p => p.id === id)) {
       if (products.length === MAX_PRESENTED_ENTITIES) return "[produkt shtesë — kërko listë më të shkurtër]";
       products.push(product);
@@ -72,13 +75,13 @@ export function renderPriceSlots(text: string, catalog: readonly (ReferenceProdu
     const item = catalog.find(p => p.id === id);
     const prices = item?.variantPrices ?? {};
     const key = Object.keys(prices).find(candidate => spaced(candidate) === spaced(name));
-    if (!item || key === undefined || !item.currency?.trim()) return "[çmim i paverifikuar]";
+    if (!item || key === undefined || !item.currency?.trim()) return UNVERIFIED_SLOTS.price;
     return `${prices[key]} ${item.currency.trim()}`;
   });
   return variantText.replace(/\[\[?\s*price\s*:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, id: string) => {
     const item = catalog.find(p => p.id === id);
-    if (!item) return "[çmim i paverifikuar]";
-    return customerPriceText({ ...item, price_amount: item.price_amount ?? null, currency: item.currency ?? null }) ?? "sipas kërkesës";
+    if (!item) return UNVERIFIED_SLOTS.price;
+    return slotPriceText({ ...item, price_amount: item.price_amount ?? null, currency: item.currency ?? null }) ?? "sipas kërkesës";
   });
 }
 

@@ -89,13 +89,13 @@ export function missingKnowledgeSection(missing: MissingKnowledgeContext) {
 export const liveFactsSection = () => `\n\n${prompt("agjenti-i-klienteve/pjeset/vlerat-live")}`;
 
 /** Why the server refused the previous composition of this reply; the next one is told what was missing. */
-export type ReplyRetry = "empty" | "targets" | "live" | "output";
+export type ReplyRetry = "empty" | "targets" | "live" | "catalog" | "output";
 
 /** The second composition of a reply the server refused, with what the first one lacked. */
 export function retrySection(retry: ReplyRetry) {
   const lacked = prompt(retry === "empty" ? "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/bosh"
     : retry === "targets" ? "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/pyetjet"
-      : retry === "live" ? "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/vlerat-live" : "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/formati");
+      : retry === "live" ? "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/vlerat-live" : retry === "catalog" ? "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/katalogu" : "agjenti-i-klienteve/pjeset/perpjekja-e-dyte/formati");
   return `\n\n${prompt("agjenti-i-klienteve/pjeset/perpjekja-e-dyte", { mungesa: lacked })}`;
 }
 
@@ -240,6 +240,9 @@ export async function composeProcessReply(input: {
   const catalogRows = (value: unknown): ReferenceProduct[] => Array.isArray(value) ? value.filter(row => row && typeof row === "object" && typeof (row as { id?: unknown }).id === "string") as ReferenceProduct[]
     : value && typeof value === "object" && Array.isArray((value as { records?: unknown }).records) ? catalogRows((value as { records: unknown }).records) : [];
   const catalog = renderCatalogSlots(parts.join("\n\n"), catalogRows(input.context.products), catalogRows(input.context.services));
+  // A slot that names nothing of the catalog is not guessed at and its stand-in never reaches the customer (barriera,
+  // synthetic test 2026-12-13): the reply is composed once more, told why.
+  if (catalog.unverified) throw new ReplyUnavailable("invalid_catalog_slot");
   // Only a product the server supplied for this reply: the model names it, the server decides which photos go.
   const morePhotosOf = sendsPhotos && typeof parsed.morePhotos === "string"
     ? catalogRows(input.context.products).find(row => row.id === parsed.morePhotos)?.id : undefined;

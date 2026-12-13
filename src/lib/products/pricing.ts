@@ -32,7 +32,18 @@ export function orderablePrice(p: ProductPrice): number | null {
 }
 
 /**
- * The price as the customer reads it in a reply: "500 ALL", "nga 500 ALL", "nga 500 deri 800 ALL", with
+ * The amount a price slot writes in a reply, in any language: "500 ALL", "500–800 ALL". The words around it (starts from,
+ * per m²) are the reply's, in the customer's language: "3500 ALL për Cope" went into Italian and English replies
+ * (barriera, synthetic test 2026-12-13). Null when there is no number to write.
+ */
+export function slotPriceText(p: ProductPrice): string | null {
+  const text = customerPriceText({ ...p, price_mode: "fixed", price_unit: null });
+  if (!text || priceMode(p.price_mode) === "request") return null;
+  return priceMode(p.price_mode) === "range" && isAmount(p.price_max) && p.price_max !== p.price_amount ? `${p.price_amount}–${p.price_max} ${p.currency!.trim()}` : text;
+}
+
+/**
+ * The price in words, in Albanian, for the panel and for what the models read: "500 ALL", "nga 500 ALL", "nga 500 deri 800 ALL", with
  * " për m²" when the price is for a unit. Null when there is no number to show (on request, or unset).
  */
 export function customerPriceText(p: ProductPrice): string | null {

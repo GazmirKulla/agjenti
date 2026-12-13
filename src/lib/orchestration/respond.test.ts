@@ -194,6 +194,19 @@ describe("answering after the owner", () => {
     await expect(composeProcessReply({ ...input(), message: "", resume })).rejects.toThrow("empty_process_reply");
   });
 });
+describe("catalog slots in the reply", () => {
+  const products = [{ id: "p1", name: "Barrierë", price_amount: 3500, currency: "ALL", price_mode: "fixed", price_unit: "Cope" }];
+  const reply = (answer: string) => {
+    create.mockResolvedValue({ status: "completed", id: "r", output_text: JSON.stringify({ answer, prompts: {}, reviewLabels: {} }) });
+    return composeProcessReply({ ...input(), context: { instructions: "", knowledge: [], products } });
+  };
+  it("writes the price without words of one language", async () => {
+    expect((await reply("La [[product:p1]] costa [[price:p1]].")).reply).toBe("La Barrierë costa 3500 ALL.");
+  });
+  it.each(["Ia vlen [[product:p9]].", "Kushton [[price:p9]].", "A3: [[price:p1:A3]]"])("refuses a slot that names nothing of the catalog (%s)", async answer => {
+    await expect(reply(answer)).rejects.toMatchObject({ code: "invalid_catalog_slot", refused: true });
+  });
+});
 describe("live values in the reply", () => {
   const liveFacts = [{ id: "f1", knowledgeId: "k1", purpose: "Kursi zyrtar EUR", publisher: "Banka e Shqipërisë", status: "current" as const, value: "89.76", sourceDate: "27.11.2026", readAt: "2026-12-01T10:00:00Z" }];
   it("gives the verified values as data and lets only the server write them", async () => {

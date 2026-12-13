@@ -66,7 +66,7 @@ describe("R2 bounded authoritative evidence", () => {
     expect((await exactBusinessAnswer(r, "Sa kushton Konsulta?"))?.reply).not.toContain("30 ALL");
     const projected = (await projectBusinessGrounding(r, "Konsulta"));
     expect(projected).toMatchObject({ bookingModuleEnabled: false, availability: "unverified", services: { records: [{ booking_enabled: false }] } });
-    expect(renderPriceSlots("[[price:s]]", [{ ...r.services.records[0], price_mode: "from" }])).toContain("nga 30 ALL");
+    expect(renderPriceSlots("[[price:s]]", [{ ...r.services.records[0], price_mode: "from" }])).toContain("30 ALL");
     expect(renderPriceSlots("[[price:s]]", r.services.records)).not.toContain("30 ALL");
   });
   it("labels unsupported inventory without pretending catalog activation proves stock", async () => {

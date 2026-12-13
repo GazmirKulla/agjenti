@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { renderPriceSlots, renderProductReferences, type ReferenceProduct } from "@/lib/products/entity-bridge";
+import { renderPriceSlots, renderProductReferences, UNVERIFIED_SLOTS, type ReferenceProduct } from "@/lib/products/entity-bridge";
 import type { CatalogPresentation, Snapshot } from "./contracts";
 import { digest } from "./definition";
 
@@ -16,8 +16,11 @@ export function renderCatalogSlots(reply: string, products: readonly ReferencePr
   const product = renderProductReferences(body, products, "product");
   const service = renderProductReferences(product.reply, services, "service");
   const mixed = product.presentedProducts.length > 0 && service.presentedProducts.length > 0;
+  const rendered = renderPriceSlots(service.reply, [...products, ...services]);
   return {
-    reply: renderPriceSlots(service.reply, [...products, ...services]),
+    reply: rendered,
+    /** A slot named an item or a price the catalog does not have: the text is not for a customer. */
+    unverified: Object.values(UNVERIFIED_SLOTS).some(mark => rendered.includes(mark)),
     presented: mixed || !product.presentedProducts.length && !service.presentedProducts.length ? undefined : {
       kind: (product.presentedProducts.length ? "product" : "service") as CatalogPresentation["kind"],
       items: product.presentedProducts.length ? product.presentedProducts : service.presentedProducts,

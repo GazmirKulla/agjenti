@@ -49,7 +49,7 @@ const RECOMPOSE_BUDGET_MS = 6000;
 
 /** What the second composition is told the first one lacked. */
 function retryFor(error: ReplyUnavailable): ReplyRetry {
-  return error.code === "empty_process_reply" ? "empty" : error.code === "invalid_reply_targets" ? "targets" : error.code === "invalid_live_slot" ? "live" : "output";
+  return error.code === "empty_process_reply" ? "empty" : error.code === "invalid_reply_targets" ? "targets" : error.code === "invalid_live_slot" ? "live" : error.code === "invalid_catalog_slot" ? "catalog" : "output";
 }
 
 /**

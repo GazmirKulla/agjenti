@@ -145,7 +145,7 @@ describe("W3 verified presentation and references", () => {
 it("renders a catalog slot with the range and the unit of its price", () => {
   const list: ReferenceProduct[] = [{ id: "tile", name: "Pllakë", price_amount: 12, price_max: 15, currency: "EUR", price_mode: "range", price_unit: "m²" }];
   expect(renderProductReferences("Kemi [[product:tile]].", list).reply).toBe("Kemi Pllakë.");
-  expect(renderPriceSlots("Kemi [[product:tile]] me [[price:tile]].", list)).toBe("Kemi [[product:tile]] me nga 12 deri 15 EUR për m².");
+  expect(renderPriceSlots("Kemi [[product:tile]] me [[price:tile]].", list)).toBe("Kemi [[product:tile]] me 12–15 EUR.");
 });
 
 it("writes a price only where the reply placed its price slot, never an identifier", () => {

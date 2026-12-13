@@ -15,6 +15,16 @@
 
 Zbatohen në të gjithë këtë repository. Lexoji para planifikimit dhe ndryshimit të kodit. Ky skedar është burimi i rregullave të bashkëpunimit; kërkesat e drejtpërdrejta të përdoruesit kanë përparësi.
 
+## Faza e tanishme: Agjenti i klientit, grup pas grupi (vendim i pronarit, 13 dhjetor 2026)
+Agjenti i klientit provohet dhe ndreqet vetëm sipas grupeve të testimit (Platform Admin → Bizneset → “Testo agjentin”; skenarët te `src/lib/agent-testing/scenarios.ts`). Punohet një grup në një kohë; grupi tjetër nis vetëm pasi pronari e mbyll të parin.
+1. **Informacione — TANI.** Vetëm dhënia e informacionit te klienti: çmime, variante, dërgesë, pagesë, kushte, pyetje për biznesin.
+2. **Veprime** (porosi, rezervime, ndryshime, anulime) — pas mbylljes së grupit 1.
+3. **Gjuha** dhe **Sjellja me klientin** — më pas; radhën e cakton pronari.
+- Nis vetëm skenarët e grupit aktual; mos i prish paratë dhe kohën me të gjithë grupet.
+- Problemi i një grupi tjetër që del gjatë punës shënohet te `docs/fazat-e-agjentit.md`, nuk ndreqet tani. Përjashtim bën vetëm kërkesa e drejtpërdrejtë e pronarit.
+- Ndreqjet bëhen në motor, për çdo biznes, jo për biznesin ku u gjet problemi.
+- Kur pronari mbyll një grup, përditëso këtë seksion dhe `docs/fazat-e-agjentit.md` në të njëjtin ndryshim.
+
 ## Qëllimi dhe scope-i
 - Për ndryshime të mëdha, përmblidh në maksimum 5 pika rezultatin e kërkuar, çfarë ruhet, çfarë përjashtohet dhe kriteret e pranimit. Mirato drejtimin përpara implementimit; mos kërko përsëri miratim kur është dhënë.
 - Një shembull demonstrues nuk është objektivi i projektit. Mos e kthe një skenar produkti në ridizenjim të gjithë modulit kur qëllimi është përvoja e përgjithshme.
