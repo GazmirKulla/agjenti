@@ -7,7 +7,7 @@ import type { Instance, Snapshot } from "./contracts";
  * or reported (respond.ts). A change the customer asked for that the server did not apply has no entry here.
  */
 export type TurnOutcomeEntry = { id: string; instanceId: string; definitionId: string } & (
-  | { kind: "started" }
+  | { kind: "started"; status: Instance["status"] }
   | { kind: "facts_changed"; fieldIds: string[] }
   | { kind: "effect"; tool: string; status: NonNullable<Instance["action"]>["status"] }
   | { kind: "status"; status: Instance["status"] });
@@ -23,7 +23,8 @@ export function turnOutcome(before: Snapshot, after: Snapshot): TurnOutcomeEntry
     entries.push({ id: `outcome_${entries.length + 1}`, instanceId: instance.id, definitionId: instance.definitionId, ...entry } as TurnOutcomeEntry);
   for (const instance of Object.values(after.instances)) {
     const previous = before.instances[instance.id];
-    if (!previous) add(instance, { kind: "started" });
+    // A process started in this turn carries where it already is (a staff process is handed off in the same turn).
+    if (!previous) add(instance, { kind: "started", status: instance.status });
     const fieldIds = Object.keys(instance.facts).filter(id => !same(previous?.facts[id]?.value, instance.facts[id]?.value));
     if (fieldIds.length) add(instance, { kind: "facts_changed", fieldIds });
     const action = instance.action;
@@ -40,7 +41,7 @@ export function supports(entry: TurnOutcomeEntry, kind: ReplyClaim["kind"]) {
     || entry.kind === "effect" && (entry.status === "succeeded" || entry.status === "simulated")
     || entry.kind === "status" && (entry.status === "completed" || entry.status === "cancelled");
   return entry.kind === "effect" && (entry.status === "prepared" || entry.status === "running")
-    || entry.kind === "status" && entry.status === "handoff";
+    || (entry.kind === "status" || entry.kind === "started") && entry.status === "handoff";
 }
 
 /** The claims no entry of this turn supports. Shape is checked here: a malformed claim counts as unsupported. */

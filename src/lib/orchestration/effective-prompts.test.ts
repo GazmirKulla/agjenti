@@ -124,7 +124,7 @@ const replyCases: Record<string, ReplyCase> = {
   "reply.handoff-and-message": { notices: [{ kind: "handoff", reason: "customer_asked" }, { kind: "message", text: "Porosia u ruajt." }] },
   // As every live turn of Agent Core P1 sends it: what the turn changed, the customer's open requests, a stock answer,
   // the business's date and an owner answer policy (static size check of the reply's instructions and input).
-  "reply.agent-core-p1": { turnOutcome: [{ id: "outcome_1", instanceId: "i1", definitionId: "order", kind: "started" }],
+  "reply.agent-core-p1": { turnOutcome: [{ id: "outcome_1", instanceId: "i1", definitionId: "order", kind: "started", status: "waiting_input" }],
     asks: [{ id: "ask_e_1", kind: "info", question: "Garancia?", status: "open" }],
     stockChecks: [{ askId: "ask_e_1", productId: "p1", quantity: 3, result: "enough" }],
     today: { date: "2026-12-13", time: "10:00", weekday: "Sunday", timezone: "Europe/Tirane" },

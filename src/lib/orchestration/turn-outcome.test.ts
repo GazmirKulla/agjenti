@@ -22,6 +22,10 @@ describe("turn outcome", () => {
     const staff = turnOutcome(snapshot(placed, instance({ id: "i2", definitionId: "staff" })), snapshot(placed, instance({ id: "i2", definitionId: "staff", status: "handoff" })));
     expect(unsupportedClaims([{ ref: staff[0].id, kind: "will_happen" }], staff)).toBe(0);
     expect(unsupportedClaims([{ ref: staff[0].id, kind: "done" }], staff)).toBe(1);
+    // A staff process started and handed off in the same turn supports both "passed on" and "they will write to you"
+    // (live benchmark B5-1, 13.12: the second claim was refused).
+    const sameTurn = turnOutcome(snapshot(placed), snapshot(placed, instance({ id: "i2", definitionId: "staff", status: "handoff" })));
+    expect(unsupportedClaims([{ ref: sameTurn[0].id, kind: "done" }, { ref: sameTurn[0].id, kind: "will_happen" }], sameTurn)).toBe(0);
   });
 
   it("counts a claim with no entry, an unknown entry or a malformed shape as unsupported", () => {

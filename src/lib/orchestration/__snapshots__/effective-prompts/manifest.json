@@ -973,8 +973,8 @@
    "chars": 30729
   },
   "input": {
-   "sha256": "1ff8282ae8e179aec2668437b2ef3435753157e00feace23ae440ad13fc8314c",
-   "chars": 658,
+   "sha256": "c489b4b68d819c84fc3535fc7aadd24eb7e3953fed76c7efee0caa1b6402234e",
+   "chars": 683,
    "keys": [
     "message",
     "channel",
