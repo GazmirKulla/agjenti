@@ -19,7 +19,7 @@ import { recordPresentation, definitionFor, carryRequestBoundary, transitionFact
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
 import { turnOutcome } from "./turn-outcome";
-import { applyAskReadings, applyDispositions, expireAsks, holdConditionalApprovals, openAsksForModel } from "./asks";
+import { applyAskReadings, applyDispositions, expireAsks, holdConditionalApprovals, openAsksForModel, openInfoQuestions } from "./asks";
 
 /** The waits a reading may refer to: presented to the customer and not expired. */
 const presentedWaits = (state: Snapshot, now: number) => new Set(Object.values(state.instances).flatMap(i => i.wait && i.wait.presentedAt !== undefined && i.wait.presentedAt <= now && i.wait.expiresAt > now ? [i.wait.id] : []));
@@ -114,7 +114,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   ];
   const [business, domainReads] = await Promise.all([
     readBusinessContext(db, params.businessId, { modules, pins: catalogPins,
-      focus: [params.message, params.groundingHint].filter(Boolean).join("\n"),
+      // The message, and the customer's questions still open from earlier turns (asks.ts): a follow-up such as "and
+      // what I asked you?" still finds the knowledge of the question it refers to. The ranking itself stays the model's.
+      focus: [params.message, params.groundingHint, ...openInfoQuestions(state)].filter(Boolean).join("\n"),
       rankingDeadline: () => Math.min(deadline - 18000, Date.now() + 10000),
       // The same contact the Inbox shows (saved customer, latest order, agent memory), for this verified conversation only.
       contact: ownIdentity?.instagramParticipantId ? ownIdentity : undefined,

@@ -94,3 +94,8 @@ export function holdConditionalApprovals(commands: readonly CustomerCommand[], s
 /** The open asks as the reading and the reply see them (no closed ones, no internal fields). */
 export const openAsksForModel = (state: Snapshot) => (state.asks ?? []).filter(isOpen)
   .map(ask => ({ id: ask.id, kind: ask.kind, question: ask.question ?? "", status: ask.status, ...(ask.waitId ? { waitId: ask.waitId } : {}) }));
+
+/** The latest open information questions of this customer, at most three: added to the focus that chooses the
+ * business's knowledge, so a follow-up that only refers to an earlier question still finds its topic. */
+export const openInfoQuestions = (state: Pick<Snapshot, "asks">) => (state.asks ?? [])
+  .filter(ask => ask.kind === "info" && isOpen(ask) && ask.question).slice(-3).map(ask => ask.question!);
