@@ -19,6 +19,10 @@ import { recordPresentation, definitionFor, carryRequestBoundary, transitionFact
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
 import { turnOutcome } from "./turn-outcome";
+import { applyAskReadings, applyDispositions, expireAsks, holdConditionalApprovals, openAsksForModel } from "./asks";
+
+/** The waits a reading may refer to: presented to the customer and not expired. */
+const presentedWaits = (state: Snapshot, now: number) => new Set(Object.values(state.instances).flatMap(i => i.wait && i.wait.presentedAt !== undefined && i.wait.presentedAt <= now && i.wait.expiresAt > now ? [i.wait.id] : []));
 import { composeProcessReply, type ReplyRetry } from "./respond";
 import { ReplyUnavailable, replyFailureCode } from "./reading-failure";
 import { turnDomains } from "./domain-list";
@@ -190,6 +194,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const adapters = domains.flatMap(domain => domain.adapters?.(effectScope) ?? []);
   // The process state before this turn, to tell which capabilities started or ended in it.
   const startState = structuredClone(state);
+  // The customer's requests read in this message, and the approvals held for an open condition (asks.ts).
+  let askReadings: import("./contracts").AskReading[] = [];
+  let heldApprovals: { instanceId: string; waitId: string }[] = [];
   // The interpretation's reading that this customer needs a person, and what the business wants then.
   let escalation: import("./contracts").Escalation | undefined;
   // The interpretation's reading that the customer shows buying interest, kept beside the products of the turn (product interest).
@@ -257,7 +264,16 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
         responseId: interpretation.responseId, usage: { input_tokens: interpretation.inputTokens, output_tokens: interpretation.outputTokens } } });
       const observed = domains.reduce((observation, domain) => domain.observe?.(observation) ?? observation, interpretation.observation);
       // A start of the staff process needs the reading that the customer needs the staff (handoff-policy.ts).
-      const screened = screenStaffStarts(observed, state, env.definitions, quoted);
+      const staffScreened = screenStaffStarts(observed, state, env.definitions, quoted);
+      // The customer's requests of this message (asks.ts), tried on a copy: an approval of a wait the customer made
+      // conditional is held until the condition is settled. They are kept for real once the turn is applied.
+      askReadings = staffScreened.observation.asks ?? [];
+      const probe = structuredClone(state);
+      expireAsks(probe, env.now);
+      applyAskReadings(probe, askReadings, { now: env.now, turnId: event.id, quoted, waitIds: presentedWaits(probe, env.now) });
+      const holding = holdConditionalApprovals(staffScreened.observation.commands, probe);
+      heldApprovals = holding.held;
+      const screened = { ...staffScreened, observation: { ...staffScreened.observation, commands: holding.commands } };
       if (screened.dropped) {
         trace?.({ stage: "workflow", label: "Staff process start left out: no staff need read", data: { dropped: screened.dropped } });
         staffStartsLeftOut += screened.dropped;
@@ -279,6 +295,10 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   });
   state = result.state;
   let notices = [...result.notices];
+  // The asks of this message kept for real; an approval held for an open condition asks about that condition.
+  const askEvents = [...expireAsks(state, env.now), ...applyAskReadings(state, askReadings, { now: env.now, turnId: event.id, quoted, waitIds: presentedWaits(state, env.now) }).events];
+  for (const held of heldApprovals) notices.push({ kind: "clarify", instanceId: held.instanceId, reason: "condition_open" });
+  const turnAskIds = (state.asks ?? []).filter(ask => ask.id.startsWith(`ask_${event.id}_`) && ask.status === "open").map(ask => ask.id);
   const capabilityEvents = processCapabilityEvents(startState, state, notices, instance => { try { return definitionFor(state, instance, env); } catch { return undefined; } });
   if (staffStartsLeftOut) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "staff_start_left_out", reason: "no_staff_need" });
   const behavior = await behaviorRead;
@@ -319,7 +339,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   ]);
   // A reading the server refused (an identifier it did not issue, an expired or unpresented review, a quote
   // not in the message) is kept with its code, so a live refusal can be diagnosed without the trace.
-  for (const notice of notices) if (notice.kind === "clarify" && notice.reason)
+  for (const notice of notices) if (notice.kind === "clarify" && notice.reason && notice.reason !== "condition_open")
     // A candidate product held for the customer's confirmation is the rule working, not a refused reading.
     // A value that failed its field's check is left out while the rest of the reading is kept: asked again, not refused.
     capabilityEvents.push(notice.reason === "candidate_product"
@@ -364,6 +384,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.channel ?? params.source, missing, mayRemainSilent, capture: diagnostic?.capture,
       // What this turn changed, from the state alone; a claim is refused only where the platform turned that on.
       turnOutcome: turnOutcome(startState, state), enforceClaims: process.env.AGENT_ENFORCE_CLAIMS === "1",
+      ...(state.asks?.some(ask => ask.status === "open" || ask.status === "waiting_owner") ? { asks: openAsksForModel(state) } : {}),
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
         documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });
@@ -405,6 +426,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     else state.simulatedKnowledgeRequests = [...waiting, { id: knowledgeGap.requestId ?? randomUUID(), question: knowledgeGap.question, acknowledged: knowledgeGap.acknowledged }].slice(-20);
   }
   capabilityEvents.push(...settled.events);
+  // The reply's dispositions close the asks it answered; an ask of this message it left without one is recorded.
+  const covered = applyDispositions(state, composed.dispositions ?? [], turnAskIds, env.now);
+  if (covered.uncovered) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "ask_uncovered", reason: `count_${Math.min(covered.uncovered, 9)}` });
+  if (heldApprovals.length) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId, ref: event.id, point: "condition_held", reason: "condition_open" });
+  if (askEvents.includes("refused_evidence")) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "ask_left_out", reason: "quote_not_in_message" });
   if (composed.unsupportedClaims) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,
     ref: event.id, point: "claim_unsupported", reason: "no_turn_outcome" });
   if (composed.answerDropped) capabilityEvents.push({ capability: "customer.reply", conversationId: state.conversationId,

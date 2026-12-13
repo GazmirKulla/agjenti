@@ -137,6 +137,8 @@ export type Snapshot = {
   /** Test mode only: the questions this test conversation left for the owner, as a live chat links them in the
    * database (knowledge_request_conversations). Nothing is written and no owner is told. */
   simulatedKnowledgeRequests?: { id: string; question: string; acknowledged: boolean }[];
+  /** The customer's requests, open and recently closed (asks.ts); absent in older snapshots, read as none. */
+  asks?: StoredAsk[];
   schemaVersion: 4;
   mode: "live" | "test";
   businessId: string;
@@ -164,7 +166,15 @@ export type StaffNeed = { kind: "person_requested" | "staff_action"; evidence: s
 /** The interpretation's reading that the customer shows buying interest (price, availability, wanting to be contacted, wanting to buy or book), with a short summary and a quote from the message. */
 export type Interest = { kind: "price" | "availability" | "contact" | "purchase"; summary: string; evidence: string };
 export type AvailabilityQuery = { definitionId: string; versionId: string; serviceId: string; date: string | null; evidence: string };
-export type Observation = { availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; closure?: { evidence: string }; escalation?: Escalation; staffNeed?: StaffNeed; interest?: Interest };
+/** One request of the customer's message as the reading found it (asks.ts): a question, a condition on agreeing, a need
+ * for staff, a change after something was done, or the withdrawal of an earlier one (sameAs names it). waitId: the
+ * pending agreement it concerns. sameAs: an open ask it repeats. supersedes: an open ask it replaces. */
+export type AskReading = { kind: "info" | "condition" | "staff" | "change_after_effect" | "withdrawn"; question: string; evidence: string;
+  waitId: string | null; sameAs: string | null; supersedes: string | null };
+/** An ask the server keeps: closed ones keep only their id, kind and outcome. */
+export type StoredAsk = { id: string; kind: Exclude<AskReading["kind"], "withdrawn">; status: "open" | "waiting_owner" | "answered" | "superseded" | "withdrawn" | "expired";
+  createdAt: number; closedAt?: number; question?: string; waitId?: string; supersededBy?: string };
+export type Observation = { asks?: AskReading[]; availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; closure?: { evidence: string }; escalation?: Escalation; staffNeed?: StaffNeed; interest?: Interest };
 export type FactInput = { fieldId: string; value: Value; evidence: string };
 export type CustomerEvent = { id: string; businessId: string; conversationId: string; message: string; actor: "customer" };
 export type RuntimeEvent = { id: string; businessId: string; conversationId: string; actor: "runtime";

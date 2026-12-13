@@ -35,6 +35,8 @@ export type ReplySpec = {
   firstReply?: boolean;
   /** The reply is given turnOutcome and names, for each sentence saying something was done or will happen, the entry that supports it. */
   claims?: boolean;
+  /** The reply is given the customer's open requests (asks.ts) and says what it did with each one. */
+  dispositions?: boolean;
 };
 
 const promptText = z.string().refine(v => v.trim().length > 0 && v.length <= 2000);
@@ -57,6 +59,7 @@ function replyContract(spec: ReplySpec) {
     greeting: spec.firstReply ? z.string() : z.string().nullable(),
     ...(spec.separateAnswer ? { answerEvidence: z.string().nullable() } : {}),
     ...requiredPart(spec),
+    ...(spec.dispositions ? { dispositions: z.array(z.object({ askId: z.string(), kind: z.enum(["answered", "derived", "unknown", "waiting_owner"]) })) } : {}),
     ...(spec.claims ? { claims: z.array(z.object({ ref: z.string().nullable(), kind: z.enum(["done", "will_happen"]) })) } : {}),
     reviewLabels: z.object(Object.fromEntries(spec.reviews.map(([id, lines]) => [id, z.object(Object.fromEntries(lines.map(line => [line, z.string()])))]))),
   });

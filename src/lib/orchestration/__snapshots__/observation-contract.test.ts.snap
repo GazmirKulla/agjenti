@@ -2908,6 +2908,57 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
     ]
    }
   },
+  "asks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "info",
+       "condition",
+       "staff",
+       "change_after_effect",
+       "withdrawn"
+      ]
+     },
+     "question": {
+      "type": "string"
+     },
+     "evidence": {
+      "type": "string"
+     },
+     "waitId": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "sameAs": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "supersedes": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "kind",
+     "question",
+     "evidence",
+     "waitId",
+     "sameAs",
+     "supersedes"
+    ]
+   }
+  },
   "escalation": {
    "type": "object",
    "additionalProperties": false,
@@ -3003,6 +3054,7 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
   "availabilityQuery",
   "conditions",
   "commands",
+  "asks",
   "escalation",
   "staffNeed",
   "interest"

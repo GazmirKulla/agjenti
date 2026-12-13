@@ -30,7 +30,7 @@ const abandoned = { abandoned: "failure" } as const;
 
 export const customerCapabilities = {
   "customer.reply": { agent: "customer", module: "inbox", label: "Përgjigjja te klienti", entry: null,
-    exits: { sent: "success", no_reply: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral", answer_dropped: "neutral", claim_unsupported: "neutral" },
+    exits: { sent: "success", no_reply: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral", answer_dropped: "neutral", claim_unsupported: "neutral", ask_uncovered: "neutral", condition_held: "neutral" },
     emittedBy: ["src/lib/conversations/workflow-queue.ts", "src/lib/orchestration/conversation.ts", "src/lib/conversations/workflow-reply.ts", "src/lib/agents/panel-chat/execute.ts"] },
   "customer.voice": { agent: "customer", module: "inbox", label: "Lexon mesazhet zanore dhe videot", entry: null,
     exits: { transcribed: "success", not_heard: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
@@ -64,7 +64,7 @@ export const customerCapabilities = {
     exits: { answered: "success", closed: "neutral", blocked: "failure", failed: "failure", handed_off: "handoff", ...abandoned },
     emittedBy: [processEvents] },
   "customer.understanding": { agent: "customer", module: "inbox", label: "Leximi i mesazhit që serveri e refuzoi", entry: null,
-    exits: { refused: "failure", handed_off: "handoff", staff_start_left_out: "neutral", value_left_out: "neutral", approval_after_correction: "neutral", staff_record_shown: "neutral" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
+    exits: { refused: "failure", handed_off: "handoff", staff_start_left_out: "neutral", value_left_out: "neutral", approval_after_correction: "neutral", staff_record_shown: "neutral", ask_left_out: "neutral" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.training": { agent: "customer", module: "inbox", label: "Shembujt e trajnimit për përgjigjen", entry: null,
     exits: { unavailable: "failure" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.availability": { agent: "customer", module: "bookings", label: "Kontrollon oraret e lira", entry: "started",
