@@ -48,7 +48,8 @@ export function applyAskReadings(state: Snapshot, readings: readonly AskReading[
     const previous = open(reading.supersedes);
     const ask: StoredAsk = { id: `ask_${input.turnId}_${created.length + 1}`, kind: reading.kind, status: "open", createdAt: input.now,
       question: reading.question.trim().slice(0, 300),
-      ...(reading.waitId && input.waitIds.has(reading.waitId) ? { waitId: reading.waitId } : {}) };
+      ...(reading.waitId && input.waitIds.has(reading.waitId) ? { waitId: reading.waitId } : {}),
+      ...(reading.kind === "info" && reading.stock ? { stock: reading.stock } : {}) };
     if (previous) { closeAsk(previous, "superseded", input.now); previous.supersededBy = ask.id; events.push("superseded"); }
     asks.push(ask); created.push(ask); events.push("created");
   }

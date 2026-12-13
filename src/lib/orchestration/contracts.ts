@@ -170,10 +170,12 @@ export type AvailabilityQuery = { definitionId: string; versionId: string; servi
  * for staff, a change after something was done, or the withdrawal of an earlier one (sameAs names it). waitId: the
  * pending agreement it concerns. sameAs: an open ask it repeats. supersedes: an open ask it replaces. */
 export type AskReading = { kind: "info" | "condition" | "staff" | "change_after_effect" | "withdrawn"; question: string; evidence: string;
-  waitId: string | null; sameAs: string | null; supersedes: string | null };
+  waitId: string | null; sameAs: string | null; supersedes: string | null;
+  /** An info ask whether the stock covers a quantity of a catalog product: the server answers it from the count. */
+  stock?: { productId: string; quantity: number } | null };
 /** An ask the server keeps: closed ones keep only their id, kind and outcome. */
 export type StoredAsk = { id: string; kind: Exclude<AskReading["kind"], "withdrawn">; status: "open" | "waiting_owner" | "answered" | "superseded" | "withdrawn" | "expired";
-  createdAt: number; closedAt?: number; question?: string; waitId?: string; supersededBy?: string };
+  createdAt: number; closedAt?: number; question?: string; waitId?: string; supersededBy?: string; stock?: { productId: string; quantity: number } };
 export type Observation = { asks?: AskReading[]; availabilityQuery?: AvailabilityQuery; revision: number; commands: CustomerCommand[]; conditions?: ConditionObservation[]; needsClarification: boolean; closure?: { evidence: string }; escalation?: Escalation; staffNeed?: StaffNeed; interest?: Interest };
 export type FactInput = { fieldId: string; value: Value; evidence: string };
 export type CustomerEvent = { id: string; businessId: string; conversationId: string; message: string; actor: "customer" };

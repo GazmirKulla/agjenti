@@ -8,7 +8,7 @@ import { digest, validFieldValue, validateDefinition, validKey } from "./definit
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceLists, type ProductVariant } from "@/lib/products/variants";
 import { orderablePrice } from "@/lib/products/pricing";
-import { hasStockFor } from "@/lib/products/stock";
+import { hasStockFor, stockSufficiency } from "@/lib/products/stock";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 export type OrderTerms = { productId: string; productName: string; unitAmount: number; currency: string; quantity: number };
@@ -108,6 +108,16 @@ export async function readOrderStock(businessId: string, productId: string, chos
   const counted = product.data;
   if (variant || !own.length) return hasStockFor(counted, variant, wanted) ? "ok" : "out";
   return own.some(v => hasStockFor(counted, v, wanted)) ? "ok" : "out";
+}
+/** A customer's question whether the stock covers a quantity (asks.ts), answered from the count without revealing it. */
+export async function readStockCheck(businessId: string, productId: string, quantity: number): Promise<"enough" | "not_enough" | "not_counted" | "unverified"> {
+  const db = createServiceSupabase();
+  const [product, variants] = await Promise.all([
+    db.from("products").select("stock_mode,stock_quantity,source").eq("business_id", businessId).eq("id", productId).maybeSingle(),
+    db.from("product_variants").select("stock_quantity").eq("business_id", businessId).eq("product_id", productId).eq("is_active", true),
+  ]);
+  if (product.error || variants.error || !product.data) return "unverified";
+  return stockSufficiency(product.data, variants.data ?? [], quantity);
 }
 export async function readOrderTerms(businessId: string, productId: string, collectionOnly = false, chosen?: Record<string, unknown>, quantity?: unknown) {
   return (await readOrderProduct(businessId, productId, collectionOnly, chosen, quantity)).terms;

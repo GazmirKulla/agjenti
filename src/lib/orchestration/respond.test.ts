@@ -308,3 +308,13 @@ it("gives the reply the customer's open requests and keeps only dispositions of 
   expect(JSON.parse(request.input).openAsks).toEqual(asks);
   expect(request.instructions).toContain("openAsks lists what the customer asked");
 });
+
+it("gives the reply the server's stock answers and the business's date, never a stock count", async () => {
+  create.mockResolvedValueOnce({ status: "completed", id: "r", output_text: JSON.stringify({ answer: "Po.", prompts: {}, reviewLabels: {}, dispositions: [] }) });
+  const stockChecks = [{ askId: "ask_e_1", productId: "p1", quantity: 3, result: "enough" as const }];
+  const today = { date: "2026-12-13", time: "10:00", weekday: "Sunday", timezone: "Europe/Tirane" };
+  await composeProcessReply({ ...input(), asks: [{ id: "ask_e_1", kind: "info", question: "3 copë?", status: "open" }], stockChecks, today });
+  const sent = JSON.parse((create.mock.calls.at(-1)![0] as { input: string }).input);
+  expect(sent).toMatchObject({ stockChecks, today });
+  expect(JSON.stringify(sent.stockChecks)).not.toMatch(/stock_quantity/);
+});

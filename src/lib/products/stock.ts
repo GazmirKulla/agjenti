@@ -125,6 +125,17 @@ export function productStockFact(product: Counted & { price_unit?: string | null
 }
 
 /** Server check before an order: enough stock for this quantity of the chosen variant (or the product). */
+/**
+ * Whether the business's counted stock covers a quantity the customer asked about, without the count itself:
+ * enough when the product (or, with variants, at least one of them) has that many, not_enough when none has,
+ * not_counted when the business does not count this product's stock (nothing is claimed then).
+ */
+export function stockSufficiency(product: Counted, variants: readonly { stock_quantity?: number | null }[], quantity: number): "enough" | "not_enough" | "not_counted" {
+  const counts = (variants.length ? variants.map(variant => effectiveQuantity(product, variant)) : [effectiveQuantity(product)]);
+  if (counts.every(count => count === null)) return "not_counted";
+  return counts.some(count => count !== null && count >= quantity) ? "enough" : "not_enough";
+}
+
 export function hasStockFor(product: Counted, variant: { stock_quantity?: number | null } | null | undefined, quantity: number): boolean {
   const available = effectiveQuantity(product, variant);
   return available === null || available >= quantity;

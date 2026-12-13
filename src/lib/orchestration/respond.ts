@@ -125,6 +125,10 @@ export async function composeProcessReply(input: {
   mayRemainSilent?: boolean;
   /** Present: the customer's open requests (asks.ts); the reply gives each one a disposition. */
   asks?: { id: string; kind: string; question: string; status: string }[];
+  /** The server's answers to stock questions of this turn's asks: whether the count covers the quantity, never the count. */
+  stockChecks?: { askId: string; productId: string; quantity: number; result: "enough" | "not_enough" | "not_counted" | "unverified" }[];
+  /** The business's date, time and weekday now, so a delivery estimate can be worked out from the configured days. */
+  today?: { date: string; time: string; weekday: string; timezone: string };
   /** Present: what this turn changed (turn-outcome.ts); the reply names the entry behind each claim it makes. */
   turnOutcome?: TurnOutcomeEntry[];
   /** With turnOutcome: a reply with an unsupported claim is refused (composed once more) instead of only reported. */
@@ -172,7 +176,8 @@ export async function composeProcessReply(input: {
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, firstReply: Boolean(spec.firstReply), history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: readableFacts(input.state, i, input.env), pending: i.wait, receipts: i.results ?? {} })),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
-      ...(input.resume ? { resume: input.resume } : {}), ...(input.turnOutcome ? { turnOutcome: input.turnOutcome } : {}), ...(input.asks?.length ? { openAsks: input.asks } : {}) }),
+      ...(input.resume ? { resume: input.resume } : {}), ...(input.turnOutcome ? { turnOutcome: input.turnOutcome } : {}), ...(input.asks?.length ? { openAsks: input.asks } : {}),
+      ...(input.stockChecks?.length ? { stockChecks: input.stockChecks } : {}), ...(input.today ? { today: input.today } : {}) }),
     text: { format: { type: "json_schema", name: "process_reply", strict: true, schema: replyModelSchema(spec) } },
   }).catch((error: unknown) => { throw error instanceof ReplyUnavailable ? error : Object.assign(new ReplyUnavailable("reply_provider"), { cause: error }); });
   input.capture?.("raw", response.output_text);

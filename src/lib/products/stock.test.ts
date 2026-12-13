@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogStockState, defaultStockSettings, effectiveQuantity, hasStockFor, parseStockQuantity, parseStockSettings, readStockSettings,
+import { catalogStockState, defaultStockSettings, effectiveQuantity, hasStockFor, stockSufficiency, parseStockQuantity, parseStockSettings, readStockSettings,
   stockCustomerSentence, stockFact, type StockSettings } from "./stock";
 import { parseStockForm } from "./parse";
 
@@ -62,5 +62,19 @@ describe("the product form's stock section", () => {
     expect(parseStockForm(form({ stock_mode: "tracked", stock_quantity: "" }))).toHaveProperty("error");
     expect(parseStockForm(form({ stock_mode: "sometimes" }))).toHaveProperty("error");
     expect(parseStockForm(form({ stock_mode: "tracked", stock_quantity: "-2" }))).toHaveProperty("error");
+  });
+});
+
+describe("stock sufficiency for a quantity the customer asks about", () => {
+  const counted = { stock_mode: "tracked", stock_quantity: 38, source: "manual" } as never;
+  it("answers enough or not enough without the count, and nothing for stock that is not counted", () => {
+    expect(stockSufficiency(counted, [], 3)).toBe("enough");
+    expect(stockSufficiency(counted, [], 38)).toBe("enough");
+    expect(stockSufficiency(counted, [], 50)).toBe("not_enough");
+    expect(stockSufficiency({ stock_mode: "untracked", stock_quantity: null, source: "manual" } as never, [], 3)).toBe("not_counted");
+  });
+  it("with variants, is enough when one of them has that many", () => {
+    expect(stockSufficiency(counted, [{ stock_quantity: 2 }, { stock_quantity: 6 }], 5)).toBe("enough");
+    expect(stockSufficiency(counted, [{ stock_quantity: 2 }, { stock_quantity: 4 }], 5)).toBe("not_enough");
   });
 });

@@ -19,6 +19,7 @@ import { recordPresentation, definitionFor, carryRequestBoundary, transitionFact
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
 import { turnOutcome } from "./turn-outcome";
+import { readStockCheck } from "./order-context";
 import { applyAskReadings, applyDispositions, expireAsks, holdConditionalApprovals, openAsksForModel, openInfoQuestions } from "./asks";
 
 /** The waits a reading may refer to: presented to the customer and not expired. */
@@ -304,6 +305,9 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // silence (Barriera 37): the reply asks whether they want to talk to someone from the business.
   if (staffStartsLeftOut) notices.push({ kind: "clarify", reason: "staff_unconfirmed" });
   const turnAskIds = (state.asks ?? []).filter(ask => ask.id.startsWith(`ask_${event.id}_`) && ask.status === "open").map(ask => ask.id);
+  // Stock questions of this message answered from the count (enough / not enough), at most three, never the count.
+  const stockChecks = await Promise.all((state.asks ?? []).filter(ask => turnAskIds.includes(ask.id) && ask.stock).slice(0, 3)
+    .map(async ask => ({ askId: ask.id, ...ask.stock!, result: await readStockCheck(params.businessId, ask.stock!.productId, ask.stock!.quantity).catch(() => "unverified" as const) })));
   const capabilityEvents = processCapabilityEvents(startState, state, notices, instance => { try { return definitionFor(state, instance, env); } catch { return undefined; } });
   if (staffStartsLeftOut) capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "staff_start_left_out", reason: "no_staff_need" });
   const behavior = await behaviorRead;
@@ -390,6 +394,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       // What this turn changed, from the state alone; a claim is refused only where the platform turned that on.
       turnOutcome: turnOutcome(startState, state), enforceClaims: process.env.AGENT_ENFORCE_CLAIMS === "1",
       ...(state.asks?.some(ask => ask.status === "open" || ask.status === "waiting_owner") ? { asks: openAsksForModel(state) } : {}),
+      ...(stockChecks.length ? { stockChecks } : {}), ...(businessZone ? { today: businessTime(env.now, businessZone) } : {}),
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
         documents: documents ? { records: documents.documents, evidence: documents.evidence, clarification: documents.clarification } : null }, deadline, ...(retry ? { retry } : {}) });

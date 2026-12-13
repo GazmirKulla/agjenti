@@ -2947,6 +2947,29 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
        "string",
        "null"
       ]
+     },
+     "stock": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "productId": {
+          "type": "string"
+         },
+         "quantity": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "productId",
+         "quantity"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -2955,7 +2978,8 @@ exports[`observation contract (Zod) > gives the model the schema it was proven w
      "evidence",
      "waitId",
      "sameAs",
-     "supersedes"
+     "supersedes",
+     "stock"
     ]
    }
   },

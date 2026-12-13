@@ -77,3 +77,11 @@ describe("asks lifecycle", () => {
     expect(openInfoQuestions(state)).toEqual(["Q1", "Q2", "Q3"]);
   });
 });
+
+describe("stock questions", () => {
+  it("keep the product and quantity only on an information ask", () => {
+    const state = withWait();
+    apply(state, [reading({ stock: { productId: "p1", quantity: 3 } }), reading({ kind: "condition", question: "c", evidence: "Confermo", stock: { productId: "p1", quantity: 3 } })]);
+    expect(state.asks!.map(ask => ask.stock ?? null)).toEqual([{ productId: "p1", quantity: 3 }, null]);
+  });
+});
