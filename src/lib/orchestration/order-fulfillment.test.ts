@@ -68,6 +68,43 @@ function setup(fulfillment: FulfillmentConfig | null = config, price = 2500) {
 }
 const name = { customer_name: "Ana Test", customer_phone: "+355691234567" };
 
+describe("the customer's details are asked together", () => {
+  const one = (zip: boolean): FulfillmentConfig => ({ ...config, methods: [{ ...config.methods[0], feeMode: "flat", flatFee: 200, zones: [], paymentIds: [cash],
+    customerFields: config.methods[0].customerFields.filter(f => zip || f.key !== "zip") }] });
+  const question = (result: { notices: { kind: string; field?: { id: string }; alsoAsk?: { id: string }[] }[] }) =>
+    result.notices.filter(n => n.kind === "question").map(n => [n.field?.id, ...(n.alsoAsk ?? []).map(f => f.id)]);
+  it("asks the name, phone, city and address in one question, and one answer brings the review", () => {
+    const h = setup(one(false)), started = h.start("Dua një bluzë");
+    expect(question(started)).toEqual([["customer_name", "customer_phone", "customer_city", "customer_address"]]);
+    const { state } = h.answer(started.state, "Ana Test, +355691234567, Tiranë, Rr. Kavajës 10", { ...name, customer_city: "Tiranë", customer_address: "Rr. Kavajës 10" });
+    expect(checkoutOf(state)!.status).toBe("waiting_approval");
+  });
+  it("asks only for what is left after a partial answer, under a new question", () => {
+    const h = setup(one(false)), started = h.start("Dua një bluzë");
+    const next = h.answer(started.state, "+355691234567", { customer_phone: "+355691234567" });
+    expect(question(next)).toEqual([["customer_name", "customer_city", "customer_address"]]);
+    expect(checkoutOf(next.state)!.wait!.id).not.toBe(checkoutOf(started.state)!.wait!.id);
+    expect(checkoutOf(next.state)!.wait!.presentedAt).toBeUndefined();
+  });
+  it("does not ask again an optional detail left out of a complete answer, and keeps asking it while a required one is missing", () => {
+    const h = setup(one(true)), started = h.start("Dua një bluzë");
+    const partial = h.answer(started.state, "Ana Test, +355691234567", name);
+    expect(question(partial)).toEqual([["customer_city", "customer_address", "customer_zip"]]);
+    const whole = h.answer(partial.state, "Tiranë, Rr. Kavajës 10", { customer_city: "Tiranë", customer_address: "Rr. Kavajës 10" });
+    expect(checkoutOf(whole.state)!.status).toBe("waiting_approval");
+    const later = h.answer(whole.state, "kodi 1001", { customer_zip: "1001" });
+    expect(checkoutOf(later.state)!.facts.customer_zip?.value).toBe("1001");
+    expect(checkoutOf(later.state)!.status).toBe("waiting_approval");
+  });
+  it("asks again a phone number that is not valid, alone, and keeps the rest", () => {
+    const h = setup(one(false)), started = h.start("Dua një bluzë");
+    const next = h.answer(started.state, "Ana Test, 12, Tiranë, Rr. Kavajës 10", { customer_name: "Ana Test", customer_phone: "12", customer_city: "Tiranë", customer_address: "Rr. Kavajës 10" });
+    expect(question(next)).toEqual([["customer_phone"]]);
+  });
+  it("stops at the choice of delivery, which decides the details that follow", () => {
+    expect(question(setup().start("Dua një bluzë"))).toEqual([["customer_name", "customer_phone", ids.method]]);
+  });
+});
 describe("delivery and payment at the checkout", () => {
   it("courier to Tirana: asks the method's details, zone and payment, and reviews and submits the zone's fee in the total", () => {
     const h = setup();

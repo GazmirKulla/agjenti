@@ -502,6 +502,35 @@ function validateApproval(instance: Instance, fieldIds: string[], env: Environme
     || fieldIds.some(id => !approval.fieldIds.includes(id))) fail("approval_required");
   return approval;
 }
+/**
+ * The checkout asks what it still needs from the customer (name, phone, place, address, delivery, payment) in one
+ * message, as a person would, instead of one question per message (2026-12-13). Only up to the next branch: what
+ * comes after it depends on an answer. Details already given are never asked again.
+ */
+function askedTogether(instance: Instance, definition: ProcessDefinition, first: Field, next: string): Field[] {
+  const together: Field[] = [];
+  if (!instance.checkout || first.subject !== "customer") return together;
+  for (let step = definition.steps.find(s => s.id === next); step?.kind === "collect"; ) {
+    const { fieldId, next: after } = step, field = definition.fields.find(f => f.id === fieldId);
+    if (!field || field.subject !== "customer" || field.type === "photo" || together.length >= definition.fields.length) break;
+    if (!Object.hasOwn(instance.facts, field.id) && !Object.hasOwn(instance.skippedFields ?? {}, field.id)) together.push(field);
+    step = definition.steps.find(s => s.id === after);
+  }
+  return together;
+}
+/**
+ * Details asked together and answered: an optional one the customer left out is not asked again once every required
+ * one of that question has its value. The customer can still give it later, as any other detail.
+ */
+function leaveOptionalUnanswered(instance: Instance, definition: ProcessDefinition, asked: Wait | undefined, given: FactInput[], event: CustomerEvent, env: Environment) {
+  if (!asked?.alsoAsked?.length || asked.presentedAt === undefined || asked.presentedAt > env.now || asked.expiresAt <= env.now) return;
+  const ids = [asked.fieldId!, ...asked.alsoAsked];
+  const answer = given.find(item => ids.includes(item.fieldId) && Object.hasOwn(instance.facts, item.fieldId));
+  const open = definition.fields.filter(f => ids.includes(f.id) && !Object.hasOwn(instance.facts, f.id));
+  // A value given but not valid is asked again, optional or not.
+  if (!answer || open.some(f => f.required || given.some(item => item.fieldId === f.id))) return;
+  for (const field of open) (instance.skippedFields ??= {})[field.id] = { eventId: event.id, evidence: answer.evidence };
+}
 function advance(state: Snapshot, instance: Instance, env: Environment, notices: RuntimeNotice[], actions: Action[], condition?: (instance: Instance, stepId: string) => "yes" | "no") {
   if (closed.has(instance.status) || instance.status === "suspended" || instance.status === "waiting_effect") return;
   const definition = definitionFor(state, instance, env);
@@ -515,9 +544,11 @@ function advance(state: Snapshot, instance: Instance, env: Environment, notices:
       case "collect": {
         const field = definition.fields.find(f => f.id === step.fieldId)!;
         if (Object.hasOwn(instance.facts, field.id) || !field.required && Object.hasOwn(instance.skippedFields ?? {}, field.id)) { instance.stepId = step.next; delete instance.wait; break; }
-        if (instance.wait?.stepId !== step.id || instance.wait.expiresAt <= env.now) instance.wait = createWait(instance, "field", [field.id], env, { fieldId: field.id });
+        const alsoAsk = askedTogether(instance, definition, field, step.next), alsoAsked = alsoAsk.map(f => f.id);
+        if (instance.wait?.stepId !== step.id || instance.wait.expiresAt <= env.now || digest(instance.wait.alsoAsked ?? []) !== digest(alsoAsked))
+          instance.wait = createWait(instance, "field", [field.id], env, { fieldId: field.id, ...(alsoAsked.length ? { alsoAsked } : {}) });
         instance.status = "waiting_input";
-        notices.push({ kind: "question", instanceId: instance.id, targetId: instance.wait.id, field, text: step.prompt });
+        notices.push({ kind: "question", instanceId: instance.id, targetId: instance.wait.id, field, text: step.prompt, ...(alsoAsk.length ? { alsoAsk } : {}) });
         return;
       }
       case "condition": {
@@ -729,7 +760,9 @@ export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, obs
       const candidate = unconfirmedProduct(instance.definitionId, accepted, instance, event, env);
       const values = candidate ? accepted.filter(value => value.fieldId !== orderFields(instance.definitionId).key("productId")) : accepted;
       if (candidate) notices.push({ kind: "clarify", instanceId: instance.id, reason: "candidate_product", productId: candidate });
+      const asked = instance.wait;
       if (values.length) applyFacts(state, instance, values, event, env, notices);
+      leaveOptionalUnanswered(instance, definitionFor(state, instance, env), asked, values, event, env);
       continue;
     }
     if (controls.has(instance.id)) fail("conflicting_instance_commands");

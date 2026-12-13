@@ -53,6 +53,8 @@ export type Wait = {
   stepId: string;
   kind: "field" | "approval" | "event";
   fieldId?: string;
+  /** Asked in the same question as fieldId: the other details of the customer the order still needs. */
+  alsoAsked?: string[];
   eventType?: string;
   expiresAt: number;
   /** Confirmed by transport, never inferred from prose or proposed by the model. */
@@ -176,6 +178,8 @@ export type ToolPolicy = {
   inputs: { key: string; type: Field["type"]; required: boolean; options?: string[]; min?: number; max?: number; step?: number }[];
 };
 export type RuntimeNotice = { kind: "question" | "approval" | "offer" | "message" | "completed" | "handoff" | "blocked" | "clarify"; instanceId?: string; targetId?: string; field?: Field; text?: string; reason?: string;
+  /** With a question: the other details asked together with field, in one message. */
+  alsoAsk?: Field[];
   /** With reason candidate_product: the catalogue product the reading took from a reference, held for the customer's confirmation. */
   productId?: string };
 export type Transition = { state: Snapshot; notices: RuntimeNotice[]; actions: Action[] };
