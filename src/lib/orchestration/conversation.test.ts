@@ -667,3 +667,23 @@ it("holds an agreement the customer made conditional, through a later plain yes,
   await turn("Atëherë po", { commands: [{ kind: "approve", instanceId, waitId, evidence: "po", conditions: [] }] });
   expect(persist).toHaveBeenCalledTimes(1);
 });
+
+it("passes every unanswered question of one message to the owner: the reported one, and the other unknown asks with it", async () => {
+  fixture.missingKnowledge = "acknowledge";
+  requests.mockResolvedValue({ waitingHere: false, offers: [] });
+  const message = "A ka garanci? Po montimin e bëni ju? Çfarë ngjyre ka?";
+  interpret.mockResolvedValue({ observation: { revision: 0, needsClarification: false, commands: [], asks: [
+    { kind: "info", question: "Garancia", evidence: "A ka garanci?", waitId: null, sameAs: null, supersedes: null, stock: null },
+    { kind: "info", question: "Montimi", evidence: "Po montimin e bëni ju?", waitId: null, sameAs: null, supersedes: null, stock: null },
+    { kind: "info", question: "Ngjyra", evidence: "Çfarë ngjyre ka?", waitId: null, sameAs: null, supersedes: null, stock: null }] } });
+  compose.mockImplementationOnce(async (input: { asks: { id: string; question: string }[] }) => {
+    const [warranty, mounting, colour] = input.asks.map(ask => ask.id);
+    return { reply: "E zezë.", targetIds: [], responseId: "r", inputTokens: 1, outputTokens: 1,
+      unanswered: { evidence: "A ka garanci?", question: "A ka garanci produkti?", requestId: null, acknowledgement: "Po e pyes.", askId: warranty },
+      dispositions: [{ askId: warranty, kind: "unknown" }, { askId: mounting, kind: "unknown" }, { askId: colour, kind: "answered" }] };
+  });
+  const answer = await processConversation({ ...params(), state: emptyState(), message, mode: "production", processTransport: { jobId: 1, conversationId: "conversation", leaseToken: "lease", revision: 0 } });
+  expect(answer.knowledgeGap).toMatchObject({ question: "A ka garanci produkti?", more: [{ question: "Montimi", requestId: null }] });
+  // The answered ask is closed; the two unknown ones wait for the owner.
+  expect(answer.nextState.runtime!.asks!.map(ask => ask.status).sort()).toEqual(["answered", "waiting_owner", "waiting_owner"]);
+});

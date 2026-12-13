@@ -72,7 +72,7 @@ export async function runPanelChat(scope: PanelScope) {
           p_revision: checkpoint.expectedRevision, p_state: snapshot, p_event: checkpoint.event.id, p_event_hash: digest(checkpoint.event),
           p_reply: turn.suspended || turn.noReply ? null : turn.reply, p_targets: checkpoint.targetIds, p_result: encryptSecret(JSON.stringify(result)),
           p_handoff: Boolean(turn.handoff && !turn.advisoryHandoff),
-          ...(turn.knowledgeGap ? { p_gap: { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId }, p_acknowledged: turn.knowledgeGap.acknowledged } : {}) });
+          ...(turn.knowledgeGap ? { p_gap: { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId, ...(turn.knowledgeGap.more?.length ? { more: turn.knowledgeGap.more.slice(0, 3) } : {}) }, p_acknowledged: turn.knowledgeGap.acknowledged } : {}) });
         if (committed.error) {
           if (generatedTitle) await recordSystem("assistant.conversation_title", "failed", { businessId: scope.businessId, reason: "storage:failed", ref: scope.streamId });
           throw new Error("Panel process result commit failed");

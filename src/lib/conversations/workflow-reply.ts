@@ -90,7 +90,7 @@ export async function prepareWorkflowReply(job: WorkflowJob, conversationId: str
             return null;
         }
         const gap = turn.knowledgeGap ? { question: turn.knowledgeGap.question, requestId: turn.knowledgeGap.requestId, message: gapMessage,
-            acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff } : undefined;
+            acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff, ...(turn.knowledgeGap.more?.length ? { more: turn.knowledgeGap.more } : {}) } : undefined;
         const receipt = await commitProcessCheckpoint({ event: envelope.event, expectedRevision: envelope.expectedRevision,
             transition: { state, notices: [], actions: [] }, lease: { jobId: job.id, leaseToken: job.lease_token },
             reply: checkpointReply(turn, envelope.targetIds), gap });

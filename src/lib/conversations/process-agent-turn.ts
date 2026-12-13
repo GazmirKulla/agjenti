@@ -13,7 +13,9 @@ export type AgentTurnResult = {
   /** A question the business's sources do not answer, read by the reply and verified by the server (the quote is in the
    * customer's message, the request is one the server offered or a new one). acknowledged: the reply tells the customer
    * the business will find out; handoff: the conversation goes to staff. Recorded for the owner once the turn commits. */
-  knowledgeGap?: { question: string; requestId: string | null; evidence: string; acknowledged: boolean; handoff: boolean };
+  knowledgeGap?: { question: string; requestId: string | null; evidence: string; acknowledged: boolean; handoff: boolean;
+    /** Further unanswered questions of the same message, recorded with it (record_knowledge_gap p_gap.more). */
+    more?: { question: string; requestId: string | null }[] };
   /** No message to the customer this turn: the missing answer was all there was to say and the owner chose to wait.
    * reply is then empty and must not be delivered. */
   suspended?: true;

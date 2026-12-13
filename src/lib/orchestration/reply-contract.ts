@@ -54,6 +54,7 @@ function replyContract(spec: ReplySpec) {
     ...(spec.photos ? { morePhotos: z.union([z.null(), z.string()]) } : {}),
     ...(spec.missing ? { unanswered: z.union([z.null(), z.object({
       evidence: z.string(), question: z.string(), requestId: z.union([z.null(), z.string()]), acknowledgement: z.string(),
+      ...(spec.dispositions ? { askId: z.union([z.null(), z.string()]) } : {}),
     })]) } : {}),
     ...(spec.mayRemainSilent ? { disposition: z.enum(["reply", "no_reply"]) } : {}),
     greeting: spec.firstReply ? z.string() : z.string().nullable(),

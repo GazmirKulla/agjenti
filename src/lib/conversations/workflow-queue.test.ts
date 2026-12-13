@@ -344,6 +344,17 @@ describe("a turn suspended for missing knowledge", () => {
         expect(queued).toMatchObject({ status: "suspended", reply: null });
         expect(gap).toEqual({ requestId: "request", created: true, linkId: "link" });
     });
+    it("sends the further unanswered questions of the message in the same commit, and none when there are none", async () => {
+        const queued = { ...job, status: "processing", payload: job.payload as unknown as NormalizedIncomingMessage };
+        const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
+        m.rpc.mockResolvedValue({ data: { replayed: false, revision: 5, state, gap: { requestId: "request", created: true, linkId: "link" } }, error: null });
+        const more = [{ question: "A e montoni ju?", requestId: null }];
+        await prepareWorkflowReply(queued, "conversation", 4, gapTurn(state, { knowledgeGap: { question: "A bëjmë dërgesa në Kosovë?", requestId: null, evidence: "dërgoni në Kosovë", acknowledged: false, handoff: false, more } } as never), "message");
+        expect(m.rpc.mock.calls[0][1]).toMatchObject({ p_gap: { question: "A bëjmë dërgesa në Kosovë?", requestId: null, more } });
+        m.rpc.mockClear();
+        await prepareWorkflowReply({ ...queued }, "conversation", 4, gapTurn(state), "message");
+        expect(m.rpc.mock.calls[0][1].p_gap).not.toHaveProperty("more");
+    });
     it("records the gap and the silence once, naming the customer's message so Shëndeti opens the conversation on it", async () => {
         const state = { ...initialSnapshot(business, "conversation", "live"), revision: 5 };
         const turn = gapTurn(state, { capabilityEvents: [{ capability: "customer.knowledge_gap", conversationId: "conversation", ref: "job:1:customer", point: "suspended" }] } as Partial<AgentTurnResult>);

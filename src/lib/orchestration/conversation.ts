@@ -433,12 +433,19 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
     if (used || fact.status === "unavailable") capabilityEvents.push({ capability: "customer.live_source", conversationId: state.conversationId, ref: `knowledge:${fact.knowledgeId}`,
       point: !used ? "unavailable" : fact.status === "stale" ? "stale_used" : "used" });
   }
-  const { knowledgeGap, suspended, resumeAnswered } = settled;
+  const { suspended, resumeAnswered } = settled;
+  // Further questions of this message the sources do not answer (asks the reply marked unknown, other than the one it
+  // reported) go to the owner with it, in the same transaction (record_knowledge_gap p_gap.more, at most three).
+  const reported = composed.unanswered?.askId;
+  const moreGaps = settled.knowledgeGap ? (composed.dispositions ?? []).filter(d => d.kind === "unknown" && turnAskIds.includes(d.askId) && d.askId !== reported)
+    .flatMap(d => { const question = state.asks?.find(ask => ask.id === d.askId)?.question; return question ? [{ question, requestId: null }] : []; }).slice(0, 3) : [];
+  const knowledgeGap = settled.knowledgeGap && moreGaps.length ? { ...settled.knowledgeGap, more: moreGaps } : settled.knowledgeGap;
   if (mode === "test" && knowledgeGap) {
     const waiting = state.simulatedKnowledgeRequests ?? [];
     const known = knowledgeGap.requestId ? waiting.find(request => request.id === knowledgeGap.requestId) : undefined;
     if (known) known.acknowledged ||= knowledgeGap.acknowledged;
     else state.simulatedKnowledgeRequests = [...waiting, { id: knowledgeGap.requestId ?? randomUUID(), question: knowledgeGap.question, acknowledged: knowledgeGap.acknowledged }].slice(-20);
+    for (const extra of moreGaps) state.simulatedKnowledgeRequests = [...state.simulatedKnowledgeRequests ?? [], { id: randomUUID(), question: extra.question, acknowledged: false }].slice(-20);
   }
   capabilityEvents.push(...settled.events);
   // The reply's dispositions close the asks it answered; an ask of this message it left without one is recorded.

@@ -65,7 +65,9 @@ export type MissingKnowledgeContext = { mode: import("@/lib/agents/behavior").Mi
  * checks the quote against the message and the request id against the ones it offered. */
 export type UnansweredReading = { evidence: string; question: string; requestId: string | null;
   /** acknowledge mode: the sentence telling the customer the business will find out. The server decides whether it is sent. */
-  acknowledgement: string };
+  acknowledgement: string;
+  /** The open ask (asks.ts) this question is, when the reply was given asks; the server keeps only an id it gave. */
+  askId?: string };
 
 /** The owner's answer to a question this customer asked earlier (data); scope customer: only for this customer. */
 export type ResumeContext = { customerMessage: string | null; question: string; ownerAnswer: string; scope: "business" | "customer" };
@@ -259,10 +261,11 @@ export function answerPolicySection(policy?: { derivedAnswers: boolean; priceNeg
 /** Shape only; meaning (the quote, the request) is checked by the coordinator against what it gave the reply. */
 function unansweredReading(value: unknown): UnansweredReading | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const { evidence, question, requestId, acknowledgement } = value as Record<string, unknown>;
+  const { evidence, question, requestId, acknowledgement, askId } = value as Record<string, unknown>;
   if (typeof evidence !== "string" || !evidence.trim() || evidence.length > 2000 || typeof question !== "string" || !question.trim() || question.trim().length > 500
     || (requestId !== null && typeof requestId !== "string")) return undefined;
   // A malformed acknowledgement is dropped, never the reading: the customer is then simply not told.
   const told = typeof acknowledgement === "string" && acknowledgement.trim().length <= 500 ? acknowledgement.trim() : "";
-  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim(), acknowledgement: told };
+  return { evidence: evidence.trim(), question: question.trim(), requestId: requestId === null || !requestId.trim() ? null : requestId.trim(), acknowledgement: told,
+    ...(typeof askId === "string" && askId.trim() ? { askId: askId.trim() } : {}) };
 }
