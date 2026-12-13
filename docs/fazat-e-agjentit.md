@@ -56,7 +56,7 @@ Vendime të pronarit:
 - Te “me ofertë”, stafi e merr bisedën dhe e mbyll vetë shitjen.
 - Tani gjenden shkaqet; zgjidhjet bëhen më pas.
 
-“Si shitet” është ndërtuar më 13 dhjetor (lokalisht, pa publikuar): `src/lib/products/selling.ts`, `src/lib/orchestration/selling-policy.ts`, migrimi `20261227120000_product_selling.sql`. Pa zgjedhje të pronarit asgjë nuk ndryshon. Migrimi duhet aplikuar para publikimit.
+“Si shitet” është publikuar më 14 dhjetor, me migrimin e aplikuar: `src/lib/products/selling.ts`, `src/lib/orchestration/selling-policy.ts`, migrimi `20261227120000_product_selling.sql`. Pa zgjedhje të pronarit asgjë nuk ndryshon.
 
 Shkaqet në motor:
 1. **Emri i zgjedhjes nuk vjen nga një vend i vetëm.** Zana dërgon emrin “Masa” (`external_spec.options[].label`), por kodi i zgjedhjes është `format` për çdo produkt. `variantName` (`src/lib/products/variants.ts`) dhe `otherCurrencyDetails` (`src/lib/agents/business-grounding.ts`) e kërkojnë emrin vetëm te `businesses.product_fields`, që te Zana është bosh: Agjenti merr “format 2: 1200 ALL” dhe thotë “Formatet 2, 4, 6”. `composeSpecChoices` (`order-context.ts`) dhe `order-products.ts` e lexojnë saktë nga produkti. Prekte çdo produkt të lidhur që ka variante, kur `product_fields` nuk e ka atë emër. **Ndrequr në motor më 13 dhjetor (lokalisht, pa publikuar):** `namedChoiceFields` jep emrin nga produkti për Agjentin, Asistentin, porositë dhe panelin.

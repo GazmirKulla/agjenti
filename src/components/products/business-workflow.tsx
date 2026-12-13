@@ -9,7 +9,7 @@ export function ProductBusinessWorkflow({ slug, workflow, product, soldAnotherWa
   slug: string;
   workflow?: BusinessWorkflow | null;
   product?: { id: string; agent_orders?: boolean };
-  /** How it is sold, as saved, when that is not in the conversation. */
+  /** How it is sold, as chosen in the form, when that is not in the conversation. */
   soldAnotherWay?: string;
 }) {
   if (soldAnotherWay)

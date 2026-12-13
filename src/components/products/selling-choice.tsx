@@ -61,9 +61,10 @@ export function SellingSettingsForm({ selling, action }: { selling: Selling | nu
 }
 
 /** In the product form: follows the business, or the product's own way; its own page's link when it sells on the website. */
-export function ProductSellingChoice({ slug, business, product }: { slug: string; business: Selling | null; product: ProductSelling | null }) {
+export function ProductSellingChoice({ slug, business, product, onChange }: { slug: string; business: Selling | null; product: ProductSelling | null; onChange: (selling: ProductSelling | null) => void }) {
   const [primary, setPrimary] = useState<SellingMode | null>(product?.primary ?? null);
   const [secondary, setSecondary] = useState<SellingMode | null>(product?.secondary ?? null);
+  const choose = (first: SellingMode | null, second: SellingMode | null) => { setPrimary(first); setSecondary(second); onChange(first ? { primary: first, secondary: second, link: null } : null); };
   const way = effectiveSelling(primary ? { primary, secondary, link: null } : null, business);
   return <div className="grid gap-3" role="group" aria-labelledby="product-selling-title">
     <input type="hidden" name="selling_shown" value="1" />
@@ -71,13 +72,13 @@ export function ProductSellingChoice({ slug, business, product }: { slug: string
       <label className="form-label">
         <span id="product-selling-title">Si shitet</span>
         <select className="field" name="selling_primary" value={primary ?? ""}
-          onChange={e => { const next = (e.target.value || null) as SellingMode | null; setPrimary(next); if (!next || next === secondary) setSecondary(null); }}>
+          onChange={e => { const next = (e.target.value || null) as SellingMode | null; choose(next, next && next !== secondary ? secondary : null); }}>
           <option value="">{business ? `Si biznesi: ${sellingText(business)}` : "Si biznesi (nuk është caktuar)"}</option>
           {sellingModes.map(option => <option key={option} value={option}>{sellingLabels[option].label}</option>)}
         </select>
         <small className="muted-copy">{primary ? sellingLabels[primary].hint : <>Ndryshoje vetëm kur ky produkt shitet ndryshe. <Link className="inline-link" href={`/b/${slug}/products/structure#selling`}>Mënyra e biznesit →</Link></>}</small>
       </label>
-      {primary && <SecondWay primary={primary} value={secondary} onChange={setSecondary} />}
+      {primary && <SecondWay primary={primary} value={secondary} onChange={second => choose(primary, second)} />}
       {sellsBy(way, "website") && <LinkField value={product?.link ?? null} label="Linku i këtij produkti (opsional)" hint="Agjenti ia jep klientit që do ta blejë te faqja."
         placeholder={business?.link ?? "https://"} />}
     </div>

@@ -102,7 +102,8 @@ export function ProductFields({
   /** How the business sells; undefined when not read: the form then leaves the choice out. */
   selling?: Selling | null;
 }) {
-  const soldAs = effectiveSelling(product?.selling ?? null, selling ?? null);
+  const [ownSelling, setOwnSelling] = useState(product?.selling ?? null);
+  const soldAs = effectiveSelling(ownSelling, selling ?? null);
   const kindDefinition = kind ? itemKind(kind) : null;
   const itemDefinition = kindDefinition ? { ...kindDefinition, fields: fieldsOf(kindDefinition.id, attributeFields(fields)) } : null;
   const choices = variantFields(fields);
@@ -357,9 +358,9 @@ export function ProductFields({
 
       <fieldset id="product-process" className="grid gap-3">
         <legend className="font-semibold">Si shitet dhe porositet</legend>
-        {selling !== undefined && <ProductSellingChoice slug={slug} business={selling} product={product?.selling ?? null} />}
+        {selling !== undefined && <ProductSellingChoice slug={slug} business={selling} product={product?.selling ?? null} onChange={setOwnSelling} />}
         {delivery && <ProductDelivery slug={slug} methods={delivery} allowed={product?.fulfillment_method_ids} />}
-        <ProductBusinessWorkflow slug={slug} workflow={workflows.find(w => w.businessWorkflow)?.businessWorkflow} product={product?.id ? { ...product, id: product.id } : undefined}
+        <ProductBusinessWorkflow slug={slug} workflow={workflows.find(w => w.businessWorkflow)?.businessWorkflow} product={product?.id ? { id: product.id, agent_orders: soldAs ? sellsBy(soldAs, "chat") : product.agent_orders } : undefined}
           soldAnotherWay={soldAs && !sellsBy(soldAs, "chat") ? sellingText(soldAs) : undefined} />
         {itemDefinition && askFields(fields).length > 0 && <div className="grid gap-2">
           <span>Çfarë e pyet Agjenti klientin për këtë produkt <span className="muted-copy">(pas zgjedhjes, para përmbledhjes së porosisë)</span></span>
