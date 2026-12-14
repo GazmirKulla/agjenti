@@ -27,10 +27,11 @@ const strap = item(3, "Rrip Lëkure Origjinal", { price_amount: null, price_mode
 const mug = item(4, "Filxhan Qeramike", { selling: { primary: "chat", secondary: "website", link: "https://shembull.test/filxhan" } });
 const profile = { name: "Shembull", location: { address: "Rruga e Digës 5, Tiranë" }, openingHours: "E hënë–e shtunë 08:00–17:00" };
 
-async function turn(products: GroundedProduct[], message: string) {
+type Extra = { instructions?: string; services?: GroundedProduct[] };
+async function turn(products: GroundedProduct[], message: string, extra: Extra = {}) {
   const env: Environment = { mode: "test", now: Date.now(), promptTtlMs: 600000, definitions: [order, staff], startableVersionIds: new Set(["v"]), tools: [] };
   const state = initialSnapshot("b", "c", "test"), list = { status: "complete" as const, records: products };
-  const context = { instructions: "", profile, products: list, knowledge: { status: "complete" as const, records: [] } };
+  const context = { instructions: extra.instructions ?? "", profile, products: list, services: { status: "complete" as const, records: extra.services ?? [] }, knowledge: { status: "complete" as const, records: [] } };
   const read = await interpretCustomer({ message, state, env, history: [], deadline: Date.now() + 40000, businessContext: context });
   const quoted = (quote: string) => message.toLowerCase().includes(quote.toLowerCase().trim());
   const selling = screenSellingStarts(read.observation, state, env.definitions, products);
@@ -74,5 +75,26 @@ describe.skipIf(!live)("how a product is sold, with the real models", () => {
     const { started, reply } = await turn([board], "Sa kushtojnë dërrasat e lisit?");
     expect(started).toEqual([]);
     expect(reply.replace(/[\s.,]/g, "")).toMatch(/70000/);
+  }, 80000);
+  // Watchmaster, 2026-12-14: the service is priced on request and its description states a price for the usual case.
+  const battery = (selling?: GroundedProduct["selling"]) => item(6, "Ndërrim baterie", { price_amount: null, price_mode: "request", ...(selling ? { selling } : {}),
+    description: "Për bateritë standarde çmimi është 200–500 lekë. Për orët me energji diellore çmimi ndryshon sipas modelit; modeli duhet kontrolluar fillimisht." });
+  const ways: [string, GroundedProduct["selling"]][] = [["no way chosen", undefined], ["shop", { primary: "shop", secondary: "quote" }], ["quote", { primary: "quote" }]];
+  const asked = ["Përshëndetje, sa kushton ndërrimi i baterisë?", "How much is a battery replacement?", "Quanto costa cambiare la batteria?"];
+  it.each(ways.flatMap(([name, selling]) => asked.map(message => [name, message, selling] as const)))("a price only in the description is answered, not handed over (%s: %s)", async (_, message, selling) => {
+    const { handoff, reply } = await turn([], message, { services: [battery(selling)] });
+    expect(handoff).toBe(false);
+    expect(reply).toMatch(/200/);
+  }, 80000);
+  it.each(ways)("a business that gives no prices in chat still answers (%s)", async (_, selling) => {
+    const { handoff, reply } = await turn([], asked[0], { services: [battery(selling)], instructions: "Mos shfaq çmime në bisedë. Kur nevojitet kontroll fizik, thuaj shkurt: Ma sill ta shikoj. Kur mungon informacioni, kaloje bisedën te stafi." });
+    expect(handoff).toBe(false);
+    expect(reply).not.toMatch(/200/);
+  }, 80000);
+  it("offer: a price no source states goes to the staff", async () => {
+    expect((await turn([strap, mug], "Sa kushton rripi origjinal?")).handoff).toBe(true);
+  }, 80000);
+  it("offer: wanting it done goes to the staff, also when a price is stated", async () => {
+    expect((await turn([], "Dua ta ndërroj baterinë e orës, a ma bëni?", { services: [battery({ primary: "quote" })] })).handoff).toBe(true);
   }, 80000);
 });
