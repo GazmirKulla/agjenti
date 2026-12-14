@@ -42,7 +42,7 @@ const pointLabels: Record<string, string> = {
   failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", execution_failed: "Ekzekutimi dështoi",
   attempt_failed: "Përpjekje e dështuar", handed_off: "Kaloi te stafi", ignored: "Pa përgjigje", left_unpaid: "U la pa paguar", rejected: "Webi e refuzoi", unverified: "Dërgimi nuk u verifikua",
   step_failed: "Një hap dështoi", webhook_failed: "Mesazhet nuk u aktivizuan", profile_incomplete: "Meta nuk ktheu llogarinë profesionale",
-  suspended: "Pret përgjigjen e pronarit", used: "U përdor", stale_used: "U dha vlera e fundit, më e vjetër se afati", unavailable: "Burimi nuk ishte i lexueshëm", superseded: "Klientit nuk i duhej më", answered_by_staff: "Stafi iu përgjigj më parë",
+  rejoined: "Klienti shkroi ndërkohë, përgjigjja u shkrua sërish", suspended: "Pret përgjigjen e pronarit", used: "U përdor", stale_used: "U dha vlera e fundit, më e vjetër se afati", unavailable: "Burimi nuk ishte i lexueshëm", superseded: "Klientit nuk i duhej më", answered_by_staff: "Stafi iu përgjigj më parë",
   window_closed: "Dritarja 24-orëshe ishte mbyllur", still_waiting: "Pret ende pronarin, pa i shkruar klientit", already_settled: "Ishte mbyllur më parë", link_missing: "Pritja nuk u gjet", not_answered: "Pyetja nuk ishte përgjigjur", acknowledged: "I tha klientit se do ta mësojë", partial: "U përgjigj vetëm pjesës tjetër", notify_failed: "Pronari nuk u njoftua",
   expired: "Skadoi pa u dërguar", refresh_failed: "Rifreskimi dështoi", token_rejected: "Meta e refuzoi token-in, duhet rilidhur", checkout_failed: "Faqja e pagesës nuk u hap", payment_failed: "Pagesa dështoi",
 };
@@ -53,7 +53,7 @@ const reasonLabels: Record<string, string> = {
   order_definition_unavailable: "procesi i porosisë nuk u gjet", product_outside_workflow: "produkti nuk i përket procesit",
   booking_terms_changed: "kushtet e rezervimit ndryshuan", booking_terms_unavailable: "orari nuk u verifikua", invalid_booking_input: "të dhëna rezervimi të pavlefshme",
   booking_definition_unavailable: "procesi i rezervimit nuk u gjet", window_closed: "dritarja 24-orëshe ishte mbyllur", provider_error: "kanali refuzoi dërgimin",
-  receipt_missing: "kanali nuk konfirmoi", turn_failed: "Agjenti nuk e përfundoi përgjigjen", send_failed: "dërgimi dështoi", persistence_failed: "ruajtja dështoi",
+  newer_message: "erdhi mesazh i ri nga klienti", unread_media: "klienti dërgoi diçka që nuk u lexua", receipt_missing: "kanali nuk konfirmoi", turn_failed: "Agjenti nuk e përfundoi përgjigjen", send_failed: "dërgimi dështoi", persistence_failed: "ruajtja dështoi",
   assistant_refusal: "Asistenti e refuzoi", error: "gabim pa kod (para 20 nëntorit)", unexpected: "gabim në kod",
   invalid_input: "vlerë e pavlefshme", stale: "të dhënat ndryshuan ndërkohë", unauthorized: "pa leje ose sesion i skaduar",
   not_found: "nuk gjendet më", limit: "u arrit kufiri", unavailable: "shërbimi nuk ishte i disponueshëm", check_failed: "nuk kaloi një kontroll", no_exit_after_24h: "klienti nuk vazhdoi brenda 24 orëve", semantic_condition_unresolved: "kushti nuk u kuptua",

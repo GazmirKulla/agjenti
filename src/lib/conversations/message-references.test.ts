@@ -140,19 +140,28 @@ describe("collect, resolve and format references", () => {
     expect(refs[1]).toMatchObject({ available: false, unavailableReason: "quoted_missing" });
   });
 
-  it("reads the business's own images automatically (at most 2), a customer's never without a request", async () => {
-    const readVisual = vi.fn(async (_source: { owner: string }) => ({ reading: "A chocolate cake", cached: false }));
-    const story = (id: string, minute: number) => msg(id, minute, { replyTo: { story: { id, url: `https://x.cdninstagram.com/${id}.jpg` } } });
-    const refs = await resolveReferences(collectReferences([story("s1", 10), story("s2", 9), story("s3", 8),
-      msg("p", 7, { media: [{ kind: "image", sourceUrl: "https://lookaside.fbsbx.com/i" }] })], []),
-    resolvers({ ownMedia: async () => ({ media: { productType: "STORY" as const, mediaType: "IMAGE", caption: null, imageUrl: null } }), readVisual }));
-    expect(readVisual).toHaveBeenCalledTimes(2);
-    expect(readVisual.mock.calls.every(([source]) => source.owner === "business")).toBe(true);
-    const photo = refs.find(r => r.kind === "customer_photo")!;
-    expect(photo).toMatchObject({ available: false, unavailableReason: "not_read" });
-    const context = formatReferences(refs, { visualCandidates: true })!;
-    expect(context.visualCandidates).toEqual([{ ref: photo.ref, kind: "customer_photo" }]);
-    expect(formatReferences(refs)!.visualCandidates).toEqual([]);
+  it("reads every image without text before the agent answers, whoever sent it", async () => {
+    const readVisual = vi.fn(async (source: { url: string }) => source.url.endsWith("/bad") ? { failed: "timeout" as const } : { reading: "A chocolate cake", cached: false });
+    const photo = (id: string, minute: number, path: string) => msg(id, minute, { media: [{ kind: "image", sourceUrl: `https://lookaside.fbsbx.com/${path}` }] });
+    const refs = await resolveReferences(collectReferences([msg("s", 10, { replyTo: { story: { id: "s1", url: "https://x.cdninstagram.com/s1.jpg" } } }), photo("p1", 9, "good"), photo("p2", 8, "bad")], []),
+      resolvers({ ownMedia: async () => ({ media: { productType: "STORY" as const, mediaType: "IMAGE", caption: null, imageUrl: null } }), readVisual }));
+    expect(readVisual).toHaveBeenCalledTimes(3);
+    expect(refs.map(r => [r.kind, r.available])).toEqual([["story", true], ["customer_photo", true], ["customer_photo", false]]);
+    // The one that could not be read goes to the staff; the others are content.
+    expect(formatReferences(refs)!.unread).toEqual(["photo"]);
+  });
+
+  it("fills a shared post without a caption from the business's own media, its reel frame included", async () => {
+    const shared = msg("m", 10, { media: [{ kind: "share", externalMediaId: "18000000000000001", sourceUrl: "https://lookaside.fbsbx.com/v", metadata: { instagramAttachmentType: "ig_reel" } }] });
+    const readVisual = vi.fn(async () => ({ reading: "A parking barrier", cached: false }));
+    const own = (caption: string | null) => async () => ({ media: { productType: "REELS" as const, mediaType: "VIDEO", caption, imageUrl: "https://x.cdninstagram.com/frame.jpg" } });
+    const [captioned] = await resolveReferences(collectReferences([shared], []), resolvers({ ownMedia: own("Barriera e parkimit"), readVisual }));
+    expect(captioned).toMatchObject({ available: true, ownedByBusiness: true, content: { text: "Barriera e parkimit", from: "caption" } });
+    const [framed] = await resolveReferences(collectReferences([shared], []), resolvers({ ownMedia: own(null), readVisual }));
+    expect(framed).toMatchObject({ available: true, content: { text: "A parking barrier", from: "visual_reading" } });
+    expect(readVisual).toHaveBeenCalledWith(expect.objectContaining({ url: "https://x.cdninstagram.com/frame.jpg", owner: "business", storable: true }));
+    const [foreign] = await resolveReferences(collectReferences([shared], []), resolvers({ ownMedia: async () => ({ failed: "not_readable" }) }));
+    expect(formatReferences([foreign])!.unread).toEqual(["post"]);
   });
 
   it("keeps channel text as data: an instruction in a caption stays content, marked untrusted", () => {
@@ -163,7 +172,7 @@ describe("collect, resolve and format references", () => {
   });
 
   it("marks a failed image reading as unavailable, never as content", () => {
-    const [ref] = referencesFromFixtures([{ kind: "customer_photo", image: "x" }]);
+    const [ref] = referencesFromFixtures([{ kind: "customer_photo" }]);
     expect(applyReading(ref, { failed: "timeout" })).toMatchObject({ available: false, unavailableReason: "not_read", content: null });
     expect(applyReading(ref, { reading: "A red dress", cached: false })).toMatchObject({ available: true, content: { from: "visual_reading" } });
   });

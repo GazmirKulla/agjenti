@@ -6,10 +6,9 @@ import { parseObservation } from "@/lib/orchestration/observation";
 import { readAgentBehavior } from "@/lib/agents/behavior";
 
 describe("voice messages and videos the customer sends", () => {
-  it("gives the agent what was said, and says plainly when it could not be heard", () => {
+  it("gives the agent what was said; one not heard is not put in the customer’s words (it goes to the staff)", () => {
     expect(messageWithVoice("", [{ kind: "audio", transcript: "A e keni në të kuqe?" }])).toBe("[Mesazh zanor i klientit, i transkriptuar] A e keni në të kuqe?");
-    expect(messageWithVoice("Përshëndetje", [{ kind: "video", failure: "too_large" }]))
-      .toBe("Përshëndetje\n[Video i klientit që nuk u dëgjua (too_large); kërkoji klientit ta shkruajë.]");
+    expect(messageWithVoice("Përshëndetje", [{ kind: "video", failure: "too_large" }])).toBe("Përshëndetje");
   });
 });
 

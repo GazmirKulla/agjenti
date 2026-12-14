@@ -106,7 +106,7 @@ export async function runLabTurn(input: { businessId: string; message: string; h
       state: session.state, previousResponseId: session.previousResponseId,
       mode: "test", source: "admin_chat_lab",
       ...(references ? { attachmentContext: references.attachmentContext, referencedProductIds: references.referencedProductIds, groundingHint: references.groundingHint,
-        referenceCandidates: references.candidateInThisTurn } : {}),
+        referenceCandidates: references.candidateInThisTurn, unreadMedia: references.unread } : {}),
       onTrace: (event) => trace.push({ ...structuredClone(event), elapsedMs: Date.now() - start }),
     }));
     const externalActions = result.externalActions ?? snapshotExternalActions();

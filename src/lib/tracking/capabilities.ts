@@ -30,7 +30,7 @@ const abandoned = { abandoned: "failure" } as const;
 
 export const customerCapabilities = {
   "customer.reply": { agent: "customer", module: "inbox", label: "Përgjigjja te klienti", entry: null,
-    exits: { sent: "success", no_reply: "success", ignored: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral", answer_dropped: "neutral", claim_unsupported: "neutral", ask_uncovered: "neutral", condition_held: "neutral", approved_with_open_question: "neutral" },
+    exits: { sent: "success", no_reply: "success", ignored: "neutral", rejoined: "neutral", suspended: "neutral", failed: "failure", attempt_failed: "failure", recomposed: "neutral", answer_dropped: "neutral", claim_unsupported: "neutral", ask_uncovered: "neutral", condition_held: "neutral", approved_with_open_question: "neutral" },
     emittedBy: ["src/lib/conversations/workflow-queue.ts", "src/lib/orchestration/conversation.ts", "src/lib/conversations/workflow-reply.ts", "src/lib/agents/panel-chat/execute.ts"] },
   "customer.voice": { agent: "customer", module: "inbox", label: "Lexon mesazhet zanore dhe videot", entry: null,
     exits: { transcribed: "success", not_heard: "failure" }, emittedBy: ["src/lib/conversations/handle-inbound.ts"] },
@@ -167,7 +167,7 @@ export const systemCapabilities: Record<string, CapabilitySpec> = {
     exits: { stored: "success", not_stored: "neutral", failed: "failure" }, emittedBy: ["src/lib/conversations/referrals.ts"] },
   "system.instagram_media": { agent: "system", module: "integrations", label: "Leximi i story-ve dhe postimeve të biznesit (Instagram)", entry: null,
     exits: { read: "success", not_readable: "neutral", unavailable: "failure" }, emittedBy: ["src/lib/conversations/turn-references.ts", "src/lib/conversations/shared-posts.ts"] },
-  "system.reference_features": { agent: "system", module: "jobs", label: "Ndryshim i referencave, figurave ose korrigjimeve të mesazheve", entry: null,
+  "system.reference_features": { agent: "system", module: "jobs", label: "Ndryshim i referencave, figurave, korrigjimeve ose prezantimit të parë", entry: null,
     exits: { configured: "success" }, emittedBy: ["supabase/migrations/20261216120000_instagram_references.sql"] },
   "system.assistant_features": { agent: "system", module: "jobs", label: "Ndryshim i pamjeve të Asistentit (raporti i përbërë)", entry: null,
     exits: { configured: "success" }, emittedBy: ["supabase/migrations/20261217120000_assistant_surfaces.sql"] },

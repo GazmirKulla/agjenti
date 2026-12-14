@@ -10,6 +10,8 @@ export type AgentTurnResult = {
   /** The customer needs a person (unhappy, complaint, not helped) and what the business chose: hand off or notify. */
   /** evidence: the customer's own words that showed it, verified to be in their message (never stored as text). */
   escalation?: { reason: string; action: "handoff" | "notify"; evidence?: string };
+  /** What the customer sent and nobody could read: the staff are told once the turn commits. */
+  unreadMedia?: import("./message-references").UnreadMedia[];
   /** A question the business's sources do not answer, read by the reply and verified by the server (the quote is in the
    * customer's message, the request is one the server offered or a new one). acknowledged: the reply tells the customer
    * the business will find out; handoff: the conversation goes to staff. Recorded for the owner once the turn commits. */
@@ -82,12 +84,8 @@ type TurnCommon = {
   referenceCandidates?: boolean;
   /** Extra text for catalog relevance only (e.g. a shared post's caption); never read as the customer's message. */
   groundingHint?: string;
-  /**
-   * References whose image the reading may ask to see once (a customer photo or story without text), and the caller's
-   * reader: it reads the asked refs and returns the turn's new attachmentContext (null when nothing could be read).
-   * Supplied only by the live turn with the business's vision switch on, and by AIB fixtures; never by a client.
-   */
-  visualReferences?: { candidates: { ref: string; kind: string }[]; read: (refs: string[]) => Promise<string | null> };
+  /** What the customer sent in this turn that the system could not read: the reply never says so, the staff are told. */
+  unreadMedia?: import("./message-references").UnreadMedia[];
 };
 
 /** Fields that belong to one kind of turn only; the other kind may not carry them. */

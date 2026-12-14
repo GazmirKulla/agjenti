@@ -131,6 +131,10 @@ export async function composeProcessReply(input: {
   /** Present: this is the second composition, after the server refused the first for this reason. */
   retry?: ReplyRetry;
   mayRemainSilent?: boolean;
+  /** The business's switch: the first reply about a product introduces it (product-intro.ts). */
+  productIntro?: boolean;
+  /** Present: what the customer sent that could not be read; the staff are told and the reply says a colleague looks at it. */
+  unreadMedia?: import("@/lib/conversations/message-references").UnreadMedia[];
   /** Present: the customer's open requests (asks.ts); the reply gives each one a disposition. */
   asks?: { id: string; kind: string; question: string; status: string }[];
   /** The server's answers to stock questions of this turn's asks: whether the count covers the quantity, never the count. */
@@ -184,9 +188,10 @@ export async function composeProcessReply(input: {
     customerLanguage: (policy?.language ?? "customer") === "customer", firstReply: !input.resume && !input.history.some(m => m.role === "assistant"), claims: Boolean(input.turnOutcome), dispositions: Boolean(input.asks?.length) };
   const response = await new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: Math.min(18000, remaining), maxRetries: 0 }).responses.create({
     model: modelFor("customer"), store: false, max_output_tokens: 2200,
-    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy)}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${spec.claims ? `\n${prompt("agjenti-i-klienteve/pjeset/pohimet")}` : ""}${spec.dispositions ? `\n${prompt("agjenti-i-klienteve/pjeset/kerkesat")}` : ""}${answerPolicySection(input.answerPolicy)}${input.retry ? retrySection(input.retry) : ""}`,
+    instructions: `${CUSTOMER_REPLY_PROMPT()}${communicationPolicyInstructions(policy, { productIntro: input.productIntro })}${trainingPrompt(training)}${input.missing ? missingKnowledgeSection(input.missing) : ""}${input.resume ? resumeSection() : ""}${input.unreadMedia?.length ? `\n\n${prompt("agjenti-i-klienteve/pjeset/derguar-e-pahapur")}` : ""}${input.context.liveFacts?.length ? liveFactsSection() : ""}${ownerInstructionsSection(owner)}${separateAnswer ? `\n${prompt("agjenti-i-klienteve/pjeset/pergjigja-e-ndare")}` : ""}${input.mayRemainSilent ? `\n${prompt("agjenti-i-klienteve/pjeset/heshtja")}` : ""}${spec.customerLanguage ? `\n${prompt("agjenti-i-klienteve/pjeset/gjuha-e-pergjigjes")}` : ""}${spec.claims ? `\n${prompt("agjenti-i-klienteve/pjeset/pohimet")}` : ""}${spec.dispositions ? `\n${prompt("agjenti-i-klienteve/pjeset/kerkesat")}` : ""}${answerPolicySection(input.answerPolicy)}${input.retry ? retrySection(input.retry) : ""}`,
     input: JSON.stringify({ message: input.message, channel: input.channel ?? "preview", mode: input.state.mode, firstReply: Boolean(spec.firstReply), history: input.history.slice(-12).map(m => forModel(m)), business, notices,
       processes: Object.values(input.state.instances).map(i => ({ id: i.id, status: i.status, facts: readableFacts(input.state, i, input.env), pending: i.wait, receipts: i.results ?? {} })),
+      ...(input.unreadMedia?.length ? { unreadMedia: input.unreadMedia } : {}),
       ...(input.missing ? { openKnowledgeRequests: input.missing.requests } : {}),
       ...(input.resume ? { resume: input.resume } : {}), ...(input.turnOutcome ? { turnOutcome: input.turnOutcome } : {}), ...(input.asks?.length ? { openAsks: input.asks } : {}),
       ...(input.stockChecks?.length ? { stockChecks: input.stockChecks } : {}), ...(input.today ? { today: input.today } : {}) }),

@@ -11,7 +11,7 @@ import { DEFAULT_AGENT_MODEL } from "@/lib/ai/model-roles";
 
 /**
  * The whole chain on synthetic images (vision-fixtures/generate.py): the customer's photo → the production image
- * reading (requestImageReading, read only if the agent asks: needsVisual) → interpretation → reply → process state.
+ * reading (requestImageReading, read before the agent answers) → interpretation → reply → process state.
  * Checked deterministically on the process state (did an order start, for which product, was the candidate held);
  * replies are reviewed by a person from the report. Paid: PHOTO_CHAIN=1 and AIB_ALLOW_PAID=1; stops at PHOTO_CHAIN_MAX_USD.
  */
@@ -68,13 +68,12 @@ it.skipIf(process.env.PHOTO_CHAIN !== "1")("photo chain", async () => {
         const ordered = [...new Set(instances.flatMap(i => Object.entries(i.facts).flatMap(([k, v]) => k.endsWith("_productId") ? [String(v)] : [])))];
         const events = (out.events ?? []) as { capability: string; point: string }[];
         const held = events.some(e => e.capability === "customer.references" && e.point === "candidate_held");
-        const visual = (out.visualRequested ?? []) as string[];
         const checks = {
           completed: !error && Boolean(out.replied),
           order: expect.order ? ordered.length === 1 && ordered[0] === expect.order : ordered.length === 0,
-          ...(expect.asked ? { imageRead: visual.length > 0 && reads.slice(readsBefore).some(r => r.reading) } : {}),
+          ...(expect.asked ? { imageRead: reads.slice(readsBefore).some(r => r.reading) } : {}),
         };
-        turns.push({ text: turn.text, image: turn.image ?? null, error, reply: out.reply ?? null, ordered, held, visualRequested: visual,
+        turns.push({ text: turn.text, image: turn.image ?? null, error, reply: out.reply ?? null, ordered, held,
           reading: reads.slice(readsBefore).map(r => r.reading), latencyMs: Date.now() - started, calls: calls.length - before,
           costUsd: costOf(calls.slice(before), prices), checks });
         if (error) break;

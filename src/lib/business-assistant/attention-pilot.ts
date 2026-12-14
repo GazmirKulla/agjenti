@@ -25,7 +25,7 @@ export async function saveFeatureSwitch(businessId: string, adminId: string, fea
     case "attention_findings": return db.rpc("set_attention_findings", base);
     case "proactive_actions": return db.rpc("set_proactive_actions", base);
     case "action_continuations": case "learning_reflection": return db.rpc("set_learning_feature", { ...base, p_feature: feature });
-    case "reference_context": case "reference_vision": case "message_corrections": return db.rpc("set_reference_feature", { ...base, p_feature: feature });
+    case "reference_context": case "reference_vision": case "message_corrections": case "product_intro": return db.rpc("set_reference_feature", { ...base, p_feature: feature });
     case "assistant_surfaces": case "assistant_analytics": return db.rpc("set_assistant_feature", { ...base, p_feature: feature });
   }
 }

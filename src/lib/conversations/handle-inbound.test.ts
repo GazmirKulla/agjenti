@@ -122,7 +122,7 @@ beforeEach(async () => {
   originalReceipt = { data: null, error: null };
   originalStatus = "active";
   conversationLookups = [];
-  mocks.rpc.mockImplementation(async (name, input) => name === "commit_process_checkpoint" ? checkpointReceipt(input) : { data: true, error: null });
+  mocks.rpc.mockImplementation(async (name, input) => name === "commit_process_checkpoint" ? checkpointReceipt(input) : { data: name !== "rejoin_workflow_batch", error: null });
   mocks.aiReaction.mockResolvedValue({decision:{kind:'none',reason:'synthetic_disabled'}});
   mocks.process.mockImplementation(async (input) => nativeTurn(input));
   mocks.send.mockResolvedValue({ ok: true, messageId: "meta-reply" });
@@ -282,6 +282,7 @@ describe.each(["instagram", "whatsapp"] as const)("%s policy reads through the r
       if (name === "claim_workflow_transport") return { data: jobs.length ? [jobs.shift()] : [], error: null };
       if (name === "workflow_inbound_batch_wait_ms") return { data: 0, error: null };
       if (name === "begin_workflow_send" || name === "bind_workflow_inbound") return { data: true, error: null };
+      if (name === "rejoin_workflow_batch") return { data: false, error: null };
       if (name === "commit_process_checkpoint") return checkpointReceipt(input);
       if (name === "finish_workflow_send") return { data: null, error: null };
       throw new Error(`Unexpected RPC: ${name}`);
@@ -727,7 +728,7 @@ it("preserves native progress on the next live inbound turn after an advisory ha
 
 it("commits a non-pilot Instagram turn with a revision and lease before the queue sends it", async () => {
   
-  mocks.rpc.mockImplementation(async (name, input) => name === "commit_process_checkpoint" ? checkpointReceipt(input) : { data: true, error: null });
+  mocks.rpc.mockImplementation(async (name, input) => name === "commit_process_checkpoint" ? checkpointReceipt(input) : { data: name !== "rejoin_workflow_batch", error: null });
   const job = { id: 1, business_id: "business-a", connection_id: "connection-a", participant_id: message.externalParticipantId, payload: message, status: "processing", lease_token: "lease-a", reply: null };
   await handleInboundMessage(message, job);
   expect(mocks.rpc).toHaveBeenCalledWith("commit_process_checkpoint", expect.objectContaining({ p_job: 1, p_token: "lease-a", p_revision: 0, p_conversation: "conversation-a" }));
@@ -737,7 +738,8 @@ it("commits a non-pilot Instagram turn with a revision and lease before the queu
   expect(mocks.process).toHaveBeenCalledWith(expect.objectContaining({ state: expect.objectContaining({ runtime: expect.objectContaining({ schemaVersion: 4, conversationId: "conversation-a" }), recentMessages: [] }), processTransport: expect.objectContaining({ revision: 0, leaseToken: "lease-a" }) }));
 });
 it.each(["stale_state", "lease_lost"])("W2 refuses to overwrite corrected state when a concurrent turn returns %s", async error => {
-  mocks.rpc.mockImplementation(async (name: string) => name === "bind_workflow_inbound" ? { data: true, error: null } : { error: { message: error } });
+  mocks.rpc.mockImplementation(async (name: string) => name === "bind_workflow_inbound" ? { data: true, error: null }
+    : name === "rejoin_workflow_batch" ? { data: false, error: null } : { error: { message: error } });
   const before = structuredClone(savedState);
   const job = queuedJob();
   await expect(handleInboundMessage({ ...message, text: "Po" }, job)).rejects.toThrow("process_checkpoint_failed");
@@ -997,6 +999,24 @@ describe("inbound steps", () => {
   describe("after the turn is committed", () => {
     const answered = (extra: Record<string, unknown>) => mocks.process.mockImplementation(async input => ({ ...nativeTurn(input), ...extra }));
 
+    it("gives the turn back to the queue, unsaved, when the customer wrote again while it was written", async () => {
+      mocks.rpc.mockImplementation(async (name, input) => name === "commit_process_checkpoint" ? checkpointReceipt(input) : { data: true, error: null });
+      const job = queuedJob();
+      expect(await handleInboundMessage(message, job)).toEqual({ skipped: "newer_message" });
+      expect(job.status).toBe("queued");
+      expect(mocks.prepareReply).not.toHaveBeenCalled();
+      expect(events()).toEqual([expect.objectContaining({ capability: "customer.reply", point: "rejoined" })]);
+    });
+    it("commits as before while the database does not have the check yet, and stops when the check fails", async () => {
+      const answer = (error: unknown) => mocks.rpc.mockImplementation(async (name, input) => name === "commit_process_checkpoint" ? checkpointReceipt(input)
+        : name === "rejoin_workflow_batch" ? { data: null, error } : { data: true, error: null });
+      answer({ code: "PGRST202" });
+      await handleInboundMessage(message, queuedJob());
+      expect(mocks.prepareReply).toHaveBeenCalledOnce();
+      answer({ code: "P0001", message: "lease_lost" });
+      await expect(handleInboundMessage(message, queuedJob())).rejects.toThrow("Newer messages check failed");
+      expect(mocks.prepareReply).toHaveBeenCalledOnce();
+    });
     it("tells the owners about an unanswered question, and records when telling them failed", async () => {
       answered({ knowledgeGap: { question: "A dërgoni në Kosovë?", requestId: null, evidence: "Bluzë", acknowledged: true, handoff: false } });
       mocks.prepareReply.mockResolvedValue({ requestId: "request-1" });

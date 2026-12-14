@@ -164,6 +164,20 @@ function evidenceMessages(state: Snapshot, now: number, fieldId: string) {
 function factEvidence(text: string, event: CustomerEvent, earlier: readonly string[]) {
   if (typeof text !== "string" || !text.trim() || !(quotes(event.message, text) || earlier.some(message => quotes(message, text)))) fail("invalid_evidence");
 }
+/**
+ * A message without words (a post or photo sent alone) has nothing to quote: a command or condition read from it is
+ * left out, and the rest of the reading stands, instead of the whole turn being refused and the customer asked what
+ * they meant. What quotes the customer's earlier messages of the request stays. Leaving out never permits anything.
+ */
+function withoutUnsaid(observation: Observation, event: CustomerEvent, snapshot: Snapshot, env: Environment): Observation {
+  if (event.message.trim()) return observation;
+  const said = (text: string, earlier: readonly string[]) => typeof text === "string" && !!text.trim() && earlier.some(message => quotes(message, text));
+  const request = requestMessages(snapshot, env.now);
+  const fact = (value: { fieldId: string; evidence: string }) => said(value.evidence, evidenceMessages(snapshot, env.now, value.fieldId));
+  return { ...observation, conditions: [], commands: observation.commands.filter(command => command.kind === "facts" ? command.values.every(fact)
+    : command.kind === "start" ? said(command.evidence, request) && command.initialFacts.every(fact)
+      : command.kind === "use_photo" && said(command.evidence, request)) };
+}
 function validateEnvironment(state: Snapshot, env: Environment) {
   if (state.mode !== env.mode) fail("execution_mode_mismatch");
   if (!Number.isFinite(env.now) || !Number.isFinite(env.promptTtlMs) || env.promptTtlMs < 1 || env.promptTtlMs > 30 * 86400000) fail("invalid_environment");
@@ -695,7 +709,8 @@ function givePhoto(state: Snapshot, instance: Instance, command: Extract<Observa
 }
 
 /** Pure, atomic transition: callers persist the entire result with revision CAS and event deduplication. */
-export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, observation: Observation, env: Environment): Transition {
+export function transitionCustomer(snapshot: Snapshot, event: CustomerEvent, read: Observation, env: Environment): Transition {
+  const observation = withoutUnsaid(read, event, snapshot, env);
   if (event.actor !== "customer" || event.businessId !== snapshot.businessId || event.conversationId !== snapshot.conversationId) fail("event_scope_mismatch");
   if (observation.revision !== snapshot.revision) fail("stale_observation");
   validateEnvironment(snapshot, env);

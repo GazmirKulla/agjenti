@@ -1,9 +1,10 @@
 import { escalationMessage } from "./escalation-message";
 import { productInterestEvents, recordProductInterest, recordTurnInterest } from "./product-interest";
 import { reviewMarketingPreference } from "@/lib/campaigns/preference";
-import { notifyStaffOfUnhappyCustomer } from "./escalation";
+import { notifyStaffOfUnhappyCustomer, notifyStaffOfUnreadMedia } from "./escalation";
 import { notifyOwnersOfKnowledgeGap } from "./knowledge-requests";
-import { messageWithVoice, transcribeMessageMedia } from "./voice-media";
+import { messageWithVoice, transcribeMessageMedia, type VoiceResult } from "./voice-media";
+import type { UnreadMedia } from "./message-references";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { sharedMediaTurnContext } from "./shared-media-context";
@@ -16,7 +17,7 @@ import { isAcceptedDelivery } from "./delivery-status";
 import { inboundBatch } from "./message-batch";
 import { randomUUID } from "node:crypto";
 import { InboundPersistenceError } from "./inbound-persistence-error";
-import { prepareWorkflowReply, type WorkflowJob } from "./workflow-reply";
+import { prepareWorkflowReply, rejoinNewerMessages, type WorkflowJob } from "./workflow-reply";
 import { processConversationMessage } from "./process-conversation-message";
 import type { AgentTurnResult } from "./process-agent-turn";
 import { decryptSecret } from "@/lib/crypto/tokens";
@@ -81,7 +82,7 @@ async function alreadyHandled(externalId: string): Promise<boolean> {
 
 /** Why an incoming message got no reply from the agent, as a code for Shëndeti i Agjentit. */
 export type NoReplyReason = "meta_test" | "account_missing" | "already_handled" | "unknown_account" | "token_unreadable" | "no_conversation"
-  | "duplicate" | "marketing_preference" | "auto_reply_off" | "conversation_paused" | "conversation_closed" | "message_change_stale";
+  | "duplicate" | "marketing_preference" | "auto_reply_off" | "conversation_paused" | "conversation_closed" | "message_change_stale" | "newer_message";
 type Skipped = { skipped: NoReplyReason };
 const skipped = (value: object): value is Skipped => "skipped" in value;
 
@@ -180,8 +181,9 @@ export async function handleInboundMessage(
       // The business's references switch on: story replies, message replies and ads too, through the shared function.
       ? context.references.turn ? { attachmentContext: context.references.turn.attachmentContext, referencedProductIds: context.references.turn.referencedProductIds,
         referenceCandidates: context.references.turn.candidateInThisTurn,
-        groundingHint: context.references.turn.groundingHint, ...(context.references.visualReferences ? { visualReferences: context.references.visualReferences } : {}) } : {}
+        groundingHint: context.references.turn.groundingHint } : {}
       : context.sharedMedia ? { attachmentContext: context.sharedMedia.attachmentContext, referencedProductIds: context.sharedMedia.productIds, groundingHint: context.sharedMedia.groundingHint } : {}),
+    unreadMedia: change ? [] : unreadMedia(batch.originals, voice, context.references),
     ...(change ? {
       messageChange: { kind: change.kind, previousText: change.previousText, withdrawnEventIds: change.withdrawnEventIds },
       // The edit is read as what the customer says now, with the earlier words beside it (data, never instructions).
@@ -191,6 +193,7 @@ export async function handleInboundMessage(
     state: context.state,
     previousResponseId: context.restart ? null : conversation.open?.openai_previous_response_id ?? null,
   });
+  if (!change && await rejoinNewerMessages(job, conversationId)) return { skipped: "newer_message" };
   if (change) await recordCapabilityEvents([{ businessId, capability: "customer.message_correction", mode: "live", conversationId,
     point: "applied", reason: change.kind }]);
   await commitTurn(job, businessId, conversationId, read.revision, turn, stored.storedInbound);
@@ -548,6 +551,23 @@ async function readVoice(businessId: string, conversationId: string, voiceMessag
   return voice;
 }
 
+/**
+ * What the customer sent in this turn that the system could not read. Every kind is listed here, so one nothing reads yet
+ * (a file, a kind the channel adds) goes to the staff instead of the agent saying it cannot see it.
+ */
+function unreadMedia(originals: NormalizedIncomingMessage[], voice: VoiceResult[], references: TurnReferences | null): UnreadMedia[] {
+  const sent = originals.flatMap(original => original.attachments);
+  const unread = new Set<UnreadMedia>(references?.turn?.unread ?? []);
+  for (const item of sent) {
+    if (item.kind === "audio" || item.kind === "video") { if (!voice.some(v => v.kind === item.kind && v.transcript)) unread.add(item.kind); }
+    else if (item.kind === "document") unread.add("file");
+    // Without the business's references switch no image is read, and a shared post only by its caption.
+    else if (!references && item.kind === "image") unread.add("photo");
+    else if (!references && item.kind === "share" && !item.caption?.trim()) unread.add("post");
+  }
+  return [...unread];
+}
+
 /** Commits the turn for delivery, then what follows a committed turn: the owners asked and staff told. */
 async function commitTurn(job: WorkflowJob, businessId: string, conversationId: string, revision: number, turn: AgentTurnResult,
   storedInbound: Stored["storedInbound"]) {
@@ -559,6 +579,12 @@ async function commitTurn(job: WorkflowJob, businessId: string, conversationId: 
       acknowledged: turn.knowledgeGap.acknowledged, handoff: turn.knowledgeGap.handoff, suspended: turn.suspended === true }).catch(() => false);
     if (!notified) await recordCapabilityEvents([{ businessId, capability: "customer.knowledge_gap", mode: "live", conversationId,
       point: "notify_failed", ref: `request:${gap.requestId}` }]);
+  }
+  // Committed: the customer sent something nobody could read, and the reply said a colleague looks at it.
+  if (turn.unreadMedia?.length) {
+    const told = await notifyStaffOfUnreadMedia(businessId, conversationId, job.id, turn.unreadMedia).catch(() => false);
+    await recordCapabilityEvents([{ businessId, capability: "customer.escalation", mode: "live", conversationId, ref: `job:${job.id}`,
+      point: told ? "notified" : "notify_failed", reason: "unread_media" }]);
   }
   // Committed: the customer needs a person. Staff are told in both cases; with a handoff the conversation pauses after this reply.
   if (turn.escalation) {

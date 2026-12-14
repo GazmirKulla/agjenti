@@ -8,7 +8,7 @@ import { defaultCommunicationPolicy, type CommunicationPolicy } from "./communic
  * without the prompt files.
  * Explicit precedence: platform/evidence > process > communication settings > free-form wording preferences >
  * illustrative training examples. */
-export function communicationPolicyInstructions(policy: CommunicationPolicy = defaultCommunicationPolicy) {
+export function communicationPolicyInstructions(policy: CommunicationPolicy = defaultCommunicationPolicy, options: { productIntro?: boolean } = {}) {
   const { handoffMessage, ...preferences } = policy;
   return `\n${prompt("agjenti-i-klienteve/pjeset/politika-e-komunikimit", {
     preferencat: JSON.stringify(preferences),
@@ -19,7 +19,7 @@ export function communicationPolicyInstructions(policy: CommunicationPolicy = de
     toni: policy.tone,
     gjatesia: policy.length,
     emoji: policy.emoji === "none" ? "Do not use emoji." : prompt("agjenti-i-klienteve/pjeset/politika/pak-emoji"),
-    detajet: `${policy.productDetails === "helpful" ? prompt("agjenti-i-klienteve/pjeset/politika/detaje-qe-ndihmojne")
+    detajet: `${options.productIntro ? prompt("agjenti-i-klienteve/pjeset/politika/prezantimi-i-pare") : policy.productDetails === "helpful" ? prompt("agjenti-i-klienteve/pjeset/politika/detaje-qe-ndihmojne")
       : prompt("agjenti-i-klienteve/pjeset/politika/vetem-cfare-pyetet")}\n`,
     fotot: policy.productPhotos === "send" ? `${prompt("agjenti-i-klienteve/pjeset/politika/fotot")}\n` : "",
     pyetjet: policy.questions === "on_request" ? prompt("agjenti-i-klienteve/pjeset/politika/pa-pyetje-opsionale")

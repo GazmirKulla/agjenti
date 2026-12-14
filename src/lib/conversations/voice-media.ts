@@ -50,10 +50,8 @@ export async function transcribeMessageMedia(businessId: string, conversationId:
   return results;
 }
 
-/** The message the agent reads: the customer's text with what each voice message or video says, or that it could not be heard. */
+/** The message the agent reads: the customer's text with what each voice message or video says; one not heard goes to the staff (unreadMedia). */
 export function messageWithVoice(text: string | null | undefined, results: VoiceResult[]) {
-  const parts = results.map(r => r.transcript
-    ? `[${r.kind === "audio" ? "Mesazh zanor" : "Video"} i klientit, i transkriptuar] ${r.transcript}`
-    : `[${r.kind === "audio" ? "Mesazh zanor" : "Video"} i klientit që nuk u dëgjua (${r.failure}); kërkoji klientit ta shkruajë.]`);
+  const parts = results.flatMap(r => r.transcript ? [`[${r.kind === "audio" ? "Mesazh zanor" : "Video"} i klientit, i transkriptuar] ${r.transcript}`] : []);
   return [text?.trim(), ...parts].filter(Boolean).join("\n");
 }

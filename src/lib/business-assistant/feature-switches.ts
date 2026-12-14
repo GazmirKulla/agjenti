@@ -6,14 +6,14 @@
 
 /** The on/off switches saved through /features (one SQL function each). */
 export const featureSwitchIds = ["attention_findings", "proactive_actions", "action_continuations", "learning_reflection",
-  "reference_context", "reference_vision", "message_corrections", "assistant_surfaces", "assistant_analytics"] as const;
+  "reference_context", "reference_vision", "message_corrections", "product_intro", "assistant_surfaces", "assistant_analytics"] as const;
 export type FeatureSwitch = typeof featureSwitchIds[number];
 export const isFeatureSwitch = (value: unknown): value is FeatureSwitch => featureSwitchIds.includes(value as FeatureSwitch);
 
 /** Every feature shown, including the three attention controls that keep their own routes. */
 export type AgentFeature = FeatureSwitch | "attention_detectors" | "attention_understanding" | "attention_auto_reading";
 
-export type FeatureGroup = "notices" | "understands" | "acts" | "instagram" | "assistant";
+export type FeatureGroup = "notices" | "understands" | "acts" | "replies" | "instagram" | "assistant";
 export type FeatureInfo = {
   group: FeatureGroup;
   /** `kinds`: chosen per kind of case (the three detectors) instead of on/off. */
@@ -38,6 +38,7 @@ export const featureGroups: Record<FeatureGroup, { title: string; description: s
   understands: { title: "Kupton", description: "Shpjegon rastin me AI, duke cituar bisedat dhe porositë." },
   acts: { title: "Propozon dhe mëson", description: "Përgatit veprime për pronarin dhe mëson nga rezultatet. Asgjë nuk ekzekutohet pa miratim." },
   assistant: { title: "Asistenti i biznesit", description: "Si i tregon Asistenti pronarit të dhënat e biznesit në panel. Nuk ndryshon asgjë për klientët." },
+  replies: { title: "Përgjigjet e agjentit te klientët", description: "Si i shkruan agjenti klientit, në çdo kanal." },
   instagram: { title: "Instagram te agjenti i klientëve", description: "Bisedat i tregojnë gjithmonë postimin, reklamën dhe story-n; këta çelësa ndryshojnë vetëm përgjigjet e agjentit." },
 };
 
@@ -112,10 +113,20 @@ export const features: Record<AgentFeature, FeatureInfo> = {
     requires: null,
     when: "Pasi veprimet proaktive të kenë disa rezultate të matura; me më pak se 2, çdo gjë del \"e pasigurt\".",
   },
+  product_intro: {
+    group: "replies", control: "switch", title: "Prezantimi i parë i produktit",
+    summary: "Herën e parë që biseda vjen te një produkt, agjenti jep çmimin, 2–4 veçori kryesore, dërgesën dhe një pyetje ndihmuese.",
+    does: "I ndezur (ndihmues): herën e parë për çdo produkt, agjenti shkruan një prezantim të shkurtër: çmimin, 2–4 veçori që i duhen blerësit, dërgesën dhe një pyetje që e ndihmon të zgjedhë. Pastaj përgjigjet shkurt vetëm për çfarë pyetet. I fikur (i shkurtër): vetëm për çfarë pyeti klienti.",
+    shows: "Te përgjigjet e agjentit, sugjerimet dhe testet.",
+    price: "Pa AI shtesë", paid: false, cost: "Pa thirrje shtesë me AI.",
+    schedule: null, job: null,
+    requires: null,
+    when: "Kur klientët pyesin një nga një për çmimin, veçoritë dhe dërgesën. Krahaso bisedat para dhe pas ndezjes.",
+  },
   reference_context: {
     group: "instagram", control: "switch", title: "Postimi, reklama dhe story",
     summary: "Agjenti e di cilin postim, reklamë ose story përmend klienti dhe produktin e tij.",
-    does: "Agjenti e di cilin postim, reklamë ose story përmend klienti dhe produktin e lidhur me të. Një produkt që nuk përputhet me siguri mbahet derisa klienti ta konfirmojë.",
+    does: "Agjenti e di cilin postim, reklamë ose story përmend klienti dhe produktin e lidhur me të. Kur postimi tregon qartë një produkt, agjenti përgjigjet menjëherë për të; konfirmimi kërkohet vetëm para porosisë.",
     shows: "Te përgjigjet e agjentit. Sugjerimet dhe Chat Lab e përdorin tashmë pa këtë çelës.",
     price: "Pa AI shtesë", paid: false, cost: "Pa thirrje shtesë me AI.",
     schedule: null, job: null,
@@ -124,13 +135,13 @@ export const features: Record<AgentFeature, FeatureInfo> = {
   },
   reference_vision: {
     group: "instagram", control: "switch", title: "Leximi i fotos",
-    summary: "Kur postimi nuk ka tekst, e lexon foton për të gjetur produktin.",
-    does: "Kur postimi ose story nuk ka tekst që tregon produktin, e lexon foton me AI. Fotot e klientëve lexohen vetëm kur agjenti e kërkon për një rast, dhe njerëzit nuk përshkruhen kurrë.",
+    summary: "I lexon gjithmonë fotot e klientit dhe postimet pa tekst, para se të përgjigjet.",
+    does: "E lexon me AI çdo foto që dërgon klienti dhe çdo postim ose story pa tekst, para se agjenti të përgjigjet. Njerëzit nuk përshkruhen kurrë dhe leximi i fotos së klientit nuk ruhet. Çfarë nuk lexohet i kalon stafit.",
     shows: "Te përgjigjet e agjentit.",
-    price: "≤ $0.20/ditë", paid: true, cost: "Me AI, vetëm kur nevojitet, deri në $0.20 në ditë.",
+    price: "≤ $0.20/ditë", paid: true, cost: "Me AI për çdo foto ose postim pa tekst, deri në $0.20 në ditë.",
     schedule: null, job: null,
     requires: "reference_context",
-    when: "Kur postimet dhe story-t e biznesit janë kryesisht pa tekst. Fikja e “Postimi, reklama dhe story” e fik edhe këtë.",
+    when: "Kur klientët dërgojnë foto, ose postimet dhe story-t e biznesit janë pa tekst. Fikja e “Postimi, reklama dhe story” e fik edhe këtë.",
   },
   message_corrections: {
     group: "instagram", control: "switch", title: "Mesazhet e ndryshuara",

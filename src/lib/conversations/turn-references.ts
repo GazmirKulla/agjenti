@@ -3,8 +3,7 @@ import { findOwnInstagramPosts, readOwnMedia } from "@/lib/instagram/media";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { recordSystem } from "@/lib/tracking/system-events";
 import { decryptSecret } from "@/lib/crypto/tokens";
-import { applyReading, collectReferences, formatReferences, loadReferenceSources, resolveReferences, storedResolvers,
-  type Reference, type ReferenceTurnContext } from "./message-references";
+import { collectReferences, formatReferences, loadReferenceSources, resolveReferences, storedResolvers, type ReferenceTurnContext } from "./message-references";
 import { readReferenceImage, type VisionScope } from "./reference-vision";
 import type { ReferenceFeatures } from "./reference-features";
 
@@ -13,11 +12,7 @@ import type { ReferenceFeatures } from "./reference-features";
  * suggestion (the same function; docs/research/instagram-coverage-plan.md §2). Reads only this business's records and,
  * with this business's own token, its own Instagram media. Each reference is recorded as codes only.
  */
-export type TurnReferences = {
-  turn: ReferenceTurnContext | null;
-  /** For a live turn with vision on: the references the reading may ask to see, and their reader. */
-  visualReferences?: { candidates: { ref: string; kind: string }[]; read: (refs: string[]) => Promise<string | null> };
-};
+export type TurnReferences = { turn: ReferenceTurnContext | null };
 
 export async function buildTurnReferences(db: SupabaseClient, input: { businessId: string; conversationId: string; turnMessageIds: string[];
   asOf: string; token: string | null; features: ReferenceFeatures; scope: VisionScope; deadline: number; turnReferralPhoto?: string | null;
@@ -43,27 +38,7 @@ export async function buildTurnReferences(db: SupabaseClient, input: { businessI
   await recordCapabilityEvents(refs.map(r => ({ businessId, capability: "customer.references", mode: input.mode, conversationId,
     point: r.available ? "available" : "unavailable",
     reason: `${r.kind}:${r.available ? r.productIds.length ? "by_id" : r.content?.from ?? "content" : r.unavailableReason ?? "unknown"}` })));
-  // A customer's image is offered to the reading only in a live turn with vision on (its budget, its retention rules).
-  const offer = Boolean(readVisual) && input.scope === "live";
-  const turn = formatReferences(refs, { visualCandidates: offer });
-  if (!turn || !offer || !turn.visualCandidates.length || !readVisual) return { turn };
-  return {
-    turn,
-    visualReferences: {
-      candidates: turn.visualCandidates,
-      read: async asked => {
-        let changed = false;
-        const updated: Reference[] = [];
-        for (const r of refs) {
-          if (!asked.includes(r.ref) || !r.visual || r.available) { updated.push(r); continue; }
-          const next = applyReading(r, await readVisual(r.visual));
-          changed ||= next.available;
-          updated.push(next);
-        }
-        return changed ? formatReferences(updated)?.attachmentContext ?? null : null;
-      },
-    },
-  };
+  return { turn: formatReferences(refs) };
 }
 
 /** This conversation's Instagram token (its own connection, this business only); null when none is usable. */

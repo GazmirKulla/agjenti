@@ -111,7 +111,8 @@ describe("which turns carry candidates (shared references)", () => {
     expect(turnOf([{ kind: "story", available: false, unavailableReason: "not_readable" }])).toBe(true);
     expect(turnOf([{ kind: "story", text: "Puzzle", productId: puzzle }])).toBe(false);
     expect(turnOf([{ kind: "ad", text: "Puzzle me foto", inThisTurn: false }])).toBe(false);
-    // A customer's own photo names no product until it is read (conversation.ts marks the turn then).
-    expect(turnOf([{ kind: "customer_photo", image: "cake" }])).toBe(false);
+    // A customer's own photo names a product only once it was read.
+    expect(turnOf([{ kind: "customer_photo" }])).toBe(false);
+    expect(turnOf([{ kind: "customer_photo", image: "cake" }])).toBe(true);
   });
 });

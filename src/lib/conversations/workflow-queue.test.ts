@@ -115,6 +115,13 @@ it("persists inbound events with idempotency before processing", async () => {
     expect(await enqueueWorkflowMessage(message)).toBe(true);
     expect(m.writes).toContainEqual([expect.objectContaining({ participant_id: "person", external_id: "event", business_id: business }), { onConflict: "connection_id,external_id", ignoreDuplicates: true }]);
 });
+it("leaves a turn the customer's newer messages rejoined in the queue, without ignoring or sending it", async () => {
+    m.rpc.mockResolvedValueOnce({ data: [{ ...structuredClone(job), status: "processing", operation_kind: "inbound" }], error: null }).mockResolvedValue({ data: [], error: null });
+    m.handle.mockImplementationOnce(async (_message: unknown, claimed: { status: string }) => { claimed.status = "queued"; return { skipped: "newer_message" }; });
+    await runWorkflowQueue();
+    expect(m.writes).not.toContainEqual(expect.objectContaining({ status: "ignored" }));
+    expect(m.send).not.toHaveBeenCalled();
+});
 it("claims every tenant independently of the shared workflow pilot", async () => {
     
     m.rpc.mockResolvedValue({ data: [], error: null });

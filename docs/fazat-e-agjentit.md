@@ -75,7 +75,19 @@ Të dhëna për t'u sqaruar nga pronari:
 - barriera ka njohuri të përsëritura nga regjistrimi: tri “Produkti” dhe dy “Oferta”.
 - Watchmaster ka udhëzime për Agjentin te përshkrimi i produktit (“Mos jep çmim pa verifikuar modelin”) dhe gjendjen e çmimit e të stokut si veçori.
 
+## Kontakti i parë (kërkesë e pronarit, 14 dhjetor)
+
+Biseda e barrierës nga Instagram (postimi, “SA kushton?”, foto) nxori katër punë, të ndërtuara për çdo biznes:
+- **Grumbullimi:** 5 sekonda qetësi, më së shumti 15; kontroll për mesazh të ri para dërgimit. Migrimi `20261228120000_customer_message_window.sql`.
+- **Postimi i qartë** merr përgjigje pa konfirmim; konfirmimi mbetet vetëm para porosisë. Postimi i diçkaje që biznesi nuk e ka nuk merret si produkt i tij.
+- **Çdo gjë lexohet para përgjigjes;** çfarë nuk lexohet i kalon stafit. Kërkon çelësat “Postimi, reklama dhe story” dhe “Leximi i fotos”.
+- **“Prezantimi i parë i produktit”** te Platform Admin → Lejet, i fikur. Migrimi `20261228130000_product_intro.sql`. Nis me barrierën; krahaso bisedat para dhe pas.
+
+Provat me modelin e vërtetë: `src/lib/orchestration/first-contact.live.test.ts`. Nuk janë provuar ende me klientë. Lidhjet e shkruara brenda tekstit nuk trajtohen ende.
+
 ## Për fazën 2: Veprime (gjetur, nuk ndreqen tani)
+
+- 14 dhjetor, provë e izoluar me produktin e barrierës: pas prezantimit, “ok dua nje” mori “Cilin produkt dëshironi të porosisni?”, edhe pse biznesi ka vetëm një produkt. Prova nuk kaloi nga e gjithë rrjedha e prodhimit.
 
 Testi sintetik i Zana Store, 13 dhjetor: 2 nga 6 porosi u regjistruan.
 - Pyetja për një zgjedhje (p.sh. personazhi) nuk tregon çfarë ka për të zgjedhur që herën e parë.

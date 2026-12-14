@@ -30,6 +30,7 @@ export type FinishedTurn = {
   suspended: boolean;
   resume?: { linkId: string; answered: boolean };
   handoff: boolean;
+  unreadMedia: NonNullable<AgentTurnResult["unreadMedia"]>;
   traversed: string[];
   editorStep: (version: ProcessVersion, stepId: string) => string;
   communication?: unknown;
@@ -56,6 +57,7 @@ export async function turnResult(turn: FinishedTurn): Promise<AgentTurnResult> {
     recentMessages: state.history };
   return { ...(active && definition && version ? { preparedRequest: processPreparedRequest(active, definition, version, Date.now()) } : {}), ...(turn.checkpoint ? { processCheckpoint: turn.checkpoint } : {}), reply: composed.reply, presentedTargetIds: composed.targetIds, nextState, previousResponseId: null, productName: null, capabilityEvents: turn.capabilityEvents,
     ...(turn.escalation ? { escalation: turn.escalation } : {}),
+    ...(turn.unreadMedia.length ? { unreadMedia: turn.unreadMedia } : {}),
     ...(turn.interest ? { interest: turn.interest } : {}),
     ...(turn.knowledgeGap ? { knowledgeGap: turn.knowledgeGap } : {}),
     ...(composed.noReply ? { noReply: true as const } : {}),

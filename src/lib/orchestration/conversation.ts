@@ -1,4 +1,5 @@
 import { campaignContext } from "@/lib/campaigns/service";
+import { loadProductIntro } from "@/lib/agents/product-intro";
 import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { parseCommunicationPolicy } from "@/lib/agents/communication-policy";
 import { defaultHandoffMessage } from "./automatic-process";
@@ -16,7 +17,7 @@ import { initialSnapshot, TransitionError, type InstanceStatus, type RuntimeNoti
 import { visualNodeForStep } from "./visual-definition";
 import { interpretCustomer } from "./interpret";
 import { businessTime } from "./observation";
-import { recordPresentation, definitionFor, carryRequestBoundary, transitionFactWithdrawal, type Environment } from "./transition";
+import { recordPresentation, definitionFor, carryRequestBoundary, offeredPhotos, transitionFactWithdrawal, type Environment } from "./transition";
 import { processCapabilityEvents } from "@/lib/tracking/process-events";
 import { runProcessTurn } from "./run-turn";
 import { turnOutcome } from "./turn-outcome";
@@ -164,8 +165,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   const tools: ToolPolicy[] = [];
   for (const domain of domains) tools.push(...await domain.tools?.() ?? []);
   const traversed: string[] = [];
-  // A product read from a reference this turn (not matched by id) is a candidate until the customer confirms it.
-  const referenceTurn = { byId: new Set(params.referencedProductIds ?? []), productName: (id: string) => {
+  // A product read from a reference this turn (not matched by id) is a candidate until the customer confirms it, unless
+  // nothing else can be meant: the business's only product, or the one this conversation was just shown.
+  const catalogRows = groundedContext.products, only = catalogRows.status === "complete" && catalogRows.records.length === 1 ? [catalogRows.records[0].id] : [];
+  const shown = state.catalogPresentation?.kind === "product" ? state.catalogPresentation.entities.map(entity => entity.id) : [];
+  const referenceTurn = { byId: new Set([...params.referencedProductIds ?? [], ...only, ...shown]), productName: (id: string) => {
     const row = (groundedContext.products.records as { id: string; name?: unknown }[]).find(record => record.id === id);
     return typeof row?.name === "string" ? row.name : null;
   } };
@@ -190,7 +194,6 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   for (const domain of domains) domain.retire?.(state, trace);
   for (const domain of domains) await domain.prepare?.(state, definitions);
   const beforeRevision = state.revision;
-  let visualRead = false;
   // Live: the inbox's copy, with each message's time and author; the end of the last finished request is kept on it.
   const history = params.state?.recentMessages?.length ? carryRequestBoundary(params.state.recentMessages, state.history) : state.history ?? [];
   // The request's earlier messages (requestMessages) are read from this copy too, by the model and by the server's
@@ -209,7 +212,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   let escalation: import("./contracts").Escalation | undefined;
   // The interpretation's reading that the customer shows buying interest, kept beside the products of the turn (product interest).
   let interest: import("./contracts").Interest | undefined;
-  const behaviorRead = loadAgentBehavior(params.businessId);
+  const behaviorRead = loadAgentBehavior(params.businessId), introRead = loadProductIntro(params.businessId);
   // The questions already waiting for the owner, read once: the reading gets those of this customer as context, the
   // reply waits with them. Unreadable (null), the reply cannot wait for the owner.
   const requestsRead = params.knowledgeResume ? Promise.resolve(null) : openKnowledgeRequests(params.businessId, transport?.conversationId ?? null);
@@ -251,21 +254,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
       if (transition.notices.some(n => n.kind === "handoff") && modules && !modules.includes("inbox")) throw new CapabilityEnforcementError("module_disabled", "Kalimi te stafi është çaktivizuar.");
     },
     interpret: async () => {
-      // A reference the reading may ask to see is offered only while it has not been read in this turn.
-      const offered = !visualRead && params.visualReferences?.candidates.length ? params.visualReferences.candidates : undefined;
-      let interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
-        observationExtras: observationExtras(state), visualRequestable: offered });
-      // Read once, then the same message is read again with what the image shows (or with the reference still unseen).
-      if (offered && interpretation.needsVisual.length && params.visualReferences && deadline - Date.now() > 12000) {
-        visualRead = true;
-        // What the image shows is evidence of a candidate product, never the customer's choice.
-        env.referenceTurn = referenceTurn;
-        const attachments = await params.visualReferences.read(interpretation.needsVisual).catch(() => null);
-        trace?.({ stage: "ai", label: "Referenced image read on the reading's request", data: { refs: interpretation.needsVisual, read: attachments !== null } });
-        if (attachments) { interpretContext.attachments = attachments; context.attachments = attachments; }
-        interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
-          observationExtras: observationExtras(state) });
-      }
+      const interpretation = await interpretCustomer({ message: params.message, state, env, history, deadline, businessContext: interpretContext,
+        observationExtras: observationExtras(state) });
       for (const domain of domains) await domain.prepare?.(state, definitions, interpretation.observation);
       modelUsed = interpretation.model;
       escalation = interpretation.observation.escalation;
@@ -405,17 +395,24 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   });
   if (liveFacts.length) trace?.({ stage: "context", label: "Live values for the reply", data: { facts: liveFacts.map(fact => ({ id: fact.id, knowledgeId: fact.knowledgeId, status: fact.status, sourceDate: fact.sourceDate })) } });
   const mayRemainSilent = Boolean(state.pendingTurn?.closure && !notices.length && !handoff && !unhappy && !shownInterest && !resume
-    && !params.hasPhoto && !params.attachmentContext && requests && !requests.waitingHere
+    && !params.hasPhoto && !params.attachmentContext && !params.unreadMedia?.length && requests && !requests.waitingHere
     && !state.handoffRequested && !Object.keys(state.offers).length
     && Object.values(state.instances).every(instance => ["completed", "cancelled", "failed"].includes(instance.status)
       && !instance.wait && (!instance.action || !["running", "unknown", "prepared"].includes(instance.action.status)))
     && history.some(message => message.role === "assistant" && !message.author));
+  // What the customer sent and the system could not read: the staff are told with this turn, and the reply says a colleague
+  // looks at it. Not when they take over anyway, nor for a photo an open order took or asks about.
+  const photoSettled = notices.some(n => n.kind === "question" && n.field?.type === "photo")
+    || Boolean(params.photoIds?.length && params.customerPhotos && !offeredPhotos(state, env).some(photo => params.photoIds!.includes(photo.id) && !photo.usedBy.length));
+  const unreadMedia = handoff || unhappy || !inbox ? [] : (params.unreadMedia ?? []).filter(kind => kind !== "photo" || !photoSettled);
+  const productIntro = await introRead;
   const compose = async (retry?: ReplyRetry) => {
     const reply = await composeProcessReply({ message: params.message, history, state, env, notices, channel: params.channel ?? params.source, missing, mayRemainSilent, capture: diagnostic?.capture,
       // What this turn changed, from the state alone; a claim is refused only where the platform turned that on.
       turnOutcome: turnOutcome(startState, state), enforceClaims: process.env.AGENT_ENFORCE_CLAIMS === "1",
       ...(state.asks?.some(ask => ask.status === "open" || ask.status === "waiting_owner") ? { asks: openAsksForModel(state) } : {}),
       answerPolicy: { derivedAnswers: behavior.derivedAnswers, priceNegotiation: behavior.priceNegotiation },
+      ...(productIntro ? { productIntro } : {}), ...(unreadMedia.length ? { unreadMedia } : {}),
       ...(stockChecks.length ? { stockChecks } : {}), ...(businessZone ? { today: businessTime(env.now, businessZone) } : {}),
       ...(resume ? { resume: { customerMessage: resume.customerMessage, question: resume.question, ownerAnswer: resume.answer, scope: resume.scope } } : {}),
       context: { ...context, availability, training, profileMemory: state.profileMemory, ...(liveFacts.length ? { liveFacts } : {}),
@@ -517,7 +514,7 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   diagnostic?.capture("composed", composed.reply);
   return turnResult({ businessId: params.businessId, mode, state, env, versions, current, composed, conversationId: transport?.conversationId ?? diagnostic?.mediaConversationId,
     checkpoint: transport ? { event: { ...event, id: `job:${transport.jobId}:reply` }, expectedRevision, targetIds: composed.targetIds } : undefined,
-    capabilityEvents, escalation: unhappy, interest: shownInterest, knowledgeGap, suspended, handoff, traversed, editorStep, communication: agent?.communication,
+    capabilityEvents, escalation: unhappy, interest: shownInterest, knowledgeGap, suspended, handoff, unreadMedia, traversed, editorStep, communication: agent?.communication,
     resume: resume ? { linkId: resume.linkId, answered: resumeAnswered } : undefined, started,
     debug: { model: modelUsed ?? modelFor("customer"), source: "ai", fallbackReason: null, agentConfigured: !!agent?.instructions, knowledgeCount: grounding.knowledge.records.length,
       knowledgeTitles: grounding.knowledge.records.map(record => record.title).slice(0, 12),

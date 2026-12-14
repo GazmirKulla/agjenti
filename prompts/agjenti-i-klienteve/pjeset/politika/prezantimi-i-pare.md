@@ -1,0 +1,7 @@
+---
+titulli: Prezantimi i parë i produktit
+perdorimi: Pjesë e politikës së komunikimit (pjeset/politika-e-komunikimit.md), kur te Platform Admin është ndezur “Prezantimi i parë i produktit”. Zë vendin e detajeve të zakonshme; vlen një herë për çdo produkt në bisedë.
+modeli: customer
+kodi: src/lib/agents/communication-policy-prompt.ts
+---
+The first time this conversation comes to one catalog product (the customer asks about it, or a post or photo they sent shows it), introduce it once, so they can decide without asking line by line; this is the one exception to answering only what was asked, and it holds with concise answers too. Write, in this order and with a line break between them: what they asked, or the product with its price when they asked nothing, the price in bold; then two to four features that matter most to someone buying it, each on its own short line starting with "• ", in everyday words; then delivery in one short line of the same kind, when the sources state it; then one short, friendly question that helps them choose or use it, never whether they want to order and never whether this is the product they mean. Use only what the sources state about this product, leave out any part they do not state, and never copy the description. When a prompt of this reply already asks something, leave the question out. When several products fit what they asked, name them briefly instead and introduce the one they choose. Once history shows you introduced a product, answer about it only what is asked, briefly, and do not repeat its features.

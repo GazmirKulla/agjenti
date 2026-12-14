@@ -16,7 +16,7 @@ import { markInstagramTokenRejected } from "@/lib/instagram/token-health";
 import { InboundPersistenceError } from "./inbound-persistence-error";
 import { modelFailureCode } from "@/lib/orchestration/reading-failure";
 import { isIsolatedExecution, refuseIsolatedEffect } from "@/lib/runtime/execution-context";
-import { fragmentKind, testInputBatch } from "./message-batch";
+import { testInputBatch } from "./message-batch";
 import { handleInboundMessage } from "./handle-inbound";
 import { handleKnowledgeResume } from "./knowledge-resume";
 import { replyMedia, type WorkflowJob } from "./workflow-reply";
@@ -42,8 +42,8 @@ export async function enqueueWorkflowMessage(message: NormalizedIncomingMessage)
         throw new Error("Queue connection lookup failed");
     if (!connection)
         return false;
-    const payload = { ...message, fragmentKind: await withAiUsage(connection.business_id, () => fragmentKind(message.text, message.attachments.length > 0)) };
-    const { error: insertError } = await db.from("workflow_inbound_queue").upsert({ business_id: connection.business_id, channel: message.channel, connection_id: connection.id, participant_id: message.externalParticipantId, external_id: message.externalMessageId, payload }, { onConflict: "connection_id,external_id", ignoreDuplicates: true });
+    // Messages that follow one another wait for each other in the database (workflow_fragment_window), by time alone.
+    const { error: insertError } = await db.from("workflow_inbound_queue").upsert({ business_id: connection.business_id, channel: message.channel, connection_id: connection.id, participant_id: message.externalParticipantId, external_id: message.externalMessageId, payload: message }, { onConflict: "connection_id,external_id", ignoreDuplicates: true });
     if (insertError)
         throw new Error("Queue persistence failed");
     return true;
@@ -216,7 +216,8 @@ export async function runWorkflowQueue(maxJobs = 10, testScope?: { businessId: s
             if (job.status === "prepared")
                 await sendPrepared(job);
             // A suspended turn committed without a message (the owner was asked) and was recorded with its commit.
-            else if (job.status !== "suspended" && job.status !== "ignored")
+            // A rejoined turn ("queued") is claimed again with the customer's newer messages.
+            else if (job.status !== "suspended" && job.status !== "ignored" && job.status !== "queued")
             {
                 await db.from("workflow_inbound_queue").update({ status: "ignored", leased_until: null }).eq("id", job.id).eq("lease_token", job.lease_token).eq("status", "processing").throwOnError();
                 await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "ignored", reason: skipped ?? "no_reply_prepared", mode: "live",

@@ -4,12 +4,11 @@ import { placesForModel } from "@/lib/places";
 import type { CustomerCommand, Field, Observation, Snapshot } from "./contracts";
 import { definitionFor, offeredPhotos, type Environment } from "./transition";
 import { openAsksForModel } from "./asks";
-import { observationModelSchema, observationWithVisualModelSchema, parseObservationZod } from "./observation-contract";
+import { observationModelSchema, parseObservationZod } from "./observation-contract";
 
 /** The model's reading is checked against the Zod contract in observation-contract.ts. */
 export const parseObservation = parseObservationZod;
 export const observationSchema = observationModelSchema();
-export const observationWithVisualSchema = observationWithVisualModelSchema();
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** The business's local date, time and weekday at this moment, in its IANA time zone. */

@@ -127,10 +127,10 @@ export function AgentFeatures({ businessId, initial }: { businessId: string; ini
         <span className={s.stageTitle}>{featureGroups.assistant.title}</span>
         {inGroup("assistant").map(node)}
       </div>}
-      {inGroup("instagram").length > 0 && <div className={s.lane}>
-        <span className={s.stageTitle}>{featureGroups.instagram.title}</span>
-        {inGroup("instagram").map(node)}
-      </div>}
+      {(["replies", "instagram"] as const).map(group => inGroup(group).length > 0 && <div key={group} className={s.lane}>
+        <span className={s.stageTitle}>{featureGroups[group].title}</span>
+        {inGroup(group).map(node)}
+      </div>)}
     </section>
     {(Object.keys(featureGroups) as FeatureGroup[]).map(group => inGroup(group).length > 0 && <section key={group} className={s.group} aria-label={featureGroups[group].title}>
       <div className={s.groupHead}><h3>{featureGroups[group].title}</h3><p>{featureGroups[group].description}</p></div>

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { applyReading, formatReferences, REFERENCE_KINDS, referencesFromFixtures, type ReferenceFixture, type ReferenceKind } from "@/lib/conversations/message-references";
+import { formatReferences, REFERENCE_KINDS, referencesFromFixtures, type ReferenceFixture, type ReferenceKind } from "@/lib/conversations/message-references";
 import { INBOX_HISTORY_LIMIT, eligibleInboxMessage, inboxHistory, type InboxHistoryMessage } from "@/lib/conversations/inbox-history";
 import { sendReplyWithPhotos, type ReplyProductPhoto } from "@/lib/conversations/reply-photos";
 import { checkpointReply } from "@/lib/conversations/workflow-reply";
@@ -84,7 +84,7 @@ const referenceFixture = z.object({
   kind: z.enum(REFERENCE_KINDS as unknown as [ReferenceKind, ...ReferenceKind[]]),
   text: z.string().max(1500).nullable().optional(), productId: z.string().nullable().optional(), touch: z.enum(["first", "later"]).nullable().optional(),
   available: z.boolean().optional(), inThisTurn: z.boolean().optional(), ownedByBusiness: z.boolean().nullable().optional(),
-  /** What a reading of its image would say; read only if the agent asks for it (needsVisual). */
+  /** What a reading of its image would say; read before the agent answers. */
   image: z.string().max(600).nullable().optional(),
 }).strict();
 export const customerInput = z.union([
@@ -225,24 +225,14 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
         const projected = setup.projection === "inbox" ? inboxHistory(messages.filter(eligibleInboxMessage).slice(0, INBOX_HISTORY_LIMIT + 1), new Set([current])).messages : inbox.slice(0, -1);
         const prior = state?.runtime as Snapshot | undefined;
         currentWorld().tables.messages = [...messages, ...(setup.rows.messages ?? [])];
-        // The same formatter as the live agent; the image reader is the fixture's own text, and records what was asked.
-        const fixtures = input.references ? referencesFromFixtures(input.references as ReferenceFixture[]) : [];
-        const referenceTurn = formatReferences(fixtures, { visualCandidates: true });
-        const visualRequested: string[] = [];
-        const visualReferences = referenceTurn?.visualCandidates.length ? { candidates: referenceTurn.visualCandidates, read: async (refs: string[]) => {
-          visualRequested.push(...refs);
-          const read = await Promise.all(fixtures.map(async r => {
-            if (!refs.includes(r.ref) || !r.visual) return r;
-            const image = input.references![Number(r.ref.slice(1)) - 1].image;
-            const reading = image ? imageReading.read ? await imageReading.read(image) : image : null;
-            return applyReading(r, reading ? { reading, cached: false } : { failed: "unavailable" });
-          }));
-          return formatReferences(read)?.attachmentContext ?? null;
-        } } : undefined;
+        // The same formatter as the live agent; every image is read before the turn, as there (the fixture's own text, or a real reading).
+        const given = await Promise.all((input.references ?? []).map(async reference => reference.image && imageReading.read
+          ? { ...reference, image: await imageReading.read(reference.image) } : reference));
+        const referenceTurn = formatReferences(referencesFromFixtures(given as ReferenceFixture[]));
+        const imagesRead = given.filter(reference => reference.image).length;
         const result = await isolated(setup, () => processConversation({ businessId: BENCHMARK_BUSINESS, message: input.text, hasPhoto: false, mode: "test",
           ...(referenceTurn ? { attachmentContext: referenceTurn.attachmentContext, referencedProductIds: referenceTurn.referencedProductIds, groundingHint: referenceTurn.groundingHint,
-            referenceCandidates: referenceTurn.candidateInThisTurn } : {}),
-          ...(visualReferences ? { visualReferences } : {}),
+            referenceCandidates: referenceTurn.candidateInThisTurn, unreadMedia: referenceTurn.unread } : {}),
           state: { ...state, recentMessages: projected } as AgentTurnParams["state"],
           replyDiagnostic: {
             ...(setup.projection === "inbox" ? { mediaConversationId: conversationId } : {}),
@@ -289,7 +279,7 @@ export const customerAdapter: Adapter<CustomerSetup, CustomerInput> = {
           presentedProductIds: result.presentedProducts?.map(p => p.id) ?? [], eligibleMedia, outgoingMedia,
           knowledgeGap: result.knowledgeGap ?? null, handoff: Boolean(result.escalation?.action === "handoff" || result.knowledgeGap?.handoff),
           interest: result.interest?.kind ?? null,
-          referencedProductIds: referenceTurn?.referencedProductIds ?? [], visualRequested,
+          referencedProductIds: referenceTurn?.referencedProductIds ?? [], imagesRead, unreadMedia: result.unreadMedia ?? [],
           effects: (result.externalActions ?? []).map(action => ({ kind: action.kind, disposition: action.disposition })),
           events: (result.capabilityEvents ?? []).map(event => ({ capability: event.capability, point: event.point, reason: event.reason ?? null })),
         } };

@@ -1,5 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { conversationNoticeHref } from "./notice-subject";
+import type { UnreadMedia } from "./message-references";
 
 const reasons: Record<string, string> = {
   dissatisfied: "Klienti duket i pakënaqur", complaint: "Klienti ka një ankesë", not_helped: "Agjenti nuk po e ndihmon klientin",
@@ -73,5 +74,14 @@ export async function notifyStaffOfChangedFact(businessId: string, conversationI
   return noticeOwners(businessId, conversationId, `message_change:${changeKey}`, {
     title: kind === "delete" ? "Klienti fshiu një mesazh që përdori një veprim" : "Klienti ndryshoi një mesazh që përdori një veprim",
     detail: "Agjenti nuk e ndryshoi veprimin e nisur. Shiko bisedën dhe ndrysho porosinë ose rezervimin nëse duhet.",
+  });
+}
+
+const mediaLabels: Record<UnreadMedia, string> = { photo: "një foto", post: "një postim", audio: "një mesazh zanor", video: "një video", file: "një skedar" };
+/** Tells the owners that the customer sent something the system could not read; the agent keeps answering. Once per message. */
+export async function notifyStaffOfUnreadMedia(businessId: string, conversationId: string, jobId: number | string, media: UnreadMedia[]) {
+  return noticeOwners(businessId, conversationId, `unread_media:${jobId}`, {
+    title: `Klienti dërgoi ${media.map(kind => mediaLabels[kind]).join(" dhe ")} që duhet ta shohësh ti`,
+    detail: "Agjenti nuk mundi ta lexojë dhe i tha klientit se një koleg po e shikon. Hape bisedën dhe përgjigju; Agjenti vazhdon për pyetjet e tjera.",
   });
 }

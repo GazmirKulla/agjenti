@@ -7,16 +7,15 @@ import { recordCapabilityEvents } from "@/lib/tracking/events";
 import { notMigrated } from "./referrals";
 
 /**
- * The one image reading the customer agent uses, on demand only (docs/research/instagram-coverage-plan.md §4):
- * a reference the customer points at whose content is an image without text. Never every image.
+ * The one image reading the customer agent uses (docs/research/instagram-coverage-plan.md §4): a reference of the
+ * customer whose content is an image without text. It is read before the agent answers, at most six a turn.
  *
- * - The business's own media (its story, its ad in stories, a photo the business sent): read when the reference has no
- *   text. The reading (text, never the media) is kept per media id for 30 days so the same image is not paid twice.
- * - A customer's photo or a customer's story: read only when the agent asks for that reference in a live turn; the
- *   reading is used in that turn and never stored (Meta forbids keeping story-mention media; the photos may show
- *   people, e.g. children for a personalised puzzle).
+ * - The business's own media (its post, story, ad, a photo the business sent): the reading (text, never the media) is
+ *   kept per media id for 30 days so the same image is not paid twice.
+ * - A customer's photo or story: the reading is used in that turn and never stored (Meta forbids keeping
+ *   story-mention media; the photos may show people, e.g. children for a personalised puzzle).
  * Each reading runs inside its own daily budget scope (live turns and owner reply suggestions are counted apart), with
- * a timeout; any failure leaves the reference "not available" and the agent asks. Isolated runs never call this.
+ * a timeout; after any failure the staff are told (UnreadMedia). Isolated runs never call this.
  */
 export type VisualSource = { url: string; owner: "business" | "customer"; mediaKey: string | null; storable: boolean };
 export type VisionScope = "live" | "suggestion";

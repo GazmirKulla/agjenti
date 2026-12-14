@@ -198,7 +198,7 @@ only when:
 |---|---|---|
 | The business's own story / ad in a story / own post | it has an image or thumbnail and **no text** (no caption, or a cut-off ad title) | the business's content. The **reading** (text) is kept per media id so it is not paid for twice; the media itself is not stored |
 | Story mention | no text | the customer's content: read in that turn only; **neither the media nor the reading is stored** (Meta) |
-| Customer photo | **only when Agent Core asks**: the interpretation contract gets an optional field `needsVisual: ["r2"]` (a reference id, validated by the server); the server reads it and the turn is reinterpreted once | the customer's content. Never read automatically: at Zana the puzzle photos are of children. The reading describes the product or object, never people |
+| Customer photo | always, before the agent answers (owner's decision, 14 December 2026; the earlier `needsVisual` request was removed) | the customer's content: the reading is used in that turn and not stored; it describes the product or object, never people. What cannot be read goes to the staff |
 | Video without a thumbnail (ads) | — | `available:false, video_without_frame`. Frames are not extracted (no new infrastructure) |
 
 **Limits.**

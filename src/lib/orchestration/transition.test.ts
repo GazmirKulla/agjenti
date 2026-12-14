@@ -50,6 +50,17 @@ function harness(overrides: Partial<Environment> = {}) {
 }
 
 describe("generic process transitions", () => {
+  it("a post sent without words starts, offers and approves nothing, and is not refused as unclear", () => {
+    const h = harness();
+    const quiet = h.turn(h.initial, "", [{ kind: "start", initialFacts: [], definitionId: "registration", versionId: "v1", evidence: "a caption" },
+      { kind: "offer", definitionId: "registration", versionId: "v1", evidence: "" }]);
+    expect(quiet.notices).toEqual([]);
+    expect(Object.keys(quiet.state.instances)).toEqual([]);
+    const state = h.reviewed(), wait = state.instances[state.focusId!].wait!.id;
+    const still = h.turn(state, " ", [{ kind: "approve", instanceId: state.focusId!, waitId: wait, evidence: "Go ahead" }]);
+    expect(still.actions).toEqual([]);
+    expect(still.state.instances[state.focusId!].wait?.id).toBe(wait);
+  });
   it("registers with one email answer and a delivered confirmation, without an order intent", () => {
     const h = harness();
     let result = h.turn(h.initial, "I sell cosmetics", [{ kind: "offer", definitionId: "registration", versionId: "v1", evidence: "I sell cosmetics" }]);

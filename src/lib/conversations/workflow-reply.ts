@@ -37,6 +37,24 @@ export function checkpointReply(turn: Pick<AgentTurnResult, "reply" | "suspended
     return { text: turn.reply, presentedTargetIds: targetIds };
 }
 
+/**
+ * The customer wrote again while this turn was being written: when the turn changed nothing yet, it goes back to the
+ * queue with the new messages and one reply is written for all of them (rejoin_workflow_batch decides, at most twice).
+ * Asked just before the commit. True: nothing of this turn may be used.
+ */
+export async function rejoinNewerMessages(job: WorkflowJob, conversationId: string): Promise<boolean> {
+    const { data, error } = await createServiceSupabase().rpc("rejoin_workflow_batch", { p_id: job.id, p_token: job.lease_token });
+    if (error) {
+        // Before the migration the turn is committed as it is, as until now.
+        if (error.code === "PGRST202" || error.code === "42883") return false;
+        throw new Error("Newer messages check failed");
+    }
+    if (data !== true) return false;
+    job.status = "queued";
+    await recordCapabilityEvents([{ businessId: job.business_id, capability: "customer.reply", point: "rejoined", reason: "newer_message", mode: "live", conversationId, ref: `job:${job.id}` }]);
+    return true;
+}
+
 /** The turn's events for recording; a missing-knowledge reading names the customer's message it came from. */
 function turnEvents(job: WorkflowJob, turn: AgentTurnResult, gapMessage: string | null) {
     return (turn.capabilityEvents ?? []).map(event => ({ ...event, businessId: job.business_id, mode: "live" as const,
