@@ -3,8 +3,9 @@ import { digest } from "./definition";
 import { locationZone, methodsForProducts, quoteFulfillment, WEBSITE_FEE, type DeliveryFieldKey, type FulfillmentConfig, type FulfillmentMethod } from "@/lib/fulfillment/model";
 import { placeById, placeLabel } from "@/lib/places";
 /** Bounds of an order quantity; the database checks the same (order_unit_quantity_ok). A product
- * without a price unit is always one item; one priced per unit (m³, m…) takes up to three decimals. */
+ * without a price unit is sold as whole articles; one priced per unit (m³, m…) takes up to three decimals. */
 export const orderQuantityBounds = { min: 0.001, max: 100000, step: 0.001 } as const;
+export const articleQuantityBounds = { min: 1, max: 999, step: 1 } as const;
 export const orderInputNames = ["productId", "productName", "unitAmount", "currency", "quantity", "options", "lines", "name", "phone", "city", "address", "fulfillment"] as const;
 /** At most this many items in one order; the database checks the same (submit_process_order). */
 export const MAX_BASKET_LINES = 10;

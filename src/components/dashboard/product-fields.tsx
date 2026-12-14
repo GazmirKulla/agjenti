@@ -1,4 +1,5 @@
 "use client";
+import { measureUnits, priceUnitChoice, type PriceUnitChoice } from "@/lib/products/price-units";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { suggestProductFields } from "@/lib/products/ai-actions";
@@ -43,6 +44,26 @@ type ProductFieldValues = {
   visual_draft?: { id: string; name: string; status: string } | null;
   visual_workflow?: { flowId: string; name: string } | null;
 };
+
+/** What the price is for: an article (nothing is said to the customer), a measure, or the owner's own unit. */
+function PriceUnitSelect({ value }: { value?: string | null }) {
+  const [choice, setChoice] = useState(priceUnitChoice(value));
+  return <>
+    <label className="form-label">
+      Çmimi është për
+      <select className="field" value={choice} onChange={e => setChoice(e.target.value as PriceUnitChoice)}>
+        <option value="article">Artikull</option>
+        {measureUnits.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+        <option value="other">Tjetër…</option>
+      </select>
+    </label>
+    {choice === "other" ? <label className="form-label">
+      Shkruaje vetë
+      <input name="price_unit" className="field" maxLength={20} required placeholder="P.sh. karton, palë, set" defaultValue={priceUnitChoice(value) === "other" ? value ?? "" : ""} />
+      <small className="muted-copy">Agjenti ia thotë klientit në gjuhën e tij.</small>
+    </label> : <input type="hidden" name="price_unit" value={choice === "article" ? "" : choice} />}
+  </>;
+}
 
 /** The product's one status: public (the agent offers and sells it) or not, a draft it does not see. */
 export function PublishSwitch({ defaultChecked }: { defaultChecked: boolean }) {
@@ -341,10 +362,7 @@ export function ProductFields({
             </label>
           )}
           {mode !== "request" && (
-            <label className="form-label">
-              Për njësi (opsionale)
-              <input name="price_unit" className="field" maxLength={20} placeholder="P.sh. m³, copë, m" defaultValue={product?.price_unit ?? ""} />
-            </label>
+            <PriceUnitSelect value={product?.price_unit} />
           )}
         </div>
         {mode === "request" && <p className="muted-copy">Klienti e merr çmimin nga stafi. Agjenti nuk jep çmim dhe nuk e porosit vetë këtë produkt.</p>}

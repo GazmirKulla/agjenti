@@ -1,4 +1,4 @@
-import { FulfillmentQuoteRequired, TransitionError, type CustomerEvent, type FulfillmentQuoteRequest, type Observation, type Snapshot, type Transition } from "./contracts";
+import { FulfillmentQuoteRequired, TransitionError, type CustomerEvent, type FulfillmentQuoteRequest, type Observation, type RuntimeNotice, type Snapshot, type Transition } from "./contracts";
 import { digest } from "./definition";
 import { transitionCustomer, transitionActionResult, type Environment } from "./transition";
 import { executePreparedAction, validOutput, type ToolAdapter } from "./execute";
@@ -43,8 +43,10 @@ async function withRereading(first: Transition, input: { event: CustomerEvent; e
     const base = { ...first.state, revision: first.state.revision - 1 };
     const next = await withQuotes({ ...input.env, photoReceived: false, photoIds: undefined }, input.quote,
       env => transitionCustomer(base, input.event, { revision: base.revision, needsClarification: false, commands }, env));
-    // The re-read instances ask again from where they are now; every other notice of the first reading stays.
-    return { state: next.state, notices: [...first.notices.filter(n => !n.instanceId || !targets.has(n.instanceId)), ...next.notices], actions: [...first.actions, ...next.actions] };
+    // The re-read instances ask again from where they are now, and so does a checkout whose items changed (its first
+    // question is replaced, not asked twice); every other notice of the first reading stays.
+    const replaced = (n: RuntimeNotice) => targets.has(n.instanceId!) || next.notices.some(m => m.instanceId === n.instanceId && m.kind === n.kind);
+    return { state: next.state, notices: [...first.notices.filter(n => !n.instanceId || !replaced(n)), ...next.notices], actions: [...first.actions, ...next.actions] };
   } catch (error) {
     if (error instanceof TransitionError) return first;
     throw error;

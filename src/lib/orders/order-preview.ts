@@ -120,7 +120,7 @@ export function buildOrderPreview(data: OrderProductData, optionalCustomerFields
   const asked = askedIds.flatMap(id => byId.has(id) ? [item(byId.get(id)!, data, delivery)] : []);
   // Accepted without a question: fields the product adds that the agent does not ask (a paid extra, an optional choice).
   const base = new Set(definition.fields.map(f => f.id));
-  const optional = composed.fields.filter(f => !base.has(f.id) && !askedIds.includes(f.id) && f.source !== "server").map(f => item(f, data));
+  const optional = composed.fields.filter(f => !base.has(f.id) && !askedIds.includes(f.id) && f.source !== "server" && f.id !== orderQuantityField).map(f => item(f, data));
   const extrasFirst = [...optional.filter(o => o.kind !== "extra"), ...optional.filter(o => o.kind === "extra")];
   const charged = composed.fulfillment?.methods.some(m => m.feeMode !== "none") ?? false;
   const automatic: OrderPreview["automatic"] = ["product", "price", "currency", ...(data.priceUnit ? [] : ["quantity" as const]), ...(charged ? ["fee" as const] : [])];

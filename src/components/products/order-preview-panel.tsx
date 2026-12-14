@@ -19,7 +19,7 @@ const customerLabels: Record<string, string> = {
 };
 const automaticLabels = (preview: OrderPreview, currency: string): Record<OrderPreview["automatic"][number], string> => ({
   product: "Produkti", price: preview.priceByVariant ? "Çmimi, sipas variantit që zgjedh klienti" : "Çmimi nga produkti",
-  currency: `Monedha (${currency})`, quantity: "Sasia: 1 copë", fee: "Tarifa e dërgesës, sipas Dorëzimit dhe pagesës",
+  currency: `Monedha (${currency})`, quantity: "Sasia: 1, ose sa kërkon klienti", fee: "Tarifa e dërgesës, sipas Dorëzimit dhe pagesës",
 });
 
 function Item({ item, currency, optional = false }: { item: PreviewItem; currency: string; optional?: boolean }) {

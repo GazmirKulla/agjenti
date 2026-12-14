@@ -3,7 +3,7 @@ import { requireRuntimeModules } from "@/lib/capabilities/enforcement";
 import type { ProcessVersion } from "./linear-definition";
 import { TransitionError, type Field, type Instance, type Observation, type ProcessDefinition, type Snapshot, type Value } from "./contracts";
 import { definitionFor, offeredPhotos, type Environment } from "./transition";
-import { orderFields, orderQuantityBounds } from "./order-definition";
+import { articleQuantityBounds, orderFields, orderQuantityBounds } from "./order-definition";
 import { digest, validFieldValue, validateDefinition, validKey } from "./definition";
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceLists, type ProductVariant } from "@/lib/products/variants";
@@ -12,10 +12,14 @@ import { hasStockFor, stockSufficiency } from "@/lib/products/stock";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 export type OrderTerms = { productId: string; productName: string; unitAmount: number; currency: string; quantity: number };
-/** What the customer orders of a product priced per unit (m³, m…): a number in that unit, asked after the product. */
+/** How much the customer orders. Priced per unit (m³, box…): a number in that unit, asked after the product. Sold as an
+ * article (no unit): how many of it, taken when the customer says it and never asked; one without it. */
 export const orderQuantityField = "order_quantity";
 const quantityField: Field = { id: orderQuantityField, subject: "order_line", label: "Quantity", type: "number", required: true, ...orderQuantityBounds };
-export const validOrderQuantity = (value: unknown): value is number => typeof value === "number" && validFieldValue(quantityField, value);
+const articleQuantityField: Field = { ...quantityField, required: false, ...articleQuantityBounds,
+  label: "How many of this same article the customer orders, only when they say how many (one otherwise); never a number that describes the article itself, such as its pieces, size or model" };
+export const validOrderQuantity = (value: unknown, unit: string | null): value is number =>
+  typeof value === "number" && validFieldValue(unit ? quantityField : articleQuantityField, value);
 /**
  * The currency the customer pays in, for a product with prices in more than one (2200 ALL, 25 EUR): optional, read
  * from what the customer says; without it the order is in the product's own currency. Only the currencies the item
@@ -66,7 +70,7 @@ type OrderProduct = { terms: OrderTerms; basePrice: number | null; lists: Choice
   attributes: unknown;
   /** A product linked to the business website: what its catalog declares the order needs. */
   spec: LinkedSpec | null };
-/** requested: the reviewed quantity. It counts only for a product priced per unit; any other product is one item. */
+/** requested: the reviewed quantity, in the product's unit or as whole articles; one when none was reviewed. */
 async function readOrderProduct(businessId: string, productId: string, collectionOnly: boolean, chosen?: Record<string, unknown>, requested?: unknown): Promise<OrderProduct> {
   await requireRuntimeModules(businessId, collectionOnly ? ["products"] : ["products", "orders"]);
   const [{ data, error }, variants] = await Promise.all([
@@ -84,8 +88,8 @@ async function readOrderProduct(businessId: string, productId: string, collectio
   // The owner keeps this product for information only: the agent never takes an order for it.
   if (!collectionOnly && data.agent_orders === false) throw new TransitionError("product_information_only");
   const priceUnit = priceUnitOf(data.price_unit);
-  if (priceUnit && requested !== undefined && !validOrderQuantity(requested)) throw new TransitionError("invalid_quantity");
-  const quantity = priceUnit && validOrderQuantity(requested) ? requested : 1;
+  if (requested !== undefined && !validOrderQuantity(requested, priceUnit)) throw new TransitionError("invalid_quantity");
+  const quantity = validOrderQuantity(requested, priceUnit) ? requested : 1;
   return { basePrice, lists: choiceLists(data.attributes), attributes: data.attributes, priceUnit, spec, pricing, variants,
     terms: { productId: data.id, productName: data.name, unitAmount: unitAmount ?? 0, currency: line?.currency ?? "unpriced", quantity } };
 }
@@ -304,13 +308,24 @@ export function productQuestionsOpened(state: Snapshot, eventId: string, env: En
   // A photo question counts only when the customer already sent a photo it could be about.
   const photoSent = offeredPhotos(state, env).length > 0;
   return Object.values(state.instances).filter(instance => {
-    if (instance.status !== "waiting_input" && instance.status !== "running") return false;
+    // An item with nothing to ask is ready at once (waiting_event): how many the customer said is still to be read.
+    const ready = instance.status === "waiting_event";
+    if (!ready && instance.status !== "waiting_input" && instance.status !== "running") return false;
     if (instance.facts[orderFields(instance.definitionId).key("productId")]?.eventId !== eventId) return false;
     const base = env.definitions.find(d => d.id === instance.definitionId && d.versionId === instance.versionId);
     let composed: ProcessDefinition;
     try { composed = definitionFor(state, instance, env); } catch { return false; }
-    return composed.fields.some(f => !base?.fields.some(b => b.id === f.id) && f.source !== "server" && (f.type !== "photo" || photoSent) && !Object.hasOwn(instance.facts, f.id));
+    return composed.fields.some(f => !base?.fields.some(b => b.id === f.id) && f.source !== "server" && (f.type !== "photo" || photoSent) && !Object.hasOwn(instance.facts, f.id) && (!ready || f.id === orderQuantityField));
   }).map(instance => instance.id);
+}
+/** For a product sold as an article: how many the customer wants, as an optional value the reading takes only from what
+ * they say (never asked as its own step; without it the order is for one). */
+export function composeArticleQuantity(definition: ProcessDefinition): ProcessDefinition {
+  if (definition.fields.some(f => f.id === orderQuantityField)) return definition;
+  const composed = structuredClone(definition);
+  composed.fields.push({ ...articleQuantityField });
+  if (composed.fields.length > 64) throw new TransitionError("product_composition_limit");
+  return validateDefinition(composed);
 }
 /**
  * For a product priced in more than one currency: the currency the customer pays in, as an optional choice the model
@@ -337,7 +352,7 @@ export type OrderProductData = { variants: ProductVariant[]; lists: ChoiceLists;
  * and the owner's preview shows. `chosen`: the customer's variant answers so far (extras follow the variant).
  */
 export function composeOrderForProduct(definition: ProcessDefinition, data: OrderProductData, chosen: Record<string, unknown> = {}): ProcessDefinition {
-  const quantity = data.priceUnit ? composeOrderQuantity(definition, data.priceUnit) : definition;
+  const quantity = data.priceUnit ? composeOrderQuantity(definition, data.priceUnit) : composeArticleQuantity(definition);
   const measured = data.pricing ? composeOrderCurrency(quantity, offeredCurrencies(data.pricing, data.variants, chosen), data.pricing.currency) : quantity;
   // A linked product: its catalog declares the variant and everything else, under the website's keys.
   if (data.spec) return composeSpecChoices(measured, data.spec, data.variants, matchVariant(data.variants, chosen));
@@ -358,7 +373,7 @@ export function orderContext(versions: ProcessVersion[]) {
   let fields: BusinessField[] = [];
   const chosenOf = (instance: Instance) => Object.fromEntries(Object.entries(instance.facts).filter(([id]) => id.startsWith("variant_")).map(([id, fact]) => [id, fact.value]));
   return {
-    /** The definition with the chosen product's variant questions and, when it is priced per unit, its quantity. */
+    /** The definition with the chosen product's variant questions and its quantity. */
     withVariants(definition: ProcessDefinition, instance: Instance): ProcessDefinition {
       const productId = instance.facts[orderFields(definition.id).key("productId")]?.value;
       if (typeof productId !== "string") return definition;
@@ -428,16 +443,17 @@ export function orderContext(versions: ProcessVersion[]) {
       // The chosen paid extras are part of the unit price, as the database computes it, in the line's currency.
       const line = pricing ? pricedLine({ ...pricing, basePrice: bases.has(productId) ? bases.get(productId)! : pricing.basePrice }, own, spec ?? null, facts) : null;
       const priced: Partial<OrderTerms> = { ...current, unitAmount: line?.unit ?? current.unitAmount, currency: line?.currency ?? current.currency };
-      // Priced per unit: the quantity is the customer's answer; until it is given, there is none to review.
-      if (units.get(productId)) {
-        const ordered = instance.facts[orderQuantityField]?.value;
+      // Priced per unit: the quantity is the customer's answer; until it is given, there is none to review. An article
+      // is one unless the customer said how many.
+      const unit = units.get(productId) ?? null, ordered = instance.facts[orderQuantityField]?.value;
+      if (unit) {
         // An item that was already ready before the product got a unit keeps the quantity it was taken with, instead
         // of leaving the order without one (every later detail of the order was refused: barriera, 2026-12-10).
         const kept = instance.facts[key("quantity")]?.value;
-        if (validOrderQuantity(ordered)) priced.quantity = ordered;
-        else if (instance.status === "waiting_event" && validOrderQuantity(kept)) priced.quantity = kept;
+        if (validOrderQuantity(ordered, unit)) priced.quantity = ordered;
+        else if (instance.status === "waiting_event" && validOrderQuantity(kept, unit)) priced.quantity = kept;
         else delete priced.quantity;
-      } else priced.quantity = 1;
+      } else priced.quantity = validOrderQuantity(ordered, unit) ? ordered : 1;
       return { ...Object.fromEntries(Object.entries(priced).map(([name, value]) => [key(name), value as Value])), [key("options")]: JSON.stringify(options) };
     },
   };

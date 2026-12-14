@@ -4,7 +4,8 @@ import { initialSnapshot, type FactInput, type Snapshot } from "./contracts";
 import { compileVisualProcesses } from "./visual-definition";
 import { definitionFor, recordPresentation, transitionCustomer, type Environment } from "./transition";
 import { orderFields, orderToolPolicy } from "./order-definition";
-import { orderContext, orderQuantityField, readOrderTerms, validOrderQuantity } from "./order-context";
+import { orderContext, orderQuantityField, productQuestionsOpened, readOrderTerms, validOrderQuantity } from "./order-context";
+import { runProcessTurn } from "./run-turn";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
 import { checkoutOf, itemOf, linesOf } from "./basket-test-support";
 
@@ -81,7 +82,7 @@ it.each([["gjysmë kubi", 0.5], ["half a cubic metre", 0.5], ["0,5 m3", 0.5], ["
 it.each([[0, "asnjë"], [-1, "minus një"], [0.0005, "gjysmë litri"], [100000.5, "shumë"], [Number.NaN, "?"]])("rejects %s as a quantity", async (value, evidence) => {
   const h = await setup();
   expectLeftOut(h.answer(h.first.state, quantity(value, evidence)), orderQuantityField, value);
-  expect(validOrderQuantity(value)).toBe(false);
+  expect(validOrderQuantity(value, "m³")).toBe(false);
 });
 
 it("a question in between keeps the pending quantity question", async () => {
@@ -105,13 +106,28 @@ it("a corrected quantity needs a new review; the earlier approval is not reused"
   expect(linesOf(h.approve(corrected.state).actions[0])[0]).toMatchObject({ quantity: 2 });
 });
 
-it("a product without a unit is one item and is not asked a quantity", async () => {
+it("a product without a unit is one article unless the customer says how many, and is never asked", async () => {
   catalog.product = { ...board, price_unit: null };
   const h = await setup();
   const instance = h.first.state.instances[h.id];
-  expect(definitionFor(h.first.state, instance, h.env).fields.some(f => f.id === orderQuantityField)).toBe(false);
+  expect(instance.status).toBe("waiting_event");
+  expect(definitionFor(h.first.state, instance, h.env).fields.find(f => f.id === orderQuantityField)).toMatchObject({ required: false, min: 1, max: 999, step: 1 });
   expect(instance.facts[key("quantity")]?.value).toBe(1);
   expect(linesOf(h.approve(h.first.state).actions[0])[0]).toMatchObject({ quantity: 1 });
+});
+
+it.each([["I'll take two", 2], ["dua tre", 3], ["ne prendo due", 2]])("“%s” orders that many articles, after a new review", async (evidence, value) => {
+  catalog.product = { ...board, price_unit: null };
+  const h = await setup(), before = checkoutOf(h.first.state)!.wait!.id;
+  const two = h.answer(h.first.state, quantity(value, evidence));
+  expect(checkoutOf(two.state)!.wait?.id).not.toBe(before);
+  expect(linesOf(h.approve(two.state).actions[0])[0]).toMatchObject({ quantity: value, unitAmount: 1200 });
+});
+
+it.each([[0.5], [0], [1000], [-2]])("%s of an article is left out", async value => {
+  catalog.product = { ...board, price_unit: null };
+  const h = await setup();
+  expectLeftOut(h.answer(h.first.state, quantity(value, "kaq")), orderQuantityField, value);
 });
 
 it("asks the variant first, then the quantity, and prices with the chosen variant", async () => {
@@ -129,6 +145,20 @@ it("the order is checked again against the catalog with the reviewed quantity", 
   await expect(readOrderTerms("business", wood, false, {}, 0.0001)).rejects.toThrow("invalid_quantity");
   await expect(readOrderTerms("business", wood, false, {}, "0.5")).rejects.toThrow("invalid_quantity");
   catalog.product = { ...board, price_unit: null };
-  // Without a unit the current terms say one item, so a reviewed 0.5 no longer matches them.
-  await expect(readOrderTerms("business", wood, false, {}, 0.5)).resolves.toMatchObject({ quantity: 1 });
+  // Without a unit only whole articles are ordered.
+  await expect(readOrderTerms("business", wood, false, {}, 0.5)).rejects.toThrow("invalid_quantity");
+  await expect(readOrderTerms("business", wood, false, {}, 2)).resolves.toMatchObject({ quantity: 2 });
+});
+
+it("an article with nothing to ask is ready at once, and the number said with it is still read, asking the customer's details once", async () => {
+  catalog.product = { ...board, price_unit: null };
+  const h = await setup(), message = "dua dy dërrasa pishe", event = { id: "one", businessId: "business", conversationId: "conversation", actor: "customer" as const, message };
+  const started = { revision: 0, needsClarification: false, commands: [{ kind: "start" as const, definitionId: "order", versionId: version.id, evidence: message, initialFacts: [{ fieldId: key("productId"), value: wood, evidence: message }] }] };
+  const result = await runProcessTurn({ state: initialSnapshot("business", "conversation", "test"), event, env: h.env, deadline: Date.now() + 10000, adapters: [], interpret: async () => started,
+    reread: async next => { const instanceIds = productQuestionsOpened(next, event.id, h.env);
+      return { instanceIds, observation: { revision: next.revision, needsClarification: false, commands: [{ kind: "facts", instanceId: instanceIds[0], values: quantity(2, "dy") }] } }; } });
+  expect(itemOf(result.state).facts[orderQuantityField]?.value).toBe(2);
+  const questions = result.notices.filter(n => n.kind === "question");
+  expect(questions).toHaveLength(1);
+  expect(questions[0].targetId).toBe(checkoutOf(result.state)!.wait!.id);
 });
