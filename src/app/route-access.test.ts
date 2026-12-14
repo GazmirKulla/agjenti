@@ -166,6 +166,7 @@ const ROUTES: Record<string, Entry> = {
   "api/meta/data-deletion": { POST: { kind: "signed", checks: ["parseMetaSignedRequest"] }, GET: { kind: "token", via: ["@/lib/instagram/meta-compliance", "getDataDeletionStatus"], checks: ["confirmation_code"] } },
   "api/meta/deauthorize": { kind: "signed", checks: ["parseMetaSignedRequest"] },
   "api/live-assistant/session": { kind: "user", checks: ["getRequestUser"] },
+  "api/live-assistant/speakers": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/bootstrap": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/businesses": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/agent-action": { kind: "user", checks: ["getRequestUser"] },

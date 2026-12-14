@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IDLE, LiveClient, type LiveError, type LiveState, type LiveStatus } from "@/lib/live-assistant/client";
+import { answerParts } from "@/lib/live-assistant/answer";
 import styles from "./live-assistant.module.css";
 
 const STATUS: Record<LiveStatus, string> = {
@@ -11,6 +12,8 @@ const STATUS: Record<LiveStatus, string> = {
   paused: "Në pauzë",
   reconnecting: "Po rilidhet…",
 };
+/** Nothing is shown while it is unclear who spoke. */
+const SPEAKERS = { A: "A · pyet", B: "B · përgjigjet", unclear: null };
 const ERRORS: Record<LiveError, string> = {
   microphone_denied: "Mikrofoni nuk u lejua. Lejoje te cilësimet e shfletuesit dhe provo përsëri.",
   microphone_missing: "Nuk u gjet asnjë mikrofon i lirë. Kontrollo pajisjen dhe provo përsëri.",
@@ -20,6 +23,27 @@ const ERRORS: Record<LiveError, string> = {
   unavailable: "Lidhja nuk u hap dot. Provo përsëri pas pak.",
   response_failed: "Përgjigjja e fundit nuk u krye. Dëgjimi vazhdon.",
 };
+
+function Answer({ text }: { text: string }) {
+  return (
+    <div className={styles.answer} lang="en">
+      {answerParts(text).map((part, index) => part.kind === "code" ? <Code key={index} code={part.text} language={part.language} /> : <p key={index}>{part.text}</p>)}
+    </div>
+  );
+}
+
+function Code({ code, language }: { code: string; language: string }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  return (
+    <figure className={styles.code}>
+      <figcaption>
+        <span>{language}</span>
+        <button type="button" lang="sq" onClick={() => void navigator.clipboard.writeText(code).then(() => setCopied(code), () => undefined)}>{copied === code ? "U kopjua" : "Kopjo"}</button>
+      </figcaption>
+      <pre tabIndex={0}><code>{code}</code></pre>
+    </figure>
+  );
+}
 
 export function LiveAssistant() {
   const [state, setState] = useState<LiveState>(IDLE);
@@ -60,8 +84,8 @@ export function LiveAssistant() {
         {turns.length === 0
           ? <p className={styles.empty}>{idle ? "Fol në çdo gjuhë. Përgjigjet shfaqen këtu, me shkrim dhe në anglisht." : "Fol lirshëm. Përgjigjja shfaqet sapo mbaron fjalia."}</p>
           : turns.map(turn => turn.role === "assistant"
-            ? <p key={turn.id} className={styles.answer} lang="en">{turn.text}</p>
-            : <p key={turn.id} className={styles.heard} dir="auto" lang="">{turn.text}</p>)}
+            ? <Answer key={turn.id} text={turn.text} />
+            : <p key={turn.id} className={styles.heard} dir="auto" lang="">{turn.speaker && SPEAKERS[turn.speaker] && <strong lang="sq" data-speaker={turn.speaker}>{SPEAKERS[turn.speaker]}</strong>}{turn.text}</p>)}
       </section>
 
       <footer className={styles.footer}>

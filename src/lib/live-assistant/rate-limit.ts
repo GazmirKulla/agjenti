@@ -22,5 +22,8 @@ export function createRateLimiter(limits: readonly Limit[]) {
   };
 }
 
+/** Readings of who speaks, about one for each thing said. */
+export const limitSpeakerRequests = createRateLimiter([{ max: 40, windowMs: 60_000 }, { max: 3_000, windowMs: 24 * 3_600_000 }]);
+
 /** Opened calls per person, reconnections included. */
 export const limitLiveCalls = createRateLimiter([{ max: 20, windowMs: 5 * 60_000 }, { max: 120, windowMs: 24 * 3_600_000 }]);

@@ -1,4 +1,4 @@
-import { applyEvent, keepAfterDrop, ResponseQueue, seedEvents, type ServerEvent, type Turn } from "./conversation";
+import { applyEvent, keepAfterDrop, ResponseQueue, seedEvents, spokenTurns, withSpeakers, type ServerEvent, type Speaker, type Turn } from "./conversation";
 
 export type LiveStatus = "idle" | "connecting" | "listening" | "paused" | "reconnecting";
 export type LiveError = "microphone_denied" | "microphone_missing" | "unsupported" | "unauthorized" | "rate_limited" | "unavailable" | "response_failed";
@@ -6,6 +6,7 @@ export type LiveState = { status: LiveStatus; speaking: boolean; turns: Turn[]; 
 export const IDLE: LiveState = { status: "idle", speaking: false, turns: [], error: null };
 
 const ENDPOINT = "/api/live-assistant/session";
+const SPEAKERS_ENDPOINT = "/api/live-assistant/speakers";
 const CONNECT_TIMEOUT_MS = 15_000;
 /** A "disconnected" peer often recovers by itself; after this long the call is reopened. */
 const DISCONNECT_GRACE_MS = 4_000;
@@ -31,6 +32,8 @@ export class LiveClient {
   private current = 0;
   private attempt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Who speaks is judged one request at a time; speech that comes meanwhile asks for one more. */
+  private judging: "no" | "yes" | "again" = "no";
   private wakeLock: WakeLockSentinel | null = null;
 
   constructor(private readonly onChange: (state: LiveState) => void) {}
@@ -219,7 +222,31 @@ export class LiveClient {
     else {
       const turns = applyEvent(this.state.turns, event);
       if (turns !== this.state.turns) this.set({ turns, ...(event.type === "response.output_text.delta" ? { error: null } : {}) });
+      if (event.type === "conversation.item.input_audio_transcription.completed") void this.judgeSpeakers();
     }
+  }
+
+  /** Marks who asks and who answers. Without an answer the turns keep what they had; the next thing said asks again. */
+  private async judgeSpeakers() {
+    if (this.judging !== "no") { this.judging = "again"; return; }
+    const judged = spokenTurns(this.state.turns);
+    if (!judged.length) return;
+    this.judging = "yes";
+    try {
+      const response = await fetch(SPEAKERS_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ utterances: judged.map(turn => turn.text.trim().slice(0, 4_000)) }),
+        signal: AbortSignal.timeout(CONNECT_TIMEOUT_MS),
+      });
+      if (response.ok) {
+        const { speakers } = await response.json() as { speakers: Speaker[] };
+        this.set({ turns: withSpeakers(this.state.turns, judged, speakers) });
+      }
+    } catch { /* Listening and answering do not depend on it. */ }
+    const again = (this.judging as string) === "again";
+    this.judging = "no";
+    if (again) void this.judgeSpeakers();
   }
 
   /** The call is gone: reopen it after a short wait, unless the session is paused (resuming reopens it). */

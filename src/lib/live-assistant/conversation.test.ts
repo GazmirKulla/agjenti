@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, keepAfterDrop, ResponseQueue, seedEvents, type ServerEvent, type Turn } from "./conversation";
+import { applyEvent, keepAfterDrop, ResponseQueue, seedEvents, spokenTurns, withSpeakers, type ServerEvent, type Turn } from "./conversation";
 
 const play = (events: ServerEvent[]) => events.reduce(applyEvent, [] as Turn[]);
 
@@ -35,6 +35,16 @@ describe("turns from server events", () => {
     expect(kept.map(turn => turn.id)).toEqual(["u1", "a1", "u3"]);
     expect(seedEvents(kept).map(event => [event.item.role, event.item.content[0].type])).toEqual([["user", "input_text"], ["assistant", "output_text"], ["user", "input_text"]]);
   });
+});
+
+it("puts speakers on the turns they were judged for, also when the conversation has moved on", () => {
+  const turn = (id: string, role: Turn["role"], done = true): Turn => ({ id, role, text: id, done });
+  const turns = [turn("u1", "user"), turn("a1", "assistant"), turn("u2", "user"), turn("u3", "user", false)];
+  const judged = spokenTurns(turns);
+  expect(judged.map(item => item.id)).toEqual(["u1", "u2"]);
+  const later = [...turns.slice(1), turn("u4", "user")];
+  expect(withSpeakers(later, judged, ["A", "B"]).map(item => item.speaker)).toEqual([undefined, "B", undefined, undefined]);
+  expect(withSpeakers(later, judged, ["A"])).toBe(later);
 });
 
 describe("one response at a time", () => {
