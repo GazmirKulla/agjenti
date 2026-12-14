@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { IDLE, LiveClient, type LiveError, type LiveState, type LiveStatus } from "@/lib/live-assistant/client";
 import { answerParts } from "@/lib/live-assistant/answer";
 import styles from "./live-assistant.module.css";
@@ -23,6 +23,27 @@ const ERRORS: Record<LiveError, string> = {
   unavailable: "Lidhja nuk u hap dot. Provo përsëri pas pak.",
   response_failed: "Përgjigjja e fundit nuk u krye. Dëgjimi vazhdon.",
 };
+
+/** Text sizes, as a share of the normal one. The choice is kept in this browser. */
+const SIZES = [0.6, 0.8, 1, 1.25, 1.5, 1.8];
+const NORMAL_SIZE = SIZES.indexOf(1);
+const SIZE_KEY = "agjenti-live-text-size";
+
+function useTextSize() {
+  const [size, setSize] = useState(NORMAL_SIZE);
+  useEffect(() => {
+    try {
+      const saved = SIZES.indexOf(Number(localStorage.getItem(SIZE_KEY)));
+      if (saved >= 0) setSize(saved);
+    } catch { /* Storage may be blocked: the normal size applies. */ }
+  }, []);
+  const change = (step: number) => {
+    const next = Math.min(Math.max(size + step, 0), SIZES.length - 1);
+    setSize(next);
+    try { localStorage.setItem(SIZE_KEY, String(SIZES[next])); } catch { /* It applies until the page closes. */ }
+  };
+  return { scale: SIZES[size], change, smallest: size === 0, largest: size === SIZES.length - 1 };
+}
 
 function Answer({ text }: { text: string }) {
   return (
@@ -48,6 +69,7 @@ function Code({ code, language }: { code: string; language: string }) {
 export function LiveAssistant() {
   const [state, setState] = useState<LiveState>(IDLE);
   const [consent, setConsent] = useState(false);
+  const textSize = useTextSize();
   const client = useRef<LiveClient | null>(null);
   const feed = useRef<HTMLElement>(null);
   /** Follows the newest answer until the reader scrolls up. */
@@ -66,20 +88,26 @@ export function LiveAssistant() {
 
   useEffect(() => {
     if (following.current && feed.current) feed.current.scrollTop = feed.current.scrollHeight;
-  }, [state.turns]);
+  }, [state.turns, textSize.scale]);
   // Consent belongs to one session: the next one may have other people in it.
   useEffect(() => { if (idle) setConsent(false); }, [idle]);
 
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1>Asistenti i drejtpërdrejtë</h1>
-        <p className={styles.status} role="status" data-status={status} data-speaking={speaking || undefined}>
-          <span className={styles.dot} aria-hidden="true" />{STATUS[status]}
-        </p>
+        <div className={styles.heading}>
+          <h1>Asistenti i drejtpërdrejtë</h1>
+          <p className={styles.status} role="status" data-status={status} data-speaking={speaking || undefined}>
+            <span className={styles.dot} aria-hidden="true" />{STATUS[status]}
+          </p>
+        </div>
+        <div className={styles.sizes} role="group" aria-label="Madhësia e tekstit">
+          <button type="button" aria-label="Zvogëlo tekstin" title="Zvogëlo tekstin" disabled={textSize.smallest} onClick={() => textSize.change(-1)}>A−</button>
+          <button type="button" aria-label="Zmadho tekstin" title="Zmadho tekstin" disabled={textSize.largest} onClick={() => textSize.change(1)}>A+</button>
+        </div>
       </header>
 
-      <section ref={feed} className={styles.feed} aria-label="Përgjigjet" aria-live="polite" tabIndex={0}
+      <section ref={feed} className={styles.feed} style={{ "--scale": textSize.scale } as CSSProperties} aria-label="Përgjigjet" aria-live="polite" tabIndex={0}
         onScroll={event => { const box = event.currentTarget; following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80; }}>
         {turns.length === 0
           ? <p className={styles.empty}>{idle ? "Fol në çdo gjuhë. Përgjigjet shfaqen këtu, me shkrim dhe në anglisht." : "Fol lirshëm. Përgjigjja shfaqet sapo mbaron fjalia."}</p>
