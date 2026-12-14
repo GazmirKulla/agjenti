@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, keepAfterDrop, ResponseQueue, seedEvents, spokenTurns, withSpeakers, type ServerEvent, type Turn } from "./conversation";
+import { applyEvent, keepAfterDrop, photoItemId, ResponseQueue, seedEvents, spokenTurns, withSpeakers, type ServerEvent, type Turn } from "./conversation";
 
 const play = (events: ServerEvent[]) => events.reduce(applyEvent, [] as Turn[]);
 
@@ -88,4 +88,13 @@ describe("one response at a time", () => {
     queue.handle({ type: "response.done" });
     expect(sent).toHaveLength(1);
   });
+});
+
+it("gives a new call the photos again, in their place and under the same id", () => {
+  const photo = "11111111-1111-4111-8111-111111111111";
+  const id = photoItemId(photo);
+  const kept = keepAfterDrop([{ id: "u1", role: "user", text: "Look at this", done: true }, { id, role: "user", text: "", done: true, photo }]);
+  const [, event] = seedEvents(kept, new Map([[photo, "data:image/jpeg;base64,AA"]]));
+  expect(event.item).toMatchObject({ id, role: "user", content: [{ type: "input_text" }, { type: "input_image", image_url: "data:image/jpeg;base64,AA" }] });
+  expect(id.length).toBeLessThanOrEqual(32);
 });

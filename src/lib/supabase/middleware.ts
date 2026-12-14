@@ -62,6 +62,9 @@ export async function updateSession(request: NextRequest) {
     path === "/support" ||
     path === "/terms" ||
     path === "/data-deletion" ||
+    // A live session shared by link: the unguessable token in the address is the permission, checked by each route.
+    path.startsWith("/live-assistant/partner/") ||
+    path.startsWith("/api/live-assistant/shared/") ||
     // Isolated prototypes on synthetic data (src/app/lab): development only; the pages are a 404 in production.
     (process.env.NODE_ENV !== "production" && path.startsWith("/lab/"))
   ) {

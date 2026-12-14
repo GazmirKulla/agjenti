@@ -1,5 +1,7 @@
 /** What was said and answered in one live session. It lives only in the page's memory. */
-export type Turn = { id: string; role: "user" | "assistant"; text: string; done: boolean; speaker?: Speaker };
+export type Turn = { id: string; role: "user" | "assistant"; text: string; done: boolean; speaker?: Speaker;
+  /** A photo the partner added: its id, with no text. */
+  photo?: string };
 /** A asks, B answers. Judged from the meaning of the conversation, so it may be unclear and may change. */
 export type Speaker = "A" | "B" | "unclear";
 
@@ -55,14 +57,28 @@ export function withSpeakers(turns: Turn[], judged: Turn[], speakers: Speaker[])
   return turns.map(turn => (byId.has(turn.id) ? { ...turn, speaker: byId.get(turn.id) } : turn));
 }
 
-/** What survives a lost connection: finished answers and every spoken turn whose text is known. */
+/** What survives a lost connection: finished answers and every spoken turn whose text is known, and the photos. */
 export function keepAfterDrop(turns: Turn[]): Turn[] {
-  return turns.filter(turn => turn.text.trim() && (turn.role === "user" || turn.done)).map(turn => ({ ...turn, done: true }));
+  return turns.filter(turn => turn.photo || (turn.text.trim() && (turn.role === "user" || turn.done))).map(turn => ({ ...turn, done: true }));
+}
+
+/** The photo's item in a call: at most 32 characters, and the same each time, so a call cannot hold it twice. */
+export const photoItemId = (photo: string) => `ph_${photo.replace(/-/g, "").slice(0, 29)}`;
+
+export function photoEvent(photo: string, image: string) {
+  const id = photoItemId(photo);
+  return {
+    type: "conversation.item.create", event_id: id,
+    item: { id, type: "message", role: "user", content: [
+      { type: "input_text", text: "[Photo added by the partner, who follows this conversation on another device]" },
+      { type: "input_image", image_url: image, detail: "high" },
+    ] },
+  };
 }
 
 /** The client events that give a new call the conversation so far. */
-export function seedEvents(turns: Turn[]) {
-  return turns.map(turn => ({
+export function seedEvents(turns: Turn[], images: ReadonlyMap<string, string> = new Map()) {
+  return turns.map(turn => turn.photo && images.has(turn.photo) ? photoEvent(turn.photo, images.get(turn.photo)!) : ({
     type: "conversation.item.create",
     item: { type: "message", role: turn.role, content: [{ type: turn.role === "user" ? "input_text" : "output_text", text: turn.text }] },
   }));
@@ -96,6 +112,9 @@ export class ResponseQueue {
       else this.finish();
     }
   }
+
+  /** Something was said or added while an answer was being written, and has no answer of its own yet. */
+  get owes() { return this.waiting; }
 
   /** Forgets what was waiting; true when a response is running and should be cancelled. */
   clear(): boolean {

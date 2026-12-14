@@ -1,9 +1,11 @@
-import { applyEvent, keepAfterDrop, ResponseQueue, seedEvents, spokenTurns, withSpeakers, type ServerEvent, type Speaker, type Turn } from "./conversation";
+import { applyEvent, keepAfterDrop, photoEvent, photoItemId, ResponseQueue, seedEvents, spokenTurns, withSpeakers, type ServerEvent, type Speaker, type Turn } from "./conversation";
 
 export type LiveStatus = "idle" | "connecting" | "listening" | "paused" | "reconnecting";
 export type LiveError = "microphone_denied" | "microphone_missing" | "unsupported" | "unauthorized" | "rate_limited" | "unavailable" | "response_failed";
-export type LiveState = { status: LiveStatus; speaking: boolean; turns: Turn[]; error: LiveError | null };
-export const IDLE: LiveState = { status: "idle", speaking: false, turns: [], error: null };
+export type LiveState = { status: LiveStatus; speaking: boolean; turns: Turn[]; error: LiveError | null;
+  /** Photos not given to the model yet: they wait for Resume or for the call to come back. */
+  waiting: string[] };
+export const IDLE: LiveState = { status: "idle", speaking: false, turns: [], error: null, waiting: [] };
 
 const ENDPOINT = "/api/live-assistant/session";
 const SPEAKERS_ENDPOINT = "/api/live-assistant/speakers";
@@ -18,7 +20,11 @@ const HEALTHY_MS = 30_000;
 class Refused extends Error {
   constructor(readonly code: LiveError) { super(code); }
 }
-type Call = { peer: RTCPeerConnection; channel: RTCDataChannel; queue: ResponseQueue; items: Set<string>; dropped: Set<string>; dropNext: boolean; openedAt: number };
+type Call = { peer: RTCPeerConnection; channel: RTCDataChannel; queue: ResponseQueue; items: Set<string>; dropped: Set<string>; dropNext: boolean; openedAt: number;
+  /** Photos given to this call that it has not confirmed, by item id; `fresh` ones were not in the conversation before. */
+  unconfirmed: Map<string, { id: string; fresh: boolean }>;
+  /** A response is to be asked for once every photo is confirmed. */
+  ask: boolean };
 
 /**
  * One live session in the browser: the microphone, the WebRTC call to OpenAI, and the conversation in memory. A lost
@@ -35,12 +41,18 @@ export class LiveClient {
   /** Who speaks is judged one request at a time; speech that comes meanwhile asks for one more. */
   private judging: "no" | "yes" | "again" = "no";
   private wakeLock: WakeLockSentinel | null = null;
+  /** The photos of this conversation as data URLs; a reopened call gets them again. */
+  private photos = new Map<string, string>();
+  /** The lost call had something without an answer that the order of the turns does not show. */
+  private owed = false;
 
-  constructor(private readonly onChange: (state: LiveState) => void) {}
+  constructor(private readonly onChange: (state: LiveState) => void, private readonly onPhoto: (id: string, state: "sent" | "failed") => void = () => undefined) {}
 
   async start() {
     if (this.state.status !== "idle") return;
     this.attempt = 0;
+    this.photos.clear();
+    this.owed = false;
     this.set({ ...IDLE, status: "connecting" });
     window.addEventListener("online", this.onOnline);
     document.addEventListener("visibilitychange", this.onVisible);
@@ -62,11 +74,57 @@ export class LiveClient {
     if (this.call?.channel.readyState === "open" && this.microphoneLive()) {
       this.setMicrophone(true);
       this.set({ status: "listening", error: null });
+      this.givePhotos();
       return;
     }
     this.hangUp();
     this.set({ status: "reconnecting", error: null });
     void this.connect();
+  }
+
+  /** Adds a photo to the conversation; the same id is added once. During a pause it waits. */
+  addPhoto(id: string, image: string) {
+    if (this.state.status === "idle" || this.photos.has(id)) return;
+    this.photos.set(id, image);
+    this.set({ waiting: [...this.state.waiting, id] });
+    this.givePhotos();
+  }
+
+  /** The photo as this device holds it; it stays after Stop, when the server has forgotten it. */
+  photo(id: string) { return this.photos.get(id) ?? ""; }
+
+  /** Gives the waiting photos to the model. One response covers them all, once the call has confirmed each. */
+  private givePhotos() {
+    const call = this.call;
+    if (this.state.status !== "listening" || call?.channel.readyState !== "open" || !this.state.waiting.length) return;
+    const given = this.state.waiting;
+    for (const id of given) {
+      const item = photoItemId(id);
+      call.unconfirmed.set(item, { id, fresh: true });
+      call.items.add(item);
+    }
+    this.set({ waiting: [], turns: [...this.state.turns, ...given.map(id => ({ id: photoItemId(id), role: "user" as const, text: "", done: true, photo: id }))] });
+    for (const id of given) {
+      try { this.send(call, photoEvent(id, this.photos.get(id)!)); }
+      catch { this.photoAnswered(call, photoItemId(id), false); }
+    }
+  }
+
+  /** The call took the photo or refused it. */
+  private photoAnswered(call: Call, item: string, taken: boolean) {
+    const photo = call.unconfirmed.get(item);
+    if (!photo) return;
+    const { id } = photo;
+    call.unconfirmed.delete(item);
+    if (taken) call.ask ||= photo.fresh;
+    else {
+      this.photos.delete(id);
+      this.set({ turns: this.state.turns.filter(turn => turn.photo !== id) });
+    }
+    this.onPhoto(id, taken ? "sent" : "failed");
+    if (call.unconfirmed.size || !call.ask) return;
+    call.ask = false;
+    call.queue.request();
   }
 
   /** Ends the session and releases the microphone. What was written stays on screen until Clear or the next Start. */
@@ -78,7 +136,7 @@ export class LiveClient {
     this.releaseMicrophone();
     void this.wakeLock?.release().catch(() => undefined);
     this.wakeLock = null;
-    this.set({ status: "idle", speaking: false, error, turns: keepAfterDrop(this.state.turns) });
+    this.set({ status: "idle", speaking: false, error, turns: keepAfterDrop(this.state.turns), waiting: [] });
   }
 
   /** Forgets the conversation, here and in the running call; listening goes on. */
@@ -96,7 +154,11 @@ export class LiveClient {
       }
       call.items.clear();
     }
-    this.set({ turns: [], error: null });
+    call?.unconfirmed.clear();
+    if (call) call.ask = false;
+    this.owed = false;
+    this.photos.clear();
+    this.set({ turns: [], error: null, waiting: [] });
   }
 
   private set(change: Partial<LiveState>) {
@@ -143,7 +205,7 @@ export class LiveClient {
   private async open(track: MediaStreamTrack, id: number) {
     const peer = new RTCPeerConnection();
     const channel = peer.createDataChannel("oai-events");
-    const call: Call = { peer, channel, queue: new ResponseQueue(event => this.send(call, event)), items: new Set(), dropped: new Set(), dropNext: false, openedAt: Date.now() };
+    const call: Call = { peer, channel, queue: new ResponseQueue(event => this.send(call, event)), items: new Set(), dropped: new Set(), dropNext: false, openedAt: Date.now(), unconfirmed: new Map(), ask: false };
     this.call = call;
     // Not a send-only transceiver: the Realtime API answers that as "inactive" and no audio is sent. The session is
     // text only (LIVE_SESSION), and the page plays no audio track.
@@ -185,10 +247,14 @@ export class LiveClient {
         setTimeout(() => { if (peer.connectionState === "disconnected") this.lost(call); }, DISCONNECT_GRACE_MS);
     });
     const { turns, status } = this.state;
-    for (const event of seedEvents(turns)) this.send(call, event);
-    // The last thing said was never answered: the call dropped first.
-    if (turns.at(-1)?.role === "user") call.queue.request();
+    for (const turn of turns) if (turn.photo) call.unconfirmed.set(photoItemId(turn.photo), { id: turn.photo, fresh: false });
+    for (const event of seedEvents(turns, this.photos)) this.send(call, event);
+    // The last thing said was never answered: the call dropped first. With photos, their confirmation asks for it.
+    call.ask = this.owed || turns.at(-1)?.role === "user";
+    this.owed = false;
+    if (call.ask && !call.unconfirmed.size) { call.ask = false; call.queue.request(); }
     if (status !== "paused") this.set({ status: "listening", error: null });
+    this.givePhotos();
   }
 
   private send(call: Call, event: object) {
@@ -215,6 +281,8 @@ export class LiveClient {
       } else call.items.add(item);
     }
     if (gone) return;
+    if (event.type === "conversation.item.added" && item) this.photoAnswered(call, item, true);
+    if (event.type === "error" && event.error?.event_id) this.photoAnswered(call, event.error.event_id, false);
 
     if (event.type === "input_audio_buffer.speech_started" && this.state.status === "listening") this.set({ speaking: true });
     else if (event.type === "input_audio_buffer.speech_stopped") this.set({ speaking: false });
@@ -253,6 +321,7 @@ export class LiveClient {
   private lost(call: Call | null = this.call) {
     if (this.state.status === "idle" || call !== this.call) return;
     if (call && call.channel.readyState !== "connecting" && Date.now() - call.openedAt > HEALTHY_MS) this.attempt = 0;
+    if (call) this.owed ||= call.queue.owes || [...call.unconfirmed.values()].some(photo => photo.fresh);
     this.hangUp();
     const turns = keepAfterDrop(this.state.turns);
     if (this.state.status === "paused") return this.set({ turns, speaking: false });
