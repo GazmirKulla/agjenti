@@ -26,6 +26,8 @@ export type HomeCard = {
   value: number; caption: string;
   /** What was added in the period, or a second figure. */
   detail?: string; detailTone?: "up";
+  /** Where a new one is added, with its form open; absent where nothing is added by hand. */
+  add?: { label: string; href: string };
   /** At most one thing to act on. */
   attention?: { text: string; href: string; tone: "warning" | "danger" };
   /** Nothing recorded yet: what the module is for and the first step. */

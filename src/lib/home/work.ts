@@ -1,9 +1,11 @@
+import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { conversationDisplayName } from "@/lib/conversations/ensure-customer";
 import { loadInboxPage, type InboxRow } from "@/lib/conversations/inbox-read";
 import { CANCELED_AT_COURIER, readShipments, type ShipmentView } from "@/lib/couriers/shipments";
 import type { DashboardProfile } from "@/lib/dashboard/modules/types";
 import { pendingReviewCount } from "@/lib/knowledge/pending-review";
 import { listOpenKnowledgeRequests } from "@/lib/knowledge/requests";
+import { AUTOMATIC_CAPABILITY_LABELS, activationSwitches, automaticProcessPreview, automaticStatus, type ActivationSwitches, type AutomaticCapability, type AutomaticReadiness } from "@/lib/orchestration/automatic-process";
 import { refusalText } from "@/lib/orders/dispatch-detail";
 import { orderCurrentState } from "@/lib/orders/status";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -36,11 +38,15 @@ export type HomeOrder = {
 };
 export type HomeBooking = { id: string; service: string; customer: string; startsAt: string; time: string; date: string; status: "pending" | "confirmed"; href: string };
 export type HomeNeed = { key: "questions" | "knowledge" | "products" | "services"; count: number; href: string };
+/** One thing the Agent does for the customers: its label, whether it can be done now, and what to know about it
+ * (why it cannot yet, or how many products it presents). Both texts are Agjenti's own.
+ * `on`: whether the owner lets the Agent do it, only where it can be switched by itself (agent-action). */
+export type HomeAction = { key: "products" | "services" | AutomaticCapability; label: string; ready: boolean; note: string | null; count?: number; on?: boolean; href: string };
 export type HomeReply = { conversationId: string; name: string; body: string; at: string };
 
 export type HomeWork = {
   sections: HomeSection[];
-  agent?: { autoReply: boolean; repliesToday: number; handoffs: number; needs: HomeNeed[]; replies: HomeReply[] };
+  agent?: { autoReply: boolean; repliesToday: number; handoffs: number; actions: HomeAction[]; needs: HomeNeed[]; replies: HomeReply[] };
   waiting?: { total: number; rows: HomeWaiting[] };
   orders?: { problems: { total: number; rows: HomeOrder[] }; latest: HomeOrder[] };
   bookings?: { timezone: string; today: HomeBooking[]; unconfirmed: { total: number; rows: HomeBooking[] }; tomorrow: number };
@@ -82,6 +88,50 @@ export function newestPerConversation<T extends { conversation_id: string }>(row
   return rows.filter((row) => !seen.has(row.conversation_id) && seen.add(row.conversation_id)).slice(0, REPLIES);
 }
 
+/** The actions the owner can switch one by one: orders and bookings, and passing an unhappy customer to staff
+ * (agent_behavior.escalation; a customer who asks for a person is passed on in any case). */
+export type ActionSwitches = ActivationSwitches & { handoff?: { on: boolean } | null };
+const SWITCHED_OFF: Record<keyof ActionSwitches, string> = {
+  orders: "E fikur: Agjenti jep vetëm informacion për produktet.",
+  bookings: "E fikur: Agjenti nuk rezervon vetë.",
+  handoff: "E fikur: ia kalon vetëm kur klienti kërkon një person.",
+};
+
+/**
+ * What the Agent does for this business, from the same readiness rule as its Sjellja page: only what belongs to the
+ * modules the business works with. `offer` counts the active products and services it can present.
+ */
+export function homeActions(highlighted: readonly string[], readiness: readonly AutomaticReadiness[], offer: { products: number; services: number }, inbox: boolean, base: string, switches: ActionSwitches | null = null): HomeAction[] {
+  const actions: HomeAction[] = [];
+  const on = (module: string) => highlighted.includes(module);
+  const state = (capability: AutomaticCapability) => readiness.find((item) => item.capability === capability);
+  const present = (key: "products" | "services", label: string, missing: string) => {
+    if (on(key)) actions.push({ key, label, ready: offer[key] > 0, note: offer[key] ? null : missing, ...(offer[key] ? { count: offer[key] } : {}), href: `${base}/${key}` });
+  };
+  const add = (capability: AutomaticCapability, tab: string, explain = false) => {
+    const item = state(capability);
+    if (!item) return;
+    const control = capability === "orders" || capability === "bookings" || (capability === "handoff" && item.ready) ? switches?.[capability] : null;
+    // Switched off by the owner is a choice, not something missing: say what happens then, not where the switch is.
+    const note = control && !control.on ? SWITCHED_OFF[capability as keyof ActionSwitches] : !item.ready || explain ? item.reason : null;
+    actions.push({ key: capability, label: AUTOMATIC_CAPABILITY_LABELS[capability], ready: item.ready && control?.on !== false, note, ...(control ? { on: control.on } : {}), href: `${base}/agents/process?tab=${tab}` });
+  };
+  present("products", "Prezanton produktet", "Shto të paktën një produkt aktiv.");
+  present("services", "Prezanton shërbimet", "Shto të paktën një shërbim aktiv.");
+  if (on("orders")) {
+    // Said even when ready: for some businesses staff registers the order the Agent collected.
+    add("orders", "orders", true);
+    add("orderStatus", "orders");
+  }
+  if (on("bookings")) {
+    add("bookings", "bookings");
+    // The same setting is missing for both; it is said once.
+    if (state("bookings")?.ready) add("bookingChanges", "bookings");
+  }
+  if (inbox) add("handoff", "communication");
+  return actions;
+}
+
 type OrderRow = {
   id: string; order_number: number; status: string; total_amount: number | null; currency: string | null; created_at: string; conversation_id: string | null;
   external_status: string | null; external_status_label: string | null; external_status_at: string | null; external_removed_at: string | null;
@@ -112,6 +162,14 @@ export function homeOrder(row: OrderRow, shipment: ShipmentView | undefined, bus
     problem, total: row.total_amount, currency: row.currency, createdAt: row.created_at,
     href: `${base}/orders?order=${row.id}`,
   };
+}
+
+/** What the Agent can do now; null when it cannot be verified. Next to the owner's own running process only what is
+ * ready is listed (what is not may be a step of that process), and what the owner switched off, to switch it on again. */
+async function readiness(businessId: string, switches: ActivationSwitches | null): Promise<AutomaticReadiness[] | null> {
+  const status = await automaticStatus(businessId);
+  return status?.readiness ?? (await automaticProcessPreview(businessId))?.readiness.filter((item) =>
+    item.ready || ((item.capability === "orders" || item.capability === "bookings") && switches?.[item.capability]?.on === false)) ?? null;
 }
 
 export async function loadHomeWork(
@@ -171,8 +229,14 @@ export async function loadHomeWork(
       const read = db.from(table).select("id", { count: "exact", head: true }).eq("business_id", id).is("price_amount", null);
       return table === "products" ? read.is("archived_at", null).eq("item_kind", "product") : read.eq("is_active", true).neq("price_mode", "request");
     };
+    const capabilities = (async () => { const [switches, behavior] = await Promise.all([activationSwitches(id), loadAgentBehavior(id)]);
+      return { switches: switches && { ...switches, handoff: { on: behavior.escalation !== "off" } }, ready: await readiness(id, switches) }; })();
     const none = { count: 0, error: null };
-    const [replies, count, proposed, products, services, asked, passed] = await Promise.all([
+    const active = (table: "products" | "booking_services") => {
+      const read = db.from(table).select("id", { count: "exact", head: true }).eq("business_id", id).eq("is_active", true);
+      return table === "products" ? read.is("archived_at", null).eq("item_kind", "product") : read;
+    };
+    const [replies, count, proposed, products, services, asked, passed, status, offeredProducts, offeredServices] = await Promise.all([
       on("waiting") ? db.from("messages").select("body,created_at,conversation_id,conversations!inner(business_id,participant_display_name,participant_username)")
         .eq("business_id", id).eq("conversations.business_id", id).eq("direction", "outbound").eq("source", "agent").not("body", "is", null)
         .order("created_at", { ascending: false }).limit(REPLIES * 10) : { data: [], error: null },
@@ -180,17 +244,22 @@ export async function loadHomeWork(
       pendingReviewCount(db, id),
       highlighted.includes("products") ? priceless("products") : none,
       highlighted.includes("services") ? priceless("booking_services") : none,
-      questions, handoffs,
+      questions, handoffs, capabilities,
+      highlighted.includes("products") ? active("products") : none,
+      highlighted.includes("services") ? active("booking_services") : none,
     ]);
     if (replies.error) fail("replies");
     const needs: HomeNeed[] = [
       { key: "questions", count: asked.length, href: `${base}/agents/learn?tab=shqyrtim#pyetjet` },
-      { key: "knowledge", count: proposed, href: `${base}/knowledge` },
+      { key: "knowledge", count: proposed, href: `${base}/agents/learn?tab=shqyrtim` },
       { key: "products", count: exact(products, "products"), href: `${base}/products` },
       { key: "services", count: exact(services, "services"), href: `${base}/services` },
     ];
     return {
-      autoReply: business.auto_reply === true, repliesToday: exact(count, "replies"), handoffs: passed.total, needs: needs.filter((need) => need.count > 0),
+      autoReply: business.auto_reply === true, repliesToday: exact(count, "replies"), handoffs: passed.total,
+      // Without a verified state nothing is claimed about what the Agent does.
+      actions: status.ready ? homeActions(highlighted, status.ready, { products: exact(offeredProducts, "products"), services: exact(offeredServices, "services") }, on("waiting"), base, status.switches) : [],
+      needs: needs.filter((need) => need.count > 0),
       // The newest reply of each conversation, so one long chat does not fill the list.
       replies: newestPerConversation(replies.data ?? []).map((row) => ({ conversationId: row.conversation_id as string, body: String(row.body).slice(0, 300), at: row.created_at as string,
         name: conversationDisplayName(row.conversations as unknown as { participant_display_name: string | null; participant_username: string | null }) })),

@@ -26,6 +26,7 @@ export async function GET(request: Request) {
     // Interface copy is translated; counts and business data are not.
     const card = (item: HomeCard): HomeCard => ({
       ...item, label: t(item.label), caption: t(item.caption),
+      add: item.add && { ...item.add, label: t(item.add.label) },
       empty: item.empty && { text: t(item.empty.text), actions: item.empty.actions.map((action) => ({ ...action, label: t(action.label) })) },
     });
     const link = (item: HomeModuleLink): HomeModuleLink => ({

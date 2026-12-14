@@ -8,10 +8,10 @@ export default async function Page({
   params, searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ edit?: string }>;
+  searchParams: Promise<{ edit?: string; shto?: string }>;
 }) {
   const { slug } = await params;
-  const { edit } = await searchParams;
+  const { edit, shto } = await searchParams;
   const { access } = await requireEnabledModule(slug, "services");
   const [bindings, result] = await Promise.all([loadVisualBindings(access.business.id), createServiceSupabase()
     .from("booking_services")
@@ -41,6 +41,7 @@ export default async function Page({
       flowBindings={bindings.services.map(item => ({ id: item.id, flowId: item.flowId, name: item.flowLabel }))}
       workflowsEnabled={bindings.enabled}
       initialEditId={edit}
+      initialAdd={shto === "1"}
     />
   );
 }

@@ -28,6 +28,7 @@ export async function GET(request: Request) {
     // Agjenti's own labels are translated; the website's, the courier's and the customers' words are not.
     const order = ({ status, problem, ...rest }: HomeOrder) => ({ ...rest, status: status.translate ? t(status.label) : status.label, problem: problem && t(problem) });
     return json({ businessId: access.business.id, ...work,
+      agent: work.agent && { ...work.agent, actions: work.agent.actions.map((action) => ({ ...action, label: t(action.label), note: action.note && t(action.note) })) },
       orders: work.orders && { problems: { total: work.orders.problems.total, rows: work.orders.problems.rows.map(order) }, latest: work.orders.latest.map(order) } });
   } catch {
     return json({ error: "Kreu nuk u ngarkua. Provo përsëri." }, 503);

@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: vi.fn() }));
-import { conversationLists, homeOrder, homeSections, newestPerConversation } from "./work";
+import { conversationLists, homeActions, homeOrder, homeSections, newestPerConversation } from "./work";
+import { activationSwitchesFrom, automaticReadiness } from "@/lib/orchestration/automatic-process";
 import type { InboxRow } from "@/lib/conversations/inbox-read";
 import type { ShipmentView } from "@/lib/couriers/shipments";
 
@@ -61,4 +62,33 @@ it("keeps the website's and the courier's status in their own words", () => {
 it("shows the agent's newest reply of each conversation", () => {
   const rows = ["a", "a", "b", "a", "c", "d"].map((conversation_id, n) => ({ conversation_id, n }));
   expect(newestPerConversation(rows).map((row) => row.n)).toEqual([0, 2, 4]);
+});
+
+const facts = { modules: null, orderableProducts: true, bookingCalendar: true, bookableServices: true };
+it("says what the agent does only for the modules the business works with", () => {
+  const keys = (modules: string[], inbox = true) => homeActions(modules, automaticReadiness(facts), { products: 2, services: 1 }, inbox, "/b/one").map((action) => action.key);
+  expect(keys(["products", "orders"])).toEqual(["products", "orders", "orderStatus", "handoff"]);
+  expect(keys(["services", "bookings"])).toEqual(["services", "bookings", "bookingChanges", "handoff"]);
+  expect(keys(["knowledge"], false)).toEqual([]);
+});
+
+it("gives the reason once for what is not ready, and who registers the order", () => {
+  const actions = homeActions(["products", "orders", "bookings"], automaticReadiness({ ...facts, bookingCalendar: false, localOrders: false }), { products: 0, services: 0 }, true, "/b/one");
+  expect(actions.map((action) => [action.key, action.ready, Boolean(action.note)])).toEqual([["products", false, true], ["orders", true, true], ["orderStatus", true, false], ["bookings", false, true], ["handoff", true, false]]);
+  expect(actions.find((action) => action.key === "orders")!.note).toContain("stafi");
+});
+
+it("gives a switch to orders and bookings only, and says what happens when the owner switched one off", () => {
+  const list = (now: typeof facts & { agentOrders?: boolean }) => homeActions(["products", "orders", "services", "bookings"], automaticReadiness(now), { products: 2, services: 1 }, true, "/b/one", activationSwitchesFrom(now));
+  expect(list(facts).filter((action) => action.on !== undefined).map((action) => [action.key, action.on])).toEqual([["orders", true], ["bookings", true]]);
+  const off = list({ ...facts, agentOrders: false, bookingCalendar: false });
+  expect(off.filter((action) => action.on === false).map((action) => [action.key, action.ready, action.note?.startsWith("E fikur")])).toEqual([["orders", false, true], ["bookings", false, true]]);
+  // Nothing to sell or book yet: the reason is shown instead of a switch.
+  expect(list({ ...facts, orderableProducts: false, bookableServices: false }).some((action) => action.on !== undefined)).toBe(false);
+});
+
+it("says what is still passed to staff when that is switched off", () => {
+  const handoff = (on: boolean) => homeActions([], automaticReadiness(facts), { products: 0, services: 0 }, true, "/b/one", { orders: null, bookings: null, handoff: { on } })[0];
+  expect(handoff(true)).toMatchObject({ key: "handoff", on: true, ready: true, note: null });
+  expect(handoff(false)).toMatchObject({ on: false, ready: false, note: expect.stringContaining("kërkon një person") });
 });

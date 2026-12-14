@@ -167,6 +167,7 @@ const ROUTES: Record<string, Entry> = {
   "api/meta/deauthorize": { kind: "signed", checks: ["parseMetaSignedRequest"] },
   "api/mobile/bootstrap": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/businesses": { kind: "user", checks: ["getRequestUser"] },
+  "api/mobile/agent-action": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/auto-reply": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/devices": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/home": { kind: "business", checks: ["requireBusinessAccess"] },

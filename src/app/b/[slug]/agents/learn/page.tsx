@@ -28,9 +28,9 @@ const tabs = [
 type Tab = typeof tabs[number]["id"];
 
 /** Agjenti → Mëso Agjentin: what the agent reads, where it learns from, and what waits for the owner before it is used. */
-export default async function LearnAgentPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string; propozim?: string; njohuri?: string }> }) {
+export default async function LearnAgentPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string; propozim?: string; njohuri?: string; shto?: string }> }) {
   const { slug } = await params;
-  const { tab: rawTab, propozim, njohuri } = await searchParams;
+  const { tab: rawTab, propozim, njohuri, shto } = await searchParams;
   const user = await getSessionUser();
   if (!user) redirect("/login");
   const access = await requireBusinessAccess(user.id, slug);
@@ -63,7 +63,7 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
       <div className="mb-4">
         <Link className="btn btn-ghost" href={`${base}/agents/learn?tab=shqyrtim#riorganizo`}>Rishiko dhe riorganizo</Link>
       </div>
-      <AgentKnows slug={slug} businessId={businessId} pending={pendingIds} open={njohuri} />
+      <AgentKnows slug={slug} businessId={businessId} pending={pendingIds} open={njohuri} add={shto === "1"} />
     </>}
     {tab === "burimet" && <div className="grid gap-4">
       <ConversationReach slug={slug} businessId={businessId} />

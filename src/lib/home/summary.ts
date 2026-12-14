@@ -59,7 +59,8 @@ export async function loadHomeModules(
   if (on("products")) cards.push((async () => {
     const live = () => count("products").is("archived_at", null).eq("item_kind", "product");
     const [total, fresh, priceless] = await Promise.all([live(), live().gte("created_at", range.from), live().is("price_amount", null)]);
-    return { id: "products", label: "Produktet", icon: moduleRegistry.products.icon, href: `${base}/products`, value: n(total), caption: "produkte",
+    return { id: "products", label: "Produktet", icon: moduleRegistry.products.icon, href: `${base}/products`, value: n(total), caption: n(total) === 1 ? "produkt" : "produkte",
+      add: { label: "Shto produkt", href: `${base}/products/new` },
       detail: added(n(fresh), "të reja"), detailTone: "up",
       attention: n(priceless) ? { text: `${n(priceless)} pa çmim`, href: `${base}/products`, tone: "warning" } : undefined,
       empty: n(total) ? undefined : { text: "Agjenti u përgjigjet klientëve me produktet që shton këtu.",
@@ -71,7 +72,8 @@ export async function loadHomeModules(
       count("booking_services").eq("is_active", true).gte("created_at", range.from),
       count("booking_services").eq("is_active", true).is("price_amount", null).neq("price_mode", "request"),
     ]);
-    return { id: "services", label: "Shërbimet", icon: moduleRegistry.services.icon, href: `${base}/services`, value: n(total), caption: "shërbime aktive",
+    return { id: "services", label: "Shërbimet", icon: moduleRegistry.services.icon, href: `${base}/services`, value: n(total), caption: n(total) === 1 ? "shërbim aktiv" : "shërbime aktive",
+      add: { label: "Shto shërbim", href: `${base}/services?shto=1` },
       detail: added(n(fresh), "të reja"), detailTone: "up",
       attention: n(priceless) ? { text: `${n(priceless)} pa çmim`, href: `${base}/services`, tone: "warning" } : undefined,
       empty: n(total) ? undefined : { text: "Shto shërbimet që ofron, me çmimin dhe kohëzgjatjen.",
@@ -119,10 +121,11 @@ export async function loadHomeModules(
       count("knowledge_entries").eq("is_active", true),
       pendingReviewCount(db, id).catch(() => 0),
     ]);
-    return { id: "knowledge", label: "Njohuritë", icon: moduleRegistry.knowledge.icon, href: `${base}/knowledge`, value: n(total), caption: "aktive",
-      attention: proposed ? { text: `${proposed} për konfirmim`, href: `${base}/knowledge`, tone: "warning" } : undefined,
+    return { id: "knowledge", label: "Njohuritë", icon: moduleRegistry.knowledge.icon, href: `${base}/agents/learn`, value: n(total), caption: "aktive",
+      add: { label: "Shto njohuri", href: `${base}/agents/learn?shto=1` },
+      attention: proposed ? { text: `${proposed} për konfirmim`, href: `${base}/agents/learn?tab=shqyrtim`, tone: "warning" } : undefined,
       empty: n(total) || proposed ? undefined : { text: "Agjenti përgjigjet vetëm me atë që di: politikat, oraret, pyetjet e shpeshta.",
-        actions: [{ label: "Shto njohuri", href: `${base}/knowledge` }] } };
+        actions: [{ label: "Shto njohuri", href: `${base}/agents/learn?shto=1` }] } };
   })());
   if (on("catalogs")) cards.push((async () => {
     const [total, failed] = await Promise.all([count("catalogs").eq("active", true), count("catalogs").eq("index_status", "failed")]);

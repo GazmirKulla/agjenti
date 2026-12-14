@@ -284,6 +284,7 @@ export function ServicesWorkspace({
   flowBindings = [],
   workflowsEnabled = false,
   initialEditId,
+  initialAdd = false,
 }: {
   slug: string;
   services: BusinessService[];
@@ -291,12 +292,14 @@ export function ServicesWorkspace({
   workflowsEnabled?: boolean;
   /** Opened from a topic (?edit=…): that service's editor opens right away. */
   initialEditId?: string;
+  /** ?shto=1: the form for a new service opens right away. */
+  initialAdd?: boolean;
 }) {
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState("all"),
     [booking, setBooking] = useState("all"),
     [sort, setSort] = useState("saved"),
-    [editor, setEditor] = useState<BusinessService | "new" | null>(() => services.find(s => s.id === initialEditId) ?? null);
+    [editor, setEditor] = useState<BusinessService | "new" | null>(() => services.find(s => s.id === initialEditId) ?? (initialAdd ? "new" : null));
   usePageAssistantContext(editor && editor !== "new" ? { entityType: "service", entityId: editor.id, selectionLabel: editor.name } : {});
   const filtered = services.filter(
     (s) =>

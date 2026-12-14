@@ -26,7 +26,7 @@ function sectionLines(profile: BusinessProfile, section: "identity" | "contacts"
  * in use, and the item itself to open, edit or remove. Read from the modules themselves (prices, calendars and the
  * profile at the moment of the question); nothing is copied here. A customer's own memory stays with their conversation.
  */
-export async function AgentKnows({ slug, businessId, pending, open }: { slug: string; businessId: string; pending: string[]; open?: string }) {
+export async function AgentKnows({ slug, businessId, pending, open, add }: { slug: string; businessId: string; pending: string[]; open?: string; add?: boolean }) {
   const base = `/b/${encodeURIComponent(slug)}`;
   const { business, knowledge, products, services, agent, catalogs, lessons, calendar, google, liveReads } = await readAgentKnowledge(businessId);
   if (business.error || knowledge.error) return <p className="muted-copy" role="alert">Informacioni i Agjentit nuk u lexua. Rifresko faqen.</p>;
@@ -79,6 +79,6 @@ export async function AgentKnows({ slug, businessId, pending, open }: { slug: st
       <h2 id="learn-knows-title">Çfarë lexon Agjenti kur u përgjigjet klientëve</h2>
       <p className="muted-copy">Hap një rresht për ta parë ose për të kaluar te cilësimi përkatës. Çmimet, kalendarët dhe të dhënat e biznesit lexohen nga vendi i tyre në çastin e pyetjes.</p>
     </header>
-    <KnowsSearch slug={slug} rows={rows} open={open} />
+    <KnowsSearch slug={slug} rows={rows} open={open} add={add} />
   </section>;
 }

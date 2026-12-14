@@ -63,3 +63,10 @@ it("shows a controlled failure when the figures cannot be read", async () => {
   expect(response.status).toBe(503);
   expect((await response.json()).error).toBeTruthy();
 });
+
+it("translates the add button and keeps its link", async () => {
+  mocks.home.mockResolvedValue({ period: "today", messages: null, others: [],
+    cards: [{ id: "products", label: "Produktet", icon: "products", href: "/b/one/products", value: 1, caption: "produkt", add: { label: "Shto produkt", href: "/b/one/products/new" } }] });
+  const { cards } = await (await get("?slug=one", { "x-agjenti-language": "en" })).json();
+  expect(cards[0].add).toEqual({ label: "Add product", href: "/b/one/products/new" });
+});

@@ -210,12 +210,12 @@ function AddKnowledge({ slug, onDone }: { slug: string; onDone: (message: string
 }
 
 /** One search over everything the agent reads; each row opens in a modal to view, edit or remove it. */
-export function KnowsSearch({ slug, rows, open: initial }: { slug: string; rows: KnowsRow[]; open?: string }) {
+export function KnowsSearch({ slug, rows, open: initial, add = false }: { slug: string; rows: KnowsRow[]; open?: string; /** ?shto=1: the form for a new entry opens right away. */ add?: boolean }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<KnowsType | "all">("all");
   const [onlyUsed, setOnlyUsed] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(initial && rows.some(row => row.key === initial) ? initial : null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(add);
   const [message, setMessage] = useState("");
   const index = useMemo(() => rows.map(row => ({ row, haystack: fold(`${row.kind} ${row.title} ${row.source} ${row.text}`) })), [rows]);
   const terms = fold(query).split(/\s+/).filter(Boolean);
