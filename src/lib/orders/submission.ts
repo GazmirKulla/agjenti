@@ -2,7 +2,7 @@ import { readOrderNumber } from "./number";
 import { recordExternalOrderNumber } from "@/lib/orders/external-status";
 import { CapabilityEnforcementError, requireRuntimeModules } from "@/lib/capabilities/enforcement";
 import { submitExternalOrder } from "@/lib/integrations/zana";
-import { localFieldDetail, refusedField, signFiles, websiteTotals, type WebsiteTotals } from "./dispatch";
+import { localFieldDetail, readBack, refusedField, signFiles, websiteTotals, type WebsiteTotals } from "./dispatch";
 import type { RejectionDetail } from "./dispatch-detail";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isIsolatedExecution, refuseIsolatedEffect, assertBusinessEffectAllowed } from "@/lib/runtime/execution-context";
@@ -190,6 +190,8 @@ async function settleReceipt(businessId: string, userId: string | null, receipt:
   // The website's own number for the order, shown next to Agjenti's (the order stands without it).
   if (result.status === "accepted" && result.orderId && result.orderNumber !== undefined)
     await recordExternalOrderNumber(db, businessId, result.orderId, result.orderNumber).catch(() => false);
+  // The order as the website keeps it (its delivery country among the rest), read once in the background.
+  if (result.status === "accepted" && result.orderId) readBack(businessId, result.orderId);
   const detail = result.status === "rejected" && result.field ? await refusedField(businessId, payload, result.code, result.field, result.item).catch(() => ({})) : {};
   return { ...finished.data, ...(result.code ? { reason: result.code } : {}), ...detail, ...websiteTotals(result, payload) };
 }

@@ -1,5 +1,6 @@
 import { submitExternalOrder } from "@/lib/integrations/zana";
 import { recordExternalOrderNumber } from "@/lib/orders/external-status";
+import { syncWebsiteOrderTracked } from "@/lib/orders/website-sync";
 import { assertBusinessEffectAllowed, isIsolatedExecution, refuseIsolatedEffect } from "@/lib/runtime/execution-context";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
@@ -73,8 +74,15 @@ export async function dispatchManualOrder(input: { businessId: string; userId: s
   // The website's own number for the order, shown next to Agjenti's (the order stands without it).
   if (result.status === "accepted" && result.orderId && result.orderNumber !== undefined)
     await recordExternalOrderNumber(db, input.businessId, result.orderId, result.orderNumber).catch(() => false);
+  // The order as the website keeps it (its delivery country among the rest), read once in the background.
+  if (result.status === "accepted" && result.orderId) readBack(input.businessId, result.orderId);
   const detail = result.status === "rejected" && result.field ? await refusedField(input.businessId, payload, result.code, result.field, result.item) : {};
   return { status: result.status, externalOrderId: result.orderId ?? null, ...(result.code ? { reason: result.code } : {}), ...detail, ...websiteTotals(result, payload) };
+}
+
+/** Reads an accepted order back from the website without holding the answer; a failure is tracked by the sync and left. */
+export function readBack(businessId: string, externalOrderId: string) {
+  void syncWebsiteOrderTracked(createServiceSupabase(), businessId, externalOrderId, false).catch(() => undefined);
 }
 
 /** The item and the owner's label for the field the website refused. Best effort: the order is already recorded. */
