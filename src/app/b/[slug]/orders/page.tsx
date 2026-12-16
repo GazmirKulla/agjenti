@@ -20,7 +20,7 @@ function courierLine(shipment: ShipmentView | undefined) {
   if (shipment.state === "uncertain") return `${shipment.courier}: pa përgjigje të qartë`;
   return null;
 }
-import { orderFulfillmentView } from "@/lib/orders/fulfillment-view";
+import { orderCountry, orderFulfillmentView } from "@/lib/orders/fulfillment-view";
 import { RecordBrowser } from "@/components/dashboard/record-browser";
 import { OrderOutputPhotos } from "@/components/dashboard/order-output-photos";
 import { Icon } from "@/components/dashboard/icon";
@@ -185,7 +185,8 @@ export default async function OrdersPage({
           const delivery = orderDelivery({ customer: o.delivery });
           // How the order is delivered and paid, as the customer confirmed it (orders placed with Dorëzimi dhe pagesa).
           const fulfillment = "fulfillment" in o ? orderFulfillmentView({ ...o, delivery: (o as { fulfillment_delivery?: unknown }).fulfillment_delivery }) : null;
-          const extraDetails = (fulfillment?.details ?? []).filter(d => d.key !== "city" && d.key !== "address");
+          const extraDetails = (fulfillment?.details ?? []).filter(d => d.key !== "city" && d.key !== "address" && d.key !== "country");
+          const country = orderCountry(o.delivery, (o as { fulfillment_delivery?: unknown }).fulfillment_delivery);
           const sent = o.external_system === "external" && Boolean(o.external_order_id);
           // The website answered that it no longer has this order (deleted there): nothing to read or change on it.
           const removedThere = sent && "external_removed_at" in o && Boolean(o.external_removed_at);
@@ -332,6 +333,7 @@ export default async function OrdersPage({
                         {recipient && <div className="order-delivery-wide"><dt>Marrësi</dt><dd>{recipient}</dd></div>}
                         {otherPhone && <div><dt>Telefoni i dërgesës</dt><dd>{otherPhone}</dd></div>}
                         <div><dt>Qyteti</dt><dd>{delivery.city || "—"}</dd></div>
+                        <div><dt>Shteti</dt><dd>{country || "—"}</dd></div>
                         <div className="order-delivery-wide"><dt>Adresa</dt><dd>{delivery.address || "—"}</dd></div>
                       </dl>
                     ) : null}

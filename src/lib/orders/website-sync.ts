@@ -19,7 +19,7 @@ export type KeptLine = { product_id: string | null; product_name: string | null;
 const num = (v: number | string | null | undefined) => (v === null || v === undefined || v === "" ? null : Number(v));
 const money = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
 const first = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
-const DELIVERY = ["name", "phone", "city", "address"] as const;
+const DELIVERY = ["name", "phone", "city", "address", "country"] as const;
 
 /**
  * What changed between the order Agjenti keeps and the website's: the delivery fields, the note, the lines and the
@@ -36,6 +36,8 @@ export function websiteOrderChanges(order: OrderRow, whole: ExternalWholeOrder, 
   const customer = order.customer ?? {};
   const delivery: Record<string, string | null> = {};
   for (const key of DELIVERY) {
+    // A website that does not give a field (the country, before contract 2.4.1) leaves the order's own.
+    if (whole.customer[key] === undefined) continue;
     const was = typeof customer[key] === "string" && (customer[key] as string).trim() ? (customer[key] as string).trim() : null;
     if (was !== whole.customer[key]) delivery[key] = whole.customer[key];
   }
