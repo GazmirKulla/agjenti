@@ -29,7 +29,7 @@ export default async function BusinessHub({ params }: { params: Promise<{ slug: 
   const summary = await loadManagementSummary(access.business.id, modules);
   const base = `/b/${access.business.slug}`;
   return <div className={s.page}>
-    <header className={s.header}><h1 className="sr-only">Menaxhimi</h1>
+    <header className={s.header}><h1>Menaxhimi</h1>
       <nav className={s.actions} aria-label="Veprime të shpejta">
         {modules.includes("products") && access.business.catalog_source !== "external" && <Link className="btn btn-primary" href={`${base}/products/new`}>＋ Shto {items.names.singular}</Link>}
         {modules.includes("services") && <Link className="btn btn-ghost" href={`${base}/services`}>Menaxho shërbimet</Link>}

@@ -428,8 +428,8 @@ export function CalendarWorkspace({
   };
   return (
     <div className="calendar-workspace">
-      <div className="page-heading is-title-hidden">
-        <h1 className="sr-only">Rezervimet</h1>
+      <div className="page-heading">
+        <h1>Rezervimet</h1>
         <button className="btn btn-primary" disabled={!bookable} onClick={() => setDialog({ kind: "new", date })}>
           + Shto rezervim
         </button>

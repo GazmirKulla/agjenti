@@ -38,7 +38,7 @@ export function ModulesManager({ slug, groups, provisioning }: { slug: string; g
 
   return (
     <div className="modules-page">
-      <PageHeading title="Modulet" hideTitle />
+      <PageHeading title="Modulet" />
       {groups.map((group) => (
         <section key={group.title} className="modules-group" aria-labelledby={`modules-${group.title}`}>
           <div className="modules-group-head">

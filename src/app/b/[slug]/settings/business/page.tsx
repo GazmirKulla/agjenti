@@ -44,7 +44,6 @@ export default async function SettingsPage({
     <>
       <PageHeading
         title="Emri dhe logoja"
-        hideTitle
       />
       <div className="grid gap-6">
         <SettingsCard id="settings-business-title" icon="store" title="Të dhënat e biznesit">

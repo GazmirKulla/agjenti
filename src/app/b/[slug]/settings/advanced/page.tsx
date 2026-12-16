@@ -18,7 +18,7 @@ export default async function AdvancedPage({ params }: { params: Promise<{ slug:
   // Provo Agjentin is in the menu and the first steps are the "Gati për klientët" card on Kreu: only the editor is here.
   const editor = navigation.search.find(item => item.id === "workflows");
   return <>
-    <PageHeading title="Mjete të avancuara" hideTitle />
+    <PageHeading title="Mjete të avancuara" />
     <div className="grid gap-6">
       {editor && <SettingsCard id="advanced-editor-title" icon="workflows" title="Editori i proceseve"
         description="Për bizneset që vizatojnë procesin e vet. Hapja e tij nuk ndryshon dhe nuk publikon asnjë proces.">

@@ -354,7 +354,6 @@ export function ServicesWorkspace({
     <>
       <PageHeading
         title="Shërbimet"
-        hideTitle
       >
         <button className="btn btn-primary" onClick={() => setEditor("new")}>
           + Shto shërbim

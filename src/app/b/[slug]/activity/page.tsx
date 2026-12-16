@@ -16,7 +16,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
     .order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error("Nuk u ngarkua aktiviteti i integrimit.");
   return <>
-    <PageHeading title="Aktiviteti" hideTitle />
+    <PageHeading title="Aktiviteti" />
     <ActivityAttention key={access.business.id} slug={access.business.slug} />
     <div className="grid gap-5 mt-5">
     <OperationActivity actor={actor} />
