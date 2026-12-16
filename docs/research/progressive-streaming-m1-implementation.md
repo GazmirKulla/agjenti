@@ -140,6 +140,47 @@ route, `request.ts` and `persistence.ts` against an in-memory copy of the RPC's 
    one admin account and the Zana test business. The checks are real auth, a streamed plan turn, a reload after a
    closed tab, and one charge. This is already a planned gate, but it is a production test, not a local one.
 
+### Option 1 attempt (2026-12-16): stopped, the requirements cannot be met safely
+
+The owner approved option 1 on the condition that every published port binds only to 127.0.0.1. Findings, from minimal
+reproductions with `redis:latest` and resources labelled `m1probe` (all removed afterwards):
+
+| Test (Docker Desktop 29.7.2) | Result |
+|---|---|
+| `-p 127.0.0.1:P:6379` on an `--internal` network; port free, container answering `PONG` inside | requested binding kept, **`NetworkSettings.Ports` empty, no host listener**: the root cause. Not a port conflict, not Supabase, not readiness, not a firewall (the same container on a bridge is reachable). |
+| The same on an ordinary bridge with `host_binding_ipv4=127.0.0.1` | published on 127.0.0.1, reachable |
+| `-p P:6379` (no address) on a bridge with `host_binding_ipv4=127.0.0.1` | **published on `0.0.0.0` and `::`**, and it answered on the Mac's LAN address. Docker Desktop 29 ignores the network's default bind address. |
+| Bridge with `enable_ip_masquerade=false` | ports still published, but **egress still open** (1.1.1.1:443, 8.8.8.8:53). Docker Desktop cannot turn off a network's egress. |
+
+Supabase CLI 2.121.0 always publishes service ports as `hostPort:containerPort`, with no address (its `UKr` formatter),
+and has no setting for one. On an ordinary bridge, therefore, the database (55322), the API gateway (55321) and the mail
+catcher (55324) are published on **all interfaces**.
+
+**What happened in the attempt.** The fresh instance `stream-m1-20261216` was started on a bridge network with the
+127.0.0.1 option. The existing `verifyContainers` loopback check failed (`Non-loopback port`), and `up` stopped before
+any migration ran. The three containers were reachable on all interfaces for about 26–42 s (db 16:44:21–16:45:03 UTC).
+In that time the database was empty and protected only by the CLI's default local keys. Its containers, volumes,
+network and folder were then removed. The `e2e/local.mjs` change was reverted, so nothing was committed. The existing
+stacks (12 containers) and their databases were not touched.
+
+**Outbound audit (holds for any variant).** Migrations create neither `pg_net` nor `pg_cron`, and make no HTTP calls.
+The production schedules live in `supabase/operations/*.sql`, are applied by hand, and refuse to install without the
+production Vault secrets. Local mail goes to the local catcher, and no external auth provider is configured. The app's
+outbound guard (`e2e/network-guard.cjs`), `safeEnv()` and `localKeys()` (which accepts only `http://127.0.0.1:55321`)
+are unaffected.
+
+**Is option 2 necessary?** Option 2 as written is not enough on its own: `supabase start` reaches the database through
+its host port, so it fails on an internal network before any in-network app could run. Every safe route needs one of
+these:
+- **A. A docker shim scoped to the e2e process.** `e2e/local.mjs` would put a `docker` wrapper first on `PATH`, only for
+  its own `supabase` calls, rewriting `-p H:C` to `-p 127.0.0.1:H:C`. Combined with an ordinary bridge, every port is
+  loopback only. The existing loopback check stays fail-closed. Containers gain egress (documented above). There is no
+  host change, but it intercepts a third-party tool and has to be rechecked when the CLI is upgraded.
+- **B. Docker Desktop's daemon default bind address** (`"ip": "127.0.0.1"`). This is a host-level change that affects
+  every Docker project on the machine, so it is excluded by the instruction.
+- **C. A Supabase CLI version that can bind to an address**, if one exists. Not verified.
+- **D. Gate B1b in production** (alternative 3 above).
+
 ## 3. Production baseline and rollout
 
 - **Off by default.** With `ASSISTANT_STREAM` unset, no request streams. The `[assistant.timing]` lines, the JSON bodies
@@ -187,8 +228,9 @@ route, `request.ts` and `persistence.ts` against an in-memory copy of the RPC's 
 - The deterministic suite covers every listed behaviour except real auth, RLS and the real RPC. The A1 runtime
   assumptions are now reproducible.
 
-**Condition:** before `ASSISTANT_STREAM` is set to anything other than off in any environment, one of the alternatives in
-§2 must close the end-to-end gap. Option 3 is the minimum and folds into B1b.
+**Condition:** before `ASSISTANT_STREAM` is set to anything other than off in any environment, the end-to-end gap must
+close: A (e2e-scoped docker shim, then the local full-app run) or D (production gate B1b). Option 1 as approved could not
+be done safely on Docker Desktop 29 (§2).
 
 ### Remaining production-only checks (owner-run)
 - B1b: a real streamed turn longer than 60 s through Traefik (`gzip-sse` excludes `text/event-stream`; no custom
