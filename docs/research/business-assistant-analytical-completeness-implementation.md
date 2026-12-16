@@ -698,3 +698,28 @@ notices, P2-4 citation counts on the kept path.
 4. **P1.4 design:** the signal (agent outbound messages), the pause question, and the threshold decision.
 5. **Before deploy:** mark a metric boundary for `assistant.presentation` (new `message_longer`) and for
    `assistant.timing` (static prompt change). Save the container log first.
+
+### 11.8 After the independent review (`3ce3364a`)
+
+**Narrative comparison: prose only.**
+- The review reproduced a remaining gap: a 1,900-character plan was replaced by 48 characters of prose over a 60-row
+  table (`replaced:1900:48`), because the table's lines counted toward the narrative.
+- `finish` now compares the message with the narrative's **prose** (plain, citations resolved). Data lines, headings
+  and the notice are not counted.
+- Regression tests: `message_longer:1900:48` and `message_longer:3998:351`.
+- The citation guard and the storage limits are unchanged. It is still a length heuristic, not semantic equivalence.
+
+**Customers across findings.**
+- The aggregate is `stale` when any counted finding was not seen by the latest run.
+- It carries `notSeenAgain` and `readingsSpan`.
+- Its basis says it is not a count for any one period.
+
+**P1.4: stays a separate design task.**
+- Neither of these is positive evidence that observation completed:
+  - a completed queue entry (`workflow_inbound_queue` `sent` / `suspended`);
+  - the absence of a `customer.product_interest failed` event, which is pruned after 90 days.
+- No migration.
+
+**`abef5e5c` container log: lost.**
+- The request ran at 18:01:57 UTC. Later deploys replaced the container.
+- The 3,998 question remains open.
