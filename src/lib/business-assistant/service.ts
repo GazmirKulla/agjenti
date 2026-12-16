@@ -4,6 +4,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
 import { markPossibleEffect } from "@/lib/tracking/assistant-request";
+import { timed, timingOf } from "./turn-timing";
 import { applyRequestedWorkflow } from "./workflow-apply";
 import { assertEnabled, openTicket, type Access, type Ticket } from "./ticket";
 import { configurationInstructions, workflowPlanningContract, automationInstructions, actionPlanInstructions, workflowEditorInstructions as baseWorkflowInstructions } from "./prompts";
@@ -255,7 +256,7 @@ type Planning = {
   /** Every search this request ran, by its normalized changes: none runs twice, and their number is bounded. */
   searchKeys: string[]; resultBlocks: DataBlock[];
   /** Step 1a: the evidence this turn's readers returned and what the turn cost (codes and numbers only, for tracking). */
-  readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
+  readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number; reasoning: number };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
   /** The per-business reader switches as read with the display row (null: unreadable), for the planner's reader catalog. */
@@ -487,7 +488,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
   const offered = Object.keys(offer).length ? offer : null;
   planning.offered = offered ? Object.keys(offered) : undefined;
   try {
-    const response = await client.responses.create({
+    const response = await timed(access, "planner_model", () => client.responses.create({
       model: modelFor("assistant"),
       store: false,
       max_output_tokens: 9000,
@@ -532,11 +533,12 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
           ),
         },
       },
-    });
+    }));
     planning.usage.calls++;
     planning.usage.input += response.usage?.input_tokens ?? 0;
     planning.usage.output += response.usage?.output_tokens ?? 0;
     planning.usage.cached += response.usage?.input_tokens_details?.cached_tokens ?? 0;
+    planning.usage.reasoning += response.usage?.output_tokens_details?.reasoning_tokens ?? 0;
     if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
     rawProposal = JSON.parse(response.output_text);
     const proposal = readProposal(rawProposal);
@@ -657,11 +659,11 @@ async function resumeConfiguration(planning: Planning, proposal: Proposal): Prom
   if (!id || proposal.id !== null) throw new AssistantError("Zgjidh konfigurimin që dëshiron të vazhdosh.");
   const plan = await loadConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
   let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
-  try { review = await reviewConfigurationRequest(access.businessId, text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request}); }
+  try { review = await timed(access, "configuration_review", () => reviewConfigurationRequest(access.businessId, text,history,plan.steps.map(s=>s.definition),{...context,configuration:plan.steps.map(s=>s.definition),originalRequest:plan.steps[0].authority.request})); }
   catch (error) { return askInstead(planning, proposal, error); }
   await renewConfigurationPlan(access.businessId,access.userId,plan,review,access.accessToken);
   if (plan.steps.some(s => containsAuthoredContent(s.definition))) return configurationContentPreview(access, await loadConfigurationPlan(access.businessId, access.userId, id, access.accessToken));
-  const result=await executeConfigurationPlan(access.businessId,access.userId,id,access.accessToken);
+  const result=await timed(access, "configuration_execute", () => executeConfigurationPlan(access.businessId,access.userId,id,access.accessToken));
   return finish(planning, proposal, {message:result.message,configuration:result,saved:true,replacePlan:true,
     outcome:{status:result.state,action:"configuration_apply",reference:{table:"business_operation_plans",id}}});
 }
@@ -680,11 +682,11 @@ async function applyConfigurationSteps(planning: Planning, proposal: Proposal, a
   }
   for (const step of steps) if (step.key === "workflow.configure") step.input.request = text;
   let review: Awaited<ReturnType<typeof reviewConfigurationRequest>>;
-  try { review = await reviewConfigurationRequest(access.businessId, text, history, steps, context); }
+  try { review = await timed(access, "configuration_review", () => reviewConfigurationRequest(access.businessId, text, history, steps, context)); }
   catch (error) { return askInstead(planning, proposal, error); }
-  const plan = await prepareConfigurationPlan(access.businessId, access.userId, steps, review, access.accessToken);
+  const plan = await timed(access, "configuration_execute", () => prepareConfigurationPlan(access.businessId, access.userId, steps, review, access.accessToken));
   if (steps.some(containsAuthoredContent)) return configurationContentPreview(access, plan);
-  const result = await executeConfigurationPlan(access.businessId, access.userId, plan.id, access.accessToken);
+  const result = await timed(access, "configuration_execute", () => executeConfigurationPlan(access.businessId, access.userId, plan.id, access.accessToken));
   return finish(planning, proposal, { message: [result.message,review.remainingQuestion].filter(Boolean).join("\n\n"), configuration: result, saved: true, replacePlan: true,
     outcome: {status: result.state, action: "configuration_apply", reference: {table: "business_operation_plans", id: plan.id}} });
 }
@@ -789,8 +791,8 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
   let searched: Awaited<ReturnType<typeof searchContext>> | Awaited<ReturnType<typeof runReader>>;
   try {
     searched = checked?.ok
-      ? await atStage("search", () => runReader(planning.access, search.kind, checked.args, planning.readers))
-      : await atStage("search", () => searchContext(planning.access, proposal, planning.productSetup));
+      ? await atStage("search", () => timed(planning.access, "reader", () => runReader(planning.access, search.kind, checked.args, planning.readers)))
+      : await atStage("search", () => timed(planning.access, "reader", () => searchContext(planning.access, proposal, planning.productSetup)));
   }
   catch (error) {
     // A search the server cannot run as asked goes back to the model with the reason, like any invalid proposal.
@@ -954,12 +956,12 @@ export async function planRequest(
   const ui = parseUIContext(uiContext);
   if (!process.env.OPENAI_API_KEY)
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
-  const read = await atStage("context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences));
+  const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
-  const display = await assistantDisplay(createServiceSupabase(), access.businessId);
+  const display = await timed(access, "context", () => assistantDisplay(createServiceSupabase(), access.businessId));
   planning.surfaces = display.surfaces;
   planning.switches = display.switches;
   // Dates and read times of the datasets in the business's zone (the turn's planning zone follows the calendar).
@@ -982,6 +984,7 @@ export async function planRequest(
     };
   } finally {
     trackPlanning(planning, answered, Date.now() - started);
+    timingOf(planning.access)?.planner(planning.usage);
   }
 }
 
@@ -991,7 +994,7 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
     durationMs: ms, ref: `reads:${readers.reads.length}` }]);
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
-    tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
+    tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
     // Analytics and other datasets on the turn: shapes and sizes only, never values.
@@ -1007,7 +1010,7 @@ async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<t
     if (flowId && loadedGraph && (loadedGraph.version !== 2 || !loadedGraph.flows.some(flow => flow.id === flowId)))
       throw new AssistantError("Rrjedha e zgjedhur nuk ekziston më. Zgjidhe përsëri në editor.");
     const proposal = await atStage("model", () => askModel(planning, client, attempt));
-    if (proposal === RETRY) continue;
+    if (proposal === RETRY) { timingOf(planning.access)?.repair(); continue; }
     const step = await atStage("proposal", () => handleProposal(planning, proposal, attempt, registeredOperations));
     if (step !== RETRY) return step;
   }

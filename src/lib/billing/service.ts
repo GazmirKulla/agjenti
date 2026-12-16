@@ -82,6 +82,23 @@ export async function consumeAssistantMessage(businessId: string): Promise<boole
   return data === true;
 }
 
+/**
+ * Counts a stored Assistant reply once, keyed by its conversation and request: a resend that recovers the reply does not
+ * count it again, and a reply stored before counting ran is counted by its resend. As with consumeAssistantMessage, a
+ * failed count never blocks the reply already given; the reply stays uncounted until a resend.
+ */
+export async function consumeAssistantReply(businessId: string, conversationId: string, requestId: string): Promise<boolean> {
+  const { data, error } = await createServiceSupabase().rpc("consume_assistant_reply",
+    { p_business: businessId, p_conversation: conversationId, p_request: requestId });
+  // Before 20261231120000_assistant_reply_billing is applied, count as before (a resend counts again).
+  if (error && ["PGRST202", "42883"].includes(error.code)) return consumeAssistantMessage(businessId);
+  if (error) {
+    console.error("[billing] assistant reply", error.message);
+    return true;
+  }
+  return data === "charged" || data === "settled";
+}
+
 export function billingState(usage: BillingUsage) {
   const counted = usage.used + usage.reserved;
   const monthlyRemaining = Math.max(0, usage.limit - counted);

@@ -7,11 +7,12 @@ import { requireBusinessAccess } from "@/lib/tenant/access";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { transcribeAudio } from "@/lib/business-intelligence/transcription";
 import { readAudioForm } from "@/lib/onboarding/audio-upload";
-import { PersistenceError } from "@/lib/business-assistant/persistence";
+import { PersistenceError, isUuid } from "@/lib/business-assistant/persistence";
 import { AssistantError } from "@/lib/business-assistant/model";
 import { BriefingError } from "@/lib/business-assistant/briefing";
 import { answerAssistantRequest } from "@/lib/business-assistant/request";
 import { meteredRoute } from "@/lib/ai/usage";
+import { turnTiming, type TurnTiming } from "@/lib/business-assistant/turn-timing";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 const json = (value: unknown, status = 200) =>
@@ -54,33 +55,54 @@ function errorResponse(error: unknown) {
     error instanceof BriefingError || error instanceof PersistenceError ? error.status : shown ? 400 : 500,
   );
 }
+const MODES = new Set(["plan", "confirm", "workflow_test"]);
+/** What the request was, as codes, for its timing line. */
+type Seen = { mode?: string; business?: string; request?: string };
+
 async function handlePOST(request: Request) {
   if (!permittedWrite(request))
     return json({ error: "Kërkesë e palejuar." }, 403);
+  const timing = turnTiming();
+  const seen: Seen = {};
+  const response = await respond(request, timing, seen);
+  // Server time only, from the handler's start to its response (the client also waits for the network, Next's routing
+  // and rendering). Codes and numbers only; the request id matches the panel's own request for comparison.
+  if (seen.mode) try {
+    console.info("[assistant.timing]", JSON.stringify({ business: seen.business, request: seen.request, ...timing.summary({ mode: seen.mode, status: response.status }) }));
+  } catch { /* Timing never affects the response. */ }
+  return response;
+}
+
+async function respond(request: Request, timing: TurnTiming, seen: Seen) {
   try {
     const slug = new URL(request.url).searchParams.get("slug") ?? "";
-    const user = await getRequestUser(request);
+    const user = await timing.measure("auth", () => getRequestUser(request));
     if (!user) return json({ error: "Hyr përsëri në llogari." }, 401);
-    const membership = await requireBusinessAccess(user.id, slug);
+    const membership = await timing.measure("auth", () => requireBusinessAccess(user.id, slug));
     if (!membership)
       return json({ error: "Nuk ke qasje në këtë biznes." }, 403);
     if (bearerToken(request)) after(async () => {
       try { await deliverMobileNotifications(); } catch { /* Durable outbox remains for the scheduled retry. */ }
     });
-    const profile = await loadDashboardProfile(membership.business.id);
+    seen.business = membership.business.id;
+    const profile = await timing.measure("profile", () => loadDashboardProfile(membership.business.id));
     const access = {
       accessToken: bearerToken(request),
       userId: user.id,
       businessId: membership.business.id,
       modules: profile.enabledModules,
       catalogSource: membership.business.catalog_source,
-      session: { slug, request },
+      session: { slug, request, timing },
     };
     if (request.headers.get("content-type")?.startsWith("multipart/form-data;")) {
+      seen.mode = "audio";
       const { file } = await readAudioForm(request);
       return json({ transcript: await transcribeAudio(file) });
     }
-    return json(await answerAssistantRequest({ slug, request, access }, await readJson(request)));
+    const body = await timing.measure("body", () => readJson(request));
+    seen.mode = typeof body?.mode === "string" && MODES.has(body.mode) ? body.mode : "other";
+    if (isUuid(body?.requestId)) seen.request = body.requestId;
+    return json(await answerAssistantRequest({ slug, request, access }, body));
   } catch (error) {
     return errorResponse(error);
   }

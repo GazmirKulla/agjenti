@@ -5,6 +5,7 @@ import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types"
 import type { AutomationProposal } from "./automation-proposal";
 import { AssistantError } from "./assistant-error";
 import { moduleFor, type Action, type Row } from "./model";
+import type { TurnTiming } from "./turn-timing";
 
 export type Access = {
   /** Request-scoped user JWT for RLS reads; never persisted or included in model input. */
@@ -15,7 +16,7 @@ export type Access = {
   catalogSource: string;
   /** The owner's own request and the business slug it named, set by the route: the readers authorize through them with
    * the panel's own checks (readers.ts). Request-scoped; never persisted or included in model input. */
-  session?: { slug: string; request: Request };
+  session?: { slug: string; request: Request; timing?: TurnTiming };
 };
 /** The confirmation the Assistant encrypts into a token for the owner; it opens only for the same user and business before it expires. */
 export type Ticket = {
