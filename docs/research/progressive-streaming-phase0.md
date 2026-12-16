@@ -4,6 +4,51 @@ Date: 2026-12-16 · Branch `fix/assistant-phase0-billing-latency` from `origin/m
 Second pass (same day, owner approval to prepare and test a billing migration locally): §2.4–2.9, §3A, §3B, §9, §10 are new; §1, §7, §8 are updated.
 No production access, no deployment, no production migration, no switch, no paid model call (every test, the AIB smoke and the bisect ran with `OPENAI_API_KEY` unset; the worktree has no `.env.local`). The migration was applied only to disposable local PostgreSQL 17.11 containers.
 
+> **Authoritative state (closed 2026-12-16).** §0 is the decision record and integration handoff. §12–§20 are the review
+> that produced it. §1–§11 are the history of the first two passes and are kept for evidence only: where they differ
+> from §0 or §12–§20, they are superseded (for example: the first-pass ledger table, the "bounded by the rollout window"
+> claim, "rollback in either order", the old timing fields `modelCalls`/`plannerTokens`, the migration name
+> `20261230120000`).
+
+## 0. Final decisions and integration handoff
+
+**Branch:** `fix/assistant-phase0-billing-latency` (local only, not pushed), from `main` def24a36. Commits f728e912 (timing), 1f45a3e8 (billing fix), 16c36302 (review fixes), and the commit carrying this handoff (docs only).
+
+**Decisions (owner, 2026-12-16):** reuse the stored reply as the billing key (no ledger table); reuse `consume_assistant_message` for counting; the timing boundaries are the single future source of progress statuses (§14 contract, design only); **no** change to `write_assistant_conversation`, **no** further migration, reconciliation cron or billing redesign in Phase 0. Null-mark ambiguity is an accepted limitation, moved to a future billing-reconciliation task (§20).
+
+**Changed files** (against `main`):
+- Billing: `supabase/migrations/20261231120000_assistant_reply_billing.sql`, `supabase/operations/assistant_reply_billing_seal.sql`, `supabase/schema-requirements.json` (one entry), `src/lib/billing/service.ts` (`consumeAssistantReply`, with fallback), `src/lib/business-assistant/request.ts` (`counted` key; allowance lets a completed reply be recovered), `src/lib/business-assistant/persistence.ts` (`storedReply`, `recoversStoredReply`; timing wrappers).
+- Timing: `src/lib/business-assistant/turn-timing.ts`, `ticket.ts` (`session.timing`), `src/app/api/business-assistant/route.ts` (`[assistant.timing]` line), `service.ts` (wrappers; `planning.usage.reasoning`), `request.ts`, `persistence.ts`.
+- Tests: `supabase/tests/assistant_reply_billing.sql`, `assistant_reply_billing_concurrency.py`, `assistant_reply_billing_lifecycle.py`, `src/lib/billing/assistant-reply.test.ts`, `src/lib/business-assistant/request-billing.test.ts`, `turn-timing.test.ts`, `src/app/api/business-assistant/route.test.ts`, `route.steps.test.ts` (billing mocks + timing expectations).
+- Docs: this report, `progressive-streaming-architecture-verification.md`.
+
+**Migration:** `20261231120000_assistant_reply_billing` (one column `assistant_messages.billing`, one function `consume_assistant_reply`, grants, PostgREST reload). Depends on `write_assistant_conversation`, `consume_assistant_message`, `business_allowance`/`account_allowance`, `count_allowance_use` as on `main`. Must sort after the P0 branch's `20261230120000_fulfillment_revision` (independent objects).
+
+**Verified guarantees** (local PostgreSQL 17.11, fresh replay of all migrations; PostgREST 16.5 for activation):
+- A stored reply is counted at most once per request across resends, concurrent calls, billing periods and recoveries; the count and its mark commit together.
+- A reply stored before counting ran is counted once by its resend; a failed or interrupted turn is never counted; another business's ids reach nothing.
+- Replies stored before the migration are never counted again.
+- An owner with no messages left can still recover an answer already given; new work is still refused.
+- Before the migration (or while PostgREST has not reloaded) the application counts exactly as before.
+- Timing records codes and numbers only, never changes the work, and `otherMs` cannot double-count overlapping phases.
+
+**Accepted limitations:** (1) a null mark does not prove a missing charge (§12.4); (2) a reply stored but never counted and never resent stays uncounted, as before; (3) replies whose count fell into the PostgREST reload gap (measured ~60–75 ms locally) or into an application-rollback window stay unmarked until sealed, and the seal has the limits in §19.2; (4) a request in flight while the migration commits may stay uncounted; (5) recovery still makes the pre-`begin` `briefing_intent` call (§20); (6) confirmation execution is in `otherMs` (§20).
+
+**Required combined regression checks** (on the merged tree, before any release): full `vitest run` with no API key; `tsc --noEmit`; `next build`; the SQL tests and Python scripts of **both** branches on a fresh replay of all migrations (`assistant_reply_billing*.sql/py`, `business_billing.sql`, `assistant_identity.sql`, `fulfillment_revision_concurrency.py`); `schema-requirements.test.ts`; the planner characterization snapshot as the P0 branch defines it; `deps:check` and `aib:smoke` with the known `main` failures (§16) unchanged and no new ones.
+
+**Production rollout (owner-approved steps only; none executed):**
+1. Merge P0 correctness first, then this branch (resolve `schema-requirements.json`: keep both entries, `20261230…` before `20261231…`). Run the combined checks.
+2. Deploy the application to **every** instance and wait until no previous-version instance serves.
+3. Apply the P0 branch's migration per its own instructions, then `20261231120000_assistant_reply_billing.sql` as one `begin; … commit;` request through `/pg/query`, at a quiet time. Note the commit time `T0`.
+4. Verify read-only as in §19.1, and note the time `T1` when PostgREST serves the RPC.
+5. After `T1` + 5 minutes, count unmarked replies created in `[T0, T1]` (§19.1). If any, seal that window (§19.2) with owner approval.
+
+**Rollback:** roll back the **application** only; never drop the column unless the migration itself is faulty. Rolling forward again follows §19.3.
+
+**Integration with the P0 correctness branch** (state read at 1ae55ed0, not modified): `service.ts` merges automatically. Keep `timed(access, "context", () => assistantDisplay(…))`, `timed(access, "planner_model", …)` around `responses.create`, and the `planning.usage` sums including `reasoning`. `schema-requirements.json` conflicts textually (both append; keep both). Its reader-registry changes (`reader-contracts.ts`, switches, `off` reasons) are what the §14 statuses must read. Its characterization snapshot wins: this branch does not change planner input. No other overlap.
+
+**Phase 1 prerequisites:** both branches merged and released as above; the proxy and instance checks (§4, owner-run); about a week of `[assistant.timing]` lines; M0 (`feat/assistant-streaming-m0`) rebased onto the merged `main`; Phase 1 implements statuses only from `measure` per §14 (no second hook set, no model-written progress).
+
 ## 1. Summary
 
 | Item | Result |
@@ -385,8 +430,8 @@ Not available from timing, so not promised: progress inside a phase, percentages
 ## 17. Release verdict: **CONDITIONAL GO**
 Code and database behaviour are proven locally. Production use is GO only with all of the following:
 1. Owner approval to merge, deploy and apply the migration.
-2. **Order:** deploy the application everywhere first; only then apply `20261231120000_assistant_reply_billing.sql` (through `/pg/query`, wrapped in `begin; … commit;` so it applies whole; its last statement reloads PostgREST), then `scripts/db/schema-check.mjs`. Never apply it while a previous-version instance can serve.
-3. Do not apply it during a deployment or an application rollback. If the application is ever rolled back afterwards, run the seal procedure for that window before rolling forward.
+2. **Order:** deploy the application everywhere first; only then apply `20261231120000_assistant_reply_billing.sql` (through `/pg/query`, wrapped in `begin; … commit;` so it applies whole; its last statement reloads PostgREST), then the read-only verification in §19.1 (`schema-check.mjs` alone is not enough). Never apply it while a previous-version instance can serve.
+3. Do not apply it during a deployment or an application rollback. If the application is ever rolled back afterwards, roll forward as in §19.3.
 4. Merge `fix/assistant-p0-correctness` first if both are released together (lower migration version), then this branch; re-run the checks in §16.
 5. Owner-run infrastructure checks (§4) before Phase 1, and a week of `[assistant.timing]` lines.
 Known and accepted if approved: one in-flight reply can stay uncounted at the instant of migration; crash-orphaned replies stay uncounted unless resent; null marks cannot yet be classified (§12.4).
@@ -395,3 +440,41 @@ Known and accepted if approved: one in-flight reply can stay uncounted at the in
 - Billing: `unavailable` mark; `notify pgrst`; migration renamed to `20261231120000`; seal procedure `supabase/operations/assistant_reply_billing_seal.sql`; recovery with an exhausted allowance (`persistence.ts` `storedReply`/`recoversStoredReply`, `request.ts`).
 - Timing: union-based `otherMs`, per-phase failures, `modelPhases`, `planner` (started/completed/usageUnknown/repairs/tokens) from `planning.usage`; `[assistant.planning]` gains `reasoning`.
 - Tests: `assistant_reply_billing_lifecycle.py` (new: mixed versions, seal, rollback, re-apply, release order, in-flight request); a real period-rollover test in `assistant_reply_billing.sql`; exhausted-allowance recovery tests (the recovery test fails against the previous check); timing tests for nesting, concurrency, open phases and the new counts.
+
+## 19. Release-readiness checks (closing pass)
+
+### 19.1 PostgREST activation (measured locally)
+- The Supabase Postgres image ships the `pgrst_ddl_watch` event trigger, so any DDL notifies PostgREST on commit; the migration's own `notify pgrst` is a second signal.
+- Measured on a disposable stack (Postgres 17.11 image, PostgREST 16.5, all 252 earlier migrations replayed, 531 public functions): from the migration's commit to PostgREST serving `consume_assistant_reply`: **57 ms**; generic new functions: **69–76 ms** (with or without `notify`). During that gap PostgREST answered `PGRST202` (9 times in the polling loop), which the application treats as "not applied": it counts with `consume_assistant_message` and leaves the mark null. On an empty schema the gap was 30–41 ms, so it grows with schema size; production (network, load, more than one PostgREST process) is **not measured**.
+- **Database objects ≠ RPC availability.** `scripts/db/schema-check.mjs` reads the catalog only, checks functions by name only, and exits 0 when a migration is simply *pending* (exit 1 only when *partly* present). It does not prove PostgREST sees the function.
+
+**Read-only post-migration verification** (owner-run, after step 3 of the rollout):
+1. `node scripts/db/schema-check.mjs | grep '20261231120000_assistant_reply_billing'` must print `applied`, not `pending` (do not rely on the exit code).
+2. Catalog, through `/pg/query` (read-only): `select to_regprocedure('public.consume_assistant_reply(uuid,uuid,uuid)') is not null, has_function_privilege('service_role','public.consume_assistant_reply(uuid,uuid,uuid)','execute'), not has_function_privilege('anon','public.consume_assistant_reply(uuid,uuid,uuid)','execute'), not has_function_privilege('authenticated','public.consume_assistant_reply(uuid,uuid,uuid)','execute'), (select count(*) from information_schema.columns where table_name='assistant_messages' and column_name='billing') = 1;` → all true.
+3. PostgREST, read-only: `GET $NEXT_PUBLIC_SUPABASE_URL/rest/v1/` with the service key and `Accept: application/openapi+json`; the `paths` must contain `/rpc/consume_assistant_reply` (verified locally: present after reload). Record this moment as `T1`.
+4. Optional end-to-end probe that cannot count anything: `POST /rest/v1/rpc/consume_assistant_reply` with three **random** UUIDs must return `"missing"` (locally: `"missing"`, usage unchanged). The function returns before any count when no reply of that business matches; it locks no payer row.
+5. After `T1` + 5 minutes (any reply counted by the fallback has been stored and counted long before), count the exposure read-only: `select count(*) from assistant_messages where role='assistant' and kind <> 'interrupted' and billing is null and created_at >= :T0 and created_at < :T1;`. Zero: done. Non-zero: these are fallback-counted replies, or non-billable/crashed ones; seal only with owner approval (§19.2).
+
+**Draining Assistant requests during the migration:** no pause or maintenance switch exists for the Assistant, so draining means new infrastructure or stopping the application. Against an exposure of tens of milliseconds, applying at a quiet time plus steps 4–5 is simpler and sufficient. Draining is worth it only if production shows a long reload gap.
+
+### 19.2 What the seal does and does not do
+`assistant_reply_billing_seal.sql` sets `billing = 'legacy'` on assistant replies (not interrupted) with a null mark created in a given window.
+- It **prevents future** duplicate counting of the selected replies.
+- It **does not prove** they were counted before: a null mark is also a confirmation reply, an onboarding answer, a crash before counting or a failed counting call (§12.4).
+- It **does not reverse** duplicates already incurred (counts on resends before the seal stay counted).
+- It **can permanently classify genuinely uncounted replies as `legacy`**: after it, they are never counted.
+- It changes production data and therefore needs the owner's approval each time.
+
+### 19.3 Rolling forward after an application rollback (race and safe sequence)
+**Race in the earlier sequence** ("roll forward, then seal"): while the rollout runs and before the seal, a current instance can receive a resend of a reply the previous version counted and left null, and count it again. The window is the rollout duration plus the time until the seal runs.
+**Safe sequence (no race), at the cost of a short Assistant outage:**
+1. Stop every previous-version instance, so nothing serves (a stop-then-start deployment instead of a rolling one).
+2. Seal `[moment the previous version first served, now)`.
+3. Start the current version.
+Nothing can count between 2 and 3 because nothing serves.
+**If an outage is not acceptable:** seal `[previous version first served, Ta)` at `Ta` while the previous version still serves everything; roll forward; seal `[Ta, all current)` immediately after. Residual risk: a reply stored in `[Ta, all current)` that is resent to a current instance before the second seal.
+
+## 20. Recorded future tasks (not Phase 0, not Phase 1 prerequisites)
+1. **Billing reconciliation (separate billing task):** record billing intent when a turn begins so a null mark can be classified (§12.4); only then measure unsettled replies or consider a sweep. Requires a change to `write_assistant_conversation` and a migration: explicitly out of scope now.
+2. **Recovery with zero model calls (optimisation candidate):** a resend that recovers a completed reply still runs the pre-`begin` `briefing_intent` utility call when composed answers are off. Goal: recovering a completed reply makes no model call while keeping authorization, ownership, fingerprint validation, billing settlement and request idempotency.
+3. **Status coverage:** confirmation execution (`executeReviewed`) is not a timed phase; its time is inside `otherMs`. Phase 1 must decide whether it becomes a phase before showing statuses for confirmations. No hook was added.
