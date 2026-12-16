@@ -2,7 +2,7 @@
 import { FallbackImage } from "@/components/dashboard/fallback-image";
 import { attributeSummary, availabilityLabels, fieldsOf, type KindField } from "@/lib/items/kinds";
 import { filledFields, missingReadiness, productReadiness } from "@/lib/products/readiness";
-import { catalogStockState, stockStateLabels, type StockSettings } from "@/lib/products/stock";
+import { catalogStockState, stockStateLabels } from "@/lib/products/stock";
 import { attributeFields, type BusinessField } from "@/lib/items/fields";
 import { useCatalogAssistantContext } from "@/components/business-assistant/workspace";
 import { useState, useMemo, useTransition, useRef, useEffect } from "react";
@@ -70,14 +70,11 @@ export function ProductCatalog({
   slug,
   products,
   fields = [],
-  stock,
 }: {
   slug: string;
   products: ProductRow[];
   /** The business's own product fields, shown under each name. */
   fields?: BusinessField[];
-  /** How the business counts stock: badges and the stock filter follow it. */
-  stock?: StockSettings;
 }) {
   const extra = attributeFields(fields);
   const [query, setQuery] = useState("");
@@ -97,8 +94,8 @@ export function ProductCatalog({
     return missing.length ? <span className="product-missing-badge" title={`Për Agjentin mungon: ${missing.map(m => m.label).join(", ")}`}>
       {missing.length === 1 ? `Mungon: ${missing[0].label.replace(/ \(.*\)$/, "")}` : `${missing.length} për plotësim`}</span> : null;
   };
-  const stockOf = (p: ProductRow) => stock ? catalogStockState(p, p.variants ?? [], stock) : null;
-  const counting = Boolean(stock) && products.some(p => stockOf(p) !== null);
+  const stockOf = (p: ProductRow) => catalogStockState(p, p.variants ?? []);
+  const counting = products.some(p => stockOf(p) !== null);
   const stockBadge = (p: ProductRow) => {
     const state = stockOf(p);
     return state && state !== "in_stock" ? <span className={`product-stock-badge is-${state}`}>{stockStateLabels[state]}</span> : null;
@@ -150,7 +147,7 @@ export function ProductCatalog({
       .filter(p => !needsWork || missingOf(p).length > 0),
     // stockOf reads the props it closes over; the list recomputes when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalogProducts, query, filter, sort, source, stockFilter, stock, needsWork, fields],
+    [catalogProducts, query, filter, sort, source, stockFilter, needsWork, fields],
   );
   const sourceCounts = useMemo(() => {
     const current = catalogProducts.filter(p => !p.archived_at);
@@ -172,7 +169,7 @@ export function ProductCatalog({
       onSelect: () => { setFilter(value); setPage(1); },
     })),
     ...(counting
-      ? ([["", "E gjithë gjendja"], ["low", "Pak copë ose mbaruar"], ["out", "Ka mbaruar"]] as const).map(([value, label]) => ({
+      ? ([["", "E gjithë gjendja"], ["low", "Mbaruar, plotësisht ose pjesërisht"], ["out", "Ka mbaruar"]] as const).map(([value, label]) => ({
           group: "Gjendja", label, checked: stockFilter === value,
           onSelect: () => { setStockFilter(value); setPage(1); },
         }))

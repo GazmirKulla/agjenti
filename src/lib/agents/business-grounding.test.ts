@@ -187,13 +187,13 @@ describe("counted stock in the agent's catalog", () => {
     };
     return (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
   };
-  it("passes only the fact the business lets customers know, never the raw count", async () => {
+  it("passes only in stock or out of stock, never the raw count, whatever an old stored display setting says", async () => {
     const plain = await grounding("availability", { stock_mode: "tracked", stock_quantity: 2 });
     expect(plain).toMatchObject({ stock: "në gjendje" });
     expect(plain).not.toHaveProperty("stock_quantity");
     expect(plain).not.toHaveProperty("stock_mode");
-    expect((await grounding("low", { stock_mode: "tracked", stock_quantity: 2 })).stock).toBe("pak copë në gjendje");
-    expect((await grounding("exact", { stock_mode: "tracked", stock_quantity: 12 })).stock).toBe("12 copë në gjendje");
+    expect((await grounding("low", { stock_mode: "tracked", stock_quantity: 2 })).stock).toBe("në gjendje");
+    expect((await grounding("exact", { stock_mode: "tracked", stock_quantity: 12 })).stock).toBe("në gjendje");
     expect((await grounding("exact", { stock_mode: "tracked", stock_quantity: 0 })).stock).toBe("ka mbaruar");
   });
   it("says nothing about stock that is not counted here", async () => {

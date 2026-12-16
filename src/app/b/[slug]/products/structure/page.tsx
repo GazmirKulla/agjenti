@@ -2,11 +2,10 @@ import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/dashboard/action-form";
 import { ProductHeading } from "@/components/products/shared";
 import { ProductFieldsSettings } from "@/components/products/product-fields-settings";
-import { StockSettingsForm } from "@/components/products/stock-settings";
 import { SellingSettingsForm } from "@/components/products/selling-choice";
 import { AgentProductView } from "@/components/products/agent-product-view";
 import { agentProductView } from "@/lib/agents/business-grounding";
-import { saveItemSetup, saveSellingSettings, saveStockSettings } from "@/lib/items/actions";
+import { saveItemSetup, saveSellingSettings } from "@/lib/items/actions";
 import { loadItemSetup } from "@/lib/items/business";
 import { ITEM_KINDS } from "@/lib/items/kinds";
 import { fieldTemplateFor } from "@/lib/items/field-templates";
@@ -18,7 +17,7 @@ import { SettingsCard, SettingsRow } from "@/components/settings/card";
 
 /**
  * The shape of the business's products in one place: what it sells and how, the fields every product has,
- * how stock is counted, and one product exactly as the agent reads it.
+ * and one product exactly as the agent reads it. Stock is not a business setting: a product counts stock when it has a count.
  */
 export default async function ProductStructurePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug: requested } = await params;
@@ -41,10 +40,10 @@ export default async function ProductStructurePage({ params }: { params: Promise
         actions="none"
         back={{ href: `/b/${slug}/products`, label: items.names.plural }}
         title="Cilësimet"
-        description="Çfarë shet biznesi, të dhënat e çdo artikulli, stoku dhe si i sheh Agjenti, në një vend."
+        description="Çfarë shet biznesi, të dhënat e çdo artikulli dhe si i sheh Agjenti, në një vend."
       />
       <nav className="product-structure-nav" aria-label="Seksionet e strukturës">
-        <a href="#kind">Çfarë shet</a><a href="#selling">Si shitet</a><a href="#fields">Fushat</a><a href="#stock">Stoku</a><a href="#agent-view-title">Si e sheh Agjenti</a>{orders && <a href="#product-related-title">Porositë dhe dorëzimi</a>}
+        <a href="#kind">Çfarë shet</a><a href="#selling">Si shitet</a><a href="#fields">Fushat</a><a href="#agent-view-title">Si e sheh Agjenti</a>{orders && <a href="#product-related-title">Porositë dhe dorëzimi</a>}
       </nav>
       <div className="grid gap-5">
         <AgentProductView slug={slug} view={view} />
@@ -88,9 +87,6 @@ export default async function ProductStructurePage({ params }: { params: Promise
               />
             : <p className="form-feedback form-feedback-error" role="alert">Fushat nuk u lexuan. Rifresko faqen.</p>}
         </div>
-        {items.stockRead
-          ? <StockSettingsForm settings={items.stock} action={saveStockSettings.bind(null, slug)} />
-          : <p id="stock" className="form-feedback form-feedback-error" role="alert">Cilësimet e stokut nuk u lexuan. Rifresko faqen.</p>}
         <SettingsCard id="product-related-title" icon="settings" title="Të lidhura">
           {orders && <SettingsRow label="Cilësimet e porosive" href={`/b/${slug}/orders/settings`}>Marrja, pyetjet, dorëzimi, pagesa dhe korrieri</SettingsRow>}
           <SettingsRow label="Lidhja me webin" href={`/b/${slug}/products?detail=website`}>Produktet dhe porositë nga faqja e biznesit</SettingsRow>

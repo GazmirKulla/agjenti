@@ -134,7 +134,7 @@ const scenarios: [string, string, unknown][] = [
   ["conversation.pause", "conversation.pause", { id: conversation }], ["conversation.resume: missing", "conversation.resume", { id: missing }],
   ["order.submit", "order.submit", { conversationId: conversation }],
   ["order.reconcile", "order.reconcile", { conversationId: conversation, orderId: id(1), status: "confirmed", externalOrderId: "W-1", evidence: "Konfirmuar" }],
-  ["stock.settings", "stock.settings", { deduct: true }], ["modules.configure", "modules.configure", { hide: ["orders"] }], ["integrations.check", "integrations.check", {}],
+  ["selling.settings", "selling.settings", { primary: "messages" }], ["modules.configure", "modules.configure", { hide: ["orders"] }], ["integrations.check", "integrations.check", {}],
   ["agent.configure", "agent.configure", { changes: [{ type: "behavior.set", voice: false }, { type: "knowledge.delete", id: knowledge }] }],
   ["agent.configure: no parts", "agent.configure", { changes: [] }], ["agent.configure: unknown part", "agent.configure", { changes: [{ type: "orders.delete" }] }],
 ];
@@ -176,9 +176,9 @@ it("pins the branches that depend on the business, the database and the configur
   m.tables.knowledge_requests[0].status = "answered";
   results.answered = await run("knowledge.answer_request", { requestId: question, scope: "dismiss" });
   m.settings.mockRejectedValueOnce(new Error("Kolona nuk ekziston."));
-  results.settingsRefused = await run("stock.settings", { deduct: true });
+  results.settingsRefused = await run("selling.settings", { primary: "messages" });
   m.settings.mockRejectedValueOnce("x");
-  results.settingsFailed = await run("stock.settings", { deduct: true });
+  results.settingsFailed = await run("selling.settings", { primary: "messages" });
   m.check = { lines: [{ label: "Ngjashëm me", before: "Orari", after: "Parkimi" }] };
   results.writeChecked = await run("knowledge.save", { title: "Parkimi", body: "Po" });
   m.check = { lines: [] };

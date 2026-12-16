@@ -12,7 +12,7 @@ import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 import { productPhotos } from "@/lib/products/photos";
-import { defaultStockSettings, effectiveQuantity, productStockFact, readStockSettings, stockFact, type StockSettings } from "@/lib/products/stock";
+import { effectiveQuantity, productStockFact, stockFact } from "@/lib/products/stock";
 
 export type ReadStatus = "complete" | "partial" | "no_match" | "unavailable" | "unsupported" | "unverified";
 /** Evidence from a server-authorized read, never an execution permission or a cache. */
@@ -49,7 +49,7 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   otherCurrencies?: string;
   /** Present only when the item is not simply available (reserved or rented); sold items are never read. */
   availability?: "reserved" | "rented";
-  /** Only for counted stock, already limited by the business's display setting: "në gjendje", "ka mbaruar"… Never a raw count unless the business shows exact counts. */
+  /** Only for counted stock: "në gjendje", "në gjendje vetëm për disa zgjedhje" or "ka mbaruar". Never a count. */
   stock?: string;
   /** How it is sold, when the business or the product says it: the way the agent leads to and the second one (see products/selling.ts). */
   selling?: GroundedSelling;
@@ -59,8 +59,8 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   photos?: string };
 const baseProductColumns = "id,name,sku,description,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
 const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos,other_prices`;
-type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; stock: StockSettings; selling: Selling | null; sellings: Map<string, ProductSelling> };
-const noExtras: Extras = { fields: [], variants: new Map(), stock: defaultStockSettings, selling: null, sellings: new Map() };
+type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; selling: Selling | null; sellings: Map<string, ProductSelling> };
+const noExtras: Extras = { fields: [], variants: new Map(), selling: null, sellings: new Map() };
 const groundedSelling = (selling: Selling | null): { selling?: GroundedSelling } => selling ? { selling: { primary: selling.primary,
   ...(selling.secondary ? { secondary: selling.secondary } : {}), ...(selling.link && sellsBy(selling, "website") ? { link: selling.link } : {}) } } : {};
 type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown;
@@ -118,7 +118,7 @@ function personalizationOf(row: { source?: string | null; external_spec?: unknow
 const withServiceSelling = (row: GroundedService, extras: Extras): GroundedService => row.booking_enabled ? row : { ...row, ...groundedSelling(extras.selling) };
 /** Turns the stored kind fields, the business's own fields and the variants into words the agent can match a request against. */
 function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: string; attributes?: unknown; availability?: string }, extras: Extras = noExtras): GroundedProduct {
-  // The raw count never reaches the agent: only the fact the business lets customers know.
+  // The raw count never reaches the agent: only "në gjendje" or "ka mbaruar".
   const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, external_spec, image_url, photos: gallery, ...rest } = row;
   // The agent knows which photos exist by their titles; it never sees a link (the server sends them).
   const pictures = productPhotos({ photos: gallery, image_url });
@@ -130,11 +130,11 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   // Variant rows win over the lists kept on the product; a variant without its own price
   // takes the product's price only when that is one fixed number.
   const variants = own.length ? variantDetails(own, choiceFields, { price: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), currency: row.currency ?? "ALL" },
-    variant => stockFact(effectiveQuantity(counted, variant), extras.stock, row.price_unit)) : "";
+    variant => stockFact(effectiveQuantity(counted, variant))) : "";
   // The names the reply uses in a variant's price slot ([[price:id:name]]); the server writes the price.
   const pricesByVariant = own.length ? variantPrices(own, choiceFields, orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode })) : {};
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
-  const stock = productStockFact({ ...counted, price_unit: row.price_unit }, own, extras.stock);
+  const stock = productStockFact(counted, own);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
   const personalization = personalizationOf({ source, external_spec, attributes }, own, extras.fields);
   const selling = groundedSelling(effectiveSelling(extras.sellings.get(row.id) ?? null, extras.selling));
@@ -178,9 +178,8 @@ async function readExtras(db: SupabaseClient, businessId: string): Promise<Extra
 }
 async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promise<Extras> {
   const variantRead = (columns: string) => db.from("product_variants").select(columns).eq("business_id", businessId).eq("is_active", true).order("position").limit(5000);
-  const [business, settings, counted, way, ways] = await Promise.all([
+  const [business, counted, way, ways] = await Promise.all([
     db.from("businesses").select("product_fields").eq("id", businessId).maybeSingle(),
-    db.from("businesses").select("stock_settings").eq("id", businessId).maybeSingle(),
     variantRead("product_id,external_id,options,sku,price_amount,is_active,stock_quantity,other_prices"),
     db.from("businesses").select("selling").eq("id", businessId).maybeSingle(),
     db.from("products").select("id,selling").eq("business_id", businessId).eq("is_active", true).order("id").limit(1000),
@@ -191,7 +190,6 @@ async function readExtrasOrThrow(db: SupabaseClient, businessId: string): Promis
   for (const v of (variants.error ? [] : variants.data ?? []) as unknown as (ProductVariant & { product_id: string })[])
     map.set(v.product_id, [...(map.get(v.product_id) ?? []), { external_id: v.external_id ?? null, options: v.options, sku: v.sku, price_amount: v.price_amount, is_active: v.is_active, stock_quantity: v.stock_quantity ?? null, other_prices: v.other_prices }]);
   return { fields: business.error ? [] : readBusinessFields(business.data?.product_fields), variants: map,
-    stock: settings.error ? defaultStockSettings : readStockSettings(settings.data?.stock_settings),
     selling: way.error ? null : readSelling(way.data?.selling),
     sellings: new Map((ways.error ? [] : (ways.data ?? []) as { id: string; selling?: unknown }[]).flatMap(row => {
       const own = readProductSelling(row.selling);

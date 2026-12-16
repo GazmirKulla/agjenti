@@ -55,7 +55,7 @@ export function rejectionDetail(input: {
 
 const REFUSALS: Record<string, string> = {
   missing_field: "mungon një fushë", missing_payload: "porosia mbërriti pa të dhëna", price_changed: "çmimi ndryshoi",
-  out_of_stock: "produkti ka mbaruar", invalid_field: "një fushë nuk u pranua", unmapped_product: "produkti nuk lidhet me webin",
+  out_of_stock: "produkti ka mbaruar", quantity_above_stock: "sasia e kërkuar është më e madhe se stoku", invalid_field: "një fushë nuk u pranua", unmapped_product: "produkti nuk lidhet me webin",
   unmapped_variant: "varianti nuk lidhet me webin", discount_rejected: "webi nuk e pranoi uljen",
 };
 /** "Webi e refuzoi: mungon një fushë (Adresa)"; an unknown code is shown as it is, so nothing is hidden. */

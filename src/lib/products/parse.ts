@@ -2,7 +2,7 @@ import { itemKind as kindOf, parseAttributes, parseAvailability, type Availabili
 import { askFields, attributeFields, variantFields, type BusinessField } from "@/lib/items/fields";
 import { MAX_CHOICES, parseVariants, splitChoices, type ProductVariant } from "./variants";
 import { MAX_PRICE, priceMode, type PriceMode } from "./pricing";
-import { parseStockQuantity, stockModes, type StockMode } from "./stock";
+import { parseStockQuantity, stockModeFor, type StockMode } from "./stock";
 import { parseSelling, type ProductSelling } from "./selling";
 import { parseProductPhotos, type ProductPhoto } from "./photos";
 
@@ -41,11 +41,13 @@ export type ParsedProductFields = {
 };
 export type ParsedStock = { mode: StockMode; quantity: number | null; variants: { options: Record<string, string>; quantity: number | null }[] };
 
-/** The stock section of the product form: the mode, the product's count and each variant's own count. */
+/**
+ * The stock section of the product form: the product's count, each variant's own count, and whether it is a unique
+ * piece. Stock is counted exactly when a count was typed (stockModeFor); a blank form does not count stock.
+ */
 export function parseStockForm(form: FormData): { stock: ParsedStock | null } | { error: string } {
   if (!form.has("stock_mode")) return { stock: null };
-  const mode = String(form.get("stock_mode"));
-  if (!stockModes.includes(mode as StockMode)) return { error: "Zgjidh si ndiqet stoku." };
+  const choice = String(form.get("stock_mode"));
   const product = parseStockQuantity(form.get("stock_quantity"));
   if ("error" in product) return product;
   let raw: unknown = [];
@@ -59,8 +61,8 @@ export function parseStockForm(form: FormData): { stock: ParsedStock | null } | 
     if ("error" in quantity) return quantity;
     variants.push({ options: Object.fromEntries(Object.entries(row.options as Record<string, unknown>).map(([key, value]) => [key, String(value ?? "").trim().replace(/\s+/g, " ")])), quantity: quantity.quantity });
   }
-  if (mode === "tracked" && product.quantity === null && !variants.some(v => v.quantity !== null))
-    return { error: "Vendos sasinë e produktit ose të paktën të një varianti, ose zgjidh “Nuk e ndjek stokun”." };
+  const mode = stockModeFor(choice, [product.quantity, ...variants.map(v => v.quantity)]);
+  if (mode === "unique" && product.quantity === null) return { error: "Një copë unike është ose në shitje ose e shitur." };
   return { stock: { mode: mode as StockMode, quantity: mode === "off" ? null : product.quantity, variants: mode === "tracked" ? variants : [] } };
 }
 

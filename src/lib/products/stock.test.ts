@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { catalogStockState, defaultStockSettings, effectiveQuantity, hasStockFor, stockSufficiency, parseStockQuantity, parseStockSettings, readStockSettings,
-  stockCustomerSentence, stockFact, type StockSettings } from "./stock";
+import { catalogStockState, effectiveQuantity, hasStockFor, productStockFact, stockModeFor, stockSufficiency, parseStockQuantity, stockFact } from "./stock";
 import { parseStockForm } from "./parse";
 
-const settings = (patch: Partial<StockSettings> = {}): StockSettings => ({ ...defaultStockSettings, ...patch });
-
 describe("stock rules shared by the form, the list, the agent and the order check", () => {
-  it("reads stored settings leniently and refuses an owner's invalid choice", () => {
-    expect(readStockSettings(null)).toEqual(defaultStockSettings);
-    expect(readStockSettings({ deduct: "accepted", display: "nope", lowThreshold: 0 })).toEqual({ ...defaultStockSettings, deduct: "accepted" });
-    expect(parseStockSettings({ deduct: "accepted", display: "low", defaultMode: "tracked", lowThreshold: "5" }))
-      .toEqual({ settings: { deduct: "accepted", display: "low", defaultMode: "tracked", lowThreshold: 5 } });
-    expect(parseStockSettings({ deduct: "later", display: "low", defaultMode: "off", lowThreshold: 3 })).toHaveProperty("error");
-    expect(parseStockSettings({ deduct: "manual", display: "low", defaultMode: "off", lowThreshold: 2.5 })).toHaveProperty("error");
+  it("counts stock exactly when a count was typed; a unique piece stays its own choice", () => {
+    expect(stockModeFor("count", [null, null])).toBe("off");
+    expect(stockModeFor("count", [null, 0])).toBe("tracked");
+    expect(stockModeFor("off", [4])).toBe("tracked");
+    expect(stockModeFor("unique", [1])).toBe("unique");
   });
   it("treats a blank count as no count and refuses a negative one", () => {
     expect(parseStockQuantity("")).toEqual({ quantity: null });
@@ -25,13 +20,14 @@ describe("stock rules shared by the form, the list, the agent and the order chec
     expect(effectiveQuantity({ stock_mode: "tracked", stock_quantity: 4 }, { stock_quantity: 1 })).toBe(1);
     expect(effectiveQuantity({ stock_mode: "tracked", stock_quantity: 4 }, { stock_quantity: null })).toBe(4);
   });
-  it("limits what customers hear to the business's display choice", () => {
-    expect(stockFact(12, settings())).toBe("në gjendje");
-    expect(stockFact(2, settings({ display: "low" }))).toBe("pak copë në gjendje");
-    expect(stockFact(2, settings({ display: "exact" }), "m³")).toBe("2 m³ në gjendje");
-    expect(stockFact(0, settings({ display: "exact" }))).toBe("ka mbaruar");
-    expect(stockFact(null, settings())).toBeNull();
-    expect(stockCustomerSentence(0, settings())).toContain("nuk e merr porosinë");
+  it("tells customers only in stock or out of stock, never a count", () => {
+    expect(stockFact(12)).toBe("në gjendje");
+    expect(stockFact(1)).toBe("në gjendje");
+    expect(stockFact(0)).toBe("ka mbaruar");
+    expect(stockFact(null)).toBeNull();
+    const counted = { stock_mode: "tracked" as const, stock_quantity: null };
+    expect(productStockFact(counted, [{ stock_quantity: 2 }, { stock_quantity: 0 }])).toBe("në gjendje vetëm për disa zgjedhje");
+    expect(productStockFact({ stock_mode: "tracked", stock_quantity: 2 }, [])).toBe("në gjendje");
   });
   it("blocks an order only for counted stock below the quantity", () => {
     expect(hasStockFor({ stock_mode: "off" }, null, 99)).toBe(true);
@@ -40,10 +36,10 @@ describe("stock rules shared by the form, the list, the agent and the order chec
   });
   it("shows the list state from every active choice", () => {
     const product = { stock_mode: "tracked" as const, stock_quantity: null };
-    expect(catalogStockState(product, [{ stock_quantity: 0 }, { stock_quantity: 0 }], settings())).toBe("out");
-    expect(catalogStockState(product, [{ stock_quantity: 0 }, { stock_quantity: 9 }], settings())).toBe("low");
-    expect(catalogStockState(product, [{ stock_quantity: 9 }, { stock_quantity: 0, is_active: false }], settings())).toBe("in_stock");
-    expect(catalogStockState(product, [], settings())).toBeNull();
+    expect(catalogStockState(product, [{ stock_quantity: 0 }, { stock_quantity: 0 }])).toBe("out");
+    expect(catalogStockState(product, [{ stock_quantity: 0 }, { stock_quantity: 9 }])).toBe("low");
+    expect(catalogStockState(product, [{ stock_quantity: 9 }, { stock_quantity: 0, is_active: false }])).toBe("in_stock");
+    expect(catalogStockState(product, [])).toBeNull();
   });
 });
 
@@ -52,16 +48,17 @@ describe("the product form's stock section", () => {
   it("keeps what is stored when the form has no stock section", () => {
     expect(parseStockForm(form({}))).toEqual({ stock: null });
   });
-  it("reads the mode, the product's count and each variant's own count", () => {
-    expect(parseStockForm(form({ stock_mode: "tracked", stock_quantity: "", variant_stock_json: JSON.stringify([{ options: { gjatesia: " 80 " }, quantity: "3" }, { options: { gjatesia: "120" }, quantity: "" }]) })))
+  it("derives the mode from the counts typed, with each variant's own count", () => {
+    expect(parseStockForm(form({ stock_mode: "count", stock_quantity: "", variant_stock_json: JSON.stringify([{ options: { gjatesia: " 80 " }, quantity: "3" }, { options: { gjatesia: "120" }, quantity: "" }]) })))
       .toEqual({ stock: { mode: "tracked", quantity: null, variants: [{ options: { gjatesia: "80" }, quantity: 3 }, { options: { gjatesia: "120" }, quantity: null }] } });
     expect(parseStockForm(form({ stock_mode: "unique", stock_quantity: "1" }))).toEqual({ stock: { mode: "unique", quantity: 1, variants: [] } });
-    expect(parseStockForm(form({ stock_mode: "off", stock_quantity: "7" }))).toEqual({ stock: { mode: "off", quantity: null, variants: [] } });
+    expect(parseStockForm(form({ stock_mode: "count", stock_quantity: "7" }))).toEqual({ stock: { mode: "tracked", quantity: 7, variants: [] } });
+    expect(parseStockForm(form({ stock_mode: "count", stock_quantity: "0" }))).toEqual({ stock: { mode: "tracked", quantity: 0, variants: [] } });
   });
-  it("refuses tracking with no count anywhere, an unknown mode or a negative count", () => {
-    expect(parseStockForm(form({ stock_mode: "tracked", stock_quantity: "" }))).toHaveProperty("error");
-    expect(parseStockForm(form({ stock_mode: "sometimes" }))).toHaveProperty("error");
-    expect(parseStockForm(form({ stock_mode: "tracked", stock_quantity: "-2" }))).toHaveProperty("error");
+  it("does not count stock without a count, and refuses a negative count or a unique piece with none", () => {
+    expect(parseStockForm(form({ stock_mode: "count", stock_quantity: "" }))).toEqual({ stock: { mode: "off", quantity: null, variants: [] } });
+    expect(parseStockForm(form({ stock_mode: "count", stock_quantity: "-2" }))).toHaveProperty("error");
+    expect(parseStockForm(form({ stock_mode: "unique", stock_quantity: "" }))).toHaveProperty("error");
   });
 });
 

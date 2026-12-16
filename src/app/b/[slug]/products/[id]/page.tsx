@@ -29,7 +29,6 @@ export default async function ProductDetailPage({
         workflows={data.workflows}
         kind={product.item_kind ?? data.items.kind.id}
         fields={data.items.fields}
-        stock={data.items.stock}
         movements={movements}
         orderPreview={orderPreview}
         usage={data.usage}
@@ -56,7 +55,6 @@ export default async function ProductDetailPage({
         kind={product.item_kind ?? data.items.kind.id}
         fields={data.items.fields}
         usage={data.usage}
-        stock={data.items.stock}
         delivery={data.delivery}
         selling={data.items.selling}
       />

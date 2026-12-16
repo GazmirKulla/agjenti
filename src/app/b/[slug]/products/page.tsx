@@ -34,7 +34,6 @@ export default async function ProductsPage({
         slug={slug}
         products={data.products}
         fields={data.items.fields}
-        stock={data.items.stock}
       />
       {detail === "website" && <IntegrationDetailsDialog slug={slug} name={t("Webi i biznesit")} closeHref={`/b/${slug}/products`}>
         <Suspense fallback={<p role="status">{t("Duke ngarkuar konfigurimin…")}</p>}><WebsiteIntegration slug={slug} /></Suspense>

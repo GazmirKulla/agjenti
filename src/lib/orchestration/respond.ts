@@ -138,7 +138,7 @@ export async function composeProcessReply(input: {
   /** Present: the customer's open requests (asks.ts); the reply gives each one a disposition. */
   asks?: { id: string; kind: string; question: string; status: string }[];
   /** The server's answers to stock questions of this turn's asks: whether the count covers the quantity, never the count. */
-  stockChecks?: { askId: string; productId: string; quantity: number; result: "enough" | "not_enough" | "not_counted" | "unverified" }[];
+  stockChecks?: { askId: string; productId: string; quantity: number; result: "enough" | "staff_check" | "not_counted" | "unverified" }[];
   /** The business's date, time and weekday now, so a delivery estimate can be worked out from the configured days. */
   today?: { date: string; time: string; weekday: string; timezone: string };
   /** The owner's answer policy (agent_behavior): derived answers allowed or not, and discounts. Absent: today's behaviour. */

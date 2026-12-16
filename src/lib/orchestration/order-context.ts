@@ -8,7 +8,7 @@ import { digest, validFieldValue, validateDefinition, validKey } from "./definit
 import { productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { choiceLists, matchVariant, variantChoices, variantFieldId, type ChoiceLists, type ProductVariant } from "@/lib/products/variants";
 import { orderablePrice } from "@/lib/products/pricing";
-import { hasStockFor, stockSufficiency } from "@/lib/products/stock";
+import { effectiveQuantity, hasStockFor, stockSufficiency } from "@/lib/products/stock";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
 export type OrderTerms = { productId: string; productName: string; unitAmount: number; currency: string; quantity: number };
@@ -98,7 +98,11 @@ async function readOrderProduct(businessId: string, productId: string, collectio
  * Without a chosen variant the order needs at least one choice with enough. "unverified" when the read
  * fails; uncounted stock (or a database before the stock migration) never blocks an order.
  */
-export async function readOrderStock(businessId: string, productId: string, chosen: Record<string, unknown>, quantity: unknown): Promise<"ok" | "out" | "unverified"> {
+/**
+ * The counted stock for an order: ok when it covers the quantity (or is not counted), out when nothing is left, short
+ * when some is left but less than the customer wants (the staff answers that, never the agent).
+ */
+export async function readOrderStock(businessId: string, productId: string, chosen: Record<string, unknown>, quantity: unknown): Promise<"ok" | "out" | "short" | "unverified"> {
   const db = createServiceSupabase();
   const [product, variants] = await Promise.all([
     db.from("products").select("stock_mode,stock_quantity,source").eq("business_id", businessId).eq("id", productId).maybeSingle(),
@@ -110,18 +114,24 @@ export async function readOrderStock(businessId: string, productId: string, chos
   const own = (variants.data ?? []).map(v => ({ ...v, sku: null, price_amount: null })) as ProductVariant[];
   const variant = own.length ? matchVariant(own, chosen) : undefined;
   const counted = product.data;
-  if (variant || !own.length) return hasStockFor(counted, variant, wanted) ? "ok" : "out";
-  return own.some(v => hasStockFor(counted, v, wanted)) ? "ok" : "out";
+  const candidates = variant || !own.length ? [variant] : own;
+  if (candidates.some(v => hasStockFor(counted, v, wanted))) return "ok";
+  return candidates.some(v => (effectiveQuantity(counted, v) ?? 0) > 0) ? "short" : "out";
 }
-/** A customer's question whether the stock covers a quantity (asks.ts), answered from the count without revealing it. */
-export async function readStockCheck(businessId: string, productId: string, quantity: number): Promise<"enough" | "not_enough" | "not_counted" | "unverified"> {
+/**
+ * A customer's question whether the stock covers a quantity (asks.ts), answered from the count without revealing it.
+ * A quantity the count does not cover is the staff's to answer (staff_check): the reply never learns that there are
+ * not that many, so it can neither say nor hint it.
+ */
+export async function readStockCheck(businessId: string, productId: string, quantity: number): Promise<"enough" | "staff_check" | "not_counted" | "unverified"> {
   const db = createServiceSupabase();
   const [product, variants] = await Promise.all([
     db.from("products").select("stock_mode,stock_quantity,source").eq("business_id", businessId).eq("id", productId).maybeSingle(),
     db.from("product_variants").select("stock_quantity").eq("business_id", businessId).eq("product_id", productId).eq("is_active", true),
   ]);
   if (product.error || variants.error || !product.data) return "unverified";
-  return stockSufficiency(product.data, variants.data ?? [], quantity);
+  const sufficiency = stockSufficiency(product.data, variants.data ?? [], quantity);
+  return sufficiency === "not_enough" ? "staff_check" : sufficiency;
 }
 export async function readOrderTerms(businessId: string, productId: string, collectionOnly = false, chosen?: Record<string, unknown>, quantity?: unknown) {
   return (await readOrderProduct(businessId, productId, collectionOnly, chosen, quantity)).terms;

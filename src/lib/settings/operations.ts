@@ -1,7 +1,5 @@
 import { ITEM_KINDS } from "@/lib/items/kinds";
 import { parseBusinessFields, type BusinessField } from "@/lib/items/fields";
-import { parseStockSettings, type StockSettings } from "@/lib/products/stock";
-import { storeStockSettings } from "@/lib/products/stock-store";
 import { parseSelling, sellingText, type Selling } from "@/lib/products/selling";
 import { readBusinessSelling, storeSelling } from "@/lib/products/selling-store";
 import { describeSync, syncLinkedProducts } from "@/lib/products/linked-sync";
@@ -18,7 +16,7 @@ import { applyFulfillmentChange, fulfillmentChangeLines, FulfillmentChangeError 
  * after from the stored settings, and executes through the same writer as Cilësimet, only if the settings
  * did not change in between.
  */
-export const settingsOperations = ["stock.settings", "selling.settings", "structure.fields", "structure.questions", "structure.kind", "modules.configure", "catalog.sync", "integrations.check", "fulfillment.manage"] as const;
+export const settingsOperations = ["selling.settings", "structure.fields", "structure.questions", "structure.kind", "modules.configure", "catalog.sync", "integrations.check", "fulfillment.manage"] as const;
 export type SettingsOperation = (typeof settingsOperations)[number];
 export const isSettingsOperation = (key: string): key is SettingsOperation => (settingsOperations as readonly string[]).includes(key);
 
@@ -31,19 +29,10 @@ const nextSelling = (current: Selling | null, input: Record<string, unknown>) =>
 type Line = { label: string; before: string; after: string };
 export class SettingsError extends Error {}
 
-const deducts: Record<string, string> = { confirmed: "kur konfirmohet porosia", accepted: "kur porosia pranohet", manual: "vetëm dorazi" };
-const displays: Record<string, string> = { availability: "vetëm “e kemi / ka mbaruar”", low: "“pak copë” kur sasia është e ulët", exact: "numri i saktë" };
-const modes: Record<string, string> = { off: "nuk e ndjek stokun", tracked: "ndiq stokun", unique: "copë unike" };
 const types: Record<string, string> = { text: "tekst", number: "numër", select: "listë", boolean: "po/jo", photo: "foto" };
 const fieldLine = (f: BusinessField) => `${f.label} (${f.variant ? "zgjedh klienti" : types[f.type] ?? f.type}${f.options?.length ? `: ${f.options.join(", ")}` : ""}${f.unit ? `, ${f.unit}` : ""})`;
 const list = (fields: BusinessField[]) => fields.length ? fields.map(fieldLine).join("; ") : "—";
 const moduleName = (id: string) => (moduleRegistry as Record<string, { label?: string }>)[id]?.label ?? id;
-const stockLines = (before: StockSettings, after: StockSettings): Line[] => [
-  { label: "Kur ulet stoku", before: deducts[before.deduct], after: deducts[after.deduct] },
-  { label: "Çfarë i thotë Agjenti klientit", before: displays[before.display], after: displays[after.display] },
-  { label: "Një produkt i ri", before: modes[before.defaultMode], after: modes[after.defaultMode] },
-  { label: "“Pak copë” deri në", before: String(before.lowThreshold), after: String(after.lowThreshold) },
-].filter(line => line.before !== line.after);
 
 /**
  * fulfillment.manage starts from the configuration the Assistant read: base_revision is the revision the fulfillment
@@ -104,13 +93,6 @@ export async function prepareSettingsOperation(businessId: string, key: Settings
     return { snapshot: { selling }, lines, subject: "Si shitet" };
   }
   const current = await readBusinessSettings(businessId);
-  if (key === "stock.settings") {
-    const parsed = parseStockSettings({ ...current.stock, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) });
-    if ("error" in parsed) throw new SettingsError(parsed.error);
-    const lines = stockLines(current.stock, parsed.settings);
-    if (!lines.length) throw new SettingsError("Rregullat e stokut janë tashmë kështu.");
-    return { snapshot: { stock: current.stock }, lines, subject: "Stoku" };
-  }
   if (key === "structure.fields" || key === "structure.questions") {
     const raw = key === "structure.fields" ? input.fields : input.questions;
     if (!Array.isArray(raw)) throw new SettingsError(key === "structure.fields" ? "Dërgo listën e plotë të fushave." : "Dërgo listën e plotë të pyetjeve.");
@@ -171,16 +153,11 @@ export async function executeSettingsOperation(businessId: string, userId: strin
   }
   const current = await readBusinessSettings(businessId);
   const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-  if ((snapshot.stock && changed(snapshot.stock, current.stock)) || (snapshot.fields && changed(snapshot.fields, current.fields))
+  if ((snapshot.fields && changed(snapshot.fields, current.fields))
     || (snapshot.questions && changed(snapshot.questions, current.questions)) || (snapshot.item && changed(snapshot.item, current.item))
     || (snapshot.modules && changed(snapshot.modules, current.modules.shown)))
     throw new SettingsError("Cilësimet ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
   const fail = (result: { error?: string }) => { if (result.error) throw new SettingsError(result.error); };
-  if (key === "stock.settings") {
-    const saved = await storeStockSettings(businessId, userId, { ...current.stock, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) });
-    fail(saved as { error?: string });
-    return { message: "Rregullat e stokut u ruajtën. Vlejnë për porositë dhe përgjigjet e reja.", path: "products/structure" };
-  }
   if (key === "structure.fields") { fail(await storeOwnFields(businessId, userId, input.fields) as { error?: string }); return { message: "Fushat e produkteve u ruajtën.", path: "products/structure" }; }
   if (key === "structure.questions") { fail(await storeQuestions(businessId, userId, input.questions) as { error?: string }); return { message: "Pyetjet u ruajtën. Te çdo produkt zgjedh cilat bën Agjenti.", path: "agents/process" }; }
   if (key === "structure.kind") {

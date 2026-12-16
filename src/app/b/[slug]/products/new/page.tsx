@@ -58,7 +58,6 @@ export default async function NewProductPage({
           kind={data.items.kind.id}
           fields={data.items.fields}
           usage={data.usage}
-          stock={data.items.stock}
           delivery={data.delivery}
           selling={data.items.selling}
         />

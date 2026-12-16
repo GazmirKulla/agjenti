@@ -17,7 +17,6 @@ import { effectiveSelling, sellingText, sellsBy, type ProductSelling, type Selli
 import { ProductDelivery } from "@/components/products/product-delivery";
 import type { ProductDeliveryMethod } from "@/lib/fulfillment/model";
 import { filledFields } from "@/lib/products/readiness";
-import type { StockMode, StockSettings } from "@/lib/products/stock";
 import { PRODUCT_CURRENCIES, productCurrencyLabel } from "@/lib/products/currencies";
 
 type ProductFieldValues = {
@@ -39,7 +38,7 @@ type ProductFieldValues = {
   availability?: string;
   variants?: ProductVariant[];
   source?: string | null;
-  stock_mode?: StockMode;
+  stock_mode?: import("@/lib/products/stock").StockMode;
   stock_quantity?: number | null;
   visual_draft?: { id: string; name: string; status: string } | null;
   visual_workflow?: { flowId: string; name: string } | null;
@@ -99,7 +98,6 @@ export function ProductFields({
   photoAside = false,
   usage,
   autoSuggest = false,
-  stock,
   delivery,
   selling,
 }: {
@@ -116,8 +114,6 @@ export function ProductFields({
   usage?: FieldUsage;
   /** Runs "Plotëso me AI" once when the form opens (a product read from a website). */
   autoSuggest?: boolean;
-  /** How the business counts stock; without it the form has no stock section. */
-  stock?: StockSettings;
   /** The business's delivery methods; with two or more the product may be limited to some of them. */
   delivery?: ProductDeliveryMethod[] | null;
   /** How the business sells; undefined when not read: the form then leaves the choice out. */
@@ -177,8 +173,8 @@ export function ProductFields({
     suggest();
   });
   const [mode, setMode] = useState(priceMode(product?.price_mode));
-  const [stockMode, setStockMode] = useState<StockMode>(product?.stock_mode ?? (product?.id ? "off" : itemKind(kind ?? "product").stockDefault ?? stock?.defaultMode ?? "off"));
-  const [stockQuantity, setStockQuantity] = useState(product?.stock_quantity == null ? "" : String(product.stock_quantity));
+  const [stockUnique, setStockUnique] = useState(product?.stock_mode ? product.stock_mode === "unique" : !product?.id && itemKind(kind ?? "product").stockDefault === "unique");
+  const [stockQuantity, setStockQuantity] = useState(product?.stock_quantity == null ? stockUnique ? "1" : "" : String(product.stock_quantity));
   return (
     <>
       {itemDefinition && <input type="hidden" name="item_kind" value={itemDefinition.id} />}
@@ -305,7 +301,7 @@ export function ProductFields({
 
       {itemDefinition && choices.length > 0 && (
         <VariantEditor fields={choices} variants={product?.variants ?? []} currency={product?.currency ?? "ALL"}
-          stockTracked={Boolean(stock) && stockMode === "tracked" && product?.source !== "linked"} />
+          stockTracked={!stockUnique && product?.source !== "linked"} />
       )}
 
       {!photoAside && <fieldset id="product-media" className="grid gap-3">
@@ -369,8 +365,8 @@ export function ProductFields({
         {(mode === "range" || mode === "from") && <p className="muted-copy">Agjenti e tregon këtë çmim. Porosia automatike kërkon një çmim të caktuar, p.sh. te variantet.</p>}
       </fieldset>
 
-      {itemDefinition && stock && (
-        <StockSection slug={slug} settings={stock} mode={stockMode} onMode={setStockMode} quantity={stockQuantity} onQuantity={setStockQuantity}
+      {itemDefinition && (
+        <StockSection unique={stockUnique} onUnique={setStockUnique} quantity={stockQuantity} onQuantity={setStockQuantity}
           hasVariantFields={choices.length > 0} unit={product?.price_unit} linked={product?.source === "linked"} />
       )}
 

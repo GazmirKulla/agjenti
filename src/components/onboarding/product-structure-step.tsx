@@ -1,25 +1,20 @@
 "use client";
-// The fields editor and the stock rules are styled with the products sheet, which onboarding does not load otherwise.
+// The fields editor is styled with the products sheet, which onboarding does not load otherwise.
 import "@/components/products/products.css";
 import { useEffect, useState } from "react";
 import { ProductFieldsSettings } from "@/components/products/product-fields-settings";
-import { StockSettingsForm } from "@/components/products/stock-settings";
 import type { BusinessField } from "@/lib/items/fields";
-import type { StockSettings } from "@/lib/products/stock";
-import { saveStockSettings } from "@/lib/items/actions";
 
 type Structure = {
   enabled: true; names: { plural: string; singular: string }; fields: BusinessField[];
   fixed: { name: string; fields: { key: string; label: string }[] };
   suggested: { category: string | null; fields: BusinessField[] };
   discovered: (BusinessField & { evidence: string })[];
-  stock: StockSettings | null; stockEvidence: string | null;
 };
 
 /**
- * Onboarding: the products' structure, confirmed before the dashboard opens. The same fields editor and
- * stock rules as Produktet → Cilësimet, with what the scan found on the business's pages to add. Each part
- * saves on its own; "Vazhdo" moves on whether or not the owner changed anything.
+ * Onboarding: the products' structure, confirmed before the dashboard opens. The same fields editor as
+ * Produktet → Cilësimet, with what the scan found on the business's pages to add. It saves on its own; "Vazhdo" moves on whether or not the owner changed anything.
  */
 export function ProductStructureStep({ slug, onDone }: { slug: string; onDone: () => void }) {
   const [structure, setStructure] = useState<Structure | null>(null);
@@ -42,12 +37,6 @@ export function ProductStructureStep({ slug, onDone }: { slug: string; onDone: (
         ose i pyet para porosisë. Ruaj çfarë të duhet; çdo gjë ndryshohet më vonë te {structure.names.plural} → Cilësimet.
       </p>
       <ProductFieldsSettings slug={slug} fields={structure.fields} fixed={structure.fixed} suggested={structure.suggested} discovered={structure.discovered} />
-      {structure.stock && (
-        <>
-          {structure.stockEvidence && <p className="muted-copy">Agjenti propozon “{structure.stock.defaultMode === "unique" ? "Copë unike" : "Ndiq stokun"}” sepse te faqet e tua gjeti: “{structure.stockEvidence}”.</p>}
-          <StockSettingsForm settings={structure.stock} action={data => saveStockSettings(slug, data)} />
-        </>
-      )}
       <div className="onboarding-actions">
         <button type="button" className="onboarding-back" onClick={onDone}>Më vonë</button>
         <div className="onboarding-actions-end">

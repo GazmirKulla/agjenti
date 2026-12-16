@@ -5,55 +5,23 @@
  * Counting itself (orders taking and releasing stock) happens in the database (sync_order_stock).
  */
 export type StockMode = "off" | "tracked" | "unique";
-export type StockDeduct = "confirmed" | "accepted" | "manual";
-export type StockDisplay = "availability" | "low" | "exact";
-export type StockSettings = { deduct: StockDeduct; display: StockDisplay; defaultMode: StockMode; lowThreshold: number };
+/** in_stock / out, and "low" for a product some of whose choices ran out (the catalog list only). */
 export type StockState = "in_stock" | "low" | "out";
 
 export const stockModes: readonly StockMode[] = ["off", "tracked", "unique"];
-export const stockDeducts: readonly StockDeduct[] = ["confirmed", "accepted", "manual"];
-export const stockDisplays: readonly StockDisplay[] = ["availability", "low", "exact"];
-export const defaultStockSettings: StockSettings = { deduct: "confirmed", display: "availability", defaultMode: "off", lowThreshold: 3 };
 export const MAX_STOCK = 10_000_000;
+export const stockModeLabels: Record<StockMode, string> = { off: "Nuk ndiqet", tracked: "Ndiqet sipas sasisë", unique: "Copë unike" };
+/**
+ * The business's stock rule is fixed, not a setting: an order takes stock when it is confirmed and gives it back when it
+ * is refused, fails or is deleted (sync_order_stock reads businesses.stock_settings, whose default says the same). The
+ * agent tells a customer only "in stock" or "out of stock", never a count.
+ */
+export const STOCK_ORDER_RULE = "Sasia ulet kur konfirmohet porosia. Nëse porosia refuzohet, dështon ose fshihet, rikthehet vetë.";
 
-export const stockModeLabels: Record<StockMode, { label: string; hint: string }> = {
-  off: { label: "Nuk e ndjek stokun", hint: "Agjenti nuk flet për sasi dhe porosia nuk kufizohet." },
-  tracked: { label: "Ndiq stokun", hint: "Vendos sasinë; porositë e ulin sipas cilësimit të biznesit." },
-  unique: { label: "Copë unike", hint: "Ekziston vetëm një. Pasi shitet, kalon te “Shitur” dhe Agjenti nuk e ofron më." },
-};
-export const stockDeductLabels: Record<StockDeduct, { label: string; effect: string }> = {
-  confirmed: { label: "Kur konfirmohet porosia",
-    effect: "Sasia ulet sapo porosia konfirmohet. Nëse porosia refuzohet, dështon ose fshihet, rikthehet vetë." },
-  accepted: { label: "Kur porosia pranohet",
-    effect: "Sasia ulet kur porosia pranohet nga uebi ose ruhet në panel. Porositë në pritje nuk e prekin; një porosi e refuzuar e rikthen." },
-  manual: { label: "Vetëm dorazi",
-    effect: "Porositë nuk e prekin sasinë. E ndryshon vetë te produkti." },
-};
-export const stockDisplayLabels: Record<StockDisplay, { label: string; hint: string }> = {
-  availability: { label: "Vetëm “e kemi / ka mbaruar”", hint: "Agjenti nuk e merr fare numrin." },
-  low: { label: "“Pak copë” kur sasia është e ulët", hint: "Agjenti merr vetëm gjendjen, pa numër." },
-  exact: { label: "Numri i saktë", hint: "Agjenti mund t'i thotë klientit sa copë ka." },
-};
-
-const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
-  allowed.includes(value as T) ? value as T : fallback;
-
-/** The stored settings, or the defaults for anything missing or unreadable. */
-export function readStockSettings(raw: unknown): StockSettings {
-  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-  const threshold = typeof value.lowThreshold === "number" && Number.isInteger(value.lowThreshold) && value.lowThreshold >= 1 && value.lowThreshold <= 1000
-    ? value.lowThreshold : defaultStockSettings.lowThreshold;
-  return { deduct: pick(value.deduct, stockDeducts, defaultStockSettings.deduct), display: pick(value.display, stockDisplays, defaultStockSettings.display),
-    defaultMode: pick(value.defaultMode, stockModes, defaultStockSettings.defaultMode), lowThreshold: threshold };
-}
-
-/** What the owner submitted; refuses rather than guessing. */
-export function parseStockSettings(input: Record<string, unknown>): { settings: StockSettings } | { error: string } {
-  const threshold = Number(input.lowThreshold);
-  if (!stockDeducts.includes(input.deduct as StockDeduct) || !stockDisplays.includes(input.display as StockDisplay)
-    || !stockModes.includes(input.defaultMode as StockMode)) return { error: "Zgjidh një vlerë nga lista për çdo cilësim të stokut." };
-  if (!Number.isInteger(threshold) || threshold < 1 || threshold > 1000) return { error: "“Pak copë” duhet të jetë një numër i plotë nga 1 deri në 1000." };
-  return { settings: { deduct: input.deduct as StockDeduct, display: input.display as StockDisplay, defaultMode: input.defaultMode as StockMode, lowThreshold: threshold } };
+/** Stock is counted when the owner typed a count: a blank count is not counted; unique stays a choice of its own. */
+export function stockModeFor(choice: unknown, quantities: readonly (number | null)[]): StockMode {
+  if (choice === "unique") return "unique";
+  return quantities.some(quantity => quantity !== null) ? "tracked" : "off";
 }
 
 /** A count the owner typed: blank is no count, anything else must be a number from 0 up. */
@@ -79,32 +47,15 @@ export function effectiveQuantity(product: Counted, variant?: { stock_quantity?:
   return finite(product.stock_quantity) ? product.stock_quantity : null;
 }
 
-export function stockState(quantity: number | null, settings: StockSettings): StockState | null {
+export function stockState(quantity: number | null): StockState | null {
   if (quantity === null) return null;
-  if (quantity <= 0) return "out";
-  return quantity <= settings.lowThreshold ? "low" : "in_stock";
+  return quantity <= 0 ? "out" : "in_stock";
 }
 
-/**
- * The stock fact the agent receives, already limited to what the business lets customers know:
- * "në gjendje", "pak copë në gjendje", "12 copë në gjendje" or "ka mbaruar". Null when not counted.
- */
-export function stockFact(quantity: number | null, settings: StockSettings, unit?: string | null): string | null {
-  const state = stockState(quantity, settings);
-  if (!state || quantity === null) return null;
-  if (state === "out") return "ka mbaruar";
-  if (settings.display === "exact") return `${quantity} ${unit?.trim() || "copë"} në gjendje`;
-  return state === "low" && settings.display === "low" ? "pak copë në gjendje" : "në gjendje";
-}
-
-/** The owner's preview: what the agent would tell a customer who asks. */
-export function stockCustomerSentence(quantity: number | null, settings: StockSettings, unit?: string | null): string {
-  const fact = stockFact(quantity, settings, unit);
-  if (!fact) return "Agjenti nuk flet për sasi për këtë produkt.";
-  if (fact === "ka mbaruar") return "“Për momentin ka mbaruar.” Agjenti nuk e merr porosinë.";
-  if (fact === "në gjendje") return "“Po, e kemi në gjendje.”";
-  if (fact === "pak copë në gjendje") return "“Po, na kanë mbetur pak copë.”";
-  return `“Po, kemi ${fact}.”`;
+/** The stock fact the agent receives: "në gjendje" or "ka mbaruar", never the count. Null when not counted. */
+export function stockFact(quantity: number | null): string | null {
+  const state = stockState(quantity);
+  return state === null ? null : state === "out" ? "ka mbaruar" : "në gjendje";
 }
 
 /**
@@ -113,10 +64,10 @@ export function stockCustomerSentence(quantity: number | null, settings: StockSe
  * says only whether any choice is left, and nothing when some choice is not counted at all.
  */
 export function productStockFact(product: Counted & { price_unit?: string | null },
-  variants: readonly { stock_quantity?: number | null; is_active?: boolean }[], settings: StockSettings): string | null {
+  variants: readonly { stock_quantity?: number | null; is_active?: boolean }[]): string | null {
   if (!countsStock(product)) return null;
   const active = variants.filter(v => v.is_active !== false);
-  if (!active.length) return stockFact(effectiveQuantity(product), settings, product.price_unit);
+  if (!active.length) return stockFact(effectiveQuantity(product));
   const quantities = active.map(v => effectiveQuantity(product, v));
   if (quantities.some(q => q === null)) return null;
   const counted = quantities as number[];
@@ -142,18 +93,18 @@ export function hasStockFor(product: Counted, variant: { stock_quantity?: number
 }
 
 /**
- * The catalog list's state for a product: "out" when nothing counted is left, "low" when some choice is
- * out or a count is at the business's "pak copë" level, else "in_stock"; null when nothing is counted.
+ * The catalog list's state for a product: "out" when nothing counted is left, "low" when some choice is out,
+ * else "in_stock"; null when nothing is counted.
  */
-export function catalogStockState(product: Counted, variants: readonly { stock_quantity?: number | null; is_active?: boolean }[], settings: StockSettings): StockState | null {
+export function catalogStockState(product: Counted, variants: readonly { stock_quantity?: number | null; is_active?: boolean }[]): StockState | null {
   if (!countsStock(product)) return null;
   const active = variants.filter(v => v.is_active !== false);
   const quantities = (active.length ? active.map(v => effectiveQuantity(product, v)) : [effectiveQuantity(product)]).filter((q): q is number => q !== null);
   if (!quantities.length) return null;
   if (quantities.every(q => q <= 0)) return "out";
-  return quantities.some(q => q <= settings.lowThreshold) ? "low" : "in_stock";
+  return quantities.some(q => q <= 0) ? "low" : "in_stock";
 }
-export const stockStateLabels: Record<StockState, string> = { in_stock: "Në gjendje", low: "Pak copë", out: "Ka mbaruar" };
+export const stockStateLabels: Record<StockState, string> = { in_stock: "Në gjendje", low: "Disa zgjedhje mbaruan", out: "Ka mbaruar" };
 
 /** One recorded stock change (stock_movements); read on the server by lib/products/stock-history. */
 export type StockMovement = {

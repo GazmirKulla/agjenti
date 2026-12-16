@@ -5,7 +5,6 @@ import { ITEM_KINDS } from "@/lib/items/kinds";
 import { storeProductFields } from "@/lib/items/fields-store";
 import { askFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { readBusinessSelling } from "@/lib/products/selling-store";
-import { readStockSettings, type StockSettings } from "@/lib/products/stock";
 import { loadAllowedModules } from "@/lib/dashboard/modules/entitlements";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { rebuildProfileFromModules } from "@/lib/dashboard/profile/generate";
@@ -20,7 +19,6 @@ export type BusinessSettings = {
   item: { kind: string; plural: string | null; singular: string | null };
   fields: BusinessField[];
   questions: BusinessField[];
-  stock: StockSettings;
   modules: { shown: ModuleId[]; hidden: ModuleId[]; available: ModuleId[] };
 };
 
@@ -73,7 +71,7 @@ export async function readOrderSettings(businessId: string) {
 /** allowedModules: the package's modules when the caller already verified them (the Assistant's access). */
 export async function readBusinessSettings(businessId: string, allowedModules?: string[]): Promise<BusinessSettings> {
   const [business, profile, allowed] = await Promise.all([
-    createServiceSupabase().from("businesses").select("item_kind,item_plural,item_singular,product_fields,stock_settings").eq("id", businessId).maybeSingle(),
+    createServiceSupabase().from("businesses").select("item_kind,item_plural,item_singular,product_fields").eq("id", businessId).maybeSingle(),
     loadDashboardProfile(businessId),
     allowedModules ? Promise.resolve(allowedModules) : loadAllowedModules(businessId),
   ]);
@@ -82,7 +80,7 @@ export async function readBusinessSettings(businessId: string, allowedModules?: 
   const available = toggleableModules.filter(id => (allowed as string[]).includes(id));
   return {
     item: { kind: business.data.item_kind ?? "product", plural: business.data.item_plural ?? null, singular: business.data.item_singular ?? null },
-    fields: all.filter(f => !f.ask), questions: askFields(all), stock: readStockSettings(business.data.stock_settings),
+    fields: all.filter(f => !f.ask), questions: askFields(all),
     modules: { shown: available.filter(id => profile.enabledModules.includes(id)), hidden: available.filter(id => !profile.enabledModules.includes(id)), available },
   };
 }

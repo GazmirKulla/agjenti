@@ -50,6 +50,8 @@ export function orderAdapter(scope?: { businessId: string; conversationId: strin
           // Counted stock is checked by the server at the moment of the order, never by the model.
           const stock = await readOrderStock(scope.businessId, input.productId, chosen && typeof chosen === "object" ? chosen : {}, input.quantity);
           if (stock === "out") return { status: "failed", output: { code: "out_of_stock" } };
+          // Some is left, but less than wanted: the staff answers for that quantity (staff hands the conversation over).
+          if (stock === "short") return { status: "failed", output: { code: "quantity_above_stock", staff: true } };
           if (stock === "unverified") return { status: "failed", output: { code: "order_configuration_unverified" } };
         }
       } catch (error) {

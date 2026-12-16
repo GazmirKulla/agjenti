@@ -114,17 +114,6 @@
       ],
       "description": "What the customer agent does by itself (Agjenti → Çfarë bën Agjenti). voice (true/false): read customers' voice messages and videos by transcribing what is said. escalation: what happens when the agent understands the customer is unhappy, complaining or not being helped: handoff (hand the conversation to staff and stop answering until staff resume it), notify (keep answering and tell staff), off. missingKnowledge: what happens when the business's information does not answer what the customer asked: wait (write nothing about it to the customer and ask the owner), acknowledge (tell the customer we will get back to them a little later, ask the owner, and hand over to staff what only they can decide), handoff (hand the conversation to staff). Send only what the owner asked to change."
     },
-    "stock.settings": {
-      "title": "Ndrysho rregullat e stokut",
-      "module": "products",
-      "fields": [
-        "deduct",
-        "display",
-        "defaultMode",
-        "lowThreshold"
-      ],
-      "description": "The business's stock rules (Produktet → Cilësimet → Stoku). deduct: when an order takes stock: confirmed (when the order is confirmed), accepted (when the order is accepted), manual (orders never change counts). display: what the customer agent tells customers: availability (only in stock / out of stock), low (also 'few left' when low), exact (the exact count). defaultMode: how a new product starts: off (stock not tracked), tracked, unique (one-of-a-kind piece). lowThreshold: count at or below which stock is 'low' (1–1000). Send only the rules the owner asked to change. Never changes a product's count."
-    },
     "selling.settings": {
       "title": "Ndrysho si shitet",
       "module": "products",
@@ -535,7 +524,6 @@
     "assistant.knowledge.answer_request",
     "assistant.knowledge.delete",
     "assistant.agent.behavior",
-    "assistant.stock.settings",
     "assistant.selling.settings",
     "assistant.structure.fields",
     "assistant.structure.questions",
@@ -1223,24 +1211,6 @@
       "agent": "assistant",
       "module": "agents",
       "label": "Ndrysho çfarë bën Agjenti vetë",
-      "entry": "requested",
-      "exits": {
-        "proposed": "neutral",
-        "answered": "neutral",
-        "clarified": "neutral",
-        "refused": "failure",
-        "failed": "failure",
-        "executed": "success",
-        "execution_failed": "failure"
-      },
-      "emittedBy": [
-        "src/lib/tracking/assistant-events.ts"
-      ]
-    },
-    "assistant.stock.settings": {
-      "agent": "assistant",
-      "module": "products",
-      "label": "Ndrysho rregullat e stokut",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

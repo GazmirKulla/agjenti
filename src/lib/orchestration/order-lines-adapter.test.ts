@@ -3,7 +3,7 @@ import type { Action, Instance } from "./contracts";
 import type { VisualVersion } from "@/lib/workflows/visual/types";
 
 // The order adapter with the basket's lines: every line is checked against its own item before one call to the database.
-const m = vi.hoisted(() => ({ rpc: vi.fn(), prices: {} as Record<string, number>, staff: { orders: [] as Record<string, unknown>[], error: null as unknown } }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), stock: "ok" as string, prices: {} as Record<string, number>, staff: { orders: [] as Record<string, unknown>[], error: null as unknown } }));
 vi.mock("@/lib/runtime/execution-context", () => ({ isIsolatedExecution: () => false, recordExternalAction: () => undefined }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ rpc: m.rpc, from: (table: string) => {
   const query = { select: () => query, eq: () => query, order: () => query,
@@ -14,7 +14,7 @@ vi.mock("@/lib/orders/number", () => ({ readOrderNumber: async () => 7 }));
 vi.mock("@/lib/orders/agent-photos", () => ({ agentOrderFiles: async (_b: string, _c: string, instance: Instance) => ({ files: instance.facts.photo ? { photo: [`b/c/${instance.id}.jpg`] } : null }) }));
 vi.mock("./order-context", () => ({
   readOrderTerms: async (_b: string, productId: string) => ({ productName: productId, unitAmount: m.prices[productId], currency: "EUR", quantity: 1 }),
-  readOrderStock: async () => "ok",
+  readOrderStock: async () => m.stock,
 }));
 vi.mock("./version-store", async () => {
   const { compileVisualProcesses } = await import("./visual-definition");
@@ -40,6 +40,7 @@ const run = (input: Action["input"]) => orderAdapter({ businessId: "b", conversa
 beforeEach(() => {
   m.rpc.mockReset().mockResolvedValue({ data: { dispatch: false, status: "local_only", orderId: "order-1" }, error: null });
   m.prices = { [shirt]: 25, [mug]: 8 };
+  m.stock = "ok";
   m.staff = { orders: [], error: null };
   instances = { checkout: { id: "checkout", definitionId: "order", versionId: "v", stepId: effect.id, status: "waiting_effect", facts: {}, checkout: true },
     a: item("a", shirt, true), b: item("b", mug) };
@@ -51,6 +52,13 @@ it("checks every line against its own item and submits one order, with each item
   expect(result).toMatchObject({ status: "succeeded", output: { orderId: "order-1", orderNumber: 7, submissionStatus: "local_only" } });
   expect(m.rpc).toHaveBeenCalledTimes(1);
   expect(m.rpc.mock.calls[0][1]).toMatchObject({ p_action: "action", p_revision: 3, p_files: { a: { photo: ["b/c/a.jpg"] } } });
+});
+it("refuses a line out of stock, and passes one above the stock to the staff, before the database", async () => {
+  m.stock = "out";
+  expect(await run({ lines: both(), name: "Ana" })).toMatchObject({ status: "failed", output: { code: "out_of_stock" } });
+  m.stock = "short";
+  expect(await run({ lines: both(), name: "Ana" })).toEqual({ status: "failed", output: { code: "quantity_above_stock", staff: true } });
+  expect(m.rpc).not.toHaveBeenCalled();
 });
 it("refuses a line whose item holds another product, before the database", async () => {
   expect(await run({ lines: JSON.stringify([line("a", mug, 8)]), name: "Ana" })).toMatchObject({ status: "failed", output: { code: "product_dependency_unavailable" } });

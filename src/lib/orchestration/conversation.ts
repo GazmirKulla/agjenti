@@ -309,7 +309,8 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // silence (Barriera 37): the reply asks whether they want to talk to someone from the business.
   if (staffStartsLeftOut) notices.push({ kind: "clarify", reason: "staff_unconfirmed" });
   const turnAskIds = (state.asks ?? []).filter(ask => ask.id.startsWith(`ask_${event.id}_`) && ask.status === "open").map(ask => ask.id);
-  // Stock questions of this message answered from the count (enough / not enough), at most three, never the count.
+  // Stock questions of this message answered from the count, at most three, never the count. A quantity the count
+  // does not cover goes to the staff (staff_check, readStockCheck).
   const stockChecks = await Promise.all((state.asks ?? []).filter(ask => turnAskIds.includes(ask.id) && ask.stock).slice(0, 3)
     .map(async ask => ({ askId: ask.id, ...ask.stock!, result: await readStockCheck(params.businessId, ask.stock!.productId, ask.stock!.quantity).catch(() => "unverified" as const) })));
   if (stockChecks.length) trace?.({ stage: "workflow", label: "Stock checks", data: { results: stockChecks.map(check => check.result) } });
@@ -339,6 +340,14 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   if (refusedReadingsHandoff(state) && inbox && !notices.some(n => n.kind === "handoff")) {
     notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The customer's last messages could not be applied to their request. Do not ask the same question again.)` });
     capabilityEvents.push({ capability: "customer.understanding", conversationId: state.conversationId, ref: event.id, point: "handed_off", reason: state.refusedReadings!.reason });
+  }
+  // An action the server refused in this turn with a result only the staff can settle (staff: true, e.g. an order
+  // above the stock) hands the conversation to a person, where the business has the inbox. The failed order itself
+  // is recorded by the process events (customer.order failed, with the code as reason).
+  const staffRefusals = Object.values(state.instances).filter(instance => instance.action?.status === "failed" && instance.action.output?.staff === true
+    && startState.instances[instance.id]?.action?.status !== "failed");
+  if (staffRefusals.length && inbox && !notices.some(n => n.kind === "handoff")) {
+    notices.push({ kind: "handoff", text: `${handoffWording ?? defaultHandoffMessage} (The staff checks the request the server could not settle; do not say whether it is in stock.)` });
   }
   // A turn that hands over asks nothing else: the other processes pause with their progress kept.
   if (notices.some(n => n.kind === "handoff")) notices = pauseForHandoff(state, notices);
@@ -459,6 +468,11 @@ export async function processConversation(params: AgentTurnParams): Promise<Agen
   // open rather than waiting for an owner who was never asked; it is recorded so the limit is visible.
   const leftOut = unknownHere.filter(gap => !sent.includes(gap));
   if (leftOut.length) capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "more_left_out", reason: `count_${Math.min(leftOut.length, 9)}` });
+  // A quantity above the stock is the staff's to answer: recorded when the reply did not pass it on.
+  const forwarded = new Set([...(settled.knowledgeGap && reported ? [reported] : []), ...sent.map(gap => gap.askId)]);
+  const stockNotForwarded = stockChecks.filter(check => check.result === "staff_check" && !forwarded.has(check.askId)).length;
+  if (stockNotForwarded) capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "stock_check_not_forwarded", reason: `count_${Math.min(stockNotForwarded, 9)}` });
+  else if (stockChecks.some(check => check.result === "staff_check")) capabilityEvents.push({ capability: "customer.knowledge_gap", conversationId: state.conversationId, ref: event.id, point: "stock_check_forwarded" });
   const knowledgeGap = settled.knowledgeGap && moreGaps.length ? { ...settled.knowledgeGap, more: moreGaps } : settled.knowledgeGap;
   if (mode === "test" && knowledgeGap) {
     const waiting = state.simulatedKnowledgeRequests ?? [];

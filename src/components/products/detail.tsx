@@ -15,7 +15,8 @@ import { RowMenu, type RowMenuItem } from "@/components/dashboard/row-menu";
 import { Icon } from "@/components/dashboard/icon";
 import { ReadinessList } from "./readiness-list";
 import { filledFields, productReadiness } from "@/lib/products/readiness";
-import { countsStock, effectiveQuantity, stockDeductLabels, stockModeLabels, stockReasonLabels, type StockMovement, type StockSettings } from "@/lib/products/stock";
+import { catalogStockState, countsStock, effectiveQuantity, STOCK_ORDER_RULE, stockModeLabels, stockReasonLabels, type StockMovement } from "@/lib/products/stock";
+import { OutOfStockNotice } from "./publish-toggle";
 import { BackLink } from "@/components/dashboard/ui";
 import { OrderPreviewPanel } from "./order-preview-panel";
 import { formatDate } from "./format-date";
@@ -35,14 +36,12 @@ type Tab = "overview" | "variants" | "stock" | "media" | "workflow";
 /** The product page in view mode: a header with name, status, «Përditëso» and a menu; tabs; the product itself
  * first (photo, price, description) with what is not shown elsewhere; the key data as label–value rows; and
  * on «Procesi» how the agent takes its order. "Përditëso" opens the existing form (`?edit=1`). */
-export function ProductDetail({ slug, product, workflows, kind, fields = [], stock, movements = [], orderPreview = null, usage, delivery = null, ordersWebsite = null, selling }: {
+export function ProductDetail({ slug, product, workflows, kind, fields = [], movements = [], orderPreview = null, usage, delivery = null, ordersWebsite = null, selling }: {
   slug: string;
   product: ProductRow;
   workflows: Option[];
   kind?: string;
   fields?: BusinessField[];
-  /** How the business counts stock; without it there is no stock tab. */
-  stock?: StockSettings;
   /** The product's latest stock changes, newest first. */
   movements?: StockMovement[];
   /** «Si do ta marrë Agjenti porosinë», built on the server from the agent's own rules. */
@@ -101,13 +100,13 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
   const tabs: [Tab, string, string][] = [
     ["overview", "Përmbledhje", "info"],
     ...(choices.length || variants.length ? [["variants", variants.length ? `Variante (${variants.length})` : "Variante", "products"] as [Tab, string, string]] : []),
-    ...(stock ? [["stock", "Gjendja", "reports"] as [Tab, string, string]] : []),
+    ["stock", "Gjendja", "reports"],
     ["media", photos.length ? `Media (${photos.length})` : "Media", "image"],
     ["workflow", "Procesi", "orders"],
   ];
   const counted = countsStock(product);
   const stockFor = (variant?: { stock_quantity?: number | null }) => effectiveQuantity(product, variant);
-  const stockSummary = !stock ? null : product.source === "linked" ? "Nga uebi" : !counted ? "Nuk ndiqet"
+  const stockSummary = product.source === "linked" ? "Nga uebi" : !counted ? "Nuk ndiqet"
     : product.stock_mode === "unique" ? (stockFor() ?? 1) > 0 ? "Copë unike · në shitje" : "Copë unike · shitur"
     : stockFor() === null ? "Sipas varianteve" : `${stockFor()}${product.price_unit ? ` ${product.price_unit}` : ""}`;
 
@@ -125,7 +124,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
     : "Me çdo mënyrë të biznesit";
   const preview = (
     <OrderPreviewPanel slug={slug} productId={product.id} state={orderPreview} currency={product.currency}
-      editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} stock={stock} selling={selling} />} />
+      editor={<ProductEditor key={product.id + (product.updated_at ?? "")} slug={slug} product={product} workflows={workflows} kind={kindId} fields={fields} usage={usage} selling={selling} />} />
   );
   return (
     <div className="product-detail">
@@ -152,6 +151,9 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
       {tab === "overview" && (
         <div className="product-detail-panel" role="tabpanel" id="product-panel-overview" aria-labelledby="product-tab-overview">
           {/* After creating or importing, and after a change, until the owner marks the order preview reviewed. */}
+          {/* Counted stock ran out on a published product: the staff decides whether it goes back to draft. */}
+          {product.is_active && !product.archived_at && catalogStockState(product, variants) === "out"
+            && <OutOfStockNotice slug={slug} id={product.id} updatedAt={product.updated_at} />}
           {unreviewed && <div className="product-detail-notice" role="status">
             <Icon name="info" size={18} />
             <span><strong>{orderPreview?.review ? "Si e merr Agjenti porosinë ndryshoi." : "Shiko si e merr Agjenti porosinë."}</strong> Çfarë pyet klientin dhe me çfarë radhe, para se të marrë porosi.</span>
@@ -244,7 +246,7 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
         </div>
       )}
 
-      {tab === "stock" && stock && (
+      {tab === "stock" && (
         <div className="product-detail-panel" role="tabpanel" id="product-panel-stock" aria-labelledby="product-tab-stock">
           <section className="panel product-detail-card">
             <div className="product-detail-card-head">
@@ -252,16 +254,15 @@ export function ProductDetail({ slug, product, workflows, kind, fields = [], sto
               {product.source !== "linked" && <Link className="btn btn-ghost" href={edit("#product-stock")}><Icon name="edit" size={15} /> Ndrysho</Link>}
             </div>
             {product.source === "linked" ? <p className="muted-copy">Ky produkt vjen nga uebi i biznesit: stoku i tij mbahet atje.</p>
-              : !counted ? <p className="muted-copy">Stoku i këtij produkti nuk ndiqet. Agjenti nuk flet për sasi dhe porosia nuk kufizohet. <Link className="inline-link" href={edit("#product-stock")}>Fillo ta ndjekësh →</Link></p>
+              : !counted ? <p className="muted-copy">Stoku i këtij produkti nuk ndiqet: nuk ka sasi. Agjenti nuk flet për sasi dhe porosia nuk kufizohet. <Link className="inline-link" href={edit("#product-stock")}>Fillo ta ndjekësh →</Link></p>
               : <>
                 <dl className="product-detail-tiles product-stock-tiles">
                   <div><Icon name="reports" size={18} /><dt>Në gjendje</dt><dd>{stockSummary}</dd></div>
-                  <div><Icon name="check" size={18} /><dt>Mënyra</dt><dd>{stockModeLabels[product.stock_mode ?? "off"].label}</dd></div>
-                  <div><Icon name="cart" size={18} /><dt>Ulet</dt><dd>{stockDeductLabels[stock.deduct].label}</dd></div>
+                  <div><Icon name="check" size={18} /><dt>Mënyra</dt><dd>{stockModeLabels[product.stock_mode ?? "off"]}</dd></div>
                 </dl>
                 <dl className="product-detail-rows">
                   {variants.filter(v => v.is_active && v.stock_quantity != null).map((v, i) => <div key={v.id ?? i}><dt>{label(v.options)}</dt><dd>{v.stock_quantity}</dd></div>)}
-                  <div><dt>Me porositë</dt><dd>{stockDeductLabels[stock.deduct].effect}<small><Link className="inline-link" href={`/b/${slug}/products/structure#stock`}>Ndrysho rregullin →</Link></small></dd></div>
+                  <div><dt>Me porositë</dt><dd>{STOCK_ORDER_RULE}</dd></div>
                 </dl>
                 <h3 className="product-stock-history-title"><Icon name="history" size={16} />Historiku</h3>
                 {movements.length ? (

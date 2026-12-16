@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
 import { askFields } from "./fields";
 import { storeItemSetup, storeOwnFields, storeQuestions } from "@/lib/settings/store";
-import { storeStockSettings } from "@/lib/products/stock-store";
 
 /** Owner or platform administrator: what the business lists and what it calls it. */
 export async function saveItemSetup(slug: string, formData: FormData) {
@@ -30,18 +29,6 @@ export async function saveProductFields(slug: string, fieldsJson: string) {
   if ("error" in saved) return saved;
   revalidatePath(`/b/${access.business.slug}`, "layout");
   return { success: "Fushat u ruajtën. I gjen te forma e produktit dhe te importi CSV.", fields: saved.fields };
-}
-
-/** Owner or platform administrator: how the business counts stock (the order rule, what customers are told, new products' mode). */
-export async function saveStockSettings(slug: string, formData: FormData) {
-  const user = await getSessionUser();
-  const access = user ? await requireBusinessAccess(user.id, slug) : null;
-  if (!user || !access) return { error: "Nuk ke qasje në këtë biznes." };
-  const saved = await storeStockSettings(access.business.id, user.id, { deduct: formData.get("deduct"), display: formData.get("display"),
-    defaultMode: formData.get("defaultMode"), lowThreshold: formData.get("lowThreshold") ?? undefined });
-  if ("error" in saved) return saved;
-  revalidatePath(`/b/${access.business.slug}`, "layout");
-  return { success: "Cilësimet e stokut u ruajtën. Vlejnë për porositë dhe përgjigjet e reja." };
 }
 
 /** Owner or platform administrator: how the business sells (where the agent leads a customer who wants to buy). */

@@ -1194,6 +1194,8 @@
 .product-detail-notice > svg { flex: none; color: var(--accent); }
 .product-detail-notice > span { flex: 1; min-width: 0; }
 .product-detail-notice .btn { flex: none; gap: 4px; }
+.product-detail-notice.is-danger { border-color: var(--danger); background: var(--danger-soft); }
+.product-detail-notice.is-danger > svg { color: var(--danger); }
 .product-detail-count { color: var(--ink-muted); font-size: var(--ui-text-sm); font-variant-numeric: tabular-nums; }
 .product-detail-ready { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--ui-text); }
 .product-detail-ready svg { flex: none; color: var(--success); }
@@ -1681,8 +1683,6 @@
 .product-stock-mode strong { font-size: 14px; color: var(--ink); }
 .product-stock-mode small { color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
 .product-stock-threshold { max-width: 320px; }
-.product-stock-samples { display: grid; gap: 4px; margin: 4px 0 0; padding: 10px 12px; list-style: none; border-radius: 10px; background: var(--paper-2); font-size: 13px; }
-.product-stock-samples span { color: var(--ink-muted); margin-right: 4px; }
 .product-stock-badge { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--line); }
 .product-stock-badge.is-out { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
 .product-stock-badge.is-low { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: transparent; }

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getRequestUser, permittedWrite } from "@/lib/auth/request";
 import { storeProductFields } from "@/lib/items/fields-store";
-import { storeStockSettings } from "@/lib/products/stock-store";
 import { withAiUsage } from "@/lib/ai/usage";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { isModuleEnabled } from "@/lib/dashboard/modules/permissions";
@@ -36,14 +35,16 @@ export async function GET(request: Request) {
     fixed: { name: items.kind.plural, fields: items.kind.fields.map(f => ({ key: f.key, label: f.label })) },
     suggested: { category: supportedBusinessCategories.find(([id]) => id === items.category)?.[1] ?? null, fields: fieldTemplateFor(items.category) },
     discovered: proposal.fields,
-    stock: items.stockRead ? { ...items.stock, ...(proposal.stock && items.stock.defaultMode === "off" ? { defaultMode: proposal.stock.mode } : {}) } : null,
-    stockEvidence: proposal.stock?.evidence ?? null,
+    // Stock is no longer a business setting (a product counts stock when it has a count): older apps hide the step.
+    stock: null,
+    stockEvidence: null,
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**
- * The app's onboarding saves the structure the owner confirmed: `{ fields?, stock? }` with the whole field list
- * and the stock rules. Owner only, validated by the same stores as Produktet → Cilësimet.
+ * The app's onboarding saves the structure the owner confirmed: `{ fields? }` with the whole field list. Owner only,
+ * validated by the same store as Produktet → Cilësimet. A `stock` an older app still sends is ignored: stock rules
+ * are fixed in code.
  */
 export async function POST(request: Request) {
   if (!permittedWrite(request)) return NextResponse.json({ error: "Kërkesë e palejuar." }, { status: 403 });
@@ -52,14 +53,10 @@ export async function POST(request: Request) {
   const slug = new URL(request.url).searchParams.get("slug") ?? "";
   const access = slug ? await requireBusinessAccess(user.id, slug) : null;
   if (!access) return NextResponse.json({ error: "Nuk ke qasje në këtë biznes." }, { status: 403 });
-  const body = await request.json().catch(() => null) as { fields?: unknown; stock?: unknown } | null;
-  const stock = body?.stock && typeof body.stock === "object" && !Array.isArray(body.stock) ? body.stock as Record<string, unknown> : null;
-  if (!body || (body.fields === undefined && !stock)) return NextResponse.json({ error: "Nuk ka asgjë për të ruajtur." }, { status: 400 });
-  // Fields first: when they fail, the stock rules are not saved either, so the owner retries one whole step.
-  const fields = body.fields === undefined ? null : await storeProductFields(access.business.id, user.id, body.fields);
-  if (fields && "error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
-  const settings = stock ? await storeStockSettings(access.business.id, user.id, stock) : null;
-  if (settings && "error" in settings) return NextResponse.json({ error: settings.error, ...(fields ? { fields: fields.fields } : {}) }, { status: 400 });
+  const body = await request.json().catch(() => null) as { fields?: unknown } | null;
+  if (!body || body.fields === undefined) return NextResponse.json({ error: "Nuk ka asgjë për të ruajtur." }, { status: 400 });
+  const fields = await storeProductFields(access.business.id, user.id, body.fields);
+  if ("error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
   revalidatePath(`/b/${access.business.slug}`, "layout");
-  return NextResponse.json({ ok: true, ...(fields ? { fields: fields.fields } : {}), ...(settings ? { stock: settings.settings } : {}) }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, fields: fields.fields }, { headers: { "Cache-Control": "no-store" } });
 }

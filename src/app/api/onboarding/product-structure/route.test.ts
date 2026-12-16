@@ -4,7 +4,6 @@ const m = vi.hoisted(() => ({
   user: vi.fn(),
   access: vi.fn(),
   fields: vi.fn(),
-  stock: vi.fn(),
   revalidate: vi.fn(),
 }));
 vi.mock("@/lib/auth/request", async importOriginal => ({
@@ -13,7 +12,6 @@ vi.mock("@/lib/auth/request", async importOriginal => ({
 }));
 vi.mock("@/lib/tenant/access", () => ({ requireBusinessAccess: m.access }));
 vi.mock("@/lib/items/fields-store", () => ({ storeProductFields: m.fields }));
-vi.mock("@/lib/products/stock-store", () => ({ storeStockSettings: m.stock }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidate }));
 vi.mock("@/lib/ai/usage", () => ({ withAiUsage: vi.fn() }));
 vi.mock("@/lib/dashboard/profile/service", () => ({ loadDashboardProfile: vi.fn() }));
@@ -33,16 +31,14 @@ beforeEach(() => {
   m.user.mockResolvedValue({ id: "u1" });
   m.access.mockResolvedValue({ business: { id: "b1", slug: "zana" } });
   m.fields.mockResolvedValue({ fields });
-  m.stock.mockResolvedValue({ settings: stock });
 });
 
-it("saves the confirmed fields and stock rules through the shared stores, for the signed-in member's business", async () => {
+it("saves the confirmed fields through the shared store, for the signed-in member's business, and ignores stock rules an older app sends", async () => {
   const response = await post({ fields, stock });
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ ok: true, fields, stock });
+  expect(await response.json()).toEqual({ ok: true, fields });
   expect(m.access).toHaveBeenCalledWith("u1", "zana");
   expect(m.fields).toHaveBeenCalledWith("b1", "u1", fields);
-  expect(m.stock).toHaveBeenCalledWith("b1", "u1", stock);
 });
 
 it("refuses cross-site writes, a missing sign-in and another business", async () => {
@@ -54,16 +50,15 @@ it("refuses cross-site writes, a missing sign-in and another business", async ()
   expect(m.fields).not.toHaveBeenCalled();
 });
 
-it("does not save the stock rules when the fields are refused (e.g. not the owner)", async () => {
+it("refuses fields the store refuses (e.g. not the owner)", async () => {
   m.fields.mockResolvedValueOnce({ error: "Vetëm pronari mund t’i ndryshojë fushat e produkteve." });
-  const response = await post({ fields, stock });
+  const response = await post({ fields });
   expect(response.status).toBe(400);
-  expect(m.stock).not.toHaveBeenCalled();
   expect(m.revalidate).not.toHaveBeenCalled();
 });
 
 it("an empty request saves nothing", async () => {
   expect((await post({})).status).toBe(400);
+  expect((await post({ stock })).status).toBe(400);
   expect(m.fields).not.toHaveBeenCalled();
-  expect(m.stock).not.toHaveBeenCalled();
 });

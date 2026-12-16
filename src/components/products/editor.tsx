@@ -24,7 +24,6 @@ export function ProductEditor({
   fields = [],
   usage,
   draft,
-  stock,
   delivery,
   selling,
 }: {
@@ -37,8 +36,6 @@ export function ProductEditor({
   usage?: import("@/lib/items/field-visibility").FieldUsage;
   /** A new product prefilled from another source (e.g. a website page); saved as a new product. */
   draft?: Partial<ProductRow>;
-  /** How the business counts stock; the form's stock section follows it. */
-  stock?: import("@/lib/products/stock").StockSettings;
   /** The business's delivery methods, for limiting the product to some of them. */
   delivery?: import("@/lib/fulfillment/model").ProductDeliveryMethod[] | null;
   /** How the business sells; the product follows it or has its own way. */
@@ -157,7 +154,6 @@ export function ProductEditor({
               fields={fields}
               usage={usage}
               autoSuggest={!!draft}
-              stock={stock}
               delivery={delivery}
               selling={selling}
               photoAside

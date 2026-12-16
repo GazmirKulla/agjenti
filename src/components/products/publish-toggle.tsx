@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { bulkConfigureProducts } from "@/lib/products/actions";
+import { Icon } from "@/components/dashboard/icon";
 
 /**
  * «Publik» on the product page: the same change as the catalog's bulk publish (one product), checked on the server
@@ -31,4 +32,27 @@ export function ProductPublishToggle({ slug, id, active, updatedAt }: { slug: st
     </label>
     {error && <small role="alert" className="form-feedback-error">{error}</small>}
   </span>;
+}
+
+/**
+ * A published product whose counted stock ran out: the agent already tells customers it is out and takes no order;
+ * the staff moves it to draft here (the same change as «Publik»), or leaves it published until the stock is back.
+ */
+export function OutOfStockNotice({ slug, id, updatedAt }: { slug: string; id: string; updatedAt?: string | null }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const draft = () => start(async () => {
+    setError("");
+    try {
+      const result = await bulkConfigureProducts(slug, { ids: [id], mode: "draft", ...(updatedAt ? { expected: { [id]: updatedAt } } : {}) });
+      if (result.error) setError(result.error); else router.refresh();
+    } catch { setError("Nuk u ruajt. Provo përsëri."); }
+  });
+  return <div className="product-detail-notice is-danger" role="status">
+    <Icon name="info" size={18} />
+    <span><strong>Stoku ka mbaruar.</strong> Agjenti u thotë klientëve se ka mbaruar dhe nuk merr porosi. Kaloje në draft derisa të vijë stoku.
+      {error && <small role="alert" className="form-feedback-error"> {error}</small>}</span>
+    <button type="button" className="btn btn-ghost btn-small" disabled={pending} onClick={draft}>{pending ? "Duke ruajtur…" : "Kaloje në draft"}</button>
+  </div>;
 }

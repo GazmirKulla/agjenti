@@ -1983,6 +1983,32 @@ exports[`product.restore 1`] = `
 }
 `;
 
+exports[`selling.settings 1`] = `
+{
+  "input": {
+    "primary": "messages",
+  },
+  "key": "selling.settings",
+  "preview": {
+    "fields": [
+      {
+        "after": "Po",
+        "before": "Jo",
+        "label": "Stoku",
+      },
+    ],
+    "notice": undefined,
+    "subject": "Cilësimet",
+    "title": "Ndrysho si shitet",
+  },
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "snapshot": {
+    "revision": 2,
+  },
+  "version": 1,
+}
+`;
+
 exports[`service.save: edit 1`] = `
 {
   "input": {
@@ -2078,32 +2104,6 @@ exports[`sources.refresh 1`] = `
   "snapshot": {
     "instagram": "i lidhur",
     "website": "https://studio.al",
-  },
-  "version": 1,
-}
-`;
-
-exports[`stock.settings 1`] = `
-{
-  "input": {
-    "deduct": true,
-  },
-  "key": "stock.settings",
-  "preview": {
-    "fields": [
-      {
-        "after": "Po",
-        "before": "Jo",
-        "label": "Stoku",
-      },
-    ],
-    "notice": undefined,
-    "subject": "Cilësimet",
-    "title": "Ndrysho rregullat e stokut",
-  },
-  "requestId": "00000000-0000-4000-8000-000000000001",
-  "snapshot": {
-    "revision": 2,
   },
   "version": 1,
 }
