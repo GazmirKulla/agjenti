@@ -41,6 +41,8 @@ vi.mock("next/server", () => ({ after: m.after }));
 vi.mock("@/lib/mobile/notifications", () => ({ deliverMobileNotifications: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/request", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/auth/request")>(), getRequestUser: m.user,
+  // The mobile app's token-bound client reads the same in-memory conversation as the cookie client.
+  bearerClient: () => ({ from }),
 }));
 vi.mock("@/lib/tenant/access", async () => {
   const { attributeAiUsage } = await import("@/lib/ai/usage");
@@ -492,13 +494,49 @@ describe("M1 · stream", () => {
     for (const setting of ["off", "on"]) {
       reset(); process.env.ASSISTANT_STREAM = setting;
       const response = await streamed(plan(), { authorization: "Bearer native.jwt" });
-      m.user.mockResolvedValue({ id: "user" });
-      await response.text();
+      if (setting === "on") expect(terminalOf((await read(response)).events)).toMatchObject({ type: "done" });
+      else expect(response.status).toBe(200);
+      await response.text().catch(() => undefined);
       calls.push(m.after.mock.calls.length);
     }
     // Same callbacks, registered while the request is still open (the stream ends only at its terminal event).
     expect(calls[1]).toBe(calls[0]);
     expect(calls[0]).toBeGreaterThan(0);
+  });
+
+  it("T-ALS-3 no after(callback) is registered once the request is recorded (`begun`): Next never runs one first registered after the client left (e2e/streaming-runtime.mjs); after(promise) stays allowed", async () => {
+    // Each after() call is marked by whether the request was already durably recorded, i.e. whether `begun` could have
+    // opened the stream. Covers the route, request.ts and persistence.ts; the planner path (service.ts, operations) is
+    // mocked here and is guarded statically by src/lib/business-assistant/stream-lifecycle.test.ts.
+    const kinds: [string, () => void][] = [
+      ["plain", () => undefined],
+      ["clarify", () => { m.plan.mockImplementation(planner(["context", "planner_model"], { message: "Cilën?", clarifying: true, choices: ["A", "B"] })); }],
+      ["search then answer", () => { m.plan.mockImplementation(planner(["context", "planner_model", "reader", "planner_model"])); }],
+      ["configuration", () => { m.plan.mockImplementation(planner(["context", "planner_model", "configuration_review", "configuration_execute"])); }],
+      ["chart question path", () => { m.composed.mockResolvedValue(false); }],
+      ["error", () => { m.plan.mockImplementation(planner(["context", "planner_model"], undefined, "planner_model")); }],
+    ];
+    for (const [name, setup] of kinds) {
+      reset(); process.env.ASSISTANT_STREAM = "on"; setup();
+      const registered: boolean[] = [];
+      m.after.mockImplementation((task: unknown) => {
+        if (typeof task === "function") registered.push(store.messages.some(x => x.request_id === requestId && x.role === "user"));
+      });
+      const { events } = await read(await streamed(plan(), { authorization: "Bearer native.jwt" }));
+      expect(terminalOf(events), name).toBeDefined();
+      expect(registered.length, name).toBeGreaterThan(0); // the mobile notification callback, before the turn began
+      expect(registered.filter(Boolean), name).toEqual([]);
+    }
+    // Control: the check sees a callback registered inside the turn.
+    reset(); process.env.ASSISTANT_STREAM = "on";
+    const inner = planner(["context", "planner_model"]);
+    m.plan.mockImplementation(async (access: Planned["access"]) => { m.after(() => undefined); return inner(access); });
+    const marks: boolean[] = [];
+    m.after.mockImplementation((task: unknown) => {
+      if (typeof task === "function") marks.push(store.messages.some(x => x.request_id === requestId && x.role === "user"));
+    });
+    await read(await streamed(plan(), { authorization: "Bearer native.jwt" }));
+    expect(marks).toEqual([false, true]);
   });
 
   it("T-CHAR-1 plan-request.characterization snapshot unchanged with a sink and no signal", async () => {

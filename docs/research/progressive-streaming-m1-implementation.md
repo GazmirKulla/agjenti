@@ -11,10 +11,11 @@ Scope and design: `progressive-streaming-m0-rebase-verification.md` §4–5, §8
 | `src/lib/business-assistant/stream-status.ts` (new) | `observedTiming(timing, emit)`: the approved decorator of the request's `TurnTiming`. It emits a stage at the start of a mapped phase, and `begun` once when `begin` ends without throwing (D1). `close()` silences it. Measuring is delegated unchanged; a throwing `emit` is ignored. |
 | `src/lib/business-assistant/stream-response.ts` (new) | `answerAsStream`: starts the turn synchronously inside the route's request scope. The answer becomes a stream at `begun`. One `settle` writes exactly one terminal event, clears the heartbeat, closes the decorator and calls `ended` once. A client that disconnects only stops the writing. |
 | `src/app/api/business-assistant/route.ts` | `errorAnswer` returns `{status, body}`; the JSON path and the `error` event use it. A `streamEligible` branch is added. A streamed answer writes its `[assistant.timing]` line at its terminal event, with an extra `stream` field. `assistant.stream` is recorded. Otherwise the JSON path is unchanged. |
-| `src/lib/tracking/capabilities.ts`, registry snapshot | `assistant.stream` added (`completed` = success, `failed` = neutral, `disconnected` = failure). The snapshot diff is only this entry. |
+| `src/lib/tracking/capabilities.ts`, registry snapshot | `assistant.stream` added (`completed` = success, `failed` = neutral, `disconnected` = neutral; see §5). The snapshot diff is only this entry. |
 | `src/lib/agent-report/capabilities.ts` | Assistant entry "Hapat e punës gjatë përgjigjes", rated `jo`: the server exists but is off and the panel (M2) does not show it. |
 | `.dependency-cruiser-known-violations.json` | The two M0 `reachable-from-app` entries are removed; the route now imports `stream-policy` and `stream-protocol`. |
-| Tests | `route.stream.test.ts`: the 16 M1 todos are real tests, plus 3 bookkeeping tests; the 11 M2 todos are unchanged. New `stream-response.test.ts` (10). |
+| Tests | `route.stream.test.ts`: the 16 M1 todos are real tests, plus 3 bookkeeping tests and T-ALS-3; the 11 M2 todos are unchanged. New `stream-response.test.ts` (10) and `stream-lifecycle.test.ts` (2). |
+| `e2e/streaming-runtime.mjs`, `package.json` | A1 runtime harness, `yarn e2e:streaming-runtime` (§2). |
 
 **No edit** to `service.ts`, `request.ts`, `persistence.ts`, `turn-timing.ts`, `model.ts`, `src/lib/ai/**`, prompts,
 presentation or the customer path. There is no AsyncLocalStorage, no timer other than the protocol heartbeat, no model text
@@ -73,7 +74,9 @@ The planner is mocked and enters its phases through the request's `TurnTiming`.
 | T-SSE-7 | A duplicate on the stream ends with the same 409 or recovered answer as JSON, without planning. |
 | T-SSE-8 | Heartbeats are written every `HEARTBEAT_MS` while the turn runs and stop before the terminal event. No timer is left. |
 | T-ALS-1 | The metering scope's business is visible to the turn after the `Response` was returned. |
-| T-ALS-2 | The same `after()` registrations as the JSON path. |
+| T-ALS-2 | The same `after()` registrations as the JSON path, for a completed turn through the mobile app's token-bound client. |
+| T-ALS-3 | No `after(callback)` is registered once the request is recorded, for plain, clarify, search, configuration, chart and error turns. A built-in control proves the check catches one registered inside the turn. |
+| `stream-lifecycle.test.ts` | Static guard for the mocked planner path: every module in `src/lib` (plus the Assistant route) that imports `after` is on a reviewed list, and configuration plans exclude the operations that schedule callbacks (§4). |
 | T-CHAR-1 | Through the decorator: the same phases, order and result. `plan-request.characterization` runs unchanged in the suite. |
 | Bookkeeping | One timing line at the terminal event: `status` is the terminal's status, `stream` is `completed`/`failed`/`disconnected`, and it covers begin through billing. The JSON line has no `stream` field and is written once. |
 | `stream-response.test.ts` | Exactly once for success, error, ended before `begun` (JSON), a failed `begin`, disconnect before the terminal, and disconnect after it. A throwing `ended`, failure mapper or synchronous `run` changes nothing. The turn starts synchronously. Decorator: stage at start, `begun` once on success, silent after `close`, failures rethrown unchanged. |
@@ -82,19 +85,22 @@ The planner is mocked and enters its phases through the request's `TurnTiming`.
 
 | Check | Result |
 |---|---|
-| Full suite | 612 files passed, 20 skipped; **4,867 passed**, 165 skipped, 26 todo (11 M2, 15 pre-existing elsewhere) |
+| Full suite | 613 files passed, 20 skipped; **4,870 passed**, 165 skipped, 26 todo (11 M2, 15 pre-existing elsewhere) |
 | `tsc --noEmit` | clean |
-| `eslint src` | 0 errors; 14 warnings, none in a changed file |
+| `eslint src e2e/streaming-runtime.mjs` | 0 errors; 13 warnings, none in a changed file |
+| `yarn e2e:streaming-runtime` (A1) | 3/3 pass |
 | `depcruise` | only the known worktree artifact (`transcription.ts → openai` through the symlinked `node_modules`) |
 | `module-pairs` | known `integrations <-> products`, unchanged from `main` |
 | `next build` | passes |
 
 ### A1: runtime check, Next 15.5.27 standalone
 
-A minimal standalone app was built from the repository's own `node_modules` (`next build`, `node server.js`). Its route
-returns a streamed `Response` before its work is done, as M1 does at `begun`. After that, the work calls `cookies()`
-twice, reads its own AsyncLocalStorage scope and registers `after()`. The probe stayed in the session scratchpad; it is
-not part of the repository.
+Reproducible: `yarn e2e:streaming-runtime` (`e2e/streaming-runtime.mjs`, `node --test`, about 10 s). It builds a one-route app
+with the repository's own `next` (`output: "standalone"`, no app source, no env file, `safeEnv()`), starts
+`node server.js` on 127.0.0.1:3127 and stops it afterwards. Output stays in `.e2e-local/streaming-runtime` (ignored). The
+route returns a streamed `Response` before its work is done, as M1 does at `begun`. After that, the work calls `cookies()`
+twice, reads its own AsyncLocalStorage scope and registers `after()`. The harness asserts every row below, including the
+limit: if a Next upgrade changes it, the harness fails and the lifecycle note (§4) must be revisited.
 
 | Question | Result |
 |---|---|
@@ -106,9 +112,33 @@ not part of the repository.
 | `after(callback)` first registered after a client disconnect | **does not run** (known Next behaviour). The plan path registers none after `begin`: the mobile notification callback is registered before the turn starts. |
 | Work after a disconnect | **continues**; writes are dropped quietly |
 
-**Not done:** the full app against a local database. The local e2e stacks are 182–196 migrations behind (newest 74 of
-256), and replaying the chain into a fresh stack was out of scope. The real route's request stores after return are
-therefore proven by this runtime probe plus the deterministic tests, not by an end-to-end run.
+### Full application against a local database: blocked
+
+Attempted: `E2E_INSTANCE=stream-m1-20261216 node e2e/local.mjs up`, a fresh instance from the existing migration and
+fixture mechanism. The existing stacks were neither reset nor touched.
+
+**Blocker (precise).** Docker Desktop **29.7.2** does not publish host ports for containers on an `--internal` network.
+The e2e design (`e2e/local.mjs`) attaches every Supabase container only to an internal network and reaches it via
+127.0.0.1 ports. `supabase start` (CLI 2.121.0) created the containers, then could not connect to `127.0.0.1:55322`
+(`ECONNREFUSED`) and stopped them. The existing default stack has the same symptom: `HostConfig.PortBindings` requests
+`55322`/`55321`, `NetworkSettings.Ports` is empty, and both ports refuse connections. So **no** e2e suite that needs the
+local stack can run on this machine today; this is not specific to M1. Clean-up: the empty network and the instance
+folder this attempt created were removed. Nothing else changed.
+
+**Not proven end to end, therefore:** real GoTrue authentication and RLS tenant isolation on the streamed path, and the
+real `write_assistant_conversation` RPC under the stream. These are covered only by the deterministic tests (real
+route, `request.ts` and `persistence.ts` against an in-memory copy of the RPC's contract) and by the A1 runtime harness.
+
+**Smallest safe alternatives** (each needs the owner's choice, as it changes test infrastructure):
+1. Give the e2e stack a non-internal bridge network whose ports bind to 127.0.0.1 only. Egress protection for the app
+   stays in `e2e/network-guard.cjs`; the Supabase containers themselves would gain outbound network access. This is
+   one change in `e2e/local.mjs`, and it unblocks every local e2e suite.
+2. Keep the internal network and run the app and its test client inside it (one Node container on the same network),
+   so no host port is needed. This needs a `node` image pulled once, and `supabase start` still has to be made to
+   start without its host-port health check, so it is larger than option 1.
+3. Skip the local stack: run the same checks once in production as part of gate B1b, with `ASSISTANT_STREAM=admins`,
+   one admin account and the Zana test business. The checks are real auth, a streamed plan turn, a reload after a
+   closed tab, and one charge. This is already a planned gate, but it is a production test, not a local one.
 
 ## 3. Production baseline and rollout
 
@@ -120,7 +150,63 @@ therefore proven by this runtime probe plus the deterministic tests, not by an e
 - **Gates (unchanged, owner-run):** deploy with streaming off; set `ASSISTANT_STREAM=admins`; B1b with a real long stream
   through Traefik; read `assistant.stream` (`disconnected` share); then M2 (client), and only after that `on`.
 
-## 4. Limits (kept on purpose or out of scope)
+## 4. Lifecycle boundaries (review, 2026-12-16)
+
+- **`after(callback)` after a disconnect never runs.** This cannot affect a plan turn today. The only callback the plan
+  route registers is the mobile notification, and it is registered before the turn starts. A plan turn writes after
+  `begin` only through configuration plans (`service.ts:730,753` → `executeConfigurationPlan` → `executeOperation`).
+  `configurationOperations` excludes the three operations whose executors register callbacks: `knowledge.answer_request`,
+  `conversations.learn` and `sources.refresh`. `executeTicketOnce` and `executeReviewed` run on `confirm`, which is
+  never streamed. The other `after()` sites (`knowledge/commands`, `knowledge/request-actions`, `source-refresh`,
+  `onboarding-sources`) belong to the Knowledge UI, onboarding or their own routes. Usage recording uses
+  `after(promise)`, which is safe.
+- **Detection of a future change:** T-ALS-3 covers the route, `request.ts` and `persistence.ts`, with a control.
+  `stream-lifecycle.test.ts` fails when any new module in `src/lib` imports `after`, or when a configuration plan
+  admits one of the three operations. The runtime harness fails if Next changes the behaviour.
+- **What the guard does not prove:** a reviewed module could add a new callback inside a function a plan turn already
+  reaches. The list's notes say which functions were checked, so that is a review point for any change to these
+  modules.
+
+## 5. Tracking semantics: `assistant.stream`
+
+- `completed` (success): the terminal event was written to an open stream.
+- `failed` (neutral): the terminal event was an `error`, delivered with JSON parity. The turn's failure is judged by its
+  own records (the stored `fail`, the request's capabilities), not by the stream.
+- `disconnected` (**changed to neutral** in this review; it was failure): the terminal event could not be delivered. The
+  server cannot tell an owner who closed the panel from a proxy cut, and the tracking file defines "the customer closed
+  the request" as neutral. Counting it as a failure would have shown ordinary navigation as Assistant failures on the
+  Health page. `reason: status_<n>` still carries the turn's own status, so a failed turn whose client left is
+  `disconnected` + `status_500`, never a success. For B1b, read the `disconnected` share by point, not the failure rate.
+- The turn itself is not affected by the stream's outcome: it finishes, is stored and is charged once (T-SSE-4).
+
+## 6. Verdict for local integration: CONDITIONAL GO
+
+**GO for merging `feat/assistant-streaming-m1` into local `main`**, with streaming off. This is not a deployment.
+- With the switch off, the code path is the JSON path. Its bytes, statuses, timing lines and metrics are unchanged (T-JSON-1,
+  bookkeeping). The streamed path is reachable only with `ASSISTANT_STREAM=admins|on`, `mode: "plan"` and an SSE `Accept`.
+- The deterministic suite covers every listed behaviour except real auth, RLS and the real RPC. The A1 runtime
+  assumptions are now reproducible.
+
+**Condition:** before `ASSISTANT_STREAM` is set to anything other than off in any environment, one of the alternatives in
+§2 must close the end-to-end gap. Option 3 is the minimum and folds into B1b.
+
+### Remaining production-only checks (owner-run)
+- B1b: a real streamed turn longer than 60 s through Traefik (`gzip-sse` excludes `text/event-stream`; no custom
+  timeouts). Confirm events arrive incrementally and the heartbeat keeps the connection open.
+- B2b: a rolling deploy during an open stream ends `interrupted` and recovers from the history.
+- Real auth, RLS and RPC on the streamed path (if alternative 1 or 2 is not chosen).
+- `assistant.stream` events and the `stream` field in the `[assistant.timing]` lines appear in production logs.
+  Streamed lines are kept apart from the JSON baseline.
+
+### Proposed M2 scope (not implemented)
+- The panel's Assistant client sends `Accept: text/event-stream` for plan turns. It reads with `createStreamDecoder`,
+  shows the status labels, and applies `done.result` through the same code that applies the JSON body today.
+- `error` goes through today's error handling. A stream that ends with no terminal event (`interrupted`) recovers by
+  re-reading the conversation, as today's reload does. A JSON response (anything before `begun`) is handled unchanged.
+- The 11 M2 todos in `route.stream.test.ts` (Stop, ISO) stay out unless the owner adds server-side Stop to M2.
+- No text streaming and no progressive Generative UI.
+
+## 7. Limits (kept on purpose or out of scope)
 
 - No client: the panel (M2) does not read the stream yet, so an owner sees nothing different even when it is on.
 - No Stop, no text streaming, no progressive Generative UI.

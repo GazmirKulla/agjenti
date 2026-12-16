@@ -1999,7 +1999,7 @@
       "exits": {
         "completed": "success",
         "failed": "neutral",
-        "disconnected": "failure"
+        "disconnected": "neutral"
       },
       "emittedBy": [
         "src/app/api/business-assistant/route.ts",

@@ -248,7 +248,9 @@ export const capabilities: Record<string, CapabilitySpec> = {
   "assistant.turn": { agent: "assistant", module: "assistant", label: "Kërkesa e pronarit te Asistenti që u ndërpre", entry: null,
     exits: { interrupted: "failure", read_failed: "failure" }, emittedBy: ["src/lib/business-assistant/persistence.ts"] },
   "assistant.stream": { agent: "assistant", module: "assistant", label: "Përgjigjja e Asistentit me hapat e punës (stream), deri te fundi i saj", entry: null,
-    exits: { completed: "success", failed: "neutral", disconnected: "failure" },
+    // The stream's own delivery, not the turn: a failed turn is judged by its own capabilities, and a disconnect is the owner
+    // leaving (or the proxy cutting; the server cannot tell), so neither counts as a failure here. Read `disconnected` as a share.
+    exits: { completed: "success", failed: "neutral", disconnected: "neutral" },
     emittedBy: ["src/app/api/business-assistant/route.ts", "src/lib/business-assistant/stream-response.ts"] },
   "assistant.configuration_review": { agent: "assistant", module: "assistant", label: "Kontrolli i pavarur para një ndryshimi konfigurimi", entry: null,
     exits: { passed: "success", clarified: "neutral", failed: "failure" }, emittedBy: ["src/lib/business-assistant/configuration-review.ts"] },
