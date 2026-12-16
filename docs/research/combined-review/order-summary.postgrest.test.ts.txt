@@ -1,0 +1,94 @@
+// Disposable review harness (not committed): searchOperations' order summary against a real PostgREST 16.5
+// (max_rows 1000) over a fresh replay of every migration. Local containers only.
+import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
+const head = b64(JSON.stringify({ alg: "HS256", typ: "JWT" })), body = b64(JSON.stringify({ role: "service_role", exp: Math.floor(Date.now() / 1000) + 3600 }));
+process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${process.env.REVIEW_PROXY_PORT}`;
+process.env.SUPABASE_SERVICE_ROLE_KEY = `${head}.${body}.${createHmac("sha256", "local-only-secret-at-least-32-characters-long").update(`${head}.${body}`).digest("base64url")}`;
+vi.mock("@/lib/actions/operations/access", () => ({ operationActor: vi.fn(async () => ({ userId: "u", business: {} })) }));
+
+const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000002", C = "cccccccc-0000-4000-8000-000000000003", D = "dddddddd-0000-4000-8000-000000000004";
+const psql = (sql: string) => execFileSync("docker", ["exec", "-i", "fin-db", "psql", "-X", "-qAt", "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], { input: `set session_replication_role=replica;\n${sql}`, encoding: "utf8" }).trim();
+
+// Every summary page as PostgREST returned it, and a hook that runs between pages.
+let pages: { id: string; status: string; currency: string; total_amount: number | null; created_at: string }[][] = [];
+let between: ((page: number) => void) | null = null;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const response = await realFetch(input, init);
+  const url = String(input instanceof Request ? input.url : input);
+  if (url.includes("select=id%2Cstatus%2Ccurrency")) {
+    const rows = await response.clone().json(); pages.push(rows); between?.(pages.length);
+  }
+  return response;
+}) as typeof fetch;
+
+let searchOperations: typeof import("@/lib/actions/operations/search").searchOperations;
+beforeAll(async () => { ({ searchOperations } = await import("@/lib/actions/operations/search")); });
+const run = async (business: string, input: Record<string, string> = {}) => { pages = []; return searchOperations(business, "u", { kind: "order", ...input }); };
+const expected = (business: string, where: string) => JSON.parse(psql(`select json_build_object('count',count(*),'byCurrency',(select json_object_agg(currency, json_build_object('count',n,'amount',a,'without',w)) from (select currency,count(*) n,round(coalesce(sum(total_amount),0),2) a,count(*) filter (where total_amount is null) w from public.orders where business_id='${business}' and ${where} group by currency) g)) from public.orders where business_id='${business}' and ${where}`));
+const ids = () => pages.flat().map(r => r.id);
+
+describe("order summary over real PostgREST", () => {
+  it("A: 2,503 orders with timestamp ties: every row read once, in a strict order, placed totals equal SQL", async () => {
+    const result = await run(A) as { total: number; summary: Record<string, any> };
+    expect(pages.map(p => p.length)).toEqual([1000, 1000, 503]);
+    expect(new Set(ids()).size).toBe(2503);
+    expect(ids().sort()).toEqual(psql(`select string_agg(id::text, ',' order by id::text) from public.orders where business_id='${A}'`).split(","));
+    const flat = pages.flat();
+    for (let i = 1; i < flat.length; i++) {
+      const [p, q] = [flat[i - 1], flat[i]];
+      expect(p.created_at > q.created_at || p.created_at === q.created_at && p.id > q.id).toBe(true);
+    }
+    const s = result.summary, want = expected(A, "status in ('confirmed','submitted')");
+    expect(result.total).toBe(2503);
+    expect(s).toMatchObject({ counts: "placed", read: 2503, complete: true, counted: want.count });
+    for (const [cur, v] of Object.entries<any>(want.byCurrency)) expect(s.byCurrency[cur]).toEqual({ count: v.count, amount: Number(v.amount), ...(v.without ? { withoutAmount: v.without } : {}) });
+    expect(s.apart).toEqual({ pending_reconciliation: Number(psql(`select count(*) from public.orders where business_id='${A}' and status='pending_reconciliation'`)), not_placed: Number(psql(`select count(*) from public.orders where business_id='${A}' and status in ('draft','failed')`)) });
+    expect(s.partial).toBeUndefined();
+  });
+  it("A: explicit drafts and failed orders stay searchable", async () => {
+    for (const status of ["draft", "failed", "pending_reconciliation"]) {
+      const s = (await run(A, { status }) as any).summary;
+      expect(s).toMatchObject({ counts: status, complete: true, counted: expected(A, `status='${status}'`).count });
+      expect(Object.keys(s.byStatus)).toEqual([status]);
+    }
+  });
+  it("C: exactly 5,000 placed orders are complete", async () => {
+    const r = await run(C) as any;
+    expect(pages.map(p => p.length)).toEqual([1000, 1000, 1000, 1000, 1000]);
+    expect(new Set(ids()).size).toBe(5000);
+    expect(r.summary).toMatchObject({ read: 5000, counted: 5000, complete: true });
+    expect(r.summary.partial).toBeUndefined();
+  });
+  it("D: 5,001 placed orders are partial, and say so in words", async () => {
+    const r = await run(D) as any;
+    expect(r.total).toBe(5001);
+    expect(r.summary).toMatchObject({ read: 5000, counted: 5000, complete: false });
+    expect(r.summary.partial).toMatch(/newest 5000/);
+    expect(ids()).not.toContain(psql(`select id from public.orders where business_id='${D}' order by created_at, id limit 1`));
+  });
+  it("concurrent: a newer order inserted between pages is not read; the summary stays the counted snapshot", async () => {
+    between = page => { if (page === 1) psql(`insert into public.orders(business_id,status,currency,total_amount,created_at,order_number) values('${A}','confirmed','ALL',7,now(),9001)`); };
+    const r = await run(A) as any; between = null;
+    expect(r.summary).toMatchObject({ read: 2503, complete: true });
+    psql(`delete from public.orders where business_id='${A}' and order_number=9001`);
+  });
+  it("concurrent: an older order inserted between pages is read, and the summary is then marked incomplete", async () => {
+    between = page => { if (page === 1) psql(`insert into public.orders(business_id,status,currency,total_amount,created_at,order_number) values('${A}','confirmed','ALL',7,'2020-01-01','9002')`); };
+    const r = await run(A) as any; between = null;
+    expect(r.summary).toMatchObject({ read: 2504, complete: false });
+    psql(`delete from public.orders where business_id='${A}' and order_number=9002`);
+  });
+  it("concurrent: a status change on a row not yet read is counted in its new state while complete stays true (no snapshot)", async () => {
+    const victim = psql(`select id from public.orders where business_id='${A}' and status='draft' order by created_at, id limit 1`);
+    between = page => { if (page === 1) psql(`update public.orders set status='confirmed' where id='${victim}'`); };
+    const before = expected(A, "status in ('confirmed','submitted')").count;
+    const r = await run(A) as any; between = null;
+    expect(r.summary).toMatchObject({ read: 2503, complete: true, counted: before + 1 });
+    psql(`update public.orders set status='draft' where id='${victim}'`);
+  });
+});
