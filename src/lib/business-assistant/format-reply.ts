@@ -1,4 +1,4 @@
-import { blockReply, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
+import { blockReply, NOTICE_RESERVE, SHORT_ANSWER_NOTICE, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { richTextPlain } from "./rich-text";
 import { formattedCaption } from "./parse-reply";
 import { applyCitations } from "./citations";
@@ -19,14 +19,18 @@ export function shownSummary(message: string, turn: ReaderTurn): string {
 
 /** The plain caption is authoritative for history and copy. Data blocks take priority in storage. */
 /** `businessId`: the business the reply belongs to; a composed surface is stored only for it (storableBlocks). */
-export function formatOwnerReply(message: string, dataBlocks: DataBlock[] = [], businessId?: string): { message: string; blocks?: MessageBlock[] } {
-  const rich = formattedCaption(message);
+/** `shortened`: the answer's composed view could not be stored whole, so this message stands in for it; the owner is
+ * told so in a server line after it, which takes its room from the data's text form, never from the message. */
+export function formatOwnerReply(message: string, dataBlocks: DataBlock[] = [], businessId?: string, shortened = false): { message: string; blocks?: MessageBlock[] } {
+  const text = shortened ? `${message}\n\n${SHORT_ANSWER_NOTICE}` : message;
+  const reserve = shortened ? NOTICE_RESERVE : 0;
+  const rich = formattedCaption(text);
   if (rich) {
     const caption = richTextPlain(rich.parts);
-    const reply = blockReply(caption, dataBlocks, businessId);
+    const reply = blockReply(caption, dataBlocks, businessId, reserve);
     const blocks = storableBlocks([rich, ...reply.blocks], businessId);
     if (blocks.length === reply.blocks.length + 1) return { ...reply, blocks };
     return reply;
   }
-  return dataBlocks.length ? blockReply(message, dataBlocks, businessId) : { message };
+  return dataBlocks.length ? blockReply(text, dataBlocks, businessId, reserve) : { message: text };
 }

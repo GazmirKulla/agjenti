@@ -21,6 +21,13 @@ const MARKER = /\s?\[([cq]\d{1,3})\]/g;
  * This checks that a marker names a record read in this turn; it cannot check that the record says what the sentence
  * around it says.
  */
+/** The evidence a text references: the cite markers and quote markers a reader of this turn gave (a quote is the
+ * customer's words, so it is evidence of its own). Markers no reader gave are left out. Formats only, never meaning. */
+export function referencedEvidence(text: string, turn: Pick<ReaderTurn, "citations" | "quotes">): Set<string> {
+  const known = new Set([...turn.citations.values()].map(c => c.marker));
+  return new Set([...text.matchAll(MARKER)].map(m => m[1]).filter(marker => marker.startsWith("q") ? turn.quotes.has(marker) : known.has(marker)));
+}
+
 export function applyCitations(message: string, turn: ReaderTurn, shown: string[] = []):
   { message: string; shown: string[]; block: MetricsBlock | null; cited: number; fabricated: number; quoted: number } {
   const known = new Map([...turn.citations.values()].map(c => [c.marker, c]));

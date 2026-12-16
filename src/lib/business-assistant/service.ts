@@ -59,7 +59,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyPartsBlock } from "./citations";
+import { applyCitations, currencyPartsBlock, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -646,17 +646,26 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // A reply's cite markers become references to records this turn's readers returned; any other marker is removed.
   const composed = reply && proposal.action === "clarify" ? composeReply(planning, proposal) : null;
   let surface = composed?.surface ?? null;
-  const cite = (s: Surface | null) => reply && proposal.action === "clarify"
-    ? applyCitations(result.message, planning.readers, s?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? []) : null;
+  const proseOf = (s: Surface | null) => s?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? [];
+  // A narrative replaces the message only when its prose carries all the evidence the message references. When the
+  // message cites a record or quotes a customer the prose does not, the message stays the answer and the surface
+  // shows the data under it: neither the evidence nor its sources may refer to text the owner is not shown.
+  const proseEvidence = new Set(proseOf(surface).flatMap(t => [...referencedEvidence(t, planning.readers)]));
+  const unshown = surface?.narrative ? [...referencedEvidence(result.message, planning.readers)].filter(m => !proseEvidence.has(m)).length : 0;
+  if (surface && unshown) surface = withoutNarrative(surface);
+  const cite = (s: Surface | null) => reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, proseOf(s)) : null;
   let cited = cite(surface);
   if (surface && cited) { let n = 0; for (const c of surface.components) if (c.type === "prose") c.text = cited.shown[n++]; } // left empty, the stored check drops the surface and the text remains
   // A narrative whose words (customers' quotes included) the stored text cannot hold whole is not shown either, like
-  // any surface that does not validate: the reply keeps its message, which is always shown whole (PROPOSAL_LIMITS).
+  // any surface that does not validate: the reply keeps its message, which is always shown whole (PROPOSAL_LIMITS),
+  // and a server line tells the owner it is the short answer.
+  let shortened = false;
   if (surface?.narrative && !narrativeFits(surface)) {
     trackPresentation(planning, "rejected", "narrative_too_long");
     surface = null;
     cited = cite(null);
-  } else if (surface) trackPresentation(planning, "composed", composed?.completed);
+    shortened = true;
+  } else if (surface) trackPresentation(planning, "composed", [composed?.completed, unshown ? `message_kept:${unshown}` : undefined].filter(Boolean).join(":") || undefined);
   if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
   // What is stored as the reply's text is exactly what the owner sees: a narrative's text form in reading order, each
   // prose component once and whole (blockReply), so the history, copying and other channels cannot say more or less
@@ -667,7 +676,7 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
     ...result,
     ...(reply
       ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };
@@ -716,6 +725,13 @@ function composeReply(planning: Planning, proposal: Proposal): { surface: Surfac
   // completed: the server added parts of a result the composition left out (codes only: how many, and whether the layout fell back).
   // Recorded as composed by finish, once the narrative is known to fit its stored text.
   return { surface: made.surface, ...(made.completed?.length ? { completed: `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` } : {}) };
+}
+
+/** The same surface, shown under the message instead of in place of it. */
+function withoutNarrative(surface: Surface): Surface {
+  const copy = { ...surface };
+  delete copy.narrative;
+  return copy;
 }
 
 /** One assistant.presentation event per answer offered a presentation: composed, declined or rejected. */

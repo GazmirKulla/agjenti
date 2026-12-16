@@ -2,8 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
-import { blockCaption, blockReply, blockText, narrativeFits, parseBlocks, REPLY_TEXT_MAX, type DataBlock, type MessageBlock, type MetricsBlock } from "./blocks";
+import { blockCaption, blockReply, blockText, narrativeFits, parseBlocks, REPLY_TEXT_MAX, SHORT_ANSWER_NOTICE, type DataBlock, type MessageBlock, type MetricsBlock } from "./blocks";
 import { formatOwnerReply, replySummary } from "./format-reply";
+import { referencedEvidence } from "./citations";
 import { modelHistory } from "./persistence-model";
 import { composedSurface } from "@/lib/presentation/composition";
 import { surfaceText } from "@/lib/presentation/text";
@@ -170,5 +171,26 @@ describe("narrative persistence", () => {
     // Before, the narrative was cut from about 3,998 characters beside a large appendix and about 6,000 beside little data.
     expect(rows.map(r => r.beforeWhole)).toEqual([true, true, true, false, false]);
     console.info(JSON.stringify(rows));
+  });
+
+  it("keeps a 3,998-character message whole with the short-answer notice beside the largest appendix", () => {
+    const message = "ë".repeat(3998);
+    const table = narrative(["x"], 60).data.questions;
+    const made = composedSurface({ root: "t", components: [{ id: "t", type: "table", data: "questions", fields: ["name", "note", "asked"], rows: null }] }, { questions: table }, BUSINESS);
+    if (!made.ok) throw new Error("fixture");
+    const out = formatOwnerReply(message, [made.surface, sources(8)], BUSINESS, true);
+    expect(out.message.length).toBeLessThanOrEqual(REPLY_TEXT_MAX);
+    expect(out.message.startsWith(`${message}\n\n${SHORT_ANSWER_NOTICE}\n\n`)).toBe(true);
+    expect(out.message.endsWith("…")).toBe(true); // the data's text form gave the room, marked
+    expect(blockCaption(out.message, out.blocks!)).toBe(`${message}\n\n${SHORT_ANSWER_NOTICE}`);
+    // Without the notice nothing changes.
+    expect(formatOwnerReply(message, [made.surface, sources(8)], BUSINESS).message.startsWith(`${message}\n\n${blockText(made.surface).slice(0, 20)}`)).toBe(true);
+  });
+
+  it("reads which evidence a text references: known cite and quote markers only, in any language", () => {
+    const turn = { citations: new Map([["c1", { marker: "c1" }], ["c2", { marker: "c2" }]]), quotes: new Map([["q1", { text: "…", cite: "c2" }]]) } as never;
+    expect([...referencedEvidence("Dërgesa vonohet [c1] dhe një klient shkruan [q1]. Fabricated [c9] [q7].", turn)].sort()).toEqual(["c1", "q1"]);
+    expect([...referencedEvidence("顧客は配送について質問しています [c2]", turn)]).toEqual(["c2"]);
+    expect(referencedEvidence("Pa burime.", turn).size).toBe(0);
   });
 });

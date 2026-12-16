@@ -137,11 +137,16 @@ export function blockText(block: MessageBlock): string {
 }
 
 /** Keep a bounded text rendering for history, copying, and clients without block support. */
-function textAppendix(blocks: DataBlock[]) {
+function textAppendix(blocks: DataBlock[], max = APPENDIX_TEXT) {
   const text = blocks.map(blockText).join("\n\n");
   if (!text) return "";
-  return "\n\n" + (text.length <= APPENDIX_TEXT ? text : text.slice(0, APPENDIX_TEXT - 1) + "…");
+  return "\n\n" + (text.length <= max ? text : text.slice(0, max - 1) + "…");
 }
+
+/** Server text after a reply whose composed view could not be stored whole (service.ts finish, narrative_too_long). */
+export const SHORT_ANSWER_NOTICE = "Pamja e plotë e kësaj përgjigjeje ishte shumë e gjatë për t’u shfaqur; kjo është përgjigjja e shkurtër.";
+/** The room a notice takes from the data's text form, so the summary it follows is still kept whole. */
+export const NOTICE_RESERVE = SHORT_ANSWER_NOTICE.length + 2;
 
 /**
  * A composed narrative is the whole answer: the panel shows it in place of the message text (message-blocks.tsx).
@@ -192,11 +197,12 @@ function narrativeReply(surface: SurfaceBlock, blocks: DataBlock[]) {
   return text.length <= REPLY_TEXT_MAX ? text : text.slice(0, REPLY_TEXT_MAX - 1) + "…";
 }
 
-export function blockReply(summary: string, raw: unknown, businessId?: string) {
+/** `reserve`: characters of the appendix budget given to the summary (a notice appended to it, NOTICE_RESERVE). */
+export function blockReply(summary: string, raw: unknown, businessId?: string, reserve = 0) {
   const blocks = storableBlocks(raw, businessId).filter(block => block.type !== "rich_text");
   const narrative = narrativeOf(blocks);
   if (narrative) return { message: narrativeReply(narrative, blocks), blocks };
-  const appendix = textAppendix(blocks);
+  const appendix = textAppendix(blocks, APPENDIX_TEXT - reserve);
   return { message: summary.slice(0, REPLY_TEXT_MAX - appendix.length) + appendix, blocks };
 }
 
@@ -206,6 +212,8 @@ export function blockCaption(content: string, blocks: MessageBlock[]) {
   const data = blocks.filter(block => block.type !== "rich_text");
   const narrative = narrativeOf(data);
   if (narrative) return content === narrativeReply(narrative, data) ? "" : content;
-  const appendix = textAppendix(data);
-  return appendix && content.endsWith(appendix) ? content.slice(0, -appendix.length) : content;
+  // A reply with the short-answer notice stored a shorter appendix (blockReply reserve).
+  for (const appendix of [textAppendix(data), textAppendix(data, APPENDIX_TEXT - NOTICE_RESERVE)])
+    if (appendix && content.endsWith(appendix)) return content.slice(0, -appendix.length);
+  return content;
 }

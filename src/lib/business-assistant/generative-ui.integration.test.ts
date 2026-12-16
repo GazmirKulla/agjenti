@@ -64,6 +64,7 @@ vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
 vi.mock("@/lib/couriers/shipments", () => ({ readShipment: m.readShipment }));
 
 import { planRequest } from "./service";
+import { blockCaption, SHORT_ANSWER_NOTICE } from "./blocks";
 import { signQuery } from "./interaction-descriptor";
 import type { Access } from "./ticket";
 
@@ -183,6 +184,28 @@ it("does not show a narrative the stored text cannot hold whole: the reply keeps
   expect(result.message).not.toContain("Vëzhgimi");
   const presentation = m.events.mock.calls.flat(2).filter((e: { capability?: string }) => e.capability === "assistant.presentation");
   expect(presentation).toEqual([expect.objectContaining({ point: "rejected", reason: "narrative_too_long" })]);
+  // The owner is told the fuller view was dropped; the sources are the message's own.
+  expect(result.message).toContain(`Porosia është në rregull [1].\n\n${SHORT_ANSWER_NOTICE}`);
+  expect(result.message).toContain("Burimet\n1. Porosia #1060");
+  expect(result.message.length).toBeLessThanOrEqual(12000);
+});
+
+it("keeps the message as the answer when it references evidence the composed prose leaves out (Case A/B shape)", async () => {
+  // Production, Zana Store 2026-12-16: the prose was one sentence, the message cited records it never showed.
+  const thin = { root: "root", components: [
+    { id: "root", type: "stack", direction: "vertical", children: ["p1", "items"] },
+    { id: "p1", type: "prose", text: "Ja artikujt e porosisë." },
+    { id: "items", type: "table", data: "order1060_items", fields: ["product", "quantity"], rows: null }] };
+  const result = await composed(thin);
+  const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean };
+  expect(surface).toBeDefined();
+  expect(surface.narrative).toBeUndefined(); // shown under the message, not in place of it
+  expect(result.message.startsWith("Porosia është në rregull [1].\n\n")).toBe(true);
+  expect(result.message).toContain("Ja artikujt e porosisë.");
+  expect(result.message).toContain("Burimet\n1. Porosia #1060");
+  const caption = blockCaption(result.message, result.blocks!);
+  expect(caption).toBe("Porosia është në rregull [1].");
+  expect(m.events.mock.calls.flat(2)).toContainEqual(expect.objectContaining({ capability: "assistant.presentation", point: "composed", reason: "message_kept:1" }));
 });
 
 it("keeps the reply as text when the model declines, binds an offer it was not given, or the business has surfaces off", async () => {
