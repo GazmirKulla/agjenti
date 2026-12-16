@@ -6,7 +6,7 @@ import { DELIVERY_FIELDS } from "@/lib/fulfillment/model";
 
 type Context = { params: Promise<{ id: string; conversationId: string }> };
 
-/** The business's delivery methods for the staff's order from this conversation (web panel). */
+/** The business's delivery methods for the staff's order from this conversation (web panel and native app). */
 export async function GET(request: Request, context: Context) {
   const { id: businessId, conversationId } = await context.params;
   if (!isTransportId(conversationId)) return NextResponse.json({ error: "Biseda nuk u gjet." }, { status: 404 });
@@ -32,7 +32,9 @@ export async function POST(request: Request, context: Context) {
     const quote = await quoteManualDelivery({ businessId, conversationId, lines, methodId, fields,
       currency: typeof body?.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : null,
       zoneId: optionalId(body?.zoneId), paymentId: optionalId(body?.paymentId) });
-    return NextResponse.json(quote, { status: quote.ok ? 200 : 422 });
+    // A fee that cannot be counted (a field missing, a place to choose) is the quote's answer, not a failed request:
+    // the app reads its places from the body.
+    return NextResponse.json(quote);
   } catch {
     return NextResponse.json({ ok: false, error: "Tarifa nuk u llogarit. Provo përsëri." }, { status: 500 });
   }
