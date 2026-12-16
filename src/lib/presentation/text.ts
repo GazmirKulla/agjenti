@@ -57,12 +57,12 @@ function entityLine(d: DatasetOf<"records">, row: DatasetOf<"records">["rows"][n
   return `${head || "Pa emër"}${state}${facts ? ` — ${facts}` : ""}`;
 }
 
-function componentText(component: Component, surface: Surface, out: string[], go: (id: string) => void) {
+function componentText(component: Component, surface: Surface, out: string[], go: (id: string) => void, words: Map<number, "heading" | "prose">) {
   const data = "data" in component ? surface.data[component.data] : undefined;
   switch (component.type) {
     case "stack": case "grid": return component.children.forEach(go);
-    case "section": if (component.heading) out.push(component.heading); return component.children.forEach(go);
-    case "prose": return void out.push(component.text);
+    case "section": if (component.heading) words.set(out.push(component.heading) - 1, "heading"); return component.children.forEach(go);
+    case "prose": return void words.set(out.push(component.text) - 1, "prose");
     case "metric": {
       const d = data as DatasetOf<"scalar">;
       const delta = component.delta ? formatChange(change(d.value, d.previous)) : null;
@@ -186,14 +186,27 @@ function componentText(component: Component, surface: Surface, out: string[], go
   }
 }
 
-/** Plain lines in reading order. The surface must have passed readSurface. */
-export function surfaceText(surface: Surface): string {
+/** One line of a surface's text form. `narrative`: the model's words (prose, a section heading) or the partial-data
+ * notice, which a stored narrative reply keeps whole; every other line is the text form of data the blocks hold. */
+export type SurfaceLine = { text: string; narrative: boolean; prose?: true };
+
+/** The surface's lines in reading order, uncut. The surface must have passed readSurface. */
+export function surfaceLines(surface: Surface): SurfaceLine[] {
   const byId = new Map(surface.components.map(c => [c.id, c]));
   const out: string[] = [];
-  const go = (id: string) => { const component = byId.get(id); if (component) componentText(component, surface, out, go); };
+  const words = new Map<number, "heading" | "prose">();
+  const go = (id: string) => { const component = byId.get(id); if (component) componentText(component, surface, out, go, words); };
   go(surface.root);
+  const lines: SurfaceLine[] = out.map((text, i) => !words.has(i) ? { text, narrative: false }
+    : { text, narrative: true, ...(words.get(i) === "prose" ? { prose: true as const } : {}) });
   // As the panel's source line says it.
-  if (Object.values(surface.data).some(d => d.provenance.partial)) out.push("Të dhëna të paplota.");
+  if (Object.values(surface.data).some(d => d.provenance.partial)) lines.push({ text: "Të dhëna të paplota.", narrative: true });
+  return lines;
+}
+
+/** Plain lines in reading order. The surface must have passed readSurface. */
+export function surfaceText(surface: Surface): string {
+  const out = surfaceLines(surface).map(line => line.text);
   // Cut only between lines, never inside a value, and say that something was left out.
   let text = "";
   for (const line of out) {

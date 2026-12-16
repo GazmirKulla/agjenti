@@ -39,7 +39,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import type { DataBlock, MessageBlock } from "./blocks";
+import { narrativeFits, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, shownSummary } from "./format-reply";
 import OpenAI from "@/lib/ai/openai";
 import { randomUUID } from "node:crypto";
@@ -59,7 +59,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyPartsBlock } from "./citations";
+import { applyCitations, currencyPartsBlock, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -274,7 +274,7 @@ type Planning = {
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
  * sent only on attempts that offer datasets.
  */
-const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read: a value over time (series) reads best as a chart; a ranking as ranked bars (plot) or, with several fields, a table; two to four records compared on the same fields as a comparison; parts of a whole as a status; several related totals as metrics side by side; an order's path as a timeline; secondary detail in a collapsed section. "
+export const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read: a value over time (series) reads best as a chart; a ranking as ranked bars (plot) or, with several fields, a table; two to four records compared on the same fields as a comparison; parts of a whole as a status; several related totals as metrics side by side; an order's path as a timeline; secondary detail in a collapsed section. "
   + "Parts whose split is exclusive may be a donut (slices with shares); parts that overlap have no total: show them as a status or ranking and never as one whole. "
   + "Records of products, customers or orders can be entity cards: a collection (carousel to browse a few with photos, grid for many, list when compact) or one record in detail (entity) when the question is about that record. "
   + "A checklist shows defined steps and progress how many are done; a suggestion is not a step, and nothing is done unless the data marks it done. A diagram's origin says whether it is the business's published process or only an illustration: say which. "
@@ -282,7 +282,7 @@ const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read:
   + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
-  + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
+  + "A composed surface replaces your message only when its prose components carry everything the message says (every explanation, caveat, cite and quote marker), in reading order around the data they explain; otherwise the message is shown with the surface under it. message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows. "
   + "A calculation dataset is shown with a calculator (the owner changes its editable inputs; its formula is the server's), a form dataset with a form (the owner fills it, then sees the change before confirming): place them only when offered, next to the prose that explains them, and never present a hypothetical result as the business's figure.";
 
@@ -644,20 +644,40 @@ function searchDiagnostic(planning: Planning, raw: unknown): string {
 function finish(planning: Planning, proposal: Proposal, result: PlanResult): PlanResult {
   const reply = result.message === proposal.message && !result.saved;
   // A reply's cite markers become references to records this turn's readers returned; any other marker is removed.
-  const surface = reply && proposal.action === "clarify" ? composeReply(planning, proposal) : null;
-  const prose = surface?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? [];
-  const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, prose) : null;
-  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
+  const composed = reply && proposal.action === "clarify" ? composeReply(planning, proposal) : null;
+  let surface = composed?.surface ?? null;
+  const proseOf = (s: Surface | null) => s?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? [];
+  // A narrative replaces the message only when its prose carries all the evidence the message references. When the
+  // message cites a record or quotes a customer the prose does not, the message stays the answer and the surface
+  // shows the data under it: neither the evidence nor its sources may refer to text the owner is not shown.
+  const proseEvidence = new Set(proseOf(surface).flatMap(t => [...referencedEvidence(t, planning.readers)]));
+  const unshown = surface?.narrative ? [...referencedEvidence(result.message, planning.readers)].filter(m => !proseEvidence.has(m)).length : 0;
+  if (surface && unshown) surface = withoutNarrative(surface);
+  const cite = (s: Surface | null) => reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, proseOf(s)) : null;
+  let cited = cite(surface);
   if (surface && cited) { let n = 0; for (const c of surface.components) if (c.type === "prose") c.text = cited.shown[n++]; } // left empty, the stored check drops the surface and the text remains
-  // What is stored as the reply's text is exactly the prose the owner sees (the data follows as its text form), so the
-  // history, copying and other channels cannot say more or less than the screen. The model's separate message is
-  // only the answer when there is no surface.
+  // A narrative whose words (customers' quotes included) the stored text cannot hold whole is not shown either, like
+  // any surface that does not validate: the reply keeps its message, which is always shown whole (PROPOSAL_LIMITS),
+  // and a server line tells the owner it is the short answer.
+  let shortened = false;
+  if (surface?.narrative && !narrativeFits(surface)) {
+    trackPresentation(planning, "rejected", "narrative_too_long");
+    surface = null;
+    cited = cite(null);
+    shortened = true;
+  } else if (surface) trackPresentation(planning, "composed", composedReason(composed?.completed, unshown,
+    surface.narrative && cited ? { message: cited.message.length, prose: cited.shown.join("\n\n").length } : null));
+  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
+  // What is stored as the reply's text is exactly what the owner sees: a narrative's text form in reading order, each
+  // prose component once and whole (blockReply), so the history, copying and other channels cannot say more or less
+  // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
+  // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
   return {
     ...result,
     ...(reply
       ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId) : {}),
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };
@@ -690,11 +710,10 @@ function currencyParts(planning: Planning, surface: Surface | null) {
   return block ? [block] : [];
 }
 
-function composeReply(planning: Planning, proposal: Proposal): Surface | null {
+function composeReply(planning: Planning, proposal: Proposal): { surface: Surface; completed?: string } | null {
   const raw = (proposal as { presentation?: unknown }).presentation;
   if (!planning.offered?.length) return null;
-  const track = (point: "composed" | "declined" | "rejected", reason?: string) => (planning.presentation = point, void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
-    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
+  const track = (point: "declined" | "rejected", reason?: string) => trackPresentation(planning, point, reason);
   if (raw === null || raw === undefined) { track("declined"); return null; }
   // Phase 3: the signed query of each analytics dataset, so a control the model chose can read it again (off unless enabled).
   const queries = Object.fromEntries(Object.entries(planning.readers.queries).flatMap(([id, q]) => {
@@ -705,8 +724,36 @@ function composeReply(planning: Planning, proposal: Proposal): Surface | null {
   if (!made.ok) { // The first issue and where it is (a component path, never text), in the event's code alphabet.
     track("rejected", [made.issues[0].code, made.issues[0].at].filter(Boolean).join(":").replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80)); return null; }
   // completed: the server added parts of a result the composition left out (codes only: how many, and whether the layout fell back).
-  track("composed", made.completed?.length ? `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` : undefined);
-  return made.surface;
+  // Recorded as composed by finish, once the narrative is known to fit its stored text.
+  return { surface: made.surface, ...(made.completed?.length ? { completed: `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` } : {}) };
+}
+
+/**
+ * The reason of a composed answer (assistant.presentation, event code alphabet, ≤ 80 or the event stores "other"):
+ * completed:<n>[:fallback] when the server completed the layout, message_kept:<n> when the message stayed the answer,
+ * replaced:<message>:<prose> when the narrative replaced it, as the lengths in characters of the message and of the
+ * prose the owner reads (citations resolved). Numbers only, never text. A large gap is a signal to look at, not proof
+ * that anything was lost: prose can say the same in fewer words, or leave out what the data beside it shows.
+ */
+export function composedReason(completed: string | undefined, kept: number, replaced: { message: number; prose: number } | null) {
+  const parts = [completed, kept ? `message_kept:${kept}` : undefined, replaced ? `replaced:${replaced.message}:${replaced.prose}` : undefined].filter(Boolean);
+  const reason = parts.join(":");
+  // By construction at most ~45 (lengths ≤ 5 digits); kept within the bound rather than lost as "other" if that changes.
+  return (reason.length <= 80 ? reason : parts.slice(0, -1).join(":")) || undefined;
+}
+
+/** The same surface, shown under the message instead of in place of it. */
+function withoutNarrative(surface: Surface): Surface {
+  const copy = { ...surface };
+  delete copy.narrative;
+  return copy;
+}
+
+/** One assistant.presentation event per answer offered a presentation: composed, declined or rejected. */
+function trackPresentation(planning: Planning, point: "composed" | "declined" | "rejected", reason?: string) {
+  planning.presentation = point;
+  void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
+    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]);
 }
 
 // The configuration review asked a question: the owner gets it as a reply, nothing is prepared or changed.
