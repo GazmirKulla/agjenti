@@ -63,6 +63,11 @@ Agjenti i klientit provohet dhe ndreqet vetëm sipas grupeve të testimit (Platf
 - Masat e panelit (tekst, butona, fusha, kërkime, filtra, karta, tabela, miniatura) vijnë nga tokenat `--ui-*` te `src/components/dashboard/workspace-standard.css`. Përdor tokenat; mos fut numra të rinj. Nëse duhet një masë e re, shtoje fillimisht si token atje.
 - Përdor elementet e përbashkëta (`.btn`, `.field`, `.record-search`, `.data-table`, `SettingsCard`/`SettingsRow`, kontrolli i segmentuar, `PageHeading`) në vend të stileve për një faqe të vetme. Desktopi është kompakt; në celular kontrollet mbeten 44px.
 
+## Hostimi (Coolify në serverin tonë)
+- Agjenti.app, Supabase e tij, agjenti-test dhe Zana Store (zana-store.com me Supabase-n e vet te `db.zana-store.com`) punojnë në një server tonin, të menaxhuar me Coolify te `https://coolify.agjenti.app` (IP 2.24.151.54, DNS në Cloudflare, proxy Traefik). Nuk përdoren Vercel, Supabase Cloud apo databaza të jashtme; mos sugjero komanda, panele apo diagnoza të tyre.
+- Publikimi bëhet nga Coolify kur dega `main` merr push (rreth 5–8 minuta); log-et, metrikat dhe proxy-ja shihen te Coolify.
+- Kur faqja ose databaza nuk përgjigjet, kontrollo fillimisht serverin (lidhja TCP, Traefik, kontejnerët te Coolify) para kodit. Mos rinis shërbime në prodhim pa konfirmim.
+
 ## Databaza (Supabase në serverin tonë)
 - Supabase punon në serverin tonë te `https://db.agjenti.app`, jo në Supabase Cloud. `SUPABASE_ACCESS_TOKEN`, `supabase db push` dhe Supabase MCP nuk vlejnë; porta e databazës nuk është publike.
 - SQL ekzekutohet direkt me HTTPS dhe çelësin service nga `.env.local`: `POST $NEXT_PUBLIC_SUPABASE_URL/pg/query` me headerat `apikey` dhe `Authorization: Bearer` = `SUPABASE_SERVICE_ROLE_KEY` dhe trupin `{"query":"select ..."}`. Përgjigjja është një listë JSON me rreshtat.
