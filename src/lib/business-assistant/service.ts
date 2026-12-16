@@ -70,6 +70,7 @@ import { formSurface } from "./action-datasets";
 import type { CalculationDescriptor } from "./calculation-reader";
 import type { Surface } from "@/lib/presentation/protocol";
 import { assistantDisplay } from "./report-surface";
+import type { ReaderSwitches } from "./reader-contracts";
 import {
   actions,
   fields,
@@ -257,6 +258,8 @@ type Planning = {
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
+  /** The per-business reader switches as read with the display row (null: unreadable), for the planner's reader catalog. */
+  switches?: ReaderSwitches;
   /** The verified view of an earlier answer the owner changed (Phase 3): its checked analytics arguments, no values. */
   activeView?: Record<string, unknown>;
 };
@@ -495,7 +498,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         timezone: planning.timezone,
         data: context,
         // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
-        readers: readerCatalog(access),
+        readers: readerCatalog(access, planning.switches ?? null),
         // The changed view is given as activeView, next to the request, and as the last event of the history, once
         // verified; its signed query never reaches the model. As a field alone it lost to the earlier answer in the history
         // and the recovered plan (live at Zana Store, 2026-12-12).
@@ -958,6 +961,7 @@ export async function planRequest(
     surfaces: false };
   const display = await assistantDisplay(createServiceSupabase(), access.businessId);
   planning.surfaces = display.surfaces;
+  planning.switches = display.switches;
   // Dates and read times of the datasets in the business's zone (the turn's planning zone follows the calendar).
   planning.readers.timezone = display.timezone;
   const client = new OpenAI({

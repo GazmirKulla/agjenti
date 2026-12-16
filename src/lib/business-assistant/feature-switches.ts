@@ -45,7 +45,7 @@ export const featureGroups: Record<FeatureGroup, { title: string; description: s
 export const features: Record<AgentFeature, FeatureInfo> = {
   attention_detectors: {
     group: "notices", control: "kinds", title: "Ndjekja e rasteve",
-    summary: "Çdo ditë gjen klientë pa përgjigje, të interesuar pa vazhdim dhe porosi të ngecura.",
+    summary: "Çdo ditë gjen klientë pa përgjigje dhe porosi të ngecura.",
     does: "Çdo ditë kontrollon bisedat dhe porositë dhe ia tregon pronarit rastet që kërkojnë vëmendje, deri në 5 në ditë. Zgjidh cilat lloje rastesh ndiqen.",
     shows: "Te Kreu dhe Aktiviteti i pronarit.",
     price: "Pa AI", paid: false, cost: "Pa kosto: rregulla të përcaktuara, pa model.",

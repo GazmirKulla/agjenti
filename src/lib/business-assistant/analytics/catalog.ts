@@ -9,10 +9,11 @@
  * payment collected, fulfilment or realized revenue. The two concepts with no authoritative record are listed as
  * unavailable, so a question about them gets an honest "not recorded" instead of a proxy.
  *
- * Step 1c (§19.20) adds what customers ask and show interest in, kept apart from what they order: customers who asked
- * each unanswered question, and customers who showed buying interest (the customer agent's reading). Interest is never
- * a sale, a customer is counted once however many messages, and the product a customer asked about is not recorded, so
- * product interest and interest-to-order conversion per product are unavailable rather than estimated.
+ * Step 1c (§19.20) adds what customers ask, kept apart from what they order: customers who asked each unanswered
+ * question. Customers' buying interest (interest.customers, read from the lead status) was removed with the leads on
+ * 2026-12-12 (20261221130000_drop_leads). Product interest is recorded by evidence class (products.presented,
+ * referenced, requested); none is a sale, a customer is counted once however many messages, and a product only named in
+ * words and interest-to-order conversion are unavailable rather than estimated.
  *
  * No server code: reader-contracts.ts imports the keys for the argument contract, which the client can import.
  */
@@ -207,6 +208,12 @@ export const METRICS = {
 } as const satisfies Record<string, MetricDef>;
 
 export type MetricKey = keyof typeof METRICS;
+/**
+ * Metrics whose records began after the business joined (a platform record introduced later: coveredFrom in the
+ * assistant_analytics SQL), so a period before them reads as unknown coverage, never zero. The planner's catalog marks
+ * them (history starts_after_business); the reader's coverage says from when.
+ */
+export const RECORDED_AFTER_BUSINESS: ReadonlySet<MetricKey> = new Set<MetricKey>(["questions.asked", "questions.customers", "products.presented", "products.referenced", "products.requested"]);
 export const METRIC_KEYS = Object.keys(METRICS) as [MetricKey, ...MetricKey[]];
 export const metricDef = (key: MetricKey): MetricDef => METRICS[key];
 export const isAvailable = (def: MetricDef): def is AvailableMetric => def.status === "available";

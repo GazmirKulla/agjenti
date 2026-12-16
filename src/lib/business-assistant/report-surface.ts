@@ -13,6 +13,7 @@ import { SURFACE_VERSION, type Surface } from "@/lib/presentation/protocol";
 import { readSurface } from "@/lib/presentation/validate";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { albanianDate } from "@/lib/dates/albanian-date";
+import { READER_SWITCHES, type ReaderSwitches } from "./reader-contracts";
 
 /** Whether this business sees report surfaces. A failed read, or a database without the migration (no column),
  * reads as off: the reply keeps the plain chart. */
@@ -27,12 +28,14 @@ export async function surfacesEnabled(db: SupabaseClient, businessId: string): P
  * (assistant_analytics) and the business's own time zone. A failed read is everything off and no time zone: the
  * Assistant then keeps today's replies and the panel never guesses a zone.
  */
-export async function assistantDisplay(db: SupabaseClient, businessId: string): Promise<{ surfaces: boolean; analytics: boolean; timezone?: string }> {
-  const read = await Promise.resolve().then(() => db.from("businesses").select("assistant_surfaces,assistant_analytics,timezone").eq("id", businessId).maybeSingle())
+export async function assistantDisplay(db: SupabaseClient, businessId: string): Promise<{ surfaces: boolean; analytics: boolean; timezone?: string; switches: ReaderSwitches }> {
+  // The reader switches come with the same row, so the planner's catalog says which sources are on without another read.
+  const read = await Promise.resolve().then(() => db.from("businesses").select(["assistant_surfaces", "timezone", ...READER_SWITCHES].join(",")).eq("id", businessId).maybeSingle())
     .catch(() => null);
-  const row = !!read && !read.error ? read.data as { assistant_surfaces?: unknown; assistant_analytics?: unknown; timezone?: unknown } | null : null;
+  const row = !!read && !read.error ? read.data as Record<string, unknown> | null : null;
   return { surfaces: row?.assistant_surfaces === true, analytics: row?.assistant_analytics === true,
-    ...(typeof row?.timezone === "string" && row.timezone ? { timezone: row.timezone } : {}) };
+    ...(typeof row?.timezone === "string" && row.timezone ? { timezone: row.timezone } : {}),
+    switches: row ? Object.fromEntries(READER_SWITCHES.map(key => [key, row[key] === true])) as NonNullable<ReaderSwitches> : null };
 }
 
 /**

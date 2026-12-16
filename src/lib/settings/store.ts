@@ -29,7 +29,8 @@ async function ownerOnly(businessId: string, userId: string) {
   return data?.role === "owner" || await isPlatformAdmin(userId);
 }
 /** Delivery and payment (Porositë → Cilësimet → Dorëzimi dhe pagesa): the whole configuration, owner only. */
-export async function storeFulfillment(businessId: string, userId: string, raw: unknown): Promise<{ error: string } | { success: string }> {
+/** expectedRevision: only for a change prepared from a read (the Assistant); the settings page saves without it. */
+export async function storeFulfillment(businessId: string, userId: string, raw: unknown, expectedRevision?: string): Promise<{ error: string } | { success: string }> {
   if (!await ownerOnly(businessId, userId)) return { error: "Vetëm pronari i ndryshon dorëzimin dhe pagesat." };
   const invalid = fulfillmentConfigError(raw);
   if (invalid) return { error: fulfillmentErrors[invalid] ?? "Konfigurimi nuk është i vlefshëm." };
@@ -41,7 +42,7 @@ export async function storeFulfillment(businessId: string, userId: string, raw: 
     if (fromWebsite(await readFulfillmentConfig(businessId))) return { error: fulfillmentErrors.fulfillment_from_website };
   }
   catch { return { error: "Dorëzimi dhe pagesat nuk u lexuan. Provo përsëri." }; }
-  try { await saveFulfillmentConfig(businessId, raw as FulfillmentConfig); }
+  try { await saveFulfillmentConfig(businessId, raw as FulfillmentConfig, expectedRevision); }
   catch (error) { return { error: fulfillmentErrors[error instanceof Error ? error.message : ""] ?? "Dorëzimi dhe pagesat nuk u ruajtën." }; }
   return { success: "Dorëzimi dhe pagesat u ruajtën. Vlejnë për porositë dhe përgjigjet e reja." };
 }
@@ -50,6 +51,7 @@ const fulfillmentErrors: Record<string, string> = {
   duplicate_label: "Dy mënyra ose dy pagesa kanë të njëjtin emër.", invalid_fulfillment_method: "Kontrollo mënyrat: lloji, emri, afati dhe shënimet.",
   invalid_fee: "Tarifa duhet të jetë një shumë jo negative.", invalid_fulfillment_field: "Një fushë e dorëzimit është e panjohur ose e përsëritur.",
   fulfillment_from_website: "Dorëzimi dhe pagesat vijnë nga webi i biznesit: ndryshohen atje dhe përditësohen këtu me sinkronizimin e katalogut.",
+  fulfillment_revision_changed: "Dorëzimi dhe pagesat ndryshuan ndërkohë nga një ruajtje tjetër. Lexoji përsëri: asgjë nuk u ndryshua.",
   fulfillment_zones_required: "Një mënyrë me zona ka nevojë për të paktën një zonë.", invalid_zone: "Kontrollo zonat: emri, tarifa dhe vetëm një «të tjera».",
   location_city_required: "Tarifa sipas vendit të klientit kërkon qytetin e klientit si fushë të detyrueshme.",
   origin_place_required: "Shto qytetin e biznesit te Agjenti → Biznesi → Vendndodhja: tarifat sipas vendit të klientit llogariten prej tij.",
