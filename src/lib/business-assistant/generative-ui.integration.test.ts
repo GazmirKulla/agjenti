@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Generative UI on the planner path (harness from readers.integration.test.ts). Step 1a, the whole planner path: a scripted model output goes through readProposal, the reader's own argument
@@ -118,13 +118,13 @@ const composition = (marker: string) => ({ root: "root", components: [
   { id: "items", type: "table", data: "order1060_items", fields: ["product", "quantity"], rows: null },
   { id: "p2", type: "prose", text: "Rruga e saj deri tani:" },
   { id: "path", type: "timeline", data: "order1060_timeline" }] });
-async function composed(presentation: unknown, who = access()) {
+async function composed(presentation: unknown, who = access(), message = "Porosia është në rregull [c1].") {
   m.model.mockReset();
   // One recorded change, so the order has a path of more than one step.
   m.tables.order_changes = [{ business_id: BUSINESS, order_id: ORDER, source: "owner", status: "applied", changes: { notes: "x" }, created_at: "2026-12-10T11:40:00Z" }];
   m.model.mockResolvedValueOnce(search("order_detail", { order_number: "1060" }))
-    .mockResolvedValueOnce({ ...answer("Porosia është në rregull [c1]."), output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null,
-      action: "clarify", changes: [], message: "Porosia është në rregull [c1].", presentation }) });
+    .mockResolvedValueOnce({ ...answer(message), output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null,
+      action: "clarify", changes: [], message, presentation }) });
   return planRequest(who, "Ku është porosia 1060?", []);
 }
 
@@ -210,6 +210,66 @@ it("keeps the message as the answer when it references evidence the composed pro
   const caption = blockCaption(result.message, result.blocks!);
   expect(caption).toBe("Porosia është në rregull [1].");
   expect(m.events.mock.calls.flat(2)).toContainEqual(expect.objectContaining({ capability: "assistant.presentation", point: "composed", reason: "message_kept:1" }));
+});
+
+describe("a narrative never shows less than the message it would replace", () => {
+  const presentationEvents = () => m.events.mock.calls.flat(2).filter((e: { capability?: string }) => e.capability === "assistant.presentation");
+  // Production, Zana Store 2026-12-16 19:01 (replaced:3998:351): a seven-day plan asked for, a 3,998-character message
+  // citing nothing, and a 351-character narrative (a baseline sentence, a product view, a measurement sentence).
+  const plan = (() => {
+    const day = (d: number) => `Dita ${d}: veprimi ${d}, me prioritet ${d < 3 ? "të lartë" : "mesatar"}; evidenca: zbulimi nga bisedat; matja: porositë e javës krahasuar me javën e kaluar.`;
+    let text = "Plani për shtatë ditët e ardhshme:\n\n" + [1, 2, 3, 4, 5, 6, 7].map(day).join("\n");
+    while (text.length < 3998) text += " Shënim.".slice(0, 3998 - text.length);
+    return text;
+  })();
+  const thin = (intro: string, closing: string) => ({ root: "root", components: [
+    { id: "root", type: "stack", direction: "vertical", children: ["intro", "items", "measure"] },
+    { id: "intro", type: "prose", text: intro },
+    { id: "items", type: "table", data: "order1060_items", fields: ["product", "quantity"], rows: null },
+    { id: "measure", type: "section", heading: "Si do ta vlerësosh javën", children: ["closing"] },
+    { id: "closing", type: "prose", text: closing }] });
+  const intro = "Baza e periudhës: artikujt e porosisë më poshtë. Kjo është bazë krahasimi, jo provë e shkakësisë, dhe nuk tregon ende se cili veprim do të funksionojë më mirë gjatë javës. Matja bëhet në fund të javës, po.";
+  const closing = "Krahaso porositë dhe njësitë sipas produktit në fund të javës. Pyetjet e klientëve maten veçmas dhe nuk provojnë lidhje ose shkakësi me shitjet.";
+
+  it("keeps a 3,998-character message whole when a 351-character narrative would replace it (replaced:3998:351)", async () => {
+    expect(plan.length).toBe(3998);
+    expect(`${intro}\n\n${closing}`.length).toBe(351);
+    const result = await composed(thin(intro, closing), access(), plan);
+    const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean };
+    expect(surface).toBeDefined(); // the data view is still shown, under the message
+    expect(surface.narrative).toBeUndefined();
+    // The answer is the model's message, whole: history, copy, recovery and the next turn's context read this text.
+    expect(result.message.startsWith(plan)).toBe(true);
+    expect(result.message.length).toBeLessThanOrEqual(12000);
+    expect(blockCaption(result.message, result.blocks!)).toBe(plan);
+    for (const d of [1, 7]) expect(result.message).toContain(`Dita ${d}: veprimi ${d}`);
+    const [event] = presentationEvents();
+    expect(event).toMatchObject({ point: "composed", reason: expect.stringMatching(/^message_longer:3998:\d+$/) });
+    const [, message, narrative] = (event.reason as string).split(":").map(Number);
+    expect(narrative).toBeLessThan(message);
+    expect(event.reason).not.toContain("replaced");
+  });
+
+  it("still lets a concise narrative replace a shorter message (legitimate presentation)", async () => {
+    const result = await composed(thin(intro, closing), access(), "Porosia është në rregull dhe artikujt janë më poshtë.");
+    expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBe(true);
+    expect(result.message).toContain(intro);
+    expect(result.message).not.toContain("Porosia është në rregull dhe artikujt");
+    expect(presentationEvents()).toEqual([expect.objectContaining({ point: "composed", reason: expect.stringMatching(/^replaced:\d+:351$/) })]);
+  });
+
+  it("counts the data lines the narrative shows: a message longer than its prose but not than its whole view is replaced", async () => {
+    const message = "x".repeat(360); // longer than the 351 characters of prose, shorter than the prose with its table lines
+    const result = await composed(thin(intro, closing), access(), message);
+    expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBe(true);
+    expect(presentationEvents()).toEqual([expect.objectContaining({ reason: "replaced:360:351" })]);
+  });
+
+  it("keeps the citation guard first: a cited message the prose leaves out is kept as before", async () => {
+    const result = await composed(thin(intro, closing), access(), `${plan.slice(0, 3000)} [c1].`);
+    expect(presentationEvents()).toEqual([expect.objectContaining({ reason: "message_kept:1" })]);
+    expect(result.message.startsWith(plan.slice(0, 3000))).toBe(true);
+  });
 });
 
 it("keeps the reply as text when the model declines, binds an offer it was not given, or the business has surfaces off", async () => {
