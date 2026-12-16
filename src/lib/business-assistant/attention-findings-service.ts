@@ -258,7 +258,20 @@ async function ownerAccess(slug: string, request?: Request) {
 
 export const findingFingerprint = (id: string) => createHash("md5").update("finding:" + id).digest("hex");
 
-export async function loadFindings(slug: string, request?: Request, now = Date.now()): Promise<FindingsView> {
+/**
+ * The customers each finding's latest reading cited (its support.customers), by finding id: kept on the server for
+ * the Assistant's discovery reader to count customers across findings once (readers.ts), never returned by the route
+ * nor sent to the model. Null for a finding whose evidence may not name every supporter: a quote without its
+ * customer, or the evidence at its stored cap (EVIDENCE_CAP), where support is already a lower bound.
+ */
+export type FindingSupporters = Map<string, string[] | null>;
+const EVIDENCE_CAP = 40; // business_attention_findings.evidence: jsonb_array_length between 1 and 40
+export function findingSupporters(evidence: readonly { customer_id?: string | null }[]): string[] | null {
+  if (evidence.length >= EVIDENCE_CAP || evidence.some(e => typeof e.customer_id !== "string" || !e.customer_id)) return null;
+  return [...new Set(evidence.map(e => e.customer_id as string))];
+}
+
+export async function loadFindings(slug: string, request?: Request, now = Date.now(), supporters?: FindingSupporters): Promise<FindingsView> {
   const { userId, businessId } = await ownerAccess(slug, request);
   const service = createServiceSupabase();
   if (!await switchedOn(service, businessId)) return { enabled: false };
@@ -280,6 +293,7 @@ export async function loadFindings(slug: string, request?: Request, now = Date.n
   const finished = (runs.data ?? []) as Run[];
   const byRun = new Map(finished.map(run => [run.id, run]));
   const visible = findings.filter(f => !states.get(`finding:${f.id}`)?.has("dismissed"));
+  if (supporters) for (const f of visible) supporters.set(f.id, findingSupporters(f.evidence));
   // Record freshness needs the business's records as they are now: read once, only when a shown finding cites them.
   const titled = visible.some(f => f.knowledge_refs.length)
     ? await runtimeModules(businessId).then(modules => readBusinessSources(service, businessId, { modules })).catch(() => null) : null;
