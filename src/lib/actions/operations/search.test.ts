@@ -1,18 +1,20 @@
 import { expect, it } from "vitest";
 import { orderSummary } from "./search";
 
-it("counts every order by status and currency, with the amount and the first and last date", () => {
+it("counts the orders placed by currency, with the amount and the first and last date, and every status read", () => {
   const summary = orderSummary([
     { status: "submitted", currency: "ALL", total_amount: "1200.50", created_at: "2026-11-15T09:00:00Z" },
     { status: "submitted", currency: "EUR", total_amount: 25, created_at: "2026-12-10T11:24:06Z" },
+    // Not an order placed (a status outside the contract, and an unreadable row): read and shown, never counted.
     { status: "cancelled", currency: "ALL", total_amount: 800, created_at: "2026-12-01T10:00:00Z" },
     { status: null, currency: null, total_amount: null, created_at: null },
   ], true);
-  expect(summary).toEqual({
-    counted: 4, complete: true,
+  expect(summary).toMatchObject({
+    counts: "placed", counted: 2, read: 4, complete: true,
     byStatus: { submitted: 2, cancelled: 1, unknown: 1 },
-    byCurrency: { ALL: { count: 2, amount: 2000.5 }, EUR: { count: 1, amount: 25 }, unknown: { count: 1, amount: 0 } },
+    byCurrency: { ALL: { count: 1, amount: 1200.5 }, EUR: { count: 1, amount: 25 } },
     firstAt: "2026-11-15T09:00:00Z", lastAt: "2026-12-10T11:24:06Z",
+    apart: { pending_reconciliation: 0, not_placed: 2 },
   });
 });
 

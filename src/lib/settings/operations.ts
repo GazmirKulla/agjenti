@@ -10,7 +10,7 @@ import { moduleRegistry } from "@/lib/dashboard/modules/registry";
 import type { ModuleId } from "@/lib/dashboard/modules/types";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { readBusinessSettings, storeFulfillment, storeItemSetup, storeModules, storeOwnFields, storeQuestions } from "./store";
-import { describeFulfillment, fromWebsite, fulfillmentConfigError, readFulfillmentConfig, readOrdersWebsite, type FulfillmentConfig } from "@/lib/fulfillment/config";
+import { describeFulfillment, fromWebsite, fulfillmentConfigError, fulfillmentRevision, readFulfillmentConfig, readOrdersWebsite, type FulfillmentConfig } from "@/lib/fulfillment/config";
 
 /**
  * The Assistant's confirmed operations on the business settings. Each prepares a preview of before and
@@ -44,17 +44,85 @@ const stockLines = (before: StockSettings, after: StockSettings): Line[] => [
   { label: "“Pak copë” deri në", before: String(before.lowThreshold), after: String(after.lowThreshold) },
 ].filter(line => line.before !== line.after);
 
+/**
+ * fulfillment.manage starts from the configuration the Assistant read: base_revision must be the revision of what is
+ * stored now (fulfillment reader). Without it the proposal was made blind; with an older one, from a stale read.
+ */
+function checkFulfillmentBase(current: FulfillmentConfig, input: Record<string, unknown>) {
+  if (typeof input.base_revision !== "string" || !input.base_revision)
+    throw new SettingsError("Lexo së pari dorëzimin dhe pagesat e tanishme, pastaj përgatit ndryshimin prej tyre: asgjë nuk u ndryshua.");
+  if (input.base_revision !== fulfillmentRevision(current))
+    throw new SettingsError("Dorëzimi dhe pagesat ndryshuan që kur u lexuan. Lexoji përsëri dhe përgatit ndryshimin nga gjendja e tanishme: asgjë nuk u ndryshua.");
+}
+
+const objects = (value: unknown, name: string): Record<string, unknown>[] => {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.some(v => !v || typeof v !== "object" || Array.isArray(v) || typeof (v as { id?: unknown }).id !== "string"))
+    throw new SettingsError(`${name} duhet të jetë një listë me id për secilën.`);
+  return value as Record<string, unknown>[];
+};
+
+/**
+ * The configuration after the change. methods and payments add or update by id: a stored id is updated with the fields
+ * given (the others stay as stored), a new id is added after the stored ones. remove lists the ids to remove; nothing
+ * stored is removed unless named there. A removed payment also leaves the methods that accepted it. Replacing everything
+ * is removing every stored id and adding the new ones.
+ */
+export function nextFulfillment(current: FulfillmentConfig, input: Record<string, unknown>): FulfillmentConfig {
+  const remove = input.remove === undefined || input.remove === null ? [] : input.remove;
+  if (!Array.isArray(remove) || remove.some(id => typeof id !== "string")) throw new SettingsError("remove duhet të jetë një listë me id.");
+  const removed = new Set(remove as string[]);
+  const known = new Set([...current.methods.map(m => m.id), ...current.payments.map(p => p.id)]);
+  const unknown = [...removed].filter(id => !known.has(id));
+  if (unknown.length) throw new SettingsError(`Nuk ka mënyrë dorëzimi ose pagese me id ${unknown.join(", ")}: lexo konfigurimin e tanishëm.`);
+  const methods = objects(input.methods, "methods"), payments = objects(input.payments, "payments");
+  const both = [...methods, ...payments].filter(item => removed.has(String(item.id)));
+  if (both.length) throw new SettingsError(`E njëjta id nuk mund të ndryshohet dhe të hiqet njëkohësisht: ${both.map(item => item.id).join(", ")}.`);
+  const merge = <T extends { id: string }>(stored: T[], given: Record<string, unknown>[]) => {
+    const byId = new Map(given.map(item => [String(item.id), item]));
+    const kept = stored.filter(item => !removed.has(item.id)).map(item => byId.has(item.id) ? { ...item, ...byId.get(item.id), id: item.id } as T : item);
+    return [...kept, ...given.filter(item => !stored.some(s => s.id === item.id)) as unknown as T[]];
+  };
+  const nextPayments = merge(current.payments, payments);
+  const nextMethods = merge(current.methods, methods).map(m => Array.isArray(m.paymentIds) && m.paymentIds.some(id => removed.has(id)) ? { ...m, paymentIds: m.paymentIds.filter(id => !removed.has(id)) } : m);
+  return { ...(current.origin ? { origin: current.origin } : {}), methods: nextMethods, payments: nextPayments };
+}
+
+/** The preview: each method or payment added, changed or removed, in the owner's words; nothing that stays the same. */
+function fulfillmentLines(current: FulfillmentConfig, next: FulfillmentConfig): Line[] {
+  const one = (config: FulfillmentConfig, m: FulfillmentConfig["methods"][number]) => describeFulfillment({ ...config, methods: [m] });
+  const pay = (p: FulfillmentConfig["payments"][number]) => `${p.label}${p.isActive ? "" : " (joaktive)"}${p.instructions ? ` — ${p.instructions}` : ""}`;
+  const lines: Line[] = [];
+  for (const m of current.methods) {
+    const after = next.methods.find(x => x.id === m.id);
+    if (!after) lines.push({ label: `Hiqet: ${m.label}`, before: one(current, m), after: "—" });
+    else if (JSON.stringify(after) !== JSON.stringify(m)) {
+      const [before, now] = [one(current, m), one(next, after)];
+      lines.push({ label: `Ndryshon: ${m.label}`, before, after: before === now ? `${now} (ndryshon: ${Object.keys(after).filter(k => JSON.stringify((after as Record<string, unknown>)[k]) !== JSON.stringify((m as Record<string, unknown>)[k])).join(", ")})` : now });
+    }
+  }
+  for (const m of next.methods) if (!current.methods.some(x => x.id === m.id)) lines.push({ label: `Shtohet: ${m.label}`, before: "—", after: one(next, m) });
+  for (const p of current.payments) {
+    const after = next.payments.find(x => x.id === p.id);
+    if (!after) lines.push({ label: `Hiqet pagesa: ${p.label}`, before: pay(p), after: "—" });
+    else if (JSON.stringify(after) !== JSON.stringify(p)) lines.push({ label: `Ndryshon pagesa: ${p.label}`, before: pay(p), after: pay(after) });
+  }
+  for (const p of next.payments) if (!current.payments.some(x => x.id === p.id)) lines.push({ label: `Shtohet pagesa: ${p.label}`, before: "—", after: pay(p) });
+  return lines;
+}
+
 /** What the operation will change, checked against the stored settings; the snapshot is what it expects to find. */
 export async function prepareSettingsOperation(businessId: string, key: SettingsOperation, input: Record<string, unknown>) {
   if (key === "fulfillment.manage") {
     const [current, website] = await Promise.all([readFulfillmentConfig(businessId), readOrdersWebsite(businessId)]);
     if (website) throw new SettingsError(`Porositë i merr webi i biznesit (${website}): dorëzimin dhe pagesën i menaxhon webi. Mënyrat e Agjentit vendosen kur porositë mbeten te Agjenti.`);
     if (fromWebsite(current)) throw new SettingsError("Dorëzimi dhe pagesat vijnë nga webi i biznesit: ndryshohen atje dhe përditësohen këtu me sinkronizimin e katalogut.");
-    const next = { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments };
+    checkFulfillmentBase(current, input);
+    const next = nextFulfillment(current, input);
     if (fulfillmentConfigError(next)) throw new SettingsError("Konfigurimi i dorëzimit nuk është i vlefshëm: kontrollo mënyrat, zonat, tarifat dhe pagesat (çdo id është një UUID).");
-    const before = describeFulfillment(current), after = describeFulfillment(next as FulfillmentConfig);
-    if (before === after && JSON.stringify(current) === JSON.stringify(next)) throw new SettingsError("Dorëzimi dhe pagesat janë tashmë kështu.");
-    return { snapshot: { fulfillment: current }, subject: "Dorëzimi dhe pagesa", lines: [{ label: "Mënyrat e dorëzimit", before, after }] };
+    const lines = fulfillmentLines(current, next);
+    if (!lines.length) throw new SettingsError("Dorëzimi dhe pagesat janë tashmë kështu.");
+    return { snapshot: { fulfillment: current }, subject: "Dorëzimi dhe pagesa", lines };
   }
   if (key === "selling.settings") {
     const { selling, read } = await readBusinessSelling(businessId);
@@ -117,7 +185,9 @@ export async function executeSettingsOperation(businessId: string, userId: strin
   if (key === "fulfillment.manage") {
     const current = await readFulfillmentConfig(businessId);
     if (JSON.stringify(snapshot.fulfillment) !== JSON.stringify(current)) throw new SettingsError("Dorëzimi dhe pagesat ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
-    const saved = await storeFulfillment(businessId, userId, { methods: input.methods ?? current.methods, payments: input.payments ?? current.payments });
+    // The same change the owner reviewed, applied to the configuration it was prepared from (checked equal above).
+    const { methods, payments } = nextFulfillment(current, input);
+    const saved = await storeFulfillment(businessId, userId, { methods, payments });
     if ("error" in saved) throw new SettingsError(saved.error);
     return { message: saved.success, path: "orders/settings" };
   }

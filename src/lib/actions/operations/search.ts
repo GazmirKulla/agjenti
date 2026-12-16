@@ -3,6 +3,7 @@ import { operationActor } from "./access";
 import { uuid } from "@/lib/calendar/model";
 import { readChannelHealth } from "./channel-health";
 import { OperationError } from "./error";
+import { COUNTED_ORDER_STATUSES } from "@/lib/business-assistant/analytics/catalog";
 const sources = {
   plan: { table: "business_operation_plans", columns: "id,title,state,created_at,updated_at", name: "title", module: "settings", date: "updated_at" },
   order: { table: "orders", columns: "id,order_number,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders", date: "created_at" },
@@ -17,25 +18,45 @@ const PAGE = 30;
 const SUMMARY_LIMIT = 5000;
 type OrderLine = { status: unknown; currency: unknown; total_amount: unknown; created_at: unknown };
 
-/** What every matching order adds up to, counted by the server, so a count or a date span never comes from a page of rows. */
-export function orderSummary(lines: OrderLine[], complete: boolean) {
+/** What the summary's amounts are: the orders' stated totals. Agjenti keeps no payment record (analytics payments.collected,
+ * revenue.realized: not_recorded), so nothing here is money paid, an outstanding amount or revenue. */
+export const ORDER_VALUE_MEANING = "Stated order totals (with delivery, after discount), per currency, never converted. Money paid, outstanding amounts and realized revenue are not recorded.";
+
+/**
+ * What every matching order adds up to, counted by the server, so a count or a date span never comes from a page of rows.
+ * Without a status asked for, counted, byCurrency, firstAt and lastAt are the orders placed (confirmed, submitted: the
+ * definition of analytics orders.*, Raportet and the briefing), and apart says how many matches were left out: awaiting
+ * reconciliation, or not placed (draft, failed, any other status). With a status asked for, they count that status.
+ * byStatus always shows every match read.
+ */
+export function orderSummary(lines: OrderLine[], complete: boolean, status?: string) {
+  const placed = new Set<string>(COUNTED_ORDER_STATUSES);
   const byStatus: Record<string, number> = {};
-  const byCurrency: Record<string, { count: number; amount: number }> = {};
-  let firstAt: string | null = null, lastAt: string | null = null;
+  const byCurrency: Record<string, { count: number; amount: number; withoutAmount?: number }> = {};
+  const apart = { pending_reconciliation: 0, not_placed: 0 };
+  let counted = 0, firstAt: string | null = null, lastAt: string | null = null;
   for (const line of lines) {
-    const status = typeof line.status === "string" ? line.status : "unknown";
-    byStatus[status] = (byStatus[status] ?? 0) + 1;
+    const lineStatus = typeof line.status === "string" ? line.status : "unknown";
+    byStatus[lineStatus] = (byStatus[lineStatus] ?? 0) + 1;
+    if (status ? lineStatus !== status : !placed.has(lineStatus)) {
+      if (lineStatus === "pending_reconciliation") apart.pending_reconciliation++; else apart.not_placed++;
+      continue;
+    }
+    counted++;
     const currency = typeof line.currency === "string" && line.currency ? line.currency : "unknown";
-    const amount = Number(line.total_amount);
+    const amount = line.total_amount === null || line.total_amount === undefined || line.total_amount === "" ? NaN : Number(line.total_amount);
     const entry = byCurrency[currency] ??= { count: 0, amount: 0 };
     entry.count++;
+    // An order without a stated total is counted but adds nothing: the amount is then a lower bound, and says so.
     if (Number.isFinite(amount)) entry.amount = Math.round((entry.amount + amount) * 100) / 100;
+    else entry.withoutAmount = (entry.withoutAmount ?? 0) + 1;
     if (typeof line.created_at === "string") {
       if (!firstAt || line.created_at < firstAt) firstAt = line.created_at;
       if (!lastAt || line.created_at > lastAt) lastAt = line.created_at;
     }
   }
-  return { counted: lines.length, complete, byStatus, byCurrency, firstAt, lastAt };
+  return { counts: status ?? "placed", counted, read: lines.length, complete, byCurrency, firstAt, lastAt, byStatus,
+    ...(status ? {} : { apart }), value: ORDER_VALUE_MEANING };
 }
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
 /** The workspace module an operational kind reads (null: the business's own channels, read for every module); undefined when it is not one. */
@@ -83,5 +104,5 @@ export async function searchOperations(businessId: string, userId: string, input
   if (lines.error) return { ...page, summary: null };
   // Complete only when it counted every match (the server may cap a read below the limit asked for).
   const counted = lines.data ?? [];
-  return { ...page, summary: orderSummary(counted, page.total !== null && counted.length === page.total) };
+  return { ...page, summary: orderSummary(counted, page.total !== null && counted.length === page.total, input.status) };
 }

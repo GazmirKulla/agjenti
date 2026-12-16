@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isDeliveryArea, isPlaceId } from "@/lib/places";
 import { areaLabel, DELIVERY_FIELDS, forWebsiteOrders, fulfillmentConfigError, originError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
@@ -6,6 +7,13 @@ export * from "./model";
 /** Other-currency fees as stored (save_fulfillment_config keeps them well formed); absent when there are none. */
 const fees = (value: unknown) => Boolean(value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length);
 const num = (value: unknown) => value === null || value === undefined || value === "" ? null : Number(value);
+
+/**
+ * The revision of a configuration as read: a fingerprint of everything readFulfillmentConfig returns. The Assistant gets
+ * it with the configuration it reads and names it in its proposal (fulfillment.manage base_revision); a proposal made
+ * from no read or an older one is refused. Not a security token: tenant and authorization checks stay the server's.
+ */
+export const fulfillmentRevision = (config: FulfillmentConfig) => createHash("sha256").update(JSON.stringify(config)).digest("hex").slice(0, 16);
 
 /** The whole configuration, active and inactive, in the owner's order. */
 export async function readFulfillmentConfig(businessId: string): Promise<FulfillmentConfig> {

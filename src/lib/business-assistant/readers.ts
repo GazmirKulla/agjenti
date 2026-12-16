@@ -17,13 +17,14 @@ import { readStoredOutcomes } from "./action-outcomes-service";
 import { loadLearning } from "./learning-service";
 import { actionsEnabled, ownerAccess, type Access as OwnerAccess } from "./proactive-actions-service";
 import type { Access } from "./ticket";
-import { READER_CONTRACTS, isReaderKind, type AnalyticsArgs } from "./reader-contracts";
-import { METRICS, isAvailable, type MetricKey } from "./analytics/catalog";
+import { READER_CONTRACTS, isReaderKind, type AnalyticsArgs, type ReaderKind, type ReaderSwitch, type ReaderSwitches } from "./reader-contracts";
+import { METRICS, RECORDED_AFTER_BUSINESS, isAvailable, type MetricKey } from "./analytics/catalog";
 import { runAnalytics } from "./analytics/executor";
 import { countedPeriodLabel } from "./analytics/result";
 import { collectDatasets } from "./reader-datasets";
 import { readCalculation, type CalculationArgs, type CalculationDescriptor } from "./calculation-reader";
 import { readCustomerDetail, readProductDetail, readReadiness, readWorkflow } from "./entity-readers";
+import { readFulfillmentFacts } from "./fulfillment-reader";
 import type { Dataset } from "@/lib/presentation/protocol";
 
 /**
@@ -42,7 +43,7 @@ export const EVIDENCE_CLASSES = ["verified", "customer_declared", "ai_interpreta
 export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
 /** Whether a fact still holds as read: current, older than its source's validity, replaced or set aside, or partial. */
 export type Standing = "current" | "stale" | "superseded" | "incomplete";
-export type CitationType = "order" | "conversation" | "follow_up" | "finding" | "reading" | "action" | "lesson" | "experience" | "analytics" | "product" | "customer" | "workflow" | "readiness";
+export type CitationType = "settings" | "order" | "conversation" | "follow_up" | "finding" | "reading" | "action" | "lesson" | "experience" | "analytics" | "product" | "customer" | "workflow" | "readiness";
 /** A record the owner may open: built by the server from a row this reader returned, never from model text. */
 export type Citation = { type: CitationType; id: string; label: string; href: string };
 /** quote: a customer's exact words; the planner shows them only through their quote marker, which the server fills in. */
@@ -286,7 +287,7 @@ const analytics: Reader<AnalyticsArgs> = {
   kind: "analytics", module: READER_CONTRACTS.analytics.module, authorize: "operation", args: READER_CONTRACTS.analytics.args as z.ZodType<AnalyticsArgs>, about: READER_CONTRACTS.analytics.about,
   moduleFor: args => { const def = METRICS[args.metric as MetricKey]; return isAvailable(def) ? def.module : null; },
   describe: access => ({ metrics: Object.fromEntries(Object.entries(METRICS).map(([key, def]) => [key, isAvailable(def)
-    ? { about: def.about, unit: def.unit, groupBy: def.dimensions, filters: def.filters, ...(def.evidence === "ai_reading" ? { evidence: "ai_reading" } : {}),
+    ? { about: def.about, unit: def.unit, groupBy: def.dimensions, filters: def.filters, ...(def.evidence === "ai_reading" ? { evidence: "ai_reading" } : {}), ...(RECORDED_AFTER_BUSINESS.has(key as MetricKey) ? { history: "starts_after_business" } : {}),
       ...(access.modules.includes(def.module) ? {} : { off: "module_off" }) }
     : { about: def.about, unavailable: "not_recorded" }])),
     periods: "today, yesterday, this_week and last_week (Monday to Sunday), this_month, last_month, last_n_days with days (the last N days including today), range with from and to (dates, both included); all in the business time zone; a period in progress counts up to now",
@@ -330,6 +331,12 @@ const readinessReader: Reader<Record<string, never>> = {
   read: (scope) => readReadiness(entityScope(scope)),
 };
 
+/** P0.4: the delivery and payment configuration with its ids and revision (fulfillment-reader.ts). */
+const fulfillment: Reader<Record<string, never>> = {
+  kind: "fulfillment", module: READER_CONTRACTS.fulfillment.module, authorize: "operation", args: READER_CONTRACTS.fulfillment.args, about: READER_CONTRACTS.fulfillment.about,
+  read: (scope) => readFulfillmentFacts({ businessId: scope.businessId, slug: scope.slug }),
+};
+
 const calculation: Reader<CalculationArgs> = {
   kind: "calculation", module: READER_CONTRACTS.calculation.module, authorize: "operation", args: READER_CONTRACTS.calculation.args as z.ZodType<CalculationArgs>, about: READER_CONTRACTS.calculation.about,
   // Only the product's price needs a module; the target's numbers go through the analytics reader's own checks.
@@ -338,19 +345,31 @@ const calculation: Reader<CalculationArgs> = {
     slug: scope.slug, catalogSource: scope.access.catalogSource }, args),
 };
 
-const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, calculation, productDetail, customerDetail, workflowReader, readinessReader] as Reader<unknown>[];
+const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, calculation, productDetail, customerDetail, workflowReader, readinessReader, fulfillment] as Reader<unknown>[];
 const byKind = new Map(readers.map(r => [r.kind, r]));
 export const READER_KINDS = readers.map(r => r.kind);
 export { isReaderKind };
 
-/** The catalog the planner reads: every reader with its argument contract, generated from the Zod schema; one whose module is off is marked so. */
-export function readerCatalog(access: Pick<Access, "modules">) {
+/**
+ * The catalog the planner reads: every reader with its argument contract, generated from the Zod schema. One whose module
+ * is off is marked module_off; one whose per-business switch is off is marked switched_off (with no metric list: nothing
+ * of it can be read); with the switches unreadable (null) a switched reader is unverified, neither off nor sure. A
+ * readable reader that leaves a part out while a switch is off says which (limited). switches undefined: not known here
+ * (a contract diagnostic), nothing is said about them. The readers still enforce their own module and switch.
+ */
+export function readerCatalog(access: Pick<Access, "modules">, switches?: ReaderSwitches) {
   return readers.map(r => {
     const schema = z.toJSONSchema(r.args, { unrepresentable: "any", io: "input" }) as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
     const args = Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, p]) => [key,
       [p.enum ? `one of ${(p.enum as string[]).join("|")}` : p.format ?? p.type ?? "value", schema.required?.includes(key) ? "required" : "optional"].join(", ")]));
-    const on = r.describe ? true : access.modules.includes(r.module);
-    return { kind: r.kind, about: r.about, ...(Object.keys(args).length ? { args } : {}), ...(r.describe ? r.describe(access) : {}), ...(on ? {} : { off: "module_off" }) };
+    // "*": no workspace module of its own (calculation, analytics: their arguments decide, checked when read).
+    const on = r.describe || r.module === "*" ? true : access.modules.includes(r.module);
+    const contract = READER_CONTRACTS[r.kind as ReaderKind] as { switch?: ReaderSwitch; limitedWithout?: { switch: ReaderSwitch; part: string } };
+    const gate = !on || !contract.switch || switches === undefined ? {} : switches === null ? { state: "unverified" }
+      : switches[contract.switch] ? {} : { off: "switched_off", switch: contract.switch };
+    const limited = on && contract.limitedWithout && switches && !switches[contract.limitedWithout.switch] ? { limited: contract.limitedWithout.part } : {};
+    return { kind: r.kind, about: r.about, ...(Object.keys(args).length ? { args } : {}), ...(r.describe && !("off" in gate) ? r.describe(access) : {}),
+      ...(on ? {} : { off: "module_off" }), ...gate, ...limited };
   });
 }
 
