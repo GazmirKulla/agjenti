@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * F-A … F-D (docs/research/business-assistant-analytical-completeness-plan.md §4): the four analytical cases through the
@@ -228,6 +228,10 @@ describe("F-B: how customer questions relate to the best-selling products", () =
 });
 
 describe("F-C: a seven-day plan with evidence, priority and a measurable outcome", () => {
+  // The model's input carries the clock (read times); the number check treats every digit run in it as evidence, so an
+  // unpinned clock at minute or second 37 grounded the proposed target "37" and the check flaked. Only Date is faked.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-16T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
   const plan = (facts: NonNullable<Result["facts"]>) => Array.from({ length: 7 }, (_, d) => {
     const f = facts.filter(x => x.cite)[d % facts.filter(x => x.cite).length];
     return `Day ${d + 1} — priority ${d < 3 ? "high" : "medium"}: act on "${f.text?.slice(0, 60) ?? "the reading"}" [${f.cite}]. Outcome: ${METRICS["orders.count"].label} over the next 7 days; target 37 more orders (a proposal, not an observed value).`;
