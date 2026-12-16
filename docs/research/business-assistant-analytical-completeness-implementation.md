@@ -383,3 +383,155 @@ Focused run: 98 files, **1,033 passed**. `tsc` clean. Lint clean on the changed 
 | P2-4 | On the kept-message path, the turn's `cited` / `fabricated` / `quoted` counts describe the prose, not the message the owner reads. This affects telemetry only. | With the next citation telemetry change |
 | P2-5 | Discovery labels now carry AI statement text (≤ 200). The 200-character cut can split a surrogate pair, the same pattern as `cut()`. Citation labels in "Burimet" are unchanged. | If a split label is ever observed; fix with `cut()` |
 | P2-6 | `ungroundedNumbers` (test only) treats any digit run in the evidence (ids, timestamps, counts) as grounding, so small invented numbers pass. Keep it as a gate for invented large numbers only; semantic correctness stays with the human rubric. | Before relying on it beyond regression |
+
+## 10. Live evaluation at Zana Store (16 December, 18:53–19:04): the remaining planning failure
+
+**Method.** An approved, read-only production investigation:
+- `assistant_messages` (content and blocks of one conversation);
+- `capability_events` (`assistant.*`, `customer.product_interest`, `customer.reply`);
+- `business_attention_findings` (counts only);
+- `product_interest_events` and `assistant_record_coverage` (counts only);
+- `fulfillment_methods` and zones (shape only: no labels, fees or notes).
+
+**Not available:**
+- **Container log (`[assistant.planning]`):** there is no Coolify access on this machine. So model calls, repairs and
+  token use are not known for any turn.
+- **The original generated message:** it is not retained when a narrative replaces it, and its content is not inferred
+  here.
+
+The local extract was deleted after analysis. No customer identifiers or words are reproduced.
+
+### 10.1 The seven-day plan (request `abef5e5c`, 19:01:19 → 19:01:59)
+
+| Evidence | Value |
+|---|---|
+| Readers | **1**: analytics `items.units` (19:01:28). No discovery, follow_up, experience, fulfillment or other reader. `assistant.planning answered`, `ref=reads:1`, 36.4 s |
+| Presentation | `composed`, reason **`replaced:3998:351`**: the message as shown was **3,998 characters**, exactly `PROPOSAL_LIMITS.message`. The narrative prose replacing it was 351 characters |
+| Stored surface | `narrative: true`: prose "intro" (units 78 / 64 / 14, "a baseline, not proof of causation"), a product plot, and a section "Si do ta vlerësosh javën" naming four metric keys (`orders.count`, `items.units`, `products.requested`, `products.presented`) |
+| Sources block | "Burimet e lexuara … jo të lidhura me fjali të veçanta": neither the prose nor the message cited the one result |
+| Stored text | 699 characters. It contains no action, priority or action-specific evidence |
+| Other | `assistant.clarify requested/clarified` (the answer path); `conversation_title failed` (unrelated) |
+
+**Server-side shortening ruled out (code):**
+- `finish` measures `cited.message`: the model's message with markers resolved.
+- Nothing slices the message before that point.
+- No markers were resolved or removed, because nothing was cited.
+- So the model's `message` field was 3,998 characters.
+
+### 10.2 Causes: confirmed versus hypotheses
+
+| | Question | Finding | Standing |
+|---|---|---|---|
+| A | A complete plan replaced during composition? | A **3,998-character message was replaced by 351 characters of prose**, and the stored answer has no plan. The guard could not intervene: it compares cited evidence, and the message cited nothing (review P2-1, now measured). What the 3,998 characters said is **not known**. That they held the plan is likely, given the request, but unproven. | Replacement: **confirmed**. Content lost: **likely, not proven**. |
+| B | Incomplete from the beginning? | The **narrative** was incomplete from the beginning: it answers none of the parts asked, contrary to the guide ("replaces your message only when its prose carries everything the message says"). For the message: a length of exactly the schema's `maxLength` is unlikely for free text. Two explanations remain: (1) the provider's strict decoding stopped the string at `maxLength`, so the message was cut mid-text; (2) a `message_too_long` repair asked for "at most 3998", and the rewrite landed on the bound. Provider enforcement was already recorded as unverified (response-contract implementation §Provider). No other stored answer since 10 December is at or near 3,998 (0 of 369), so there is one data point. | Narrative incomplete: **confirmed**. Message cut by the provider: **hypothesis**; the container log for `abef5e5c` (repairs count) would settle it. |
+| C | Reader selection? | Only `items.units` was read, with 2 of 3 searches unused. The readers that held the evidence for actions all ran successfully one to three minutes later in the same conversation: `discovery`, `follow_up` (57+ items), `experience`. So the plan had **no action-specific evidence available** to cite: the model chose not to search. | **Confirmed** (contributing). |
+| D | Another contract or constraint? | (1) The guard's blind spot for uncited content (A). (2) The prompt's S3 sentence asks for outcomes that name "a recorded analytics metric". The model named metric **keys**, which reached the owner verbatim. Two of them (`products.*`) are never recorded for this business (§10.4). | **Confirmed** (contributing). |
+
+**Summary.**
+- Two failures are **confirmed**: the model did not read the evidence a plan needs, and it then composed a thin
+  narrative that **replaced a message at the length limit** without the server being able to tell.
+- Whether that message held the full plan, or a plan cut at 3,998, cannot be established without the container log.
+
+### 10.3 Successful cases (qualitative live observations, not benchmark results)
+
+| Request | Readers | Presentation | Observation |
+|---|---|---|---|
+| Compare mentioned vs ordered products, 12–16 Dec (`2e2597a6`) | `products.referenced` (`coverage_partial`), `items.units`, `products.referenced` | declined | Refused the comparison because coverage is partial, and gave units separately. |
+| Combine orders, discoveries and waiting customers (`11e7710d`) | discovery, follow_up | composed, `message_kept:14` | Cross-source recommendations: discoveries + waiting customers + stalled orders, with priorities and a measurement line. The guard kept the 3,061-character message, which cited 14 records the prose did not. |
+| What have we learned (`75d86400`) | experience, discovery | declined | Recorded experience and past decisions. It separated resolved operational actions from measured sales improvement. |
+| One hour today (`5be59686`) | follow_up | declined | Prioritisation from actual pending work. |
+
+These are single observations by one evaluator, with no rubric scoring. The S2/S3 instructions show the intended
+behaviour in them, but that is not a measured rate.
+
+### 10.4 Secondary correctness observations (investigated, not changed)
+
+**1. Product-mention coverage "partial" for 12–16 December.**
+- Coverage starts at `assistant_record_coverage.product_interest.since` = **12 Dec 14:11**, platform-wide. A period
+  starting 12 Dec 00:00 is therefore partial. That part is correct.
+- **The larger issue:** Zana Store has **0** `product_interest_events` ever. Since 12 December all **794** inbound
+  customer messages were `customer.reply ignored: auto_reply_off`. Interest is recorded only after a committed agent
+  turn (`handle-inbound.ts` → `recordTurnInterest`), so for this business nothing can be recorded at all.
+- The analytics coverage is platform-wide, not per-business. A future period wholly after 12 Dec would therefore be
+  reported as **complete with zero**.
+- The 16 December answer ("0 does not mean no mentions") was right, but partly for the wrong reason.
+- **Confirmed.** This is a correctness gap for `products.presented`, `referenced` and `requested` at any business
+  with auto-reply off.
+
+**2. "Ten customers across three discoveries"** (`75d86400`). Supporting customers summed over the three findings is
+10; **distinct is 7** (counted over the findings' `customers` arrays, counts only). The findings also come from
+readings with different denominators (46 and 23 customers). The sum overstates. **Confirmed** overcount.
+
+**3. Proposed measurement metrics.**
+
+| Metric | Available | Recorded for Zana |
+|---|---|---|
+| `orders.count` | yes | yes |
+| `items.units` | yes | yes |
+| `products.requested` | yes (catalog) | **never**, per item 1 |
+| `products.presented` | yes (catalog) | **never**, per item 1 |
+
+The plan named two metrics that cannot measure anything here. The metric keys themselves were shown to the owner.
+**Confirmed.**
+
+**4. Delivery-promise recommendations** (`11e7710d`: "Premtoni më qartë afatet dhe opsionet urgjente").
+- Zana Store has one active courier method: external fee, **no ETA, no zones**.
+- The recommendation is consistent with that: there is no configured promise, so stating one is a real action.
+- But it was grounded only on a discovery (3 of 46 customers) and waiting customers. The `fulfillment` reader, which
+  would have shown that no delivery time is configured, was not read.
+- **Sufficiently grounded as a direction, not as a specific promise.**
+
+Deferred as instructed: cosmetic citation duplication (`[2] … [2]. [2]`) and presentation refinements (the
+kept-message repetition, P2-2).
+
+### 10.5 Smallest safe corrections (proposed, not implemented)
+
+1. **The narrative may not show less than it replaces** (`finish`, deterministic, language-neutral).
+   - **Rule:** keep the message as the answer, with the surface under it as for `message_kept`, when the message is
+     longer than the narrative's whole text form (prose and data lines, `narrativeReply`).
+   - **Effect here:** 3,998 > 699, so the message would have been shown.
+   - **Why it is a sound bound:** it uses an existing measure and no arbitrary ratio. A replacement must not be
+     shorter than what it replaces.
+   - **Cost:** more kept-message screens (P2-2 duplication).
+   - **Needs approval;** measure afterwards with `replaced:` and `message_kept`.
+2. **Read before planning** (prompt, one clause in the existing search guidance). A plan or recommendations rests on
+   the readers for what it recommends (discoveries, waiting work, experience, configuration), not only on metrics.
+   Searches stay within `MAX_SEARCHES` = 3. Real-model compliance is unverified.
+3. **Settle the 3,998 question before changing limits.**
+   - **Check:** read the container log for `abef5e5c` (the `repairs` and `modelCalls` fields).
+   - **If the provider cuts at `maxLength`:** the `message_too_long` repair never runs for long answers, and they are
+     cut silently. That would affect every long answer, not only plans. The fix would be in how the bound is stated to
+     the model, which is a separate decision.
+   - **Do not raise 3,998 or 12,000.**
+4. **Per-business interest coverage** (analytics). Report `products.*` as not recorded, or coverage none, for a
+   business whose customer agent commits no turns. This would reuse the existing reply mode and capability signals,
+   with no new table, and needs design approval because it touches the analytics RPC.
+5. **Distinct supporters across findings** (discovery reader). Offer the union count of the offered findings'
+   `customers`: a deterministic fact from existing columns, which removes the reason to sum.
+6. **Metric keys in owner text:** the S3 sentence could say "name the metric by its label". This is a prompt wording
+   change; fold it into item 2.
+
+### 10.6 Existing intelligence to reuse
+
+All of this already exists, with no new join:
+- `discovery` (findings, support, quotes, recommendations);
+- `follow_up` (waiting customers, stalled orders);
+- `experience` and `lesson` (past actions and outcomes);
+- `action_outcome` (a step's measured outcome);
+- `fulfillment` (configured delivery: here, no ETA);
+- `analytics` `orders.count` / `items.units` (measurable outcomes).
+
+The successful turns at 19:02–19:04 used exactly these.
+
+### 10.7 Are more model calls, reader budget or architecture needed?
+
+**No, on this evidence.**
+- **Reader budget:** the plan used 1 of 3 searches, so the budget was not the constraint.
+- **Model calls:** an extra call would not have fixed a thin narrative replacing a long message, which is decided
+  deterministically in `finish`.
+- **Architecture:** the corrections above stay within existing contracts: one presentation rule, prompt wording, and
+  two reader or analytics refinements.
+
+**Open, depending on 10.5 item 3:** if the provider truncates at `maxLength`, the 3,998 bound may be too tight for a
+seven-day plan with per-action evidence, priority and measurement. That would be a limits decision, which the brief
+reserves for evidence.
