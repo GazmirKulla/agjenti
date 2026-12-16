@@ -244,9 +244,7 @@ describe("a narrative never shows less than the message it would replace", () =>
     expect(blockCaption(result.message, result.blocks!)).toBe(plan);
     for (const d of [1, 7]) expect(result.message).toContain(`Dita ${d}: veprimi ${d}`);
     const [event] = presentationEvents();
-    expect(event).toMatchObject({ point: "composed", reason: expect.stringMatching(/^message_longer:3998:\d+$/) });
-    const [, message, narrative] = (event.reason as string).split(":").map(Number);
-    expect(narrative).toBeLessThan(message);
+    expect(event).toMatchObject({ point: "composed", reason: "message_longer:3998:351" });
     expect(event.reason).not.toContain("replaced");
   });
 
@@ -258,11 +256,31 @@ describe("a narrative never shows less than the message it would replace", () =>
     expect(presentationEvents()).toEqual([expect.objectContaining({ point: "composed", reason: expect.stringMatching(/^replaced:\d+:351$/) })]);
   });
 
-  it("counts the data lines the narrative shows: a message longer than its prose but not than its whole view is replaced", async () => {
-    const message = "x".repeat(360); // longer than the 351 characters of prose, shorter than the prose with its table lines
+  it("does not count data lines as replacing text: a message longer than the prose stays, however large the table", async () => {
+    const message = "x".repeat(360); // longer than the 351 characters of prose; the table's lines do not make up the difference
     const result = await composed(thin(intro, closing), access(), message);
-    expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBe(true);
-    expect(presentationEvents()).toEqual([expect.objectContaining({ reason: "replaced:360:351" })]);
+    expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBeUndefined();
+    expect(result.message.startsWith(message)).toBe(true);
+    expect(presentationEvents()).toEqual([expect.objectContaining({ reason: "message_longer:360:351" })]);
+  });
+
+  it("keeps a 1,900-character plan whole when a 48-character narrative over a large table would replace it (replaced:1900:48)", async () => {
+    // Reproduced in review: before this rule the table's lines (≈2,000 characters) outweighed the plan.
+    const plan1900 = plan.slice(0, 1900);
+    const lead = "Baza e periudhës: artikujt e porosisë më poshtë.";
+    expect(lead.length).toBe(48);
+    (m.tables.orders as Record<string, unknown>[])[0].order_items = Array.from({ length: 60 }, (_, i) => ({ quantity: i + 1, position: i,
+      products: { name: `Produkti me emër mesatarisht të gjatë numër ${i + 1} (variant i kuq, madhësia L)` } }));
+    const table = { root: "root", components: [
+      { id: "root", type: "stack", direction: "vertical", children: ["intro", "items"] },
+      { id: "intro", type: "prose", text: lead },
+      { id: "items", type: "table", data: "order1060_items", fields: ["product", "quantity"], rows: null }] };
+    const result = await composed(table, access(), plan1900);
+    const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean };
+    expect(surface).toBeDefined(); // the table is still shown, under the plan
+    expect(surface.narrative).toBeUndefined();
+    expect(blockCaption(result.message, result.blocks!)).toBe(plan1900);
+    expect(presentationEvents()).toEqual([expect.objectContaining({ point: "composed", reason: "message_longer:1900:48" })]);
   });
 
   it("keeps the citation guard first: a cited message the prose leaves out is kept as before", async () => {

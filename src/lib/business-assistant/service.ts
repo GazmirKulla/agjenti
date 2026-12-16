@@ -39,7 +39,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import { narrativeFits, narrativeTextLength, type DataBlock, type MessageBlock } from "./blocks";
+import { narrativeFits, narrativeProseLength, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import OpenAI from "@/lib/ai/openai";
 import { randomUUID } from "node:crypto";
@@ -655,12 +655,13 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   if (surface && unshown) surface = withoutNarrative(surface);
   const cite = (s: Surface | null) => reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, proseOf(s)) : null;
   let cited = cite(surface);
-  // Generative UI enriches the answer; it never silently drops it. A narrative whose whole text form (prose, headings
-  // and data lines, citations resolved) is shorter than the message it would replace shows less than the model wrote,
-  // with nothing to tell whether what is missing mattered (production: replaced:3998:351, a plan lost). The message
-  // then stays the answer, whole, with the surface under it, as for evidence the prose leaves out. A length measure
-  // only, conservative by design: it keeps a longer message, and proves nothing about meaning either way.
-  const lengths = surface?.narrative && cited ? { message: replySummary(cited.message).length, narrative: narrativeTextLength(withProse(surface, cited.shown)) } : null;
+  // Generative UI enriches the answer; it never silently drops it. A narrative whose prose (as plain text, citations
+  // resolved) is shorter than the message it would replace says less than the model wrote, with nothing to tell
+  // whether what is missing mattered (production: replaced:3998:351, a plan lost). Data lines beside the prose (tables,
+  // plots) are not counted: a large table is not text that replaces a plan (replaced:1900:48 before this rule). The
+  // message then stays the answer, whole, with the surface under it, as for evidence the prose leaves out. A length
+  // measure only, conservative by design: it keeps a longer message, and proves nothing about meaning either way.
+  const lengths = surface?.narrative && cited ? { message: replySummary(cited.message).length, narrative: narrativeProseLength(withProse(surface, cited.shown)) } : null;
   const longer = lengths && lengths.message > lengths.narrative ? lengths : null;
   if (surface && longer) surface = withoutNarrative(surface);
   if (surface && cited) { let n = 0; for (const c of surface.components) if (c.type === "prose") c.text = cited.shown[n++]; } // left empty, the stored check drops the surface and the text remains
@@ -739,8 +740,8 @@ function composeReply(planning: Planning, proposal: Proposal): { surface: Surfac
 /**
  * The reason of a composed answer (assistant.presentation, event code alphabet, ≤ 80 or the event stores "other"):
  * completed:<n>[:fallback] when the server completed the layout, message_kept:<n> when the message stayed the answer,
- * message_longer:<message>:<narrative> when the message stayed the answer because the narrative's whole text form was
- * shorter (plain lengths), replaced:<message>:<prose> when the narrative replaced it, as the lengths in characters of the message and of the
+ * message_longer:<message>:<prose> when the message stayed the answer because the narrative's prose was shorter
+ * (plain lengths, data lines not counted), replaced:<message>:<prose> when the narrative replaced it, as the lengths in characters of the message and of the
  * prose the owner reads (citations resolved). Numbers only, never text. A large gap is a signal to look at, not proof
  * that anything was lost: prose can say the same in fewer words, or leave out what the data beside it shows.
  */

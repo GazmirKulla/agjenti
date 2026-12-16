@@ -166,12 +166,13 @@ const plainProse = (line: SurfaceLine): SurfaceLine => {
 const narrativeWords = (surface: SurfaceBlock) => surfaceLines(surface).map(plainProse).filter(line => line.narrative);
 
 /**
- * The length of a narrative's whole text form as the owner reads it: every line in reading order (prose as plain text,
- * headings, data lines, the partial-data notice), without the stored text's cut. What finish compares with the message
- * a narrative would replace (service.ts): a measure of how much text is shown, never of what it means.
+ * The length of a narrative's own prose as the owner reads it: its prose components as plain text (citations resolved
+ * by the caller), joined in reading order. Headings, data lines (tables, plots, metrics) and the partial-data notice
+ * are not counted: data shown beside the prose is not text that replaces the message (service.ts finish). A measure
+ * of how much the narrative says, never of what it means.
  */
-export function narrativeTextLength(surface: SurfaceBlock) {
-  return surfaceLines(surface).map(plainProse).map(line => line.text).join("\n").length;
+export function narrativeProseLength(surface: SurfaceBlock) {
+  return surfaceLines(surface).filter(line => line.prose).map(plainProse).map(line => line.text).join("\n\n").length;
 }
 
 /** Whether a narrative's own words (prose, headings, the partial-data notice) fit the stored reply text whole. A

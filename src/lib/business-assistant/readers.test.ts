@@ -149,8 +149,17 @@ describe("customers across findings (P1.3: three findings of 3, 4 and 3 customer
     load({ f1: [A(1), A(2), A(3)], f2: [A(2), A(3), A(4), A(5)], f3: [A(5), A(6), A(7)] });
     const result = await runReader(access(), "discovery", {}, newReaderTurn());
     expect(across(result.facts!)).toMatchObject({ distinct: 7, findings: 3, sumOfSupport: 10 });
-    expect(result.facts!.find(f => f.values && "customersAcrossFindings" in f.values)).toMatchObject({ class: "ai_interpretation" });
+    // f3 was not seen by the latest run: the aggregate is historical, never a current-period statistic.
+    expect(result.facts!.find(f => f.values && "customersAcrossFindings" in f.values)).toMatchObject({ class: "ai_interpretation", standing: "stale" });
+    expect(across(result.facts!)).toMatchObject({ notSeenAgain: 1, readingsSpan: { from: expect.any(String), to: expect.any(String) } });
     expect(JSON.stringify(result.facts)).not.toContain(A(1).slice(0, 23));
+  });
+
+  it("is current only when every finding it counts was seen by the latest run", async () => {
+    load({ f1: [A(1), A(2)], f2: [A(2), A(3)], f3: [A(4)] });
+    const result = await runReader(access(), "discovery", { status: "observed" }, newReaderTurn());
+    expect(across(result.facts!)).toMatchObject({ distinct: 3, findings: 2, notSeenAgain: 0 });
+    expect(result.facts!.find(f => f.values && "customersAcrossFindings" in f.values)).toMatchObject({ standing: "current" });
   });
 
   it("gives no distinct count when any finding's supporters are not all known, nor for one finding", async () => {

@@ -128,9 +128,14 @@ const discoveries: Reader<{ status?: "observed" | "unobserved" | "not_observed" 
     // Counted here from the stored identities; only the number reaches the model, and only when every listed finding
     // names all its supporters.
     const across = listed.length > 1 ? distinctSupporters(listed.map(f => supporters.get(f.id) ?? null)) : null;
-    if (across !== null) facts.push({ class: "ai_interpretation", standing: "current", at: null, values: { customersAcrossFindings: {
-      distinct: across, findings: listed.length, sumOfSupport: listed.reduce((n, f) => n + f.support.customers, 0),
-      basis: "Customers cited by each finding's latest reading, each counted once across these findings; readings can cover different windows, so there is no shared denominator." } } });
+    // Not a statistic of any one period: each reading covered its own window. Stale when any finding it counts was not
+    // seen again by the latest run (its customers are historical), and it names the span of the readings it spans.
+    const notSeenAgain = listed.filter(f => f.status !== "observed").length;
+    const bounds = listed.flatMap(f => [f.window.from, f.window.to]).filter((t): t is string => !!t).sort();
+    if (across !== null) facts.push({ class: "ai_interpretation", standing: notSeenAgain ? "stale" : "current", at: null, values: { customersAcrossFindings: {
+      distinct: across, findings: listed.length, sumOfSupport: listed.reduce((n, f) => n + f.support.customers, 0), notSeenAgain,
+      readingsSpan: { from: bounds[0] ?? null, to: bounds.at(-1) ?? null },
+      basis: "Customers cited by each finding's latest reading, each counted once across these findings. Readings cover different windows within readingsSpan, so this is not a count for any one period and has no shared denominator; notSeenAgain findings were not seen by the latest run, so their customers are historical." } } });
     for (const f of listed) {
       const cite: Citation = { type: "finding", id: f.id, label: dated(f.level === "hypothesis" ? "Hipotezë nga bisedat" : "Zbulim nga bisedat", f.newestSupportAt), href: home(scope.slug) };
       facts.push({ class: f.level === "hypothesis" ? "hypothesis" : "recurring_observation", standing: f.status === "observed" ? "current" : "stale",
