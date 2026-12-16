@@ -3,6 +3,17 @@
 Research only. Nothing in this report is implemented. Branch `fix/assistant-p0-correctness` at `1ae55ed0`. Correctness
 work is reported separately in `business-assistant-p0-completion.md`.
 
+> **Corrected after the combined integration review.** The authoritative results are §8a (what decides capability
+> availability, and the filter key) and §11.2 (the corrected benchmark), both reproducible with
+> `benchmark/assistant-context/` (README there). They supersede:
+> - every earlier figure for options C/F (the "−34% to −37%"): those came from scenarios that stood for package
+>   restrictions no business has today;
+> - the prototype's sizes, which used spaced JSON;
+> - the earlier cross-tenant prefix shares (42% / 92%).
+>
+> Today every business is entitled to every module, so entitlement filtering saves about 4% at most. The layout (B)
+> is what lengthens the stable prefix.
+
 **Evidence labels used throughout:**
 - **(M)** measured locally from the code at `1ae55ed0`: characters, counts, file and line references.
 - **(C)** read from the code: behaviour verified by reading the source, not by running it.
@@ -59,15 +70,17 @@ No model was called, no paid evaluation was run, and nothing in production was r
      literals (now parity-tested).
    - Product retrieval implemented three ways: Assistant `product-query.ts`; customer agent selection;
      external-catalog ranking plus reranker.
-4. **Which context can be safely reduced?** All measured (M):
-   - Full operation contracts for modules the business has off (between 0 and ~20k characters, depending on modules),
-     replaced by a compact list.
-   - The workflow-editor guide (12,247 characters) and `workflowAuthoring` (920) when the workflows module is off: the
+4. **Which context can be safely reduced?** All measured (M); corrected sizes in §11.2:
+   - Full operation contracts for modules the business is **not entitled to** (the package, which is what
+     `access.modules` is: §8a). Not by sections the owner hid. Replaced by a compact list. Today every business is
+     entitled to every module, so this removes nothing yet.
+   - The workflow-editor guide (12,247 characters) and `workflowAuthoring` (854) when the workflows module is off: the
      server refuses workflow drafts then (`workflow-service.ts:36,290`).
    - Reader argument contracts for disabled readers.
    - Static content placed after the timestamp: it can be moved, not removed, to become cacheable.
-   - Together, options C/F cut the first planner call from a median of 90,132 to 56,509–59,650 characters on the
-     benchmark set (−34% to −37%) with no loss of required coverage (§9–§11).
+   - Corrected (§11.2): on today's profile with the default switches off, C/F cut the first call from 83,381 to
+     79,919 / 80,384 characters (−4.2% / −3.6%); with every switch on, by nothing. No available capability loses its
+     contract. The earlier −34% to −37% assumed package restrictions that do not exist and is withdrawn.
 5. **Which context must remain?**
    - The safety and confirmation rules.
    - The full contract of every *available* operation and reader. The compact-only option D loses 8/26 operation
@@ -80,8 +93,9 @@ No model was called, no paid evaluation was run, and nothing in production was r
    - Excluding disabled readers from the callable surface (and not counting their refusal as a search) removes
      wasted attempts.
    - A static-first layout makes repeated attempts within one request and across requests cacheable.
-   - Module filtering removes contracts the model cannot use, which plausibly reduces wrong-action repairs (a quality
-     claim that needs the paid evaluation in §11.4).
+   - Entitlement and switch filtering removes contracts the model cannot use. That plausibly reduces wrong-action
+     repairs, but it is a quality claim that needs the paid evaluation in §11.4. Today it applies to switched-off
+     readers only (§11.2).
    - None of this needs a new model call; option D (on-demand contracts) would *add* calls and is not recommended.
 7. **What should be reused before building anything new?**
    - Registry module/switch metadata, to generate the callable surface.
@@ -228,7 +242,7 @@ Each entry below gives:
   unverified`.
 - **Used by**
   - Planner (`context.capabilities`, advisory);
-  - `capabilityDefinitions` (key + description, 1,529 characters);
+  - `capabilityDefinitions` (key + description, 1,482 characters);
   - automation proposal, catalog/knowledge activation, persistence.
 - **Model** None.
 - **Tests** 5 files.
@@ -532,13 +546,13 @@ characterization inputs (a fixture business with almost no records, so the dynam
 | 6 | `assistant` (name) | input | 24 | tenant |
 | 7 | **`now`** (ISO time) | input, 2nd key | 26 | **request (and attempt)** |
 | 8 | `timezone` | input | 15 | tenant |
-| 9 | `data.ownerOperations` (43 operations) | `assistantOperationCatalog()` | 27,304 | static |
-| 10 | `data.capabilityDefinitions` | registry key + description | 1,529 | static |
-| 11 | `data.workflowAuthoring` | reset graph + node ports | 920 | static |
+| 9 | `data.ownerOperations` (43 operations) | `assistantOperationCatalog()` | 26,617 | static |
+| 10 | `data.capabilityDefinitions` | registry key + description | 1,482 | static |
+| 11 | `data.workflowAuthoring` | reset graph + node ports | 854 | static |
 | 12 | `data.capabilities` (assessment) | per business | 2 (fixture) | tenant |
 | 13 | `data.product/knowledge/…` records | ≤60 per kind | ~600 (fixture) | tenant/request (page) |
 | 14 | `data.recoveredPlan`, `proposalRepair`, `configurationRepair`, `workflowRepair`, `searchResult`, `earlierSearchResults`, `searchLimit` | per attempt | 0 on attempt 0; 166–574 each when present | **attempt** |
-| 15 | `readers` (14 contracts + states, incl. analytics metric list) | `readerCatalog()` | 13,562 | static + tenant (states) |
+| 15 | `readers` (14 contracts + states, incl. analytics metric list) | `readerCatalog()` | 12,720 (every switch on; 7,230 all off) | static + tenant (states) |
 | 16 | `uiContext`, `activeView`, `history` | request | 2–209 (fixture) | request |
 | 17 | `request` | request | ~20 (fixture) | request |
 | 18 | `presentation` (datasets + guide) | only after readers returned datasets | 0 on attempt 0 | attempt |
@@ -625,7 +639,7 @@ Yes, for the operation and reader surface:
 - `readerCatalog` already computes the states;
 - the capability assessment adds readiness.
 
-A compact entry `{key, title, module}` for all 43 operations is **3,607 characters**, against 27,304 for full contracts.
+A compact entry `{key, title, module}` for all 43 operations is **3,436 characters**, against 26,617 for full contracts.
 The registries do **not** hold the module of each *prompt paragraph*. Module-scoping the instruction text would need the
 prompt split into module sections. That is a structural change (moving paragraphs into files per module, not rewriting
 them), proposed for later in §13.
@@ -668,6 +682,75 @@ them), proposed for later in §13.
   - Risk: a model that keeps choosing an off reader loops until the attempts run out. The attempt limit still bounds
     it.
 
+### 8a. What decides availability, and the filter key (corrected after the combined review, P1-3)
+
+The combined integration review (P1-3) read `access.modules` as the dashboard's **visible** sections, and concluded
+that filtering by it would remove capabilities an owner merely hid. Traced in code, that premise does not hold.
+
+**`access.modules` is the package entitlement, not the visible sections.**
+- Every Assistant entry point builds it from `loadDashboardProfile(businessId).enabledModules`. Checked:
+  - `api/business-assistant/route.ts:75`;
+  - `operation/route.ts:94`, `interaction/route.ts:44`, `conversations/route.ts:15`;
+  - onboarding, mobile import and `csv-import-actions.ts`;
+  - the combined branch changes only the timing wrapper at `route.ts:75`.
+- `loadDashboardProfile` (`dashboard/profile/service.ts:94–112`) always returns `applyModuleEntitlements(...)` (`:166`).
+  That sets `enabledModules` to the modules `loadAllowedModules` returns (the RPC `allowed_business_modules`).
+- Hidden sections (`dashboard_profile.hiddenModules`) are applied only by `loadNavigationProfile`, to the menu.
+  - Existing test: `dashboard/profile/service.test.ts:19` ("hidden menus never remove capabilities").
+  - Executable trace with mocked storage: `benchmark/assistant-context/access-trace.eval.ts`. With Orders hidden,
+    `orders` stays in `access.modules`, the menu drops it, and the fulfillment reader stays available. A module the
+    package does not allow leaves `access.modules`, and its readers answer `module_off`.
+- **Reader gating** (`readAuthorized`, `readers.ts:465`) checks `access.modules`, which is the entitlement.
+  - It is intentional and consistent, not historical.
+  - It is the same key `assessBusinessCapabilities` (`capabilities/assessment.ts:115`) and `runtimeModules`
+    (`capabilities/enforcement.ts`) use.
+  - The owner readers also re-check entitlement in the database: `ownerAccess` calls
+    `current_user_module_allowed(…, 'inbox')`, which is membership and `business_module_allowed`.
+  - **Fulfillment with Orders hidden stays available**, so the review's P2-6 does not arise on this code.
+  - **No correction to reader gating is proposed.**
+
+**The dimensions and their authoritative sources:**
+
+| Dimension | Authoritative source | Enforced where | Planner sees it today |
+|---|---|---|---|
+| Visible dashboard sections | `businesses.dashboard_profile.hiddenModules` (`storeModules`, `settings/store.ts:128`) | navigation only (`loadNavigationProfile`) | no, and correctly so |
+| Package/business entitlement | `business_module_allowed` via `allowed_business_modules` / `current_user_module_allowed` | readers (`readAuthorized`), owner readers (DB), workflows (`request.ts:52`, `workflow-service.ts:36,290`, operations `service.ts:262,395`), product/service create (`can_execute_business_action`) | yes, as `Enabled modules:` and the readers' `module_off` |
+| `loadAllowedModules` | the same RPC; a failure is an error | `capabilities/enforcement.ts` turns a failure into `unverified` | indirectly |
+| Capability Assessment | `assessBusinessCapabilities`: entitlement, configuration, integrations (`module_disabled`, `missing_configuration`, `integration_unavailable`) | advisory | yes (`data.capabilities`, advisory) |
+| Capability Registry | `src/lib/tracking/capabilities.ts` (module, operation contract) | metadata, no gate | yes (all 43 operation contracts) |
+| Operation availability | the registry entry, plus the operation's own `prepare` checks | server, at prepare and confirm | all offered |
+| Reader availability | `READER_CONTRACTS` module and switch, plus the reader's own read | `readAuthorized`, then the reader (e.g. `fulfillment_revision_unavailable`) | yes, `off` / `state` per reader; runtime states only when read |
+| Feature switches | 10 per-business columns, off by default, set by admin SQL (`feature-switches.ts:8`) | each reader and job | yes (`switched_off`); unreadable → `unverified` |
+| Owner/staff permission | membership (`operationActor`, `actions/operations/access.ts`); owner-only for configuration (`configurationActor`); package and role policy in `can_execute_business_action` (staff refused `business.provision`) | server, from a fresh read, never from the model | no |
+| Runtime availability / verification failure | the read or prepare itself (`unavailable`, `denied`), `unverified` when a check fails | server, at request time | only after the call |
+
+**What this changes in the recommendation:**
+1. **The filter key for C/F is the entitlement plus the switches**: what `access.modules` and `readerCatalog`
+   already compute. The visible sections are not part of the key.
+   - Permission and runtime state cannot be known before planning without new reads, so they stay server checks.
+   - A permission already known for the request (configuration being owner-only, for example) may be listed
+     compactly. It must never replace the server check.
+2. **Today every business is entitled to every module.** The latest `business_module_allowed`
+   (`20261110150000_channels_module.sql`) returns true for every existing business and every module in its list.
+   - Entitlement filtering therefore removes nothing in production today.
+   - The only reduction available now comes from the switches, which are off by default (§11.2: −3.6% to −4.2%, and
+     0% with every switch on).
+   - The earlier −34% to −37% came from scenarios that stood for package restrictions no business has, and is withdrawn.
+3. **Operations are mostly not module-gated on the server.** Only workflows (and product/service create, through
+   `can_execute_business_action`) refuse by module.
+   - The earlier statement that "the server refuses operations whose module is off" was inaccurate.
+   - Withholding a non-entitled operation's contract would make the advisory surface *stricter* than the server.
+     That is safe, because nothing is executed without the server, but inconsistent.
+   - **Smallest correction, if packages ever differ:** gate those operations by entitlement inside the existing
+     `can_execute_business_action` module check, as product/service create already are. That needs a migration and
+     a separate decision; it is not done here.
+4. **Pre-existing reporting gap, found while tracing (not fixed: research only).** `readBusinessSettings`
+   (`settings/store.ts:86`) derives the shown/hidden sections the Assistant reads from the entitled list instead of
+   the stored `hiddenModules`.
+   - So it always reports no hidden section (`access-trace.eval.ts`, third test).
+   - Smallest fix: read `hiddenModules` from the stored profile, as `loadNavigationProfile` does. No schema change.
+   - Future task T4.
+
 ---
 
 ## 9. Context and capability selection alternatives (§7)
@@ -675,9 +758,9 @@ them), proposed for later in §13.
 All options keep the planner, the registry, prepare/confirm, tickets, claims and every server check. None adds an
 intent-classifier call or keyword routing.
 
-| | A. Current | B. Static-first + caching | C. Module/switch filtering | D. Compact discovery + on-demand contracts | E. Adaptive expansion | F. Hybrid (B + C + compact unavailable list) |
+| | A. Current | B. Static-first + caching | C. Entitlement/switch filtering | D. Compact discovery + on-demand contracts | E. Adaptive expansion | F. Hybrid (B + C + compact unavailable list) |
 |---|---|---|---|---|---|---|
-| How | Everything, every call | Same content; static parts first, `now` and tenant data last | Full contracts only for modules/switches on; workflow editor only with workflows | Compact list; the model asks for a contract (a search-like step) before proposing | Start like C/F; the existing repair loop adds contracts or prior results when the model signals a gap; `request-relation` decides whether prior results ride along | B layout + C surface + compact unavailable list + relation signal |
+| How | Everything, every call | Same content; static parts first, `now` and tenant data last | Full contracts only for entitled modules and switches on (`access.modules`, never the visible sections); workflow editor only with workflows | Compact list; the model asks for a contract (a search-like step) before proposing | Start like C/F; the existing repair loop adds contracts or prior results when the model signals a gap; `request-relation` decides whether prior results ride along | B layout + C surface + compact unavailable list + relation signal |
 | Extra model calls | 0 | 0 | 0 | +1 per change and per reader use | 0 normally; +1 only on a gap repair (the existing repair path) | 0 |
 | Multi-domain / cross-module | ✔ | ✔ | ✔ within enabled modules (cross-module ops are offered if their modules are on) | ✔ but slower | ✔ | ✔ |
 | Follow-ups, ambiguity | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
@@ -686,7 +769,8 @@ intent-classifier call or keyword routing.
 | Main risk | cost, latency, wrong-action repairs | schema placement may limit caching (§10) | loses "why not" answers | latency; more repairs | complexity | the prompt text itself stays module-invariant |
 
 **Can existing mechanisms support dynamic selection?** Yes:
-- C and F need only metadata already present (module, switch, assessment) and `readerCatalog`'s state logic.
+- C and F need only metadata already present (module, switch, assessment) and `readerCatalog`'s state logic, keyed on
+  the entitlement (§8a). B+F is F's surface in B's layout: measured in §11.2.
 - E's expansion is the existing repair loop (`repairProposal` with a diagnostic) plus `request-relation`'s typed output.
 - No mechanism needs to guess the user's domain from words. Selection is by the business's configuration, not by the
   request text, so there is no keyword routing.
@@ -699,10 +783,10 @@ intent-classifier call or keyword routing.
   - The provider caches only an exact leading prefix (OpenAI's documented behaviour: automatic for prompts over 1,024
     tokens; it varies by model and is not verified here).
   - The instructions come first and are identical across businesses **only up to rendered character 38,082** (82%),
-    where `Enabled modules: …` begins. Within one module set, all 46,288 characters are stable.
+    where `Enabled modules: …` begins. Within one entitlement set (today: every business), all 46,288 are stable.
   - The input's 2nd key is `now`, regenerated **on every attempt** (`service.ts:497`). Everything after it can never be
-    in a cached prefix: the 27,304 characters of operations, the 13,562 of readers, the 1,529 of capability
-    definitions and the 920 of workflow authoring, ≈43k static characters in total.
+    in a cached prefix: the 26,617 characters of operations, the 12,720 of readers, the 1,482 of capability
+    definitions and the 854 of workflow authoring, ≈42k static characters in total.
 - **Schema placement (unverified).** The response schema varies by attempt: the action filter, the workflow repair and
   the presentation contract. Where the provider places it relative to the instructions is not documented in a way that
   can be confirmed here. It must be **measured**, not assumed: compare `cached_tokens` for attempt 0 vs later attempts
@@ -712,7 +796,15 @@ intent-classifier call or keyword routing.
     authoring, reader *contracts*) as an input block before any tenant or request data. Then tenant data (modules,
     reader states, records, assessment). Then request and attempt data (`now`, history, request, repairs, results,
     budgets).
-  - Static prefix ≈ **82,552 characters** of ≈90,100 (≈92%), against **38,082** (≈42%) now for a cross-tenant prefix.
+  - **Corrected (§11.2, `JSON.stringify` sizes):**
+    - Today the stable prefix ends at the business's own assistant name, 22 characters into the input: **46,310**
+      characters for every business with the same external-catalog setting (all businesses share one entitlement
+      set today).
+    - B puts **81,825** characters before any tenant byte, whatever the entitlements; for a given switch state,
+      82,471 (switches off) and 87,961 (switches on).
+    - B+F: 35,333 for every business (F removes the editor part when workflows is not entitled, so less is
+      universal), and 79,474 / 87,963 within one entitlement and switch state.
+    - These are potential cacheable prefixes by character position. Whether the provider caches them is not measured.
   - The last paid run measured 39–41% cached input (D), which agrees with the current layout's prefix share. That
     agreement is circumstantial, not proof.
 - **`prompt_cache_key`.** The Model Port accepts it (`ai/model.ts:27`). The planner uses its own SDK client, so adding a
@@ -731,58 +823,85 @@ intent-classifier call or keyword routing.
 
 ## 11. Intelligence preservation benchmark (§10)
 
-### 11.1 Design
+### 11.1 Design (corrected; authoritative)
 
-**26 scenarios, 2 for each of the 13 categories.** For each: modules, switch state, the operations it needs (with full
-contracts) and the readers or searches it needs. The script is at
-`/private/tmp/claude-501/s/431844141442/scratchpad/bench/measure.py`: deterministic, it reads the real catalogs and
-prompt dumped from the code. For the repo version, move it to `scripts/` or a vitest file reading
-`readerCatalog`/`assistantOperationCatalog` directly.
+**Reproducible in the repository:** `npx vitest run --config benchmark/assistant-context/vitest.config.ts`.
+- No model, database or network; two runs give byte-identical output. The README there gives the method.
+- Sizes are read from the code that builds the request and serialized with `JSON.stringify`, as `askModel` does. The
+  first prototype used spaced JSON and is superseded.
+- **63 scenarios:**
+  - the 26 request shapes (2 per category), under today's profile with switches off (the default), and again with every
+    switch on;
+  - 11 access cases from the combined review: entitled but hidden; Orders hidden with a fulfillment request; shown
+    but not entitled; switch off; reader unverified; reader unavailable when read; user not permitted; several modules;
+    a workflow request without the agents module; everything available; most capabilities unavailable.
+- **Filter key:** the entitlement plus the switches. A permission known before planning is used only by F and B+F, and
+  only to list the operation compactly.
+- **Assertions:**
+  - every available need keeps its full contract in every candidate;
+  - F and B+F explain every unavailable need compactly;
+  - the instruction text outside the tenant label and the workflow-editor part is identical in every candidate, so the
+    safety and confirmation rules are untouched;
+  - a hidden or shown section changes nothing;
+  - no candidate adds a model call.
+- D (on-demand contracts) is not re-measured. Its NO-GO rests on its extra calls, a structural property.
 
-| Category | Scenarios (needs) |
-|---|---|
-| Simple | business hours (knowledge search); product price (product search) |
-| Financial | placed orders this month (analytics); lifetime orders (order search summary) |
-| Historical | month vs month (analytics); new customers (analytics) |
-| Product / customer | best seller (analytics + product_detail); customer detail (customer search + customer_detail) |
-| Cross-domain | stock + orders + follow-ups; delivery change + products (fulfillment.manage + fulfillment) |
-| Follow-up | "also the lamp" (product.archive); "and in euro" (analytics) |
-| Ambiguous | "change the price" (product.edit); "fix delivery" (fulfillment.manage) |
-| Configuration | courier fee (fulfillment.manage); agent tone (agent.behavior) |
-| Workflow | create flow; publish (workflow reader) |
-| Disabled | analytics switch off; products module off (the owner asks for product.edit) |
-| Missing information | profit; payments received (analytics must say "not recorded") |
-| Large data | 6,000 orders (order summary partial); large catalog search |
-| Languages | English price change; Italian hours question |
+### 11.2 Corrected local results (M on sizes and coverage; tokens E, characters ÷ 4)
 
-The existing sources to reuse:
-- the 43 characterization inputs (hashed; dump harness in §11.3);
-- `src/lib/benchmark/datasets/assistant.ts` (25 live scenarios with checks and criteria);
-- `follow-up.ts` (36) and `cross.ts` (13).
+**Today's profile, switches off (26 scenarios):**
 
-### 11.2 Local results (M on sizes and coverage; tokens E)
+| | First-call chars (median) | Tokens (E) | Available needs with full contract | Unavailable needs explained | Unavailable but offered as callable | Stable prefix: same entitlements + switches | Stable prefix: any business |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A current | 83,381 | ~20.8k | 17/17 | 11/11 (by the reader's own state) | 11 | 46,310 | 38,082 |
+| B static-first | 83,381 | ~20.8k | 17/17 | 11/11 | 11 | 82,471 | 81,825 |
+| C filtering | 79,919 (−4.2%) | ~20.0k | 17/17 | **0/11** | 0 | 46,310 | 6,842 |
+| F hybrid | 80,384 (−3.6%) | ~20.1k | 17/17 | 11/11 | 0 | 46,310 | 6,842 |
+| B+F | 80,384 (−3.6%) | ~20.1k | 17/17 | 11/11 | 0 | 79,474 | 35,333 |
 
-| | First-call chars (median; min–max) | Tokens (E) | Full op contracts available | Full reader contracts | Discoverable | Extra retrieval steps (26 sc.) | Cross-tenant stable prefix |
-|---|---|---:|---:|---:|---:|---:|---:|
-| A current | 90,132 (84,369–90,132) | ~22.5k | 26/26 | 26/26 | 26/26 | 0 | 38,082 ch |
-| B static-first | 90,132 | ~22.5k | 26/26 | 26/26 | 26/26 | 0 | ~82,552 ch |
-| C filtering | 56,509 (47,545–64,609) | ~14.1k | 25/26 | 25/26 | **24/26** | 0 | per module set |
-| D compact + on demand | 53,618 | ~13.4k | **18/26** | **11/26** | 26/26 | **23** | per module set |
-| F hybrid | 59,650 (50,909–66,531) | ~14.9k | 25/26 | 25/26 | 26/26 | 0 | per module set |
+**Every switch on (26):**
+- A, B and C send 88,871 characters; F and B+F send 88,873.
+- Coverage is 28/28; nothing is unavailable, so filtering saves nothing.
+- Stable prefixes: A 46,310 (any business: 38,082); B 87,961 (81,825); B+F 87,963 (35,333).
 
-The 25/26 rows for C and F are the two *disabled* scenarios, where the full contract is correctly withheld. In both, F
-keeps the capability discoverable (with the reason), while C loses it. D's extra steps are model calls under the current
-loop.
+**Access cases (11)** (characters for A / C / F; F's coverage):
 
-**Not measured:** reasoning quality, wrong-action rate, repair count, latency, cost. These need the paid evaluation
-in §11.4.
+| Case | A | C | F | F: available with contract / unavailable explained |
+|---|---:|---:|---:|---|
+| Entitled, Products hidden | 83,381 | 79,919 | 80,384 | 2/2, nothing unavailable (hidden changes nothing) |
+| Fulfillment, Orders hidden | 83,381 | 79,919 | 80,384 | 2/2, nothing unavailable |
+| Calendar shown but not entitled | 83,363 | 79,275 | 79,950 | 1 unavailable, explained (C offers nothing) |
+| Analytics switch off | 83,381 | 79,919 | 80,384 | 1/1; 1 explained |
+| Switches unreadable (unverified) | 88,997 | 88,997 | 88,999 | 1/1 (unverified readers stay callable) |
+| Fulfillment unavailable when read | 88,871 | 88,871 | 88,873 | 2/2; 1 search charged in every candidate |
+| User not permitted (product.create) | 88,871 | 88,871 | 88,592 | 1 explained (C and A offer it as callable) |
+| Several modules | 88,871 | 88,871 | 88,873 | 7/7 |
+| Workflow without agents | 88,902 | 81,368 | 82,501 | 1/1; 2 explained |
+| Everything available | 88,871 | 88,871 | 88,873 | 3/3 |
+| Most unavailable (3 modules) | 83,166 | 40,514 | 44,965 | 3 explained |
 
-**Authorization and safety:** unchanged by construction in every option. No option changes `parseOperation`,
-`readAuthorized`, prepare, tickets or claims. The callable surface is advisory; the server stays authoritative.
+**What the corrected results show:**
+- **Size.** Filtering matters only where something is unavailable.
+  - Today that means the switched-off readers: −3.6% (F) and −4.2% (C).
+  - It would be large only under package restrictions, which do not exist now (the "most unavailable" case: −46% / −51%).
+- **Coverage.**
+  - No candidate removes an available capability's contract.
+  - C removes the explanation of every unavailable one.
+  - F and B+F keep a compact reason for each.
+  - A and B leave unavailable readers callable: 11 per 26 requests today.
+- **Prefix.** The layout, not the filtering, lengthens the stable prefix: B puts 81,825 characters before any tenant
+  byte, against 38,082 now. B+F trades part of the universal prefix for a smaller surface: the editor part moves after
+  it.
+- **Retrieval and model calls.**
+  - No candidate adds a model call or a retrieval step.
+  - A runtime-unavailable reader (here fulfillment before the migration) is still charged one search in every
+    candidate. Only the §8.3 budget change removes that.
+- **Not measured:** tokens by a tokenizer, latency, cost, cache hits and reasoning quality. Those need the paid
+  evaluation in §11.4. No reduction target is set.
 
-**What F does not cut:** the module-invariant instruction text (~46k). Module-scoping it would remove, for a business
-without bookings, about 2.6k of booking guidance; without products, up to 8.5k. That needs the prompt split into
-module sections (§13 step 5).
+**Authorization and safety:** unchanged by construction. No candidate changes `parseOperation`, `readAuthorized`,
+prepare, tickets or claims. The surface is advisory; the server stays authoritative (§8a).
+
+**What F does not cut:** the module-invariant instruction text (~46k). Module-scoping it is §14 step 6.
 
 ### 11.3 Deterministic regression harness (local, free)
 
@@ -860,8 +979,10 @@ claims, the paid evaluation (§11.4).
    cached share (to be measured).
 4. **Capability states (§8).** Off readers go to a compact list; refusals are not charged as a search. Evaluate the
    budget change apart.
-5. **C → F: module-filtered surface.** Full contracts only for modules that are on; a compact unavailable list.
-   Workflow editor guidance only with the workflows module. Characterization diff required.
+5. **F: entitlement/switch-filtered surface** (§8a), keyed on `access.modules` and the switches, never the visible
+   sections. Full contracts for what is available, a compact unavailable list. Workflow editor guidance only with the
+   workflows module. Characterization diff required. Today it saves ~4% (switches off). Its main value is
+   discoverability with reasons and no callable-but-off readers, more than size.
 6. **Module-scoped instruction sections.** Split `prompti-kryesor.md` into module files, moving text without rewriting
    it. Then measure the per-module savings.
 7. **Use the `request-relation` signal** to decide whether `earlierSearchResults` / prior results ride along (E).
@@ -872,9 +993,9 @@ claims, the paid evaluation (§11.4).
 
 | Claim | Type |
 |---|---|
-| First-call characters −34% (F) / −37% (C) on the benchmark set, without losing required contracts | **M** (local, deterministic) |
-| ≈8k fewer tokens on the first call | **E** (chars ÷ 4) |
-| Cross-tenant stable prefix grows from ~42% to ~92% of the first call (B) | **M** (character positions); whether the provider caches it is unmeasured |
+| First-call characters −3.6% (F) / −4.2% (C) on today's profile (switches off), 0% with every switch on, without losing an available contract. The earlier −34%/−37% is withdrawn (§8a). | **M** (local, deterministic) |
+| Stable prefix before any tenant byte grows from 38,082 to 81,825 characters (B) | **M** (character positions); whether the provider caches it is unmeasured |
+| No callable-but-unavailable readers (F): 11 per 26 requests today | **M** (structural) |
 | Lower cost and latency | **not claimed**: needs `turn-timing` data |
 | Fewer wrong-action repairs (no contracts for disabled modules) | **hypothesis**: needs §11.4 |
 | No extra model calls (B, C, E, F) | **C** (by construction) |
@@ -888,12 +1009,14 @@ claims, the paid evaluation (§11.4).
 - **Module-invariant instruction text** is the largest block. F leaves it untouched; step 6 needs care to avoid a broad
   prompt rewrite.
 - **`booking_create` / `booking_update` in the action enum without instructions:** keep or remove? A product decision.
-- **Production enablement** of modules and switches per business is unknown here (no production access). The real
-  savings distribution depends on it.
+- **Production switch states** per business are unknown here (no production access). Entitlement is all-true by code
+  (§8a). The real savings distribution depends on the switches.
 - **The search-budget semantics change** (§8.3) could let a model loop on an off reader until the attempts run out.
   The attempt limit bounds it.
-- **Cross-module operations:** an operation whose module is off but that the owner asks about must still be
+- **Cross-module operations:** an operation whose module is not entitled but that the owner asks about must still be
   explainable. F's compact list covers this; C alone does not.
+- **Operation gating is looser on the server than F's surface** (§8a item 3). Safe, but it should be aligned before
+  packages differ.
 
 ## 17. Decisions
 
@@ -901,7 +1024,8 @@ claims, the paid evaluation (§11.4).
 |---|---|---|
 | B static-first layout | **CONDITIONAL GO** | Billing's `turn-timing` merged first; characterization path diff shows only moved paths; measure cached share before and after |
 | Capability states, off readers not callable, refusal not charged | **CONDITIONAL GO** | Budget-semantics change evaluated on its own; server checks unchanged |
-| F hybrid surface (module/switch filtering + compact unavailable list) | **CONDITIONAL GO** | After B; characterization diff; paid A/F evaluation before claiming quality |
+| F hybrid surface (entitlement/switch filtering + compact unavailable list) | **CONDITIONAL GO** | After B; keyed on `access.modules` + switches, never visible sections; characterization diff; paid A/F evaluation before claiming quality |
+| B+F | **CONDITIONAL GO** (with F) | Measure the cached share for B and B+F apart: B+F shortens the universal prefix |
 | C alone | **NO-GO** | Loses discoverability of disabled capabilities |
 | D compact + on-demand contracts | **NO-GO** (as default) | +23 model calls on 26 scenarios; reconsider only for the 3 largest contracts |
 | E adaptive expansion via repair loop + `request-relation` | **CONDITIONAL GO** (later) | After F; no new call |
@@ -909,3 +1033,13 @@ claims, the paid evaluation (§11.4).
 | Shared intelligence layer | **NO-GO now** | No step needs it |
 | Planner onto the Model Port | **DEFER** | Separate approval (shared infrastructure) |
 | Module-scoped instruction sections | **CONDITIONAL GO** (after F) | Move text only; no broad rewrite |
+
+## 18. Separate future tasks (recorded, not done)
+
+| # | Task | Where it is described |
+|---|---|---|
+| T1 | Manual-editor revision handling (the settings page sends the revision it loaded) | `business-assistant-p0-completion.md` §11 |
+| T2 | Stale confirmation receipt classification (pre-write refusals as `failed`, not `uncertain`) | same, §11 |
+| T3 | Complete analytics aggregation for order totals (`assistant_analytics` windows) | same, §11; §5.2 there |
+| T4 | `readBusinessSettings` reports hidden sections from the stored profile | §8a item 4 |
+| T5 | Entitlement check for operations in `can_execute_business_action`, if packages ever differ | §8a item 3 |
