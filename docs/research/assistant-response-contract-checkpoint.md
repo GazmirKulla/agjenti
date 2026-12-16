@@ -1,5 +1,9 @@
 # Checkpoint — Assistant response-contract reliability
 
+> **Status 2026-12-16:** option D with the 3,998 bound was approved and is implemented on
+> `fix/assistant-response-contract`; see `business-assistant-response-contract-implementation.md`. The sections below
+> are the state before that approval, kept as written.
+
 Continuation point for a fresh session. The full analysis is in `business-assistant-response-contract.md`; this file
 does not repeat it.
 

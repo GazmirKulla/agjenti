@@ -40,7 +40,7 @@ import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVa
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
 import type { DataBlock, MessageBlock } from "./blocks";
-import { formatOwnerReply } from "./format-reply";
+import { formatOwnerReply, shownSummary } from "./format-reply";
 import OpenAI from "@/lib/ai/openai";
 import { randomUUID } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -81,7 +81,9 @@ import {
   valuesFor,
   previewFor,
   AssistantError,
+  PROPOSAL_LIMITS,
   type Action,
+  type ContractIssue,
   type Row,
   type Proposal,
   type Preview,
@@ -257,6 +259,10 @@ type Planning = {
   searchKeys: string[]; resultBlocks: DataBlock[];
   /** Step 1a: the evidence this turn's readers returned and what the turn cost (codes and numbers only, for tracking). */
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number; reasoning: number };
+  /** Planner model calls begun (usage.calls counts those that returned a response). */
+  modelStarted: number;
+  /** Why planning stopped without an answer, as a code (never text): set where it gives up, recorded by trackPlanning. */
+  failure?: { reason: string; issues?: ContractIssue[] };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
   /** The per-business reader switches as read with the display row (null: unreadable), for the planner's reader catalog. */
@@ -458,25 +464,58 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
 
 /** A workflow draft that failed its checks goes back to the model with the diagnostic, at most twice. */
 function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknown) {
-  if (planning.repairs.workflow >= 2) throw new AssistantError("Nuk arrita të përgatis një ndryshim të vlefshëm pas korrigjimit automatik. Asgjë nuk u ruajt. Mund të vazhdojmë nga i njëjti propozim duke sqaruar rezultatin e dëshiruar.");
+  if (planning.repairs.workflow >= 2) {
+    planning.failure = { reason: "invalid_workflow" };
+    throw new AssistantError("Nuk arrita të përgatis një ndryshim të vlefshëm pas korrigjimit automatik. Asgjë nuk u ruajt. Mund të vazhdojmë nga i njëjti propozim duke sqaruar rezultatin e dëshiruar.");
+  }
   planning.repairs.workflow++;
   planning.context.workflowRepair = { diagnostic, rejected, instruction: "Correct this proposal against the original loaded graph; do not execute it." };
 }
 
-// A proposal that breaks the action contract (a malformed search, an unregistered
-// operation key) goes back to the model with the server's diagnostic, at most twice.
-function repairProposal(planning: Planning, diagnostic: string, rejected: unknown) {
-  if (planning.repairs.proposal >= 2) throw new AssistantError(diagnostic.startsWith("invalid_proposal: ") ? diagnostic.slice("invalid_proposal: ".length)
-    : ["invalid_search", "repeated_search", "search_limit"].includes(diagnostic) ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe."
-    : diagnostic.startsWith("unsupported_search: ") ? "Këtë nuk mund ta llogaris me të dhënat që lexoj tani (p.sh. sipas periudhës ose renditjes). Provo një pyetje më të thjeshtë."
-    : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.");
+// A proposal that breaks the action contract (a malformed search, an unregistered operation key, a broken limit of
+// the proposal contract) goes back to the model with the server's diagnostic, at most twice. A refusal that names what
+// it broke (AssistantError.contract) is sent as codes and numbers, with the owner's text kept for the final refusal.
+function repairProposal(planning: Planning, diagnostic: string, rejected: unknown, refusal?: AssistantError) {
+  const issues = refusal?.contract;
+  if (planning.repairs.proposal >= 2) {
+    planning.failure = { reason: issues?.length ? failureReason(issues[0]) : diagnostic.split(":")[0], ...(issues?.length ? { issues } : {}) };
+    throw new AssistantError(refusal ? refusal.message
+      : ["invalid_search", "repeated_search", "search_limit"].includes(diagnostic) ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe."
+      : diagnostic.startsWith("unsupported_search: ") ? "Këtë nuk mund ta llogaris me të dhënat që lexoj tani (p.sh. sipas periudhës ose renditjes). Provo një pyetje më të thjeshtë."
+      : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.", undefined, issues);
+  }
   planning.repairs.proposal++;
   planning.context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
     ? "This exact search already ran for this request; its result is in data.searchResult or data.earlierSearchResults. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
     : diagnostic === "search_limit" ? "This request has used all its searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what they do not contain."
     : diagnostic.startsWith("unsupported_search: ")
     ? "The server cannot run this search as asked (see diagnostic). Run a search the diagnostic allows only if it can answer the request; otherwise answer now with action clarify from data you already have, saying plainly what cannot be computed. Never present an unfiltered result as filtered."
+    : issues?.length ? repairInstruction(issues, Boolean(planning.offered))
     : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or [])." };
+}
+
+/** A broken limit as the model reads it: the code, the field and, for a length or count, actual > limit. Never a value. */
+function contractDiagnostic(issues: ContractIssue[]) {
+  return `invalid_proposal: ${issues.map(i => `${i.code} (${i.field}${i.actual !== undefined && i.limit !== undefined ? `: ${i.actual} > ${i.limit}` : ""})`).join("; ")}`;
+}
+/** The same, as a telemetry reason (capability_events.reason: ^[A-Za-z0-9_.:-]{1,80}$). */
+function failureReason(issue: ContractIssue) {
+  return `invalid_proposal:${issue.code}:${issue.field}${issue.actual !== undefined && issue.limit !== undefined ? `:${issue.actual}:${issue.limit}` : ""}`
+    .replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80);
+}
+/** What to change, for the limits the proposal broke; the rest of the proposal stays as the contract and the request ask. */
+function repairInstruction(issues: ContractIssue[], presentationOffered: boolean) {
+  const lines = issues.map(i =>
+    i.code === "message_too_long" ? `Rewrite message in at most ${i.limit} characters (it had ${i.actual}): keep every point the request asks for and its evidence, cut repetition and wording, not substance${presentationOffered ? "; detail may instead go in presentation prose components" : ""}.`
+    : i.code === "shown_message_too_long" ? `message as shown, with each quote marker replaced by the customer's quoted words, had ${i.actual} characters; at most ${i.limit} are allowed. Use fewer quote markers or a shorter message, keeping every point the request asks for.`
+    : i.code === "id_not_uuid" ? "id is the UUID of a record from data, or null when the action targets no existing record; never a name or a made-up id."
+    : i.code === "too_many_changes" ? `changes holds at most ${i.limit} entries (it had ${i.actual}).`
+    : i.code === "too_many_choices" ? `choices holds at most ${i.limit} options (it had ${i.actual}), or [].`
+    : i.code === "choice_too_long" ? `each choice is at most ${i.limit} characters (${i.field} had ${i.actual}).`
+    : i.code === "value_too_long" ? `${i.field} is at most ${i.limit} characters (it had ${i.actual}).`
+    : i.code === "field_not_allowed" ? `${i.field} is not a field of this action: use only its fields.`
+    : `${i.field} does not follow the action contract (${i.code}).`);
+  return `Return the corrected proposal. ${lines.join(" ")}`;
 }
 
 /** One attempt's question to the model: the proposal it returns, or RETRY after a repair was added to the context. */
@@ -488,6 +527,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
   const offered = Object.keys(offer).length ? offer : null;
   planning.offered = offered ? Object.keys(offered) : undefined;
   try {
+    planning.modelStarted++;
     const response = await timed(access, "planner_model", () => client.responses.create({
       model: modelFor("assistant"),
       store: false,
@@ -539,9 +579,14 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
     planning.usage.output += response.usage?.output_tokens ?? 0;
     planning.usage.cached += response.usage?.input_tokens_details?.cached_tokens ?? 0;
     planning.usage.reasoning += response.usage?.output_tokens_details?.reasoning_tokens ?? 0;
-    if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
-    rawProposal = JSON.parse(response.output_text);
+    if (response.status !== "completed") {
+      planning.failure = { reason: `model_${String(response.status ?? "incomplete").replace(/[^a-z_]/g, "_").slice(0, 30)}` };
+      throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
+    }
+    try { rawProposal = JSON.parse(response.output_text); }
+    catch (error) { planning.failure = { reason: "model_output_unreadable" }; throw error; }
     const proposal = readProposal(rawProposal);
+    if (proposal.action === "clarify") shownWithinLimit(planning, proposal.message);
     proposal.requestedText = text;
     return proposal;
   } catch (e) {
@@ -550,14 +595,31 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       return RETRY;
     }
     if (rawProposal && typeof rawProposal === "object" && e instanceof AssistantError) {
-      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" ? searchDiagnostic(planning, rawProposal) : `invalid_proposal: ${e.message}`, rawProposal);
+      // A search refused for its arguments gets the reader's own contract; a broken proposal limit is named exactly.
+      const limit = e.contract?.some(issue => !issue.field.startsWith("changes."));
+      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" && !limit ? searchDiagnostic(planning, rawProposal)
+        : e.contract?.length ? contractDiagnostic(e.contract) : `invalid_proposal: ${e.message}`, rawProposal, e);
       return RETRY;
     }
     if (e instanceof AssistantError) throw e;
+    planning.failure ??= { reason: "model_call_failed" };
     throw new AssistantError(
       "Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.",
     );
   }
+}
+
+/**
+ * The answer text as the owner will be shown it (finish: cite markers resolved, quote markers replaced by the customer's
+ * words, Markdown read as rich text) stays within PROPOSAL_LIMITS.message, the longest summary blockReply keeps whole.
+ * The schema bounds the message as written; a quote marker can make it longer when shown, so that is checked here, by
+ * length only, and refused like any broken limit.
+ */
+function shownWithinLimit(planning: Planning, message: string) {
+  const limit = PROPOSAL_LIMITS.message;
+  const shown = shownSummary(message, planning.readers).length;
+  if (shown > limit) throw new AssistantError("Përgjigjja e asistentit nuk është e vlefshme.", undefined,
+    [{ code: "shown_message_too_long", field: "message", actual: shown, limit }]);
 }
 
 /**
@@ -958,7 +1020,7 @@ export async function planRequest(
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
   const display = await timed(access, "context", () => assistantDisplay(createServiceSupabase(), access.businessId));
@@ -973,7 +1035,8 @@ export async function planRequest(
   });
   const registeredOperations = new Set(assistantOperationCatalog().map(operation => operation.key));
   const started = Date.now();
-  // Null while it runs: an interruption is tracked as assistant.turn, not here.
+  // Null while it runs. A throw is also recorded as gave_up, with the code of why (planning.failure); the request
+  // itself is tracked as assistant.turn.
   let answered: boolean | null = null;
   try {
     const step = await planAttempts(planning, client, ui, registeredOperations);
@@ -982,6 +1045,9 @@ export async function planRequest(
       message:
         "Nuk arrita ta përcaktoj veprimin. Më trego emrin e rrjedhës ose elementit dhe ndryshimin që dëshiron.",
     };
+  } catch (error) {
+    planning.failure ??= { reason: error instanceof AssistantError ? "refused" : "error" };
+    throw error;
   } finally {
     trackPlanning(planning, answered, Date.now() - started);
     timingOf(planning.access)?.planner(planning.usage);
@@ -991,9 +1057,15 @@ export async function planRequest(
 /** Codes and numbers only: never the request, a reply or anything a reader returned. */
 function trackPlanning(planning: Planning, answered: boolean | null, ms: number) {
   const { readers, usage } = planning;
+  const { failure } = planning;
   if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
     durationMs: ms, ref: `reads:${readers.reads.length}` }]);
-  console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
+  // Planning that threw: why (a code with the field and numbers, never the text), and what it cost to get there.
+  else if (failure) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: "gave_up", mode: "live",
+    durationMs: ms, reason: failure.reason, ref: `reads:${readers.reads.length}:calls:${usage.calls}:repairs:${planning.repairs.proposal + planning.repairs.workflow}` }]);
+  console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered,
+    ...(failure ? { failure: failure.reason, issues: failure.issues ?? [] } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
+    repairs: planning.repairs,
     tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,

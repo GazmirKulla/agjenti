@@ -75,8 +75,10 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
   },
   "choices": {
    "type": "array",
+   "maxItems": 4,
    "items": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 160
    }
   },
   "action": {
@@ -93,10 +95,12 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
    ]
   },
   "message": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 3998
   },
   "changes": {
    "type": "array",
+   "maxItems": 12,
    "items": {
     "type": "object",
     "additionalProperties": false,
@@ -202,8 +206,10 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
   },
   "choices": {
    "type": "array",
+   "maxItems": 4,
    "items": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 160
    }
   },
   "action": {
@@ -246,10 +252,12 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
    ]
   },
   "message": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 3998
   },
   "changes": {
    "type": "array",
+   "maxItems": 12,
    "items": {
     "type": "object",
     "additionalProperties": false,
@@ -355,8 +363,10 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
   },
   "choices": {
    "type": "array",
+   "maxItems": 4,
    "items": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 160
    }
   },
   "action": {
@@ -396,10 +406,12 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
    ]
   },
   "message": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 3998
   },
   "changes": {
    "type": "array",
+   "maxItems": 12,
    "items": {
     "type": "object",
     "additionalProperties": false,
@@ -502,8 +514,10 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
   },
   "choices": {
    "type": "array",
+   "maxItems": 4,
    "items": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 160
    }
   },
   "action": {
@@ -520,10 +534,12 @@ exports[`Assistant proposal contract (Zod) > gives the model the schema it was p
    ]
   },
   "message": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 3998
   },
   "changes": {
    "type": "array",
+   "maxItems": 12,
    "items": {
     "type": "object",
     "additionalProperties": false,
@@ -1588,7 +1604,7 @@ true → refused AssistantError: Kërkesa nuk u kuptua. Provo ta shkruash më qa
 {"action":"booking_update","id":null,"message":"Në rregull.","changes":[{"field":"service_id","value":"x"}],"automation" → refused AssistantError: Specifiko cilin element dëshiron të ndryshosh.
 {"action":"product_create","id":null,"message":"","changes":[{"field":"name","value":"Bluzë"}]} → kept 6c58212529a2701e
 {"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept e2ea80192ac848bf
-{"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
+{"action":"product_create","id":null,"message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → kept 4ec574728c98b2d7
 {"action":"product_create","id":null,"message":null,"changes":[{"field":"name","value":"Bluzë"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
 {"action":"product_create","id":null,"message":5,"changes":[{"field":"name","value":"Bluzë"}]} → refused AssistantError: Përgjigjja e asistentit nuk është e vlefshme.
 {"action":"product_create","id":null,"message":"Gati.","changes":[{"field":"name","value":"Bluzë"}],"planRelation":"cont → kept 01bab36e340a5a5f

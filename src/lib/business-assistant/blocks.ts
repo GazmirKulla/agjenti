@@ -39,6 +39,14 @@ export const MAX_COLUMNS = 6;
 export const MAX_TABLE_ROWS = 60;
 /** Compact JSON budget; PostgreSQL also bounds its expanded JSONB text representation. */
 export const MAX_BLOCKS_BYTES = 65536;
+/** A stored reply's text (assistant_messages.content, char_length ≤ 12,000) and its blocks' text form, at most
+ * 8,000 characters plus the "\n\n" before it and nothing else (textAppendix). */
+export const REPLY_TEXT_MAX = 12000;
+const APPENDIX_TEXT = 8000;
+export const APPENDIX_MAX = APPENDIX_TEXT + 2;
+/** The longest summary blockReply keeps whole beside the largest appendix: the bound on what the owner is shown as
+ * the answer's text (model.ts PROPOSAL_LIMITS.message). Raising it past this would make blockReply cut the summary. */
+export const REPLY_SUMMARY_MAX = REPLY_TEXT_MAX - APPENDIX_MAX;
 const TEXT = 200, CELL = 300, NOTE = 400;
 
 type Raw = Record<string, unknown>;
@@ -131,13 +139,13 @@ export function blockText(block: MessageBlock): string {
 function textAppendix(blocks: DataBlock[]) {
   const text = blocks.map(blockText).join("\n\n");
   if (!text) return "";
-  return "\n\n" + (text.length <= 8000 ? text : text.slice(0, 7999) + "…");
+  return "\n\n" + (text.length <= APPENDIX_TEXT ? text : text.slice(0, APPENDIX_TEXT - 1) + "…");
 }
 
 export function blockReply(summary: string, raw: unknown, businessId?: string) {
   const blocks = storableBlocks(raw, businessId).filter(block => block.type !== "rich_text");
   const appendix = textAppendix(blocks);
-  return { message: summary.slice(0, 12000 - appendix.length) + appendix, blocks };
+  return { message: summary.slice(0, REPLY_TEXT_MAX - appendix.length) + appendix, blocks };
 }
 
 /** Hide only the exact text already displayed by the validated cards or table. */

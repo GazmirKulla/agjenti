@@ -2,7 +2,8 @@ import { assistantActions } from "@/lib/registry/business-capabilities";
 import { readerArgumentFields } from "./reader-contracts";
 import { parseService } from "@/lib/services/model";
 import { instructionGuidanceNotice } from "@/lib/agents/configuration-contract";
-import { AssistantError } from "./assistant-error";
+import { AssistantError, type ContractIssue } from "./assistant-error";
+import { REPLY_SUMMARY_MAX } from "./blocks";
 import { automationIntentContract, readAutomationIntent, type AutomationIntent } from "./automation-intent";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { z } from "zod";
@@ -31,7 +32,7 @@ export type Preview = {
   /** A change to the agent's configuration: the owner accepts or refuses it as one whole. */
   configuration?: true;
 };
-export { AssistantError };
+export { AssistantError, type ContractIssue };
 export const fields: Record<string, string[]> = {
   operation: ["key", "input", "form"],
   workflow: ["operations", "version_id"],
@@ -82,17 +83,24 @@ export function moduleFor(action: Action) {
 }
 /**
  * The Assistant's proposal (business_action), written once with Zod. The model's schema and the server's checks
- * come from the same definitions below; limits the model is not told (lengths, counts, a real UUID) are hidden
- * checks. The check runs in stages, in a fixed order, and each stage refuses with its own message: the message is
- * shown to the owner and sent back to the model to correct the proposal, so stages, order and messages are part of
- * the contract. Rules that relate fields to the action follow in readProposal as before.
+ * come from the same definitions below. Lengths and counts are written as `.max()`, so modelJsonSchema states them to
+ * the model (maxLength, maxItems) from the very numbers the server checks; only what JSON Schema cannot say here (a
+ * real UUID, a non-blank choice) stays a hidden `refine`. The check runs in stages, in a fixed order, and each stage
+ * refuses with its own message for the owner; the broken limit itself (ContractIssue: a code, the field, numbers) is
+ * what goes back to the model to correct the proposal, and into telemetry. Rules that relate fields to the action
+ * follow in readProposal as before.
  */
 export const PLAN_RELATIONS = ["continue", "new"] as const;
-const MAX_CHANGES = 12;
+/**
+ * The proposal's limits, in one place. `message` is the longest answer text the owner is shown whole: blockReply keeps
+ * a summary whole only up to REPLY_SUMMARY_MAX (3,998) beside the largest text appendix, within the 12,000 characters
+ * a stored reply holds. It bounds the text as shown, after cite and quote markers are resolved (service.ts).
+ */
+export const PROPOSAL_LIMITS = { message: REPLY_SUMMARY_MAX, changes: 12, choices: 4, choice: 160 } as const;
 const planRelation = z.literal([...PLAN_RELATIONS, null]).meta({ type: ["string", "null"] });
 const proposalId = z.union([z.string().refine(value => uuid(value)), z.null()]);
-const proposalMessage = z.string().refine(value => value.length <= 2000);
-const proposalChoices = z.array(z.string().refine(value => value.trim().length > 0 && value.length <= 160)).refine(list => list.length <= 4);
+const proposalMessage = z.string().max(PROPOSAL_LIMITS.message);
+const proposalChoices = z.array(z.string().max(PROPOSAL_LIMITS.choice).refine(value => value.trim().length > 0)).max(PROPOSAL_LIMITS.choices);
 const change = z.object({ field: z.string(), value: z.string() });
 
 /** The schema the model fills on one attempt: the actions it may choose now, and whether an automation is required. */
@@ -105,19 +113,52 @@ export function proposalModelSchema(choices: readonly Action[], automationRequir
     action: z.enum(choices as [Action, ...Action[]]),
     id: proposalId,
     message: proposalMessage,
-    changes: z.array(change).refine(list => list.length <= MAX_CHANGES),
+    changes: z.array(change).max(PROPOSAL_LIMITS.changes),
     ...(presentation ? { presentation: presentation.nullable() } : {}),
   }));
 }
 
 const relationStage = z.object({ planRelation: planRelation.optional() });
 // The changes are only counted here; each one is checked against the action's fields below, with its own message.
-const coreStage = z.object({ action: z.enum(actions), message: proposalMessage, id: proposalId, changes: z.array(z.unknown()).refine(list => list.length <= MAX_CHANGES) });
+const coreStage = z.object({ action: z.enum(actions), message: proposalMessage, id: proposalId, changes: z.array(z.unknown()).max(PROPOSAL_LIMITS.changes) });
 const choicesStage = z.object({ choices: proposalChoices.optional() });
-const changesStage = (allowed: string[], limit: number) => z.array(change.refine(c => allowed.includes(c.field) && c.value.length <= limit))
-  .refine(list => new Set(list.map(c => c.field)).size === list.length);
+const changesStage = (allowed: string[], limit: number) => z.object({ changes: z.array(z.object({ field: z.string().refine(field => allowed.includes(field)), value: z.string().max(limit) }))
+  .refine(list => new Set(list.map(c => c.field)).size === list.length) });
 function stage(schema: z.ZodType, value: unknown, message: string) {
-  if (!schema.safeParse(value).success) throw new AssistantError(message);
+  const checked = schema.safeParse(value);
+  if (!checked.success) throw new AssistantError(message, undefined, contractIssues(checked.error.issues, value));
+}
+
+const lengthOf = (value: unknown) => typeof value === "string" || Array.isArray(value) ? value.length : undefined;
+/** What a stage's refusal broke, as codes and numbers (never the value), one per field, in the stage's field order. */
+function contractIssues(issues: z.core.$ZodIssue[], input: unknown): ContractIssue[] {
+  const read = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const seen = new Set<string>();
+  return issues.flatMap(issue => {
+    const [field, item] = issue.path.map(String);
+    const where = item === undefined ? field : `${field}.${item}`;
+    const key = issue.path.map(String).join(".");
+    if (!field || seen.has(key)) return [];
+    seen.add(key);
+    const value = item === undefined ? read[field] : (read[field] as unknown[] | undefined)?.[Number(item)];
+    const tooBig = issue.code === "too_big";
+    if (field === "message") return [tooBig ? { code: "message_too_long", field, actual: lengthOf(value), limit: PROPOSAL_LIMITS.message } : { code: "message_invalid", field }];
+    if (field === "id") return [{ code: "id_not_uuid", field }];
+    if (field === "changes" && item === undefined) return [tooBig ? { code: "too_many_changes", field, actual: lengthOf(value), limit: PROPOSAL_LIMITS.changes }
+      : issue.code === "custom" ? { code: "duplicate_fields", field } : { code: "changes_invalid", field }];
+    if (field === "choices" && item === undefined) return [tooBig ? { code: "too_many_choices", field, actual: lengthOf(value), limit: PROPOSAL_LIMITS.choices } : { code: "choices_invalid", field }];
+    if (field === "choices") return [tooBig ? { code: "choice_too_long", field: where, actual: lengthOf(value), limit: PROPOSAL_LIMITS.choice } : { code: "choice_empty", field: where }];
+    // One change of the action (changesStage): a field the action does not have, or a value past its limit.
+    if (field === "changes") {
+      const part = String(issue.path[2] ?? "");
+      const at = part ? `${where}.${part}` : where;
+      if (part === "value" && issue.code === "too_big") return [{ code: "value_too_long", field: at, actual: lengthOf((value as { value?: unknown } | undefined)?.value), limit: Number(issue.maximum) }];
+      return [{ code: part === "field" ? "field_not_allowed" : "change_invalid", field: at }];
+    }
+    if (field === "action") return [{ code: "action_invalid", field }];
+    if (field === "planRelation") return [{ code: "plan_relation_invalid", field }];
+    return [{ code: "field_invalid", field }];
+  });
 }
 
 /** A reader search carries exactly its contract's arguments (reader-contracts.ts); any other search the operational fields. */
@@ -142,7 +183,7 @@ export function readProposal(input: unknown): Proposal {
   const allowed = ["operation_plan", "configuration_apply"].includes(p.action) ? ["steps"] : ["operation_resume", "configuration_resume"].includes(p.action) ? ["plan_id"] : p.action === "product_import" ? ["fields"]
     : p.action === "search" ? searchFields(p.changes) : fields[p.action.split("_")[0]] ?? [];
   stage(changesStage(allowed, ["operation", "operation_plan", "configuration_apply", "configuration_resume", "workflow_draft"].includes(p.action) ? 24000 : 8000),
-    p.changes, "Asistenti propozoi një fushë të pavlefshme.");
+    { changes: p.changes }, "Asistenti propozoi një fushë të pavlefshme.");
   if (p.action.endsWith("_update") && p.action !== "profile_update" && !p.id)
     throw new AssistantError("Specifiko cilin element dëshiron të ndryshosh.");
   if (p.action.endsWith("_create") && p.id)
