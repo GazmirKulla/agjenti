@@ -535,3 +535,166 @@ The successful turns at 19:02–19:04 used exactly these.
 **Open, depending on 10.5 item 3:** if the provider truncates at `maxLength`, the 3,998 bound may be too tight for a
 seven-day plan with per-action evidence, priority and measurement. That would be a limits decision, which the brief
 reserves for evidence.
+
+## 11. Analytical correctness and narrative preservation (branch `fix/assistant-analytical-correctness`)
+
+Based on main `f0b418dc`, which includes the earlier merge `efda4c50`. §10 (the live evaluation) is carried over as
+`0a355fa2`. Local only.
+
+### 11.1 Commits
+
+| Commit | Item |
+|---|---|
+| `0a355fa2` | §10: live evaluation report (cherry-picked) |
+| `17fbda52` | **P1.1**: a composed narrative never shows less than the message it replaces |
+| `c8b62e8d` | **P1.3**: discovery counts customers across findings once |
+| `d0964109` | **P1.2 + P2**: plans read what their actions rest on; metrics named by label |
+| `3835c149` | Test: pin the clock in the F-C fixture (a flake already on main, found here) |
+| *(this doc + design doc)* | report; P1.4 design (`business-assistant-product-interest-coverage-design.md`) |
+
+### 11.2 Confirmed corrections (deterministic, server-side)
+
+**P1.1: narrative preservation.**
+
+*Invariant:* Generative UI enriches the answer and never silently discards it.
+
+*Where:* `finish`, after the citation guard, which is unchanged and runs first.
+
+*Rule:*
+- **Comparison:** the message as plain text (markers resolved, `replySummary`) against the narrative's **whole text
+  form** (prose, headings, data lines and the partial-data notice, `narrativeTextLength`).
+- **If the message is longer:** it stays the answer, whole, and the surface is shown under it. This is the existing
+  `message_kept` path: same storage (`blockReply`: message + appendix ≤ 12,000), same history, copy and recovery text,
+  and the same next-turn context.
+- **No truncation, no new limit.** 3,998 and 12,000 are unchanged. No model call.
+
+*Telemetry:* `composed` with `message_longer:<message>:<narrative>`. This is mutually exclusive with `replaced:` and
+`message_kept:`, at most 44 characters, and stored as written.
+
+*What the rule is, and is not:*
+- It is a **protective length heuristic**, not semantic equivalence.
+- A longer message may only repeat itself, in which case the cost is screen duplication (P2-2). A shorter message can
+  still hold content the narrative omits, as with P2-1 below the bound.
+- It counts the narrative's data lines, so a concise narrative over data still replaces a slightly longer message.
+
+*Tests (`generative-ui.integration.test.ts`):*
+- **3998 → 351 reproduced:** the message is kept whole, the caption equals the message, and the event is
+  `message_longer:3998:N`.
+- **Concise presentation** replaces a short message (`replaced:N:351`).
+- **Data lines counted:** a 360-character message is replaced by 351 characters of prose plus table lines.
+- **Order:** the citation guard runs first.
+
+*F-C production shape:* one source read, a 3,998-character plan, a thin narrative. The plan stays whole, with two
+model calls (no extra one).
+
+**P1.3: distinct customers.**
+- The discovery reader adds `customersAcrossFindings {distinct, findings, sumOfSupport, basis}` when two or more
+  findings are listed.
+- The count comes from each finding's latest-reading evidence identities: the same evidence `support.customers` counts.
+- It is computed on the server (`loadFindings`, an optional out-parameter). Identities never reach the model, and the
+  findings route is unchanged.
+- **No count** when any listed finding's evidence may not name every supporter: a quote without a customer, or evidence
+  at its 40-entry cap.
+- The discovery contract says support counts are never added.
+- **Tests:** the production overlap (3, 4, 3 → 7, sum 10); an unknown list; a single finding; a status-filtered subset.
+
+### 11.3 Prompt changes (P1.2, P2): real-model compliance unverified
+
+Three existing sentences were rewritten, with no new section:
+1. **"Choose the one reader that answers"** now adds that a plan or recommendations also reads what its actions rest
+   on: what customers say, the work waiting, what worked before, and the configuration an action changes or promises.
+   It reads only what the objective needs, within `searchesLeft`.
+2. **The outcome sentence** now says:
+   - a recommended action is a **proposal** resting on its cited evidence;
+   - its outcome names a metric **this business records**; an unavailable, off or unrecorded metric measures nothing;
+   - a delivery time, price or availability is promised only as the configuration or records read support it,
+     otherwise "settle it first".
+3. **"Name steps, counts and verdicts … never with their codes"** now also covers metrics and statuses, by the
+   server's **labels**.
+
+The analytics catalog now carries each metric's existing localized `label`. Before, the model had only keys, which is
+why `orders.count` reached the owner.
+
+**Budgets unchanged:** `MAX_SEARCHES` 3, planning attempts, output limits.
+
+**Measured static size** (serialized, all modules, all switches on):
+
+| Part | Before (main) | After | Change |
+|---|---:|---:|---:|
+| Main prompt | 47,382 | 47,867 | **+485** |
+| Reader catalog (discovery contract, P1.3) | 13,010 | 13,136 | **+126** |
+| Reader catalog (metric labels, P2) | 13,136 | 13,769 | **+633** |
+| Presentation guide | 2,553 | 2,553 | 0 |
+| **Total** | | | **+1,244 (~2 %)** |
+
+**F-C extended:**
+- **The complete deliverable:** seven days, each with a priority, a resolved reference, and an outcome named by label
+  (`planGaps`, `rawMetricKeys`: test-only format checks). The production narrative fails both.
+- **The guidance and labels reach the planner,** and the budget is unchanged.
+- **These are scripted-model tests.** They prove what the server sends, keeps and stores. They do **not** prove the real
+  model selects sources by objective, declines unsupported promises, or names metrics by label. That needs the
+  post-deploy measurement (`assistant.reader` per planning request, `message_longer` / `replaced`) and the human rubric.
+
+### 11.4 P1.4: product-interest coverage per business
+
+Design only: `business-assistant-product-interest-coverage-design.md`.
+
+**Confirmed in production (counts only):**
+- **No collection where the agent never replied:** 22 businesses received customer messages and recorded no interest,
+  because their agent never replied in the period.
+- **The current setting misstates history:** both businesses with events have auto-reply **off today**.
+- **No history of the setting is stored.**
+
+**Proposed:**
+- Derive coverage per business and period from committed agent turns: outbound `messages.source='agent'` against
+  inbound.
+- This distinguishes the six states (observed zero, no observation, partial, unknown, disabled, too little observed)
+  and covers setting changes and pauses without a history.
+- **Needs one `assistant_analytics` migration:** approval required.
+
+### 11.5 Remaining hypotheses and limitations
+
+**Provider truncation at 3,998: unresolved.**
+- No application-log access is configured on this machine: no Coolify CLI, SSH host or token.
+- The container's `[assistant.planning]` line for `abef5e5c` (`repairs`, `modelCalls`) remains the deciding evidence.
+- P1.1 makes the outcome safe either way: the message is shown whole. It cannot tell whether those 3,998 characters were
+  a cut plan.
+
+**Length guard limits.**
+- A message shorter than its narrative's text form can still carry content the narrative omits (P2-1 residual).
+- Measure `message_longer` against `replaced`.
+- More kept-message screens mean more P2-2 duplication. Removing the surface's prose on that path was **not** done:
+  editing the component tree can drop the whole data view, so it was not safe within this change.
+
+**Delivery promises.** The guidance asks for configuration or record support. The fulfillment reader shows Zana Store
+has no configured delivery time. Whether the real model now reads it before recommending a promise is unverified.
+
+**F-C flake (fixed).** The number check grounds any digit run in the input, including the clock. It is kept as a gate
+for invented large numbers only (review P2-6).
+
+**Unchanged and deferred:** cosmetic citation duplication, P2-2 presentation refinement, P2-3 localization of server
+notices, P2-4 citation counts on the kept path.
+
+### 11.6 Verification
+
+| Check | Result |
+|---|---|
+| Full `vitest run` | **618 files passed, 19 skipped; 4,936 passed**, 165 skipped, 16 todo. A clean run after the clock pin; F-C then passed 5 of 5 in isolation |
+| Snapshots | `plan-request.characterization` input hashes, updated twice, **hash lines only** (verified by diff) |
+| `tsc --noEmit` | clean |
+| `eslint` | 0 errors, 17 warnings (none in changed files) |
+| `depcruise --ignore-known` | 1 known worktree artifact (`transcription.ts → openai`, symlinked `node_modules`) |
+| `module-pairs` | known baseline `lib/integrations <-> lib/products` |
+| `next build` | passes |
+| Language heuristics | The new runtime code compares lengths and identities only. The fixture helpers check fixture formats and are test-only. |
+
+### 11.7 Independent review focus
+
+1. **P1.1 rule:** the plain-length comparison (`replySummary` against `narrativeTextLength`), its order after the
+   citation guard, and the `message_longer` reason.
+2. **P1.3:** the identity source (latest-reading evidence), the "unknown" conditions, that no identifier leaves the
+   server, and the `loadFindings` signature change (the route is unaffected).
+3. **Prompt wording:** read the three rewritten sentences for overlap. +485 prompt and +759 catalog characters.
+4. **P1.4 design:** the signal (agent outbound messages), the pause question, and the threshold decision.
+5. **Before deploy:** mark a metric boundary for `assistant.presentation` (new `message_longer`) and for
+   `assistant.timing` (static prompt change). Save the container log first.
