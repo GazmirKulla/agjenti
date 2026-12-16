@@ -1,83 +1,196 @@
-# Progressive streaming: Phase 1 continuation checkpoint
+# Progressive streaming: Phase 1 checkpoint
 
-Updated 2026-12-16 (late evening, after the response-contract integration) · This branch's base: `main` **0dcbc71c**.
-Local `main` is now **c49cd3e8** (response contract integrated, fast-forward from `cc572e0e`; `origin/main` is still
-`cc572e0e`; not pushed, not deployed). The final M0 rebase targets `c49cd3e8` (§3). A pointer for the next session, not a new
-audit. Sources of truth:
-- `progressive-streaming-phase0.md` (§0 authoritative; §4 infrastructure steps; §20 timing);
-- `progressive-streaming-architecture-verification.md`;
-- `progressive-streaming-m0-contract.md` (frozen protocol v1; §13 amendments: decorator, D1, corrections);
-- `progressive-streaming-m0-rebase-verification.md` (this session: rebase, status mapping, M1 scope, recommendation).
+Updated 2026-12-16 (night). `main` = `origin/main` = **54758296** (Phase 0, M0 and the response contract are in
+production). M1 is local on `feat/assistant-streaming-m1` (worktree `.claude/worktrees/stream-m0`): `ff71077f`
+implementation, `acee9782` runtime verification, `159c13ff` docs, plus this checkpoint. It is not merged, pushed or
+deployed. Sources of truth:
+- `progressive-streaming-m0-contract.md`: the frozen protocol v1 and its §13 amendments (decorator, D1);
+- `progressive-streaming-m0-rebase-verification.md`: status mapping §5, M1 scope §8, assumptions §11, label rules §12;
+- `progressive-streaming-m1-implementation.md`: what M1 is, its evidence, lifecycle §4, tracking §5, verdict §6.
 
-## 1. Current implementation state
+## 1. State
 
-**Phase 0: in production** since 10:48 UTC (P0 merge `2e10f83d`, billing merge `ef0a3175`; migrations
-`20261230120000_fulfillment_revision` and `20261231120000_assistant_reply_billing` applied 10:49 UTC). Real Assistant
-turns have run since: 34 turns in one business by 13:49 UTC (33 replies, 1 `read_failed` after 71.3 s).
+| Milestone | State |
+|---|---|
+| Phase 0 (billing, timing) | in production since 2026-12-16 10:48 UTC |
+| M0 (protocol, policy, baselines) | in `main`, deployed; adds no runtime path |
+| M1 (server status stream) | **local, CONDITIONAL GO** for local integration with streaming off (§2) |
+| M2 (client) | planned (§5), awaiting approval; no code |
+| Stop, text streaming, progressive Generative UI | not approved |
+| Local E2E stack | **deferred** as its own task: `e2e-local-stack-docker29.md` |
 
-**M0: rebased, verified, approved, local only.** `feat/assistant-streaming-m0` = M0 commit `5787b0c5` on `0dcbc71c`,
-plus docs commits and the D1 commit (T-SSE-6 reworded, `streaming-durability.baseline.test.ts`). Backup of the old head: `backup/assistant-streaming-m0-67a42aab`. No conflicts; all 7 M0 files pass unchanged
-(38 passed, 42 todo); full suite green; no snapshot regenerated. Not pushed.
+## 2. M1 integration readiness (final review, 2026-12-16)
 
-**M1: implemented locally** on `feat/assistant-streaming-m1` (from `main` `54758296`, not pushed, streaming off by default); record: `progressive-streaming-m1-implementation.md`. Runtime verification (2026-12-16): A1 reproducible (`yarn e2e:streaming-runtime`), lifecycle guards added, `disconnected` tracked as neutral. A full-app local run is blocked: Docker 29 publishes no ports for the e2e stack's internal network. Option 1 (an ordinary bridge) was stopped because the Supabase CLI publishes without a bind address and Docker Desktop 29 then binds to every interface; the next choice is an e2e-scoped docker shim or gate B1b (report §2). Verdict: **CONDITIONAL GO** for local integration, streaming off; the end-to-end gap closes before any switch-on (report §2, §6). **M2: no code.** Not approved: Stop, text streaming, progressive Generative UI, 5B–5D. Options C and D NO-GO.
+Checked against the approved design (decorator of `session.timing`, D1, response opened at `begun`, one terminal event):
 
-## 2. Prerequisites
+| Claim | Evidence |
+|---|---|
+| Off by default | `streamRollout` fails closed: unset, empty, unknown or `ON ` means off (T-JSON-4). The branch runs only for `mode: "plan"` with conversation, request id, revision and an SSE `Accept` (T-JSON-2/3). |
+| JSON unchanged | Only refactor: `errorResponse` → `errorAnswer` + `json`, with the same key order and statuses. Byte equality of body, status and content type with streaming on but not requested, for answered, clarify, error, 409 and recovered (T-JSON-1). The JSON timing line has no `stream` field and is written once. |
+| Billing, persistence, recovery, confirmation | `service.ts`, `request.ts`, `persistence.ts`, billing, prompts and `src/lib/ai/**` are **not changed** (empty diff from `54758296`). One charge per request after a disconnect (T-SSE-4) and on duplicates (T-SSE-6/7). `confirm`, `workflow_test`, `stop` and audio always get JSON (T-JSON-2). |
+| Customer Agent, shared AI | No file under `src/lib/conversations`, `src/lib/orchestration` or `src/lib/ai` changed. Only this request's `access` carries the decorator. |
+| Disconnect is not cancel | No code in the turn reads `request.signal`. `cancel()` only stops writing, and the turn finishes and is stored (T-SSE-4, A1 harness). No `after(callback)` is registered after `begin` (T-ALS-3 with a control, `stream-lifecycle.test.ts`). |
+| Exactly once | One terminal event, one timing line, no timer left, `ended` once (`stream-response.test.ts`, T-SSE-8, bookkeeping tests). `recordCapabilityEvents` catches its own errors. |
+| Checks (`acee9782`; later commits are docs only) | full suite 4,870 passed; `tsc` clean; eslint 0 errors; `next build` passes; `yarn e2e:streaming-runtime` 3/3 |
 
-| # | Prerequisite | Status |
+**No open defect blocks integration with streaming off.** Kept as a condition (report §6): the full-application database
+check (real login, RLS, the real `write_assistant_conversation` and `consume_assistant_reply`) is **not** proven by the
+deterministic tests or by the standalone probe. It must pass Gate 2 (§4) before any switch-on.
+
+**Integration (on approval).** `main` is still `54758296`, the M1 base, so the merge is a fast-forward:
+`git -C <main checkout> merge --ff-only feat/assistant-streaming-m1`. Then the full suite and the build. No push.
+
+### Overlap with the parallel Claude CLI work
+
+`fix/assistant-narrative-persistence` (`faaec1d0`: P1.1 narrative persistence, S1–S3 analytical completeness; based on
+`54758296`; not changed here) shares one file with M1: `src/lib/agent-report/capabilities.ts`. They are different lines
+and Git merges them automatically. A trial merge in a throwaway worktree (since removed) passed `tsc` and 107 affected
+test files / 1,093 tests (route, `business-assistant`, tracking, registry, agent-report). Semantically, it changes
+`service.ts`, `format-reply.ts`, `blocks.ts`, `presentation/text.ts` and the characterization snapshot. M1 only relays the
+same answer body, so the `done.result` / JSON parity holds by construction. Order: either branch can go first, and the
+second is then no longer a fast-forward but merges without conflict. Re-run the streaming files after the second. M2
+touches `panel.tsx`, which that branch does not touch.
+
+## 3. Production baseline and logs
+
+- `[assistant.timing]` lines live only in container stdout and are lost at every redeploy. **Before each deploy or env
+  change**, the owner saves them: Coolify → the app → Logs, then copy or download the full range, or on the server
+  `docker logs <container> 2>&1 | grep '\[assistant.timing\]' > timing-YYYYMMDD-HHMM.log`. Keep the file next to the
+  deploy time. `capability_events` keeps the tracked exits across deploys.
+- Segments: the current one starts at the `54758296` deploy. Deploying M1 with streaming off changes no line, but it
+  restarts the container, so save first. Setting `ASSISTANT_STREAM` also restarts. Streamed lines carry `stream`, and
+  their `totalMs` covers the whole turn: never mix them with JSON lines.
+
+## 4. Remaining gates (each a separate approval)
+
+| Gate | What | Where |
 |---|---|---|
-| B1a | Proxy: no buffering of chunked responses, idle > 180 s (Live Assistant stream, `phase0.md` §4.1) | **config read 2026-12-16** (Coolify UI): Traefik v3.7, Docker provider; no buffering middleware; no custom entrypoint timeouts, so Traefik defaults apply; the app's routers use `gzip-sse` (`compress` with `text/event-stream` excluded). A real long-stream test is still open (B1b) |
-| B1b | Same for the real `POST text/event-stream`, after M1 is deployed with `ASSISTANT_STREAM=admins` | open, after M1 |
-| B2 | Replicas, Swarm vs single Docker, rolling window (`phase0.md` §4.2) | **read 2026-12-16**: one server (`localhost`), plain Docker (no Swarm), one container. Status "Running (no healthcheck)": a deploy briefly overlaps old and new containers. Mostly Stop-relevant |
-| B4 | ~1 week of `[assistant.timing]` lines; container stdout only (Coolify Logs / `docker logs`), lost on redeploy: collect before each (report §13) | **restart**: the pre-contract lines are gone (3 manual redeploys of `cc572e0e`, then the `7db52d16` webhook deploy, 2026-12-16 ~15:40 UTC). The new segment starts at that deploy; use `capability_events` for the earlier period |
-| B9 | M0 rebased onto `main` | **done** |
-| §3A | Status-point design | **approved**: decorator of `session.timing` (verification report §4–5, §12) |
-| D1 | `begun` = the request is durably recorded (end of a successful `begin`), not a new execution | **approved**; contract §13.2 |
-| A1 | Next request-scoped stores usable after the `Response` is returned | open → M1 local standalone test (report §11) |
-| R | Response Contract Reliability workstream verified and integrated | **done locally**: independent review (CONDITIONAL GO) → corrections `c49cd3e8` verified → fast-forwarded into local `main` (backup `backup/main-cc572e0e-before-response-contract`); integration record `business-assistant-response-contract-integration.md` on `main`. Not pushed or deployed |
-| V | Does a Vercel project still build `main`? Production is Coolify (report §13) | **read 2026-12-16**: the signed-in Vercel account (team `rental-klei`) has no agjenti project; other accounts were not checked. The `vercel.json` crons run as Coolify scheduled tasks; `courier-tracking` runs hourly from pg_cron (`agjenti-courier-tracking`, by design: `pgCronJobs`), so it needs none. A duplicate `learning-reflection` task was deleted 2026-12-16 |
+| 1 | Merge M1 into local `main` (streaming off), full suite + build | local |
+| 2 | **Admin-only production verification** (below); closes the end-to-end condition and B1b | production, owner-approved |
+| 3 | M2 implemented and reviewed; `admins` again with the real panel | after M2 approval |
+| 4 | Owners (`on`) | after Gate 3 and a week of `assistant.stream` data |
+| — | Local E2E stack | deferred task, not a gate |
 
-## 3. Next step
+**Gate 2 (smallest controlled check).** Preconditions: Gate 1 done and the owner has pushed with streaming off. Save the
+logs (§3) before the deploy and before each env change. One platform-admin account, a **new conversation** in the test
+business (Zana Store), about 6 paid turns, a 15-minute window, and rollback by unsetting the variable.
+1. Off check: one panel turn. The answer is the same as today, and the timing line has no `stream` field.
+2. Set `ASSISTANT_STREAM=admins` in Coolify and restart. From the browser console on `agjenti.app` (the panel still sends
+   JSON until M2), POST `/api/business-assistant?slug=…` with `Accept: text/event-stream` and a plan body
+   (conversationId, new requestId, revision).
+   - **Real login and RLS:** the cookie session works. The same body with another business's conversation id, or a slug
+     the admin cannot open, ends with today's JSON error, with no stream.
+   - **Framing through Traefik:** the response is `text/event-stream` with no `content-encoding`. In the Network panel's
+     EventStream/Timing view, `ready`, `begun` and the statuses arrive spaced. On a turn longer than 15 s a heartbeat
+     appears; one turn that reads data (search) should run more than 60 s if possible. The stream ends with `done`, equal
+     to what the history shows after a reload.
+   - **Durable begin:** a read-only SQL query shows the user message stored with that `request_id` while the turn is
+     still running.
+   - **Disconnect:** abort the fetch after `begun`. Reloading the conversation shows the answer. Its
+     `assistant_messages.billing` marks one charge, and `business_usage` rose by one. `assistant.stream` shows
+     `disconnected` (neutral).
+   - **Duplicate:** send the same body twice at once. The second gets `begun`, then 409 (or `recovered` after the first
+     finishes). One charge.
+   - **Owner account (if one is available):** gets JSON.
+   - **Diagnostics:** no event other than `done`/`error` carries anything except `protocol`/`stage`. The timing line is
+     written once per streamed turn, with `stream`.
+3. Unset the variable (rollback) unless Gate 3 follows directly. Record the results in the M1 report.
 
-The reliability gate R is met. Step 1 is done: M0 was rebased onto `7db52d16` (no conflicts; backup `backup/assistant-streaming-m0-7f9396fd`), all streaming files and the full suite pass, and it was merged into `main` (M0 adds only unused modules and tests: no runtime change). Remaining steps:
+What Gate 2 needs from the owner: approval to deploy, to change the env twice, about 6 paid turns, and production writes
+limited to the new test conversation and its charges. Nothing in Gate 2 is automated.
 
-1. **Final M0 rebase.** In `.claude/worktrees/stream-m0`: back up the head (`git branch backup/assistant-streaming-m0-bddef79b bddef79b`),
-   then `git rebase c49cd3e8`. Expected: no textual conflict. The response contract touches `model.ts`, `service.ts`,
-   `blocks.ts`, `format-reply.ts`, `assistant-error.ts`; M0 touches none of them. Check semantically:
-   - the decorator still sees every phase: the contract adds no `timed()` phase and no new `TURN_PHASES` entry;
-   - `AssistantError` gained an optional `contract` field. It must never reach an SSE `error` event: the route's
-     `errorResponse` already omits it, and the M1 error path must reuse that body (add to T-SSE-3: no `contract` key in any event).
-2. **Re-run** the 8 streaming files (7 M0 + `streaming-durability.baseline`), the full suite, `tsc`, `eslint`. Regenerate no
-   snapshot.
-3. **M1 server stream** (verification report §8): the decorator `observedTiming(timing, onPhase)` built in the route for
-   streamed requests only, `close()` at the terminal event; D1 unchanged (`begun` at the end of a successful `begin`);
-   statuses from the approved mapping only; `ASSISTANT_STREAM=off` by default. Add the exactly-once settle and A1 local
-   standalone tests (report §11). No Stop, text streaming, progressive GenUI or M2 client.
-4. **Measurement boundary.** The response-contract deploy changes planner repair and `assistant.planning` `gave_up`
-   semantics: its deploy time starts a new B4 segment and a new `assistant.planning` segment. If M1 ships in a later
-   deploy, that starts another. Never compare across segments.
+## 5. M2: client-side integration (plan, awaiting approval)
 
-Protocol framing is SSE (`text/event-stream`) over a fetch POST, as frozen in M0 (not NDJSON).
-Gates (pre-deployment, admin canary, owner rollout): verification report §13. Checklist: §14.
+**Goal.** The panel's plan turns use the stream: they show the turn's real steps in the existing waiting indicator,
+then handle the answer exactly as today. There is no new chat architecture, no fake progress and no delays.
 
-Housekeeping before M0 is merged: the main checkout still holds older untracked copies of this checkpoint,
-`progressive-streaming-feasibility.md` and `progressive-streaming-platform-impact.md`. They are the owner's files and were
-left in place; remove them (with the owner's approval) before merging this branch, or the merge will refuse to overwrite them.
+**Design.**
+- **One reader, `stream-reader.ts` (new, pure, in `src/components/business-assistant/`).** `readAnswer(response,
+  onStatus)` returns one of these:
+  - `{ kind: "json", status, data }` for any non-SSE response, which is today's path;
+  - `{ kind: "done", data }` and `{ kind: "error", status, data }`, carrying the terminal's body unchanged;
+  - `{ kind: "interrupted", begun }`;
+  - `{ kind: "incompatible" }`.
 
-## 4. Mechanisms to reuse
+  It uses `createStreamDecoder` from `stream-protocol.ts`, which has no imports and so can run in the browser.
+  `onStatus` receives only the latest stage code and never any server text.
+- **`panel.tsx` `request()`.** Only for `mode: "plan"` with JSON bodies (not audio or forms), and only when
+  `response.body?.getReader` exists (a feature check), it adds `Accept: text/event-stream, application/json`.
+  - After `readAnswer`, `done` and `json` take the **existing** code path unchanged: `archive.accept`, publication and
+    `outcome` errors, `setResult`, live actions, blocks and Generative UI rendering.
+  - `error` goes through the same branch as a non-ok JSON response.
+  - The other callers (`lab.tsx`, `home-ask.tsx`, attention, actions, mobile Bearer clients) are untouched and keep JSON.
+- **Waiting indicator.** The existing `busy === "plan"` `.chat-typing` element (`role="status"`) shows the label of the
+  latest stage as visible text, keeping the dots. Its `aria-label` becomes that label. A label changes only on a new
+  stage, and there are no timers. The labels follow §12 of the verification report:
+  - `ready` → "Po punoj…"
+  - `begun` → "Kërkesa u regjistrua"
+  - `context`, `relation`, `prior_plan`, `chart` → "Po lexoj biznesin dhe bisedën"
+  - `model` → "Po përgatis përgjigjen"
+  - `search` → "Po lexoj të dhënat"
+  - `proposal` → "Po përgatis ndryshimin"
+  - The English copies go in `src/lib/dashboard/language/messages.ts` and are applied with the existing translator.
+  - The labels are UI text only, never interpreted.
+- **Recovery (never an automatic resend).**
+  - `interrupted` after `begun`: "Përgjigjja do të shfaqet te historiku", then re-read the thread
+    (`archive.selectThread`); `sendAttempt` is kept, so a manual resend reuses the request id and is recovered, not run
+    twice.
+  - `interrupted` before `begun`: today's error path, with the text and `sendAttempt` kept.
+  - `incompatible`: stop reading and re-read the thread.
+  - The existing `pending_request` notice and `stopWaiting()` are unchanged. Unmounting aborts the connection only.
+- **History and realtime.** `archive.inFlight` stays true until the terminal event, as it does today until the JSON
+  arrives, so the realtime sync cannot overwrite the thread mid-stream. `done.result.persistence` then goes through
+  `archive.accept` as today.
+- **Duplicates.** A 409 after `begun` arrives as an `error` event and is shown exactly like today's JSON 409. A recovered
+  answer arrives as `done`, with `recovered: true`.
+- **Timeout.** The existing `AbortSignal.timeout(100000)` is kept for parity. When it fires after `begun`, it now takes
+  the history-recovery path instead of a bare error. This improves the client only; the server behaves the same.
+- **Mobile and desktop.** The same panel serves both. The native app (Bearer) does not send `Accept: text/event-stream`
+  and keeps JSON.
 
-- `turn-timing.ts` (`TurnTiming.measure`, `TURN_PHASES`) and `access.session.timing`: the only status source.
-- `request.ts`: request id, recovered resend, `counted()` → `consume_assistant_reply` (idempotent per request).
-- `persistence.ts` `persistedTurn`: begin/duplicate/409/finish/fail; effect state (`markPossibleEffect`).
-- `route.ts`: single entry; auth and access construction unchanged; `maxDuration = 300`.
-- M0: `stream-protocol.ts`, `stream-policy.ts`, `stream.fixture.ts`, baseline and boundary tests.
-- Hard limits: no AsyncLocalStorage carrier; no change to `src/lib/ai/*`; customer `after()` work never sees streaming
-  state (only the Assistant `access` carries the decorator; `confirm` never streams).
+**Out of scope:** Stop (C-11…C-15 stay `todo`), streamed answer text, progressive Generative UI, new statuses,
+protocol v2 and the timing gaps G1–G3 (§7).
 
-## 5. Parallel reliability workstream
+**Expected file changes.**
+- New: `src/components/business-assistant/stream-reader.ts`.
+- Changed:
+  - `src/components/business-assistant/panel.tsx`: `request()`, the waiting indicator and the recovery branch;
+  - `src/components/business-assistant/stream-client.test.ts`: C-1…C-10 become real tests;
+  - `src/lib/dashboard/language/messages.ts`: English labels;
+  - possibly one existing rule in the chat CSS for the visible label, using `--ui-*` tokens only;
+  - `src/lib/agent-report/capabilities.ts`: the line stays "jo" until Gate 3.
+- No server, protocol, tracking or migration change.
 
-It owns `model.ts`, `service.ts`, planner validation/repair, failure telemetry, timing instrumentation, presentation and
-persistence boundaries. Streaming edits none of them. Timing gaps G1 (`handleProposal`), G2 (`loadBriefing`) and G3
-(`executeReviewed`) are closed only there, as new `timed()` phases; the decorator then picks them up. Any deploy that
-changes planner input, repair or validation starts a new B4 segment: mark its time, never mix segments. The streaming
-branch rebases after each reliability merge, not the other way round. The first such merge is the response contract
-(`c49cd3e8`): it closed no timing gap; G1–G3 remain open.
+**Regression and acceptance criteria.**
+- C-1…C-10 pass:
+  - a JSON response is handled byte for byte as today;
+  - `done` is handled like today's 200 body, including persistence, blocks, Generative UI, live actions and briefing;
+  - `error` is handled like today's non-ok body, including `publication` and `outcome`;
+  - only the latest label is shown, and no server text before `done`;
+  - the feature check works;
+  - both kinds of `interrupted` and `incompatible` re-read the thread without a second POST;
+  - unmounting never sends Stop.
+- With `ASSISTANT_STREAM` off, the panel's requests and UI are unchanged (no SSE response is possible).
+- The full suite, `tsc`, eslint and `next build` pass, and the existing panel tests (`send-attempt`, `resume`,
+  `presentation`, `history-drawer`, `request-context`) pass unchanged.
+- **Visual check** on desktop and mobile widths: the label is readable, takes no extra layout space, and screen readers
+  announce label changes (`role="status"`, polite).
+- **Gate 3:** as an admin in production, a real panel turn shows real steps and then the same answer as the history after
+  a reload.
+
+## 6. Mechanisms to reuse
+
+- `turn-timing.ts` and `access.session.timing`: the only status source.
+- `request.ts` (request id, recovered resend, `counted()`), `persistence.ts` (`persistedTurn`).
+- `stream-protocol.ts` (writer, decoder, `STATUS_STAGES`), `stream-policy.ts`, `stream-response.ts`, `stream-status.ts`.
+- Panel: `request()`, `sendAttempt`, `archive` (`accept`, `inFlight`, `selectThread`), `stopWaiting`, the
+  `pending_request` notice, `.chat-typing`, `useDashboardTranslator`.
+- Hard limits: no AsyncLocalStorage carrier; no change to `src/lib/ai/**`; `confirm` never streams; no `after(callback)`
+  after `begin` (guarded).
+
+## 7. Parallel reliability workstream
+
+It owns `model.ts`, `service.ts`, planner validation and repair, telemetry, timing instrumentation, presentation and
+persistence. Streaming edits none of them. The G1 (`handleProposal`), G2 (`loadBriefing`) and G3 (`executeReviewed`)
+timing gaps close only there, as new `timed()` phases, which the decorator then picks up. Any deploy that changes planner
+input, repair or validation starts a new timing segment.

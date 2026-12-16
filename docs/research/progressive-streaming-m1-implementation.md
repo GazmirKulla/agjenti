@@ -232,6 +232,10 @@ these:
 close: A (e2e-scoped docker shim, then the local full-app run) or D (production gate B1b). Option 1 as approved could not
 be done safely on Docker Desktop 29 (§2).
 
+**Update (owner, 2026-12-16):** the local E2E fix is deferred as its own task (`e2e-local-stack-docker29.md`). The
+condition is now closed by **Gate 2** in production (`progressive-streaming-phase1-checkpoint.md` §4); until then the
+full-application database check remains open.
+
 ### Remaining production-only checks (owner-run)
 - B1b: a real streamed turn longer than 60 s through Traefik (`gzip-sse` excludes `text/event-stream`; no custom
   timeouts). Confirm events arrive incrementally and the heartbeat keeps the connection open.
