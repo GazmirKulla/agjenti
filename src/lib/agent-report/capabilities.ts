@@ -346,7 +346,7 @@ export const businessCapabilities: CapabilityModule[] = [
       ["po", "Modulet: shfaq ose fshih seksione"],
       ["po", "Lloji, fushat, pyetjet për klientin dhe stoku"],
       ["po", "Integrimet: gjendja, prova e lidhjes dhe rifreskimi i produkteve nga webi"],
-      ["pjes", "Dorëzimi dhe pagesa nga Asistenti (16 dhjetor, lokalisht, pa provë live): lexon konfigurimin e tanishëm me id dhe revizionin, propozon vetëm prej tij (pa revizion ose me revizion të vjetër refuzohet), shton ose ndryshon sipas id-së dhe heq vetëm atë që emërton; çfarë nuk përmendet mbetet. Ndryshimi i njëkohshëm para konfirmimit refuzohet. Webi që menaxhon dorëzimin nuk ndryshohet këtu."],
+      ["pjes", "Dorëzimi dhe pagesa nga Asistenti (16 dhjetor, lokalisht me migrimin 20261230120000, pa prodhim dhe pa provë live): lexon konfigurimin me id dhe versionin e ruajtur; propozimi shton (id e re), ndryshon (vetëm id ekzistuese, vetëm fushat e dhëna, zonat/fushat/pagesat/tarifat në monedha të tjera sipas pjesëve) ose heq vetëm atë që emërton. Databaza e refuzon konfirmimin kur një ruajtje tjetër erdhi pas versionit, brenda të njëjtës kyçje (provë me PostgreSQL lokal). Ruajtja nga Cilësimet nuk mbart version: mund ta mbishkruajë një ndryshim të Asistentit të bërë ndërkohë. Webi që menaxhon dorëzimin nuk ndryshohet këtu."],
     ],
   },
   {

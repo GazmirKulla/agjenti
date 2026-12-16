@@ -10,7 +10,8 @@ import { moduleRegistry } from "@/lib/dashboard/modules/registry";
 import type { ModuleId } from "@/lib/dashboard/modules/types";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { readBusinessSettings, storeFulfillment, storeItemSetup, storeModules, storeOwnFields, storeQuestions } from "./store";
-import { describeFulfillment, fromWebsite, fulfillmentConfigError, fulfillmentRevision, readFulfillmentConfig, readOrdersWebsite, type FulfillmentConfig } from "@/lib/fulfillment/config";
+import { fromWebsite, fulfillmentConfigError, readFulfillmentConfig, readFulfillmentRevision, readOrdersWebsite, type FulfillmentConfig } from "@/lib/fulfillment/config";
+import { applyFulfillmentChange, fulfillmentChangeLines, FulfillmentChangeError } from "./fulfillment-change";
 
 /**
  * The Assistant's confirmed operations on the business settings. Each prepares a preview of before and
@@ -45,84 +46,52 @@ const stockLines = (before: StockSettings, after: StockSettings): Line[] => [
 ].filter(line => line.before !== line.after);
 
 /**
- * fulfillment.manage starts from the configuration the Assistant read: base_revision must be the revision of what is
- * stored now (fulfillment reader). Without it the proposal was made blind; with an older one, from a stale read.
+ * fulfillment.manage starts from the configuration the Assistant read: base_revision is the revision the fulfillment
+ * reader gave, and it must still be the stored one. The same revision goes with the confirmed change into
+ * save_fulfillment_config, which checks it again under the lock of the write (20261230120000).
  */
-function checkFulfillmentBase(current: FulfillmentConfig, input: Record<string, unknown>) {
-  if (typeof input.base_revision !== "string" || !input.base_revision)
+async function fulfillmentRevisionNow(businessId: string) {
+  try { return await readFulfillmentRevision(businessId); }
+  catch { throw new SettingsError("Versioni i dorëzimit dhe pagesave nuk u verifikua, ndaj nuk ndryshohet tani: provo më vonë ose ndryshoje te Cilësimet."); }
+}
+function checkFulfillmentBase(stored: string, input: Record<string, unknown>) {
+  const given = typeof input.base_revision === "number" ? String(input.base_revision) : input.base_revision;
+  if (typeof given !== "string" || !given.trim())
     throw new SettingsError("Lexo së pari dorëzimin dhe pagesat e tanishme, pastaj përgatit ndryshimin prej tyre: asgjë nuk u ndryshua.");
-  if (input.base_revision !== fulfillmentRevision(current))
+  if (given.trim() !== stored)
     throw new SettingsError("Dorëzimi dhe pagesat ndryshuan që kur u lexuan. Lexoji përsëri dhe përgatit ndryshimin nga gjendja e tanishme: asgjë nuk u ndryshua.");
 }
-
-const objects = (value: unknown, name: string): Record<string, unknown>[] => {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.some(v => !v || typeof v !== "object" || Array.isArray(v) || typeof (v as { id?: unknown }).id !== "string"))
-    throw new SettingsError(`${name} duhet të jetë një listë me id për secilën.`);
-  return value as Record<string, unknown>[];
+const nextFulfillment = (current: FulfillmentConfig, input: Record<string, unknown>) => {
+  try { return applyFulfillmentChange(current, input); }
+  catch (error) { throw error instanceof FulfillmentChangeError ? new SettingsError(error.message) : error; }
 };
 
-/**
- * The configuration after the change. methods and payments add or update by id: a stored id is updated with the fields
- * given (the others stay as stored), a new id is added after the stored ones. remove lists the ids to remove; nothing
- * stored is removed unless named there. A removed payment also leaves the methods that accepted it. Replacing everything
- * is removing every stored id and adding the new ones.
- */
-export function nextFulfillment(current: FulfillmentConfig, input: Record<string, unknown>): FulfillmentConfig {
-  const remove = input.remove === undefined || input.remove === null ? [] : input.remove;
-  if (!Array.isArray(remove) || remove.some(id => typeof id !== "string")) throw new SettingsError("remove duhet të jetë një listë me id.");
-  const removed = new Set(remove as string[]);
-  const known = new Set([...current.methods.map(m => m.id), ...current.payments.map(p => p.id)]);
-  const unknown = [...removed].filter(id => !known.has(id));
-  if (unknown.length) throw new SettingsError(`Nuk ka mënyrë dorëzimi ose pagese me id ${unknown.join(", ")}: lexo konfigurimin e tanishëm.`);
-  const methods = objects(input.methods, "methods"), payments = objects(input.payments, "payments");
-  const both = [...methods, ...payments].filter(item => removed.has(String(item.id)));
-  if (both.length) throw new SettingsError(`E njëjta id nuk mund të ndryshohet dhe të hiqet njëkohësisht: ${both.map(item => item.id).join(", ")}.`);
-  const merge = <T extends { id: string }>(stored: T[], given: Record<string, unknown>[]) => {
-    const byId = new Map(given.map(item => [String(item.id), item]));
-    const kept = stored.filter(item => !removed.has(item.id)).map(item => byId.has(item.id) ? { ...item, ...byId.get(item.id), id: item.id } as T : item);
-    return [...kept, ...given.filter(item => !stored.some(s => s.id === item.id)) as unknown as T[]];
-  };
-  const nextPayments = merge(current.payments, payments);
-  const nextMethods = merge(current.methods, methods).map(m => Array.isArray(m.paymentIds) && m.paymentIds.some(id => removed.has(id)) ? { ...m, paymentIds: m.paymentIds.filter(id => !removed.has(id)) } : m);
-  return { ...(current.origin ? { origin: current.origin } : {}), methods: nextMethods, payments: nextPayments };
-}
-
-/** The preview: each method or payment added, changed or removed, in the owner's words; nothing that stays the same. */
-function fulfillmentLines(current: FulfillmentConfig, next: FulfillmentConfig): Line[] {
-  const one = (config: FulfillmentConfig, m: FulfillmentConfig["methods"][number]) => describeFulfillment({ ...config, methods: [m] });
-  const pay = (p: FulfillmentConfig["payments"][number]) => `${p.label}${p.isActive ? "" : " (joaktive)"}${p.instructions ? ` — ${p.instructions}` : ""}`;
-  const lines: Line[] = [];
-  for (const m of current.methods) {
-    const after = next.methods.find(x => x.id === m.id);
-    if (!after) lines.push({ label: `Hiqet: ${m.label}`, before: one(current, m), after: "—" });
-    else if (JSON.stringify(after) !== JSON.stringify(m)) {
-      const [before, now] = [one(current, m), one(next, after)];
-      lines.push({ label: `Ndryshon: ${m.label}`, before, after: before === now ? `${now} (ndryshon: ${Object.keys(after).filter(k => JSON.stringify((after as Record<string, unknown>)[k]) !== JSON.stringify((m as Record<string, unknown>)[k])).join(", ")})` : now });
-    }
-  }
-  for (const m of next.methods) if (!current.methods.some(x => x.id === m.id)) lines.push({ label: `Shtohet: ${m.label}`, before: "—", after: one(next, m) });
-  for (const p of current.payments) {
-    const after = next.payments.find(x => x.id === p.id);
-    if (!after) lines.push({ label: `Hiqet pagesa: ${p.label}`, before: pay(p), after: "—" });
-    else if (JSON.stringify(after) !== JSON.stringify(p)) lines.push({ label: `Ndryshon pagesa: ${p.label}`, before: pay(p), after: pay(after) });
-  }
-  for (const p of next.payments) if (!current.payments.some(x => x.id === p.id)) lines.push({ label: `Shtohet pagesa: ${p.label}`, before: "—", after: pay(p) });
-  return lines;
+/** Products limited to methods this change removes (products.fulfillment_method_ids): the owner sees which lose them all. */
+async function limitedProducts(businessId: string, current: FulfillmentConfig, next: FulfillmentConfig): Promise<Line[]> {
+  const gone = current.methods.filter(m => !next.methods.some(x => x.id === m.id)).map(m => m.id);
+  if (!gone.length) return [];
+  const { data, error } = await createServiceSupabase().from("products").select("name,fulfillment_method_ids").eq("business_id", businessId)
+    .overlaps("fulfillment_method_ids", gone).limit(500);
+  if (error) throw new SettingsError("Produktet që lejojnë vetëm disa mënyra nuk u lexuan: asgjë nuk u ndryshua.");
+  const rows = (data ?? []) as { name: string | null; fulfillment_method_ids: string[] | null }[];
+  if (!rows.length) return [];
+  const none = rows.filter(r => !(r.fulfillment_method_ids ?? []).some(id => !gone.includes(id)));
+  return [{ label: "Produkte me mënyra të kufizuara", before: `${rows.length} produkte lejojnë një mënyrë që hiqet`,
+    after: none.length ? `${none.length} nuk do të kenë asnjë mënyrë dorëzimi (${none.slice(0, 5).map(r => r.name ?? "pa emër").join(", ")}${none.length > 5 ? " …" : ""}) dhe nuk porositen derisa t’u zgjidhet një` : "secili mban të paktën një mënyrë" }];
 }
 
 /** What the operation will change, checked against the stored settings; the snapshot is what it expects to find. */
 export async function prepareSettingsOperation(businessId: string, key: SettingsOperation, input: Record<string, unknown>) {
   if (key === "fulfillment.manage") {
-    const [current, website] = await Promise.all([readFulfillmentConfig(businessId), readOrdersWebsite(businessId)]);
+    const [current, website, revision] = await Promise.all([readFulfillmentConfig(businessId), readOrdersWebsite(businessId), fulfillmentRevisionNow(businessId)]);
     if (website) throw new SettingsError(`Porositë i merr webi i biznesit (${website}): dorëzimin dhe pagesën i menaxhon webi. Mënyrat e Agjentit vendosen kur porositë mbeten te Agjenti.`);
     if (fromWebsite(current)) throw new SettingsError("Dorëzimi dhe pagesat vijnë nga webi i biznesit: ndryshohen atje dhe përditësohen këtu me sinkronizimin e katalogut.");
-    checkFulfillmentBase(current, input);
+    checkFulfillmentBase(revision, input);
     const next = nextFulfillment(current, input);
     if (fulfillmentConfigError(next)) throw new SettingsError("Konfigurimi i dorëzimit nuk është i vlefshëm: kontrollo mënyrat, zonat, tarifat dhe pagesat (çdo id është një UUID).");
-    const lines = fulfillmentLines(current, next);
+    const lines = fulfillmentChangeLines(current, next);
     if (!lines.length) throw new SettingsError("Dorëzimi dhe pagesat janë tashmë kështu.");
-    return { snapshot: { fulfillment: current }, subject: "Dorëzimi dhe pagesa", lines };
+    return { snapshot: { fulfillment: current, revision }, subject: "Dorëzimi dhe pagesa", lines: [...lines, ...await limitedProducts(businessId, current, next)] };
   }
   if (key === "selling.settings") {
     const { selling, read } = await readBusinessSelling(businessId);
@@ -183,11 +152,13 @@ export async function prepareSettingsOperation(businessId: string, key: Settings
 /** Carries out a confirmed operation, refusing when the settings changed since it was prepared. */
 export async function executeSettingsOperation(businessId: string, userId: string, key: SettingsOperation, input: Record<string, unknown>, snapshot: Record<string, unknown>): Promise<{ message: string; path: string }> {
   if (key === "fulfillment.manage") {
+    if (typeof snapshot.revision !== "string") throw new SettingsError("Ky propozim u përgatit pa versionin e dorëzimit. Kërkoje përsëri.");
     const current = await readFulfillmentConfig(businessId);
     if (JSON.stringify(snapshot.fulfillment) !== JSON.stringify(current)) throw new SettingsError("Dorëzimi dhe pagesat ndryshuan që kur u përgatit propozimi. Kërkoje përsëri.");
-    // The same change the owner reviewed, applied to the configuration it was prepared from (checked equal above).
+    // The same change the owner reviewed, applied to the configuration it was prepared from. The read above is a quick
+    // refusal only; the write itself is refused by the database when any save came after the prepared revision.
     const { methods, payments } = nextFulfillment(current, input);
-    const saved = await storeFulfillment(businessId, userId, { methods, payments });
+    const saved = await storeFulfillment(businessId, userId, { methods, payments }, snapshot.revision);
     if ("error" in saved) throw new SettingsError(saved.error);
     return { message: saved.success, path: "orders/settings" };
   }

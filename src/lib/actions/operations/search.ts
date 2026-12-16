@@ -16,6 +16,8 @@ const sources = {
 const PAGE = 30;
 /** Orders read for the summary at most; past it the summary says it is partial instead of undercounting silently. */
 const SUMMARY_LIMIT = 5000;
+/** Rows per read: at most the API's own cap (PostgREST max_rows, 1000 in the local configuration), so no read is cut. */
+const SUMMARY_PAGE = 1000;
 type OrderLine = { status: unknown; currency: unknown; total_amount: unknown; created_at: unknown };
 
 /** What the summary's amounts are: the orders' stated totals. Agjenti keeps no payment record (analytics payments.collected,
@@ -56,7 +58,9 @@ export function orderSummary(lines: OrderLine[], complete: boolean, status?: str
     }
   }
   return { counts: status ?? "placed", counted, read: lines.length, complete, byCurrency, firstAt, lastAt, byStatus,
-    ...(status ? {} : { apart }), value: ORDER_VALUE_MEANING };
+    ...(status ? {} : { apart }), value: ORDER_VALUE_MEANING,
+    // Said in words, not only by the flag: a partial count is never a business total.
+    ...(complete ? {} : { partial: `Counted only the newest ${lines.length} matching orders, not all of them: these totals are not the business's totals.` }) };
 }
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
 /** The workspace module an operational kind reads (null: the business's own channels, read for every module); undefined when it is not one. */
@@ -100,9 +104,17 @@ export async function searchOperations(businessId: string, userId: string, input
   const rows = result.data ?? [];
   const page = { kind: input.kind, query: text, total: result.count ?? null, offset, rows: rows.slice(0, PAGE), partial: rows.length > PAGE, nextOffset: rows.length > PAGE ? offset + PAGE : null };
   if (input.kind !== "order") return page;
-  const lines = await filtered("status,currency,total_amount,created_at").order("created_at", { ascending: false }).limit(SUMMARY_LIMIT).returns<OrderLine[]>();
-  if (lines.error) return { ...page, summary: null };
-  // Complete only when it counted every match (the server may cap a read below the limit asked for).
-  const counted = lines.data ?? [];
+  // Pages by (created_at, id), newest first: an order created meanwhile cannot shift a page and be counted twice.
+  const counted: (OrderLine & { id: string })[] = [];
+  while (counted.length < SUMMARY_LIMIT) {
+    const want = Math.min(SUMMARY_PAGE, SUMMARY_LIMIT - counted.length), last = counted.at(-1);
+    let query = filtered("id,status,currency,total_amount,created_at");
+    if (last) query = query.or(`created_at.lt."${last.created_at}",and(created_at.eq."${last.created_at}",id.lt.${last.id})`);
+    const lines = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(want).returns<(OrderLine & { id: string })[]>();
+    if (lines.error) return { ...page, summary: null };
+    counted.push(...lines.data ?? []);
+    if ((lines.data ?? []).length < want) break;
+  }
+  // Complete only when it counted every match the exact count found.
   return { ...page, summary: orderSummary(counted, page.total !== null && counted.length === page.total, input.status) };
 }

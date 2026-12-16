@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isDeliveryArea, isPlaceId } from "@/lib/places";
 import { areaLabel, DELIVERY_FIELDS, forWebsiteOrders, fulfillmentConfigError, originError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
@@ -9,11 +8,17 @@ const fees = (value: unknown) => Boolean(value && typeof value === "object" && !
 const num = (value: unknown) => value === null || value === undefined || value === "" ? null : Number(value);
 
 /**
- * The revision of a configuration as read: a fingerprint of everything readFulfillmentConfig returns. The Assistant gets
- * it with the configuration it reads and names it in its proposal (fulfillment.manage base_revision); a proposal made
- * from no read or an older one is refused. Not a security token: tenant and authorization checks stay the server's.
+ * The stored revision of the business's delivery and payment (fulfillment_revisions, 20261230120000): every save, from
+ * the settings page, the Assistant or the website sync, advances it under the lock of the write. "0" before the first save.
+ * The Assistant reads it with the configuration and names it in its proposal (fulfillment.manage base_revision); the
+ * save checks it inside the same transaction as the write. Not a credential: tenant and authorization checks stay the
+ * server's. Throws while the migration is not applied, so the Assistant's change fails closed (the settings page saves).
  */
-export const fulfillmentRevision = (config: FulfillmentConfig) => createHash("sha256").update(JSON.stringify(config)).digest("hex").slice(0, 16);
+export async function readFulfillmentRevision(businessId: string): Promise<string> {
+  const { data, error } = await createServiceSupabase().from("fulfillment_revisions").select("revision").eq("business_id", businessId).maybeSingle();
+  if (error) throw new Error("fulfillment_revision_unavailable");
+  return String((data as { revision?: number | string } | null)?.revision ?? 0);
+}
 
 /** The whole configuration, active and inactive, in the owner's order. */
 export async function readFulfillmentConfig(businessId: string): Promise<FulfillmentConfig> {
@@ -78,12 +83,15 @@ export async function readOriginPlace(businessId: string): Promise<string | null
   return isPlaceId(id) ? id : null;
 }
 
-export async function saveFulfillmentConfig(businessId: string, config: FulfillmentConfig) {
+/** expectedRevision: the revision the change was prepared from; the database refuses it when another save came since. */
+export async function saveFulfillmentConfig(businessId: string, config: FulfillmentConfig, expectedRevision?: string) {
   const error = fulfillmentConfigError(config) ?? originError(config, await readOriginPlace(businessId));
   if (error) throw new Error(error);
   // The city is the profile's, never saved here; a "location" zone is named by its area.
   const { methods, payments } = config;
   const stored = { payments, methods: methods.map(m => m.feeMode === "location" ? { ...m, zones: m.zones.map(z => ({ ...z, label: areaLabel(z.area!) })) } : m) };
-  const { error: saved } = await createServiceSupabase().rpc("save_fulfillment_config", { p_business: businessId, p_config: stored });
+  // The settings page sends no revision: the call stays the two-argument form it always was.
+  const { error: saved } = await createServiceSupabase().rpc("save_fulfillment_config", { p_business: businessId, p_config: stored,
+    ...(expectedRevision === undefined ? {} : { p_expected_revision: Number(expectedRevision) }) });
   if (saved) throw new Error(saved.message.match(/^[a-z_]+$/) ? saved.message : "fulfillment_save_failed");
 }

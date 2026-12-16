@@ -131,6 +131,14 @@
         { "function": "set_assistant_feature" }
       ],
       "without": "The switch reads as off (missing column) and is not shown at Bizneset → Lejet; the Assistant's order report keeps the plain chart, as before."
+    },
+    {
+      "name": "20261230120000_fulfillment_revision",
+      "objects": [
+        { "table": "fulfillment_revisions" },
+        { "function": "save_fulfillment_config" }
+      ],
+      "without": "The fulfillment reader reports unavailable and fulfillment.manage is refused before any preview (its revision cannot be checked); the settings page and the website sync save as before through the two-argument call."
     }
   ]
 }
