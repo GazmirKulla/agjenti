@@ -244,7 +244,7 @@ export default async function OrdersPage({
                 {o.status === "failed" && <p className="order-failure" role="note"><strong>Pse dështoi:</strong> {refusal ?? "Shkaku nuk u ruajt (porosi e vjetër). Kontrollo porosinë te webi i biznesit."}</p>}
                 {o.status === "pending_reconciliation" && <p className="order-failure" role="note"><strong>Për verifikim:</strong> kontrollo në sistemin e jashtëm nëse porosia është pranuar. Mos e ridërgo: një timeout nuk provon dështim.</p>}
                 {!o.external_system && (shipments.has(o.id) || (couriers.length > 0 && (o.status === "confirmed" || o.status === "submitted"))) && (
-                  <section className="order-web" aria-label="Dërgesa te korrieri">
+                  <section className="order-web order-courier" aria-label="Dërgesa te korrieri">
                     <span className="order-web-label"><Icon name="link" size={15} /> {shipments.get(o.id)?.courier ?? couriers.map(c => COURIER_NAMES[c.provider]).join(" · ")}</span>
                     <ShipmentControl businessId={access.business.id} orderId={o.id} initial={shipments.get(o.id) ?? null}
                       couriers={couriers.map(c => ({ provider: c.provider, name: COURIER_NAMES[c.provider] }))} />
