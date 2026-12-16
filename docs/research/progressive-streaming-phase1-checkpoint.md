@@ -25,20 +25,20 @@ plus docs commits and the D1 commit (T-SSE-6 reworded, `streaming-durability.bas
 
 | # | Prerequisite | Status |
 |---|---|---|
-| B1a | Proxy: no buffering of chunked responses, idle > 180 s (Live Assistant stream, `phase0.md` §4.1) | **open**, owner-run |
+| B1a | Proxy: no buffering of chunked responses, idle > 180 s (Live Assistant stream, `phase0.md` §4.1) | **config read 2026-12-16** (Coolify UI): Traefik v3.7, Docker provider; no buffering middleware; no custom entrypoint timeouts, so Traefik defaults apply; the app's routers use `gzip-sse` (`compress` with `text/event-stream` excluded). A real long-stream test is still open (B1b) |
 | B1b | Same for the real `POST text/event-stream`, after M1 is deployed with `ASSISTANT_STREAM=admins` | open, after M1 |
-| B2 | Replicas, Swarm vs single Docker, rolling window (`phase0.md` §4.2) | **open**, owner-run; mostly Stop-relevant |
-| B4 | ~1 week of `[assistant.timing]` lines from 10:48 UTC; container stdout only (Coolify Logs / `docker logs`), lost on redeploy: collect before each (report §13) | **collecting**; not readable from this session |
+| B2 | Replicas, Swarm vs single Docker, rolling window (`phase0.md` §4.2) | **read 2026-12-16**: one server (`localhost`), plain Docker (no Swarm), one container. Status "Running (no healthcheck)": a deploy briefly overlaps old and new containers. Mostly Stop-relevant |
+| B4 | ~1 week of `[assistant.timing]` lines; container stdout only (Coolify Logs / `docker logs`), lost on redeploy: collect before each (report §13) | **restart**: the pre-contract lines are gone (3 manual redeploys of `cc572e0e`, then the `7db52d16` webhook deploy, 2026-12-16 ~15:40 UTC). The new segment starts at that deploy; use `capability_events` for the earlier period |
 | B9 | M0 rebased onto `main` | **done** |
 | §3A | Status-point design | **approved**: decorator of `session.timing` (verification report §4–5, §12) |
 | D1 | `begun` = the request is durably recorded (end of a successful `begin`), not a new execution | **approved**; contract §13.2 |
 | A1 | Next request-scoped stores usable after the `Response` is returned | open → M1 local standalone test (report §11) |
 | R | Response Contract Reliability workstream verified and integrated | **done locally**: independent review (CONDITIONAL GO) → corrections `c49cd3e8` verified → fast-forwarded into local `main` (backup `backup/main-cc572e0e-before-response-contract`); integration record `business-assistant-response-contract-integration.md` on `main`. Not pushed or deployed |
-| V | Does a Vercel project still build `main`? Production is Coolify (report §13) | owner to confirm |
+| V | Does a Vercel project still build `main`? Production is Coolify (report §13) | **read 2026-12-16**: the signed-in Vercel account (team `rental-klei`) has no agjenti project; other accounts were not checked. The `vercel.json` crons run as Coolify scheduled tasks, except `courier-tracking`, which has none |
 
 ## 3. Next step
 
-The reliability gate R is met locally. Exact next steps (each needs the owner's go; none is done yet):
+The reliability gate R is met. Step 1 is done: M0 was rebased onto `7db52d16` (no conflicts; backup `backup/assistant-streaming-m0-7f9396fd`), all streaming files and the full suite pass, and it was merged into `main` (M0 adds only unused modules and tests: no runtime change). Remaining steps:
 
 1. **Final M0 rebase.** In `.claude/worktrees/stream-m0`: back up the head (`git branch backup/assistant-streaming-m0-bddef79b bddef79b`),
    then `git rebase c49cd3e8`. Expected: no textual conflict. The response contract touches `model.ts`, `service.ts`,
