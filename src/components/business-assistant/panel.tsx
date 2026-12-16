@@ -9,7 +9,8 @@ import { businessGoals } from "./presentation";
 import { AgentEffectObservation, AgentInstructionNotice } from "./agent-configuration";
 import { AssistantFollowUps } from "./attention";
 import { ConfirmationDialog } from "./confirmation-dialog";
-import { useDashboardLanguage } from "@/components/dashboard/language";
+import { useDashboardLanguage, useDashboardTranslator } from "@/components/dashboard/language";
+import { canStream, postAnswer, progressLabel, settle, type Progress } from "./stream-reader";
 import { AssistantHistory, type ChatMessage, useAssistantHistory } from "./history";
 import { hasRecoverableWork, type ConversationView } from "@/lib/business-assistant/persistence-model";
 import { PersonalAssistantAvatar, PersonalAssistantWidget } from "./personal-assistant";
@@ -172,6 +173,10 @@ export function BusinessAssistant({
   const materialProps = { items: materials, onFiles: addFiles, onLink: addLink, onRemove: removeMaterial };
   const router = useRouter();
   const language = useDashboardLanguage();
+  const t = useDashboardTranslator();
+  /** The latest real step of the plan request in flight (streaming only); null shows today's indicator. */
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const step = progressLabel(progress);
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const wasVisible = useRef(false);
@@ -328,23 +333,18 @@ export function BusinessAssistant({
     setWorkOpen(false);
     requestAnimationFrame(() => workTrigger.current?.focus());
   }
-  async function request(body: FormData | Record<string, unknown>) {
-    const response = await fetch(
-      `/api/business-assistant?slug=${encodeURIComponent(slug)}`,
-      {
-        method: "POST",
-        signal: AbortSignal.any([abort.current.signal, AbortSignal.timeout(100000)]),
-        ...(body instanceof FormData
-          ? { body }
-          : {
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ...body, language }),
-            }),
-      },
-    );
-    const data: Result = await response.json();
+  /** `onProgress`: a plan request may take the turn's real steps as a stream; every other request stays JSON. */
+  async function request(body: FormData | Record<string, unknown>, onProgress?: (progress: Progress) => void) {
+    const streaming = Boolean(onProgress) && !(body instanceof FormData) && body.mode === "plan" && canStream();
+    const answer = await postAnswer(`/api/business-assistant?slug=${encodeURIComponent(slug)}`,
+      body instanceof FormData ? body : JSON.stringify({ ...body, language }),
+      { signal: AbortSignal.any([abort.current.signal, AbortSignal.timeout(100000)]), stream: streaming },
+      progress => { if (!abort.current.signal.aborted) onProgress?.(progress); });
     if (abort.current.signal.aborted) throw new Error("Kërkesa u ndërpre.");
-    if (!response.ok) {
+    // A stream's terminal event carries today's body: from here both paths are the same code.
+    const settled = settle(answer);
+    const data = settled.data as Result;
+    if (!settled.ok) {
       if (data.publication) setResult(previous => previous ? { ...previous, token: undefined, publication: data.publication,
         workflow: previous.workflow ? { ...previous.workflow, publication: data.publication } : undefined } : { publication: data.publication });
       throw Object.assign(new Error(data.error || "Kërkesa nuk përfundoi."), { outcome: data.outcome?.status });
@@ -366,6 +366,7 @@ export function BusinessAssistant({
     setOutgoing(null);
     setSending(false);
     setBusy(null);
+    setProgress(null);
     setError("U ndal pritja këtu. Nëse kërkesa përfundon, përgjigjja shfaqet te historiku.");
   }
   async function analyze(event?: React.FormEvent, requestText?: string, onboarding?: OnboardingQuickReply, bookingSelection?: BookingSelection, fresh = false) {
@@ -375,6 +376,7 @@ export function BusinessAssistant({
     archive.inFlight.current = true;
     setWorkOpen(false);
     setBusy("plan");
+    setProgress(null);
     const requestId = ++activeRequest.current;
     setSending(true);
     setError("");
@@ -422,7 +424,7 @@ export function BusinessAssistant({
         ...(onboarding ? { onboarding } : {}),
         ...(bookingSelection ? { bookingSelection } : {}),
         ...(!bookingSelection && lastContext.current === contextKey && (result?.workflow?.proposed || result?.editableFlow) && result.token ? { pendingToken: result.token } : {}),
-      });
+      }, step => { if (requestId === activeRequest.current) setProgress(step); });
       if (generation !== requestGeneration.current) return;
       // Only the newest reply's actions are live; a reply without any ends the previous one's.
       if (!data.briefing) setLiveActions(data.persistence && (data.calculations || data.form) && sendAttempt.current
@@ -471,6 +473,7 @@ export function BusinessAssistant({
         archive.inFlight.current = false;
         setSending(false);
         setBusy(null);
+        setProgress(null);
       }
     }
   }
@@ -809,7 +812,9 @@ export function BusinessAssistant({
                 <small className="chat-receipt">Po dërgohet…</small>
               </div>
             )}
-            {busy === "plan" && <div className="chat-typing" role="status" aria-label="Po shkruan"><i /><i /><i /></div>}
+            {busy === "plan" && <div className="chat-typing" role="status" aria-label={step ? undefined : "Po shkruan"}>
+              <i /><i /><i />{step && <span className="chat-typing-step">{t(step)}</span>}
+            </div>}
           </div></ViewReporter>
           {result?.moduleHint && !busy && moduleShown !== "dismissed" && (
             <div className="assistant-module-hint" role="status">

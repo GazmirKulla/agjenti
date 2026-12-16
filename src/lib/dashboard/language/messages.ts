@@ -1,5 +1,11 @@
 export const english: Record<string, string> = {
   "Asistenti": "Assistant",
+  "Po punoj…": "Working…",
+  "Kërkesa u regjistrua": "Request received",
+  "Po lexoj biznesin dhe bisedën": "Reading the business and the conversation",
+  "Po përgatis përgjigjen": "Preparing the answer",
+  "Po lexoj të dhënat": "Reading the data",
+  "Po përgatis ndryshimin": "Preparing the change",
   "Pamja": "Appearance",
   "Sjellja": "Behavior",
   "Cilësimet e sjelljes": "Behavior settings",
