@@ -1991,6 +1991,21 @@
         "src/lib/business-assistant/persistence.ts"
       ]
     },
+    "assistant.stream": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Përgjigjja e Asistentit me hapat e punës (stream), deri te fundi i saj",
+      "entry": null,
+      "exits": {
+        "completed": "success",
+        "failed": "neutral",
+        "disconnected": "failure"
+      },
+      "emittedBy": [
+        "src/app/api/business-assistant/route.ts",
+        "src/lib/business-assistant/stream-response.ts"
+      ]
+    },
     "assistant.configuration_review": {
       "agent": "assistant",
       "module": "assistant",

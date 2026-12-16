@@ -310,6 +310,7 @@ export const businessCapabilities: CapabilityModule[] = [
     items: [
       ["po", "Tituj semantikë për biseda të reja të Asistentit dhe provës (provuar live nga pronari më 27 nëntor)"],
       ["po", "Formaton përgjigjet për pronarin me paragrafë, lista, theksim dhe lidhje"],
+      ["jo", "Hapat e punës gjatë përgjigjes (stream, faza 1): serveri (M1, 16 dhjetor, lokalisht, pa publikim) mund të dërgojë hapat e vërtetë të kërkesës (u regjistrua, lexon të dhënat, përgatit përgjigjen, kërkon, përgatit ndryshimin) dhe pastaj të njëjtën përgjigje si sot; është i fikur (ASSISTANT_STREAM) dhe paneli (M2) ende nuk i shfaq, ndaj pronari sot nuk sheh asgjë ndryshe. Pa ndalim nga serveri dhe pa tekst që shfaqet gradualisht"],
       ["pjes", "Kërkesa e Asistentit që ndërpritet: 53 nga 515 përgjigje në 30 ditë (10.3%, deri më 10 dhjetor), 3 nga 10 në provën live te Zana Store. Lokalisht (Phase 0, 10 dhjetor) një pyetje që vetëm lexoi dhe dështoi ruhet si “Asgjë nuk u ndryshua” me butonin “Pyet përsëri” (kërkesë e re, e sigurt) dhe regjistrohet veçmas (assistant.turn read_failed); pas një hapi që mund të ndryshojë diçka mbetet “Rezultat i pakonfirmuar”. Opsionet e sqarimit dërgohen me një prekje, një herë. Pa provë live"],
       ["po", "Lexon bisedat e fundit"],
       ["po", "Ndalo dhe rinis Agjentin në një bisedë"],

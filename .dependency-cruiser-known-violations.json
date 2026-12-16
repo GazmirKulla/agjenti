@@ -1372,23 +1372,5 @@
       "severity": "error",
       "name": "service-client-in-lib"
     }
-  },
-  {
-    "type": "module",
-    "from": "src/lib/business-assistant/stream-policy.ts",
-    "to": "src/lib/business-assistant/stream-policy.ts",
-    "rule": {
-      "severity": "error",
-      "name": "reachable-from-app"
-    }
-  },
-  {
-    "type": "module",
-    "from": "src/lib/business-assistant/stream-protocol.ts",
-    "to": "src/lib/business-assistant/stream-protocol.ts",
-    "rule": {
-      "severity": "error",
-      "name": "reachable-from-app"
-    }
   }
 ]

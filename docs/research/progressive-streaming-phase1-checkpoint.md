@@ -19,7 +19,7 @@ turns have run since: 34 turns in one business by 13:49 UTC (33 replies, 1 `read
 plus docs commits and the D1 commit (T-SSE-6 reworded, `streaming-durability.baseline.test.ts`). Backup of the old head: `backup/assistant-streaming-m0-67a42aab`. No conflicts; all 7 M0 files pass unchanged
 (38 passed, 42 todo); full suite green; no snapshot regenerated. Not pushed.
 
-**M1 / M2: no code.** Not approved: Stop, text streaming, progressive Generative UI, 5B–5D. Options C and D NO-GO.
+**M1: implemented locally** on `feat/assistant-streaming-m1` (from `main` `54758296`, not pushed, streaming off by default); record: `progressive-streaming-m1-implementation.md`. **M2: no code.** Not approved: Stop, text streaming, progressive Generative UI, 5B–5D. Options C and D NO-GO.
 
 ## 2. Prerequisites
 
