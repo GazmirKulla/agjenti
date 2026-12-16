@@ -17,7 +17,7 @@ import { loadNavigationProfile } from "@/lib/dashboard/profile/service";
 import { hiddenModuleHint } from "@/lib/dashboard/modules/visibility";
 import { simulateVisualWorkflow } from "@/lib/workflows/visual/test-actions";
 import { dashboardLanguage } from "@/lib/dashboard/language/core";
-import { consumeAssistantMessage, loadBillingUsage } from "@/lib/billing/service";
+import { consumeAssistantMessage, consumeAssistantReply, loadBillingUsage } from "@/lib/billing/service";
 import { onboardingTurn, remindOnboarding } from "@/lib/onboarding/assistant-chat";
 import { parseQuickReply } from "@/lib/onboarding/assistant-chat-model";
 import { ContinuationError } from "@/lib/onboarding/continuation";
@@ -111,9 +111,16 @@ async function assertAllowance(access: Access) {
   if (allowance && allowance.available <= 0)
     throw new AssistantError("Mesazhet e paketës për këtë muaj mbaruan. Asistenti rifillon me rinovimin e paketës ose me një paketë më të madhe.");
 }
-async function counted<T>(access: Access, work: Promise<T>) {
+/**
+ * A reply in a conversation is counted by its request, also when a resend recovers it (only a reply never counted is
+ * counted then). persistedTurn has validated both ids before the work could succeed. Outside a conversation there is
+ * no stored reply to key on.
+ */
+async function counted<T>(access: Access, body: Body, work: Promise<T>) {
   const value = await work;
-  await timed(access, "billing", () => consumeAssistantMessage(access.businessId));
+  await timed(access, "billing", () => body.conversationId
+    ? consumeAssistantReply(access.businessId, String(body.conversationId), String(body.requestId))
+    : consumeAssistantMessage(access.businessId));
   return value;
 }
 
@@ -127,12 +134,12 @@ async function answerMessage(req: AssistantRequest, body: Body) {
   const answered = await answerOnboarding(req, body);
   if (answered) return answered;
   await timed(req.access, "allowance", () => assertAllowance(req.access));
-  if (body.bookingSelection !== undefined) return counted(req.access, reviewBookingSelection(req, body, context));
+  if (body.bookingSelection !== undefined) return counted(req.access, body, reviewBookingSelection(req, body, context));
   // With composed answers on (surfaces and analytics), number questions go to the planner and its readers: the fixed
   // shortcuts below would bypass the owner's presentation wishes, the coverage rules and the controls. Off, as before.
   const composed = await timed(req.access, "switches", () => composedAnswersOn(req.access.businessId));
   const briefingPeriod = composed ? null : await timed(req.access, "briefing_intent", () => briefingQuestion(body.text));
-  if (briefingPeriod && !body.attachments?.length && !body.links?.length) return counted(req.access, answerBriefing(req, body, context, briefingPeriod));
+  if (briefingPeriod && !body.attachments?.length && !body.links?.length) return counted(req.access, body, answerBriefing(req, body, context, briefingPeriod));
   return planMessage(req, body, history, context, composed, activeView);
 }
 
@@ -191,7 +198,7 @@ async function planMessage(req: AssistantRequest, body: Body, history: History, 
   if (body.links !== undefined && !Array.isArray(body.links)) throw new AssistantError("Linke të pavlefshme.");
   const links = [...new Set([...(body.links ?? []), ...linksInText(body.text)])];
   const materials = await timed(req.access, "materials", () => resolveMaterials(body.attachments ?? [], links, req.access.userId, req.access.businessId));
-  if (body.conversationId) return counted(req.access, planInConversation(req, body, context, links, materials, assistantName, composed, view));
+  if (body.conversationId) return counted(req.access, body, planInConversation(req, body, context, links, materials, assistantName, composed, view));
   return planWithoutConversation(req, body, history, context, materials, assistantName, composed, view);
 }
 
@@ -244,10 +251,10 @@ async function planWithoutConversation({ slug, request, access }: AssistantReque
   const context = withView(plain, view);
   if (!materials.length && !body.pendingToken && !composed) {
     const chart = await timed(access, "chart_intent", () => reportChartQuestion(text, history));
-    if (chart) return counted(access, timed(access, "chart", () => orderChartReply(slug, chart, request)));
+    if (chart) return counted(access, body, timed(access, "chart", () => orderChartReply(slug, chart, request)));
   }
-  if (assistantName !== undefined) return counted(access, planRequest(access, text, history, context, body.pendingToken, materials, assistantName));
-  if (materials.length) return counted(access, planRequest(access, text, history, context, body.pendingToken, materials));
-  if (body.pendingToken !== undefined) return counted(access, planRequest(access, text, history, context, body.pendingToken));
-  return counted(access, context ? planRequest(access, text, history, context) : planRequest(access, text, history));
+  if (assistantName !== undefined) return counted(access, body, planRequest(access, text, history, context, body.pendingToken, materials, assistantName));
+  if (materials.length) return counted(access, body, planRequest(access, text, history, context, body.pendingToken, materials));
+  if (body.pendingToken !== undefined) return counted(access, body, planRequest(access, text, history, context, body.pendingToken));
+  return counted(access, body, context ? planRequest(access, text, history, context) : planRequest(access, text, history));
 }

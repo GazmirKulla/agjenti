@@ -2,7 +2,10 @@
  * How a durable Assistant request is charged against the payer's message allowance (one reply = one message).
  *
  * The real request.ts and persistence.ts run against an in-memory copy of write_assistant_conversation (begin/finish/fail,
- * request-id idempotency, the pending lock). The planner, the billing RPC and the other services are mocked.
+ * request-id idempotency, the pending lock). The planner and the other services are mocked. The billing RPC is replaced by
+ * the contract of consume_assistant_reply (count a stored, uncounted reply once), which supabase/tests/
+ * assistant_reply_billing.sql and assistant_reply_billing_concurrency.py prove against PostgreSQL. These tests prove
+ * that the request path uses it: for every request in a conversation, recovered ones included, and with the right key.
  *
  * Contract: a request whose reply is stored is charged exactly once, however often it is resent; a request that stored no
  * reply is not charged.
@@ -11,12 +14,17 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   plan: vi.fn(),
-  charge: vi.fn<(business: string) => Promise<boolean>>(async () => true),
+  /** consume_assistant_reply; its contract is installed in beforeEach, where the store exists. */
+  charge: vi.fn<(business: string, conversation: string, request: string) => Promise<boolean>>(),
+  /** consume_assistant_message: requests outside a conversation only. */
+  legacy: vi.fn(async () => true),
+  /** Replies counted, by conversation and request: what the payer's usage would show. */
+  counted: new Set<string>(),
 }));
 vi.mock("@/lib/business-assistant/service", () => ({
   planRequest: m.plan, executeTicket: vi.fn(), openTicket: vi.fn(), prepareBookingSelection: vi.fn(), loadSelectedContext: vi.fn(),
 }));
-vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: async () => ({ available: 100 }), consumeAssistantMessage: m.charge }));
+vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: async () => ({ available: 100 }), consumeAssistantMessage: m.legacy, consumeAssistantReply: m.charge }));
 vi.mock("@/lib/onboarding/assistant-chat", () => ({ onboardingTurn: async () => null, remindOnboarding: async (_a: unknown, _c: unknown, result: unknown) => result }));
 vi.mock("@/lib/business-assistant/report-surface", () => ({ composedAnswersOn: async () => true }));
 vi.mock("@/lib/business-assistant/materials", async importOriginal => ({
@@ -89,14 +97,21 @@ beforeEach(() => {
   store.conversation = { id: conversationId, revision: 0, plan_revision: 0, title: "Bisedë", title_generated: true, pending_request: null, message_seq: 0 };
   store.messages = [];
   m.plan.mockResolvedValue({ message: "Sot ke 3 porosi." });
-  m.charge.mockResolvedValue(true);
+  m.counted.clear();
+  m.charge.mockImplementation(async (_business, conversation, request) => {
+    const stored = store.messages.some(row => row.request_id === request && row.role === "assistant" && row.kind !== "interrupted");
+    if (stored) m.counted.add(`${conversation}:${request}`);
+    return stored;
+  });
 });
 
 it("charges one message for a request whose reply is stored", async () => {
   const result = await ask();
   expect(result).toMatchObject({ message: "Sot ke 3 porosi." });
   expect(m.charge).toHaveBeenCalledTimes(1);
-  expect(m.charge).toHaveBeenCalledWith("business");
+  expect(m.charge).toHaveBeenCalledWith("business", conversationId, requestId);
+  expect(m.counted.size).toBe(1);
+  expect(m.legacy).not.toHaveBeenCalled();
 });
 
 it("does not charge a request that stored no reply", async () => {
@@ -104,6 +119,7 @@ it("does not charge a request that stored no reply", async () => {
   await expect(ask()).rejects.toThrow();
   expect(store.messages.at(-1)).toMatchObject({ role: "assistant", kind: "interrupted" });
   expect(m.charge).not.toHaveBeenCalled();
+  expect(m.counted.size).toBe(0);
 });
 
 it("does not charge a resend while the first send is still running (409)", async () => {
@@ -116,11 +132,12 @@ it("does not charge a resend while the first send is still running (409)", async
   await first;
   expect(m.plan).toHaveBeenCalledTimes(1);
   expect(m.charge).toHaveBeenCalledTimes(1);
+  expect(m.counted.size).toBe(1);
 });
 
 // A reply stored before billing ran (crash, lost connection to the database between finish and the charge) was never
-// charged. Its resend is recovered without planning again; today it is charged then, which keeps the total at one.
-// A fix that simply skips the charge on recovered requests breaks this case: the reply would never be charged.
+// charged. Its resend is recovered without planning again and must count it then. A fix that skipped counting recovered
+// requests (Phase 0, option 1) failed this test: the reply would never be counted.
 it("charges once in total when the reply was stored but billing never ran, and the request is resent", async () => {
   m.charge.mockRejectedValueOnce(new Error("process stopped before billing"));
   await expect(ask()).rejects.toThrow("process stopped before billing");
@@ -128,16 +145,24 @@ it("charges once in total when the reply was stored but billing never ran, and t
   const recovered = await ask();
   expect(recovered).toMatchObject({ recovered: true });
   expect(m.plan).toHaveBeenCalledTimes(1);
-  expect(m.charge).toHaveBeenCalledTimes(2); // one failed attempt + one success
+  expect(m.charge).toHaveBeenCalledTimes(2); // the attempt that never reached the database, then the resend
+  expect(m.counted.size).toBe(1);
 });
 
-// KNOWN DEFECT (Phase 0, docs/research/progressive-streaming-phase0.md): a resent request whose reply and charge were
-// both stored is recovered without planning again, but is charged again each time. Fixing it needs a per-request charge
-// record (a migration), which awaits approval. `it.fails` keeps the suite green while the defect stands; when the fix
-// lands this test starts failing and must become a plain `it`.
-it.fails("charges a request once even when its stored reply is recovered by resends", async () => {
+// Phase 0 defect (docs/research/progressive-streaming-phase0.md): a resend that recovered a stored, counted reply counted it
+// again (4 messages for 1 request and 3 resends). Each resend still asks to count, keyed by the request; nothing is added.
+it("charges a request once even when its stored reply is recovered by resends", async () => {
   await ask();
   for (let resend = 0; resend < 3; resend++) expect(await ask()).toMatchObject({ recovered: true });
   expect(m.plan).toHaveBeenCalledTimes(1);
-  expect(m.charge).toHaveBeenCalledTimes(1);
+  expect(m.charge).toHaveBeenCalledTimes(4);
+  for (const call of m.charge.mock.calls) expect(call).toEqual(["business", conversationId, requestId]);
+  expect(m.counted.size).toBe(1);
+  expect(m.legacy).not.toHaveBeenCalled();
+});
+
+it("keeps counting requests outside a conversation without a key", async () => {
+  await answerAssistantRequest({ slug: "demo", request: new Request("https://example.com"), access }, { mode: "plan", text: "Sa porosi kam sot?" });
+  expect(m.legacy).toHaveBeenCalledWith("business");
+  expect(m.charge).not.toHaveBeenCalled();
 });

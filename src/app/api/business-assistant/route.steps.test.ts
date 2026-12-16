@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
   user: vi.fn(), access: vi.fn(), profile: vi.fn(), navigation: vi.fn(),
   plan: vi.fn(), execute: vi.fn(), ticket: vi.fn(), booking: vi.fn(),
   persisted: vi.fn(), reassess: vi.fn(), history: [] as unknown[], prior: undefined as unknown,
-  onboarding: vi.fn(), remind: vi.fn(), usage: vi.fn(), consume: vi.fn(), revalidate: vi.fn(),
+  onboarding: vi.fn(), remind: vi.fn(), usage: vi.fn(), consume: vi.fn(), reply: vi.fn(), revalidate: vi.fn(),
   chart: vi.fn(), chartReply: vi.fn(), independent: vi.fn(), briefingPeriod: vi.fn(), briefing: vi.fn(), briefingReply: vi.fn(), composed: vi.fn(),
 }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -27,7 +27,7 @@ vi.mock("@/lib/business-assistant/persistence", async importOriginal => ({
   },
 }));
 vi.mock("@/lib/onboarding/assistant-chat", () => ({ onboardingTurn: m.onboarding, remindOnboarding: m.remind }));
-vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: m.usage, consumeAssistantMessage: m.consume }));
+vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: m.usage, consumeAssistantMessage: m.consume, consumeAssistantReply: m.reply }));
 vi.mock("@/lib/business-assistant/report-chart", () => ({ reportChartQuestion: m.chart, orderChartReply: m.chartReply }));
 vi.mock("@/lib/business-assistant/report-surface", () => ({ composedAnswersOn: m.composed }));
 vi.mock("@/lib/business-assistant/request-relation", () => ({ isIndependentRequest: m.independent }));
@@ -58,6 +58,7 @@ beforeEach(() => {
   m.remind.mockImplementation(async (_access, _id, result) => result);
   m.usage.mockResolvedValue({ available: 5 });
   m.consume.mockResolvedValue(true);
+  m.reply.mockResolvedValue(true);
   m.chart.mockResolvedValue(null);
   m.composed.mockResolvedValue(false);
   m.independent.mockResolvedValue(false);
@@ -155,7 +156,8 @@ it("reviews a booking choice only inside its conversation and replaces the plan"
   expect(body).toEqual({ message: "Konfirmo rezervimin.", token: "t", replacePlan: true });
   expect(m.booking).toHaveBeenCalledWith(access, { slot: 1 });
   expect(m.persisted).toHaveBeenCalledWith(access, expect.any(Object), { content: "Ora 10", context: undefined, mode: "plan", fingerprintData: { slot: 1 } });
-  expect(m.consume).toHaveBeenCalledTimes(1);
+  // A reply in a conversation is counted by its request (consume_assistant_reply), once.
+  expect(m.reply).toHaveBeenCalledTimes(1); expect(m.consume).not.toHaveBeenCalled();
 });
 
 it("answers a briefing question in its conversation with the stored context and the onboarding reminder", async () => {
@@ -167,7 +169,7 @@ it("answers a briefing question in its conversation with the stored context and 
   expect(body).toEqual({ briefing: { period: "today" }, message: "Sot: 2 porosi.", recoveryContext: { page: "orders" } });
   expect(m.remind).toHaveBeenCalledWith(access, "chat", body);
   expect(m.reassess).not.toHaveBeenCalled(); expect(m.plan).not.toHaveBeenCalled();
-  expect(m.consume).toHaveBeenCalledTimes(1);
+  expect(m.reply).toHaveBeenCalledTimes(1); expect(m.consume).not.toHaveBeenCalled();
 });
 
 it("does not treat a briefing question with material as a briefing", async () => {

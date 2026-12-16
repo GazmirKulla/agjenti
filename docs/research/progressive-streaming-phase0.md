@@ -1,17 +1,20 @@
 # Progressive Streaming · Phase 0: correctness review and what was built
 
 Date: 2026-12-16 · Branch `fix/assistant-phase0-billing-latency` from `origin/main` def24a36 · Builds on `progressive-streaming-architecture-verification.md` ("the verification report").
-No production access, no deployment, no migration, no switch, no paid model call (the full test suite and the AIB smoke ran with `OPENAI_API_KEY` unset; the worktree has no `.env.local`).
+Second pass (same day, owner approval to prepare and test a billing migration locally): §2.4–2.9, §3A, §3B, §9, §10 are new; §1, §7, §8 are updated.
+No production access, no deployment, no production migration, no switch, no paid model call (every test, the AIB smoke and the bisect ran with `OPENAI_API_KEY` unset; the worktree has no `.env.local`). The migration was applied only to disposable local PostgreSQL 17.11 containers.
 
 ## 1. Summary
 
 | Item | Result |
 |---|---|
-| Billing defect | **Reproduced** by a deterministic test: one request plus three resends of the same `requestId` → **4 charges** (`request-billing.test.ts`, kept as `it.fails`). |
-| Skip-on-recovered fix | **Rejected.** It turns duplicate charges into **missing** charges when the reply was stored but billing never ran. A guard test proves it: with the naive fix applied, the test fails. |
-| Correct fix | Needs a per-request charge record → **a migration. Not implemented; awaits approval** (§2.5). |
-| Latency instrumentation | **Implemented**, code-only: one `[assistant.timing]` log line per request with 21 phases, model-call count, planner repairs and planner tokens incl. reasoning (§3). |
-| Phase 0 complete? | **No.** Instrumentation done; billing fix blocked on approval; infrastructure facts need the owner (§4). |
+| Billing defect | **Reproduced** (1 request + 3 resends → 4 charges) and **fixed locally**: the stored reply, which already owns the request, records that it was counted (§2.5). |
+| Skip-on-recovered fix | **Rejected**: turns duplicates into permanent misses (guard test). |
+| New ledger table | **Not needed.** The conversation store's `unique(conversation_id, request_id, role)` row is the key; an additive column + one function, no new table (§2.4). |
+| Database proof | Real PostgreSQL: all 253 migrations replayed fresh; SQL test (single session) and a competing-transactions script, historical rows, rollback and re-apply (§2.8). |
+| Latency instrumentation | **Implemented** (first pass); reassessed as the single source of future status points (§3A). |
+| Baseline failures | Both `aib:smoke` and the module-pair check fail on `main` since **f4e20eba** (2026-12-14), found by bisect (§8). Not this branch. |
+| Phase 0 complete? | **Locally, yes, except owner-run items**: the migration must be applied to production (needs approval), the proxy/replica checks (§4), and a week of timing data after a deployment. |
 | Phase 1 ready? | **No** (§7). |
 
 ## 2. Billing idempotency
@@ -28,40 +31,70 @@ No production access, no deployment, no migration, no switch, no paid model call
 - A duplicate `begin` returns `recovered` (not an error) when the stored assistant message is not `interrupted` (`persistence.ts:146–157`), so `counted` charges again.
 - Charged paths: durable plan, briefing, booking selection, chart reply, legacy `planWithoutConversation`. Not charged: confirm, onboarding answers, `workflow_test`.
 
-### 2.3 Scenarios
+### 2.3 Scenarios (verified on PostgreSQL, §2.8)
 
-| Scenario | Today | Skip on recovered | Request-keyed charge (recommended) |
+| Scenario | Before | Now (`consume_assistant_reply`) | Proof |
 |---|---|---|---|
-| Reply stored, consumption RPC fails (error returned) | **not charged**; owner sees success (error swallowed) | not charged | not charged on that call; **charged on a later resend** (key absent) |
-| Consumption committed, response to the client lost | resend → **charged again** | correct (1) | correct (1): key present |
-| RPC commits but its response is lost | swallowed as success; resend → **charged again** | correct | correct |
-| Concurrent sends, same `requestId` | second gets 409 while pending (tested); not charged | same | same; key PK also serialises |
-| Crash between `finish` and billing | not charged; a resend charges once (**correct by accident**, tested) | **never charged** (tested: naive fix fails) | charged on resend; never without one (no resend → remains missing, as today) |
-| Recovered request resent N times | **N+1 charges** (tested: 4 for 3 resends) | 1 if first succeeded, else 0 | exactly 1 |
-| Same `requestId` in another conversation / business | independent: `begin` keys messages by conversation, RPC checks business + user (`write_assistant_conversation`) | same | key must be `(conversation_id, request_id)` and the function must check the conversation's business |
-| Allowance exhausted after the original | resend is refused by `assertAllowance` **before** recovery (pre-existing UX gap: the stored answer appears only via history) | same | same; if the first charge was missed, `available ≤ 0` → not counted (existing contract: no charge when nothing is available) |
-| Recovered after a deployment | state is in the DB: same as any resend | same | same |
-| Legacy request without conversation | no idempotency at all: re-runs and re-charges | unchanged | unchanged (no key); no current UI uses it |
+| Completed answer, server crash before counting | uncounted; a resend counted it (by accident) | uncounted until a resend; the resend counts it **once**. Without any resend it stays uncounted, as before (§2.9) | SQL test; `request-billing.test.ts` crash case |
+| Counted, response to the client lost | resend → counted again | resend → `settled`, nothing added | SQL test (3 resends, usage +1) |
+| Counting RPC commits but the call reports an error | error swallowed; a resend counted again | the mark committed with the count, so a resend → `settled` | same transaction (§2.6) |
+| Counting RPC fails without committing | swallowed; uncounted unless resent | same, and a resend counts it once | `assistant-reply.test.ts` |
+| Same `requestId` at once | second gets 409 while pending; if both reached counting: twice | the reply row lock serialises them: `charged` + `settled` | concurrency script (held lock 1.5 s) |
+| Different requests, one message left (two businesses, one payer) | serialised by the payer lock; one counted | unchanged: one `charged`, one `unavailable`, `available` = 0 | concurrency script |
+| Allowance exhausted when counting | not counted (contract) | not counted, left unsettled; counted once if the payer gets messages and the request is resent (same rule as a first count) | SQL test (extra message used once) |
+| Allowance exhausted at a resend | `assertAllowance` refuses before recovery (pre-existing UX gap) | unchanged | — |
+| New billing period | a resend counted in the current period | an **unsettled** older reply is counted in the current period (same rule as before); a counted one is never counted again | SQL test |
+| Replies stored before the migration | — | read `legacy`: never counted again, including a crash-orphaned one | concurrency script (`--migration`) |
+| Another business / conversation | — | `missing`: the function requires the conversation to belong to `p_business`; the key includes the conversation | SQL test |
+| Failed (interrupted) turn | never counted | `missing` | SQL test |
+| Conversation deleted | — | replies and marks deleted with it (existing `delete` path); counted usage stays; a later call → `missing` | SQL test |
+| Onboarding question inside a planner turn (`kind = onboarding`) | counted | still counted (found while testing: an early draft that keyed on `kind in (assistant, backend_outcome)` would have stopped counting it) | SQL test |
+| Requests outside a conversation | no key | unchanged: `consume_assistant_message` | `request-billing.test.ts` |
+| Rolling deployment (old and new app at once) | — | old instances keep calling the old function (works); a reply stored *and* counted by an old instance after the migration is unsettled, so a resend that reaches a new instance counts it again: the old behaviour, only for that window | concurrency script |
 
-**Verified business contract** (code comments + SQL): "Every assistant reply is one message of the payer's plan" (`request.ts:107`), counted "after the work succeeds", and not counted when nothing is available (`consume_assistant_message` returns false). Under it, the correct target is **exactly one charge per stored reply**.
+### 2.4 Options compared (second pass, against existing mechanisms)
 
-### 2.4 Options compared
-
-| Option | Prevents duplicate | Prevents missing | Migration | Blast radius | Verdict |
+| Option | Duplicate | Missing | Change | Evidence | Verdict |
 |---|---|---|---|---|---|
-| 1. Skip on recovered (code only) | yes | **no**: creates a new permanent miss (crash case) | no | Assistant | **Rejected** (fails the guard test) |
-| 2. Request-keyed idempotent consumption | yes | yes on resend; a miss without any resend stays (as today) | **yes**: a small key table + a new function overload | Assistant + one billing function | **Recommended** |
-| 3. Charge inside `write_assistant_conversation` `finish` (one transaction) | yes | yes, even without a resend | **yes**: changes the shared conversation RPC (also used by confirm and onboarding, which must not be charged) | Assistant conversation store + billing | Stronger, but couples storage and billing; more to review |
-| 4. Reuse `message_allowance_reservations` | yes | yes | **yes**: new key column + rewritten check constraint | **Breaks reporting**: `loadUsageKinds` counts every `sent` reservation without `campaign_recipient_id` as a customer reply and derives Assistant usage as the remainder (`billing/service.ts:97–110`) | Rejected unless reporting is rewritten |
+| 1. Skip counting recovered requests | prevented | **creates** a permanent miss | code only | guard test fails with it | Rejected |
+| 2a. New ledger table keyed by request (first pass proposal) | prevented | repaired by resend | table + function | — | Superseded by 2b: a second record of "this request was answered" next to the one that already exists |
+| **2b. Mark on the stored reply (chosen)** | prevented | repaired by resend | **column + function**, no table | the reply row is already unique per `(conversation, request, role)`, fenced by business/user in `write_assistant_conversation`, deleted with the conversation | **EXTEND** the existing request-ownership record |
+| 3. Count inside `write_assistant_conversation` `finish` | prevented | prevented even without a resend | rewrite the 98-line shared RPC (it is re-created whole by each migration that changes it); `finish` would need a "count me" flag because confirm/onboarding use it too; the conversation lock would also hold the payer lock | `wac.sql` lines 35–52 | Rejected for Phase 0: larger blast radius and couples storage to billing; reconsider only if §2.9's residual gap is measured as material |
+| 4. `message_allowance_reservations` | prevented | prevented | new key column + check rewrite | `loadUsageKinds` counts every sent reservation without a campaign as a customer reply (`billing/service.ts:97–110`) | Rejected: would misreport Assistant usage as customer replies |
+| 5. `ai_budget_reservations` (reserve/settle/release) | — | — | — | it limits model spend per call; it does not count plan messages | Not applicable |
+| 6. A reconciliation sweep (cron) over unsettled replies | — | closes §2.9 | new background job + tracking | the mark makes such replies findable by SQL | **DEFER** (measure first: count unsettled replies older than 5 minutes) |
 
-No existing ledger or idempotency mechanism fits without a schema change: reservations are keyed by queue job, campaign recipient or preference event (`20261116120000_marketing_campaigns.sql:77–82`), and no Assistant table records a charge.
+### 2.5 Chosen architecture
+- `assistant_messages.billing`: `null` (unsettled) · `charged` · `legacy` (stored before the migration). Check: `charged` only on assistant rows.
+- `consume_assistant_reply(p_business, p_conversation, p_request) → 'charged' | 'settled' | 'unavailable' | 'missing'`: locks the reply row (`for update`, joined to its conversation for the business check, interrupted rows excluded); returns `settled` if marked; otherwise calls the **unchanged** `consume_assistant_message(p_business)` and marks `charged` only if it counted. Service role only.
+- `counted()` (`request.ts`): in a conversation, every request, recovered ones included, calls `consumeAssistantReply(business, conversationId, requestId)`; outside a conversation it keeps `consumeAssistantMessage`. `persistedTurn` has validated both ids as UUIDs before the work can succeed.
+- Error handling unchanged in spirit: a counting error is logged and never blocks the reply already given. New: the reply stays unsettled, so its resend repairs it.
+- `consumeAssistantReply` falls back to `consumeAssistantMessage` when the function is absent (`PGRST202`/`42883`), registered in `supabase/schema-requirements.json` (the existing expand → deploy → apply → check registry). Deploy order no longer matters.
+- **Business contract unchanged**: one reply = one plan message, counted after it is stored, not counted when nothing is available; buckets (`monthly` then `extra`), alerts and per-business usage still come from `count_allowance_use`, untouched.
 
-### 2.5 Proposed fix (needs approval: migration)
-- Table `assistant_message_charges(conversation_id uuid, request_id uuid, business_id uuid, period_start timestamptz, bucket text, charged_at timestamptz default now(), primary key(conversation_id, request_id))`, service role only.
-- Function `consume_assistant_message(p_business uuid, p_conversation uuid, p_request uuid)`: lock the payer (as `account_allowance` does); check that the conversation belongs to `p_business`; if the key exists return `true` (already charged); else read the allowance, return `false` if none is available, otherwise insert the key and `count_allowance_use` **in the same transaction**. The old one-argument function stays for the legacy path.
-- Code: `counted` passes `conversationId` + `requestId` for durable requests, and **also calls it for `recovered` results** (which then charges only a missed reply).
-- The `it.fails` test becomes a plain `it`; the crash-case test keeps passing.
-- Out of scope, noted: `consumeAssistantMessage` still hides RPC errors (a reply is not blocked by a billing outage). With the key, a later resend repairs it; nothing else does.
+### 2.6 Database guarantees
+- The count (`count_allowance_use`) and the mark are in one function call, so one transaction: either both commit or neither.
+- Lock order is reply row → payer row (`account_billing` / `business_billing`, locked inside `business_allowance`). No other path locks a reply row and then a payer row in the reverse order; the existing payer-only paths are unchanged.
+- Idempotency key = the reply row (`unique(conversation_id, request_id, role)`); the conversation's `business_id` is checked in the same statement.
+- Concurrency is serialised by the row lock (same request) and by the payer lock (shared allowance), both proven with competing sessions.
+
+### 2.7 Migration and rollback
+- `supabase/migrations/20261230120000_assistant_reply_billing.sql` (named after the newest migration on `main`, 20261229120000). Additive: `add column if not exists … default 'legacy'` (catalog-only default, no table rewrite), `drop default`, check constraint `not valid` then `validate` (reads the table under a lighter lock), one function, grants (`revoke` from public/anon/authenticated, `execute` to `service_role`).
+- **Application order:** any. Before the migration the new code counts as before (fallback). The old code works after the migration (proven).
+- **Rollback:** `drop function public.consume_assistant_reply(uuid, uuid, uuid); alter table public.assistant_messages drop column billing;`, in either order with the application. Tested: rollback, `business_billing.sql` still passes, re-apply, all tests pass again.
+- **Production:** not applied. Needs the owner's approval, then `jq -Rs '{query: .}'` through the documented `/pg/query` route, then `scripts/db/schema-check.mjs`.
+
+### 2.8 How it was tested
+- **Database:** a disposable `public.ecr.aws/supabase/postgres:17.11.0.018` container (127.0.0.1, random port). All repository migrations replayed with the e2e harness's own `migrationPreflight`/`migrationSql` (`e2e/local.mjs`). The harness expects the Supabase storage and realtime services, so minimal local `storage.buckets/objects` and `realtime.messages/send/topic` stand-ins were created first (scratch only, not committed; billing touches neither).
+- `supabase/tests/assistant_reply_billing.sql`: single session, rolled back, through the real `write_assistant_conversation` create/begin/finish/fail/delete.
+- `supabase/tests/assistant_reply_billing_concurrency.py`: competing sessions, and with `--migration` the historical path (replies stored and counted by the old version, then the migration). Same conventions as `marketing_campaign_concurrency.py`; local hosts only; removes only its UUID-scoped rows.
+- Related SQL tests on the migrated database: `business_billing.sql`, `assistant_identity.sql` pass. `marketing_campaigns.sql` fails before reaching billing: it calls `marketing_eligible(uuid, uuid, integer, unknown, unknown)`, a signature `20261221130000_drop_leads.sql` replaced (stale test, not this change).
+- **Application:** `request-billing.test.ts` (real `request.ts` + `persistence.ts` with the in-memory conversation store; the RPC replaced by its contract, which the SQL tests prove). Run against the previous `counted()` it fails 4 of 6 tests. `assistant-reply.test.ts` covers the result mapping, the pre-migration fallback and the error path.
+
+### 2.9 Remaining billing risks
+- **A reply stored, then the process dies before counting, and the owner never resends:** stays uncounted, as before. Now findable (`billing is null` on an assistant reply older than the turn limit). Recommended follow-up: measure, then decide on the §2.4-6 sweep.
+- **Rolling window:** a reply stored *and* counted by an old instance after the migration can be counted once more if resent to a new instance. Bounded by the deployment window and by resends.
+- **Exhausted allowance blocks the recovery resend** (pre-existing UX).
 
 ## 3. Latency instrumentation (implemented)
 
@@ -80,6 +113,38 @@ No existing ledger or idempotency mechanism fits without a schema change: reserv
 **Behaviour unchanged:** the same functions run in the same order; `measure` starts the work synchronously and returns/throws the same value/error (tested); error stage tags (`atStage`) wrap the same error objects; the planner characterization snapshot is unchanged; the whole suite passes. Two existing route tests pinned the exact `access` object given to the planner; they now also accept `session.timing` (tenant fields still exact).
 
 **Not added:** tracking events (`capabilities.ts`): this is a log, not a capability. Reading it needs the server log (Coolify). Owner decides later whether it should become a `capability_events` record for Shëndeti.
+
+## 3A. Timing as the source of progress statuses (assessed, not implemented)
+
+**Finding:** the `timed()` call sites are the execution boundaries a status would describe. They are the right single hook; a second set of lifecycle hooks is not needed.
+
+| Requirement | Verified against the code | Consequence for M1 |
+|---|---|---|
+| Same boundaries | 21 phases wrap the real calls (`service.ts:488, 659–686, 791–792, 956–961`; `request.ts:121–254`; `persistence.ts:145–219`) | Extend `TurnTiming.measure` with an optional observer; do not add calls elsewhere |
+| Actual execution, not simulated | a phase starts when its work starts (tested: synchronous start) and ends when it settles | Emit "started" from `measure` and nothing on a timer; no progress percentages |
+| Works with streaming off | timing is created by the route for every request; no stream involved | The observer is optional: no stream → no observer, timing unchanged |
+| Delivery failure cannot interrupt work | `measure` never throws its own error (tested) | The observer must be called inside `try/catch` and must not be awaited |
+| No model calls | the hook only records | Status text from a fixed table, never generated |
+| No sensitive data | the summary holds codes and numbers only (tested: no message text) | Status events carry a phase code + an optional registry code (below), never arguments, queries or results |
+| AsyncLocalStorage rule | carried on `access.session.timing` (explicit) | The observer lives on the same field; the frozen ALS count (7) stays |
+
+**What a phase cannot say yet:** which reader or which configuration step. A `measure(phase, work, detail?)` with a **registry code** as `detail` (a reader kind from `READER_CONTRACTS`, an operation key from the operation catalog) is enough. The code is already validated at those call sites (`checked.args` / `plan.steps`).
+
+## 3B. Intelligence-aware statuses (assessed)
+
+| Status (owner) | Deterministic source | Exists? |
+|---|---|---|
+| Understanding the request | `planner_model` started (attempt 1) | yes |
+| Checking business information | `context` (`readPlanning`) or `reader` with the catalog search | yes |
+| Reading orders / customers / products | `reader` + the reader kind → `READER_CONTRACTS[kind].module` (`reader-contracts.ts:62`) | yes, needs the `detail` code |
+| Comparing reporting periods | `reader` kind `analytics` with a structured comparison argument (validated schema, not the owner's words) | yes, needs the `detail` code |
+| Preparing a configuration change | `configuration_review` then `configuration_execute` (+ operation key → catalog `title`) | yes |
+| Preparing the final response | `persist` started | yes |
+| Retrying | `plannerRepairs` incremented | yes (counter exists) |
+
+- **Do not reuse** `src/lib/tracking/labels.ts` for owner text: it is labelled "Display names for Platform Admin". Owner status text is UI text (allowed by AGENTS.md) and belongs next to the panel, keyed by phase code and module code.
+- **Never** show planner `search` queries, reader arguments, reader results or model output in a status (private context; chain-of-thought rule).
+- Reader availability (`off` reasons) is the parallel audit's P0-2. If statuses read reader metadata from the same registry, they stay consistent with it automatically (§10).
 
 ## 4. Infrastructure verification (owner-run; nothing executed)
 
@@ -136,7 +201,7 @@ watch -n1 "docker ps --format '{{.Names}}\t{{.Status}}' | grep -i agjenti"
 - **Conflicts:** `git merge-tree` against `origin/main`: **none** (M0 adds files only).
 - **Its tests on latest main + this branch:** copied temporarily into this worktree, run, then deleted: **5 files passed, 38 tests passed, 42 todo**. That includes the frozen AsyncLocalStorage count (this branch adds none) and the metering baseline.
 - **Reusable:** `stream-protocol.ts`, `stream-policy.ts`, `stream.fixture.ts`, the baseline and boundary tests, the M1/M2 todo lists.
-- **Outdated assumptions:** "no streaming code in `src/`" (Live Assistant); the client contract's "manual resend reuses the requestId" is safe for execution but **charges again** until §2.5 lands; the feasibility latency numbers are lower bounds.
+- **Outdated assumptions:** "no streaming code in `src/`" (Live Assistant); the client contract's "manual resend reuses the requestId" is safe for execution and, once §2.5's migration is applied, no longer charges again; the feasibility latency numbers are lower bounds.
 - **Snapshot drift:** M0 has no snapshot. The planner characterization snapshot changed on main after M0's planning base; M0's "no snapshot change" now means "unchanged from main def24a36". This branch keeps it unchanged.
 - **Dependency baseline:** M0 adds two `reachable-from-app` known violations for its unused modules. They must be removed when M1 wires them, or they hide a future orphan.
 - **Missing tests:** duplicate charge (now here, `it.fails`); Stop vs configuration execution (F13); the 2-minute busy reply after a detach (F2); a stream breaking after `finish` but before billing.
@@ -144,20 +209,67 @@ watch -n1 "docker ps --format '{{.Names}}\t{{.Status}}' | grep -i agjenti"
 
 ## 7. Phase status
 
-- **Phase 0:** instrumentation done; billing fix **blocked on migration approval**; infrastructure facts **pending the owner**; a week of `[assistant.timing]` data needs a deployment (not done).
-- **Phase 1: not ready.** Missing: the billing fix (B0), the proxy result (B1), the timing data (B4), and the M0 rebase onto main (B9).
+- **Phase 0:** billing fix implemented and proven locally (B0 locally closed); instrumentation done; **pending:** applying the migration in production (owner approval), the proxy and replica checks (§4, owner-run), and a week of `[assistant.timing]` data (needs a deployment).
+- **Phase 1: not ready.** Missing: the production migration + deployment (B0 in production), the proxy result (B1), the timing data (B4), the M0 rebase onto main (B9), and a decision on the status-point design (§3A).
 
-## 8. Checks run (this branch)
+## 8. Checks run (this branch, second pass)
 
 | Check | Result |
 |---|---|
-| New tests (`request-billing`, `turn-timing`, 2 route timing tests) | pass; 1 expected fail = the reproduced defect |
-| Naive fix applied temporarily | 2 failures (crash-case guard + defect test flips), reverted |
-| Assistant, AI, billing, tracking, panel suites | 108 files, 1062 passed, 1 expected fail |
-| Full `vitest run` | 597 files, 4713 passed, 1 expected fail, 165 skipped |
-| Characterization snapshot | unchanged |
-| `tsc --noEmit` | clean |
-| `eslint` (changed files) | clean |
-| `next build` | passes |
-| `yarn aib:smoke` | 1 failure: three `cust.*` replay mismatches. **Same on untouched `main`** (not this change) |
-| `yarn deps:check` | depcruise: 1 error, `transcription.ts → openai`. It appears only here because the worktree's `node_modules` is a symlink (path differs from the baseline); not a file this branch touches. Module pairs: `lib/integrations ↔ lib/products`. **Same on untouched `main`** |
+| Full `vitest run` (no API key) | **598 files, 4719 passed, 0 failed, 0 expected fail**, 165 skipped |
+| New/changed tests against the previous `counted()` | 4 of 6 `request-billing` tests fail (proves they detect the defect); restored |
+| Route tests | 122 passed. Their billing mocks gained `consumeAssistantReply`; two booking/briefing assertions now expect the keyed call (still exactly once) instead of the old one |
+| SQL: `assistant_reply_billing.sql`, `business_billing.sql`, `assistant_identity.sql` | pass (fresh replay of 253 migrations; again after rollback + re-apply) |
+| SQL: competing transactions + historical rows + old-version compatibility | pass |
+| `schema-requirements.test.ts` | pass (new entry) |
+| Characterization snapshot | unchanged (no `.snap` in the diff) |
+| `tsc --noEmit`, `eslint` (changed files), `next build` | clean / clean / compiled |
+| `yarn aib:smoke` | 3 `cust.*` replay mismatches ("expected process_reply, got process_observation"). **Bisect (60369aaa good → def24a36 bad): first bad commit f4e20eba** (2026-12-14, article quantities): customer-agent replay data not re-recorded. Not this branch; customer-agent group work |
+| `yarn deps:check` | On untouched `main`: depcruise clean, module pairs fail `lib/integrations ↔ lib/products` (also from f4e20eba). In this worktree depcruise also reports `transcription.ts → openai`: the known-violation baseline stores the `node_modules` path, which differs through this worktree's symlinked `node_modules` (1 "stale" + 1 "new" = the same entry). No new violation from this branch |
+
+## 9. Existing mechanisms: reuse matrix
+
+| Mechanism (implementation) | Used for | Decision | Evidence / reason |
+|---|---|---|---|
+| Request ownership + idempotency: `write_assistant_conversation` begin/finish, `unique(conversation_id, request_id, role)`, `pending_request` fence | billing key | **EXTEND** (one column) | Already unique per request, business-fenced, deleted with the conversation; avoids a second "was answered" record |
+| Allowance counting: `consume_assistant_message` → `business_allowance` (payer lock) → `count_allowance_use` | counting | **REUSE unchanged** | Called inside the new function: buckets, alerts and usage rows stay single-sourced |
+| `message_allowance_reservations` | — | **KEEP ISOLATED** | Keyed to queue jobs/campaigns; would corrupt `loadUsageKinds` |
+| `ai_budget_reservations` | — | **KEEP ISOLATED** | Model-spend limits, not plan messages |
+| Transactional `finish_*` RPC pattern | — | **DEFER** (option 3) | Strongest guarantee, largest blast radius |
+| Recovery: stale-pending supersede (2 min), customer crons (`claim_*`, `reconcile_order_submission`) | billing sweep | **DEFER** | No Assistant billing sweep exists; measure unsettled replies first |
+| Expand/contract registry `supabase/schema-requirements.json` + `schema-check.mjs` | migration rollout | **REUSE** | Found this pass; gives the pre-migration fallback and the post-apply check |
+| e2e harness `migrationPreflight`/`migrationSql`, SQL test + concurrency script conventions | database proof | **REUSE** | Same as `business_billing.sql`, `marketing_campaign_concurrency.py` |
+| `turn-timing.ts` (this branch) | latency; future status points | **REUSE** for M1 (§3A) | Avoids a second hook set |
+| Planner + `planAttempts` (`service.ts`) | statuses | **REUSE** (observe only) | Phases already wrap model calls and repairs |
+| Reader registry `READER_CONTRACTS` (`reader-contracts.ts`) | status detail | **REUSE** (code → module) | Same registry the parallel audit makes the capability source |
+| Operation catalog (`actions/operations/catalog.ts`, titles) | configuration status | **REUSE** | Titles already exist per operation |
+| Configuration review/execution (`reviewConfigurationRequest`, `prepare/executeConfigurationPlan`) | status boundaries; Stop rules | **REUSE** (observe only) | F13 still needs a Stop test |
+| Effect tracking (`turn.effect`, `markPossibleEffect`) | Stop (Phase 2) | **REUSE** | Unchanged |
+| Confirmation/tickets (`ticket.ts`, `executeReviewed`) | — | unchanged | Confirm turns are not counted (verified) |
+| Tracking: `capabilities.ts`, `system-events.ts`, `labels.ts` | — | **DEFER** promotion of timing to events; **do not reuse** admin labels for owner text | Timing is a log line; labels are admin-facing |
+| Model Port / `meteredFetch` / usage metering (`src/lib/ai`) | — | unchanged | Aborted-call metering stays a separate task (§5) |
+| Generative UI blocks (`assistant_messages.blocks`) | — | **KEEP ISOLATED** from statuses | Statuses are transient progress, blocks are stored answers |
+| Live Assistant NDJSON stream | infra probe only | **REUSE** for §4 | In-process rooms; not a transport for the Assistant |
+| M0 `stream-protocol`/`stream-policy` | Phase 1 protocol | **REUSE** after rebase | §6 |
+| Agent Core / customer intent interpretation (`orchestration/interpret.ts`), context selection, conversation memory, knowledge retrieval, experience/lessons readers | — | **not touched**; no reuse needed for billing or timing | Statuses reference their reader kinds only (`experience`, `lesson`, …) |
+
+No component was classified CREATE NEW except the column and function in §2.5, which extend an existing record. The first-pass ledger table was dropped in favour of it.
+
+## 10. Parallel workstream (information-coverage audit)
+
+The other session's report (`docs/research/business-assistant-information-coverage-audit.md`, untracked in the main checkout) is research only; its branch `fix/assistant-p0-correctness` has no commits beyond `main`. This branch did not touch its files or worktree.
+
+| Its proposal | Files | Overlap with this branch | Coordination |
+|---|---|---|---|
+| P0-2 switch-aware reader catalog (`assistantDisplay`/`ownerAccess`) | `service.ts` | textual: `service.ts:961` now wraps `assistantDisplay` in `timed(…"context")` | Keep the wrapper when editing that line; reader `off` reasons should feed §3B statuses from the same registry |
+| P0-1 order summary scope, P0-3 leads text, P0-4 fulfillment config | readers, prompts, `reader-contracts.ts` | none in code; `reader` phase wraps `runReader` generically | none |
+| P1-7 usage/allowance reader | `billing/service.ts` | same file: this branch adds `consumeAssistantReply` | A reader must use `loadBillingUsage` (unchanged); "messages left" stays consistent because counting is still single-sourced |
+| "Reader registry as single capability source" | `reader-contracts.ts`, catalog | aligned | §3B depends on it; do not create a separate status registry |
+| Prompt and context-diet changes | `prompts/asistenti/*`, `service.ts` `askModel` | `askModel` create call is wrapped by `timed("planner_model")` + `plannerTokens` | Keep the wrapper; the token fields will show any prompt-size gain |
+
+Merge order: either first; the conflicts are a few wrapper lines.
+
+## 11. Shared intelligence opportunities (future phases, not done)
+- Status points from `measure` + registry codes (§3A/§3B) instead of planner-written progress text.
+- The `[assistant.timing]` planner tokens give the parallel audit's context-diet work a measured before/after.
+- An unsettled-reply count (`billing is null` on assistant rows older than the turn limit) as a daily health check, next to the existing privilege-drift check.
