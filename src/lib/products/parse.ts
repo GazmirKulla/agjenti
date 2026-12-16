@@ -5,6 +5,7 @@ import { MAX_PRICE, priceMode, type PriceMode } from "./pricing";
 import { parseStockQuantity, stockModeFor, type StockMode } from "./stock";
 import { parseSelling, type ProductSelling } from "./selling";
 import { parseProductPhotos, type ProductPhoto } from "./photos";
+import { productCurrencyLabel } from "./currencies";
 
 export type ParsedProductFields = {
   name: string;
@@ -19,6 +20,8 @@ export type ParsedProductFields = {
   priceMax: number | null;
   priceUnit: string | null;
   currency: string;
+  /** The fixed price in other currencies ({"EUR": 30}); undefined when the form does not carry them: keep what is stored. */
+  otherPrices?: Record<string, number>;
   /** Undefined when the form does not carry the field: keep what is stored. */
   /** Undefined when the form does not carry the field: keep what is stored. */
   isActive: boolean;
@@ -125,6 +128,26 @@ export function parseProductForm(
   if (!/^[A-Z]{3}$/.test(currency))
     return { error: "Monedha duhet të jetë kodi me 3 shkronja (p.sh. ALL)." };
 
+  // Each is the business's own number, never converted; it applies only to a fixed price (product_price_in).
+  let otherPrices: Record<string, number> | undefined;
+  if (form.has("other_prices_shown")) {
+    otherPrices = {};
+    const codes = form.getAll("other_price_currency").map(v => String(v).trim().toUpperCase());
+    const amounts = form.getAll("other_price_amount").map(v => String(v).trim().replace(",", "."));
+    for (const [index, code] of codes.entries()) {
+      const text = amounts[index] ?? "";
+      if (!code && !text) continue;
+      if (!/^[A-Z]{3}$/.test(code)) return { error: "Zgjidh monedhën e çmimit tjetër." };
+      if (code === currency) return { error: `Çmimi në ${productCurrencyLabel(code)} është çmimi kryesor; zgjidh një monedhë tjetër.` };
+      if (code in otherPrices) return { error: `Çmimi në ${productCurrencyLabel(code)} është vendosur dy herë.` };
+      const value = Number(text);
+      if (!text || !Number.isFinite(value) || value < 0 || value > MAX_PRICE) return { error: `Vendos çmimin në ${productCurrencyLabel(code)} si numër pozitiv ose zero.` };
+      otherPrices[code] = Math.round(value * 100) / 100;
+    }
+    if (Object.keys(otherPrices).length > 5) return { error: "Një produkt ka deri në 5 çmime në monedha të tjera." };
+    if (mode !== null && mode !== "fixed") otherPrices = {};
+  }
+
   // A product is either public or not (a draft): the editor's one "Publik" switch, or save_mode from the Assistant.
   // A public product is one the agent sells: publishing also ends any older "information only" state.
   const saveMode = form.get("save_mode");
@@ -172,6 +195,7 @@ export function parseProductForm(
     priceMax,
     priceUnit,
     currency,
+    ...(otherPrices ? { otherPrices } : {}),
     isActive,
     agentOrders,
     itemKind,

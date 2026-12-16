@@ -1636,15 +1636,17 @@
   margin-top: 0.7rem;
 }
 /* The product's photo gallery: each photo with its title and order; the first is the cover. */
-.product-photo-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.product-photo-item { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 0.6rem; align-items: start; }
-.product-photo-thumb { position: relative; width: 72px; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
-.product-photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.product-photo-cover { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 0.65rem; font-weight: 700; }
-.product-photo-meta { display: grid; gap: 0.35rem; min-width: 0; }
-.product-photo-meta .field { min-height: 36px; font-size: 0.85rem; }
-.product-photo-tools { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-.product-photo-tools .btn { min-height: 30px; padding: 0 0.5rem; border: 1px solid var(--line); font-size: 0.75rem; }
+.product-photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.product-photo-grid .is-cover { grid-column: 1 / -1; }
+.product-photo-thumb { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--ui-control-radius); background: var(--paper); cursor: pointer; }
+.product-photo-thumb.is-selected { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -2px; }
+.product-photo-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.product-photo-cover { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: var(--ui-text-xs); font-weight: 700; }
+.product-photo-editor { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
+.product-photo-editor .field { font-size: var(--ui-text-sm); }
+.product-photo-tools { display: flex; align-items: center; gap: 0.25rem; }
+.product-photo-tools-end { display: flex; gap: 0.25rem; margin-left: auto; }
+.product-photo-tools .btn { min-height: var(--ui-control-h-sm); padding: 0 0.6rem; border: 1px solid var(--line); font-size: var(--ui-text-xs); }
 .product-photo-tools .product-photo-remove { color: var(--danger); }
 .product-photo-link { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
 .product-photo-link .field { flex: 1; min-width: 0; }
@@ -1753,3 +1755,10 @@ ol.order-preview-list > .order-preview-item::before { counter-increment: preview
 @media (max-width: 760px) { .order-preview-columns { grid-template-columns: minmax(0, 1fr); } }
 .product-process-line { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: var(--ui-text); line-height: 1.5; }
 .product-process-line > span[aria-hidden] { flex: none; color: var(--success); }
+
+/* Çmimi and Gjendja in the product form: an amount always sits beside its currency. */
+.product-price-other { grid-template-columns: 1fr 1fr auto; }
+.product-price-other .btn { height: var(--ui-control-h); }
+.product-price-add { justify-self: start; font-size: var(--ui-text-sm); font-weight: 600; color: var(--accent); }
+.product-price-readonly { font-size: var(--ui-text); font-weight: 600; }
+.product-stock-unique { display: flex; align-items: center; gap: 8px; min-height: var(--ui-control-h); font-size: var(--ui-text); }

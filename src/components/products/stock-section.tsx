@@ -1,11 +1,10 @@
 "use client";
-import { STOCK_ORDER_RULE } from "@/lib/products/stock";
 
 /**
- * The product's stock: a count means the stock is counted, a blank count means it is not (the server derives the
- * mode the same way, stockModeFor). A unique piece is the one choice of its own: in sale or sold. The order rule is
- * fixed in code and only shown here. Variant counts are entered in the variant table; this count is for the product
- * and for variants without their own.
+ * The product's stock, in one row: a count means the stock is counted, a blank count means it is not (the server
+ * derives the mode the same way, stockModeFor). "Vetëm një copë" is a unique piece: in sale or sold. The order rule
+ * is fixed in code and shown on the product's Stoku tab. Variant counts are entered in the variant table; this count
+ * is for the product and for variants without their own.
  */
 export function StockSection({ unique, onUnique, quantity, onQuantity, hasVariantFields, unit, linked }: {
   unique: boolean; onUnique: (unique: boolean) => void;
@@ -14,36 +13,37 @@ export function StockSection({ unique, onUnique, quantity, onQuantity, hasVarian
   if (linked) return (
     <fieldset id="product-stock" className="grid gap-3">
       <legend className="font-semibold">Gjendja</legend>
-      <p className="muted-copy">Ky produkt vjen nga uebi i biznesit: stoku i tij mbahet atje dhe nuk ndryshohet këtu.</p>
+      <p className="muted-copy">Stoku mbahet te uebi i biznesit dhe ndryshohet atje.</p>
     </fieldset>
   );
   return (
     <fieldset id="product-stock" className="grid gap-3">
       <legend className="font-semibold">Gjendja</legend>
       <input type="hidden" name="stock_mode" value={unique ? "unique" : "count"} />
-      {unique ? (
-        <label className="toggle-label">
-          <span>Është ende në shitje<small>Kur shitet nga një porosi, kalon vetë te “Shitur”.</small></span>
-          <input className="switch-input" type="checkbox" checked={quantity !== "0"} onChange={e => onQuantity(e.target.checked ? "1" : "0")} />
-          <input type="hidden" name="stock_quantity" value={quantity === "0" ? "0" : "1"} />
+      <div className="grid gap-3 items-end sm:grid-cols-2">
+        {unique ? (
+          <label className="form-label">
+            Gjendja
+            <select className="field" value={quantity === "0" ? "0" : "1"} onChange={e => onQuantity(e.target.value)}>
+              <option value="1">Në shitje</option>
+              <option value="0">U shit</option>
+            </select>
+            <input type="hidden" name="stock_quantity" value={quantity === "0" ? "0" : "1"} />
+          </label>
+        ) : (
+          <label className="form-label">
+            Sasia{unit ? ` (${unit})` : ""}
+            <input name="stock_quantity" className="field" type="number" min="0" step="any" inputMode="decimal" value={quantity}
+              placeholder="Bosh: nuk ndiqet" onChange={e => onQuantity(e.target.value)} />
+          </label>
+        )}
+        <label className="product-stock-unique">
+          <input type="checkbox" checked={unique}
+            onChange={e => { onUnique(e.target.checked); onQuantity(e.target.checked ? quantity.trim() === "0" ? "0" : "1" : ""); }} />
+          Vetëm një copë
         </label>
-      ) : (
-        <label className="form-label">
-          Sasia në gjendje{unit ? ` (${unit})` : ""}
-          <input name="stock_quantity" className="field" type="number" min="0" step="any" inputMode="decimal" value={quantity}
-            placeholder={hasVariantFields ? "Bosh kur çdo variant ka sasinë e vet" : "Bosh: stoku nuk ndiqet"} onChange={e => onQuantity(e.target.value)} />
-          <small className="muted-copy">
-            {hasVariantFields ? "Sasinë e çdo varianti e vendos te tabela e varianteve; një variant pa sasi përdor këtë. " : ""}
-            Pa sasi, Agjenti nuk flet për stok dhe porosia nuk kufizohet. Me sasi, Agjenti thotë vetëm “e kemi” ose “ka mbaruar”.
-          </small>
-        </label>
-      )}
-      <label className="toggle-label">
-        <span>Copë unike<small>Ekziston vetëm një. Pasi shitet, kalon te “Shitur” dhe Agjenti nuk e ofron më.</small></span>
-        <input className="switch-input" type="checkbox" checked={unique}
-          onChange={e => { onUnique(e.target.checked); onQuantity(e.target.checked ? quantity.trim() === "0" ? "0" : "1" : ""); }} />
-      </label>
-      {(unique || quantity.trim() !== "") && <p className="muted-copy">{STOCK_ORDER_RULE}</p>}
+      </div>
+      {hasVariantFields && !unique && <p className="muted-copy">Variantet me sasinë e tyre i vendos te tabela e varianteve.</p>}
     </fieldset>
   );
 }

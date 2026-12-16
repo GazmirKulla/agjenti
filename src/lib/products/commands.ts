@@ -74,6 +74,7 @@ function rowFromParsed(
     price_amount: parsed.price,
     ...(parsed.priceMode ? { price_mode: parsed.priceMode, price_max: parsed.priceMax, price_unit: parsed.priceUnit } : {}),
     currency: parsed.currency,
+    ...(parsed.otherPrices ? { other_prices: parsed.otherPrices } : {}),
     is_active: parsed.isActive,
     ...(parsed.agentOrders === null ? {} : { agent_orders: parsed.agentOrders }),
     ...(parsed.selling === undefined ? {} : { selling: parsed.selling }),

@@ -31,7 +31,7 @@ async function shrink(file: File): Promise<File> {
 
 /**
  * The product's photos, changed in place: upload several from the device or add a link, give each a title, put
- * them in order. The first is the cover (the product's image_url). The gallery goes with the form as photos_json
+ * them in order. The cover is shown large and the others in a grid under it; the chosen one is edited below. The first is the cover (the product's image_url). The gallery goes with the form as photos_json
  * and is saved with the product.
  */
 export function ProductPhotos({ slug, initial, name, onChange }: {
@@ -43,6 +43,9 @@ export function ProductPhotos({ slug, initial, name, onChange }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const picker = useRef<HTMLInputElement>(null);
+  // The photo whose title and place are edited under the grid; kept inside the list as photos are removed.
+  const [selected, setSelected] = useState(0);
+  const shown = Math.min(selected, Math.max(photos.length - 1, 0));
   const set = (next: ProductPhotoItem[]) => { setPhotos(next); onChange(next); };
   const room = MAX_PRODUCT_PHOTOS - photos.length;
   const move = (from: number, to: number) => {
@@ -51,6 +54,7 @@ export function ProductPhotos({ slug, initial, name, onChange }: {
     const [item] = next.splice(from, 1);
     next.splice(to, 0, item);
     set(next);
+    setSelected(to);
   };
 
   async function upload(files: File[]) {
@@ -92,25 +96,30 @@ export function ProductPhotos({ slug, initial, name, onChange }: {
     <h2>Foto</h2>
     <input type="hidden" name="photos_json" value={JSON.stringify(photos)} />
     <input type="hidden" name="image_url" value={photos[0]?.url ?? ""} />
-    {photos.length ? <ol className="product-photo-list">
-      {photos.map((photo, index) => <li key={photo.url} className="product-photo-item">
-        <div className="product-photo-thumb">
-          <img src={photo.url} alt={photo.title || name || "Foto e produktit"} />
-          {index === 0 && <span className="product-photo-cover">Kopertina</span>}
+    {photos.length ? <>
+      <ol className="product-photo-grid">
+        {photos.map((photo, index) => <li key={photo.url} className={index === 0 ? "is-cover" : undefined}>
+          <button type="button" className={index === shown ? "product-photo-thumb is-selected" : "product-photo-thumb"} aria-pressed={index === shown}
+            aria-label={`Zgjidh foton ${index + 1}${photo.title ? `: ${photo.title}` : ""}`} onClick={() => setSelected(index)}>
+            <img src={photo.url} alt={photo.title || name || "Foto e produktit"} />
+            {index === 0 && <span className="product-photo-cover">Kopertina</span>}
+          </button>
+        </li>)}
+      </ol>
+      <div className="product-photo-editor">
+        <input className="field" aria-label={`Titulli i fotos ${shown + 1}`} placeholder="Titulli i fotos (opsional)"
+          maxLength={MAX_PHOTO_TITLE} value={photos[shown].title} disabled={busy}
+          onChange={e => set(photos.map((item, i) => i === shown ? { ...item, title: e.target.value } : item))} />
+        <div className="product-photo-tools">
+          {shown > 0 && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => move(shown, 0)}>Bëje kopertinë</button>}
+          <span className="product-photo-tools-end">
+            <button type="button" className="btn btn-ghost" disabled={busy || shown === 0} onClick={() => move(shown, shown - 1)} aria-label={`Lëviz para foton ${shown + 1}`}>←</button>
+            <button type="button" className="btn btn-ghost" disabled={busy || shown === photos.length - 1} onClick={() => move(shown, shown + 1)} aria-label={`Lëviz pas foton ${shown + 1}`}>→</button>
+            <button type="button" className="btn btn-ghost product-photo-remove" disabled={busy} onClick={() => set(photos.filter((_, i) => i !== shown))} aria-label={`Hiq foton ${shown + 1}`}><Icon name="trash" size={15} /></button>
+          </span>
         </div>
-        <div className="product-photo-meta">
-          <input className="field" aria-label={`Titulli i fotos ${index + 1}`} placeholder="Titulli i fotos (opsional)"
-            maxLength={MAX_PHOTO_TITLE} value={photo.title} disabled={busy}
-            onChange={e => set(photos.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} />
-          <div className="product-photo-tools">
-            {index > 0 && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => move(index, 0)}>Bëje kopertinë</button>}
-            <button type="button" className="btn btn-ghost" disabled={busy || index === 0} onClick={() => move(index, index - 1)} aria-label={`Lëviz lart foton ${index + 1}`}><Icon name="up" size={15} /></button>
-            <button type="button" className="btn btn-ghost" disabled={busy || index === photos.length - 1} onClick={() => move(index, index + 1)} aria-label={`Lëviz poshtë foton ${index + 1}`}><Icon name="down" size={15} /></button>
-            <button type="button" className="btn btn-ghost product-photo-remove" disabled={busy} onClick={() => set(photos.filter((_, i) => i !== index))} aria-label={`Hiq foton ${index + 1}`}><Icon name="trash" size={15} /></button>
-          </div>
-        </div>
-      </li>)}
-    </ol> : <button type="button" className="product-photo-frame" disabled={busy} onClick={() => picker.current?.click()} aria-label="Ngarko foto">
+      </div>
+    </> : <button type="button" className="product-photo-frame" disabled={busy} onClick={() => picker.current?.click()} aria-label="Ngarko foto">
       <span className="product-photo-empty">
         <Icon name="image" size={28} />
         <span>Ngarko foto</span>
@@ -134,7 +143,7 @@ export function ProductPhotos({ slug, initial, name, onChange }: {
         onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addLink(); } }} />
       <button type="button" className="btn btn-ghost" onClick={addLink}>Shto</button>
     </div>}
-    {photos.length > 1 && <p className="muted-copy product-photo-hint">E para është kopertina: Agjenti e dërgon kur sugjeron produktin, dhe të tjerat kur klienti kërkon më shumë foto.</p>}
+    {photos.length > 1 && <p className="muted-copy product-photo-hint">Agjenti dërgon kopertinën kur sugjeron produktin, dhe të tjerat kur klienti kërkon më shumë foto.</p>}
     {error && <p role="alert" className="form-feedback-error">{error}</p>}
   </section>;
 }

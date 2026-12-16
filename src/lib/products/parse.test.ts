@@ -99,3 +99,33 @@ describe("the Publik switch", () => {
     expect(parseProductForm(form({}))).toMatchObject({ isActive: false, agentOrders: null });
   });
 });
+
+describe("parseProductForm: prices in other currencies", () => {
+  const priced = (others: [string, string][], extra: Record<string, string> = {}) => {
+    const data = form({ name: "Byzylyk", price_mode: "fixed", price: "3500", currency: "ALL", other_prices_shown: "1", ...extra });
+    for (const [code, amount] of others) { data.append("other_price_currency", code); data.append("other_price_amount", amount); }
+    return parseProductForm(data);
+  };
+
+  it("keeps the business's own euro price beside the lek price, without converting", () => {
+    expect(priced([["EUR", "30"]])).toMatchObject({ price: 3500, currency: "ALL", otherPrices: { EUR: 30 } });
+  });
+
+  it("removes every other price when the owner removed the rows", () => {
+    expect(priced([])).toMatchObject({ otherPrices: {} });
+  });
+
+  it("leaves the stored other prices alone when the form does not carry them", () => {
+    expect(parseProductForm(form({ name: "Byzylyk", price: "3500", currency: "ALL" }))).not.toHaveProperty("otherPrices");
+  });
+
+  it("refuses the main currency, a repeated currency and a missing amount", () => {
+    expect(priced([["ALL", "3500"]])).toHaveProperty("error");
+    expect(priced([["EUR", "30"], ["EUR", "31"]])).toHaveProperty("error");
+    expect(priced([["EUR", ""]])).toHaveProperty("error");
+  });
+
+  it("applies only to a fixed price", () => {
+    expect(priced([["EUR", "30"]], { price_mode: "from" })).toMatchObject({ otherPrices: {} });
+  });
+});
