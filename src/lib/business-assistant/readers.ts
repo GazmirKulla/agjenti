@@ -26,6 +26,7 @@ import { readCalculation, type CalculationArgs, type CalculationDescriptor } fro
 import { readCustomerDetail, readProductDetail, readReadiness, readWorkflow } from "./entity-readers";
 import { readFulfillmentFacts } from "./fulfillment-reader";
 import type { Dataset } from "@/lib/presentation/protocol";
+import { orderCountry } from "@/lib/orders/fulfillment-view";
 
 /**
  * Step 1a: one registry of the read-only sources the Assistant's planner may search. Each reader wraps a service the
@@ -259,12 +260,12 @@ const lessons: Reader<{ state?: "open" | "accepted" | "dismissed" }> = {
 
 type OrderRow = { id: string; order_number: number; status: string; total_amount: number | null; currency: string | null; created_at: string; updated_at: string | null;
   conversation_id: string | null; external_system: string | null; external_order_id: string | null; external_status: string | null; external_status_label: string | null;
-  external_status_at: string | null; external_removed_at: string | null; fulfillment: unknown; payment: unknown; order_items: unknown };
+  external_status_at: string | null; external_removed_at: string | null; fulfillment: unknown; payment: unknown; customer?: unknown; delivery?: unknown; order_items: unknown };
 const orderDetail: Reader<{ order_id?: string; order_number?: number }> = {
   kind: "order_detail", module: READER_CONTRACTS.order_detail.module, authorize: "operation", args: READER_CONTRACTS.order_detail.args, about: READER_CONTRACTS.order_detail.about,
   async read(scope, args) {
     const db = createServiceSupabase();
-    let query = db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,updated_at,conversation_id,external_system,external_order_id,external_status,external_status_label,external_status_at,external_removed_at,fulfillment,payment,${ORDER_ITEMS_SELECT}`)
+    let query = db.from("orders").select(`id,order_number,status,total_amount,currency,created_at,updated_at,conversation_id,external_system,external_order_id,external_status,external_status_label,external_status_at,external_removed_at,fulfillment,payment,customer:payload->customer,delivery,${ORDER_ITEMS_SELECT}`)
       .eq("business_id", scope.businessId);
     query = args.order_id ? query.eq("id", args.order_id) : query.eq("order_number", args.order_number!);
     const found = await query.maybeSingle();
@@ -284,8 +285,13 @@ const orderDetail: Reader<{ order_id?: string; order_number?: number }> = {
       shipment: shipment?.state === "created" ? { courier: shipment.courier, status: shipment.status?.label ?? null, statusAt: shipment.status?.at ?? null } : null,
       fulfillment: null });
     const cite: Citation = { type: "order", id: order.id, label: `Porosia #${order.order_number}`, href: `${home(scope.slug)}/orders?order=${order.id}` };
-    const { ref: _ref, ...values } = facts0;
+    const { ref: _ref, ...facts1 } = facts0;
     void _ref;
+    // Where the order goes: the city and the country kept with it; never the address or the phone.
+    const kept = order.customer && typeof order.customer === "object" ? order.customer as Record<string, unknown> : {};
+    const city = typeof kept.city === "string" && kept.city.trim() ? kept.city.trim().slice(0, 120) : null;
+    const country = orderCountry(order.customer, order.delivery);
+    const values = { ...facts1, deliveryTo: { city, country } };
     const facts: Fact[] = [{ class: "verified", standing: order.status === "pending_reconciliation" ? "incomplete" : "current", at: facts0.lastChangeAt, cite, values }];
     const history = (changes.data ?? []) as { source: string; status: string; changes: unknown; created_at: string }[];
     for (const change of history.slice(0, 10)) facts.push({ class: "verified", standing: "current", at: change.created_at, cite,

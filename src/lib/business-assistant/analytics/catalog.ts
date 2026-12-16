@@ -27,13 +27,15 @@ export const SORTS = ["value_desc", "value_asc"] as const;
 export const MAX_DAYS = 366, MAX_LIMIT = 20, DEFAULT_LIMIT = 10;
 
 /** Ways to group a metric. Time buckets are calendar days, ISO weeks (Monday) and months in the business time zone. */
-export const DIMENSIONS = ["day", "week", "month", "status", "product", "customer", "channel", "currency", "customer_kind", "question_status", "booking_status", "question"] as const;
+export const DIMENSIONS = ["day", "week", "month", "status", "product", "customer", "channel", "currency", "customer_kind", "question_status", "booking_status", "question", "country"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 export const TIME_DIMENSIONS = ["day", "week", "month"] as const satisfies readonly Dimension[];
 export const isTimeDimension = (d: Dimension | undefined): d is (typeof TIME_DIMENSIONS)[number] => (TIME_DIMENSIONS as readonly string[]).includes(d ?? "");
 
 /** Filters a query may carry, each with one value checked by the server (an id must belong to this business). */
-export const FILTERS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"] as const;
+export const FILTERS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status", "country"] as const;
+/** An order's delivery country: an ISO code (AL, XK, DE…), OTHER (a country the website does not name), or unknown (none kept). */
+export const COUNTRY_FILTER = /^([A-Z]{2}|OTHER|unknown)$/;
 export type Filter = (typeof FILTERS)[number];
 
 /** Order statuses an analytics query may name (orders.status, src/lib/orders/status.ts). draft and failed are never orders placed. */
@@ -87,22 +89,22 @@ export const METRICS = {
   "orders.count": {
     status: "available", label: "Porosi të bëra", module: "orders", unit: "count", aggregation: "count", additive: true,
     about: "Number of orders placed (created) in the period: confirmed or forwarded to the business's order system. Placed, not paid, shipped or delivered.",
-    source: "orders.created_at in the period, status confirmed or submitted; channel from the order's conversation.",
-    dimensions: [...TIME, "status", "customer", "channel", "currency"], filters: ["status", "customer_id", "channel", "currency"],
+    source: "orders.created_at in the period, status confirmed or submitted; channel from the order's conversation; country: the delivery country kept with the order (from the business website, or the place its fee was counted for), unknown when none was kept.",
+    dimensions: [...TIME, "status", "customer", "channel", "currency", "country"], filters: ["status", "customer_id", "channel", "currency", "country"],
     evidence: "records", completeness: "In-progress period (it ends after now); orders awaiting reconciliation reported apart.", exclusions: ORDER_EXCLUSIONS,
   },
   "orders.value": {
     status: "available", label: "Vlera e porosive", module: "orders", unit: "money", aggregation: "sum", additive: true,
     about: "Sum of the stated totals of orders placed in the period, separately per currency (every result is already split by currency, one part each; with delivery fee, after discount, as the order states). Order value, not money collected and not realized revenue.",
     source: "orders.total_amount per orders.currency, same orders as orders.count.",
-    dimensions: [...TIME, "status", "customer", "channel"], filters: ["status", "customer_id", "channel", "currency"],
+    dimensions: [...TIME, "status", "customer", "channel", "country"], filters: ["status", "customer_id", "channel", "currency", "country"],
     evidence: "records", completeness: "Orders without a stated total are counted as without value and left out of the sum; in-progress period.", exclusions: ORDER_EXCLUSIONS,
   },
   "orders.average": {
     status: "available", label: "Vlera mesatare e porosisë", module: "orders", unit: "money_average", aggregation: "ratio", additive: false,
     about: "Average stated total per order placed in the period, per currency: the sum of totals divided by the number of orders that state a total in that currency.",
     source: "sum(orders.total_amount) / count of orders with a total, per currency, same orders as orders.count.",
-    dimensions: [...TIME, "status", "channel"], filters: ["status", "customer_id", "channel", "currency"],
+    dimensions: [...TIME, "status", "channel", "country"], filters: ["status", "customer_id", "channel", "currency", "country"],
     evidence: "records", completeness: "No orders with a total in a currency: no average (never zero).", exclusions: ORDER_EXCLUSIONS,
   },
   "items.units": {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Temporal } from "temporal-polyfill";
 import { albanianMonths } from "@/lib/dates/albanian-date";
 import { ORDER_STATUSES } from "@/lib/orders/status";
+import { COUNTRY_NAMES } from "@/lib/places";
 import { Dataset, LIMITS, type Dataset as DatasetType } from "@/lib/presentation/protocol";
 import type { AnalyticsArgs } from "../reader-contracts";
 import { DEFAULT_LIMIT, isTimeDimension, type AvailableMetric, type MetricKey } from "./catalog";
@@ -41,10 +42,14 @@ const KEY_LABELS: Record<string, Record<string, string>> = {
   customer_kind: { first_time: "Porosia e parë", returning: "Klientë që kthehen" },
   question_status: { open: "Në pritje", answered: "Përgjigjur", dismissed: "Hequr" },
   booking_status: { pending: "Në pritje", confirmed: "E konfirmuar", cancelled: "Anuluar" },
+  country: { ...COUNTRY_NAMES, OTHER: "Shtet tjetër", unknown: "Pa shtet të ruajtur" },
 };
+/** A key's label; a country without a name of its own here is named in Albanian from its ISO code. */
+const keyLabel = (group: string, key: string) => KEY_LABELS[group]?.[key]
+  ?? (group === "country" && /^[A-Z]{2}$/.test(key) ? new Intl.DisplayNames(["sq"], { type: "region" }).of(key) ?? key : key);
 /** Groups labelled by their record's own text (product and customer names, a question as the customer asked it). */
 const UNLINKED: Record<string, string> = { product: "Produkt pa lidhje në katalog", customer: "Pa klient", question: "Pyetje" };
-const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status"];
+const FILTER_KEYS = ["status", "product_id", "customer_id", "channel", "currency", "question_status", "booking_status", "country"];
 
 /**
  * How much of a period the records cover: complete (they existed for all of it), partial (they began inside it) or
@@ -75,7 +80,7 @@ const bucketLabel = (group: string, key: string) => group === "month" ? monthLab
 export function scopeLabel(args: AnalyticsArgs): string {
   const parts = [args.currency && `vetëm ${args.currency}`, args.status && `statusi ${args.status}`, args.channel && `kanali ${args.channel}`,
     args.customer_id && "një klient", args.product_id && "një produkt", args.question_status && `pyetjet ${args.question_status}`,
-    args.booking_status && `rezervimet ${args.booking_status}`].filter(Boolean);
+    args.booking_status && `rezervimet ${args.booking_status}`, args.country && `shteti ${keyLabel("country", args.country)}`].filter(Boolean);
   return parts.length ? ` (${parts.join(", ")})` : "";
 }
 
@@ -104,7 +109,7 @@ function rank(rows: Row[], limit: number, group: string, total: number | null, a
     const key = r.key ?? "";
     const linked = !(key === "unlinked" || key === "none") || !(group in UNLINKED);
     return { rank: i === 0 ? 1 : shown[i - 1].value === r.value ? -1 : ahead + 1, key, n: r.n, value: r.value, currency: r.currency,
-      label: (group in UNLINKED ? (linked ? r.label ?? (group === "customer" ? "Klient pa emër" : UNLINKED[group]) : UNLINKED[group]) : KEY_LABELS[group]?.[key] ?? key),
+      label: (group in UNLINKED ? (linked ? r.label ?? (group === "customer" ? "Klient pa emër" : UNLINKED[group]) : UNLINKED[group]) : keyLabel(group, key)),
       linked, ...(additive && total !== null && r.value !== null ? { share: share(r.value, total) } : {}) };
   });
   // A tie keeps the rank of the first group with that value.

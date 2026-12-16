@@ -44,3 +44,16 @@ describe("workflow request contract (Zod)", () => {
     expect(readings(cases.map(v => [label(v), v]), value => readWorkflowRequest(value, { request, candidateHash: "h1", revision: 4 }))).toMatchSnapshot();
   });
 });
+
+describe("the analytics contract and the delivery country", () => {
+  it("lets the orders' metrics group and filter by country, a code or unknown, and no other metric", async () => {
+    const { READER_CONTRACTS } = await import("./reader-contracts");
+    const args = READER_CONTRACTS.analytics.args;
+    expect(args.safeParse({ metric: "orders.count", period: "this_month", group_by: "country" }).success).toBe(true);
+    expect(args.safeParse({ metric: "orders.value", period: "this_month", country: "XK" }).success).toBe(true);
+    expect(args.safeParse({ metric: "orders.average", period: "this_month", country: "unknown" }).success).toBe(true);
+    expect(args.safeParse({ metric: "orders.count", period: "this_month", country: "Kosovë" }).success).toBe(false);
+    expect(args.safeParse({ metric: "items.units", period: "this_month", group_by: "country" }).success).toBe(false);
+    expect(args.safeParse({ metric: "messages.inbound", period: "this_month", country: "AL" }).success).toBe(false);
+  });
+});

@@ -89,6 +89,13 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect((r.fact.groups as { lines: { rows: { rank: number }[] }[] }).lines[0].rows.map(x => x.rank)).toEqual([1, 1, 3]);
   });
 
+  it("names orders' delivery countries in Albanian, one the order kept none for as unknown", () => {
+    const groups = [{ key: "AL", label: null, currency: null, n: 5, total: 5, value: 5 }, { key: "DE", label: null, currency: null, n: 2, total: 2, value: 2 },
+      { key: "OTHER", label: null, currency: null, n: 1, total: 1, value: 1 }, { key: "unknown", label: null, currency: null, n: 1, total: 1, value: 1 }];
+    const r = build({ metric: "orders.count", period: "this_month", group_by: "country" }, { totals: [{ currency: null, n: 9, total: 9, value: 9 }], groups, groupCounts: { "": 4 } });
+    expect((r.fact.groups as { lines: { rows: { label: string }[] }[] }).lines[0].rows.map(x => x.label)).toEqual(["Shqipëri", "Gjermani", "Shtet tjetër", "Pa shtet të ruajtur"]);
+  });
+
   it("keeps a group without a catalog product out of the records rows (no id), but in the ranking and the total", () => {
     const groups = [{ key: "unlinked", label: null, currency: null, n: 1, total: 3, value: 3 }, { key: P1, label: "Puzzle", currency: null, n: 1, total: 2, value: 2 }];
     const r = build({ metric: "items.units", period: "this_month", group_by: "product" }, { totals: [{ currency: null, n: 2, total: 5, value: 5 }], groups, groupCounts: { "": 2 } });

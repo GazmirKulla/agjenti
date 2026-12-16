@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CALCULATOR_SPECS, CALCULATORS } from "@/lib/calculations";
-import { BOOKING_STATUSES, CHANNELS, COMPARES, DIMENSIONS, FILTERS, MAX_DAYS, MAX_LIMIT, METRIC_KEYS, METRICS, ORDER_STATUS_FILTER, PERIODS, QUESTION_STATUSES, SORTS } from "./analytics/catalog";
+import { BOOKING_STATUSES, CHANNELS, COMPARES, COUNTRY_FILTER, DIMENSIONS, FILTERS, MAX_DAYS, MAX_LIMIT, METRIC_KEYS, METRICS, ORDER_STATUS_FILTER, PERIODS, QUESTION_STATUSES, SORTS } from "./analytics/catalog";
 
 /**
  * The argument contract of each Step 1a reader: its kind, the workspace module it needs, one sentence the planner reads
@@ -31,6 +31,7 @@ const analyticsFields = {
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   question_status: z.enum(QUESTION_STATUSES).optional(),
   booking_status: z.enum(BOOKING_STATUSES).optional(),
+  country: z.string().regex(COUNTRY_FILTER).optional(),
 };
 export type AnalyticsArgs = z.output<z.ZodObject<typeof analyticsFields>>;
 const analyticsArgs = z.strictObject(analyticsFields).superRefine((a, ctx) => {
@@ -82,7 +83,7 @@ export const READER_CONTRACTS = {
     args: z.strictObject({}) },
   lesson: { switch: "learning_reflection", module: "inbox", about: "The weekly reflection's lessons from the last 60 days (what the history suggests, its uncertainty, the change it proposes) and whether the owner accepted or dismissed each, with the latest reflection run.",
     args: z.strictObject({ state: z.enum(["open", "accepted", "dismissed"]).optional() }) },
-  order_detail: { module: "orders", about: "One order in full by its id or number: its products and quantities, totals, where it is now (Agjenti's status and what it proves, the business website's status, the courier's parcel and tracking history) and every recorded change.",
+  order_detail: { module: "orders", about: "One order in full by its id or number: its products and quantities, totals, where it is now (Agjenti's status and what it proves, the business website's status, the courier's parcel and tracking history), where it is delivered (city and country; never the address or phone) and every recorded change.",
     args: z.strictObject({ order_id: optionalUuid, order_number: z.coerce.number().int().positive().optional() })
     .refine(a => Boolean(a.order_id) !== Boolean(a.order_number), "exactly one of order_id, order_number") },
   product_detail: { module: "products", about: "One product of the business in full by its id (from a product search or the page): its price in every currency (a range when its variants differ) and each variant's own price, status, availability and stock, and over the last 30 days the units ordered (orders placed) and the distinct customers the agent showed it to, who pointed at it themselves, or who began ordering it, each with since when it is recorded.",
