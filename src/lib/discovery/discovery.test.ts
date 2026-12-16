@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, mergeDraft, parseEntities, value } from "@/lib/business-intelligence/model";
-import { basicInstructions } from "@/lib/onboarding/model";
 import { mergedReview, signalsFor, withSetupRecommendations } from "./proposal";
 import { discoveryConflictGroups, editDiscoveryDraft, editReviewPreferences, reviewDashboardProfile, reviewEntityEnabled } from "./review";
 import { selectDiscoveryImages } from "./images";
@@ -8,6 +7,9 @@ import { selectDiscoveryImages } from "./images";
 const product = (price: string) => parseEntities([{ target: "product", facts: [
   { field: "name", value: "Bluza" }, { field: "price", value: price }, { field: "currency", value: "EUR" },
 ] }], "manual", "test", "")[0];
+
+// Test data: the starter text an earlier onboarding wrote; an untouched one is still replaced.
+const legacyStarter = "Je pjesë e ekipit të biznesit Studio dhe flet në emër të tij. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.";
 
 describe("discovery evidence and review", () => {
   it("persists exclusion of entire sections across new source results and draft edits", () => {
@@ -54,15 +56,15 @@ describe("discovery evidence and review", () => {
     expect(reviewed.entities[0].facts.find((f) => f.field === "price")).toMatchObject({ value: "10", confirmedByUser: true });
   });
   it("replaces an untouched seeded starter with the generated proposal instead of demanding conflict resolution", () => {
-    const baseline = { business: { name: "Studio" }, agents: [{ id: "starter", is_active: false, instructions: basicInstructions("Studio") }] };
-    const [agent] = parseEntities([{ target: "agent", facts: [{ field: "rules", value: basicInstructions("Studio") }] }], "manual", "platform", "");
+    const baseline = { business: { name: "Studio" }, agents: [{ id: "starter", is_active: false, instructions: legacyStarter }] };
+    const [agent] = parseEntities([{ target: "agent", facts: [{ field: "rules", value: legacyStarter }] }], "manual", "platform", "");
     agent.id = "starter"; agent.facts[0].confirmedByUser = true;
     const proposed = withSetupRecommendations(emptyDraft(), signalsFor("ecommerce", ["standard"]), baseline).entities.find((e) => e.target === "agent")!;
     const draft = mergeDraft({ ...emptyDraft(), entities: [agent] }, [proposed]);
     expect(draft.conflicts).toHaveLength(1);
     const reviewed = withSetupRecommendations(draft, signalsFor("ecommerce", ["standard"]), baseline);
     expect(reviewed.conflicts).toEqual([]);
-    expect(value(reviewed.entities.find((e) => e.target === "agent")!, "rules")).not.toBe(basicInstructions("Studio"));
+    expect(value(reviewed.entities.find((e) => e.target === "agent")!, "rules")).not.toBe(legacyStarter);
     agent.facts[0].value = "Custom user instruction";
     expect(value(withSetupRecommendations({ ...emptyDraft(), entities: [agent] }, signalsFor("ecommerce", ["standard"]), baseline).entities.find((e) => e.target === "agent")!, "rules")).toBe("Custom user instruction");
   });
@@ -104,7 +106,7 @@ describe("discovery evidence and review", () => {
   });
   it("reuses only the untouched starter, preserving active agents and confirmed custom rules", () => {
     const signals = signalsFor("services", ["services"]);
-    const baseline = { business: { name: "Studio" }, agents: [{ id: "starter", is_active: false, instructions: basicInstructions("Studio") }] };
+    const baseline = { business: { name: "Studio" }, agents: [{ id: "starter", is_active: false, instructions: "" }] };
     const result = withSetupRecommendations(emptyDraft(), signals, baseline);
     expect(result.entities.find((e) => e.target === "agent")?.id).toBe("starter");
     const custom = withSetupRecommendations(emptyDraft(), signals, { ...baseline, agents: [{ id: "custom", is_active: false, instructions: "User's rules" }] });

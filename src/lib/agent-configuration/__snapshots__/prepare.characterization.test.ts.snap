@@ -105,10 +105,35 @@ exports[`agent.update: communication is a list 1`] = `
 }
 `;
 
-exports[`agent.update: empty instructions 1`] = `
+exports[`agent.update: empty instructions are allowed 1`] = `
 {
-  "code": "invalid",
-  "error": "Plotëso udhëzimet e agjentit (deri në 8000 karaktere).",
+  "baseRevision": 7,
+  "changes": [
+    {
+      "communication": {
+        "emoji": "light",
+        "language": "customer",
+        "length": "concise",
+        "productDetails": "helpful",
+        "productPhotos": "send",
+        "questions": "when_needed",
+        "tone": "warm",
+        "version": 1,
+      },
+      "expected": "2026-11-24T09:00:00.123456+00:00",
+      "id": "33333333-3333-4333-8333-333333333333",
+      "instructions": "",
+      "type": "agent.update",
+    },
+  ],
+  "lines": [
+    {
+      "after": "—",
+      "before": "Përgjigju shkurt.",
+      "label": "Udhëzimet e Agjenti",
+    },
+  ],
+  "summary": "Udhëzimet e Agjenti",
 }
 `;
 

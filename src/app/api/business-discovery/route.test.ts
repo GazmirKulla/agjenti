@@ -8,7 +8,6 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { GET, POST } from "./route";
 import { emptyDraft, mergeDraft, parseEntities, value, type Draft } from "@/lib/business-intelligence/model";
 import { generateDashboardProfile } from "@/lib/dashboard/profile/generate";
-import { basicInstructions } from "@/lib/onboarding/model";
 import { signalsFor, withSetupRecommendations } from "@/lib/discovery/proposal";
 
 let state: { draft: Draft; revision: number; intelligence_revision: number; baseline: object; signals: object; confirmed_at: string | null };
@@ -31,6 +30,9 @@ beforeEach(() => {
     return q;
   });
 });
+// Test data: the starter text an earlier onboarding wrote; an untouched one is still replaced.
+const legacyStarter = "Je pjesë e ekipit të biznesit Studio dhe flet në emër të tij. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.";
+
 describe("discovery API boundary", () => {
   it("does not schedule knowledge routing before a discovery draft exists", async () => {
     const faq = parseEntities([{ target: "knowledge", facts: [{ field: "title", value: "Dërgesa", evidence: "Dërgesa" }, { field: "body", value: "Dy ditë", evidence: "Dy ditë" }] }], "website", "https://shop.test", "Dërgesa Dy ditë")[0];
@@ -164,15 +166,15 @@ describe("discovery API boundary", () => {
     expect(m.rpc.mock.calls.at(-1)?.[0]).toBe("confirm_business_discovery");
   });
   it("shows the prepared starter proposal on GET without writing to the database", async () => {
-    const baseline = { business: { name: "Studio" }, agents: [{ id: "starter", is_active: false, instructions: basicInstructions("Studio") }] };
-    const seeded = parseEntities([{ target: "profile", facts: [{ field: "name", value: "Studio" }] }, { target: "agent", facts: [{ field: "rules", value: basicInstructions("Studio") }] }], "manual", "platform", "");
+    const baseline = { business: { name: "Studio" }, agents: [{ id: "starter", is_active: false, instructions: legacyStarter }] };
+    const seeded = parseEntities([{ target: "profile", facts: [{ field: "name", value: "Studio" }] }, { target: "agent", facts: [{ field: "rules", value: legacyStarter }] }], "manual", "platform", "");
     seeded[1].id = "starter"; seeded[1].facts[0].confirmedByUser = true;
     state.baseline = baseline; state.signals = signalsFor("ecommerce", ["standard"]);
     const proposed = withSetupRecommendations(emptyDraft(), signalsFor("ecommerce", ["standard"]), baseline).entities.find((e) => e.target === "agent")!;
     state.draft = mergeDraft({ ...emptyDraft(), entities: seeded }, [proposed]);
     const loaded = await (await GET(readRequest())).json();
     expect(loaded.draft.conflicts).toEqual([]);
-    expect(value(loaded.draft.entities.find((e: { target: string }) => e.target === "agent"), "rules")).not.toBe(basicInstructions("Studio"));
+    expect(value(loaded.draft.entities.find((e: { target: string }) => e.target === "agent"), "rules")).not.toBe(legacyStarter);
     expect(m.rpc).not.toHaveBeenCalled();
   });
   it("confirms only selected complete entities and preserves manually configured dashboard modules", async () => {

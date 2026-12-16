@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { emptyDraft, mergeDraft, parseEntities } from "@/lib/business-intelligence/model";
 import { automaticSetup, businessContext, contextDraft, manualContextSignals, profileKnowledge } from "./context";
 import { signalsFor } from "./proposal";
-import { basicInstructions } from "@/lib/onboarding/model";
 import { generateDashboardProfile } from "@/lib/dashboard/profile/generate";
 
 const profile = (text = "Transporti zgjat dy ditë") => parseEntities([{ target: "profile", facts: [{ field: "shipping", value: text, evidence: text }] }], "instagram", "ig:1", text)[0];
@@ -36,11 +35,11 @@ describe("information-first onboarding", () => {
     expect(profileKnowledge({ ...emptyDraft(), entities: [entry] })).toEqual([]);
   });
   it("prepares a generated business profile and reuses only an untouched starter", () => {
-    const baseline = { business: { name: "Studio", dashboard_profile: generateDashboardProfile(signalsFor("other", [])) }, agents: [{ id: "starter", instructions: basicInstructions("Studio"), is_active: false }] };
+    const baseline = { business: { name: "Studio", dashboard_profile: generateDashboardProfile(signalsFor("other", [])) }, agents: [{ id: "starter", instructions: "", is_active: false }] };
     const result = automaticSetup(emptyDraft(), signalsFor("fashion", ["standard"]), baseline);
     expect(result.profile).toMatchObject({ source: "generated", signals: { businessType: "fashion" } });
     expect(manualContextSignals(baseline)).toBeNull();
-    expect(result.agent).toMatchObject({ id: "starter", expectedInstructions: basicInstructions("Studio") });
+    expect(result.agent).toMatchObject({ id: "starter", expectedInstructions: "" });
     expect(result.answers).toMatchObject({ name: "Studio", onboardingMode: "sources" });
     for (const agent of [{ ...baseline.agents[0], is_active: true }, { ...baseline.agents[0], instructions: "Custom rules" }]) expect(automaticSetup(emptyDraft(), signalsFor("other", []), { ...baseline, agents: [agent] }).agent).toBeNull();
   });

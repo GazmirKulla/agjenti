@@ -189,7 +189,7 @@ export function withMissing(draft: Draft): Draft {
           : e.target === "knowledge"
             ? ["title", "body"]
             : e.target === "agent"
-              ? ["rules"]
+              ? [] // empty instructions are valid: no special rules
               : ["name"];
     return required
       .filter((f) => !value(e, f).trim())

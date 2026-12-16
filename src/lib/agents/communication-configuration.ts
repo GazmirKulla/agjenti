@@ -16,7 +16,7 @@ export async function prepareCommunicationConfiguration(businessId: string, inpu
   if (error || !before) throw Error("Konfigurimi i agjentit nuk u lexua.");
   if (input.mode === "apply") {
     const instructions = input.instructions ?? before.instructions;
-    if (typeof instructions !== "string" || !instructions.trim() || instructions.length > 8000) throw Error("Plotëso udhëzimet e agjentit.");
+    if (typeof instructions !== "string" || instructions.length > 8000) throw Error("Udhëzimet e agjentit kanë deri në 8000 karaktere.");
     if (input.communication !== undefined && (!input.communication || typeof input.communication !== "object" || Array.isArray(input.communication))) throw Error("Konfigurimi i komunikimit nuk është i vlefshëm.");
     const values = { instructions: instructions.trim(), communication: parseCommunicationPolicy({ ...before.communication, ...(input.communication as object ?? {}) }) };
     return { before, mode: "apply", values: values as Record<string, unknown>, preview: values as Record<string, unknown> | null };

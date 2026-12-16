@@ -73,9 +73,8 @@ describe("guided onboarding", () => {
     expect(completed.audioReview).toBeUndefined();
     expect(completed.businessProfile?.customerProcess).toBe("Stafi konfirmon orarin.");
     const instructions = initialInstructions(completed);
-    expect(instructions).toContain("Prerje flokësh");
-    expect(instructions).toContain("Stafi konfirmon orarin.");
-    expect(instructions).toContain("Ankesat i merr stafi.");
+    // The offer and the process stay in the profile (Knowledge); the instructions keep the handoff wish only.
+    expect(instructions).toBe("Kur ia kalon bisedën stafit: Ankesat i merr stafi.");
   });
 
   it("gives each supported category four prompts with specific offering and process guidance", () => {

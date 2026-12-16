@@ -29,7 +29,8 @@ vi.mock("@/lib/supabase/service", () => ({
   }),
 }));
 import { createBusiness, finishOnboardingProfile } from "./actions";
-import { allQuestionKeys, basicInstructions, emptyAnswers } from "./model";
+import { allQuestionKeys, emptyAnswers } from "./model";
+import { emptyDetails } from "./audio-fields";
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -76,18 +77,23 @@ describe("onboarding step 2: instructions from the answers", () => {
     mocks.access.mockResolvedValue({ business });
     mocks.tables = {
       business_onboarding: { data: { answers } },
-      ai_agents: { data: { id: "a1", instructions: basicInstructions("Zana") } },
+      ai_agents: { data: { id: "a1", instructions: "" } },
       business_discovery_jobs: { data: [] },
     };
   });
-  it("replaces the untouched starter instructions", async () => {
+  it("replaces the untouched starter instructions, also the text an earlier onboarding wrote", async () => {
+    mocks.tables.business_onboarding = { data: { answers: { ...answers, details: { ...emptyDetails, handoffRules: "Ankesat i merr Ana." } } } };
     expect(await finishOnboardingProfile("biznes-1")).toEqual({ ok: true });
-    expect(mocks.update).toHaveBeenCalledWith("ai_agents", expect.objectContaining({ instructions: expect.not.stringMatching(/^Je pjesë e ekipit të biznesit Zana\. Përgjigju/) }));
+    expect(mocks.update).toHaveBeenCalledWith("ai_agents", expect.objectContaining({ instructions: "Kur ia kalon bisedën stafit: Ankesat i merr Ana." }));
+    mocks.update.mockClear();
+    mocks.tables.ai_agents = { data: { id: "a1", instructions: "Je pjesë e ekipit të biznesit Zana dhe flet në emër të tij. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit." } };
+    await finishOnboardingProfile("biznes-1");
+    expect(mocks.update).toHaveBeenCalledWith("ai_agents", expect.objectContaining({ instructions: "Kur ia kalon bisedën stafit: Ankesat i merr Ana." }));
   });
   it("leaves instructions the owner changed, and waits for a scan proposal", async () => {
     mocks.tables.ai_agents = { data: { id: "a1", instructions: "Udhëzimet e mia" } };
     await finishOnboardingProfile("biznes-1");
-    mocks.tables.ai_agents = { data: { id: "a1", instructions: basicInstructions("Zana") } };
+    mocks.tables.ai_agents = { data: { id: "a1", instructions: "" } };
     mocks.tables.business_discovery_jobs = { data: [{ status: "running", checkpoint: {} }] };
     await finishOnboardingProfile("biznes-1");
     expect(mocks.update).not.toHaveBeenCalledWith("ai_agents", expect.anything());
