@@ -1,6 +1,8 @@
 # Progressive streaming: Phase 1 continuation checkpoint
 
-Updated 2026-12-16 (evening, after owner approval) · Base: `main` **0dcbc71c** (= `origin/main`). A pointer for the next session, not a new
+Updated 2026-12-16 (late evening, after the response-contract integration) · This branch's base: `main` **0dcbc71c**.
+Local `main` is now **c49cd3e8** (response contract integrated, fast-forward from `cc572e0e`; `origin/main` is still
+`cc572e0e`; not pushed, not deployed). The final M0 rebase targets `c49cd3e8` (§3). A pointer for the next session, not a new
 audit. Sources of truth:
 - `progressive-streaming-phase0.md` (§0 authoritative; §4 infrastructure steps; §20 timing);
 - `progressive-streaming-architecture-verification.md`;
@@ -31,14 +33,35 @@ plus docs commits and the D1 commit (T-SSE-6 reworded, `streaming-durability.bas
 | §3A | Status-point design | **approved**: decorator of `session.timing` (verification report §4–5, §12) |
 | D1 | `begun` = the request is durably recorded (end of a successful `begin`), not a new execution | **approved**; contract §13.2 |
 | A1 | Next request-scoped stores usable after the `Response` is returned | open → M1 local standalone test (report §11) |
-| R | Response Contract Reliability workstream verified and integrated | **waiting**: blocks the final rebase and M1 |
+| R | Response Contract Reliability workstream verified and integrated | **done locally**: independent review (CONDITIONAL GO) → corrections `c49cd3e8` verified → fast-forwarded into local `main` (backup `backup/main-cc572e0e-before-response-contract`); integration record `business-assistant-response-contract-integration.md` on `main`. Not pushed or deployed |
 | V | Does a Vercel project still build `main`? Production is Coolify (report §13) | owner to confirm |
 
 ## 3. Next step
 
-**Wait.** After the reliability workstream is independently verified and integrated into `main`: rebase M0 again, re-run the 8 streaming test files (7 M0 + `streaming-durability.baseline`) and the full suite, then implement exactly the scope in the
-verification report §8, plus the exactly-once and A1 tests of §11. Protocol framing is SSE (`text/event-stream`) over a fetch POST, as frozen in M0 (not NDJSON).
+The reliability gate R is met locally. Exact next steps (each needs the owner's go; none is done yet):
+
+1. **Final M0 rebase.** In `.claude/worktrees/stream-m0`: back up the head (`git branch backup/assistant-streaming-m0-bddef79b bddef79b`),
+   then `git rebase c49cd3e8`. Expected: no textual conflict. The response contract touches `model.ts`, `service.ts`,
+   `blocks.ts`, `format-reply.ts`, `assistant-error.ts`; M0 touches none of them. Check semantically:
+   - the decorator still sees every phase: the contract adds no `timed()` phase and no new `TURN_PHASES` entry;
+   - `AssistantError` gained an optional `contract` field. It must never reach an SSE `error` event: the route's
+     `errorResponse` already omits it, and the M1 error path must reuse that body (add to T-SSE-3: no `contract` key in any event).
+2. **Re-run** the 8 streaming files (7 M0 + `streaming-durability.baseline`), the full suite, `tsc`, `eslint`. Regenerate no
+   snapshot.
+3. **M1 server stream** (verification report §8): the decorator `observedTiming(timing, onPhase)` built in the route for
+   streamed requests only, `close()` at the terminal event; D1 unchanged (`begun` at the end of a successful `begin`);
+   statuses from the approved mapping only; `ASSISTANT_STREAM=off` by default. Add the exactly-once settle and A1 local
+   standalone tests (report §11). No Stop, text streaming, progressive GenUI or M2 client.
+4. **Measurement boundary.** The response-contract deploy changes planner repair and `assistant.planning` `gave_up`
+   semantics: its deploy time starts a new B4 segment and a new `assistant.planning` segment. If M1 ships in a later
+   deploy, that starts another. Never compare across segments.
+
+Protocol framing is SSE (`text/event-stream`) over a fetch POST, as frozen in M0 (not NDJSON).
 Gates (pre-deployment, admin canary, owner rollout): verification report §13. Checklist: §14.
+
+Housekeeping before M0 is merged: the main checkout still holds older untracked copies of this checkpoint,
+`progressive-streaming-feasibility.md` and `progressive-streaming-platform-impact.md`. They are the owner's files and were
+left in place; remove them (with the owner's approval) before merging this branch, or the merge will refuse to overwrite them.
 
 ## 4. Mechanisms to reuse
 
@@ -56,4 +79,5 @@ It owns `model.ts`, `service.ts`, planner validation/repair, failure telemetry, 
 persistence boundaries. Streaming edits none of them. Timing gaps G1 (`handleProposal`), G2 (`loadBriefing`) and G3
 (`executeReviewed`) are closed only there, as new `timed()` phases; the decorator then picks them up. Any deploy that
 changes planner input, repair or validation starts a new B4 segment: mark its time, never mix segments. The streaming
-branch rebases after each reliability merge, not the other way round.
+branch rebases after each reliability merge, not the other way round. The first such merge is the response contract
+(`c49cd3e8`): it closed no timing gap; G1–G3 remain open.
