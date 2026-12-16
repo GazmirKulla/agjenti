@@ -56,7 +56,7 @@ Both are also schema-valid but fail `coreStage`, and either produces the same te
 - **The rejected proposal is not logged anywhere by design:** "codes and numbers only" (`trackPlanning`, `service.ts:988`).
   No persisted diagnostic contains `message`'s length or the failed field.
 - **What does exist, for confirming the failure shape** (I did not read it: no production access in this session):
-  - **The `[assistant.planning]` log line (Vercel function logs) for this business, 12:45–12:47.** It is written in a
+  - **The `[assistant.planning]` log line (the Coolify container log; production does not run on Vercel) for this business, 12:45–12:47.** It is written in a
     `finally`, so it should be there even on this error. Expected: `modelCalls: 3` (or more, if searches ran first),
     `answered` null or false, and high `tokens.output` on the last calls (long messages).
   - **The `capability_events` row** with capability `assistant.planning`, point `gave_up` (if `answered === false`)
@@ -83,7 +83,7 @@ and `repairProposal`.
 
 ## Next session: start here
 
-- Read `[assistant.planning]` for Zana Store, 2026-12-16 12:45–12:47 (Vercel logs), and the `assistant.planning`
+- Read `[assistant.planning]` for Zana Store, 2026-12-16 12:45–12:47 (Coolify container log), and the `assistant.planning`
   `capability_events` row. Compare `modelCalls` and `tokens.output` with the hypothesis.
 - If (1)/(3) are approved, implement them and reproduce with a unit test: a proposal whose `message` is 2,001
   characters → `readProposal` throws this exact text.

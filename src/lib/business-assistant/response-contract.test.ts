@@ -217,3 +217,51 @@ describe("contract issue shape", () => {
     expect(JSON.stringify(issues)).not.toContain("sekret");
   });
 });
+
+describe("search repairs keep their own guidance, owner text and codes (review P2-1)", () => {
+  const search = (changes: { field: string; value: string }[]) => clarify({ action: "search", changes });
+  const SEARCH_GUIDE = "Searches use action search with changes kind, query, filters, group_by, sort, offset";
+
+  it("a search with an argument outside the operational fields is repaired as invalid_search, with the search guidance", async () => {
+    m.model.mockResolvedValueOnce(answer(search([{ field: "kind", value: "product" }, { field: "bogus", value: "x" }]))).mockResolvedValueOnce(answer(clarify({ message: "Gati." })));
+    const result = await planRequest(access, "Sa produkte kam?", [], context);
+    expect(inputOf(1).data.proposalRepair).toMatchObject({ diagnostic: "invalid_search", instruction: expect.stringContaining(SEARCH_GUIDE) });
+    expect(result.message).toBe("Gati.");
+  });
+
+  it("an exhausted search repair reaches the owner as the search text and records invalid_search", async () => {
+    m.model.mockResolvedValue(answer(search([{ field: "kind", value: "product" }, { field: "bogus", value: "x" }])));
+    await expect(planRequest(access, "Sa produkte kam?", [], context)).rejects.toThrow("Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe.");
+    expect(m.model).toHaveBeenCalledTimes(3);
+    expect([inputOf(1), inputOf(2)].map(i => i.data.proposalRepair.diagnostic)).toEqual(["invalid_search", "invalid_search"]);
+    expect(planning()).toEqual([expect.objectContaining({ point: "gave_up", reason: "invalid_search", ref: "reads:0:calls:3:repairs:2" })]);
+  });
+
+  it("a reader search with an argument outside its contract keeps the reader's own diagnostic and owner text", async () => {
+    m.model.mockResolvedValue(answer(search([{ field: "kind", value: "product_detail" }, { field: "query", value: "x" }])));
+    await expect(planRequest(access, "Më trego produktin A.", [], context)).rejects.toThrow("Këtë nuk mund ta llogaris me të dhënat që lexoj tani");
+    const repair = inputOf(1).data.proposalRepair;
+    expect(repair.diagnostic).toMatch(/^unsupported_search: /);
+    expect(repair.instruction).toContain("The server cannot run this search as asked");
+    expect(planning()).toEqual([expect.objectContaining({ point: "gave_up", reason: "unsupported_search" })]);
+    expect(m.track.mock.calls.flat(2)).toContainEqual(expect.objectContaining({ capability: "assistant.reader", point: "invalid" }));
+  });
+
+  it("a search that breaks a limit of the proposal itself still gets the precise contract repair", async () => {
+    m.model.mockResolvedValueOnce(answer(search(Array.from({ length: 13 }, (_, i) => ({ field: i ? `f${i}` : "kind", value: "product" })))))
+      .mockResolvedValueOnce(answer(clarify({ message: "Gati." })));
+    await planRequest(access, "Sa produkte kam?", [], context);
+    expect(inputOf(1).data.proposalRepair).toMatchObject({ diagnostic: "invalid_proposal: too_many_changes (changes: 13 > 12)", instruction: expect.stringContaining("at most 12 entries (it had 13)") });
+  });
+});
+
+describe("repair guidance never steers a long answer into composed prose (review P1-1)", () => {
+  it("message_too_long asks for a shorter message only", async () => {
+    m.model.mockResolvedValueOnce(answer(clarify({ message: plan(4500) }))).mockResolvedValueOnce(answer(clarify({ message: "Gati." })));
+    await planRequest(access, "Më përgatit një plan konkret për shtatë ditët e ardhshme.", [], context);
+    const { instruction } = inputOf(1).data.proposalRepair;
+    expect(instruction).toContain("at most 3998 characters");
+    // Narrative prose is stored without this bound (implementation report §3): the repair must not suggest it.
+    expect(instruction).not.toMatch(/presentation|prose|component/i);
+  });
+});

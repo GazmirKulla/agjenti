@@ -50,10 +50,12 @@ Request `a3988c0a-99f1-458c-82a6-31b6f70f1296`, Zana Store `f18c5462-…37207`, 
 
 ## Unresolved questions
 
-1. **Which limit broke, and the output tokens and time per call.** The source is the Vercel function logs for
-   `/api/business-assistant`, 11:44–11:46 UTC 2026-12-16: the `[assistant.planning]` and `[assistant.timing]` lines.
-   - There is no Vercel CLI or token in this environment.
-   - These are console lines only; no table holds them.
+1. **Which limit broke, and the output tokens and time per call.** The `[assistant.planning]` and `[assistant.timing]`
+   lines for `/api/business-assistant`, 11:44–11:46 UTC 2026-12-16, are in the Coolify container log (stdout of the standalone Docker image; Coolify Logs or `docker logs`). Production runs on Coolify,
+   not Vercel (corrected after the independent review).
+   - These are console lines only; no table holds them, and a redeploy replaces the container log.
+   - Even if that log still exists, its line has no failure field on the code that ran, so **the rejected field of
+     `a3988c0a` stays unknown.**
 2. **Does the provider enforce `maxLength`/`maxItems` in strict structured output?** Unverified, so the server check
    must stay either way.
 3. **Product decision:** keep the `message` bound at 2,000, or raise it to ≤ 3,998.
@@ -64,7 +66,7 @@ Request `a3988c0a-99f1-458c-82a6-31b6f70f1296`, Zana Store `f18c5462-…37207`, 
 - **Pending approval, nothing implemented:**
   - option D (report §4);
   - the bound decision (question 3);
-  - reading the Vercel logs (question 1).
+  - reading the Coolify container log (question 1).
 
 ## Relevant files
 

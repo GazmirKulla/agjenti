@@ -10,9 +10,11 @@ pushed, merged or deployed, no production write was made, no model was called, a
 - **Inferred, from the code and the stored events:** 4 planner calls, the last 3 refused by the reply check (`readProposal`).
 - **Still unknown:** which limit the last refusal broke. It was one of: `message` > 2,000, `id` not a UUID, or more than
   12 `changes`.
-- **This report does not claim that the 2,000-character limit caused this incident.** The Vercel function logs that
-  could settle it (`[assistant.planning]` for `a3988c0a`) are still out of reach: there is no Vercel CLI or token here.
-  Nothing was replayed.
+- **This report does not claim that the 2,000-character limit caused this incident.** Production runs on Coolify
+  (standalone Docker image), not Vercel; the `[assistant.planning]` lines are in the Coolify container log (stdout of the standalone Docker image; Coolify Logs or `docker logs`).
+- **Existing evidence cannot settle it.** On the code that ran, a thrown planning recorded no `assistant.planning`
+  event, its log line has no failure field, and the repair diagnostic was never logged. **The rejected field of
+  `a3988c0a` stays unknown.** Nothing was replayed.
 - **After this change,** the same failure records its cause in `capability_events` (§5).
 
 ## 1. Exact changes
@@ -23,7 +25,7 @@ pushed, merged or deployed, no production write was made, no model was called, a
 | `model.ts` | `PROPOSAL_LIMITS = { message: REPLY_SUMMARY_MAX, changes: 12, choices: 4, choice: 160 }`, the single definition. Lengths and counts move from `refine` to `.max()`, so `modelJsonSchema` emits them. UUID and non-blank choice stay `refine`. Every stage refusal carries `ContractIssue[]`: code, field, actual, limit. The owner-facing texts, stage order and accepted set are unchanged, except for the new message bound. |
 | `assistant-error.ts` | `ContractIssue` type; optional `contract` on `AssistantError`. `failure` is still `assistant_refusal`. |
 | `format-reply.ts` | `replySummary` and `shownSummary`: the answer text exactly as `formatOwnerReply` will store it (citations resolved, Markdown read as rich text). |
-| `service.ts` | **Repair:** coded diagnostic and per-limit instruction. **Check:** shown length after citations (§3). **Failure codes:** `planning.failure` set where planning gives up. **Telemetry:** `trackPlanning` records `gave_up` on a throw. Counters: `modelStarted`, plus the repair counts in the log line. |
+| `service.ts` | **Repair:** coded diagnostic and per-limit instruction (never suggesting presentation prose, §3). A search refused for its arguments keeps the search repair unchanged (§5). **Check:** shown length after citations (§3). **Failure codes:** `planning.failure` set where planning gives up. **Telemetry:** `trackPlanning` records `gave_up` on a throw. Counters: `modelStarted`, plus the repair counts in the log line. |
 | `response-contract.test.ts` | The 4 `todo`s become tests; the pinned tests are updated by design; 18 tests in all. |
 | `proposal-contract.test.ts.snap` | The model schema gains `maxLength: 3998` (message), `maxItems: 12` (changes), `maxItems: 4` and items `maxLength: 160` (choices), and nothing else. One fixture (a 2,001-character message) changes from refused to kept. |
 
@@ -110,7 +112,13 @@ pushed, merged or deployed, no production write was made, no model was called, a
   - `value_too_long (changes.1.value: 8001 > 8000)`
   - `shown_message_too_long (message: 4103 > 3998)`
 - Each code comes with a fixed instruction, for example: keep every requested point and its evidence; cut wording, not
-  substance; or move detail to prose components when they are offered.
+  substance. It never suggests moving detail into presentation prose, whose stored text is not bounded (§3, review
+  P1-1).
+- **Searches keep their own repair (review P2-1).** A search refused for its arguments gets `searchDiagnostic` exactly
+  as before: `invalid_search` or `unsupported_search: …`, the search instruction, the search owner texts ("Kërkimi nuk
+  u formulua saktë…", "Këtë nuk mund ta llogaris…") and the failure reason `invalid_search`/`unsupported_search`. Only a
+  broken limit of the proposal itself (message, id, count of changes, choices) gets the coded contract repair, also on
+  a search. Tests pin both; the search tests pass unchanged against `main`.
 
 **What goes back to the model:**
 - No request, customer or reply text is in the diagnostic or the instruction.
@@ -135,13 +143,29 @@ pushed, merged or deployed, no production write was made, no model was called, a
 - Usage is counted once per returned response, as before. Billing is untouched: one message per stored reply, and an
   interrupted reply is not billed (`request-billing.test.ts` passes).
 
-**Behaviour change for Shëndeti:** `assistant.planning` now records `gave_up` on a throw. Planning failure rates there
-rise to their real level.
+**Metric boundary for Shëndeti (review P2-2).** Before this change, `assistant.planning` `gave_up` meant only "five
+attempts produced no step"; a throw recorded nothing (production since 10:48 UTC on 2026-12-16: 33 `answered`, 0
+`gave_up`). After deploy, every thrown planning records `gave_up` with a reason, including ordinary refusals
+(`refused`). The `gave_up` share will rise without any change in quality.
+- **Mark the deploy time as the boundary** of the `assistant.planning` series, and compare `gave_up` only within one
+  segment, by reason.
+- Not a double count: `assistant.turn` still records the same turn under its own capability, once.
 
 ## 6. Regression results
 
-**Focused** (`response-contract`, `proposal-contract`, `proposal-repair`, `model`): all pass. `response-contract` has
-18 tests covering:
+**After the review corrections** (P1-1, P2-1), on the final candidate tree:
+
+| Check | Result |
+|---|---|
+| Contract, planner, billing, route, tracking: `response-contract`, `proposal-contract`, `proposal-repair`, `model`, `plan-request.characterization`, `request-billing`, `billing/assistant-reply`, `app/api/business-assistant/**`, `tracking/**` | 23 files, **257 passed** |
+| Search, readers, recovery, persistence: `search-repair`, `readers.*`, `entity-readers`, `reader-availability`, `persistence-*` | 9 files, **97 passed** |
+| Full `vitest run` | **604 files passed, 19 skipped; 4,795 passed, 165 skipped** |
+| `tsc --noEmit` | clean |
+| `eslint` | 0 errors; the same 17 warnings, none in changed files |
+| `next build` | passes |
+| Search tests against `main` | the 3 search-semantics tests pass unchanged on `main`; the precise-contract test fails there by design |
+
+`response-contract` now has 23 tests. The first implementation's 18 cover:
 - 2,000, 2,001, 3,998 and 3,999 characters;
 - the UUID, changes, choices and field-value codes;
 - schema and validator agreement at each stated limit;
@@ -156,7 +180,11 @@ rise to their real level.
 - a long answer with a change going through prepare and confirmation;
 - codes-only issues.
 
-**Full suite:**
+Five tests were added for the review: invalid search arguments with the search guidance, an exhausted search
+budget with its owner text and `invalid_search`, a reader search keeping `unsupported_search` and its owner text, the
+precise contract repair on a search, and a repair instruction that never mentions presentation prose.
+
+**Full suite, first implementation (`1e42ce22`):**
 
 | Check | Result |
 |---|---|
@@ -164,13 +192,18 @@ rise to their real level.
 | `tsc --noEmit` | clean |
 | `eslint` | 0 errors; 17 warnings, none in changed files |
 | `next build` | succeeds |
-| `depcruise` | 1 violation, in `src/lib/business-intelligence/transcription.ts`, a file this branch does not touch |
+| `depcruise` | 1 violation, in `src/lib/business-intelligence/transcription.ts`, a file this branch does not touch. The independent review traced it to the worktree's symlinked `node_modules`; the main checkout has none |
 
 ## 7. Remaining limitations
 
-- **The incident's cause is unconfirmed.** It needs the Vercel logs.
-- **Narrative-surface stored text can be cut** beside a maximal appendix (§3). This is pre-existing, outside the
-  message bound, and needs a presentation-side decision.
+- **The incident's cause is unknown** and cannot be recovered from existing evidence (§0).
+- **P1 follow-up, Analytical and Generative UI Completeness: composed-surface narrative truncation** (review P1-2).
+  Pre-existing on `main`, not caused by this change, not a merge blocker. The stored text of a narrative surface is the
+  joined prose, bounded only per component. Because the appendix (`surfaceText`) repeats the prose, the cut starts when
+  `P + min(8002, P + data + 2) > 12000`: from about 3,998 characters beside a large data appendix, and about 6,000 with
+  almost no data. The screen shows the surface whole; the stored caption, copy and model history get cut prose with no
+  marker. Fix separately: bound the joined prose by `REPLY_SUMMARY_MAX` with a contract issue and repair, or keep
+  prose already in the summary out of the appendix.
 - **Provider enforcement of `maxLength` is unverified.** The server check remains.
 - **Astral characters (emoji):** counted as 2 by the server and possibly as 1 by the provider. A message at the stated
   limit can then be refused and repaired. Conservative; never a cut.
@@ -199,12 +232,12 @@ the latest `main`. Not pushed or merged.
   and the timing summary. Rebase M0 after this lands; expect no textual conflicts today.
 
 **Before deploying:**
-- read the `[assistant.planning]` lines in Vercel after the first days;
-- compare first-attempt success and `gave_up` reasons with the period before.
+- read the `[assistant.planning]` lines in the Coolify container log after the first days;
+- compare first-attempt success and `gave_up` reasons only within the post-deploy segment (§5, metric boundary).
 
 ## 10. Recommended next step
 
-1. **Stored narrative text.** Make the stored text of a narrative surface subject to the same invariant. For example,
+1. **Stored narrative text (P1 follow-up, §7).** Make the stored text of a narrative surface subject to the same invariant. For example,
    bound the joined prose by `REPLY_SUMMARY_MAX` in `composedSurface`, or have the appendix exclude prose already in
    the summary. Then a composed answer, the one most likely to be long, cannot be cut in history or copy. This is a
    presentation-protocol decision.

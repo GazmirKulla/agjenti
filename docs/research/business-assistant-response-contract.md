@@ -40,15 +40,18 @@ types. So the third output broke at least one of the three `refine` limits:
 
 **Why:**
 - `[assistant.planning]` (with `modelCalls` and `tokens`) and `[assistant.timing]` are **console log lines only**
-  (`service.ts:993`, `route.ts:71`), in the Vercel function logs. There is no Vercel CLI or token in this environment.
+  (`service.ts:993`, `route.ts:71`), in the Coolify container log (stdout of the standalone Docker image; Coolify Logs or `docker logs`). Production runs on Coolify, not Vercel; a redeploy replaces the
+  container and its log. That log was not read in this investigation.
 - No database table holds them. The `assistant.timing` instrumentation is a log, not a record.
 - The rejected output itself is never logged, by design.
 
 **The timing is consistent with long outputs but does not prove them:** about 21 s per refused call, against about
 9 s for the search call. The request asked for 7 actions, each with evidence, a priority and a metric.
 
-**To close the gap (read only):** Vercel logs for `/api/business-assistant` at 11:44–11:46 UTC; the
-`[assistant.planning]` line for request `a3988c0a` gives `modelCalls` and `tokens.output`.
+**This gap cannot be closed from existing evidence.** On the code that ran, the `[assistant.planning]` line has no
+failure or issue field, a thrown planning records no `assistant.planning` event, and the repair diagnostic is never
+logged. If that container's log still exists, its line for request `a3988c0a` gives only `answered: null`, `modelCalls`
+and `tokens`. **The rejected field of incident `a3988c0a` stays unknown.**
 
 ## 2. Contract: what the model is told vs what the server enforces
 
@@ -128,7 +131,8 @@ confirmation; citations and presentation unchanged; no silent truncation (the bo
 - A long answer stops being three blind retries ending in a generic error (~62 s here). It is either accepted, or
   repaired once with an exact instruction.
 - The next failure names its cause in `capability_events`.
-- No token, latency or quality claim: verify with the Vercel planning logs after deployment.
+- No token, latency or quality claim: verify with the `[assistant.planning]` lines in the Coolify container log after
+  deployment.
 
 ## 5. Regression tests
 

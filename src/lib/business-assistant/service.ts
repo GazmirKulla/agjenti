@@ -490,7 +490,7 @@ function repairProposal(planning: Planning, diagnostic: string, rejected: unknow
     : diagnostic === "search_limit" ? "This request has used all its searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what they do not contain."
     : diagnostic.startsWith("unsupported_search: ")
     ? "The server cannot run this search as asked (see diagnostic). Run a search the diagnostic allows only if it can answer the request; otherwise answer now with action clarify from data you already have, saying plainly what cannot be computed. Never present an unfiltered result as filtered."
-    : issues?.length ? repairInstruction(issues, Boolean(planning.offered))
+    : issues?.length ? repairInstruction(issues)
     : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or [])." };
 }
 
@@ -503,10 +503,11 @@ function failureReason(issue: ContractIssue) {
   return `invalid_proposal:${issue.code}:${issue.field}${issue.actual !== undefined && issue.limit !== undefined ? `:${issue.actual}:${issue.limit}` : ""}`
     .replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80);
 }
-/** What to change, for the limits the proposal broke; the rest of the proposal stays as the contract and the request ask. */
-function repairInstruction(issues: ContractIssue[], presentationOffered: boolean) {
+/** What to change, for the limits the proposal broke (never "move it into presentation prose": composed prose is
+ * stored without this bound, see the implementation report §3); the rest of the proposal stays as the contract and the request ask. */
+function repairInstruction(issues: ContractIssue[]) {
   const lines = issues.map(i =>
-    i.code === "message_too_long" ? `Rewrite message in at most ${i.limit} characters (it had ${i.actual}): keep every point the request asks for and its evidence, cut repetition and wording, not substance${presentationOffered ? "; detail may instead go in presentation prose components" : ""}.`
+    i.code === "message_too_long" ? `Rewrite message in at most ${i.limit} characters (it had ${i.actual}): keep every point the request asks for and its evidence, cut repetition and wording, not substance.`
     : i.code === "shown_message_too_long" ? `message as shown, with each quote marker replaced by the customer's quoted words, had ${i.actual} characters; at most ${i.limit} are allowed. Use fewer quote markers or a shorter message, keeping every point the request asks for.`
     : i.code === "id_not_uuid" ? "id is the UUID of a record from data, or null when the action targets no existing record; never a name or a made-up id."
     : i.code === "too_many_changes" ? `changes holds at most ${i.limit} entries (it had ${i.actual}).`
@@ -595,10 +596,11 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       return RETRY;
     }
     if (rawProposal && typeof rawProposal === "object" && e instanceof AssistantError) {
-      // A search refused for its arguments gets the reader's own contract; a broken proposal limit is named exactly.
+      // A search refused for its arguments keeps the search repair: its diagnostic, instruction, owner text and failure
+      // code, as before. A broken limit of the proposal itself (message, id, count of changes, choices) is named exactly.
       const limit = e.contract?.some(issue => !issue.field.startsWith("changes."));
-      repairProposal(planning, (rawProposal as { action?: unknown }).action === "search" && !limit ? searchDiagnostic(planning, rawProposal)
-        : e.contract?.length ? contractDiagnostic(e.contract) : `invalid_proposal: ${e.message}`, rawProposal, e);
+      if ((rawProposal as { action?: unknown }).action === "search" && !limit) repairProposal(planning, searchDiagnostic(planning, rawProposal), rawProposal);
+      else repairProposal(planning, e.contract?.length ? contractDiagnostic(e.contract) : `invalid_proposal: ${e.message}`, rawProposal, e);
       return RETRY;
     }
     if (e instanceof AssistantError) throw e;
