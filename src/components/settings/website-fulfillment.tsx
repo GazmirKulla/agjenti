@@ -1,6 +1,14 @@
 import f from "./fulfillment-editor.module.css";
 import Link from "next/link";
-import { forWebsiteOrders, kindNames, WEBSITE_FEE, type FulfillmentConfig } from "@/lib/fulfillment/model";
+import { forWebsiteOrders, kindNames, WEBSITE_FEE, type FulfillmentConfig, type WebsiteRate } from "@/lib/fulfillment/model";
+
+const countryNames = (() => { try { return new Intl.DisplayNames(["sq"], { type: "region" }); } catch { return null; } })();
+/** One fee the website declared, as the owner reads it: "Tiranë, Shqipëri: 200 ALL · 2 EUR". */
+function rateLine(rate: WebsiteRate) {
+  const place = rate.country === "*" ? "Kudo tjetër" : rate.country === "EUROPE" ? "Evropë"
+    : [rate.city, countryNames?.of(rate.country) ?? rate.country].filter(Boolean).join(", ");
+  return `${place}: ${Object.entries(rate.prices).map(([code, fee]) => `${fee} ${code}`).join(" · ")}`;
+}
 
 /** The delivery and payment the business website declares (contract 2.1): shown, never edited here. */
 export function WebsiteFulfillment({ config }: { config: FulfillmentConfig }) {
@@ -12,6 +20,7 @@ export function WebsiteFulfillment({ config }: { config: FulfillmentConfig }) {
         <strong>{m.label}</strong>
         <span className={f.hint}>{kindNames[m.kind]}{m.feeMode === WEBSITE_FEE ? " · tarifa nga webi" : ""}{m.eta ? ` · ${m.eta}` : ""}</span>
         {m.notes ? <span className={f.hint}>{m.notes}</span> : null}
+        {m.websiteRates?.length ? <span className={f.hint}>Tarifat që Agjenti i tregon klientit: {m.websiteRates.map(rateLine).join("; ")}</span> : null}
         <span className={f.hint}>Pagesa: {m.paymentIds.map(id => config.payments.find(p => p.id === id)?.label).filter(Boolean).join(", ") || "—"}</span>
       </div>)}
     </div>

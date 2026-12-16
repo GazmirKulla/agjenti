@@ -1,6 +1,6 @@
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { isDeliveryArea, isPlaceId } from "@/lib/places";
-import { areaLabel, DELIVERY_FIELDS, forWebsiteOrders, fulfillmentConfigError, originError, type DeliveryFieldKey, type FulfillmentConfig } from "./model";
+import { areaLabel, DELIVERY_FIELDS, forWebsiteOrders, fulfillmentConfigError, originError, type DeliveryFieldKey, type FulfillmentConfig, type WebsiteRate } from "./model";
 
 export * from "./model";
 /** Other-currency fees as stored (save_fulfillment_config keeps them well formed); absent when there are none. */
@@ -24,7 +24,7 @@ export async function readFulfillmentRevision(businessId: string): Promise<strin
 export async function readFulfillmentConfig(businessId: string): Promise<FulfillmentConfig> {
   const db = createServiceSupabase();
   const [methods, zones, payments, links, origin] = await Promise.all([
-    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,fee_currency,other_fees,eta,notes,customer_fields,position,external_id").eq("business_id", businessId).order("position"),
+    db.from("fulfillment_methods").select("id,kind,label,is_active,fee_mode,flat_fee,free_above,fee_currency,other_fees,eta,notes,customer_fields,position,external_id,website_rates").eq("business_id", businessId).order("position"),
     db.from("fulfillment_zones").select("id,method_id,label,fee,eta,is_fallback,position,other_fees,area").eq("business_id", businessId).order("position"),
     db.from("payment_methods").select("id,kind,label,instructions,is_active,position,external_id").eq("business_id", businessId).order("position"),
     db.from("fulfillment_method_payments").select("method_id,payment_method_id").eq("business_id", businessId),
@@ -43,6 +43,7 @@ export async function readFulfillmentConfig(businessId: string): Promise<Fulfill
         ...(fees(z.other_fees) ? { otherFees: z.other_fees } : {}), ...(isDeliveryArea(z.area) ? { area: z.area } : {}) })),
       paymentIds: (links.data ?? []).filter(l => l.method_id === m.id).map(l => l.payment_method_id),
       ...(m.external_id ? { externalId: m.external_id } : {}),
+      ...(Array.isArray(m.website_rates) && m.website_rates.length ? { websiteRates: m.website_rates as WebsiteRate[] } : {}),
     })),
     payments: (payments.data ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, instructions: p.instructions, isActive: p.is_active,
       ...(p.external_id ? { externalId: p.external_id } : {}) })),

@@ -19,7 +19,13 @@ export const FEE_MODES = ["none", "flat", "zone", "location"] as const;
 /** The fee of a method the business website declared: the website computes it before the customer's review. */
 export const WEBSITE_FEE = "external" as const;
 export const PAYMENT_KINDS = ["cash_on_delivery", "bank_transfer", "pok", "pay_on_pickup"] as const;
-export const MAX_METHODS = 10, MAX_PAYMENTS = 10, MAX_ZONES = 30;
+export const MAX_METHODS = 10, MAX_PAYMENTS = 10, MAX_ZONES = 30, MAX_WEBSITE_RATES = 100;
+/**
+ * A fee the business website declared for a place (contract 2.1 "rates"), for the Agent to tell a customer before the
+ * order: country is a country code, "EUROPE" (a European country without a rule of its own) or "*" (anywhere else);
+ * city, a city of that country with its own fee. prices: the fee by currency code. The order's fee is the quote's.
+ */
+export type WebsiteRate = { country: string; city: string | null; prices: Record<string, number> };
 
 /** The currency of a method's own fees when none is stored: lek, as every fee was before other currencies. */
 export const BASE_FEE_CURRENCY = "ALL";
@@ -39,6 +45,8 @@ export type FulfillmentMethod = {
   zones: FulfillmentZone[]; paymentIds: string[];
   /** The website's own id, for a method the business website declared (read only here; it changes on the website). */
   externalId?: string | null;
+  /** The website's fees by destination, as it declared them (only a website's method has them). */
+  websiteRates?: WebsiteRate[];
 };
 export type PaymentMethod = { id: string; kind: typeof PAYMENT_KINDS[number]; label: string; instructions: string | null; isActive: boolean; externalId?: string | null };
 export type FulfillmentConfig = { methods: FulfillmentMethod[]; payments: PaymentMethod[];
@@ -215,8 +223,8 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds
       // The fees below are in this currency; an order in another currency uses only feesInOtherCurrencies, never a conversion.
       feeCurrency: m.feeCurrency ?? BASE_FEE_CURRENCY,
       fee: m.feeMode === "none" ? 0 : m.feeMode === "flat" ? m.flatFee : null,
-      // The website computes this method's fee for the order: it is known at the review, never before.
-      ...(m.feeMode === WEBSITE_FEE ? { feeComputedByWebsite: true } : {}),
+      // The website computes this method's fee for the order; its declared fees by destination may be told before.
+      ...(m.feeMode === WEBSITE_FEE ? { feeComputedByWebsite: true, ...(m.websiteRates?.length ? { websiteFees: m.websiteRates.map(agentRate) } : {}) } : {}),
       zones: m.feeMode === "zone" ? m.zones.map(z => ({ label: z.label, fee: z.fee, eta: z.eta, otherPlaces: z.isFallback })) : undefined,
       // The fee by where the parcel goes from the business's city; the server finds it from the customer's place.
       ...(m.feeMode === "location" ? { feeByDestination: { from: originPlace(active) ? placeLabel(originPlace(active)!) : null,
@@ -235,6 +243,16 @@ export function fulfillmentForAgent(config: FulfillmentConfig | null, productIds
     ...turnedOff,
   };
 }
+
+/** A website's fee as the agent reads it: where (a city of a country, a country, europe or anywhere_else) and the fee by currency. */
+function agentRate(rate: WebsiteRate) {
+  const where = rate.country === "*" ? { place: "anywhere_else" } : rate.country === "EUROPE" ? { place: "europe" }
+    : { place: rate.city ? "city" : "country", country: countryName(rate.country), ...(rate.city ? { city: rate.city } : {}) };
+  return { ...where, prices: rate.prices };
+}
+const countryName = (code: string) => {
+  try { return new Intl.DisplayNames(["sq"], { type: "region" }).of(code) ?? code; } catch { return code; }
+};
 
 /** A "location" area as the agent reads it: within_city (the same bashkia/komuna as the business, its villages
  * included), other_cities (any other one in the business's country), or the name of another country. */

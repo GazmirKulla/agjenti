@@ -42,7 +42,7 @@ describe("the website's delivery during the sync", () => {
     const result = await run({ methods: [{ id: "store", kind: "pickup", label: "Dyqani", fields: [], payments: [] }] });
     expect(result.fulfillment).toBe("synced");
     expect(rpc).toHaveBeenCalledWith("save_website_fulfillment", { p_business: "b", p_config: { payments: [],
-      methods: [{ externalId: "store", kind: "pickup", label: "Dyqani", eta: null, notes: null, customerFields: [], paymentIds: [] }] } });
+      methods: [{ externalId: "store", kind: "pickup", label: "Dyqani", eta: null, notes: null, customerFields: [], paymentIds: [], rates: [] }] } });
     expect(recordSystem).toHaveBeenCalledWith("system.website_fulfillment", "synced", { businessId: "b", reason: undefined });
     expect(result.missing).toEqual(["Bluzë"]);
   });
