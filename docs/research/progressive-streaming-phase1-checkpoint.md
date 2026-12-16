@@ -1,10 +1,8 @@
 # Progressive streaming: Phase 1 checkpoint
 
-Updated 2026-12-16 (late night). `origin/main` = **54758296** (Phase 0, M0 and the response contract are in production).
-Local `main` = **`efda4c50`**: M1 fast-forwarded (`b594fefd`), then `fix/assistant-narrative-persistence` merged with
-`--no-ff` (`business-assistant-response-contract-integration.md` §6). The backup of the old main is
-`backup/main-pre-integration-2026-12-16`. M2 is local on `feat/assistant-streaming-m2` (worktree
-`.claude/worktrees/stream-m2`). Nothing is pushed or deployed. Sources of truth:
+Updated 2026-12-16, 18:00 UTC. **`main` = `origin/main` = `f465f404`, deployed** (Coolify, webhook, Success,
+live at 17:49:12 UTC). It contains M1, the narrative branch, M2 and two product commits from `origin`. **`ASSISTANT_STREAM=admins`**
+since 17:51 UTC (runtime only, applied by a restart). The production results are in §8. Sources of truth:
 - `progressive-streaming-m0-contract.md`: the frozen protocol v1 and its §13 amendments (decorator, D1);
 - `progressive-streaming-m0-rebase-verification.md`: status mapping §5, M1 scope §8, assumptions §11, label rules §12;
 - `progressive-streaming-m1-implementation.md`: what M1 is, its evidence, lifecycle §4, tracking §5, verdict §6.
@@ -15,8 +13,8 @@ Local `main` = **`efda4c50`**: M1 fast-forwarded (`b594fefd`), then `fix/assista
 |---|---|
 | Phase 0 (billing, timing) | in production since 2026-12-16 10:48 UTC |
 | M0 (protocol, policy, baselines) | in `main`, deployed; adds no runtime path |
-| M1 (server status stream) | **in local `main`** (`efda4c50`), streaming off; condition kept: Gate 2 (§4) |
-| M2 (client) | **implemented locally** on `feat/assistant-streaming-m2` (§5), awaiting its separate review; not merged |
+| M1 (server status stream) | **in production** (`f465f404`), on for platform admins; Gate 2 partly passed (§8) |
+| M2 (client) | **in production** (`6344a2da` in `f465f404`), on for platform admins; not yet seen in a real turn (§8) |
 | Stop, text streaming, progressive Generative UI | not approved |
 | Local E2E stack | **deferred** as its own task: `e2e-local-stack-docker29.md` |
 
@@ -67,8 +65,8 @@ touches `panel.tsx`, which that branch does not touch.
 | Gate | What | Where |
 |---|---|---|
 | 1 | Merge M1 into local `main` (streaming off), full suite + build | **done locally** (`efda4c50`, with the narrative branch) |
-| 2 | **Admin-only production verification** (below); closes the end-to-end condition and B1b | production, owner-approved |
-| 3 | M2 reviewed and merged; `admins` again with the real panel | M2 implemented, awaiting review |
+| 2 | **Admin-only production verification** (below); closes the end-to-end condition and B1b | **partly passed** (§8): every check without a model call passed; the real-turn checks are open |
+| 3 | M2 reviewed and merged; a real panel turn as an admin | M2 deployed; **open**, needs real turns (§8) |
 | 4 | Owners (`on`) | after Gate 3 and a week of `assistant.stream` data |
 | — | Local E2E stack | deferred task, not a gate |
 
@@ -236,3 +234,79 @@ It owns `model.ts`, `service.ts`, planner validation and repair, telemetry, timi
 persistence. Streaming edits none of them. The G1 (`handleProposal`), G2 (`loadBriefing`) and G3 (`executeReviewed`)
 timing gaps close only there, as new `timed()` phases, which the decorator then picks up. Any deploy that changes planner
 input, repair or validation starts a new timing segment.
+
+## 8. Production rollout (2026-12-16)
+
+**Integration.**
+- Backup branch: `backup/main-pre-rollout-2026-12-16` → `477f97af`.
+- `main` was fast-forwarded to M2 (`6344a2da`). Then `origin/main` (`263191d3`, `93eaf56b`: products, disjoint files,
+  no migration) was merged with `--no-ff` → **`f465f404`**.
+- Checks on `f465f404`:
+  - full suite 4,922 passed;
+  - streaming files 208 passed;
+  - `e2e:streaming-runtime` 3/3;
+  - `tsc` clean; eslint 0 errors; depcruise no new violation; `next build` passes;
+  - `module-pairs`: known baseline failure.
+- The first build failed on a stale `.next/cache` in the main checkout (webpack `WasmHash`). The cache was set aside as
+  `.next/cache.aside-20261216-rollout` and the next build passed.
+
+**Deploy.**
+- The container logs before the deploy held only the segment since the `93eaf56b` deploy, because earlier lines were lost
+  at that restart. Its 4 `[assistant.timing]` lines are saved in
+  `/Users/miqail/repos/agjenti-untracked-backup-20261216/timing-20261216-pre-rollout.log`.
+- Push without force: 17:35:56 UTC. Coolify deploy: Success after 13m02s, live at 17:49:12 UTC. Checked by the new
+  `.chat-typing-step` rule in the public CSS, the home page returning 200, and an unauthenticated stream request
+  answered with JSON 403.
+- `ASSISTANT_STREAM=admins` was added as runtime only ("not available during build"), then a Coolify restart: no build,
+  Success in 19 s. No assistant turn ran between the deploy and the restart, so no log line was lost.
+
+**Measurement boundaries.**
+- **17:49:12 UTC** (the `f465f404` deploy): a new `[assistant.timing]` / cached-prefix segment, because the static
+  prompt grew by +1,277. From the same moment `assistant.presentation` may carry `message_kept:N`,
+  `narrative_too_long` and `replaced:M:P`.
+- **17:51 UTC** (restart with `admins`): streamed lines carry `stream`. Compare them only with each other, never with
+  JSON lines.
+
+**Gate 2 results (no model call).** The method replays a recorded request: the platform admin's own answered request
+`b7f99f06`, with its stored content and context. Its fingerprint was checked offline against the stored hash before
+sending. It exercises real login, RLS, the real `write_assistant_conversation` and Traefik. The function only finds
+the duplicate, so nothing is written.
+
+| Check | Result |
+|---|---|
+| JSON fallback | Without a stream `Accept`: 200 `application/json` with today's recovered body. Unauthenticated: 403 JSON. |
+| SSE through Traefik | `text/event-stream`, **no `content-encoding`**, `cache-control: no-cache, no-transform`, `x-agjenti-stream: 1`. Events: `ready`, `begun` (98 bytes, in their own chunk before the rest), then `done` with exactly the JSON body. |
+| Real login and tenant isolation | Another user's conversation in the same business: 404 JSON, no stream, its conversation unchanged (22 messages, revision 22). Unknown conversation: 404 JSON. Unknown business: 403 JSON. |
+| Duplicate prevention | Two identical requests at once: both `begun`, then the recovered answer. No message added (48 before and after). |
+| Billing | `business_usage.used` 359 before and after 6 replays. The timing lines show `billing` ran and `modelPhases.started: 0`, so no model call. |
+| Tracking and logs | 4 `assistant.stream completed` events (one per streamed request). Timing lines carry `"stream":"completed"`, written once each. |
+| Durable record | Shown indirectly: `begun` is sent only after the stored request was found. A new turn's record while it runs is not shown. |
+
+**Not verified (needs a real turn, which means a paid model call; not authorized):**
+- real statuses in the panel during a turn (`context`, `model`, `search`);
+- spaced delivery and heartbeats over a turn longer than 15 s;
+- the user message stored while a new turn runs;
+- disconnect after `begun` of a new turn, then history recovery;
+- exactly one charge for a new streamed turn;
+- answer and Generative UI rendering in the panel after `done`;
+- the panel's layout during a real turn on desktop and mobile (only the isolated indicator was checked, §5);
+- confirmation operations (confirm never streams; covered by tests);
+- the Customer Agent, which had no traffic after the deploy at the time of the check.
+
+**Decision.** Global activation (`on`) was **not** done. The mandatory real-turn checks need a paid model call. The
+switch stays `admins`.
+
+**Next step.** The owner, as a platform admin, sends a few ordinary panel turns, including one that reads data and one
+long one. Then check:
+- the steps showed in the panel;
+- the answer equals the history after a reload;
+- one `assistant.stream completed` per turn;
+- one charge per turn;
+- one disconnect test: close the tab after "Kërkesa u regjistrua", reopen, and the answer is in the history.
+
+Then set `on` (Gate 4).
+
+**Rollback.** In Coolify → agjenti → Environment Variables, set `ASSISTANT_STREAM` to `off`, or delete it, then use
+**Restart** (no build, about 20 s). Every request then gets JSON exactly as before M1. The client needs no change:
+without a stream response it takes the JSON path. Rolling back the code is `git revert` of the merges, which is not
+needed for a switch-off.

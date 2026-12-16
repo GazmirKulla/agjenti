@@ -148,3 +148,11 @@ Traefik) is mandatory before `ASSISTANT_STREAM` is set anywhere.
 - `assistant.presentation` gains `message_kept:N`, `narrative_too_long` and `replaced:M:P`. Compare those reasons only
   after the deploy.
 - Streamed timing lines (`stream` field) are never mixed with JSON lines.
+
+## 7. Production rollout (2026-12-16)
+
+- `main` = `origin/main` = **`f465f404`**: M2 fast-forward plus a merge of `origin/main` (products). Deployed via
+  Coolify, live at 17:49:12 UTC.
+- Backups: `backup/main-pre-integration-2026-12-16` (`54758296`) and `backup/main-pre-rollout-2026-12-16` (`477f97af`).
+- `ASSISTANT_STREAM=admins` since 17:51 UTC; global `on` is not set.
+- Production verification, measurement boundaries and rollback: `progressive-streaming-phase1-checkpoint.md` §8.
