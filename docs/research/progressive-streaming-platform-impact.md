@@ -3,6 +3,8 @@
 Date: 2026-12-12 · Base: `main` 67b2fce7 · Builds on `docs/research/progressive-streaming-feasibility.md` (called "the feasibility report" below).
 Research only: no code changed, no model call, no production read or write, no migration, no switch changed. All evidence comes from the repository and from `node_modules` (Next.js 15.5.27, openai 7.27.0).
 
+> **Superseded in part (2026-12-16).** `progressive-streaming-m0-contract.md` §13 and `progressive-streaming-m0-rebase-verification.md` are authoritative for Phase 1: statuses come from a decorator of `access.session.timing` built in the route (no `Access.session.turn` in Phase 1; it returns only with Stop, for the signal); `begun` = the request is durably recorded (D1, approved); framing is SSE (`text/event-stream`) over a fetch POST; production runs the Coolify standalone Docker image.
+
 > **M0 update (2026-12-12, `origin/main` abd121f8).** Rechecked against the latest main: abd121f8 adds an isolated agent-test container and admin pages and touches none of the files cited here. Refinements, with details in `progressive-streaming-m0-contract.md`:
 > - The `after()` inheritance (§1) is now **proven by a test** (`streaming-baseline.test.ts`), not only read in source.
 > - `persistence.ts` is **not** fully unchanged: M2 adds one optional input (`input.turn`), so the Stop handler reads the same effect state that `markPossibleEffect` sets. This reuses the existing effect tracking instead of adding a second flag (contract §4.3).

@@ -4,6 +4,8 @@ Date: 2026-12-12 · Branch `feat/assistant-streaming-m0` from `origin/main` abd1
 Reports: `progressive-streaming-feasibility.md`, `progressive-streaming-platform-impact.md` (both updated by this milestone).
 Nothing here runs in production: no route, panel or planner code changed; no switch, migration, model call or production request.
 
+> **Amended 2026-12-16 (§13):** D1 approved and the TurnTiming-decorator status source adopted. §4.2 and the `session.turn` progress field of §4.1/§10 are replaced for Phase 1; §4.3–4.4 (Stop) are unchanged and not approved. Protocol v1 is unchanged.
+
 ## 1. What M0 delivers
 
 | Deliverable | File |
@@ -229,3 +231,29 @@ Each track works on its own branch from the M0 commit, and the CLI branch merges
 | B3 | Native WebView: `response.body` streaming and backgrounding behave as detach (the JSON fallback covers a missing stream) | Gate 1 native check |
 | B4 | Provider billing on aborted non-streaming requests (§8); not measurable without paid calls | Accepted as unknown |
 | B5 | Whether the allowance refusal can be answered as JSON before the stream opens without a new query (§4.1) | CLI decides in M1; either answer keeps today's status and body |
+
+## 13. Amendments (2026-12-16, owner-approved)
+
+Approved with the M0 rebase (`progressive-streaming-m0-rebase-verification.md`). Protocol v1 (`stream-protocol.ts`) is
+**unchanged**; its comment on `begun` ("its requestId is stored") already states the approved meaning.
+
+**13.1 Status source (replaces §4.2 and the `progress` part of §4.1 for Phase 1).** Statuses are emitted by a decorator
+of the request's existing `access.session.timing` (`TurnTiming`), built by the route only for an eligible streamed
+request. Mapping and gaps: verification report §5 and §12. `Access.session.turn` is not added in Phase 1; if Stop is
+ever approved it carries only the `signal` (§4.4). No `progress` call is added to `service.ts` or `request.ts`.
+
+**13.2 D1 — meaning of `begun`.** `begun` is emitted only after the request has been durably recorded: at the end of a
+`measure("begin")` that did not throw, at most once per stream. It does **not** mean that a new model execution started.
+A resend of a recorded request therefore also receives `begun`, followed by today's 409 (still running) or today's
+recovered body (stored), with no second planner call and no second charge. A `begin` that throws (stale revision, busy
+lock, invalid ids) emits no `begun`. T-SSE-6 is reworded accordingly (not weakened: the durability condition is the
+same; "inside its run" is replaced by "after the request is durably recorded"). Pinned now on today's code by
+`streaming-durability.baseline.test.ts`; T-SSE-6/T-SSE-7 prove it on the stream in M1. Durability and recovery
+guarantees of §3, §9 and `streaming-baseline.test.ts` are unchanged.
+
+**13.3 Corrections of fact (main 0dcbc71c).** §4.4: `handleProposal` marks the effect at `service.ts:934` (was 926).
+§4.5: after `run`, the reply is charged by `counted()` → `consume_assistant_reply(business, conversation, request)`,
+idempotent per request (falls back to `consume_assistant_message` outside a conversation), not by
+`consumeAssistantMessage`. §4.1: in stream mode the route writes the `[assistant.timing]` line at the terminal event.
+§7: production is the Coolify standalone Docker image (`Dockerfile`; `www.agjenti.app` resolves to a VPS, no Vercel
+headers); `maxDuration` has no effect there, so the proxy's timeouts bound a stream.

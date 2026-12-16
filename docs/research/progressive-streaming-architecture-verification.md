@@ -3,6 +3,8 @@
 Date: 2026-12-16 · Baseline: `main` **def24a36** (`def24a36b091f77fc1c758c58d431d0eff0d6783`), clean for `src/`.
 Scope: research only. No application code, migration, switch, deployment, production read or write, paid model call or dependency was touched. The only new file is this report.
 
+> **Superseded in part (2026-12-16).** `progressive-streaming-m0-contract.md` §13 and `progressive-streaming-m0-rebase-verification.md` are authoritative for Phase 1: statuses come from a decorator of `access.session.timing` built in the route (no `Access.session.turn` in Phase 1; it returns only with Stop, for the signal); `begun` = the request is durably recorded (D1, approved); framing is SSE (`text/event-stream`) over a fetch POST; production runs the Coolify standalone Docker image. Branch heads and B9 below are historical: M0 is rebased (verification report §1).
+
 What was executed: static reading of the repository and `node_modules` (Next.js 15.5, openai SDK), and one run of existing deterministic suites (23 files, 232 tests, all passing, §13.1). No new test was written. Every claim below carries a class: **VERIFIED** (read in code or proven by an executed test), **INFERRED** (follows from verified code but was not executed), **UNVERIFIED** (no evidence available to me), **CONTRADICTED** (an earlier claim the current code disproves).
 
 > **Independence disclosure.** All four passes (forward, reverse, adversarial, reconciliation) were done by one reviewer in one session. Pass C was a deliberate attempt to disprove my own and the earlier conclusions, but it is **not** an independent review. No second agent or person checked this report.

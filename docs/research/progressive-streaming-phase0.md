@@ -1,6 +1,9 @@
 # Progressive Streaming · Phase 0: correctness review and what was built
 
 Date: 2026-12-16 · Branch `fix/assistant-phase0-billing-latency` from `origin/main` def24a36 · Builds on `progressive-streaming-architecture-verification.md` ("the verification report").
+
+> **Superseded in part (2026-12-16).** `progressive-streaming-m0-contract.md` §13 and `progressive-streaming-m0-rebase-verification.md` are authoritative for Phase 1: statuses come from a decorator of `access.session.timing` built in the route (no `Access.session.turn` in Phase 1; it returns only with Stop, for the signal); `begun` = the request is durably recorded (D1, approved); framing is SSE (`text/event-stream`) over a fetch POST; production runs the Coolify standalone Docker image. §3A is decided; B9 is done; §6 branch head is historical.
+
 Second pass (same day, owner approval to prepare and test a billing migration locally): §2.4–2.9, §3A, §3B, §9, §10 are new; §1, §7, §8 are updated.
 No production access, no deployment, no production migration, no switch, no paid model call (every test, the AIB smoke and the bisect ran with `OPENAI_API_KEY` unset; the worktree has no `.env.local`). The migration was applied only to disposable local PostgreSQL 17.11 containers.
 

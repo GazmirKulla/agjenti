@@ -19,7 +19,9 @@ describe("M1 · stream", () => {
   it.todo("T-SSE-3 over every fixture turn, no event before the terminal one carries a TERMINAL_ONLY_KEYS key (tokens, forms, calculations, previews, choices, reader args, prompts)");
   it.todo("T-SSE-4 the client disconnects mid-turn: the turn finishes, finish is stored, nothing throws, the outcome is in the history (disconnect is never Stop)");
   it.todo("T-SSE-5 a progress sink that throws on every call: the turn's result and stored reply equal those of a turn without a sink");
-  it.todo("T-SSE-6 status `begun` is written only after persistedTurn began the turn (inside its run), never before");
+  // D1 (approved 2026-12-16): `begun` comes from the end of a successful measure("begin"); it means only that the request
+  // is durably recorded, never that a model execution started. Pinned on today's code by streaming-durability.baseline.test.ts.
+  it.todo("T-SSE-6 `begun` is emitted only after the request has been durably recorded (measure(\"begin\") ended without throwing), at most once, never for a failed begin; a duplicate in progress then ends with today's 409 and a stored one with today's recovered body, with no second planner call and no second charge");
   it.todo("T-SSE-7 a duplicate request id on the stream ends with today's 409/recovered answer as its terminal event, without running the planner");
   it.todo("T-SSE-8 heartbeats are written every HEARTBEAT_MS while the turn runs and stop after the terminal event");
   it.todo("T-ALS-1 a streamed turn records record_ai_usage for its business: the work starts inside meteredRoute, not in the stream's pull()");

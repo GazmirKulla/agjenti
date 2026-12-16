@@ -168,3 +168,143 @@ Recommended: **(a)**.
 3. Activation (`admins`) only after B1a passes and ~1 week of B4 lines is read; `on` only after B1b.
 
 NO-GO for M2 client streaming, server-side Stop, text streaming and progressive Generative UI in this phase.
+
+---
+
+# Part 2 — approval follow-up (2026-12-16)
+
+Owner approved the rebase, the TurnTiming decorator and D1 option (a). M1 waits for the Response Contract Reliability
+workstream to be verified and integrated; then M0 is rebased once more.
+
+## 10. D1 recorded
+
+- T-SSE-6 reworded in `route.stream.test.ts` (todo; M1 makes it real). Contract amendment: `m0-contract.md` §13.2.
+- New `streaming-durability.baseline.test.ts` (5 tests, passing) pins on today's code, through the real `request.ts` and
+  `persistence.ts` with an in-memory conversation store, that the end of a successful `begin` happens:
+  - for a new request: once, after the user message is stored, before the planner runs;
+  - for a duplicate still running: after the first attempt stored it, followed by today's 409; planner once, charged once;
+  - for a recovered stored reply: followed by today's recovered body (`message, persistence, recovered, saved`); no
+    planning; the charge keyed by the same request, counted once; no legacy charge;
+  - never for a `begin` that throws (stale revision): nothing stored, planned or charged;
+  - for a recorded request that fails later: its interrupted outcome is in the history, uncharged.
+- Billing idempotency itself stays proven by `request-billing.test.ts` and the SQL tests (unchanged).
+
+## 11. Architectural assumptions for "Response first, turn later"
+
+M1 returns the `Response` (with the stream) before `answerAssistantRequest` settles. Checked against the code:
+
+| Area | Finding | Status |
+|---|---|---|
+| `meteredRoute` (`ai/usage.ts`) | `withAiUsage(undefined, handler)` = `scope.run(store, …)`; nothing is finalized when the handler returns. Work started synchronously inside the handler keeps the store for its whole async life (Node context propagation); `attributeAiUsage` already mutated that store with the business | **Verified (source)**. T-ALS-1 proves it on the stream |
+| Usage recording (`meteredFetch`) | Each response's record is a promise pushed to `after(pending)` → `waitUntil`; independent of the handler's return. `guardAiRequests` is not used by the planner. An `after()` that throws is caught | **Verified (source)** |
+| `after(fn)` callbacks | Next registers the run-on-close listener when the first callback is added; one first added after the response closed never runs (pre-existing, phase0 §5). The plan path adds no `after(fn)` after the body is read; `deliverMobileNotifications` is added before. While the stream is open the response is not closed, so mid-turn callbacks are added before close | **Verified (source)** for the plan path; T-ALS-2 |
+| Request-scoped Next stores (`cookies()` in `createServerSupabase`, used by `readConversation` and readers) after the handler returned | Not provable from source alone; Next keeps the work-unit store in async context, but the behaviour of a route handler's request store after its `Response` is returned must be exercised | **Assumption A1 → M1 test against a local `next build` standalone server** (no model key needed: a turn that fails in the planner still begins, reads the conversation through cookies and stores `fail`) |
+| `TurnTiming` | `summary()` is computed on demand; `measure` finalizes each phase in its own `finally`. The only premature finalization would be the route's log line | **Verified**; M1 moves the line to the terminal event |
+| Billing | `counted()` is awaited inside `answerAssistantRequest`, so the charge settles before the result exists, i.e. before `done` | **Verified (source + tests)** |
+| Durable persistence | begin/finish/fail are inside `answerAssistantRequest`; nothing depends on the `Response` | **Verified** |
+| Disconnect / cancel | `cancel()` sets "gone"; the writer swallows enqueue after close (M0 test). `request.signal` is not connected to the turn. The turn keeps running in the Node process | Writer: **verified (M0)**; turn completion after disconnect: **T-SSE-4** |
+| Terminal and cleanup exactly once | Design: one `settle(outcome)` guarded by a flag, called from the turn promise's `then/catch`; it writes `done` or `error` (the writer refuses a second terminal), closes the decorator, clears the heartbeat, writes the timing line once, closes the controller. `cancel()` never calls it | **M1 tests required**: success, error, disconnect before terminal, disconnect after terminal, throwing sink → one timing line, one terminal, no timer left |
+| `maxDuration = 300` | Vercel-only; on the standalone server it does nothing. Long turns are bounded by the proxy timeouts (B1) | **Verified (runtime)**; proxy part open |
+| Rolling deploy | Whether Next standalone waits for open streams on SIGTERM is unknown; a cut stream ends `interrupted` and recovers from history | **Open (B2b)** |
+
+No change to `src/lib/ai/**` is needed for any of this.
+
+## 12. Status accuracy
+
+`persist`, `title` and `billing` are real boundaries, but protocol v1 has no stage for them, and reusing one (e.g.
+`proposal`) would be false. **Phase 1 has no separate finalization status.** Honesty therefore comes from the client
+labels (M2), which must describe the current step *and everything that may follow it until the answer*:
+
+| Stage | Label rule (Albanian copy decided in M2) | Covers truthfully |
+|---|---|---|
+| `ready` | generic "working" | allowance, switches, attachment processing (`materials`), briefing intent |
+| `begun` | "the request is recorded", nothing about thinking | plan-path briefing load (untimed), and the 409/recovered paths |
+| `context`, `relation`, `prior_plan`, `chart` | "reading your business / conversation" | their phase only (always followed by another status or the end) |
+| `model` | "preparing the answer" — never "thinking" alone | planner call, untimed proposal preparation and composition, title, persistence, billing |
+| `search` | "reading the data" | readers; always followed by `model` |
+| `proposal` | "preparing the change" — never "nothing changed" | configuration review and execution (may write), then persistence |
+
+Genuine Phase 1 limitations (kept): no finalization status; no `briefing` status (G2); attachment processing shows
+only `ready`; long proposal preparation shows `model` (G1); a planner repair is a repeated `model`, indistinguishable by
+design (private). Closing G1/G2 needs `timed()` phases in reliability-owned files; a finalization stage needs protocol
+v2. Neither is proposed now.
+
+## 13. Runtime and infrastructure readiness
+
+**Runtime (verified, read-only):** the Business Assistant endpoint is served by the Next.js **standalone** image
+(`Dockerfile`: "deployed by Coolify on our VPS", `node server.js`). `www.agjenti.app` and `agjenti.app` resolve to
+2.24.151.54 (a VPS, not a Vercel address); responses carry HTTP/2, `alt-svc: h3` and `x-powered-by: Next.js`, and no
+`x-vercel-*`/`server: Vercel` header.
+
+**Vercel inconsistency.** `vercel.json` (`git.deploymentEnabled.main: true`, 20 crons) and
+`agent-core-intelligence-audit/HANDOVER.md` ("`vercel.json` deploys main") refer to Vercel. The streaming reports refer to
+Coolify, which is what serves production. `docs/realtime.md` calls the Vercel cron entries a compatibility fallback.
+**Owner to confirm** whether a Vercel project still builds `main`; if it does, it is not on the production domain but
+could run the crons a second time. Not changed here (not streaming-owned).
+
+**Where `[assistant.timing]` is:** `console.info` → container stdout → Coolify (application → Logs) and `docker logs`.
+**A redeploy replaces the container; its log goes with it** unless Coolify keeps it. Collect before each redeploy.
+
+### Owner-run checks
+
+**Pre-deployment (now, nothing changes):**
+1. Timing logs — on the server:
+   ```bash
+   docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}' | grep -i agjenti
+   ```
+   ```bash
+   docker logs <container> 2>&1 | grep '\[assistant.timing\]' > ~/assistant-timing-$(date +%F).log && wc -l ~/assistant-timing-$(date +%F).log
+   ```
+   The file holds codes and numbers only; hand it over for analysis. Repeat before every redeploy.
+2. Proxy buffering and idle survival — `progressive-streaming-phase0.md` §4.1 steps 1–5 (Live Assistant partner link,
+   `curl -N`, arrival times only; 180 s run). Pass: lines spaced at ~8 s, no `content-encoding`, `curl` alive at 180 s.
+3. Topology — Coolify application → configuration: replica count, "Docker Swarm" or single server; on the server the
+   `docker ps` line above (one container = one instance). During a redeploy:
+   ```bash
+   watch -n1 "docker ps --format '{{.Names}}\t{{.Status}}' | grep -i agjenti"
+   ```
+   Two app containers at once = a rolling window; note how long it lasts.
+4. Coolify proxy: note whether it is Traefik or Caddy and whether a compression/gzip middleware is enabled for the app
+   (compression of `text/event-stream` can buffer).
+
+**Admin-only canary (after M1 is merged and deployed, switch still off):** the owner sets `ASSISTANT_STREAM=admins` in
+Coolify. Ordinary owners are unaffected by construction: the policy fails closed, admin status comes from the server's
+own `platform_admins` check, and the panel always accepts JSON. As a platform admin, in the browser's Network panel:
+the `/api/business-assistant` response has `content-type: text/event-stream`, no `content-encoding`, and events arrive
+spaced (EventStream/Timing), not at the end; a turn longer than 60 s stays connected; closing the tab mid-turn leaves the
+answer in the history; the timing line appears once per streamed request. Unset the variable to roll back (no client
+release).
+
+**Owner rollout gate (`on`):** the canary checks pass; about a week of timing lines read within one deploy segment; no
+increase in `assistant.turn` failures or 409s in Shëndeti during the canary.
+
+**Testing the real SSE transport without owners:** (1) locally against `next build` + the standalone server (Next's
+own flushing, A1, cleanup tests); (2) in production only through `admins` as above. A separate Coolify app on the same
+proxy (as the agent-test container) would allow testing the proxy without touching production settings, if the owner
+wants it; not required.
+
+| Gate | Phase 1 statuses | Future server-side Stop |
+|---|---|---|
+| Proxy no buffering, idle > 180 s (B1a, B1b) | **required** | required |
+| Replica count / Swarm (B2a) | informative only (history + request id recover any cut) | **required** (in-process registry) |
+| Rolling-deploy window, SIGTERM behaviour (B2b) | informative only | **required** |
+| Timing baseline (B4) | required before `on` | required |
+| Provider billing on abort | n/a | required (accepted unknown) |
+
+## 14. Final readiness checklist
+
+| Item | State |
+|---|---|
+| M0 rebased onto `0dcbc71c`, 7 M0 files + full suite green | **done** (re-run after the reliability merge) |
+| TurnTiming decorator design | **approved** |
+| D1 | **approved**, contract §13.2, T-SSE-6 reworded, baseline tests added |
+| Docs reconciled (SSE, decorator, D1, rebase) | **done** on the branch: contract §13, banners on phase0 / architecture-verification / platform-impact, checkpoint |
+| Response Contract Reliability workstream verified and integrated | **waiting** (blocks the final rebase and M1) |
+| A1 request-scoped stores after Response | open → M1 local standalone test |
+| Exactly-once terminal/cleanup/timing line | designed → M1 tests |
+| B1a proxy check, B2 topology, timing log collection | **open, owner-run** |
+| Vercel project still building `main`? | **owner to confirm** |
+| M1 / M2 / Stop / text streaming | **not started** (as instructed) |
+
+**Recommendation unchanged: CONDITIONAL GO for M1** once the reliability workstream is integrated and M0 is rebased and
+re-verified; activation gates as in §13.
