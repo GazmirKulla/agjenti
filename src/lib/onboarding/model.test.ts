@@ -3,6 +3,7 @@ import {
   activeQuestions,
   emptyAnswers,
   initialInstructions,
+  isStarterInstructions,
   parseAnswers,
   recommendations,
   resumeWizardStep,
@@ -212,16 +213,20 @@ describe("onboarding answers", () => {
   it("writes only what the owner said, never what a setting or a platform rule already decides", () => {
     const result = initialInstructions(parseAnswers({ ...completeAnswers, details: { ...completeAnswers.details,
       customerProcess: "Klienti zgjedh modelin dhe dërgon foton.", handoffRules: "Ankesat për dërgesën i merr Ana." } }));
-    expect(result).toMatch(/^Je pjesë e ekipit të biznesit Zana/);
-    expect(result).toContain("Klienti zgjedh modelin dhe dërgon foton.");
-    expect(result).toContain("Ankesat për dërgesën i merr Ana.");
+    // The process and the description are Knowledge (profile topics); only the handoff wish is an instruction.
+    expect(result).toBe("Kur ia kalon bisedën stafit: Ankesat për dërgesën i merr Ana.");
     // Test data: the lines the old template added. Tone and language are communication settings, missing information and
     // staff are behaviour settings, capabilities come from the modules, and never inventing is a platform rule.
     for (const repeated of ["ton miqësor", "Mos shpik", "kërko ndihmën e stafit", "Aftësitë e kërkuara", "Qëllimet e Agjentit", "nuk konfirmon kryerjen"])
       expect(result).not.toContain(repeated);
   });
-  it("leaves out a field the owner did not name", () => {
-    expect(initialInstructions(parseAnswers({ ...completeAnswers, businessType: "other" }))).not.toContain("Fusha:");
+  it("is empty when the owner said nothing about handing over", () => {
+    expect(initialInstructions(parseAnswers({ ...completeAnswers, details: { ...completeAnswers.details, handoffRules: "" } }))).toBe("");
+  });
+  it("recognises the empty and the earlier generated starter text, never instructions the owner wrote", () => {
+    expect(isStarterInstructions("", "Zana")).toBe(true);
+    expect(isStarterInstructions("Je pjesë e ekipit të biznesit Zana dhe flet në emër të tij. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.", "Zana")).toBe(true);
+    expect(isStarterInstructions("Nuk shesim online.", "Zana")).toBe(false);
   });
   it("uses inventory size, offering, automation and volume for advice independently of team size", () => {
     const small = recommendations({

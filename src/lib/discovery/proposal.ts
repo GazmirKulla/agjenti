@@ -1,7 +1,7 @@
 import { prompt } from "@/lib/ai/prompts/files";
 import OpenAI from "@/lib/ai/openai";
 import { modelFor } from "@/lib/ai/model-roles";
-import { emptyAnswers, initialInstructions, basicInstructions, parseAnswers } from "@/lib/onboarding/model";
+import { emptyAnswers, initialInstructions, isStarterInstructions, parseAnswers } from "@/lib/onboarding/model";
 import { businessCategories } from "@/lib/onboarding/categories";
 import { allowedOfferings, businessProfiles, offeringChoices, buildBusinessProfile } from "@/lib/onboarding/rules";
 import { emptyDraft, equivalent, mergeDraft, value, withMissing, type Draft, type Entity, type Fact } from "@/lib/business-intelligence/model";
@@ -66,11 +66,11 @@ export function withSetupRecommendations(draft: Draft, signals: DashboardSignals
     profile.facts = profile.facts.filter((f) => f.field !== "businessType").concat(recommendation("businessType", signals.businessType));
   }
   const answers = answersFor(value(profile, "name"), signals, next);
-  const policies = profile.facts.filter((f) => ["contact", "shipping", "returns", "policies"].includes(f.field) && f.value);
-  const instructions = [initialInstructions(answers), ...policies.map((f) => `${f.field}: ${f.value}`)].join("\n\n");
+  // Contacts, shipping, returns and policies become Knowledge (profileKnowledge), not instructions.
+  const instructions = initialInstructions(answers);
   // Reuse the onboarding starter. Never replace a user's active agent.
   const agents = (baseline.agents ?? []) as { id: string; is_active: boolean; instructions: string }[];
-  const starter = agents.find((a) => !a.is_active && a.instructions === basicInstructions(business.name));
+  const starter = agents.find((a) => !a.is_active && isStarterInstructions(a.instructions, business.name));
   if (!agents.some((a) => a.is_active)) {
     const agent = next.entities.find((e) => e.target === "agent");
     if (!agent) next.entities.push({ id: starter?.id ?? crypto.randomUUID(), target: "agent", facts: [recommendation("rules", instructions)] });

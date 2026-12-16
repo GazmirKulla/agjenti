@@ -131,7 +131,7 @@ it("creates a workspace with the selected type for the verified owner", async ()
         name: "Studio Lule",
         businessType: "beauty",
       }),
-      p_instructions: expect.stringContaining("Mos shpik"),
+      p_instructions: "",
     }),
   );
   expect(mocks.profile).toHaveBeenCalledWith(

@@ -13,14 +13,14 @@ vi.mock("@/lib/supabase/service", () => ({
   }),
 }));
 import { refreshAgentInstructions } from "./finish";
-import { basicInstructions, emptyAnswers, initialInstructions, parseAnswers } from "./model";
+import { emptyAnswers, initialInstructions, parseAnswers } from "./model";
 
 const before = parseAnswers({ ...emptyAnswers, name: "Zana", businessType: "retail", useCases: ["support"] });
 const after = parseAnswers({ ...before, useCases: ["support", "orders"], details: { ...before.details!, handoffRules: "Ankesat m'i kalo mua." } });
 beforeEach(() => { vi.clearAllMocks(); });
 
 it("follows the answers while the instructions are the generated ones", async () => {
-  m.agent = { id: "a1", instructions: basicInstructions("Zana") };
+  m.agent = { id: "a1", instructions: "" };
   expect(await refreshAgentInstructions("b1", before, after)).toBe("updated");
   expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ instructions: initialInstructions(after) }));
   expect(initialInstructions(after)).toContain("Ankesat m'i kalo mua.");

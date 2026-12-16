@@ -83,7 +83,7 @@ const scenarios: [string, unknown, { fence?: boolean }?][] = [
   ["knowledge.delete: stale", [{ type: "knowledge.delete", id: knowledge, expected: "2026-01-01T00:00:00Z" }]],
   ["agent.update: instructions and communication", [{ type: "agent.update", instructions: " Fol shqip. ", communication: { emoji: "none", tone: "formal" } }]],
   ["agent.update: by id, nothing changes", [{ type: "agent.update", id: agent }]],
-  ["agent.update: empty instructions", [{ type: "agent.update", instructions: " " }]],
+  ["agent.update: empty instructions are allowed", [{ type: "agent.update", instructions: " " }]],
   ["agent.update: communication is a list", [{ type: "agent.update", communication: [] }]],
   ["agent.update: invalid communication value", [{ type: "agent.update", communication: { emoji: "many" } }]],
   ["agent.update: stale", [{ type: "agent.update", instructions: "x", expected: "2026-01-01T00:00:00Z" }]],

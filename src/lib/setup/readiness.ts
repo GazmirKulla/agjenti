@@ -61,7 +61,7 @@ export function readinessFrom(status: SetupStatus, autoReply: boolean, channel: 
     ...(profile || details ? [{ key: "profile" as const, title: "Profili i biznesit", done: !profile?.open && (!details || basics),
       href: profile?.open ? base : `${base}/agents/business`, action: profile?.open ? "Përgjigju" : "Plotëso profilin" }] : []),
     { key: "knowledge", title: offer?.title ?? "Shto njohuritë ose produktet", done: !!offer?.done, href: `${base}/${offer?.path ?? "knowledge"}`, action: offer?.action ?? "Hap" },
-    { key: "agent", title: "Udhëzimet e Agjentit", done: status.agentReady, href: `${base}/agents`, action: "Hap udhëzimet" },
+    { key: "agent", title: "Agjenti aktiv", done: status.agentReady, href: `${base}/agents`, action: "Hap Agjentin" },
     { key: "test", title: "Provo Agjentin", done: status.tested, recommended: true, href: `${base}/agents/test`, action: "Provo" },
     { key: "channel", title: "Lidh Instagram-in ose WhatsApp-in", done: connected, href: `${base}/integrations`, action: "Lidh kanalin" },
     { key: "live", title: "Aktivizo përgjigjet automatike", done: live, action: "Aktivizo" },

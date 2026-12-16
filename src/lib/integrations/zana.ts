@@ -406,7 +406,8 @@ export type ExternalOrderLine = { productId: string | null; variantId: string | 
  * `currency`; `subtotal` and `discount` only when the website gives them (the total is after the discount).
  */
 export type ExternalWholeOrder = { updatedAt: string; currency?: "ALL" | "EUR";
-  customer: { name: string | null; phone: string | null; city: string | null; address: string | null };
+  /** country: the delivery country's code as the website keeps it (AL, XK, DE…); absent from a website that does not give it. */
+  customer: { name: string | null; phone: string | null; city: string | null; address: string | null; country?: string | null };
   note?: string | null; lines: ExternalOrderLine[]; subtotal?: number; discount?: number };
 
 /** The order's address on the website: {orders_url}/{id}, only for an https URL and a safe id. */
@@ -477,7 +478,9 @@ export function readWholeOrder(json: unknown, now = new Date()): ExternalWholeOr
   return {
     updatedAt: new Date(at).toISOString(),
     ...(j.currency === "ALL" || j.currency === "EUR" ? { currency: j.currency } : {}),
-    customer: { name: textOf(c.name, 120), phone: textOf(c.phone, 40), city: textOf(c.city, 120), address: textOf(c.address, 300) },
+    customer: { name: textOf(c.name, 120), phone: textOf(c.phone, 40), city: textOf(c.city, 120), address: textOf(c.address, 300),
+      // A country code only (ISO, or the website's OTHER); anything else is not a country Agjenti keeps.
+      ...(c.country === null || typeof c.country === "string" ? { country: typeof c.country === "string" && /^([A-Z]{2}|OTHER)$/.test(c.country.trim()) ? c.country.trim() : null } : {}) },
     ...(j.note === null || typeof j.note === "string" ? { note: textOf(j.note, 1000) } : {}),
     lines,
     ...(subtotal !== undefined ? { subtotal } : {}), ...(discount !== undefined ? { discount } : {}),

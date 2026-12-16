@@ -40,8 +40,9 @@ export function CommunicationEditor({ agent, slug, action }: {
       {identity}<input type="hidden" name="mode" value="apply" />
       <label className="form-label agent-instructions">
         <span className="agent-editor-label">Udhëzimet</span>
-        <small>Çfarë është e veçantë për biznesin tënd: si punoni me klientët, çfarë t&apos;u kërkojë Agjenti, raste të veçanta. Toni dhe gjuha caktohen më poshtë te Mënyra e komunikimit; kur ia kalon stafit dhe çfarë bën kur nuk e di përgjigjen, te zgjedhjet poshtë kësaj faqeje; kontaktet dhe orari te Biznesi; çmimet dhe faktet te Njohuritë.</small>
-        <textarea className="field" name="instructions" rows={14} maxLength={8000} required defaultValue={agent.instructions} />
+        <small>Vetëm rregullat e veçanta të biznesit tënd, që nuk i mbulon asnjë cilësim. Bosh: Agjenti punon sipas cilësimeve. Toni, gjuha dhe kalimi te stafi caktohen te cilësimet; çmimet, orari dhe faktet te Njohuritë dhe Biznesi.</small>
+        <textarea className="field" name="instructions" rows={10} maxLength={8000} defaultValue={agent.instructions}
+          placeholder={"P.sh.\nNuk shesim online: klienti vjen te pika e shitjes.\nMos jep çmim të saktë riparimi pa e parë orën; jep vetëm çmimin orientues."} />
       </label>
       <fieldset className="agent-style">
         <legend>Mënyra e komunikimit</legend>

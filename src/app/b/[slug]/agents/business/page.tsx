@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getSessionUser, requireBusinessAccess } from "@/lib/tenant/access";
-import { PageHeading } from "@/components/dashboard/ui";
 import { AgentSpace } from "@/components/agents/agent-space";
 import { TopicTest } from "@/components/agents/topic-test";
 import { ProfileEditor } from "@/components/agents/profile-editor";
@@ -21,8 +20,7 @@ export default async function AgentBusinessPage({ params }: { params: Promise<{ 
   const businessId = access.business.id, base = `/b/${access.business.slug}`;
   const loaded = await loadBusinessProfile(businessId);
   return <>
-    <PageHeading title="Biznesi" hideTitle />
-    <AgentSpace test={<TopicTest slug={access.business.slug} businessId={businessId} businessName={access.business.name} userId={user.id} profileHref="" />}>
+    <AgentSpace heading={{ title: "Biznesi", hideTitle: true }} test={<TopicTest slug={access.business.slug} businessId={businessId} businessName={access.business.name} userId={user.id} profileHref="" />}>
       <ProfileEditor initial={loaded.profile} updatedAt={loaded.updatedAt} requestId={randomUUID()} timezone={loaded.timezone} suggestions={loaded.suggestions}
         settingsHref={`${base}/settings/business`} action={saveBusinessProfile.bind(null, access.business.slug)} />
       <ConfigurationHistory slug={access.business.slug} businessId={businessId} />

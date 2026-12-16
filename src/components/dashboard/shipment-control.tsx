@@ -77,11 +77,27 @@ export function ShipmentControl({ businessId, orderId, initial, couriers }: { bu
   const change = (set: (value: string) => void) => (value: string) => { set(value); setPreview(null); };
   return <div className="order-shipment">
     {state === "created" && shipment && <>
-      <p><strong>{shipment.trackingCode}</strong>{shipment.trackingUrl && <> · <a className="inline-link" href={shipment.trackingUrl} target="_blank" rel="noreferrer">{t("Gjurmo")}</a></>}</p>
-      <p className="muted-copy">{shipment.status?.label ?? t("Pa status ende")}{shipment.status?.at ? ` · ${when(shipment.status.at)}` : ""}
-        {shipment.cod > 0 ? ` · ${t("Mbledh")} ${shipment.cod}${shipment.currency ? ` ${shipment.currency}` : ""}` : ""}</p>
-      {shipment.events.length > 1 && <ul className="order-shipment-events">{shipment.events.slice(0, 8).map(e => <li key={`${e.at}-${e.statusId}-${e.label}`}>
-        <span>{e.label ?? e.statusId}</span><small>{when(e.at)}{e.notes ? ` · ${e.notes}` : ""}</small></li>)}</ul>}
+      <div className="order-shipment-summary">
+        <div>
+          <span className="order-shipment-label">{t("Kodi i pakos")}</span>
+          <strong>{shipment.trackingCode}</strong>
+          {shipment.trackingUrl && <a className="inline-link" href={shipment.trackingUrl} target="_blank" rel="noreferrer">{t("Gjurmo")}</a>}
+        </div>
+        <div>
+          <span className="order-shipment-label">{t("Gjendja")}</span>
+          <strong>{shipment.status?.label ?? t("Pa status ende")}</strong>
+          {shipment.status?.at && <small>{when(shipment.status.at)}</small>}
+        </div>
+        {shipment.cod > 0 && <div>
+          <span className="order-shipment-label">{t("Mbledh korrieri")}</span>
+          <strong>{shipment.cod}{shipment.currency ? ` ${shipment.currency}` : ""}</strong>
+        </div>}
+      </div>
+      {shipment.events.length > 1 && <details className="order-shipment-history">
+        <summary>{t("Rruga e pakos")} · {shipment.events.length}</summary>
+        <ol className="order-shipment-events">{shipment.events.slice(0, 8).map((e, i) => <li key={`${e.at}-${e.statusId}-${e.label}`} className={i === 0 ? "is-current" : undefined}>
+          <span>{e.label ?? e.statusId}</span><small>{when(e.at)}{e.notes ? ` · ${e.notes}` : ""}</small></li>)}</ol>
+      </details>}
       <div className="order-shipment-actions">
         <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => post({ action: "refresh" }, "Gjurmimi u rifreskua.")}>{t("Rifresko gjurmimin")}</button>
         {shipment.provider === "express24" && <a className="btn btn-ghost btn-small" href={`${url}/label`} target="_blank" rel="noreferrer">{t("Printo etiketën")}</a>}

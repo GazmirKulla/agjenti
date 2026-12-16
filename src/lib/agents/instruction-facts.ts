@@ -158,7 +158,7 @@ export async function applyInstructionSplit(businessId: string, userId: string,
   if (!agent || agent.id !== input.agentId) throw Error("Agjenti nuk u gjet. Rifresko faqen.");
   if (agent.updated_at !== input.updatedAt) throw Error("Udhëzimet ndryshuan ndërkohë. Kontrolloji përsëri.");
   let instructions = typeof input.instructions === "string" ? input.instructions.trim() : "";
-  if (instructions.length < 20 || instructions.length > 8000) throw Error("Udhëzimet e reja nuk janë të vlefshme. Kontrolloji përsëri.");
+  if (instructions.length > 8000) throw Error("Udhëzimet e reja nuk janë të vlefshme. Kontrolloji përsëri.");
   const facts = cleanFacts(input.facts);
   const current = await currentSettings(businessId, agent.communication);
   const choices = (Array.isArray(input.conflicts) ? input.conflicts : []).slice(0, 6) as Partial<ConflictChoice>[];

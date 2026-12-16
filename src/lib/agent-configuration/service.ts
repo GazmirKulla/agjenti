@@ -163,8 +163,8 @@ async function deleteKnowledge(businessId: string, request: Extract<Configuratio
 
 async function updateAgent(businessId: string, request: Extract<ConfigurationRequest, { type: "agent.update" }>, draft: Draft) {
   const agent = await targetAgent(businessId, request.id);
-  if (request.instructions !== undefined && (typeof request.instructions !== "string" || !request.instructions.trim() || request.instructions.length > 8000))
-    throw new ConfigurationError("Plotëso udhëzimet e agjentit (deri në 8000 karaktere).");
+  if (request.instructions !== undefined && (typeof request.instructions !== "string" || request.instructions.length > 8000))
+    throw new ConfigurationError("Udhëzimet e agjentit kanë deri në 8000 karaktere.");
   if (request.communication !== undefined && (!request.communication || typeof request.communication !== "object" || Array.isArray(request.communication)))
     throw new ConfigurationError("Mënyra e komunikimit nuk është e vlefshme.");
   let current: ReturnType<typeof parseCommunicationPolicy>;

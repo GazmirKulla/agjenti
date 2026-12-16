@@ -1,5 +1,5 @@
 import { withMissing, type Draft, type Entity } from "@/lib/business-intelligence/model";
-import { basicInstructions, initialInstructions } from "@/lib/onboarding/model";
+import { initialInstructions, isStarterInstructions } from "@/lib/onboarding/model";
 import { answersFor } from "./proposal";
 import { reviewDashboardProfile } from "./review";
 import { parseDashboardProfile } from "@/lib/dashboard/profile/service";
@@ -25,16 +25,15 @@ export function automaticSetup(draft: Draft, signals: DashboardSignals, baseline
   const prior = raw?.source === "manual" ? parseDashboardProfile(raw) : null;
   const answers = { ...answersFor(business.name, signals, contextDraft(draft)), onboardingMode: "sources" as const };
   const agents = (baseline.agents ?? []) as { id: string; is_active: boolean; instructions: string }[];
-  const starter = agents.find(agent => !agent.is_active && agent.instructions === basicInstructions(business.name));
+  const starter = agents.find(agent => !agent.is_active && isStarterInstructions(agent.instructions, business.name));
   const generated = agents.find(agent => agent.is_active && agent.id === generatedAgent?.id && agent.instructions === generatedAgent?.instructions);
   const eligible = agents.some(agent => agent.is_active) ? generated && agents.filter(agent => agent.is_active).length === 1 : starter || !agents.length;
   const excluded = draft.reviewPreferences?.excludedTargets.includes("agent") || (draft.reviewPreferences?.enabledModules && !draft.reviewPreferences.enabledModules.includes("agents"));
   const agent = !eligible || excluded ? null : {
     id: generated?.id ?? starter?.id ?? crypto.randomUUID(),
     expectedInstructions: generated?.instructions ?? starter?.instructions ?? null,
-    // Descriptions are source material, not user-confirmed commands. They are
-    // available through Knowledge; generated instructions contain platform rules.
-    instructions: initialInstructions({ ...answers, details: answers.details ? { ...answers.details, businessDescription: null } : undefined }),
+    // What the sources say about the business is Knowledge; the instructions keep only the owner's handoff wishes.
+    instructions: initialInstructions(answers),
   };
   return {
     profile: reviewDashboardProfile(draft, signals, prior?.source === "manual" ? prior : null),

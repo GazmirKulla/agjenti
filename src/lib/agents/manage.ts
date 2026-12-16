@@ -12,7 +12,7 @@ export async function prepareManagedAgent(businessId: string, input: Record<stri
   if (before && input.instructions !== undefined && input.instructions !== before.instructions)
     throw Error("Ndrysho udhëzimet te Agjenti → Si flet dhe kur thërret stafin; ruajtja zbatohet menjëherë dhe mund të rikthehet.");
   const values = { name: before?.name ?? "", instructions: before?.instructions ?? "", is_active: before?.is_active ?? false, ...input };
-  if (typeof values.name !== "string" || !values.name.trim() || values.name.length > 120 || typeof values.instructions !== "string" || !values.instructions.trim() || values.instructions.length > 8000 || typeof values.is_active !== "boolean") throw Error("Plotëso emrin, udhëzimet dhe gjendjen e agjentit.");
+  if (typeof values.name !== "string" || !values.name.trim() || values.name.length > 120 || typeof values.instructions !== "string" || values.instructions.length > 8000 || typeof values.is_active !== "boolean") throw Error("Plotëso emrin dhe gjendjen e agjentit; udhëzimet kanë deri në 8000 karaktere.");
   return { id: before?.id ?? randomUUID(), before: before ?? null,
     active: (loaded.data ?? []).filter(agent => agent.is_active).map(agent => agent.id),
     activeNames: (loaded.data ?? []).filter(agent => agent.is_active).map(agent => agent.name),

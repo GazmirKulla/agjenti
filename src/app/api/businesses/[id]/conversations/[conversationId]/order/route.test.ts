@@ -61,6 +61,16 @@ it("still takes the one-product body that app 0.3.10 sends", async () => {
   ]);
 });
 
+it("sends the delivery the staff confirmed, and none from the app that sends none", async () => {
+  const fulfillment = { methodId: variant, zoneId: null, paymentId: null, fee: 500, fields: { city: "Prishtinë", address: "Rr. 1" } };
+  await send({ lines: [{ productId: tee, quantity: 1 }], customer, note: "", requestKey: "key-delivery", fulfillment });
+  expect(m.rpc.mock.calls[0][1].p_fulfillment).toEqual(fulfillment);
+  await send({ lines: [{ productId: tee, quantity: 1 }], customer, note: "", requestKey: "key-no-delivery" });
+  expect(m.rpc.mock.calls[1][1].p_fulfillment).toBeNull();
+  const bad = await send({ lines: [{ productId: tee, quantity: 1 }], customer, note: "", requestKey: "key-bad-delivery", fulfillment: { methodId: "x" } });
+  expect(bad.status).toBe(400);
+});
+
 it("names the item whose error the database reports", async () => {
   m.rpc.mockResolvedValue({ data: null, error: { message: "selection_required:2" } });
   const response = await send({ lines: [{ productId: tee, quantity: 1 }, { productId: puzzle, quantity: 1 }], customer, requestKey: "key-missing-photo" });

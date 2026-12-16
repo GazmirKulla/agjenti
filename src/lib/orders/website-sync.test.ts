@@ -38,6 +38,15 @@ it("keeps the website's delivery, note, quantity, prices and total, with the val
     lines: [{ product_id: "p1", product_name: "Puzzle", quantity: 1, unit: 2200 }] });
 });
 
+it("keeps the delivery country the website gives, and the order's own when it gives none", () => {
+  expect(websiteOrderChanges(order(), whole({ customer: { name: "Ana", phone: null, city: "Tiranë", address: "Rr. Kavajës", country: "AL" } }), 2200, ids).changes)
+    .toEqual({ customer: { country: "AL" } });
+  const kosovo = order({ customer: { name: "Ana", phone: null, city: "Tiranë", address: "Rr. Kavajës", country: "AL" } });
+  expect(websiteOrderChanges(kosovo, whole({ customer: { name: "Ana", phone: null, city: "Prishtinë", address: "Rr. Kavajës", country: "XK" } }), 2200, ids).changes)
+    .toEqual({ customer: { city: "Prishtinë", country: "XK" } });
+  expect(websiteOrderChanges(kosovo, whole(), 2200, ids).changes).toEqual({});
+});
+
 it("keeps its own unit price when the website gives none, and an item for a product Agjenti lacks by its name", () => {
   const euro = websiteOrderChanges(order({ currency: "EUR", unit: undefined, order_items: [{ ...order().order_items[0], unit_amount: "25" }], total_amount: "25" }),
     whole({ currency: "EUR", lines: [{ productId: "ext-p1", variantId: "ext-v1", productName: "Puzzle", variantName: "A4", quantity: 1 }] }), 25, ids);

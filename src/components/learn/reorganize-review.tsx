@@ -60,7 +60,6 @@ function ReviewItemModal({ item, review, base, onClose, onSave }: {
     }
   }
   if (agent && instructions.trim() !== agent.instructions.trim()) {
-    valid &&= Boolean(instructions.trim());
     if (item.kind === "instructions") valid &&= text.title.trim().length >= 2 && text.body.trim().length >= 2 && !instructions.includes(item.instructions);
     choices.push({ kind: "instructions", id: agent.id, expected: agent.updatedAt, instructions,
       ...(item.kind === "instructions" && { fact: { id: factId, ...text } }) });

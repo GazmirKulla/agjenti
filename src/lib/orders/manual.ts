@@ -43,6 +43,8 @@ type OrderHeader = {
   discount?: OrderDiscount | null;
   /** The order's currency when it is not its products' own: one they each have their own price in (no conversion). */
   currency?: string | null;
+  /** The delivery the staff confirmed with its fee (manual-fulfillment quote); null: none, only the customer's city and address. */
+  fulfillment?: Record<string, unknown> | null;
 };
 
 export const MAX_ORDER_LINES = 10;
@@ -75,6 +77,12 @@ const errors: Record<string, [string, number]> = {
   mixed_currency: ["Të gjithë artikujt e porosisë duhet të kenë të njëjtën monedhë.", 400],
   price_currency: ["Ky artikull nuk ka çmim në monedhën e zgjedhur. Zgjidh monedhën e produktit ose vendos çmimin te webi/Produktet.", 409],
   invalid_discount: ["Ulja nuk vlen: duhet të jetë më e madhe se zero dhe jo më shumë se vlera e artikujve (përqindja deri në 100).", 400],
+  fulfillment_changed: ["Dërgesa ose tarifa ndryshoi te cilësimet. Llogarit përsëri tarifën.", 409],
+  fulfillment_fee_changed: ["Tarifa e dërgesës ndryshoi. Llogarit përsëri tarifën.", 409],
+  invalid_fulfillment: ["Dërgesa nuk është e vlefshme. Llogarit përsëri tarifën.", 400],
+  fulfillment_not_allowed: ["Një produkt i porosisë nuk dërgohet me këtë mënyrë dërgese.", 409],
+  delivery_details_required: ["Plotëso të dhënat e dërgesës që kërkon kjo mënyrë.", 400],
+  fulfillment_fee_currency: ["Kjo mënyrë dërgese nuk ka tarifë në monedhën e porosisë.", 409],
   discount_website: ["Kjo porosi i dërgohet webit të biznesit, i cili nuk ka deklaruar ende që pranon ulje: ulja nuk zbatohet këtu. Shënoje te shënimi ose zbatoje te webi.", 409],
 };
 
@@ -105,6 +113,7 @@ export async function createManualOrderLines(input: ManualOrderLinesInput): Prom
     p_note: input.note,
     p_request_key: input.requestKey,
     p_discount: input.discount ?? null,
+    p_fulfillment: input.fulfillment ?? null,
   });
   if (error || typeof data !== "string") return manualOrderError(error?.message, input.lines.length);
   return { orderId: data, orderNumber: await readOrderNumber(input.businessId, data) };

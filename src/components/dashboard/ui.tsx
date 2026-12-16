@@ -143,29 +143,29 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
     </span>
   );
 }
+// Albanian short months, written here: a browser without Albanian data would otherwise show the English ones ("Dec").
+const SHORT_MONTHS = ["jan", "shk", "mar", "pri", "maj", "qer", "korr", "gush", "sht", "tet", "nën", "dhj"];
+function tiranaParts(value: string, time: boolean) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric", month: "numeric", year: "numeric", timeZone: "Europe/Tirane",
+    ...(time ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const : {}),
+  }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find(p => p.type === type)?.value ?? "";
+  return { date: `${part("day")} ${SHORT_MONTHS[Number(part("month")) - 1]} ${part("year")}`, time: `${part("hour")}:${part("minute")}` };
+}
+/** A date in Tirana's time, the same on the server and in the browser; Albanian unless another locale is asked. */
 export function formatDate(value: string | null, locale = "sq-AL") {
-  return value
-    ? new Intl.DateTimeFormat(locale, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "Europe/Tirane",
-      }).format(new Date(value))
-    : "—";
+  if (!value) return "—";
+  if (locale.startsWith("sq")) return tiranaParts(value, false).date;
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Tirane" }).format(new Date(value));
 }
 /** Date and time in Tirana's time, the same on the server and in the browser (no hydration mismatch). */
 export function formatDateTime(value: string | null, locale = "sq-AL") {
-  return value
-    ? new Intl.DateTimeFormat(locale, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-        timeZone: "Europe/Tirane",
-      }).format(new Date(value))
-    : "—";
+  if (!value) return "—";
+  if (locale.startsWith("sq")) { const t = tiranaParts(value, true); return `${t.date}, ${t.time}`; }
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tirane",
+  }).format(new Date(value));
 }
 export function money(value: number | null, currency = "ALL") {
   return value == null

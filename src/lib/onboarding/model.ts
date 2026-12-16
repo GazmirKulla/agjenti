@@ -449,48 +449,26 @@ export function answerLabel(key: AnswerKey, value: string) {
   return options.find((option) => option[0] === value)?.[1] || value;
 }
 
-export function basicInstructions(name: string) {
+/** The text an earlier onboarding wrote into a new agent. Still recognised, so an untouched starter agent of an
+ * older business is set up like a new one; never written again. */
+function legacyStarterInstructions(name: string) {
   return `Je pjesë e ekipit të biznesit ${name} dhe flet në emër të tij. Përgjigju në gjuhën e klientit me ton miqësor dhe profesional. Përdor vetëm katalogun dhe njohuritë e biznesit. Mos shpik çmime, stok ose politika. Kur mungon informacioni, kërko ndihmën e stafit.`;
 }
 
+/** Whether an agent's instructions are still the starter ones, which onboarding may replace. */
+export function isStarterInstructions(instructions: string, name: string) {
+  return !instructions.trim() || instructions === legacyStarterInstructions(name);
+}
+
 /**
- * The instructions written at the end of onboarding: only what the owner said about the business, in their words.
- * Tone, language, length and emoji are communication settings; never inventing prices or stock is a platform rule;
- * what the agent does when it does not know, or with an unhappy customer, is a behaviour setting; what it can do
- * comes from the modules. None of these is repeated here, so the text never contradicts a setting.
+ * The instructions written at the end of onboarding: only how the owner said the agent hands a conversation to
+ * the staff, in their words. Everything else the owner told us is elsewhere: the description, the offer, the
+ * process and the common questions are Knowledge (profile topics); tone, language, length and emoji are
+ * communication settings; never inventing prices or stock is a platform rule; what the agent can do comes from
+ * the modules. None of these is repeated here, so the text never contradicts a setting. Empty is valid.
  */
 export function initialInstructions(a: Answers) {
-  const field = a.businessType && a.businessType !== "other" ? answerLabel("businessType", a.businessType) : "";
-  const offer = a.offeringTypes
-    .map((key) => answerLabel("productType", key))
-    .join(", ");
-  return [
-    `Je pjesë e ekipit të biznesit ${a.name} dhe flet në emër të tij.${field ? ` Fusha: ${field}.` : ""}`,
-    a.details?.businessDescription
-      ? `Përshkrimi i konfirmuar i biznesit: ${a.details.businessDescription}`
-      : "",
-    a.details?.categoryDescription
-      ? `Veprimtaria e përshkruar nga biznesi: ${a.details.categoryDescription}`
-      : "",
-    a.details?.catalogContext
-      ? `Organizimi i katalogëve i konfirmuar nga biznesi: ${a.details.catalogContext}`
-      : "",
-    a.details?.offeringsSummary?.length
-      ? `Përmbledhja e ofertës e konfirmuar nga biznesi: ${a.details.offeringsSummary.join("; ")}.`
-      : "",
-    a.details?.customerQuestions
-      ? `Pyetjet e klientëve dhe përgjigjet e konfirmuara: ${a.details.customerQuestions}`
-      : "",
-    a.details?.customerProcess
-      ? `Procesi i përshkruar nga biznesi: ${a.details.customerProcess}`
-      : "",
-    a.details?.handoffRules
-      ? `Preferencat e konfirmuara për ndihmën dhe kalimin te stafi: ${a.details.handoffRules}`
-      : "",
-    offer ? `Oferta e biznesit: ${offer}.` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  return a.details?.handoffRules ? `Kur ia kalon bisedën stafit: ${a.details.handoffRules}` : "";
 }
 
 export function recommendations(a: Answers) {

@@ -6,7 +6,7 @@ import { persistGeneratedProfile } from "@/lib/dashboard/profile/service";
 import { connectedToAnotherBusiness } from "@/lib/instagram/account-rules";
 import { emptyDetails } from "./audio-fields";
 import { businessCategories } from "./categories";
-import { basicInstructions, emptyAnswers } from "./model";
+import { emptyAnswers } from "./model";
 
   const publicTypes = new Set<string>(businessCategories.map(([id]) => id));
 const starterCapabilities = {
@@ -111,7 +111,8 @@ export async function createStarterWorkspace(
     const { data, error } = await db.rpc("complete_business_onboarding", {
       p_user_id: userId,
       p_answers: answers,
-      p_instructions: basicInstructions(answers.name),
+      // Empty: the business has no special rules yet; the agent works from its settings.
+      p_instructions: "",
     });
     if (error) {
       console.error("[onboarding complete]", error.code);
