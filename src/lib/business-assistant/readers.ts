@@ -11,7 +11,7 @@ import { loadAttention } from "./attention";
 import { detectorLabels, isDetector } from "./attention-model";
 import { countsText, LABEL_TEXT, subjectText } from "./experience-labels";
 import { proactiveOperations } from "./proactive-actions";
-import { loadFindings } from "./attention-findings-service";
+import { loadFindings, type FindingSupporters } from "./attention-findings-service";
 import { fromRow, READING_TTL_HOURS } from "./attention-understanding-service";
 import { readStoredOutcomes } from "./action-outcomes-service";
 import { loadLearning } from "./learning-service";
@@ -108,15 +108,30 @@ const followUps: Reader<Record<string, never>> = {
   },
 };
 
+/** Distinct customers across findings' supporters, or null when any finding's supporters are not all known. */
+export function distinctSupporters(lists: readonly (readonly string[] | null)[]): number | null {
+  if (lists.some(list => list === null)) return null;
+  return new Set(lists.flatMap(list => list!)).size;
+}
+
 const discoveries: Reader<{ status?: "observed" | "unobserved" | "not_observed" }> = {
   kind: "discovery", module: READER_CONTRACTS.discovery.module, authorize: "owner", args: READER_CONTRACTS.discovery.args, about: READER_CONTRACTS.discovery.about,
   async read(scope, args) {
-    const view = await loadFindings(scope.slug, scope.request);
+    const supporters: FindingSupporters = new Map();
+    const view = await loadFindings(scope.slug, scope.request, undefined, supporters);
     if (!view.enabled) return off("switched_off", "attention_findings");
     const run = view.latestRun;
     const facts: Fact[] = run ? [{ class: "verified", standing: run.status === "failed" ? "incomplete" : "current", at: run.finishedAt,
       values: { latestRun: run.status, window: run.window, customersRead: run.customers } }] : [];
-    for (const f of view.findings.filter(f => !args.status || f.status === args.status)) {
+    const listed = view.findings.filter(f => !args.status || f.status === args.status);
+    // Customers across findings, each once: the findings' support counts can share customers, so they are never added.
+    // Counted here from the stored identities; only the number reaches the model, and only when every listed finding
+    // names all its supporters.
+    const across = listed.length > 1 ? distinctSupporters(listed.map(f => supporters.get(f.id) ?? null)) : null;
+    if (across !== null) facts.push({ class: "ai_interpretation", standing: "current", at: null, values: { customersAcrossFindings: {
+      distinct: across, findings: listed.length, sumOfSupport: listed.reduce((n, f) => n + f.support.customers, 0),
+      basis: "Customers cited by each finding's latest reading, each counted once across these findings; readings can cover different windows, so there is no shared denominator." } } });
+    for (const f of listed) {
       const cite: Citation = { type: "finding", id: f.id, label: dated(f.level === "hypothesis" ? "Hipotezë nga bisedat" : "Zbulim nga bisedat", f.newestSupportAt), href: home(scope.slug) };
       facts.push({ class: f.level === "hypothesis" ? "hypothesis" : "recurring_observation", standing: f.status === "observed" ? "current" : "stale",
         at: f.newestSupportAt, text: cut(f.statement, TEXT), cite, values: {
@@ -287,9 +302,9 @@ const analytics: Reader<AnalyticsArgs> = {
   kind: "analytics", module: READER_CONTRACTS.analytics.module, authorize: "operation", args: READER_CONTRACTS.analytics.args as z.ZodType<AnalyticsArgs>, about: READER_CONTRACTS.analytics.about,
   moduleFor: args => { const def = METRICS[args.metric as MetricKey]; return isAvailable(def) ? def.module : null; },
   describe: access => ({ metrics: Object.fromEntries(Object.entries(METRICS).map(([key, def]) => [key, isAvailable(def)
-    ? { about: def.about, unit: def.unit, groupBy: def.dimensions, filters: def.filters, ...(def.evidence === "ai_reading" ? { evidence: "ai_reading" } : {}), ...(RECORDED_AFTER_BUSINESS.has(key as MetricKey) ? { history: "starts_after_business" } : {}),
+    ? { label: def.label, about: def.about, unit: def.unit, groupBy: def.dimensions, filters: def.filters, ...(def.evidence === "ai_reading" ? { evidence: "ai_reading" } : {}), ...(RECORDED_AFTER_BUSINESS.has(key as MetricKey) ? { history: "starts_after_business" } : {}),
       ...(access.modules.includes(def.module) ? {} : { off: "module_off" }) }
-    : { about: def.about, unavailable: "not_recorded" }])),
+    : { label: def.label, about: def.about, unavailable: "not_recorded" }])),
     periods: "today, yesterday, this_week and last_week (Monday to Sunday), this_month, last_month, last_n_days with days (the last N days including today), range with from and to (dates, both included); all in the business time zone; a period in progress counts up to now",
     compare: "previous_period: the whole period before; previous_elapsed: the same elapsed part of the period before (this month so far against the same days of last month)" }),
   async read(scope, args) {

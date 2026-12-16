@@ -30,6 +30,13 @@ describe("composed presentation reason", () => {
     expect(stored(over)).toBe(over);
   });
 
+  it("records message_longer when the message stayed the answer for its length, never with replaced", () => {
+    expect(composedReason(undefined, 0, null, { message: 3998, narrative: 699 })).toBe("message_longer:3998:699");
+    const longest = composedReason(`completed:${48}:fallback`, 0, null, { message: 12000, narrative: 99999 })!;
+    expect(longest.length).toBeLessThanOrEqual(80);
+    expect(stored(longest)).toBe(longest);
+  });
+
   it("holds digits and codes only, whatever the language of the answer", () => {
     for (const reason of [composedReason(undefined, 0, { message: "ë".repeat(40).length, prose: "顧客".length }), composedReason("completed:1", 2, null)])
       expect(reason).toMatch(/^[a-z_]+(?::[a-z_0-9]+)*$/);

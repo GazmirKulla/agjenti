@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * F-A … F-D (docs/research/business-assistant-analytical-completeness-plan.md §4): the four analytical cases through the
@@ -68,7 +68,8 @@ vi.mock("@/lib/couriers/shipments", () => ({ readShipment: async () => null }));
 
 import { planRequest, MAX_SEARCHES } from "./service";
 import { blockCaption } from "./blocks";
-import { markersIn, ungroundedNumbers } from "./analytical-acceptance.fixture";
+import { markersIn, planGaps, rawMetricKeys, ungroundedNumbers } from "./analytical-acceptance.fixture";
+import { METRICS } from "./analytics/catalog";
 import type { Access } from "./ticket";
 
 const request = new Request("https://agjenti.app/api/business-assistant?slug=biz");
@@ -227,9 +228,13 @@ describe("F-B: how customer questions relate to the best-selling products", () =
 });
 
 describe("F-C: a seven-day plan with evidence, priority and a measurable outcome", () => {
+  // The model's input carries the clock (read times); the number check treats every digit run in it as evidence, so an
+  // unpinned clock at minute or second 37 grounded the proposed target "37" and the check flaked. Only Date is faked.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-16T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
   const plan = (facts: NonNullable<Result["facts"]>) => Array.from({ length: 7 }, (_, d) => {
     const f = facts.filter(x => x.cite)[d % facts.filter(x => x.cite).length];
-    return `Day ${d + 1} — priority ${d < 3 ? "high" : "medium"}: act on "${f.text?.slice(0, 60) ?? "the reading"}" [${f.cite}]. Outcome: questions.customers and orders.count over the next 7 days; target 37 more orders (a proposal, not an observed value).`;
+    return `Day ${d + 1} — priority ${d < 3 ? "high" : "medium"}: act on "${f.text?.slice(0, 60) ?? "the reading"}" [${f.cite}]. Outcome: ${METRICS["orders.count"].label} over the next 7 days; target 37 more orders (a proposal, not an observed value).`;
   });
   const reads = () => {
     m.analytics["orders.count"] = rpc(57, null);
@@ -248,6 +253,57 @@ describe("F-C: a seven-day plan with evidence, priority and a measurable outcome
     // Undeclared, the target is flagged: an observed and a proposed number are not confused. (Limit of a format check:
     // a small number that also occurs inside a date of the evidence would pass; see the implementation report.)
     expect(ungroundedNumbers(result.message.split("\n\nBurimet")[0], lastInput(), [1, 2, 3, 4, 5, 6, 7])).toEqual(expect.arrayContaining(["37"]));
+  });
+
+  const words = { day: (d: number) => `Day ${d} `, priority: "priority", outcome: "Outcome:" };
+  const keys = Object.keys(METRICS);
+
+  it("the complete deliverable: seven days, each with a priority, resolved evidence and an outcome named by its label", async () => {
+    reads().mockImplementationOnce(answer(facts => ({ message: plan(facts).join("\n") })));
+    const result = await planRequest(access(), "Prepare a concrete seven-day plan to raise sales, with evidence, priority and how we measure each action.", []);
+    const shown = blockCaption(result.message, result.blocks ?? []);
+    expect(planGaps(shown, 7, words)).toEqual([]);
+    expect(rawMetricKeys(shown, keys)).toEqual([]);
+    // The degraded answers fail the same checks: the production narrative (no plan) and outcomes named by key.
+    const production = "Baseline for 1–16 December: 78 units ordered. Compare orders.count, items.units, products.requested and products.presented.";
+    expect(planGaps(production, 7, words)).toHaveLength(7);
+    expect(rawMetricKeys(production, keys)).toEqual(["orders.count", "items.units", "products.presented", "products.requested"]);
+  });
+
+  it("the planner is told what a plan reads and how outcomes are named, and the catalog carries each metric's label", async () => {
+    reads().mockImplementationOnce(answer(facts => ({ message: plan(facts).join("\n") })));
+    await planRequest(access(), "Prepare a concrete seven-day plan to raise sales.", []);
+    const instructions = String(m.model.mock.calls[0][0].instructions);
+    expect(instructions).toContain("a plan or recommendations also reads what its actions rest on");
+    expect(instructions).toContain("only what the objective needs, within searchesLeft");
+    expect(instructions).toContain("promise customers a delivery time, price or availability only as the configuration or records read support it");
+    expect(instructions).toContain("never with their keys or codes");
+    const metrics = inputOf(0).readers!.find(r => r.kind === "analytics")!.metrics!;
+    expect(metrics["orders.count"]).toMatchObject({ label: METRICS["orders.count"].label });
+    expect(metrics["payments.collected"]).toMatchObject({ label: METRICS["payments.collected"].label, unavailable: "not_recorded" });
+    expect(MAX_SEARCHES).toBe(3); // the budget is unchanged
+  });
+
+  it("production shape (replaced:3998:351): one source read, a thin narrative over a long uncited plan; the plan stays the answer", async () => {
+    m.analytics["orders.count"] = rpc(59, null);
+    const long = (facts: NonNullable<Result["facts"]>) => { void facts; const lines = Array.from({ length: 7 }, (_, d) =>
+      `Day ${d + 1} — priority ${d < 3 ? "high" : "medium"}: an action. Outcome: ${METRICS["orders.count"].label}.`).join("\n");
+      return (lines + "\nDetails:").padEnd(3997, " Detail of the action and why it comes first.") + "."; };
+    m.model.mockResolvedValueOnce(search("analytics", { metric: "orders.count", period: "this_month" }))
+      .mockImplementationOnce(answer((facts, input) => ({ message: long(facts), presentation: { root: "root", components: [
+        { id: "root", type: "stack", direction: "vertical", children: ["intro", "total", "closing"] },
+        { id: "intro", type: "prose", text: "Baseline for the period: the orders placed so far. A baseline for comparison, not proof of causation." },
+        { id: "total", type: "metric", data: input.presentation!.datasets[0].id, delta: false, adjust: null },
+        { id: "closing", type: "prose", text: "Compare the orders at the end of the week." }] } })));
+    const result = await planRequest(access(), "Prepare a concrete seven-day plan to raise sales, with evidence, priority and how we measure each action.", []);
+    expect(m.model).toHaveBeenCalledTimes(2); // no extra model call to compare meaning
+    const [event] = presentationEvents();
+    expect(event.reason).toMatch(/^message_longer:3998:\d+$/);
+    const shown = blockCaption(result.message, result.blocks ?? []);
+    expect(shown).toHaveLength(3998); // whole, never cut
+    expect(planGaps(shown, 7, { ...words, outcome: "Outcome:" }).filter(g => g.startsWith("day_") || g.startsWith("priority_") || g.startsWith("outcome_"))).toEqual([]);
+    // What the scripted plan lacks is still visible to the checks: it cited nothing, so every day lacks evidence.
+    expect(planGaps(shown, 7, words).filter(g => g.startsWith("evidence_"))).toHaveLength(7);
   });
 
   it("a message over 3,998 is refused once with its exact limit and repaired: one extra model call, as today", async () => {

@@ -72,7 +72,7 @@ export type ReaderSwitches = Record<ReaderSwitch, boolean> | null;
 export const READER_CONTRACTS = {
   follow_up: { module: "inbox", about: "What needs the owner's attention now, as the Home follow-ups show it: waiting customers, stalled orders, unanswered questions, drafts to review; each with since when.",
     args: z.strictObject({}) },
-  discovery: { switch: "attention_findings", module: "inbox", about: "Recurring patterns and hypotheses found across customer conversations by the discovery runs, with how many customers support or contradict each, the window read, and whether the latest run still saw it. AI findings, not statistics.",
+  discovery: { switch: "attention_findings", module: "inbox", about: "Recurring patterns and hypotheses found across customer conversations by the discovery runs, with how many customers support or contradict each, the window read, and whether the latest run still saw it. AI findings, not statistics. Findings can share customers: never add their support counts; customersAcrossFindings, when given, counts each customer once.",
     args: z.strictObject({ status: z.enum(["observed", "unobserved", "not_observed"]).optional() }) },
   understanding: { switch: "attention_understanding", module: "inbox", about: "The stored AI readings of follow-up cases (what the case needs and why, or what evidence is missing): this person's own and the business's automatic ones, newest per case; optionally for one conversation id.",
     args: z.strictObject({ conversation_id: optionalUuid }) },

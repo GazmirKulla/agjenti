@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Step 1a readers: authorization comes from the route's session and the panel's own checks, never from arguments;
@@ -68,7 +68,7 @@ it("authorizes through the route's own request and slug, as the panel does, neve
   m.loadFindings.mockResolvedValue({ enabled: true, canRate: true, latestRun: null, findings: [] });
   await runReader(access(), "discovery", {}, newReaderTurn());
   expect(m.ownerAccess).toHaveBeenCalledWith("zana", request);
-  expect(m.loadFindings).toHaveBeenCalledWith("zana", request);
+  expect(m.loadFindings).toHaveBeenCalledWith("zana", request, undefined, expect.any(Map));
 });
 
 it("refuses when the membership is gone, the person is not allowed, or the slug names another business", async () => {
@@ -132,6 +132,40 @@ it("keeps what a finding is: a hypothesis or a pattern from AI, with its support
   const classes = result.facts!.map(f => [f.class, f.standing]);
   expect(classes).toEqual([["verified", "current"], ["recurring_observation", "current"], ["customer_declared", "current"], ["hypothesis", "stale"], ["customer_declared", "current"]]);
   expect(result.facts![1].values).toMatchObject({ support: { customers: 4, ofCustomers: 30, contradicting: 1 } });
+});
+
+describe("customers across findings (P1.3: three findings of 3, 4 and 3 customers were described as ten; seven were distinct)", () => {
+  const A = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const findings = [finding({ id: "f1", support: { customers: 3, of: 46, contradicting: 0, unrelated: 0, allRuns: 3, timesObserved: 1 } }),
+    finding({ id: "f2", support: { customers: 4, of: 46, contradicting: 0, unrelated: 0, allRuns: 4, timesObserved: 1 } }),
+    finding({ id: "f3", status: "not_observed", support: { customers: 3, of: 23, contradicting: 0, unrelated: 0, allRuns: 3, timesObserved: 1 } })];
+  const load = (lists: Record<string, string[] | null>) => m.loadFindings.mockImplementation(async (_s: string, _r: unknown, _n: unknown, out?: Map<string, string[] | null>) => {
+    for (const [id, list] of Object.entries(lists)) out?.set(id, list);
+    return { enabled: true, canRate: true, latestRun: null, findings };
+  });
+  const across = (facts: { values?: Record<string, unknown> }[]) => facts.find(f => f.values && "customersAcrossFindings" in f.values)?.values?.customersAcrossFindings;
+
+  it("counts overlapping supporters once, and sends only the number", async () => {
+    load({ f1: [A(1), A(2), A(3)], f2: [A(2), A(3), A(4), A(5)], f3: [A(5), A(6), A(7)] });
+    const result = await runReader(access(), "discovery", {}, newReaderTurn());
+    expect(across(result.facts!)).toMatchObject({ distinct: 7, findings: 3, sumOfSupport: 10 });
+    expect(result.facts!.find(f => f.values && "customersAcrossFindings" in f.values)).toMatchObject({ class: "ai_interpretation" });
+    expect(JSON.stringify(result.facts)).not.toContain(A(1).slice(0, 23));
+  });
+
+  it("gives no distinct count when any finding's supporters are not all known, nor for one finding", async () => {
+    load({ f1: [A(1)], f2: null, f3: [A(3)] });
+    expect(across((await runReader(access(), "discovery", {}, newReaderTurn())).facts!)).toBeUndefined();
+    load({ f1: [A(1)], f2: [A(2)] }); // f3 never reported: unknown, not empty
+    expect(across((await runReader(access(), "discovery", {}, newReaderTurn())).facts!)).toBeUndefined();
+    load({ f1: [A(1), A(2)], f2: [A(2)], f3: [A(9)] });
+    expect(across((await runReader(access(), "discovery", { status: "not_observed" }, newReaderTurn())).facts!)).toBeUndefined();
+  });
+
+  it("counts across the findings the search asked for only", async () => {
+    load({ f1: [A(1), A(2), A(3)], f2: [A(2), A(3), A(4), A(5)], f3: [A(5), A(6), A(7)] });
+    expect(across((await runReader(access(), "discovery", { status: "observed" }, newReaderTurn())).facts!)).toMatchObject({ distinct: 5, findings: 2, sumOfSupport: 7 });
+  });
 });
 
 it("returns text that tries to instruct the planner as quoted data with its class, never as anything else", async () => {
