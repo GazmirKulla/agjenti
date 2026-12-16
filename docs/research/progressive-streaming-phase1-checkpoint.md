@@ -34,7 +34,7 @@ plus docs commits and the D1 commit (T-SSE-6 reworded, `streaming-durability.bas
 | D1 | `begun` = the request is durably recorded (end of a successful `begin`), not a new execution | **approved**; contract §13.2 |
 | A1 | Next request-scoped stores usable after the `Response` is returned | open → M1 local standalone test (report §11) |
 | R | Response Contract Reliability workstream verified and integrated | **done locally**: independent review (CONDITIONAL GO) → corrections `c49cd3e8` verified → fast-forwarded into local `main` (backup `backup/main-cc572e0e-before-response-contract`); integration record `business-assistant-response-contract-integration.md` on `main`. Not pushed or deployed |
-| V | Does a Vercel project still build `main`? Production is Coolify (report §13) | **read 2026-12-16**: the signed-in Vercel account (team `rental-klei`) has no agjenti project; other accounts were not checked. The `vercel.json` crons run as Coolify scheduled tasks, except `courier-tracking`, which has none |
+| V | Does a Vercel project still build `main`? Production is Coolify (report §13) | **read 2026-12-16**: the signed-in Vercel account (team `rental-klei`) has no agjenti project; other accounts were not checked. The `vercel.json` crons run as Coolify scheduled tasks; `courier-tracking` runs hourly from pg_cron (`agjenti-courier-tracking`, by design: `pgCronJobs`), so it needs none. A duplicate `learning-reflection` task was deleted 2026-12-16 |
 
 ## 3. Next step
 
