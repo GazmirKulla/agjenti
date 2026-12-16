@@ -15,7 +15,7 @@ import { productImage } from "@/lib/products/photo-link";
 import { customerPriceText, priceMode } from "@/lib/products/pricing";
 
 /** The parts of a reader's output this needs (readers.ts ReaderOutput), kept structural so readers.ts imports nothing back. */
-type Fact = { class: string; at: string | null; values?: Record<string, unknown>; cite?: { type: string; id: string; label: string } };
+type Fact = { class: string; standing?: string; at: string | null; text?: string; values?: Record<string, unknown>; cite?: { type: string; id: string; label: string } };
 /** datasets: a reader that builds its own protocol datasets (analytics) hands them in by id; the others are built here from facts. */
 type Output = { status: string; complete: boolean; facts: Fact[]; datasets?: Record<string, Dataset>; media?: { image?: string } };
 
@@ -89,16 +89,29 @@ function followUpDatasets(out: Output, businessId: string, timezone?: string): R
   return { follow_ups: { shape: "distribution", provenance: provenance("follow_up", businessId, !out.complete, timezone), label: "Punët për t’u ndjekur sipas llojit", parts } };
 }
 
+/** Findings offered as cards, in the reader's order (safety first, then still observed, then newest); within LIMITS.datasets. */
+const FINDINGS_OFFERED = 4;
+/** A dataset label (≤ 200): the finding's kind and date as the reader cites it, then what was found. A statement that
+ * does not fit ends with "…", so a shortened one is never read as the whole finding. */
+function findingLabel(f: Output["facts"][number]) {
+  const statement = str(f.text);
+  if (!statement) return `${f.cite!.label} · klientët e lexuar`;
+  const label = `${f.cite!.label}: ${statement}`;
+  return label.length <= 200 ? label : `${label.slice(0, 199).trimEnd()}…`;
+}
+
 function discoveryDatasets(out: Output, businessId: string, timezone?: string): Record<string, Dataset> {
   const data: Record<string, Dataset> = {};
-  const findings = out.facts.filter(f => f.cite?.type === "finding" && f.values?.support).slice(0, 2);
+  const findings = out.facts.filter(f => f.cite?.type === "finding" && f.values?.support).slice(0, FINDINGS_OFFERED);
   findings.forEach((f, i) => {
     const s = f.values!.support as { customers?: unknown; ofCustomers?: unknown; contradicting?: unknown };
     const supports = num(s.customers) ?? 0, contradicting = num(s.contradicting) ?? 0, of = num(s.ofCustomers) ?? 0;
     const rest = Math.max(0, of - supports - contradicting);
     if (!of) return;
-    data[`finding${i + 1}_support`] = { shape: "distribution", provenance: provenance("discovery", businessId, !out.complete, timezone),
-      label: `${f.cite!.label} · klientët e lexuar`,
+    // Who supports a finding is the discovery run's reading of the conversations: AI interpretation, never a verified record.
+    data[`finding${i + 1}_support`] = { shape: "distribution", provenance: { ...provenance("discovery", businessId, !out.complete, timezone), evidence: "ai_interpretation" },
+      label: findingLabel(f),
+      note: `Klientë të lexuar: ${of}.${f.standing === "stale" ? " Nuk u pa në leximin e fundit." : ""}`,
       parts: ([{ key: "supports", label: "E mbështesin", tone: "success", value: supports }, { key: "contradicts", label: "E kundërshtojnë", tone: "danger", value: contradicting },
         { key: "other", label: "Të tjerë", tone: "muted", value: rest }] as const).map(part => ({ ...part })).filter(part => part.value > 0) };
   });

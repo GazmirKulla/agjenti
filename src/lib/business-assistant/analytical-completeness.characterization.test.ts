@@ -33,7 +33,7 @@ const findings = [
   { id: "f3", statement: "Customers may hesitate because product photos do not show the finished result.", hypothesis: true, supports: 4, of: 40, contradicting: 0 },
 ];
 
-describe("Case A/D: discoveries — the evidence is complete, its presentation is not", () => {
+describe("Case A/D: discoveries — the evidence the model reads, and the cards it may show", () => {
   const out = discoveryOutput(findings);
 
   it("gives the model every finding with its statement, class, support and quotes (what made Case D work)", () => {
@@ -44,17 +44,48 @@ describe("Case A/D: discoveries — the evidence is complete, its presentation i
     expect(stated[2].values).toMatchObject({ wouldContradict: expect.any(String), test: expect.any(String) });
   });
 
-  it("offers a card for the first two findings only, titled by a generic dated label rather than what was found", () => {
+  it("S1: offers a card per finding (up to four) titled with what was found, its kind, and AI evidence", () => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("discovery", out, BUSINESS, offer);
-    expect(Object.keys(offer)).toEqual(["finding1_support", "finding2_support"]);
+    expect(Object.keys(offer)).toEqual(["finding1_support", "finding2_support", "finding3_support"]);
     const described = describeOffer(offer);
-    for (const d of described) {
-      expect(d.label).toMatch(/^Zbulim nga bisedat · .* · klientët e lexuar$/);
-      for (const f of findings) expect(d.label).not.toContain(f.statement);
-    }
-    // The hypothesis (third) has no card: a request for three obstacles can show two, both labelled alike.
-    expect(JSON.stringify(described)).not.toContain("Hipotezë");
+    expect(described.map(d => d.label)).toEqual([
+      `Zbulim nga bisedat · 14 dhjetor 2026: ${findings[0].statement}`,
+      `Zbulim nga bisedat · 14 dhjetor 2026: ${findings[1].statement}`,
+      `Hipotezë nga bisedat · 14 dhjetor 2026: ${findings[2].statement}`]);
+    // Who supports a finding is the run's reading: never offered or shown as a verified record.
+    for (const d of described) expect(d.evidence).toBe("ai_interpretation");
+    for (const d of Object.values(offer)) expect(d).toMatchObject({ provenance: { businessId: BUSINESS, partial: false }, note: "Klientë të lexuar: 40." });
+    // Support and contradiction counts are kept as parts.
+    expect(offer.finding2_support).toMatchObject({ parts: [{ key: "supports", value: 6 }, { key: "contradicts", value: 2 }, { key: "other", value: 32 }] });
+  });
+
+  it("S1: more findings than cards, a long statement, a stale finding, an incomplete run, and a nearly full offer", () => {
+    const many = [...findings, ...[4, 5].map(n => ({ id: `f${n}`, statement: `Finding ${n} `.padEnd(280, "ë"), supports: 2, of: 40, contradicting: 0 }))];
+    const read = discoveryOutput(many);
+    read.facts.find(f => f.cite?.id === "f2")!.standing = "stale";
+    read.complete = false;
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("discovery", read, BUSINESS, offer);
+    expect(Object.keys(offer)).toHaveLength(4); // the fifth is not offered; its evidence still reaches the model
+    expect(read.facts.filter(f => f.cite?.type === "finding")).toHaveLength(5);
+    const long = offer.finding4_support as Extract<Dataset, { shape: "distribution" }>;
+    expect(long.label.length).toBeLessThanOrEqual(200);
+    expect(long.label.endsWith("…")).toBe(true); // shortened, and visibly so
+    expect(offer.finding2_support).toMatchObject({ note: "Klientë të lexuar: 40. Nuk u pa në leximin e fundit." });
+    expect(Object.values(offer).every(d => d.provenance.partial)).toBe(true);
+    // Within the turn's shared limit (8 datasets): an offer with 6 already takes two findings.
+    const full: Record<string, Dataset> = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`other${i}`, { ...offer.finding1_support }]));
+    collectDatasets("discovery", discoveryOutput(many), BUSINESS, full);
+    expect(Object.keys(full).filter(k => k.startsWith("finding"))).toEqual(["finding1_support", "finding2_support"]);
+  });
+
+  it("S1: a run with fewer findings than asked offers what exists, nothing invented", () => {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("discovery", discoveryOutput(findings.slice(0, 1)), BUSINESS, offer);
+    expect(Object.keys(offer)).toEqual(["finding1_support"]);
+    collectDatasets("discovery", { status: "switched_off", complete: false, facts: [] }, BUSINESS, offer);
+    expect(Object.keys(offer)).toEqual(["finding1_support"]);
   });
 });
 
