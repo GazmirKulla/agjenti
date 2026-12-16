@@ -1753,3 +1753,10 @@ ol.order-preview-list > .order-preview-item::before { counter-increment: preview
 @media (max-width: 760px) { .order-preview-columns { grid-template-columns: minmax(0, 1fr); } }
 .product-process-line { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: var(--ui-text); line-height: 1.5; }
 .product-process-line > span[aria-hidden] { flex: none; color: var(--success); }
+
+/* Çmimi and Gjendja in the product form: an amount always sits beside its currency. */
+.product-price-other { grid-template-columns: 1fr 1fr auto; }
+.product-price-other .btn { height: var(--ui-control-h); }
+.product-price-add { justify-self: start; font-size: var(--ui-text-sm); font-weight: 600; color: var(--accent); }
+.product-price-readonly { font-size: var(--ui-text); font-weight: 600; }
+.product-stock-unique { display: flex; align-items: center; gap: 8px; min-height: var(--ui-control-h); font-size: var(--ui-text); }
