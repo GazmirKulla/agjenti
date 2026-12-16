@@ -274,7 +274,7 @@ type Planning = {
  * How the answer may compose the offered datasets. Kept short and in the request, not the cached instructions: it is
  * sent only on attempts that offer datasets.
  */
-const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read: a value over time (series) reads best as a chart; a ranking as ranked bars (plot) or, with several fields, a table; two to four records compared on the same fields as a comparison; parts of a whole as a status; several related totals as metrics side by side; an order's path as a timeline; secondary detail in a collapsed section. "
+export const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read: a value over time (series) reads best as a chart; a ranking as ranked bars (plot) or, with several fields, a table; two to four records compared on the same fields as a comparison; parts of a whole as a status; several related totals as metrics side by side; an order's path as a timeline; secondary detail in a collapsed section. "
   + "Parts whose split is exclusive may be a donut (slices with shares); parts that overlap have no total: show them as a status or ranking and never as one whole. "
   + "Records of products, customers or orders can be entity cards: a collection (carousel to browse a few with photos, grid for many, list when compact) or one record in detail (entity) when the question is about that record. "
   + "A checklist shows defined steps and progress how many are done; a suggestion is not a step, and nothing is done unless the data marks it done. A diagram's origin says whether it is the business's published process or only an illustration: say which. "
@@ -282,7 +282,7 @@ const PRESENTATION_GUIDE = "Choose the form from the shape of the data you read:
   + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
-  + "A composed surface replaces your message: its prose components are the whole answer the owner reads and keeps (every explanation, caveat and cite marker), in reading order around the data they explain; message stays the plain answer used if the surface cannot be shown. "
+  + "A composed surface replaces your message only when its prose components carry everything the message says (every explanation, caveat, cite and quote marker), in reading order around the data they explain; otherwise the message is shown with the surface under it. message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows. "
   + "A calculation dataset is shown with a calculator (the owner changes its editable inputs; its formula is the server's), a form dataset with a form (the owner fills it, then sees the change before confirming): place them only when offered, next to the prose that explains them, and never present a hypothetical result as the business's figure.";
 

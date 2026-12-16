@@ -142,14 +142,14 @@ export const METRICS = {
   },
   "questions.asked": {
     status: "available", label: "Pyetje pa përgjigje nga njohuritë", module: "knowledge", unit: "count", aggregation: "count", additive: true,
-    about: "Customer questions the agent's knowledge could not answer, recorded in the period; question_status open means still waiting for the owner now.",
+    about: "Customer questions the agent's knowledge could not answer, recorded in the period; question_status open means still waiting for the owner now. Not linked to a product or an order.",
     source: "knowledge_requests.created_at in the period; status as it is now (open, answered, dismissed).",
     dimensions: [...TIME, "question_status"], filters: ["question_status"],
     evidence: "records", completeness: "Recorded since questions are kept (coveredFrom); status is the current one, not the one at the end of the period.", exclusions: "None.",
   },
   "questions.customers": {
     status: "available", label: "Klientë që pyetën", module: "knowledge", unit: "count", aggregation: "distinct", additive: false,
-    about: "Distinct customers who asked a question the business's knowledge could not answer, in the period. Grouped by question it shows how many different customers asked each one (what customers keep asking, where knowledge is missing); n is the conversations. Not an order and not lost revenue.",
+    about: "Distinct customers who asked a question the business's knowledge could not answer, in the period. Grouped by question it shows how many different customers asked each one (what customers keep asking, where knowledge is missing); n is the conversations. Not an order and not lost revenue. Not linked to a product or an order, so it cannot be related to products or sales by records: products.referenced is what customers pointed at by product, and discoveries describe recurring topics of conversations.",
     source: "knowledge_request_conversations.created_at in the period (one row per question and conversation) with knowledge_requests; a customer is the conversation's customer, else its channel participant.",
     dimensions: [...TIME, "question", "question_status", "channel"], filters: ["question_status", "channel"], evidence: "records",
     completeness: "Recorded since questions are kept (coveredFrom). A new conversation is joined to an open question by the customer agent's reading, so the same need can also appear as separate questions (especially after one is answered); status is the current one.",

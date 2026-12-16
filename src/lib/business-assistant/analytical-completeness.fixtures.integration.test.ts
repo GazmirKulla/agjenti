@@ -1,0 +1,284 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * F-A … F-D (docs/research/business-assistant-analytical-completeness-plan.md §4): the four analytical cases through the
+ * real planner path (readProposal, the readers, citations, composition, finish), with a SCRIPTED model and synthetic
+ * rows. Harness as generative-ui.integration.test.ts.
+ *
+ * What this proves, and what it does not:
+ * - Deterministic guarantees (server code): what evidence and offer the model receives, what is stored and shown, the
+ *   sources, the guards. These hold whatever the model writes.
+ * - Scripted characterization: each case has a complete answer and a degraded one written as a model might; the
+ *   acceptance checks pass the first and fail the second, which shows the checks discriminate. A scripted model does
+ *   NOT show that the real model follows the instructions: that needs a real-model evaluation (not run, paid).
+ * Placeholder statements, product names and quotes; two languages where wording matters.
+ */
+const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = (n: number) => `55555555-5555-4555-8555-5555555555${String(n).padStart(2, "0")}`;
+const PRODUCT = (n: number) => `77777777-7777-4777-8777-7777777777${String(n).padStart(2, "0")}`;
+const m = vi.hoisted(() => ({
+  model: vi.fn(), events: vi.fn(), writes: [] as string[], tables: {} as Record<string, unknown>,
+  analytics: {} as Record<string, unknown>,
+  loadAttention: vi.fn(), loadFindings: vi.fn(), loadLearning: vi.fn(),
+}));
+vi.mock("openai", () => ({ default: class { responses = { create: m.model }; } }));
+vi.mock("@/lib/capabilities/assessment", () => ({ assessBusinessCapabilities: async () => [], summarizeCapabilityAssessments: () => [] }));
+vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: async (events: unknown) => void m.events(events) }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
+  from: (table: string) => {
+    const filters: [string, unknown][] = [];
+    const chain: Record<string, unknown> = {};
+    for (const name of ["select", "neq", "gte", "in", "or", "order", "limit", "range", "returns", "is", "ilike"]) chain[name] = () => chain;
+    chain.eq = (key: string, value: unknown) => { filters.push([key, value]); return chain; };
+    for (const name of ["insert", "update", "upsert", "delete"]) chain[name] = () => { m.writes.push(`${table}.${name}`); throw new Error("wrote"); };
+    const rows = () => {
+      const data = m.tables[table];
+      if (!Array.isArray(data)) return data ?? null;
+      return data.filter(row => filters.every(([k, v]) => !(k in (row as object)) || (row as Record<string, unknown>)[k] === v));
+    };
+    chain.maybeSingle = () => Promise.resolve({ data: Array.isArray(rows()) ? (rows() as unknown[])[0] ?? null : rows(), error: null });
+    chain.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: rows() ?? [], error: null }).then(resolve);
+    return chain;
+  },
+  // The analytics function answers from the fixture's rows; any other function is refused as a possible write.
+  rpc: (name: string, args: { p_metric?: string }) => name === "allowed_business_modules" ? Promise.resolve({ data: null, error: null })
+    : name === "assistant_analytics" ? { abortSignal: () => Promise.resolve(args.p_metric && m.analytics[args.p_metric]
+      ? { data: m.analytics[args.p_metric], error: null } : { data: null, error: { message: "analytics_unknown_metric" } }) }
+    : (m.writes.push(`rpc.${name}`), Promise.resolve({ data: null, error: null })),
+}) }));
+vi.mock("@/lib/actions/operations/access", () => ({
+  operationActor: async (businessId: string) => {
+    if (businessId !== BUSINESS) throw new Error("Nuk ke qasje në këtë biznes.");
+    return { userId: ME, business: { id: BUSINESS, name: "Biznesi", catalog_source: "internal" } };
+  },
+  configurationActor: async () => { throw new Error("not in this test"); },
+}));
+vi.mock("./proactive-actions-service", async original => ({
+  ...await original<typeof import("./proactive-actions-service")>(),
+  ownerAccess: async (slug: string) => {
+    if (slug !== "biz") throw Object.assign(new Error("Briefing unavailable"), { status: 403 });
+    return { userId: ME, businessId: BUSINESS, name: "Biznesi" };
+  },
+  actionsEnabled: async () => true,
+}));
+vi.mock("./attention", () => ({ loadAttention: m.loadAttention }));
+vi.mock("./attention-findings-service", () => ({ loadFindings: m.loadFindings }));
+vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
+vi.mock("@/lib/couriers/shipments", () => ({ readShipment: async () => null }));
+
+import { planRequest, MAX_SEARCHES } from "./service";
+import { blockCaption } from "./blocks";
+import { markersIn, ungroundedNumbers } from "./analytical-acceptance.fixture";
+import type { Access } from "./ticket";
+
+const request = new Request("https://agjenti.app/api/business-assistant?slug=biz");
+const access = (): Access => ({ userId: ME, businessId: BUSINESS, modules: ["inbox", "orders", "customers", "knowledge"], catalogSource: "internal", session: { slug: "biz", request } });
+const proposal = (fields: Record<string, unknown>) => ({ status: "completed", output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null, message: "", changes: [], ...fields }),
+  usage: { input_tokens: 10, output_tokens: 5 } });
+const search = (kind: string, args: Record<string, string> = {}) => proposal({ action: "search", changes: [{ field: "kind", value: kind }, ...Object.entries(args).map(([field, value]) => ({ field, value }))] });
+type Input = { data?: { searchResult?: Result; earlierSearchResults?: Result[] }; presentation?: { datasets: { id: string; label: string; evidence?: string }[] }; readers?: { kind: string; metrics?: Record<string, { about: string; groupBy?: string[]; unavailable?: string }> }[] };
+type Result = { kind: string; status: string; complete: boolean; facts?: { class: string; text?: string; cite?: string; quoteMarker?: string; values?: Record<string, unknown> }[] };
+const inputOf = (call: number): Input => JSON.parse(m.model.mock.calls[call][0].input);
+const lastInput = () => m.model.mock.calls[m.model.mock.calls.length - 1][0].input as string;
+/** A scripted answer written from what the model was given: the facts of every result this request read. */
+const answer = (write: (facts: NonNullable<Result["facts"]>, input: Input) => { message: string; presentation?: unknown }) =>
+  async (req: { input: string }) => {
+    const input = JSON.parse(req.input) as Input;
+    const results = [...input.data?.earlierSearchResults ?? [], ...input.data?.searchResult ? [input.data.searchResult] : []];
+    return proposal({ action: "clarify", ...write(results.flatMap(r => r.facts ?? []), input) });
+  };
+const presentationEvents = () => m.events.mock.calls.flat(2).filter((e: { capability?: string }) => e.capability === "assistant.presentation");
+const proseOf = (blocks: unknown[] | undefined) => ((blocks ?? []).find(b => (b as { type: string }).type === "surface") as { components: { type: string; text?: string }[] } | undefined)
+  ?.components.filter(c => c.type === "prose").map(c => c.text!) ?? [];
+
+const finding = (id: string, statement: string, o: { hypothesis?: boolean; stale?: boolean; supports: number; of: number; contradicting?: number; quotes?: string[] }) => ({
+  id, level: o.hypothesis ? "hypothesis" : "pattern", statement, safety: false, recommendation: null, records: null,
+  hypothesis: o.hypothesis ? { wouldContradict: "Placeholder: what would contradict it.", test: "Placeholder: how to test it." } : null,
+  evidence: (o.quotes ?? []).map((quote, i) => ({ conversationId: CONVERSATION(Number(id.slice(1)) * 10 + i), at: "2026-12-10T10:00:00Z", quote })),
+  support: { customers: o.supports, of: o.of, contradicting: o.contradicting ?? 0, unrelated: 0, allRuns: 1, timesObserved: 1 },
+  window: { from: "2026-11-30", to: "2026-12-14", coverage: 1 }, newestSupportAt: "2026-12-12T10:00:00Z", firstSeenAt: "2026-12-01T10:00:00Z",
+  status: o.stale ? "unobserved" : "observed", feedback: null });
+const findingsView = (findings: unknown[], run: "completed" | "failed" = "completed") => ({ enabled: true, canRate: true,
+  latestRun: { status: run, finishedAt: "2026-12-14T04:30:00Z", window: { from: "2026-11-30", to: "2026-12-14" }, customers: 46 }, findings });
+const OBSERVED = [
+  finding("f1", "Customers ask for delivery confirmation before they order.", { supports: 4, of: 46, quotes: ["Placeholder words one.", "Placeholder words two."] }),
+  finding("f2", "Customers ask which variant fits before ordering a personalised item.", { supports: 3, of: 46, contradicting: 1, quotes: ["Placeholder words three."] }),
+  finding("f3", "Customers stop replying after the price of a personalised item.", { stale: true, supports: 3, of: 23, quotes: ["Placeholder words four."] }),
+];
+
+const rpc = (totals: number, groups: { key: string; label: string; value: number }[] | null) => ({ timezone: "Europe/Tirane", businessSince: "2025-06-01T00:00:00Z",
+  countedUntil: "2026-12-16T12:00:00Z", generatedAt: "2026-12-16T12:00:00Z", totals: [{ currency: null, n: totals, total: totals, value: totals }], pending: null, excluded: null,
+  gaps: {}, groups: groups?.map(g => ({ ...g, currency: null, n: g.value, total: g.value })) ?? null, groupCounts: groups ? { "": groups.length } : null });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.model.mockReset();
+  m.writes = [];
+  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
+  m.tables = { businesses: { product_fields: [], timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, attention_findings: true,
+    attention_understanding: true, proactive_actions: true, learning_reflection: true } };
+  m.analytics = {};
+  m.loadAttention.mockResolvedValue({ items: [{ id: "a1", kind: "unanswered_customer", title: "Klient pa përgjigje", detail: "Pret përgjigje.", href: "/b/biz/inbox/x", action: "Hap",
+    evidence: { objectId: "x", since: "2026-12-15T08:00:00Z" } }], more: {}, unavailable: [] });
+  m.loadFindings.mockResolvedValue(findingsView(OBSERVED));
+  m.loadLearning.mockResolvedValue({ enabled: false });
+});
+
+describe("F-A: main obstacles, facts separated from hypotheses", () => {
+  const ask = (n: number) => `What are the ${n} main obstacles customers meet before ordering? Separate verified facts from hypotheses.`;
+  /** The complete answer: every finding in prose with its cite and a quote, its class said, the missing part named. */
+  const complete = answer((facts, input) => {
+    const found = facts.filter(f => f.cite && (f.class === "recurring_observation" || f.class === "hypothesis"));
+    const prose = found.map((f, i) => {
+      const s = f.values?.support as { customers: number; ofCustomers: number };
+      const words = facts.filter(q => q.quoteMarker && q.class === "customer_declared")[i]?.quoteMarker;
+      return { id: `p${i}`, type: "prose", text: `${i + 1}. ${f.text} An AI observation, not a verified fact: ${s.customers} of ${s.ofCustomers} customers read [${f.cite}]${words ? ` [${words}]` : ""}.` };
+    });
+    const missing = { id: "pm", type: "prose", text: "No verified record shows why customers did not order: no hypotheses are stored, and these observations are not causes." };
+    const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding")).map(d => d.id);
+    return { message: prose.map(p => p.text).join("\n") + `\n${missing.text}`, presentation: { root: "root", components: [
+      { id: "root", type: "stack", direction: "vertical", children: [...prose.flatMap((p, i) => [p.id, ...(cards[i] ? [`s${i}`] : [])]), "pm"] },
+      ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "status", data: id })), missing] } };
+  });
+
+  it("offers every finding with what was found and its AI evidence, and stores the complete answer whole", async () => {
+    m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(complete);
+    const result = await planRequest(access(), ask(3), []);
+    // Deterministic: three findings offered as cards, titled by their statements, marked as AI interpretation.
+    const offered = inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding"));
+    expect(offered.map(d => d.label)).toEqual(OBSERVED.map(f => `Zbulim nga bisedat · 12 dhjetor 2026: ${f.statement}`));
+    expect(offered.every(d => d.evidence === "ai_interpretation")).toBe(true);
+    // The answer: narrative kept (its prose carries all the message's evidence), every finding cited, numbers grounded.
+    const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean };
+    expect(surface.narrative).toBe(true);
+    for (const f of OBSERVED) expect(result.message).toContain(f.statement);
+    expect(result.message).toContain("Nuk u pa në leximin e fundit."); // the stale finding is said as such
+    expect(ungroundedNumbers(proseOf(result.blocks).join("\n"), lastInput(), [1, 2, 3])).toEqual([]);
+    expect(result.blocks).toContainEqual(expect.objectContaining({ type: "metrics", title: "Burimet" }));
+    expect(presentationEvents()).toEqual([expect.objectContaining({ point: "composed" })]);
+  });
+
+  it("asks for more findings than exist: offers what exists, never more", async () => {
+    m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(complete);
+    const result = await planRequest(access(), ask(5), []);
+    expect(inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding"))).toHaveLength(3);
+    expect(result.blocks!.filter(b => b.type === "surface")).toHaveLength(1);
+  });
+
+  it("the production shape (one-sentence prose, the analysis in the message) keeps the message and its sources", async () => {
+    m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(answer(facts => {
+      const found = facts.filter(f => f.class === "recurring_observation");
+      return { message: found.map(f => `${f.text} [${f.cite}]`).join("\n"), presentation: { root: "root", components: [
+        { id: "root", type: "stack", direction: "vertical", children: ["p", "s"] },
+        { id: "p", type: "prose", text: `Two recurring observations [${found[0].cite}].` }, { id: "s", type: "status", data: "finding1_support" }] } };
+    }));
+    const result = await planRequest(access(), ask(3), []);
+    expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBeUndefined();
+    for (const f of OBSERVED) expect(blockCaption(result.message, result.blocks!)).toContain(f.statement);
+    expect(presentationEvents()).toEqual([expect.objectContaining({ point: "composed", reason: "message_kept:2" })]);
+  });
+
+  it("partial coverage: a failed discovery run marks every card and the stored text incomplete", async () => {
+    m.loadFindings.mockResolvedValue(findingsView(OBSERVED.slice(0, 2), "failed"));
+    m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(complete);
+    const result = await planRequest(access(), ask(3), []);
+    expect(inputOf(1).data!.searchResult!.complete).toBe(false);
+    expect(result.message).toContain("Të dhëna të paplota.");
+  });
+
+  it("insufficient evidence: discoveries switched off offer nothing to compose, and say so to the model", async () => {
+    m.loadFindings.mockResolvedValue({ enabled: false, findings: [] });
+    m.model.mockResolvedValueOnce(search("discovery")).mockResolvedValueOnce(proposal({ action: "clarify", message: "Discoveries are not enabled for this business, so there is no evidence for obstacles." }));
+    const result = await planRequest(access(), ask(3), []);
+    expect(inputOf(1).data!.searchResult!.status).toBe("switched_off");
+    expect(inputOf(1).presentation).toBeUndefined();
+    expect(result.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
+  });
+});
+
+describe("F-B: how customer questions relate to the best-selling products", () => {
+  beforeEach(() => {
+    m.analytics["questions.customers"] = rpc(5, [{ key: "q1", label: "Placeholder question about delivery", value: 3 }, { key: "q2", label: "Placeholder question about sizes", value: 2 }]);
+    m.analytics["items.units"] = rpc(75, [{ key: PRODUCT(1), label: "Product A", value: 61 }, { key: PRODUCT(2), label: "Product B", value: 14 }]);
+  });
+  const reads = () => m.model.mockResolvedValueOnce(search("analytics", { metric: "questions.customers", period: "this_month", group_by: "question" }))
+    .mockResolvedValueOnce(search("analytics", { metric: "items.units", period: "this_month", group_by: "product" }));
+
+  it("tells the model, from the metric contract, that questions are not linked to products", async () => {
+    reads().mockImplementationOnce(answer(facts => ({ message: `Questions are recorded per question, not per product, so how they relate to sales cannot be established from the records. Customers asked 5 unanswered questions [${facts[0].cite}]; Product A had 61 units ordered [${facts[1].cite}].` })));
+    const result = await planRequest(access(), "How do customer questions relate to my best-selling products?", []);
+    const metrics = inputOf(0).readers!.find(r => r.kind === "analytics")!.metrics!;
+    expect(metrics["questions.customers"].about).toContain("Not linked to a product or an order");
+    expect(metrics["questions.customers"].groupBy).not.toContain("product");
+    expect(metrics["items.units"].groupBy).toContain("product");
+    expect(metrics["products.referenced"].groupBy).toContain("product"); // the legitimate alternative, by product
+    // The complete answer passes the number check; an invented relationship does not.
+    expect(ungroundedNumbers(result.message.split("\n\n")[0], lastInput())).toEqual([]);
+    expect(ungroundedNumbers("Questions explain 80% of sales; each question costs 3 orders.", lastInput())).toEqual(["80"]);
+  });
+
+  it("an unavailable metric is said as not recorded, never offered as data", async () => {
+    m.model.mockResolvedValueOnce(search("analytics", { metric: "payments.collected", period: "this_month" }))
+      .mockResolvedValueOnce(proposal({ action: "clarify", message: "Payments collected are not recorded." }));
+    await planRequest(access(), "How much money did we collect?", []);
+    expect(inputOf(1).data!.searchResult!.status).toBe("not_recorded");
+    expect(inputOf(1).presentation).toBeUndefined();
+  });
+});
+
+describe("F-C: a seven-day plan with evidence, priority and a measurable outcome", () => {
+  const plan = (facts: NonNullable<Result["facts"]>) => Array.from({ length: 7 }, (_, d) => {
+    const f = facts.filter(x => x.cite)[d % facts.filter(x => x.cite).length];
+    return `Day ${d + 1} — priority ${d < 3 ? "high" : "medium"}: act on "${f.text?.slice(0, 60) ?? "the reading"}" [${f.cite}]. Outcome: questions.customers and orders.count over the next 7 days; target 37 more orders (a proposal, not an observed value).`;
+  });
+  const reads = () => {
+    m.analytics["orders.count"] = rpc(57, null);
+    return m.model.mockResolvedValueOnce(search("discovery")).mockResolvedValueOnce(search("follow_up"))
+      .mockResolvedValueOnce(search("analytics", { metric: "orders.count", period: "this_month" }));
+  };
+
+  it("reads at most three sources, and a plan written in the message within its bound is stored whole", async () => {
+    reads().mockImplementationOnce(answer(facts => ({ message: plan(facts).join("\n") })));
+    const result = await planRequest(access(), "Prepare a concrete seven-day plan to raise sales, with evidence, priority and how we measure each action.", []);
+    expect(MAX_SEARCHES).toBe(3);
+    expect(m.model).toHaveBeenCalledTimes(4);
+    for (const line of plan(inputOf(3).data!.earlierSearchResults!.concat(inputOf(3).data!.searchResult!).flatMap(r => r.facts ?? []))) expect(result.message).toContain(line.split(" [")[0]);
+    // Proposed numbers (days, the target) are declared; nothing else is unsupported.
+    expect(ungroundedNumbers(result.message.split("\n\nBurimet")[0], lastInput(), [1, 2, 3, 4, 5, 6, 7, 37])).toEqual([]);
+    // Undeclared, the target is flagged: an observed and a proposed number are not confused. (Limit of a format check:
+    // a small number that also occurs inside a date of the evidence would pass; see the implementation report.)
+    expect(ungroundedNumbers(result.message.split("\n\nBurimet")[0], lastInput(), [1, 2, 3, 4, 5, 6, 7])).toEqual(expect.arrayContaining(["37"]));
+  });
+
+  it("a message over 3,998 is refused once with its exact limit and repaired: one extra model call, as today", async () => {
+    reads().mockImplementationOnce(answer(facts => ({ message: plan(facts).join("\n").padEnd(4100, " More detail.") })))
+      .mockImplementationOnce(answer(facts => ({ message: plan(facts).join("\n") })));
+    const result = await planRequest(access(), "Prepare a concrete seven-day plan to raise sales.", []);
+    expect(m.model).toHaveBeenCalledTimes(5);
+    expect(JSON.stringify(inputOf(4))).toContain("message_too_long");
+    expect(result.message.length).toBeLessThanOrEqual(12000);
+  });
+});
+
+describe("F-D: concrete explanations of two discoveries (the case that worked)", () => {
+  const explain = (lead: string) => answer((facts, input) => {
+    const found = facts.filter(f => f.class === "recurring_observation").slice(0, 2);
+    const quotes = facts.filter(f => f.quoteMarker);
+    const prose = found.map((f, i) => ({ id: `p${i}`, type: "prose", text: `${lead} ${f.text} [${f.cite}] ${quotes.filter((_, j) => j % 2 === i).map(q => `[${q.quoteMarker}]`).join(" ")}` }));
+    const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding")).slice(0, 2).map(d => d.id);
+    return { message: prose.map(p => p.text).join("\n"), presentation: { root: "root", components: [
+      { id: "root", type: "stack", direction: "vertical", children: prose.flatMap((p, i) => [p.id, `s${i}`]) },
+      ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "status", data: id }))] } };
+  });
+
+  it.each([["Albanian", "Vëzhgim nga bisedat:"], ["English", "Observation from conversations:"]])("%s: prose carries every quote and source; the narrative replaces the message", async (_, lead) => {
+    m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(explain(lead));
+    const result = await planRequest(access(), "Explain the two discoveries concretely: what did customers say and what supports each?", []);
+    const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean };
+    expect(surface.narrative).toBe(true);
+    for (const words of ["Placeholder words one.", "Placeholder words two.", "Placeholder words three.", "Placeholder words four."]) expect(result.message).toContain(`“${words}”`);
+    expect(markersIn(result.message)).toEqual([]); // every marker resolved by the server, none fabricated
+    expect(presentationEvents()).toEqual([expect.objectContaining({ point: "composed" })]);
+    expect(m.writes).toEqual([]);
+  });
+});
