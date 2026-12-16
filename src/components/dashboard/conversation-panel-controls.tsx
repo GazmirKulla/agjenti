@@ -653,6 +653,48 @@ function OrderLineEditor(props: {
   );
 }
 
+type DeliveryMethod = { id: string; label: string; feeMode: string; fields: { key: string; label: string; required: boolean }[];
+  zones: { id: string; label: string }[]; payments: { id: string; label: string }[] };
+type DeliveryQuote = { ok: true; fee: number; currency: string | null; itemsTotal: number; city: string | null; fulfillment: Record<string, unknown> }
+  | { ok: false; error: string; places?: string[] };
+
+/**
+ * The order's delivery: the business's methods (read when the form opens) and the fee the server computes for the
+ * items and the customer's place, as the order will keep it. A quote belongs to the exact request it answered.
+ */
+function useDeliveryMethods(base: string, open: boolean) {
+  const [methods, setMethods] = useState<DeliveryMethod[] | null>(null);
+  useEffect(() => {
+    if (!open || methods) return;
+    fetch(`${base}/order/delivery`).then((res) => res.json()).then((json: { methods?: DeliveryMethod[] }) => setMethods(json.methods ?? []))
+      .catch(() => setMethods([]));
+  }, [base, open, methods]);
+  return methods;
+}
+function useDeliveryQuote(base: string, request: Record<string, unknown> | null) {
+  const [quote, setQuote] = useState<{ key: string; result: DeliveryQuote } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const key = request ? JSON.stringify(request) : "";
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`${base}/order/delivery`, { method: "POST", headers: { "Content-Type": "application/json" }, body: key });
+        const result = (await res.json().catch(() => ({ ok: false, error: "Tarifa nuk u llogarit. Provo përsëri." }))) as DeliveryQuote;
+        if (live) setQuote({ key, result });
+      } catch {
+        if (live) setQuote({ key, result: { ok: false, error: "Tarifa nuk u llogarit. Provo përsëri." } });
+      } finally {
+        if (live) setLoading(false);
+      }
+    }, 600);
+    return () => { live = false; clearTimeout(timer); };
+  }, [base, key]);
+  return { quote: quote && quote.key === key ? quote.result : null, loading: Boolean(key) && (loading || quote?.key !== key) };
+}
+
 /** A LOCAL order from this conversation, with one or more items; the server takes the prices from the catalog. */
 export function ManualOrderForm(props: {
   businessId: string;
@@ -725,6 +767,26 @@ export function ManualOrderForm(props: {
   const tooMuch = off != null && total != null && off > total;
   const discountBody = !toWebsite && discount.kind && off != null
     ? { kind: discount.kind, value: Number(discount.value.replace(",", ".")), ...(discount.evidence ? { evidence: discount.evidence } : {}) } : null;
+  // Delivery: a method of the business (the only one is chosen for the owner), its details and the fee.
+  const [delivery, setDelivery] = useState<{ methodId: string | null; zoneId: string; paymentId: string; extra: Record<string, string> }>({ methodId: null, zoneId: "", paymentId: "", extra: {} });
+  const deliveryFields = (method: DeliveryMethod) => Object.fromEntries(method.fields.map((f) => [f.key,
+    f.key === "city" ? values.city : f.key === "address" ? values.address : delivery.extra[f.key] ?? ""]));
+  const ready = lines.every((line) => line.productId && line.product && (!line.product.variants?.length || line.variantId));
+  // The fee is asked once the items and the method's required details are there; until then a hint says what is missing.
+  const missingDetails = (method: DeliveryMethod) => method.fields.filter((f) => f.required && !String(deliveryFields(method)[f.key] ?? "").trim()).map((f) => f.label);
+  const deliveryRequestFor = (method: DeliveryMethod | undefined) => method && ready && !missingDetails(method).length
+    && (!method.zones.length || delivery.zoneId) && (method.payments.length < 2 || delivery.paymentId) ? {
+    lines: lines.map(lineBody), methodId: method.id, fields: deliveryFields(method),
+    ...(delivery.zoneId ? { zoneId: delivery.zoneId } : {}), ...(delivery.paymentId ? { paymentId: delivery.paymentId } : {}),
+    ...(orderCurrency ? { currency: orderCurrency } : {}),
+  } : null;
+  const methods = useDeliveryMethods(base, open);
+  const methodId = delivery.methodId ?? (methods?.length === 1 ? methods[0].id : "");
+  const method = methods?.find((m) => m.id === methodId);
+  const shipping = useDeliveryQuote(base, deliveryRequestFor(method));
+  const quote = method ? shipping.quote : null;
+  const fee = quote?.ok ? quote.fee : null;
+  const deliveryBlocked = Boolean(method) && fee == null;
   const fields = prefill.data?.fields ?? {};
   const set = (key: keyof typeof values) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setValues({ ...values, [key]: event.target.value });
@@ -749,8 +811,9 @@ export function ManualOrderForm(props: {
           try {
             const res = await fetch(`${base}/order`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
               lines: lines.map(lineBody),
-              customer: { name: values.name, phone: values.phone, city: values.city, address: values.address },
+              customer: { name: values.name, phone: values.phone, city: quote?.ok && quote.city ? quote.city : values.city, address: values.address },
               note: values.note,
+              ...(method && quote?.ok ? { fulfillment: quote.fulfillment } : {}),
               requestKey,
               ...(discountBody ? { discount: discountBody } : {}),
               ...(orderCurrency ? { currency: orderCurrency } : {}),
@@ -812,8 +875,8 @@ export function ManualOrderForm(props: {
             </select>
           </label>
         )}
-        {total != null && lines.some((line) => line.product) && (off != null && !tooMuch
-          ? <p className="smart-form-total">{t("Artikujt")}: {total} · {t("Ulja")}: −{off} · {t("Totali")}: <strong>{Math.round((total - off) * 100) / 100} {[...currencies][0] ?? ""}</strong></p>
+        {total != null && lines.some((line) => line.product) && (off != null && !tooMuch || fee != null
+          ? <p className="smart-form-total">{t("Artikujt")}: {total}{off != null && !tooMuch ? <> · {t("Ulja")}: −{off}</> : null}{fee != null ? <> · {t("Dërgesa")}: {fee}</> : null} · {t("Totali")}: <strong>{Math.round((total - (off != null && !tooMuch ? off : 0) + (fee ?? 0)) * 100) / 100} {[...currencies][0] ?? ""}</strong></p>
           : <p className="smart-form-total">{t("Totali")}: <strong>{total} {[...currencies][0] ?? ""}</strong></p>
         )}
         <fieldset className="smart-form-group">
@@ -825,18 +888,62 @@ export function ManualOrderForm(props: {
             <SmartLabel label="Telefoni" field={fields.phone}>
               <input className="field" type="tel" value={values.phone} maxLength={40} autoComplete="off" placeholder="+355…" onChange={set("phone")} required={!props.optionalCustomer?.includes("phone")} />
             </SmartLabel>
+            {Boolean(methods?.length) && (
+              <label className="smart-field">
+                <span className="smart-field-label">{t("Dërgesa")}</span>
+                <select className="field" value={methodId} onChange={(e) => setDelivery((current) => ({ ...current, methodId: e.target.value, zoneId: "", paymentId: "" }))}>
+                  <option value="">{t("Pa dërgesë")}</option>
+                  {methods!.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
+              </label>
+            )}
+            {method && method.zones.length > 0 && (
+              <label className="smart-field">
+                <span className="smart-field-label">{t("Zona")}</span>
+                <select className="field" value={delivery.zoneId} required onChange={(e) => setDelivery((current) => ({ ...current, zoneId: e.target.value }))}>
+                  <option value="">{t("Zgjidh zonën")}</option>
+                  {method.zones.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
+                </select>
+              </label>
+            )}
+            {method && method.payments.length > 1 && (
+              <label className="smart-field">
+                <span className="smart-field-label">{t("Pagesa")}</span>
+                <select className="field" value={delivery.paymentId} required onChange={(e) => setDelivery((current) => ({ ...current, paymentId: e.target.value }))}>
+                  <option value="">{t("Zgjidh pagesën")}</option>
+                  {method.payments.map((pm) => <option key={pm.id} value={pm.id}>{pm.label}</option>)}
+                </select>
+              </label>
+            )}
             <SmartLabel label="Qyteti" field={fields.city}>
-              <input className="field" value={values.city} maxLength={120} autoComplete="off" onChange={set("city")} />
+              <input className="field" value={values.city} maxLength={120} autoComplete="off" onChange={set("city")} required={Boolean(method?.fields.some((f) => f.key === "city" && f.required))} />
             </SmartLabel>
             <SmartLabel label="Adresa" field={fields.address}>
-              <input className="field" value={values.address} maxLength={300} autoComplete="off" onChange={set("address")} />
+              <input className="field" value={values.address} maxLength={300} autoComplete="off" onChange={set("address")} required={Boolean(method?.fields.some((f) => f.key === "address" && f.required))} />
             </SmartLabel>
+            {method?.fields.filter((f) => f.key !== "city" && f.key !== "address").map((f) => (
+              <label key={f.key} className="smart-field">
+                <span className="smart-field-label">{t(f.label)}</span>
+                <input className="field" value={delivery.extra[f.key] ?? ""} maxLength={500} autoComplete="off" required={f.required}
+                  onChange={(e) => setDelivery((current) => ({ ...current, extra: { ...current.extra, [f.key]: e.target.value } }))} />
+              </label>
+            ))}
           </div>
+          {method && (shipping.loading && !quote ? <p className="smart-form-hint">{t("Po llogaritet tarifa e dërgesës…")}</p>
+            : quote?.ok ? <p className="smart-form-hint">{t("Dërgesa")}: <strong>{quote.fee} {quote.currency ?? ""}</strong>{quote.city ? ` · ${quote.city}` : ""}</p>
+            : quote && !quote.ok ? <div role="alert" className="smart-form-error">
+              <p>{t(quote.error)}</p>
+              {quote.places?.length ? <div className="smart-form-choices">{quote.places.map((label) => (
+                <button key={label} type="button" className="btn btn-ghost" onClick={() => setValues((current) => ({ ...current, city: label }))}>{label}</button>
+              ))}</div> : null}
+            </div>
+            : !ready ? <p className="smart-form-hint">{t("Zgjidh produktet për të llogaritur tarifën e dërgesës.")}</p>
+            : missingDetails(method).length ? <p className="smart-form-hint">{t("Për tarifën e dërgesës plotëso")}: {missingDetails(method).map((label) => t(label)).join(", ")}.</p> : null)}
           <SmartLabel label="Shënim" field={fields.note} wide>
             <textarea className="field" rows={2} value={values.note} maxLength={1000} placeholder={t("Masa, ngjyra, koha e dërgesës…")} onChange={set("note")} />
           </SmartLabel>
         </fieldset>
-        <button type="submit" className="btn btn-primary w-full" disabled={pending || lines.some((line) => !line.productId) || tooMuch || Boolean(discount.kind) && off == null && !toWebsite
+        <button type="submit" className="btn btn-primary w-full" disabled={pending || lines.some((line) => !line.productId) || tooMuch || deliveryBlocked || Boolean(discount.kind) && off == null && !toWebsite
           || Boolean(orderCurrency) && prices.some((price, i) => price.total == null && Boolean(lines[i].product) && (!lines[i].product?.variants?.length || Boolean(lines[i].variantId)))}>
           {pending ? t("Duke ruajtur…") : t("Ruaj porosinë")}
         </button>
