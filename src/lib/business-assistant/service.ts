@@ -39,7 +39,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import type { DataBlock, MessageBlock } from "./blocks";
+import { narrativeFits, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, shownSummary } from "./format-reply";
 import OpenAI from "@/lib/ai/openai";
 import { randomUUID } from "node:crypto";
@@ -644,14 +644,24 @@ function searchDiagnostic(planning: Planning, raw: unknown): string {
 function finish(planning: Planning, proposal: Proposal, result: PlanResult): PlanResult {
   const reply = result.message === proposal.message && !result.saved;
   // A reply's cite markers become references to records this turn's readers returned; any other marker is removed.
-  const surface = reply && proposal.action === "clarify" ? composeReply(planning, proposal) : null;
-  const prose = surface?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? [];
-  const cited = reply && proposal.action === "clarify" ? applyCitations(result.message, planning.readers, prose) : null;
-  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
+  const composed = reply && proposal.action === "clarify" ? composeReply(planning, proposal) : null;
+  let surface = composed?.surface ?? null;
+  const cite = (s: Surface | null) => reply && proposal.action === "clarify"
+    ? applyCitations(result.message, planning.readers, s?.components.flatMap(c => c.type === "prose" ? [c.text] : []) ?? []) : null;
+  let cited = cite(surface);
   if (surface && cited) { let n = 0; for (const c of surface.components) if (c.type === "prose") c.text = cited.shown[n++]; } // left empty, the stored check drops the surface and the text remains
-  // What is stored as the reply's text is exactly the prose the owner sees (the data follows as its text form), so the
-  // history, copying and other channels cannot say more or less than the screen. The model's separate message is
-  // only the answer when there is no surface.
+  // A narrative whose words (customers' quotes included) the stored text cannot hold whole is not shown either, like
+  // any surface that does not validate: the reply keeps its message, which is always shown whole (PROPOSAL_LIMITS).
+  if (surface?.narrative && !narrativeFits(surface)) {
+    trackPresentation(planning, "rejected", "narrative_too_long");
+    surface = null;
+    cited = cite(null);
+  } else if (surface) trackPresentation(planning, "composed", composed?.completed);
+  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
+  // What is stored as the reply's text is exactly what the owner sees: a narrative's text form in reading order, each
+  // prose component once and whole (blockReply), so the history, copying and other channels cannot say more or less
+  // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
+  // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
   return {
     ...result,
@@ -690,11 +700,10 @@ function currencyParts(planning: Planning, surface: Surface | null) {
   return block ? [block] : [];
 }
 
-function composeReply(planning: Planning, proposal: Proposal): Surface | null {
+function composeReply(planning: Planning, proposal: Proposal): { surface: Surface; completed?: string } | null {
   const raw = (proposal as { presentation?: unknown }).presentation;
   if (!planning.offered?.length) return null;
-  const track = (point: "composed" | "declined" | "rejected", reason?: string) => (planning.presentation = point, void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
-    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]));
+  const track = (point: "declined" | "rejected", reason?: string) => trackPresentation(planning, point, reason);
   if (raw === null || raw === undefined) { track("declined"); return null; }
   // Phase 3: the signed query of each analytics dataset, so a control the model chose can read it again (off unless enabled).
   const queries = Object.fromEntries(Object.entries(planning.readers.queries).flatMap(([id, q]) => {
@@ -705,8 +714,15 @@ function composeReply(planning: Planning, proposal: Proposal): Surface | null {
   if (!made.ok) { // The first issue and where it is (a component path, never text), in the event's code alphabet.
     track("rejected", [made.issues[0].code, made.issues[0].at].filter(Boolean).join(":").replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80)); return null; }
   // completed: the server added parts of a result the composition left out (codes only: how many, and whether the layout fell back).
-  track("composed", made.completed?.length ? `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` : undefined);
-  return made.surface;
+  // Recorded as composed by finish, once the narrative is known to fit its stored text.
+  return { surface: made.surface, ...(made.completed?.length ? { completed: `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` } : {}) };
+}
+
+/** One assistant.presentation event per answer offered a presentation: composed, declined or rejected. */
+function trackPresentation(planning: Planning, point: "composed" | "declined" | "rejected", reason?: string) {
+  planning.presentation = point;
+  void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.presentation", point, mode: "live",
+    ref: planning.offered!.join(",").slice(0, 120), ...(reason ? { reason } : {}) }]);
 }
 
 // The configuration review asked a question: the owner gets it as a reply, nothing is prepared or changed.

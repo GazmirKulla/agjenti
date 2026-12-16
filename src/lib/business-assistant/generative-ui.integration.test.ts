@@ -18,11 +18,11 @@ const m = vi.hoisted(() => ({
   calls: [] as [string, string, unknown[]][],
   writes: [] as string[],
   tables: {} as Record<string, unknown>,
-  loadAttention: vi.fn(), loadFindings: vi.fn(), loadLearning: vi.fn(), readShipment: vi.fn(),
+  loadAttention: vi.fn(), loadFindings: vi.fn(), loadLearning: vi.fn(), readShipment: vi.fn(), events: vi.fn(),
 }));
 vi.mock("openai", () => ({ default: class { responses = { create: m.model }; } }));
 vi.mock("@/lib/capabilities/assessment", () => ({ assessBusinessCapabilities: async () => [], summarizeCapabilityAssessments: () => [] }));
-vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: async () => undefined }));
+vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: async (events: unknown) => void m.events(events) }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
   from: (table: string) => {
     const filters: [string, unknown][] = [];
@@ -142,11 +142,47 @@ it("stores the model's composition as a narrative surface, prose resolved to the
   expect(surface.narrative).toBe(true);
   expect(surface.components.find(c => c.type === "prose")!.text).toBe("Porosia është në rregull [1].");
   expect(Object.keys(surface.data).sort()).toEqual(["order1060_items", "order1060_timeline"]);
-  // The stored text is the prose shown, in order, then the data's text form: nothing the screen does not say.
-  expect(result.message.startsWith("Porosia është në rregull [1].\n\nRruga e saj deri tani:")).toBe(true);
-  expect(result.message).toContain("Foto në Puzzle");
+  // The stored text is the surface's text form in reading order, as the panel shows it: each prose component once,
+  // between the data it explains, then the sources the cite markers number. Nothing the screen does not say.
+  expect(result.message).toBe("Porosia është në rregull [1].\nPorosia #1060 · artikujt\nProdukti: Foto në Puzzle · Sasia: 1\nRruga e saj deri tani:\n"
+    + "Porosia #1060 · rruga deri tani: ✓ Ndryshim nga ti · 10 dhjetor 2026 → Krijuar · 10 dhjetor 2026\n\nBurimet\n1. Porosia #1060: Fakt i verifikuar");
   expect(result.blocks).toContainEqual(expect.objectContaining({ type: "metrics", title: "Burimet" }));
   expect(m.writes).toEqual([]);
+});
+
+/** A composition whose prose components are long analytical paragraphs (Albanian, Markdown, a cite marker). */
+const longNarrative = (paragraphs: number, length = 1990) => ({ root: "root", components: [
+  { id: "root", type: "stack", direction: "vertical", children: ["items", ...Array.from({ length: paragraphs }, (_, i) => `p${i}`), "path"] },
+  { id: "items", type: "table", data: "order1060_items", fields: ["product", "quantity"], rows: null },
+  ...Array.from({ length: paragraphs }, (_, i) => {
+    const head = `**Vëzhgimi ${String.fromCharCode(65 + i)}:** porosia [c1] çon te kjo shpjegim; `;
+    return { id: `p${i}`, type: "prose", text: head + "ë".repeat(length - head.length - 4) + " fund" };
+  }),
+  { id: "path", type: "timeline", data: "order1060_timeline" }] });
+
+it("keeps a long composed narrative whole and once in the stored text, history and copy, within the stored bound", async () => {
+  const result = await composed(longNarrative(5));
+  const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean; components: { type: string; text?: string }[] };
+  expect(surface.narrative).toBe(true);
+  const prose = surface.components.filter(c => c.type === "prose").map(c => c.text!);
+  expect(prose.join("").length).toBeGreaterThan(9000); // well past the 3,998 at which the joined prose used to be cut
+  for (const [i, text] of prose.entries()) {
+    const plain = text.replace(/\*\*/g, ""); // stored as plain text, as the summary was
+    expect(result.message.split(plain).length - 1).toBe(1);
+    expect(plain.startsWith(`Vëzhgimi ${String.fromCharCode(65 + i)}: porosia [1]`)).toBe(true);
+  }
+  expect(result.message.length).toBeLessThanOrEqual(12000);
+  expect(result.message).toContain("Burimet\n1. Porosia #1060");
+  expect(m.events.mock.calls.flat(2)).toContainEqual(expect.objectContaining({ capability: "assistant.presentation", point: "composed" }));
+});
+
+it("does not show a narrative the stored text cannot hold whole: the reply keeps its message and says so in telemetry", async () => {
+  const result = await composed(longNarrative(7));
+  expect(result.blocks?.some(b => b.type === "surface") ?? false).toBe(false);
+  expect(result.message.startsWith("Porosia është në rregull [1].")).toBe(true);
+  expect(result.message).not.toContain("Vëzhgimi");
+  const presentation = m.events.mock.calls.flat(2).filter((e: { capability?: string }) => e.capability === "assistant.presentation");
+  expect(presentation).toEqual([expect.objectContaining({ point: "rejected", reason: "narrative_too_long" })]);
 });
 
 it("keeps the reply as text when the model declines, binds an offer it was not given, or the business has surfaces off", async () => {
