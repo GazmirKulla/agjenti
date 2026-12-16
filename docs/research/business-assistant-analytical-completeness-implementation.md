@@ -325,3 +325,61 @@ sources all occur together. Pre-existing.
    reasonable as regression gates.
 6. **Before deploy:** mark a metric boundary for `assistant.presentation` (new reasons `message_kept:N` and
    `narrative_too_long`) and for `assistant.timing` (the static prompt changes).
+
+## 9. After the independent review (GO): P2-1 implemented, P2-2…P2-6 deferred
+
+Review: `business-assistant-analytical-completeness-independent-review.md` (commit `61dff108`, reviewed at `faaec1d0`).
+
+### P2-1: replaced-message lengths in presentation telemetry
+
+**When.** A narrative replaces the message: the guard found no evidence missing, and the narrative fits.
+
+**What is recorded.** The existing `assistant.presentation` `composed` event carries two lengths in its reason:
+`replaced:<messageChars>:<proseChars>`.
+- Both lengths are in characters, as the owner would read them: citations resolved, quotes expanded. The prose is
+  joined.
+- The reason is appended after any existing code, e.g. `completed:2:replaced:1534:104`.
+- Nothing else is added: no text, no customer data.
+
+**Compatibility.** Unchanged:
+- **Classification:** same capability, the `composed` point and the `success` outcome.
+- **Existing codes:** `completed:N[:fallback]`, `message_kept:N` and `rejected:narrative_too_long`.
+- **Mutual exclusivity:** `message_kept` and `replaced` never occur together, because the guard removes the narrative.
+
+Grouping by point is unaffected. Grouping by reason must now read the `replaced:` prefix, not the exact value.
+
+**No silent truncation.** The event store keeps a reason only if it matches `^[A-Za-z0-9_.:-]{1,80}$`. Otherwise it
+stores `"other"`; it never truncates.
+- **The longest reachable reason** is `completed:48:fallback:replaced:12000:12000` (42 characters). A test shows it is
+  stored as written.
+- **If a future change made it longer,** the lengths are dropped and the earlier codes are kept, so the reason is
+  never lost as "other".
+
+**Behaviour.** No change to composition, prompts, model calls, reader budgets or output limits.
+
+**Reading it.** A large gap between the message and prose lengths is a **diagnostic signal, not proof of semantic
+information loss**:
+- prose can say the same thing in fewer words;
+- prose can leave to the data beside it what the message spelled out.
+
+A large gap marks answers to sample for the human rubric (plan §4). It is the only post-deploy measure of the guard's
+blind spot (review P2-1: content that is uncited, or cited the same way, in a longer message).
+
+**Commit:** `fix(assistant): presentation telemetry records replaced-message lengths (P2-1)`.
+
+**Tests:**
+- **`presentation-reason.test.ts`:** combinations with existing reasons; the longest reason stored as written through
+  `capabilityRows`; digits and codes only, in any answer language.
+- **`generative-ui.integration.test.ts`:** an end-to-end narrative records the exact lengths.
+
+Focused run: 98 files, **1,033 passed**. `tsc` clean. Lint clean on the changed files.
+
+### Deferred follow-ups (not implemented)
+
+| | Follow-up | When to revisit |
+|---|---|---|
+| P2-2 | On the kept-message path, the surface's own prose can repeat or contradict the message on screen and in the text form. Option: do not render prose in a non-narrative surface (a panel decision). | If `message_kept` is frequent after deploy |
+| P2-3 | `SHORT_ANSWER_NOTICE` is fixed Albanian text stored in the message, like "Burimet" and "Të dhëna të paplota.". Fix together with them: store a code and render the label in the panel's language. | With the stored server strings' localization |
+| P2-4 | On the kept-message path, the turn's `cited` / `fabricated` / `quoted` counts describe the prose, not the message the owner reads. This affects telemetry only. | With the next citation telemetry change |
+| P2-5 | Discovery labels now carry AI statement text (≤ 200). The 200-character cut can split a surrogate pair, the same pattern as `cut()`. Citation labels in "Burimet" are unchanged. | If a split label is ever observed; fix with `cut()` |
+| P2-6 | `ungroundedNumbers` (test only) treats any digit run in the evidence (ids, timestamps, counts) as grounding, so small invented numbers pass. Keep it as a gate for invented large numbers only; semantic correctness stays with the human rubric. | Before relying on it beyond regression |

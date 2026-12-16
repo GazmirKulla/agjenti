@@ -149,6 +149,10 @@ it("stores the model's composition as a narrative surface, prose resolved to the
     + "Porosia #1060 · rruga deri tani: ✓ Ndryshim nga ti · 10 dhjetor 2026 → Krijuar · 10 dhjetor 2026\n\nBurimet\n1. Porosia #1060: Fakt i verifikuar");
   expect(result.blocks).toContainEqual(expect.objectContaining({ type: "metrics", title: "Burimet" }));
   expect(m.writes).toEqual([]);
+  // P2-1: the narrative replaced the message, so the event carries both lengths as shown (citations resolved), numbers only.
+  const prose = surface.components.filter(c => c.type === "prose").map(c => c.text!).join("\n\n");
+  expect(m.events.mock.calls.flat(2).filter((e: { capability?: string }) => e.capability === "assistant.presentation"))
+    .toEqual([expect.objectContaining({ point: "composed", reason: `replaced:${"Porosia është në rregull [1].".length}:${prose.length}` })]);
 });
 
 /** A composition whose prose components are long analytical paragraphs (Albanian, Markdown, a cite marker). */

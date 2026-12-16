@@ -665,7 +665,8 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
     surface = null;
     cited = cite(null);
     shortened = true;
-  } else if (surface) trackPresentation(planning, "composed", [composed?.completed, unshown ? `message_kept:${unshown}` : undefined].filter(Boolean).join(":") || undefined);
+  } else if (surface) trackPresentation(planning, "composed", composedReason(composed?.completed, unshown,
+    surface.narrative && cited ? { message: cited.message.length, prose: cited.shown.join("\n\n").length } : null));
   if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
   // What is stored as the reply's text is exactly what the owner sees: a narrative's text form in reading order, each
   // prose component once and whole (blockReply), so the history, copying and other channels cannot say more or less
@@ -725,6 +726,20 @@ function composeReply(planning: Planning, proposal: Proposal): { surface: Surfac
   // completed: the server added parts of a result the composition left out (codes only: how many, and whether the layout fell back).
   // Recorded as composed by finish, once the narrative is known to fit its stored text.
   return { surface: made.surface, ...(made.completed?.length ? { completed: `completed:${made.completed.length}${made.fallback ? ":fallback" : ""}` } : {}) };
+}
+
+/**
+ * The reason of a composed answer (assistant.presentation, event code alphabet, ≤ 80 or the event stores "other"):
+ * completed:<n>[:fallback] when the server completed the layout, message_kept:<n> when the message stayed the answer,
+ * replaced:<message>:<prose> when the narrative replaced it, as the lengths in characters of the message and of the
+ * prose the owner reads (citations resolved). Numbers only, never text. A large gap is a signal to look at, not proof
+ * that anything was lost: prose can say the same in fewer words, or leave out what the data beside it shows.
+ */
+export function composedReason(completed: string | undefined, kept: number, replaced: { message: number; prose: number } | null) {
+  const parts = [completed, kept ? `message_kept:${kept}` : undefined, replaced ? `replaced:${replaced.message}:${replaced.prose}` : undefined].filter(Boolean);
+  const reason = parts.join(":");
+  // By construction at most ~45 (lengths ≤ 5 digits); kept within the bound rather than lost as "other" if that changes.
+  return (reason.length <= 80 ? reason : parts.slice(0, -1).join(":")) || undefined;
 }
 
 /** The same surface, shown under the message instead of in place of it. */
